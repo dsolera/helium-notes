@@ -18,6 +18,9 @@ The main, informal features that the app should have are:
 6. Support for special tags or syntax for some basic customizations, like "list of all tags" or "list of all pages with a certain tag" or "list of all pages with a certain search query"
 7. Support for custom attribute tags with the syntax `[attributeName: Attribute Value]` right in the note content; these attributes are indexed as well and can be queried
 8. Customizable styles (colors, fonts, and other "basic" things) via additional, custom CSS
+9. Built-in authentication and multi-user support (all users have the same permissions)
+10. Basic REST API for note and attachment manipulation
+11. Robust, first-class mobile experience
 
 ### Functional Requirements
 
