@@ -10,7 +10,7 @@ The main, informal features that the app should have are:
 2. Attachments such as images and documents stored as-is on filesystem
 3. Robust Markdown support through the use of a well-known, actively maintained Markdown editor with an Open Source license
    * Automatic handling of links to other notes with double square brackets (`[[Note Name]]` or `[[Note Name|Display Text]]`)
-   * Automatic parsing of external links with various protocols (`https:\\<link>`, `mailto:<mail>`, etc.)
+   * Automatic parsing of external links with various protocols (`https://<link>`, `mailto:<mail>`, etc.)
    * The editor should have an explicit editing mode and a Save action; notes open in display mode with rendered Markdown
    * To-do items created with the syntax `* [ ]` or `1. [ ]` can be checked and unchecked without entering edit mode
 4. Support for applying hashtags to notes, such as `#myTag`
