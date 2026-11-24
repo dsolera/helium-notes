@@ -1,0 +1,20 @@
+# Dependencies and build output
+node_modules/
+dist/
+.cache/
+
+# Development notes and data: never commit
+data/
+
+# Exported images
+*.tar
+
+# Local configuration and secrets
+.env
+.env.*
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

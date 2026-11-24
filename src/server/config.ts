@@ -1,0 +1,28 @@
+export interface Config {
+  /** HTTP port the server listens on. */
+  port: number;
+  /** Interface the server binds to. */
+  host: string;
+  /** Folder holding notes, attachments and the index. */
+  dataDir: string;
+  /** Development mode: hot reload, unminified client bundle. */
+  dev: boolean;
+  /** Build version, set by the image build. */
+  version: string;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const rawPort = env.MARKLING_PORT ?? "3000";
+  const port = Number(rawPort);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`Invalid MARKLING_PORT: "${rawPort}"`);
+  }
+
+  return {
+    port,
+    host: env.MARKLING_HOST ?? "0.0.0.0",
+    dataDir: env.MARKLING_DATA_DIR ?? "./data",
+    dev: env.NODE_ENV !== "production",
+    version: env.MARKLING_VERSION ?? "dev",
+  };
+}
