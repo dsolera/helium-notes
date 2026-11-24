@@ -1,0 +1,139 @@
+# Markling
+
+**Markling** is a personal, web-based note-taking app. Notes are plain Markdown files on the filesystem, so they are never locked into a proprietary format and stay usable with any editor, `grep` or `git`. It ships as a single container image.
+
+Markling is built for one person. It should be simple to run, simple to understand and simple to change.
+
+## Principles
+
+1. **Files are the source of truth.** Every note and attachment is an ordinary file. Any index or cache is disposable and is rebuilt from the files.
+2. **Mobile first.** Markling must work flawlessly on a phone. Desktop must be comfortable.
+3. **Fixed features over extensibility.** No plugin system and no scripting language inside notes. New features are added to the source code.
+4. **Small surface.** One container, one data volume, one port.
+
+## Functional requirements
+
+### Storage
+
+1. Notes are stored as plain Markdown files (`.md`) in a data folder.
+2. Attachments (images, documents, any other file) are stored as-is in the data folder.
+3. Changes made to files outside Markling (for example with another editor) are detected and indexed.
+
+### Viewing and editing
+
+4. Notes open in **view mode**, showing rendered Markdown.
+5. Editing is **explicit**: an Edit action switches the note to the editor.
+6. While editing, changes are **saved automatically** after a short pause and when the app is hidden or closed. Saving never silently overwrites a newer version of the file; a conflict is reported instead.
+7. Unsaved changes survive the browser or the app being closed or killed, and are offered for recovery on the next open.
+8. Markdown support covers CommonMark plus GitHub Flavored Markdown (tables, task lists, strikethrough, autolinks).
+9. The editor is a well-known, actively maintained open-source editor component.
+10. External links with any protocol (`https://`, `mailto:`, etc.) are clickable.
+11. Task list items (`- [ ]`, `* [ ]`, `1. [ ]`) can be checked and unchecked in view mode, without entering edit mode.
+
+### Links
+
+12. Notes link to each other with wikilinks: `[[Note Name]]` or `[[Note Name|Display Text]]`.
+13. A link to a note that does not exist yet is shown as such, and opening it creates the note.
+14. Each note shows its **backlinks** (the notes that link to it).
+15. When a note is renamed, all wikilinks pointing to it are updated in every other note.
+
+### Hashtags
+
+16. Notes are tagged with hashtags written anywhere in the body, such as `#project` or `#myTag`. Text inside code blocks and inline code is not treated as tags.
+17. Each tag has a page listing all notes with that tag.
+18. A configurable list of **default tags** is added to every new note.
+
+### Attributes
+
+19. Notes and list items carry attributes with the syntax `[name: value]`:
+    * On a line of its own, an attribute belongs to the note.
+    * Inline in a list item, an attribute belongs to that item.
+20. Attributes are indexed and can be used in search and queries.
+21. The `due` attribute has a special meaning: it sets a **due date** (`[due: 2026-12-15]`) for a note or a list item, and drives the Todo widget.
+
+### Search
+
+22. Full-text search covers note contents, note names, hashtags, attributes and attachment names.
+23. A single query syntax is used both in the search box and in widgets, for example: `"exact phrase" #tag status:waiting due<2026-12-31 is:task`.
+24. Search uses a well-known, actively maintained open-source engine that runs inside the container (SQLite FTS5).
+
+### Journal
+
+25. A **Today** action opens the journal note for the current day, creating it from a configurable template if it does not exist.
+26. Journal notes are ordinary notes, stored one per day (for example `journal/2026-11-24.md`).
+
+### Widgets
+
+27. Notes can embed predefined widgets that are rendered in view mode:
+    * **Todo**: open tasks across all notes, sorted by due date, overdue items highlighted.
+    * **Query**: the notes (or tasks) matching any search query, for example all notes tagged `#pinned`.
+    * **Tags**: all tags, sorted by number of notes.
+28. Widgets are fixed, built-in features configured with a few parameters. They are not scripts.
+
+### Attachments
+
+29. Files can be attached by pasting or dropping them into the editor, or by picking them (including from the phone camera). A link is inserted into the note.
+30. An attachment manager lists all attachments, shows which notes use each one, finds unused attachments, and renames or deletes them.
+
+### Mobile, PWA and offline
+
+31. Markling is an installable Progressive Web App.
+32. The mobile layout is designed first: bottom navigation, touch targets of at least 44px, no interactions that depend on hover, correct handling of the on-screen keyboard and screen safe areas.
+33. While editing on a phone, a formatting toolbar sits above the on-screen keyboard (wikilink, tag, task, due date, attachment, undo).
+34. **Minimal offline support**: when the server cannot be reached, a quick note can still be written. It is kept on the device and sent to the server automatically once the connection is back. Editing existing notes offline is not supported.
+35. On Android, Markling can receive text, links and files shared from other apps (Web Share Target).
+
+### Authentication
+
+36. Markling has a single user, protected by a password.
+37. Login creates a secure session cookie. Failed login attempts are rate-limited.
+
+## Technical requirements
+
+### Packaging and deployment
+
+1. Markling ships as a **single container image** that anyone can run.
+2. Only **AMD64** is supported for now. Nothing in the build may prevent adding ARM64 later.
+3. The container has one data volume (`/data`) and one HTTP port. HTTPS is provided by a reverse proxy in front of it.
+4. Configuration comes from environment variables and an optional `/data/config.yaml` (default tags, journal template, etc.).
+5. The container runs as a non-root user, with configurable user and group IDs so that files on the host belong to the right user.
+6. The image is built with a multi-stage Dockerfile and kept small.
+
+### Data folder
+
+```
+/data
+  pages/          Markdown notes
+  journal/        daily notes
+  attachments/    attached files
+  config.yaml     optional configuration
+  .index.db       search index, can be deleted and rebuilt at any time
+```
+
+### Stack
+
+7. Server: TypeScript on Bun, with the Hono web framework.
+8. Index and search: SQLite with FTS5.
+9. Editor: CodeMirror 6, loaded only when entering edit mode.
+10. Markdown rendering: an actively maintained CommonMark/GFM renderer (markdown-it or remark).
+
+### Development
+
+11. No development tools are installed on the developer's Windows machine. Development happens in a Linux virtual machine, and builds and tests run in containers.
+12. Daily development is tested over plain HTTP on the local network, including from a phone.
+13. Features that need HTTPS (PWA install, service worker, offline support) are tested on a staging container on the NAS, with its own test data.
+14. The development environment is never exposed to the internet.
+15. Notes and other user data are never committed to the repository.
+
+## Out of scope
+
+* Multiple users
+* A public, documented REST API
+* Custom CSS or themes
+* Plugins or scripting inside notes
+* Full offline editing and sync of existing notes
+* Real-time collaboration
+
+## Open questions
+
+* Main phone platform (iOS or Android), which decides which mobile quirks are handled first.
