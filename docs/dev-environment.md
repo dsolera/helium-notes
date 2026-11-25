@@ -152,7 +152,12 @@ GitHub access uses an SSH key that belongs to this VM only, so it needs no extra
   ```bash
   docker run --rm -p 3001:3000 -v "$PWD/data:/data" -e PUID=$(id -u) -e PGID=$(id -g) markling:latest
   ```
-  and open `http://<vm-ip>:3001`.
+  and open `http://<vm-ip>:3001`. The same with Compose:
+  ```bash
+  MARKLING_HOST_PORT=3001 PUID=$(id -u) PGID=$(id -g) docker compose -f compose.image.yaml up
+  ```
+
+Both setups (Compose and plain `docker run`) are kept working for the dev server and for the image; the plain-Docker dev command is in the [README](../README.md#development).
 
 ## Log
 
@@ -175,3 +180,4 @@ GitHub access uses an SSH key that belongs to this VM only, so it needs no extra
 | 2026-11-25 | Opened the dev server from a computer and from the phone: "Server status: ok (version dev)" |
 | 2026-11-25 | Fixed a missing space in the `build` script, then built the image with `scripts/build-image.sh` (248 MB) |
 | 2026-11-25 | Ran the image once on port 3001: healthy, runs as UID/GID 1000, page shows the build version |
+| 2026-11-25 | Compose and plain `docker run` are now both supported for the dev server and the image: added `compose.image.yaml` and the plain-Docker dev command; all four tested. Added `init: true` to `compose.yaml`, so the dev container stops at once instead of after 10 s |

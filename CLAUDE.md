@@ -16,3 +16,4 @@ Personal note-taking app. The spec is [Requirements.md](Requirements.md): read i
 - No plugin system or scripting inside notes; features are built in.
 - Never commit notes or other user data (`data/` is ignored).
 - Line endings are LF (`.gitattributes`); shell scripts must stay LF.
+- Both Docker Compose and plain `docker run` setups are supported at all times, for development and for running the image. Any change to ports, volumes, environment variables or startup must work and be documented for both.

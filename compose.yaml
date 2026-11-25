@@ -1,5 +1,6 @@
 # Development environment: runs Markling from source with hot reload.
-# Nothing but Docker is needed on the host.
+# Nothing but Docker is needed on the host. The same setup as the
+# `docker run` command in README.md: keep the two in sync.
 #
 #   docker compose up
 #
@@ -19,6 +20,8 @@ services:
       NODE_ENV: development
       MARKLING_DATA_DIR: /app/data
       MARKLING_PORT: "3000"
+    # Forwards stop signals to Bun, so the container stops at once (sh does not).
+    init: true
     command: sh -c "bun install && bun run dev"
     ports:
       - "3000:3000"

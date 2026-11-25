@@ -1,0 +1,27 @@
+# Runs the Markling image (production or staging). The same setup as the
+# `docker run` command in README.md: keep the two in sync.
+#
+#   docker compose -f compose.image.yaml up -d
+#
+# Copy this file next to the data folder on the server (for example the NAS),
+# or set the variables below, then put a reverse proxy with HTTPS in front.
+#
+#   MARKLING_IMAGE      image to run          (default: markling:latest)
+#   MARKLING_HOST_PORT  port on the host      (default: 3000)
+#   MARKLING_DATA       data folder on host   (default: ./data)
+#   PUID / PGID         owner of the files    (default: 1000)
+
+# Own project name, so it can run next to the development compose.yaml.
+name: markling
+
+services:
+  markling:
+    image: ${MARKLING_IMAGE:-markling:latest}
+    restart: unless-stopped
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+    ports:
+      - "${MARKLING_HOST_PORT:-3000}:3000"
+    volumes:
+      - ${MARKLING_DATA:-./data}:/data

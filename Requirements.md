@@ -92,7 +92,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 
 ### Packaging and deployment
 
-1. Markling ships as a **single container image** that anyone can run.
+1. Markling ships as a **single container image** that anyone can run, either with Docker Compose or with plain `docker run`. Both setups are supported and documented at all times.
 2. Only **AMD64** is supported for now. Nothing in the build may prevent adding ARM64 later.
 3. The container has one data volume (`/data`) and one HTTP port. HTTPS is provided by a reverse proxy in front of it.
 4. Configuration comes from environment variables and an optional `/data/config.yaml` (default tags, journal template, etc.).
