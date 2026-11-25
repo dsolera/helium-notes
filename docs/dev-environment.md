@@ -6,7 +6,7 @@ How the Markling development environment is set up. Steps are recorded as they a
 
 - **Host:** Windows 11 Pro. Nothing is installed on it for development.
 - **Dev VM:** Ubuntu 26.04 LTS (desktop) in VirtualBox. All development happens inside it: the clone of the repository, GitHub access, Docker, the dev server, image builds and the Claude desktop app.
-- **Network:** the VM is bridged to the home network, so a phone on the same Wi-Fi can open the dev server. The dev environment is never exposed to the internet.
+- **Network:** the VM has two adapters. NAT carries internet traffic (bridging over Wi-Fi was too slow for downloads), and a bridged adapter puts the VM on the home network so a phone on the same Wi-Fi can open the dev server. The dev environment is never exposed to the internet.
 - **Staging:** HTTPS features (PWA, service worker, offline) are tested on a staging container on the NAS.
 
 ```
@@ -22,8 +22,12 @@ Hyper-V was tried first but works poorly with Ubuntu 26.04 LTS, so VirtualBox is
 
 - [x] Create the VM in VirtualBox with Ubuntu 26.04 LTS.
 - [ ] Size it for a desktop session plus containers: at least 2 vCPU (4 is better), 8 GB RAM, 40 GB disk, and 128 MB video memory (*Settings → Display*).
-- [x] Set the network to a bridged adapter: *Settings → Network → Adapter 1 → Attached to: Bridged Adapter*, choosing the host's active network card (Wi-Fi or Ethernet).
-- [ ] Give the VM a fixed address (a DHCP reservation in the router is easiest), so the dev URL and the SSH connection don't change.
+- [x] Set up two network adapters in *Settings → Network*:
+  - **Adapter 1: NAT**, for internet access. Bridging over Wi-Fi made downloads very slow.
+  - **Adapter 2: Bridged Adapter**, on the host's active network card (Wi-Fi or Ethernet), so devices on the home network reach the VM.
+  - On both adapters, *Advanced → Adapter Type: Paravirtualized Network (virtio-net)*, which is faster than the emulated Intel cards. Change it with the VM shut down.
+- [x] Check that internet traffic uses the NAT adapter: in `ip route`, the `default via 10.0.2.2` route must have a lower `metric` than any default route through the bridged adapter. If it doesn't, open the bridged connection in Ubuntu's network settings and, under *IPv4* (and *IPv6*), turn on *Use this connection only for resources on its network*.
+- [ ] Give the bridged adapter a fixed address (a DHCP reservation in the router is easiest), so the dev URL and the SSH connection don't change. That address is the `<vm-ip>` used below; find it with `ip -br addr` (the interface that is not `10.0.2.x`).
 
 - [ ] Turn off the Windows hypervisor, so VirtualBox uses the CPU's virtualization directly instead of running on top of Hyper-V (a green turtle icon in the VM's status bar means it is running on top of Hyper-V):
   1. In *Windows Features*, uncheck *Hyper-V*, *Virtual Machine Platform* and *Windows Hypervisor Platform*.
@@ -46,19 +50,38 @@ Hyper-V was tried first but works poorly with Ubuntu 26.04 LTS, so VirtualBox is
 
 ## 3. Docker
 
-- [ ] Install Docker Engine and the Compose plugin:
+Docker Engine is installed from Docker's official apt repository, so it is upgraded with the rest of the system (`sudo apt update && sudo apt upgrade`). See Docker's [Install Docker Engine on Ubuntu](https://docs.docker.com/engine/install/ubuntu/) page for the current steps.
+
+- [x] Add Docker's apt repository:
   ```bash
-  curl -fsSL https://get.docker.com | sudo sh
+  sudo apt update
+  sudo apt install -y ca-certificates curl
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+  Types: deb
+  URIs: https://download.docker.com/linux/ubuntu
+  Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+  Components: stable
+  Signed-By: /etc/apt/keyrings/docker.asc
+  EOF
+  sudo apt update
   ```
-  If the script doesn't support Ubuntu 26.04 yet, use Ubuntu's own packages instead:
+- [x] Install Docker Engine, Buildx and the Compose plugin:
   ```bash
-  sudo apt install -y docker.io docker-compose-v2
+  sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   ```
-- [ ] Allow the user to run Docker without `sudo`, then log out and back in:
+
+If `sudo apt update` reports that the Docker repository has no release for this Ubuntu version, Docker doesn't support it yet. Remove `/etc/apt/sources.list.d/docker.sources` and use Ubuntu's own packages instead, which are also upgraded with apt but are usually a little older:
+```bash
+sudo apt install -y docker.io docker-compose-v2 docker-buildx
+```
+- [x] Allow the user to run Docker without `sudo`, then log out and back in:
   ```bash
   sudo usermod -aG docker $USER
   ```
-- [ ] Check:
+- [x] Check:
   ```bash
   docker run --rm hello-world
   docker compose version
@@ -127,3 +150,7 @@ The app doesn't update itself on Linux: updates arrive with `sudo apt update && 
 | 2026-11-25 | Set the VM network to a bridged adapter |
 | 2026-11-25 | VirtualBox showed the green turtle (running on top of Hyper-V); started turning off Hyper-V on the Windows host |
 | 2026-11-25 | Decided to work entirely inside the VM with Claude Desktop for Linux, instead of driving the VM from Windows over SSH |
+| 2026-11-25 | Downloads over the bridged Wi-Fi adapter were very slow; switched to two adapters (NAT for internet, bridged for the home network) |
+| 2026-11-25 | Set both network adapters to virtio-net |
+| 2026-11-25 | Installed Docker Engine and the Compose plugin; both work, without `sudo` |
+| 2026-11-25 | Checked routing: the NAT default route has the lower metric, so internet traffic uses NAT; no change needed |
