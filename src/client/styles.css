@@ -12,7 +12,13 @@
   --accent-fg: #ffffff;
   --danger: #c0392b;
   --surface: #f5f7fa;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* The same monospace font everywhere: notes, editor, menus and forms. */
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  /* Two weights only: 400 for text, 600 for everything bold. No 700 is bundled (docs/decisions.md). */
+  --weight-strong: 600;
+  font-family: var(--font-mono);
+  /* Never fake bold or italic: every style shown is a real font file. */
+  font-synthesis: none;
   /* 16px minimum avoids iOS zooming into focused inputs. */
   font-size: 16px;
   line-height: 1.5;
@@ -34,6 +40,31 @@
 
 * {
   box-sizing: border-box;
+}
+
+/* Browsers make these 700 by default, a weight that is not bundled. */
+b,
+strong,
+th,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-weight: var(--weight-strong);
+}
+
+/* Form controls and code do not inherit the page font by default. */
+button,
+input,
+select,
+textarea,
+code,
+kbd,
+pre,
+samp {
+  font-family: inherit;
 }
 
 html,
@@ -64,7 +95,7 @@ body {
   margin: 0;
   padding: 0 0.75rem;
   font-size: 1.125rem;
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -146,7 +177,7 @@ body {
 }
 
 .menu a[aria-current="page"] {
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 
 .menu hr {

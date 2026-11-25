@@ -129,14 +129,15 @@ Markling is built for one person. It should be simple to run, simple to understa
 8. Index and search: SQLite with FTS5.
 9. Editor: CodeMirror 6, loaded only when entering edit mode.
 10. Markdown rendering: an actively maintained CommonMark/GFM renderer (markdown-it or remark).
+11. Font: one monospace font, IBM Plex Mono, for the whole interface, so a note looks the same in the editor and in view mode. It is bundled and served by Markling, never loaded from a CDN. See [docs/decisions.md](docs/decisions.md).
 
 ### Development
 
-11. No development tools are installed on the developer's Windows machine. Development happens in a Linux virtual machine, and builds and tests run in containers.
-12. Daily development is tested over plain HTTP on the local network, including from a phone.
-13. Features that need HTTPS (PWA install, service worker, offline support) are tested on a staging container on the NAS, with its own test data.
-14. The development environment is never exposed to the internet.
-15. Notes and other user data are never committed to the repository.
+12. No development tools are installed on the developer's Windows machine. Development happens in a Linux virtual machine, and builds and tests run in containers.
+13. Daily development is tested over plain HTTP on the local network, including from a phone.
+14. Features that need HTTPS (PWA install, service worker, offline support) are tested on a staging container on the NAS, with its own test data.
+15. The development environment is never exposed to the internet.
+16. Notes and other user data are never committed to the repository.
 
 ## Out of scope
 

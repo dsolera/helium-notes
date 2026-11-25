@@ -1,0 +1,55 @@
+# Design decisions
+
+Choices that are not obvious from the code, with the reasons behind them. Add an entry when a decision is made; update it rather than deleting it when the decision changes.
+
+## Font: IBM Plex Mono everywhere (2026-11-25)
+
+**Decision.** The whole interface uses one monospace font, [IBM Plex Mono](https://github.com/IBM/plex): rendered notes, the editor, menus, forms and buttons. No second font is used anywhere.
+
+**Why monospace.** A note must look the same while it is edited and once it is rendered: same characters, same widths, same line breaks. That is only possible if the editor and the rendered view share one font, and an editor for Markdown source reads best in a monospace font. Using the same font for menus and tools keeps the interface consistent.
+
+**Why IBM Plex Mono.**
+
+* Readable and open: wide, clearly distinguished letter shapes (`0`/`O`, `1`/`l`/`I`), comfortable for prose and not only for code.
+* Proper italics and several weights, so emphasis and headings look the same in the editor and in view mode (see the weights below).
+* Latin with accents, Cyrillic and more.
+* SIL Open Font License 1.1: free to bundle with Markling, no usage restrictions beyond the licence.
+
+**Why not iA Writer Mono.** It was the first choice: it is IBM Plex Mono tuned by iA for writing Markdown, and SilverBullet bundles it (as "iA-Mono", the `iAWriterMonoS` files). Its licence (OFL) would allow bundling, but iA's [usage guidelines](https://github.com/iaolo/iA-Fonts) ask text editors not to bundle the iA Writer fonts or use them as their default typeface, and point to IBM Plex instead. Using them in other editors is only welcome as fonts installed by the user for personal use, not distributed with the editor. Markling is an editor distributed as an image anyone can run, so it uses Plex Mono.
+
+If wanted later, Markling could prefer a locally installed "iA Writer Mono" and fall back to the bundled Plex Mono. That respects iA's personal-use rule, but is not implemented.
+
+**Alternatives considered.** JetBrains Mono (crisp, but clearly a coding font, narrower and more technical for prose); Commit Mono (neutral and modern, but a smaller project with fewer styles).
+
+**How it is bundled.**
+
+* The font files are in [src/client/fonts/](../src/client/fonts/), with the licence in `OFL.txt`. They come unmodified from the `fonts/complete/woff2/` folder of IBM's npm package `@ibm/plex-mono` (version 2.5.0). To update them, replace the files with those of a newer release.
+* Four styles are bundled, about 50 KB each: Regular and SemiBold, each with its italic (see the next entry).
+* The files are served by Markling itself at `/fonts/<file>.woff2` ([src/server/fonts.ts](../src/server/fonts.ts)), embedded in the compiled executable. Any other path under `/fonts/` answers 404. No CDN: no requests to third parties, and the fonts work offline and on the local network.
+* The faces are declared with the `FontFace` API in [src/client/fonts.ts](../src/client/fonts.ts), not with `@font-face` in the CSS. Bun's bundler inlines fonts referenced from CSS into the stylesheet as base64, which made the CSS about 400 KB, render-blocking, and downloaded every style at once; it also refuses absolute `url()` paths it cannot resolve. Declared from the script, the browser downloads a style only when text uses it, and caches it.
+* Do not subset or otherwise modify the files: "Plex" is a Reserved Font Name under the OFL, so a modified version could not be called IBM Plex Mono.
+* The CSS variable `--font-mono` in [styles.css](../src/client/styles.css) holds the font stack, with system monospace fonts as fallback while the font loads. Form controls and code elements are set to inherit it, since browsers do not do that by default.
+
+## Font weights: Regular and SemiBold only (2026-11-25)
+
+**Decision.** Two weights of IBM Plex Mono, each with its italic: Regular (400) and SemiBold (600). Nothing else is bundled.
+
+| Weight | Used for |
+|---|---|
+| Regular 400 | Note text, the editor, inputs, buttons, menus, secondary information (dimmed with colour, not with a lighter weight) |
+| Regular italic | `*emphasis*` |
+| SemiBold 600 | `**bold**`, headings, the page title, labels that need weight |
+| SemiBold italic | `***bold italic***` |
+
+**Why.**
+
+* In Plex Mono, SemiBold already reads as bold. In a monospace font every glyph has the same width, so at Bold (700) wide letters such as `m`, `w` and `@` become crowded and dark, especially on phones and in dark mode. 600 stands out clearly and stays clean.
+* 600 and 700 next to each other are hard to tell apart, so using both blurs the hierarchy instead of adding to it. One "strong" weight is a simple rule that the editor and the rendered view can follow identically.
+* Light and Thin weights read poorly on Windows, on low-resolution screens and in grey; Medium (500) is too close to both 400 and 600 to make a visible step.
+* Fewer files to download: four of about 50 KB.
+
+**How.**
+
+* The CSS variable `--weight-strong` (600) is the only bold weight. `b`, `strong`, `th` and `h1`–`h6`, which browsers make 700 by default, are set to it.
+* `font-synthesis: none`: the browser never fakes a bold or a slanted italic, so every style on screen is a real font file. Asking for 700 anywhere would show 600 (the nearest bundled weight), but should not be done.
+* Heading levels are not settled yet: with a single heading weight they will differ by size, or by keeping the `#` markers visible, decided together with the editor.

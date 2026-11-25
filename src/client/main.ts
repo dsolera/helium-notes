@@ -1,8 +1,11 @@
 import { api, errorMessage, setSessionEndedHandler } from "./api";
 import { h } from "./dom";
+import { registerFonts } from "./fonts";
 import { header } from "./header";
 import { homeView, loginView, passwordView, sessionsView, setupView, type View, type ViewContext } from "./views";
 import { wipeLocalData } from "./wipe";
+
+registerFonts();
 
 const app = document.getElementById("app")!;
 

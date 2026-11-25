@@ -3,6 +3,7 @@ import { createApi } from "./api";
 import { Auth, passwordFile } from "./auth/auth";
 import { PasswordStore } from "./auth/password";
 import { loadConfig } from "./config";
+import { fontRoutes } from "./fonts";
 import { clientAddress } from "./net";
 import { ensureDataDirs } from "./storage";
 
@@ -51,6 +52,7 @@ async function main(): Promise<void> {
         api.fetch(req, {
           ip: clientAddress(server.requestIP(req)?.address, req.headers.get("x-forwarded-for"), config.trustedProxies),
         }),
+      ...fontRoutes,
       // Every other path is handled by the client app.
       "/*": index,
     },

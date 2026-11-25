@@ -15,6 +15,7 @@ Personal note-taking app. The spec is [Requirements.md](Requirements.md): read i
 - All application data (notes, attachments, index, config, sessions, secrets) lives under `MARKLING_DATA_DIR`, the single `/data` volume, in development too. Never write persistent state anywhere else.
 - Mobile first: design and test layouts for phones, then widen for desktop.
 - No plugin system or scripting inside notes; features are built in.
+- One font everywhere: IBM Plex Mono, bundled (see [docs/decisions.md](docs/decisions.md), which also records other design decisions). Use `var(--font-mono)`; never add another font or load one from a CDN. Only weights 400 and 600 exist: use `var(--weight-strong)` for bold, never 700.
 - Never commit notes or other user data (`data/` is ignored).
 - Line endings are LF (`.gitattributes`); shell scripts must stay LF.
 - Both Docker Compose and plain `docker run` setups are supported at all times, for development and for running the image. Any change to ports, volumes, environment variables or startup must work and be documented for both.
