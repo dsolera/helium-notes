@@ -72,8 +72,8 @@ describe("rendering", () => {
   test("task lists", () => {
     const html = render("- [ ] open\n- [x] done\n1. [ ] numbered", env);
     expect(html).toContain('<ul class="contains-task-list">');
-    expect(html).toContain('<li class="task-list-item"><input type="checkbox" class="task-checkbox" disabled> open</li>');
-    expect(html).toContain("disabled checked> done");
+    expect(html).toContain('<li class="task-list-item"><input type="checkbox" class="task-checkbox" data-line="0"> open</li>');
+    expect(html).toContain('data-line="1" checked> done');
     expect(html).toContain('<ol class="contains-task-list">');
   });
 

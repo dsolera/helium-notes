@@ -5,8 +5,13 @@ const HOME_ICON =
 const USER_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>';
 
+export const EDIT_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';
+export const DONE_ICON =
+  '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg>';
+
 /** A fixed, trusted SVG icon. Never pass anything that comes from the server or the user. */
-function icon(svg: string): HTMLSpanElement {
+export function icon(svg: string): HTMLSpanElement {
   const el = h("span", { class: "icon", "aria-hidden": "true" });
   el.innerHTML = svg;
   return el;
@@ -18,6 +23,8 @@ export interface HeaderOptions {
   /** Show Home and the user menu; false on the setup and login screens. */
   signedIn: boolean;
   onLogout: () => void;
+  /** Buttons for the current page (such as Edit), shown before Home. */
+  actions?: Node[];
 }
 
 /**
@@ -26,7 +33,7 @@ export interface HeaderOptions {
  * The menu is a popover: the browser opens it on tap, and closes it on a tap outside or Escape,
  * without depending on hover.
  */
-export function header({ title, signedIn, onLogout }: HeaderOptions): HTMLElement {
+export function header({ title, signedIn, onLogout, actions = [] }: HeaderOptions): HTMLElement {
   const heading = h("h1", { class: "page-title" }, title);
   if (!signedIn) return h("header", { class: "topbar" }, heading);
 
@@ -47,6 +54,7 @@ export function header({ title, signedIn, onLogout }: HeaderOptions): HTMLElemen
     "header",
     { class: "topbar" },
     heading,
+    ...actions,
     h(
       "a",
       {

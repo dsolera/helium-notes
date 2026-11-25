@@ -7,7 +7,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 ## Principles
 
 1. **Files are the source of truth.** Every note and attachment is an ordinary file. Any index or cache is disposable and is rebuilt from the files.
-2. **Mobile first.** Markling must work flawlessly on a phone. Desktop must be comfortable.
+2. **Mobile first.** Markling must work flawlessly on a phone, on both Android and iOS. Android (Chrome) is the main platform and is tested first; iOS (Safari) must work just as well. Desktop must be comfortable.
 3. **Fixed features over extensibility.** No plugin system and no scripting language inside notes. New features are added to the source code.
 4. **Small surface.** One container, one data volume, one port.
 
@@ -152,7 +152,3 @@ Markling is built for one person. It should be simple to run, simple to understa
 * Plugins or scripting inside notes
 * Full offline editing and sync of existing notes
 * Real-time collaboration
-
-## Open questions
-
-* Main phone platform (iOS or Android), which decides which mobile quirks are handled first.

@@ -1,0 +1,194 @@
+import { describe, expect, test } from "bun:test";
+import type { Draft, DraftStore } from "./drafts";
+import { ConflictError, NoteSaver, type SaveFn, type SaveState } from "./saver";
+import { setTask } from "./tasks";
+
+describe("tasks", () => {
+  const note = "# Tasks\n\n- [ ] one\n* [x] two\n  1. [ ] nested\n> - [ ] quoted\nnot a task [ ]\n";
+
+  test("checks and unchecks only the marker on that line", () => {
+    expect(setTask(note, 2, true)).toBe(note.replace("- [ ] one", "- [x] one"));
+    expect(setTask(note, 3, false)).toBe(note.replace("* [x] two", "* [ ] two"));
+    expect(setTask(note, 4, true)).toBe(note.replace("1. [ ] nested", "1. [x] nested"));
+    expect(setTask(note, 5, true)).toBe(note.replace("> - [ ] quoted", "> - [x] quoted"));
+  });
+
+  test("keeps CRLF line endings", () => {
+    expect(setTask("a\r\n- [ ] b\r\n", 1, true)).toBe("a\r\n- [x] b\r\n");
+  });
+
+  test("refuses lines that are not tasks", () => {
+    expect(setTask(note, 0, true)).toBeNull();
+    expect(setTask(note, 6, true)).toBeNull();
+    expect(setTask(note, 99, true)).toBeNull();
+  });
+});
+
+function memoryDrafts(): DraftStore & { map: Map<string, Draft> } {
+  const map = new Map<string, Draft>();
+  return { map, get: (p) => map.get(p) ?? null, set: (p, d) => void map.set(p, d), remove: (p) => void map.delete(p) };
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** A fake server holding one note. */
+interface FakeServer {
+  content: string | null;
+  version: string | null;
+  n: number;
+  online: boolean;
+  calls: { content: string; base: string | null }[];
+  save: SaveFn;
+}
+
+function server(content: string | null): FakeServer {
+  const s: FakeServer = {
+    content,
+    version: content === null ? null : "v0",
+    n: 0,
+    online: true,
+    calls: [],
+    save: async (text, base) => {
+      s.calls.push({ content: text, base });
+      await wait(5);
+      if (!s.online) throw new TypeError("Failed to fetch");
+      if (base !== s.version) throw new ConflictError({ version: s.version, content: s.content });
+      s.content = text;
+      s.version = `v${++s.n}`;
+      return { version: s.version };
+    },
+  };
+  return s;
+}
+
+function saver(srv: FakeServer, drafts = memoryDrafts(), saved: string | null = srv.content) {
+  const states: SaveState[] = [];
+  const conflicts: unknown[] = [];
+  const s = new NoteSaver({
+    path: "Note",
+    base: srv.version,
+    saved,
+    save: srv.save,
+    drafts,
+    onState: (st) => states.push(st),
+    onConflict: (c) => conflicts.push(c),
+    delay: 20,
+    retryDelay: 30,
+  });
+  return { s, states, conflicts, drafts };
+}
+
+describe("autosave", () => {
+  test("keeps a draft at once and saves after a pause, once for many changes", async () => {
+    const srv = server("a");
+    const { s, drafts } = saver(srv);
+    s.change("ab");
+    s.change("abc");
+    expect(drafts.map.get("Note")?.content).toBe("abc");
+    expect(srv.calls).toHaveLength(0);
+    await wait(60);
+    expect(srv.calls).toEqual([{ content: "abc", base: "v0" }]);
+    expect(srv.content).toBe("abc");
+    expect(drafts.map.has("Note")).toBe(false);
+    expect(s.current).toBe("saved");
+  });
+
+  test("flush saves at once; typing back to the saved text needs no save", async () => {
+    const srv = server("a");
+    const { s } = saver(srv);
+    s.change("ab");
+    await s.flush();
+    expect(srv.content).toBe("ab");
+    s.change("abc");
+    s.change("ab");
+    await s.flush();
+    expect(srv.calls).toHaveLength(1);
+  });
+
+  test("changes made while saving are saved next, from the new version", async () => {
+    const srv = server("a");
+    const { s } = saver(srv);
+    s.change("ab");
+    const first = s.flush();
+    s.change("abc");
+    await first;
+    await s.flush();
+    expect(srv.calls).toEqual([
+      { content: "ab", base: "v0" },
+      { content: "abc", base: "v1" },
+    ]);
+    expect(s.isSaved).toBe(true);
+  });
+
+  test("never overwrites a note changed elsewhere; keeps the draft and stops", async () => {
+    const srv = server("a");
+    const { s, conflicts, drafts } = saver(srv);
+    srv.content = "other";
+    srv.version = "vX";
+    s.change("mine");
+    await s.flush();
+    expect(srv.content).toBe("other");
+    expect(s.current).toBe("conflict");
+    expect(conflicts).toEqual([{ version: "vX", content: "other" }]);
+    expect(drafts.map.get("Note")?.content).toBe("mine");
+    s.change("mine!");
+    await wait(40);
+    expect(srv.calls).toHaveLength(1);
+
+    await s.overwrite("vX");
+    expect(srv.content).toBe("mine!");
+    expect(drafts.map.has("Note")).toBe(false);
+  });
+
+  test("taking the other version drops the edits", async () => {
+    const srv = server("a");
+    const { s, drafts } = saver(srv);
+    srv.version = "vX";
+    srv.content = "other";
+    s.change("mine");
+    await s.flush();
+    s.takeOther("vX", "other");
+    expect(s.isSaved).toBe(true);
+    expect(drafts.map.has("Note")).toBe(false);
+    s.change("other, edited");
+    await s.flush();
+    expect(srv.content).toBe("other, edited");
+  });
+
+  test("offline: keeps the draft and retries until the server is back", async () => {
+    const srv = server("a");
+    const { s, drafts, states } = saver(srv);
+    srv.online = false;
+    s.change("written offline");
+    await s.flush();
+    expect(s.current).toBe("offline");
+    expect(drafts.map.get("Note")).toMatchObject({ content: "written offline", base: "v0" });
+    srv.online = true;
+    await wait(60);
+    expect(srv.content).toBe("written offline");
+    expect(states.at(-1)).toBe("saved");
+    expect(drafts.map.has("Note")).toBe(false);
+  });
+
+  test("a new note is created by its first save, and not at all when nothing is typed", async () => {
+    const srv = server(null);
+    const untouched = saver(srv, memoryDrafts(), "# New\n\n");
+    await untouched.s.flush();
+    expect(srv.calls).toHaveLength(0);
+
+    const { s } = saver(srv, memoryDrafts(), "# New\n\n");
+    s.change("# New\n\nText");
+    await s.flush();
+    expect(srv.calls).toEqual([{ content: "# New\n\nText", base: null }]);
+    expect(s.version).toBe("v1");
+  });
+
+  test("a restored draft whose base is unknown is saved, or reported as a conflict", async () => {
+    const srv = server("a");
+    const { s, conflicts } = saver(srv, memoryDrafts(), null);
+    s.change("a");
+    await s.flush();
+    expect(srv.calls).toHaveLength(1);
+    expect(conflicts).toHaveLength(0);
+  });
+});

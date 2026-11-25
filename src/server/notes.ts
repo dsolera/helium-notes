@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import type { Dirent } from "node:fs";
-import { readdir, realpath, stat } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { randomBytes } from "node:crypto";
+import { chmod, mkdir, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { dirname, join, sep } from "node:path";
 import type { AuthEnv } from "./auth/routes";
 import { NOTES_DIR } from "./storage";
 
@@ -13,6 +14,21 @@ export interface NoteEntry {
 
 const NOTE_EXT = ".md";
 
+/** Largest note accepted on save. Notes are text; anything bigger is a mistake. */
+export const MAX_NOTE_BYTES = 5 * 1024 * 1024;
+
+/** A note's version: a hash of its bytes. Saves send the version they started from. */
+export function noteVersion(content: string): string {
+  return new Bun.CryptoHasher("sha256").update(content).digest("hex").slice(0, 32);
+}
+
+/** Whether every segment of a client path is acceptable (see resolveNotePath). */
+function validSegments(relative: string): string[] | null {
+  if (!relative || relative.length > 4096 || /[\\\0]/.test(relative)) return null;
+  const segments = relative.split("/");
+  return segments.some((s) => s === "" || s.startsWith(".")) ? null : segments;
+}
+
 /**
  * Checks a path sent by the client and returns its absolute location inside the notes folder,
  * or null. Refuses anything that could leave the folder or reach a hidden file: absolute paths,
@@ -20,9 +36,8 @@ const NOTE_EXT = ".md";
  * are followed only when they stay inside the notes folder.
  */
 export async function resolveNotePath(notesDir: string, relative: string): Promise<string | null> {
-  if (!relative || relative.length > 4096 || /[\\\0]/.test(relative)) return null;
-  const segments = relative.split("/");
-  if (segments.some((s) => s === "" || s.startsWith("."))) return null;
+  const segments = validSegments(relative);
+  if (!segments) return null;
   try {
     const root = await realpath(notesDir);
     const real = await realpath(join(root, ...segments));
@@ -30,6 +45,48 @@ export async function resolveNotePath(notesDir: string, relative: string): Promi
     return (await stat(real)).isFile() ? real : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Where a note that may not exist yet is written: the existing file (inside the notes folder),
+ * or a new path whose nearest existing folder is inside it. Null when the path is refused.
+ */
+export async function resolveWritablePath(notesDir: string, relative: string): Promise<string | null> {
+  const segments = validSegments(relative);
+  if (!segments) return null;
+  try {
+    const root = await realpath(notesDir);
+    const target = join(root, ...segments);
+    const existing = await stat(target).catch(() => null);
+    if (existing) return resolveNotePath(notesDir, relative);
+    // Walk up to the nearest existing folder and check it has not left the notes folder.
+    let dir = dirname(target);
+    while (!(await stat(dir).catch(() => null))) dir = dirname(dir);
+    const real = await realpath(dir);
+    if (real !== root && !real.startsWith(root + sep)) return null;
+    if (!(await stat(real)).isDirectory()) return null;
+    return join(real, target.slice(dir.length + 1));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Replaces a file's content atomically: written to a hidden temporary file next to it, then
+ * renamed over it, so a crash never leaves a half-written note. Keeps the file's permissions.
+ */
+async function writeAtomically(file: string, content: string): Promise<void> {
+  await mkdir(dirname(file), { recursive: true });
+  const tmp = join(dirname(file), `.markling-${randomBytes(6).toString("hex")}.tmp`);
+  try {
+    await writeFile(tmp, content);
+    const mode = (await stat(file).catch(() => null))?.mode;
+    if (mode !== undefined) await chmod(tmp, mode & 0o7777);
+    await rename(tmp, file);
+  } catch (err) {
+    await rm(tmp, { force: true });
+    throw err;
   }
 }
 
@@ -79,8 +136,43 @@ export function notesRoutes(dataDir: string) {
     const path = c.req.query("path") ?? "";
     const file = await resolveNotePath(notesDir, path + NOTE_EXT);
     if (!file) return c.json({ error: "not_found" }, 404);
-    const f = Bun.file(file);
-    return c.json({ path, content: await f.text(), modified: f.lastModified }, 200, { "Cache-Control": "no-store" });
+    const content = await Bun.file(file).text();
+    return c.json({ path, content, version: noteVersion(content) }, 200, { "Cache-Control": "no-store" });
+  });
+
+  /**
+   * Saves a note: `PUT /api/note?path=…` with `{content, base}`. `base` is the version the
+   * client started from, or null to create a new note. When the file has changed since (or
+   * exists already, for a new note), nothing is written and 409 returns the current version,
+   * so a save never overwrites changes made elsewhere (Requirements: 6).
+   */
+  let writing = Promise.resolve();
+  r.put("/note", async (c) => {
+    const path = c.req.query("path") ?? "";
+    const body = (await c.req.json().catch(() => null)) as { content?: unknown; base?: unknown } | null;
+    if (!body || typeof body.content !== "string" || !(typeof body.base === "string" || body.base === null)) {
+      return c.json({ error: "invalid_request" }, 400);
+    }
+    const { content, base } = body as { content: string; base: string | null };
+    if (Buffer.byteLength(content) > MAX_NOTE_BYTES) return c.json({ error: "too_large" }, 413);
+    const file = await resolveWritablePath(notesDir, path + NOTE_EXT);
+    if (!file) return c.json({ error: "invalid_path" }, 400);
+
+    // One save at a time, so two saves cannot both pass the version check.
+    const result = writing.then(async () => {
+      const current = await Bun.file(file).text().catch(() => null);
+      const currentVersion = current === null ? null : noteVersion(current);
+      if (currentVersion !== base) {
+        return c.json({ error: "conflict", version: currentVersion, content: current }, 409);
+      }
+      await writeAtomically(file, content);
+      return c.json({ path, version: noteVersion(content) });
+    });
+    writing = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
   });
 
   /** Any file in the notes folder, such as an image: `GET /api/file?path=projects/attachments/photo.jpg`. */

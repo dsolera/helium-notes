@@ -84,7 +84,7 @@ docker run --rm -it --init --name markling-dev \
   -e NODE_ENV=development \
   -e MARKLING_DATA_DIR=/data \
   -e MARKLING_PORT=3000 \
-  oven/bun:1.3 sh -c "bun install && bun run dev"
+  oven/bun:1.4 sh -c "bun install && bun run dev"
 ```
 
 Open `http://<vm-ip>:3000` from a computer or phone on the local network. Changes to the server reload automatically and the client uses hot module replacement. Development data is stored in `./data`, mounted at `/data` as in production, and is not committed.
@@ -113,8 +113,8 @@ Type-check and test:
 docker compose run --rm markling bun run typecheck
 docker compose run --rm markling bun test
 # or
-docker run --rm -v "$PWD:/app" -w /app --user "$(id -u):$(id -g)" -e HOME=/tmp oven/bun:1.3 bun run typecheck
-docker run --rm -v "$PWD:/app" -w /app --user "$(id -u):$(id -g)" -e HOME=/tmp oven/bun:1.3 bun test
+docker run --rm -v "$PWD:/app" -w /app --user "$(id -u):$(id -g)" -e HOME=/tmp oven/bun:1.4 bun run typecheck
+docker run --rm -v "$PWD:/app" -w /app --user "$(id -u):$(id -g)" -e HOME=/tmp oven/bun:1.4 bun test
 ```
 
 ## Build the image

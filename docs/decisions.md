@@ -88,6 +88,20 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 
 **URLs.** A note is shown at `/note/<path>`, its path inside `notes/` without `.md`, each segment URL-encoded: `/note/projects/Garden%20plan`. The address is readable, matches the file, and can be bookmarked.
 
-**API (read-only for now).** `GET /api/notes` lists every note; `GET /api/note?path=` returns one note's Markdown; `GET /api/file?path=` returns any file in the notes folder. Paths travel in the query string so names with any characters need no special routing. The server refuses absolute paths, `.` and `..` segments, dot files and symbolic links that lead outside `notes/`. Files are sent with `X-Content-Type-Options: nosniff` and a sandboxing `Content-Security-Policy`, so an HTML or SVG attachment opened on its own cannot run scripts.
+**API.** `GET /api/notes` lists every note; `GET /api/note?path=` returns one note's Markdown and version; `PUT /api/note?path=` saves it (see Editing); `GET /api/file?path=` returns any file in the notes folder. Paths travel in the query string so names with any characters need no special routing. The server refuses absolute paths, `.` and `..` segments, dot files and symbolic links that lead outside `notes/`. Files are sent with `X-Content-Type-Options: nosniff` and a sandboxing `Content-Security-Policy`, so an HTML or SVG attachment opened on its own cannot run scripts.
 
 **Sample notes.** `samples/notes/` holds example notes with images and attachments (the images are generated, not taken from anywhere). They are used by the tests and can be copied into a development data folder.
+
+## Editing and saving (2026-11-25)
+
+**Editor: CodeMirror 6, loaded on demand.** The editor code (about 500 KB minified) is a separate chunk, fetched when Edit is tapped; the app itself stays about 120 KB. This needs `--splitting` in the production build: Bun splits chunks only there, the development server bundles everything into one file. The editor uses the page font and colours and the view mode's heading sizes, and the native selection and caret, which behave best with Android and iOS keyboards.
+
+**Versions and conflicts.** A note's version is a hash of its content. Every save sends the version it started from; the server writes only if the file still has that version (or does not exist, for a new note), otherwise it answers 409 with the current content and nothing is written. The editor then stops saving and asks: keep my version (saved over the other) or use the other one. A hash rather than the modification time also catches a file rewritten within the same second, and edits made by other tools. Saves are serialized on the server, so two at once cannot both pass the check. Files are written to a hidden temporary file and renamed, so a crash never leaves half a note, and keep their permissions and line endings (CRLF files stay CRLF).
+
+**Autosave.** Changes are saved one second after typing stops, and at once when the app is hidden or closed (`visibilitychange`, `pagehide`, with `keepalive`), when leaving the editor and when navigating away. Phones, iOS in particular, may kill a hidden app without warning, so saving on hide matters more than saving on close.
+
+**Unsaved edits on the device.** Every change is also kept at once in `localStorage` as a draft, with the version it started from, and removed once saved. When a note is opened and a draft for it differs from the server, Markling offers to restore or discard it. A restored draft whose base version is no longer the current one goes through the conflict choice. The session wipe clears drafts with everything else.
+
+**New notes.** Opening a note that does not exist (a dimmed link) opens the editor with a `# Name` heading. The file is created by the first save, so nothing is created if nothing is typed.
+
+**Tasks in view mode.** Checking a task changes only the `[ ]`/`[x]` character on that line of the file and saves with the same version check. If the note changed meanwhile, the latest version is shown instead.

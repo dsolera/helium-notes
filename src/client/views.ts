@@ -1,12 +1,17 @@
-import { api, ApiError, errorMessage } from "./api";
+import { api, errorMessage } from "./api";
 import { field, h } from "./dom";
 import { noteFolder, noteName, noteUrl } from "./links";
-import { createRenderer } from "./markdown";
 
 /** A screen: its title, shown in the header, and its content. */
 export interface View {
   title: string;
   content: Node;
+  /** Buttons for this screen in the top bar. */
+  actions?: Node[];
+  /** Called before the screen is replaced (navigation): save what is pending. */
+  dispose?: () => void;
+  /** Called when the app is hidden or closed: save what is pending now. */
+  onHide?: () => void;
 }
 
 export interface ViewContext {
@@ -130,7 +135,7 @@ export function loginView(ctx: ViewContext): View {
   return { title: "Log in", content };
 }
 
-interface NoteEntry {
+export interface NoteEntry {
   path: string;
   modified: number;
 }
@@ -170,34 +175,6 @@ export function homeView(): View {
     (err) => content.replaceChildren(h("p", { class: "error" }, errorMessage(err))),
   );
   return { title: "Home", content };
-}
-
-let render: ReturnType<typeof createRenderer> | null = null;
-
-/** A note in view mode: its Markdown rendered, with wikilinks and attachments resolved. */
-export function noteView(path: string): View {
-  const body = h("article", { class: "markdown" }, h("p", { class: "muted" }, "Loading…"));
-  const folder = noteFolder(path);
-  Promise.all([
-    api<{ content: string }>("GET", `/api/note?path=${encodeURIComponent(path)}`),
-    api<{ notes: NoteEntry[] }>("GET", "/api/notes"),
-  ]).then(
-    ([note, { notes }]) => {
-      render ??= createRenderer();
-      // Safe: the renderer escapes all text and drops raw HTML from the note (markdown.ts).
-      body.innerHTML = render(note.content, { path, notes: notes.map((n) => n.path) });
-    },
-    (err) =>
-      body.replaceChildren(
-        h(
-          "p",
-          { class: err instanceof ApiError && err.status === 404 ? "muted" : "error" },
-          err instanceof ApiError && err.status === 404 ? "This note does not exist yet." : errorMessage(err),
-        ),
-      ),
-  );
-  const content = h("div", { class: "note" }, folder && h("p", { class: "note-folder" }, folder + "/"), body);
-  return { title: noteName(path), content };
 }
 
 export function sessionsView(ctx: ViewContext): View {

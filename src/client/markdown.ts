@@ -1,7 +1,4 @@
-import MarkdownIt from "markdown-it";
-import type StateInline from "markdown-it/lib/rules_inline/state_inline.mjs";
-import type StateCore from "markdown-it/lib/rules_core/state_core.mjs";
-import type Token from "markdown-it/lib/token.mjs";
+import MarkdownIt, { type StateCore, type StateInline, type Token } from "markdown-it";
 import { fileUrl, noteUrl, resolveRelative, resolveWikilink } from "./links";
 
 /** What the renderer needs to know about the note being rendered. */
@@ -21,19 +18,20 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   const md = new MarkdownIt({ html: false, linkify: true });
   md.inline.ruler.before("link", "wikilink", wikilinkRule);
   md.core.ruler.after("inline", "task_list", taskListRule);
-  md.renderer.rules.wikilink = (tokens, idx, _options, env: RenderEnv) => {
+  md.renderer.rules.wikilink = (tokens, idx, _options, env) => {
+    const { path, notes } = env as unknown as RenderEnv;
     const { target, text } = tokens[idx]!.meta as { target: string; text: string };
-    const link = resolveWikilink(target, env.path, env.notes);
+    const link = resolveWikilink(target, path, notes);
     const cls = link.exists ? "wikilink" : "wikilink missing";
     const title = link.exists ? "" : ` title="${md.utils.escapeHtml(`${link.path} does not exist yet`)}"`;
     return `<a href="${md.utils.escapeHtml(noteUrl(link.path))}" class="${cls}" data-nav${title}>${md.utils.escapeHtml(text)}</a>`;
   };
 
   const defaultLinkOpen = md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
-  md.renderer.rules.link_open = (tokens, idx, options, env: RenderEnv, self) => {
+  md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
     const token = tokens[idx]!;
-    const href = token.attrGet("href") ?? "";
-    const local = resolveRelative(href, env.path);
+    const href = String(token.attrGet("href") ?? "");
+    const local = resolveRelative(href, (env as unknown as RenderEnv).path);
     if (local !== null) {
       if (local.toLowerCase().endsWith(".md")) {
         token.attrSet("href", noteUrl(local.slice(0, -3)));
@@ -47,15 +45,15 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   };
 
   const defaultImage = md.renderer.rules.image!;
-  md.renderer.rules.image = (tokens, idx, options, env: RenderEnv, self) => {
+  md.renderer.rules.image = (tokens, idx, options, env, self) => {
     const token = tokens[idx]!;
-    const local = resolveRelative(token.attrGet("src") ?? "", env.path);
+    const local = resolveRelative(String(token.attrGet("src") ?? ""), (env as unknown as RenderEnv).path);
     if (local !== null) token.attrSet("src", fileUrl(local));
     token.attrSet("loading", "lazy");
     return defaultImage(tokens, idx, options, env, self);
   };
 
-  return (source, env) => md.render(source, env);
+  return (source, env) => md.render(source, { ...env });
 }
 
 /** `[[target]]` and `[[target|text]]`, on one line. */
@@ -78,8 +76,8 @@ function wikilinkRule(state: StateInline, silent: boolean): boolean {
 }
 
 /**
- * GFM task list items: `- [ ]`, `* [x]`, `1. [ ]`. The checkbox is shown read-only for now;
- * checking it in view mode (Requirements: 11) comes with saving.
+ * GFM task list items: `- [ ]`, `* [x]`, `1. [ ]`. The checkbox carries the item's source line
+ * (`data-line`), so checking it in view mode changes that line of the note (tasks.ts).
  */
 function taskListRule(state: StateCore): void {
   const tokens = state.tokens;
@@ -93,7 +91,8 @@ function taskListRule(state: StateCore): void {
     if (!first || !match) continue;
     first.content = first.content.slice(match[0].length);
     const box = new state.Token("html_inline", "", 0);
-    box.content = `<input type="checkbox" class="task-checkbox" disabled${match[1] === " " ? "" : " checked"}> `;
+    const line = tokens[i - 2]!.map?.[0] ?? -1;
+    box.content = `<input type="checkbox" class="task-checkbox" data-line="${line}"${match[1] === " " ? "" : " checked"}> `;
     inline.children!.unshift(box);
     addClass(tokens[i - 2]!, "task-list-item");
     for (let j = i - 3; j >= 0; j--) {
@@ -107,6 +106,6 @@ function taskListRule(state: StateCore): void {
 }
 
 function addClass(token: Token, cls: string): void {
-  const current = token.attrGet("class");
+  const current = token.attrGet("class") === null ? null : String(token.attrGet("class"));
   if (!current?.split(" ").includes(cls)) token.attrSet("class", current ? `${current} ${cls}` : cls);
 }

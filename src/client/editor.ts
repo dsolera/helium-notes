@@ -1,0 +1,76 @@
+/**
+ * The note editor: CodeMirror 6 with Markdown (GFM) highlighting. Loaded only when a note
+ * enters edit mode (Requirements: Stack 9), through a dynamic import in views.ts.
+ *
+ * The editor uses the page font, sizes and colours, and the same heading sizes as view mode,
+ * so a note looks the same in both. Native selection and caret are kept (no drawSelection):
+ * they behave best with the Android and iOS on-screen keyboards.
+ */
+import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { EditorState } from "@codemirror/state";
+import { EditorView, keymap } from "@codemirror/view";
+import { tags as t } from "@lezer/highlight";
+
+export interface Editor {
+  /** The note's text, with its original line endings. */
+  content(): string;
+  /** Replaces the whole text (for example with the other version after a conflict). */
+  setContent(content: string): void;
+  focus(): void;
+  destroy(): void;
+}
+
+const highlight = HighlightStyle.define([
+  { tag: t.heading1, fontSize: "1.5rem", fontWeight: "var(--weight-strong)" },
+  { tag: t.heading2, fontSize: "1.25rem", fontWeight: "var(--weight-strong)" },
+  { tag: t.heading3, fontSize: "1.125rem", fontWeight: "var(--weight-strong)" },
+  { tag: [t.heading4, t.heading5, t.heading6], fontWeight: "var(--weight-strong)" },
+  { tag: t.strong, fontWeight: "var(--weight-strong)" },
+  { tag: t.emphasis, fontStyle: "italic" },
+  { tag: t.strikethrough, textDecoration: "line-through" },
+  { tag: [t.link, t.url], color: "var(--accent)" },
+  { tag: t.monospace, backgroundColor: "var(--surface)", borderRadius: "0.25rem" },
+  { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: "var(--muted)" },
+  { tag: t.quote, color: "var(--muted)" },
+]);
+
+const theme = EditorView.theme({
+  "&": { color: "inherit", backgroundColor: "transparent", fontSize: "inherit" },
+  "&.cm-focused": { outline: "none" },
+  ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.5", overflow: "visible" },
+  ".cm-content": { padding: "0 0 40vh", caretColor: "var(--fg)" },
+  ".cm-line": { padding: "0" },
+});
+
+export function createEditor(parent: HTMLElement, content: string, onChange: (content: string) => void): Editor {
+  const crlf = content.includes("\r\n");
+  const view = new EditorView({
+    parent,
+    state: EditorState.create({
+      doc: content,
+      extensions: [
+        crlf ? EditorState.lineSeparator.of("\r\n") : [],
+        history(),
+        keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+        markdown({ base: markdownLanguage }),
+        syntaxHighlighting(highlight),
+        EditorView.lineWrapping,
+        EditorView.contentAttributes.of({ autocapitalize: "sentences", autocorrect: "on", spellcheck: "true" }),
+        theme,
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged) onChange(update.state.sliceDoc());
+        }),
+      ],
+    }),
+  });
+  return {
+    content: () => view.state.sliceDoc(),
+    setContent(text) {
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+    },
+    focus: () => view.focus(),
+    destroy: () => view.destroy(),
+  };
+}

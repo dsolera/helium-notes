@@ -17,12 +17,18 @@ export function setSessionEndedHandler(handler: () => void): void {
   onSessionEnded = handler;
 }
 
-export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+/**
+ * Calls the API. `keepalive` lets a request finish while the page is being hidden or closed
+ * (used to save edits); browsers allow it only for small bodies, so it is dropped for big ones.
+ */
+export async function api<T>(method: string, path: string, body?: unknown, options: { keepalive?: boolean } = {}): Promise<T> {
+  const json = body === undefined ? undefined : JSON.stringify(body);
   const res = await fetch(path, {
     method,
     credentials: "same-origin",
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: json === undefined ? undefined : { "Content-Type": "application/json" },
+    body: json,
+    keepalive: options.keepalive === true && (json?.length ?? 0) < 60_000,
   });
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {

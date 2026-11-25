@@ -1,11 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApi } from "./api";
 import { Auth } from "./auth/auth";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
+import { noteVersion } from "./notes";
 
 const SAMPLES = join(import.meta.dir, "..", "..", "samples", "notes");
 const OUTSIDE = "MARKLING-OUTSIDE-NOTES-41c2";
@@ -44,6 +45,25 @@ function get(path: string, withSession = true): Promise<Response> {
   );
 }
 
+function put(path: string, body: unknown, withSession = true): Promise<Response> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (withSession) headers.Cookie = cookie;
+  return Promise.resolve(
+    api.fetch(
+      new Request(`http://markling.test/api/note?path=${encodeURIComponent(path)}`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(body),
+      }),
+      {},
+    ),
+  );
+}
+
+async function read(path: string): Promise<{ content: string; version: string }> {
+  return (await (await get(`/api/note?path=${encodeURIComponent(path)}`)).json()) as { content: string; version: string };
+}
+
 const q = (path: string) => encodeURIComponent(path);
 
 describe("notes", () => {
@@ -76,6 +96,94 @@ describe("notes", () => {
   test("a missing note is 404", async () => {
     expect((await get(`/api/note?path=${q("Reading list")}`)).status).toBe(404);
     expect((await get("/api/note")).status).toBe(404);
+  });
+});
+
+describe("saving", () => {
+  test("saves a note when it has not changed since it was read", async () => {
+    const before = await read("projects/Ideas");
+    expect(before.version).toBe(noteVersion(before.content));
+    const content = before.content + "- Compost bin\n";
+    const res = await put("projects/Ideas", { content, base: before.version });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { version: string }).version).toBe(noteVersion(content));
+    expect(await readFile(join(dataDir, "notes", "projects", "Ideas.md"), "utf8")).toBe(content);
+  });
+
+  test("refuses to overwrite a note changed elsewhere, and returns the current version", async () => {
+    const before = await read("work/Ideas");
+    const file = join(dataDir, "notes", "work", "Ideas.md");
+    await writeFile(file, "changed in another editor\n");
+    const res = await put("work/Ideas", { content: "mine\n", base: before.version });
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { version: string; content: string };
+    expect(body.content).toBe("changed in another editor\n");
+    expect(body.version).toBe(noteVersion(body.content));
+    expect(await readFile(file, "utf8")).toBe("changed in another editor\n");
+    // Saving again from the version just seen goes through.
+    expect((await put("work/Ideas", { content: "mine\n", base: body.version })).status).toBe(200);
+  });
+
+  test("keeps CRLF line endings and the file's permissions", async () => {
+    const file = join(dataDir, "notes", "recipes", "Pasta al pomodoro.md");
+    const { chmod } = await import("node:fs/promises");
+    await chmod(file, 0o640);
+    const before = await read("recipes/Pasta al pomodoro");
+    const content = "# Pasta\r\n\r\nWith CRLF.\r\n";
+    expect((await put("recipes/Pasta al pomodoro", { content, base: before.version })).status).toBe(200);
+    expect(await readFile(file, "utf8")).toBe(content);
+    expect((await stat(file)).mode & 0o777).toBe(0o640);
+  });
+
+  test("creates a new note, in new folders too, but not over an existing one", async () => {
+    expect((await put("books/fiction/Reading list", { content: "# Reading list\n", base: null })).status).toBe(200);
+    expect(await readFile(join(dataDir, "notes", "books", "fiction", "Reading list.md"), "utf8")).toBe("# Reading list\n");
+    const res = await put("Welcome", { content: "replaced\n", base: null });
+    expect(res.status).toBe(409);
+    expect(await readFile(join(dataDir, "notes", "Welcome.md"), "utf8")).toStartWith("# Welcome");
+  });
+
+  test("a note deleted elsewhere is a conflict, with no current version", async () => {
+    await writeFile(join(dataDir, "notes", "Temp.md"), "temp\n");
+    const before = await read("Temp");
+    await rm(join(dataDir, "notes", "Temp.md"));
+    const res = await put("Temp", { content: "mine\n", base: before.version });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { version: string | null }).version).toBeNull();
+  });
+
+  test("parallel saves from the same version: one wins, the other is a conflict", async () => {
+    const before = await read("Markdown showcase");
+    const results = await Promise.all(
+      ["a\n", "b\n", "c\n"].map((content) => put("Markdown showcase", { content, base: before.version })),
+    );
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+  });
+
+  test("leaves no temporary files behind", async () => {
+    // Not recursive: the test data has a symbolic link loop on purpose.
+    for (const dir of ["", "projects", "work", "recipes", "books/fiction"]) {
+      const names = await readdir(join(dataDir, "notes", dir));
+      expect(names.filter((f) => f.includes(".markling-"))).toEqual([]);
+    }
+  });
+
+  test.each(["../outside", ".hidden-new", "escape-dir/new", "a//b", "projects/.git/x", ""])("refuses to write %p", async (path) => {
+    const res = await put(path, { content: "x\n", base: null });
+    expect(res.status).toBe(400);
+    expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toContain(OUTSIDE);
+    expect(await stat(join(dataDir, "outside.md")).catch(() => null)).toBeNull();
+    expect(await stat(join(dataDir, "new.md")).catch(() => null)).toBeNull();
+  });
+
+  test("refuses bad bodies and notes that are too large", async () => {
+    expect((await put("New", { content: 1, base: null })).status).toBe(400);
+    expect((await put("New", { content: "x" })).status).toBe(400);
+    expect((await put("New", { content: "x".repeat(5 * 1024 * 1024 + 1), base: null })).status).toBe(413);
+  });
+
+  test("refuses to save without a session", async () => {
+    expect((await put("Welcome", { content: "x", base: null }, false)).status).toBe(401);
   });
 });
 

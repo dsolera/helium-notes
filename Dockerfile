@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Bun version used to build Markling. Keep in sync with compose.yaml.
-ARG BUN_VERSION=1.3
+ARG BUN_VERSION=1.4
 
 # ---------------------------------------------------------------------------
 # Build stage: install dependencies, type-check, compile a single executable

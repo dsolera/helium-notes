@@ -3,7 +3,8 @@ import { h } from "./dom";
 import { registerFonts } from "./fonts";
 import { header } from "./header";
 import { notePathFromUrl } from "./links";
-import { homeView, loginView, noteView, passwordView, sessionsView, setupView, type View, type ViewContext } from "./views";
+import { noteView } from "./note-view";
+import { homeView, loginView, passwordView, sessionsView, setupView, type View, type ViewContext } from "./views";
 import { wipeLocalData } from "./wipe";
 
 registerFonts();
@@ -24,13 +25,18 @@ const ctx: ViewContext = {
   },
 };
 
+/** The screen shown now, told when it is replaced or the app is hidden. */
+let current: View | null = null;
+
 function render(view: View, signedIn: boolean): void {
+  current?.dispose?.();
+  current = view;
   document.title = `${view.title} · Markling`;
   app.replaceChildren(
     h(
       "div",
       { class: "shell" },
-      header({ title: view.title, signedIn, onLogout: () => void logout() }),
+      header({ title: view.title, signedIn, onLogout: () => void logout(), actions: view.actions }),
       h("main", { class: "content" }, view.content),
     ),
   );
@@ -38,7 +44,7 @@ function render(view: View, signedIn: boolean): void {
 
 function showRoute(): void {
   const notePath = notePathFromUrl(location.pathname);
-  if (notePath !== null) render(noteView(notePath), true);
+  if (notePath !== null) render(noteView(notePath, ctx), true);
   else render((routes[location.pathname] ?? homeView)(ctx), true);
   window.scrollTo(0, 0);
 }
@@ -91,7 +97,10 @@ setSessionEndedHandler(() => void start());
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void start({ onlyIfEnded: true });
+  // Phones may kill a hidden app without warning: save edits now (Requirements: 6).
+  else current?.onHide?.();
 });
+window.addEventListener("pagehide", () => current?.onHide?.());
 window.addEventListener("online", () => void start({ onlyIfEnded: true }));
 
 // In-app links: navigate without reloading the page.
