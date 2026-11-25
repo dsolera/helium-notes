@@ -10,6 +10,8 @@
 #   MARKLING_HOST_PORT  port on the host      (default: 3000)
 #   MARKLING_DATA       data folder on host   (default: ./data)
 #   PUID / PGID         owner of the files    (default: 1000)
+#   MARKLING_TRUSTED_PROXIES  reverse proxies allowed to set X-Forwarded-For,
+#                       e.g. 172.16.0.0/12    (default: none, see README.md)
 
 # Own project name, so it can run next to the development compose.yaml.
 name: markling
@@ -21,6 +23,7 @@ services:
     environment:
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
+      MARKLING_TRUSTED_PROXIES: ${MARKLING_TRUSTED_PROXIES:-}
     ports:
       - "${MARKLING_HOST_PORT:-3000}:3000"
     volumes:

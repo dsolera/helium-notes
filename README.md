@@ -21,6 +21,7 @@ docker run -d --name markling --restart unless-stopped \
   -p 3000:3000 \
   -v /path/to/notes:/data \
   -e PUID=1000 -e PGID=1000 \
+  -e MARKLING_TRUSTED_PROXIES=172.16.0.0/12 \
   markling:latest
 ```
 
@@ -49,6 +50,18 @@ docker compose -f compose.image.yaml exec markling /app/markling reset-password
 | `MARKLING_PORT` | `3000` | HTTP port inside the container |
 | `MARKLING_DATA_DIR` | `/data` | Folder holding all application data |
 | `PUID` / `PGID` | `1000` | User and group that own the files in the data folder |
+| `MARKLING_TRUSTED_PROXIES` | none | Reverse proxies allowed to set the client address with `X-Forwarded-For`, as addresses or CIDR ranges separated by commas, e.g. `172.16.0.0/12` |
+
+### Behind a reverse proxy
+
+Failed logins are rate-limited per client address. Behind a reverse proxy every request seems to come from the proxy, so all devices would share one limit. List the proxy's address in `MARKLING_TRUSTED_PROXIES` and make sure it sets `X-Forwarded-For` (Caddy and Traefik do by default; with nginx add `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`).
+
+Which address to list depends on how the proxy reaches the container:
+
+* Proxy in a container on the same Docker network: its address on that network. Docker networks use `172.16.0.0/12` by default, which covers it even when the address changes.
+* Proxy on the host or on another machine, through the published port: the Docker gateway (often `172.17.0.1` or `172.18.0.1`) or that machine's LAN address.
+
+Only list addresses you control: a listed address can claim to be any client. With nothing listed, `X-Forwarded-For` is ignored.
 
 ## Development
 

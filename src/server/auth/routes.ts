@@ -5,17 +5,20 @@ import { createMiddleware } from "hono/factory";
 import type { Auth } from "./auth";
 import { describeDevice } from "./device";
 import { checkNewPassword } from "./password";
-import type { Session } from "./sessions";
+import { SESSION_IDLE_TIMEOUT_MS, type Session } from "./sessions";
 
 export type AuthEnv = {
-  Bindings: { /** Client address as seen by the server (the reverse proxy, behind one). */ ip?: string };
+  Bindings: { /** Client address: the peer, or from X-Forwarded-For when the peer is a trusted proxy. */ ip?: string };
   Variables: { session: Session };
 };
 
 export const SESSION_COOKIE = "markling_session";
 
-/** The cookie lives long; the server ends idle sessions on its own (SESSION_IDLE_TIMEOUT_MS). */
-const COOKIE_MAX_AGE_S = 365 * 24 * 60 * 60;
+/**
+ * The cookie expires with the session's idle timeout and is renewed whenever the session is used,
+ * so a session in regular use never expires (only logout or ending it does).
+ */
+const COOKIE_MAX_AGE_S = Math.floor(SESSION_IDLE_TIMEOUT_MS / 1000);
 
 /**
  * Sent when a device's session has ended: over HTTPS the browser wipes everything Markling keeps
@@ -181,13 +184,19 @@ type Resolved =
 async function resolveSession(c: Context<AuthEnv>, auth: Auth): Promise<Resolved> {
   const token = getCookie(c, SESSION_COOKIE);
   if (!(await auth.passwordIsSet())) return { state: "setup", token };
-  const session = token ? auth.sessions.validate(token) : null;
-  return session ? { state: "authenticated", session } : { state: "login", token };
+  const result = token ? auth.sessions.validate(token) : null;
+  if (!result) return { state: "login", token };
+  if (result.renewed) setSessionCookie(c, token!);
+  return { state: "authenticated", session: result.session };
 }
 
 function startSession(c: Context<AuthEnv>, auth: Auth, body: unknown): void {
   const installed = typeof body === "object" && body !== null && (body as Record<string, unknown>).installed === true;
   const { token } = auth.sessions.create(c.req.header("user-agent") ?? "", installed);
+  setSessionCookie(c, token);
+}
+
+function setSessionCookie(c: Context<AuthEnv>, token: string): void {
   setCookie(c, SESSION_COOKIE, token, {
     path: "/",
     httpOnly: true,

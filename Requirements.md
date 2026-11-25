@@ -90,7 +90,8 @@ Markling is built for one person. It should be simple to run, simple to understa
     * Only a hash of the password is stored (argon2id), in the data volume, never in environment variables or configuration files.
     * On first run no password is set. Markling prints a one-time **setup code** to its log, and the password is chosen in the app by entering that code, so reaching the server first is not enough to claim it.
     * A forgotten password is reset with `markling reset-password` run inside the container. It ends every session and a new setup code is printed.
-    * A session ends after 90 days without use.
+    * A session ends after 30 days without use. A session in use has no time limit: it lasts until logout or until it is ended from the sessions page.
+    * Rate limiting counts per client address. Behind a reverse proxy, the client address is taken from `X-Forwarded-For` only when the request comes from a proxy listed in `MARKLING_TRUSTED_PROXIES`.
 38. The user can be logged in on several devices and browsers at the same time (for example a phone, a laptop and the installed PWA). Each login creates its own session; logging in or out on one device never ends the sessions on the others. Sessions are stored in the data volume, so they survive a container restart or update.
 39. **Remote session wiping**: a sessions page lists every active session (device and browser, when it logged in, when it was last used, and which one is the current device). From it the user can end any single session, or all sessions except the current one, for example after losing a phone.
     * An ended session stops working at once: its next request is refused and the device returns to the login page.

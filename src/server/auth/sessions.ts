@@ -2,10 +2,13 @@ import { Database } from "bun:sqlite";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** A session ends after this long without any request from its device. */
-export const SESSION_IDLE_TIMEOUT_MS = 90 * DAY_MS;
+/**
+ * A session ends after this long without any request from its device. There is no absolute
+ * limit: a session in use lasts until logout or until it is ended from the sessions page.
+ */
+export const SESSION_IDLE_TIMEOUT_MS = 30 * DAY_MS;
 
-/** `last_used_at` is written at most this often per session, not on every request. */
+/** `last_used_at` (and the cookie's expiry) is renewed at most this often, not on every request. */
 const TOUCH_INTERVAL_MS = 60 * 1000;
 
 const MAX_TOKEN_LENGTH = 128;
@@ -95,8 +98,11 @@ export class SessionStore {
     return { session, token };
   }
 
-  /** Returns the session for a token, or null when it does not exist or has expired. Records the use. */
-  validate(token: string): Session | null {
+  /**
+   * Returns the session for a token, or null when it does not exist or has expired. Records the
+   * use; `renewed` tells that it was recorded now, so the cookie's expiry should be renewed too.
+   */
+  validate(token: string): { session: Session; renewed: boolean } | null {
     if (!token || token.length > MAX_TOKEN_LENGTH) return null;
     const tokenHash = hashToken(token);
     const row = this.db
@@ -109,11 +115,12 @@ export class SessionStore {
       this.delete(row.id);
       return null;
     }
-    if (now - row.last_used_at > TOUCH_INTERVAL_MS) {
+    const renewed = now - row.last_used_at > TOUCH_INTERVAL_MS;
+    if (renewed) {
       this.db.query("UPDATE sessions SET last_used_at = $now WHERE id = $id").run({ now, id: row.id });
       row.last_used_at = now;
     }
-    return toSession(row);
+    return { session: toSession(row), renewed };
   }
 
   /** All active sessions, most recently used first. */

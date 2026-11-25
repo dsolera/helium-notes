@@ -3,6 +3,7 @@ import { createApi } from "./api";
 import { Auth, passwordFile } from "./auth/auth";
 import { PasswordStore } from "./auth/password";
 import { loadConfig } from "./config";
+import { clientAddress } from "./net";
 import { ensureDataDirs } from "./storage";
 
 const config = loadConfig();
@@ -46,7 +47,10 @@ async function main(): Promise<void> {
     hostname: config.host,
     development: config.dev,
     routes: {
-      "/api/*": (req, server) => api.fetch(req, { ip: server.requestIP(req)?.address }),
+      "/api/*": (req, server) =>
+        api.fetch(req, {
+          ip: clientAddress(server.requestIP(req)?.address, req.headers.get("x-forwarded-for"), config.trustedProxies),
+        }),
       // Every other path is handled by the client app.
       "/*": index,
     },
@@ -55,6 +59,10 @@ async function main(): Promise<void> {
   console.log(
     `Markling ${config.version} listening on ${server.url} (data: ${config.dataDir}, ${config.dev ? "development" : "production"})`,
   );
+
+  if (config.trustedProxies.length > 0) {
+    console.log(`Trusting X-Forwarded-For from: ${config.trustedProxies.map((r) => r.text).join(", ")}`);
+  }
 
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.on(signal, () => {

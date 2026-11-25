@@ -21,7 +21,7 @@ let logs: string[];
 let clock: number;
 let app: ReturnType<typeof createApi>;
 
-const config: Config = { port: 3000, host: "127.0.0.1", dataDir: "", dev: true, version: "test" };
+const config: Config = { port: 3000, host: "127.0.0.1", dataDir: "", dev: true, version: "test", trustedProxies: [] };
 
 beforeEach(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "markling-auth-"));
@@ -223,6 +223,29 @@ describe("login and sessions", () => {
     clock += SESSION_IDLE_TIMEOUT_MS / 2 + 1000;
     expect((await call("GET", "/api/sessions", { cookie: phone })).status).toBe(200);
     expect((await call("GET", "/api/sessions", { cookie: laptop })).status).toBe(401);
+  });
+
+  test("idle timeout is 30 days", () => {
+    expect(SESSION_IDLE_TIMEOUT_MS).toBe(30 * 24 * 60 * 60 * 1000);
+  });
+
+  test("a session used regularly never expires, and its cookie expiry is renewed", async () => {
+    const phone = await setUp();
+    const first = await call("GET", "/api/auth/status", { cookie: phone });
+    expect(first.headers.get("set-cookie")).toBeNull(); // Just created: nothing to renew yet.
+
+    // Used every 29 days for three years.
+    for (let i = 0; i < 38; i++) {
+      clock += 29 * 24 * 60 * 60 * 1000;
+      const res = await call("GET", "/api/sessions", { cookie: phone });
+      expect(res.status).toBe(200);
+      const cookie = res.headers.get("set-cookie")!;
+      expect(cookie).toContain(`${phone};`);
+      expect(cookie).toContain(`Max-Age=${SESSION_IDLE_TIMEOUT_MS / 1000}`);
+    }
+
+    // Not renewed again within the touch interval.
+    expect((await call("GET", "/api/sessions", { cookie: phone })).headers.get("set-cookie")).toBeNull();
   });
 });
 

@@ -1,3 +1,5 @@
+import { parseTrustedProxies, type IpRange } from "./net";
+
 export interface Config {
   /** HTTP port the server listens on. */
   port: number;
@@ -9,6 +11,8 @@ export interface Config {
   dev: boolean;
   /** Build version, set by the image build. */
   version: string;
+  /** Reverse proxies whose X-Forwarded-For header is believed (MARKLING_TRUSTED_PROXIES). */
+  trustedProxies: IpRange[];
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -24,5 +28,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dataDir: env.MARKLING_DATA_DIR ?? "./data",
     dev: env.NODE_ENV !== "production",
     version: env.MARKLING_VERSION ?? "dev",
+    trustedProxies: parseTrustedProxies(env.MARKLING_TRUSTED_PROXIES),
   };
 }
