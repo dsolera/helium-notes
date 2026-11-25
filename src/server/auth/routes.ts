@@ -1,0 +1,241 @@
+import type { Context } from "hono";
+import { Hono } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { createMiddleware } from "hono/factory";
+import type { Auth } from "./auth";
+import { describeDevice } from "./device";
+import { checkNewPassword } from "./password";
+import type { Session } from "./sessions";
+
+export type AuthEnv = {
+  Bindings: { /** Client address as seen by the server (the reverse proxy, behind one). */ ip?: string };
+  Variables: { session: Session };
+};
+
+export const SESSION_COOKIE = "markling_session";
+
+/** The cookie lives long; the server ends idle sessions on its own (SESSION_IDLE_TIMEOUT_MS). */
+const COOKIE_MAX_AGE_S = 365 * 24 * 60 * 60;
+
+/**
+ * Sent when a device's session has ended: over HTTPS the browser wipes everything Markling keeps
+ * on it (caches, storage, service worker). The client also wipes what it can itself, for plain HTTP.
+ */
+const CLEAR_SITE_DATA = '"cache", "cookies", "storage"';
+
+/** API paths reachable without a session. Everything else under /api requires one. */
+const PUBLIC_PATHS = new Set(["/api/health", "/api/auth/status", "/api/auth/setup", "/api/auth/login", "/api/auth/logout"]);
+
+type State = "setup" | "login" | "authenticated";
+
+/** Rejects state-changing requests sent by another site. Complements SameSite=Lax on the cookie. */
+export const sameOrigin = createMiddleware<AuthEnv>(async (c, next) => {
+  if (c.req.method === "GET" || c.req.method === "HEAD" || c.req.method === "OPTIONS") return next();
+  const origin = c.req.header("origin");
+  if (!origin) return next(); // Not sent by a browser.
+  const host = firstValue(c.req.header("x-forwarded-host")) ?? c.req.header("host");
+  let originHost: string | null = null;
+  try {
+    originHost = new URL(origin).host;
+  } catch {
+    // "null" or malformed: rejected below.
+  }
+  if (!host || originHost !== host) return c.json({ error: "forbidden_origin" }, 403);
+  return next();
+});
+
+/** Requires a valid session on every API path except the public ones. */
+export function requireSession(auth: Auth) {
+  return createMiddleware<AuthEnv>(async (c, next) => {
+    if (PUBLIC_PATHS.has(c.req.path)) return next();
+    const resolved = await resolveSession(c, auth);
+    if (resolved.state !== "authenticated") {
+      if (resolved.token) endDeviceSession(c);
+      return c.json({ error: "unauthenticated", state: resolved.state }, 401);
+    }
+    c.set("session", resolved.session);
+    return next();
+  });
+}
+
+/** Routes for setup, login, logout, password change and the sessions page. Mounted under /api. */
+export function authRoutes(auth: Auth) {
+  const r = new Hono<AuthEnv>();
+
+  r.get("/auth/status", async (c) => {
+    const resolved = await resolveSession(c, auth);
+    if (resolved.state !== "authenticated" && resolved.token) endDeviceSession(c);
+    return c.json({ state: resolved.state });
+  });
+
+  r.post("/auth/setup", async (c) => {
+    const body = await readBody(c);
+    const code = stringField(body, "code");
+    const password = stringField(body, "password");
+    if (code === null || password === null) return c.json({ error: "invalid_request" }, 400);
+    const weakness = checkNewPassword(password);
+    if (weakness) return c.json({ error: "weak_password", message: weakness }, 400);
+
+    const key = `setup:${clientKey(c)}`;
+    return auth.exclusive(async () => {
+      if (await auth.passwords.isSet()) return c.json({ error: "already_set" }, 409);
+      const wait = auth.throttle.retryAfterMs(key);
+      if (wait > 0) return tooManyAttempts(c, wait);
+      if (!auth.checkSetupCode(code)) {
+        auth.throttle.recordFailure(key);
+        return c.json({ error: "wrong_setup_code" }, 401);
+      }
+      auth.throttle.recordSuccess(key);
+      await auth.completeSetup(password);
+      startSession(c, auth, body);
+      return c.json({ state: "authenticated" satisfies State });
+    });
+  });
+
+  r.post("/auth/login", async (c) => {
+    const body = await readBody(c);
+    const password = stringField(body, "password");
+    if (password === null) return c.json({ error: "invalid_request" }, 400);
+
+    const key = `login:${clientKey(c)}`;
+    return auth.exclusive(async () => {
+      if (!(await auth.passwordIsSet())) return c.json({ error: "setup_required" }, 409);
+      const wait = auth.throttle.retryAfterMs(key);
+      if (wait > 0) return tooManyAttempts(c, wait);
+      if (!(await auth.passwords.verify(password))) {
+        auth.throttle.recordFailure(key);
+        return c.json({ error: "wrong_password" }, 401);
+      }
+      auth.throttle.recordSuccess(key);
+      startSession(c, auth, body);
+      return c.json({ state: "authenticated" satisfies State });
+    });
+  });
+
+  r.post("/auth/logout", (c) => {
+    const token = getCookie(c, SESSION_COOKIE);
+    if (token) auth.sessions.deleteByToken(token);
+    endDeviceSession(c);
+    return c.json({ state: "login" satisfies State });
+  });
+
+  r.post("/auth/password", async (c) => {
+    const body = await readBody(c);
+    const current = stringField(body, "current");
+    const password = stringField(body, "password");
+    if (current === null || password === null) return c.json({ error: "invalid_request" }, 400);
+    const weakness = checkNewPassword(password);
+    if (weakness) return c.json({ error: "weak_password", message: weakness }, 400);
+
+    const session = c.get("session");
+    const key = `login:${clientKey(c)}`;
+    return auth.exclusive(async () => {
+      const wait = auth.throttle.retryAfterMs(key);
+      if (wait > 0) return tooManyAttempts(c, wait);
+      // 403, not 401: a wrong current password must not look like an ended session to the client.
+      if (!(await auth.passwords.verify(current))) {
+        auth.throttle.recordFailure(key);
+        return c.json({ error: "wrong_password" }, 403);
+      }
+      auth.throttle.recordSuccess(key);
+      await auth.passwords.set(password);
+      const ended = auth.sessions.deleteAllExcept(session.id);
+      return c.json({ ended });
+    });
+  });
+
+  r.get("/sessions", (c) => {
+    const current = c.get("session");
+    const sessions = auth.sessions.list().map((s) => ({
+      id: s.id,
+      device: describeDevice(s.userAgent, s.installed),
+      createdAt: s.createdAt,
+      lastUsedAt: s.lastUsedAt,
+      current: s.id === current.id,
+    }));
+    return c.json({ sessions });
+  });
+
+  r.delete("/sessions/:id", (c) => {
+    const id = c.req.param("id");
+    if (!auth.sessions.delete(id)) return c.json({ error: "not_found" }, 404);
+    if (id === c.get("session").id) {
+      endDeviceSession(c);
+      return c.json({ state: "login" satisfies State });
+    }
+    return c.json({ state: "authenticated" satisfies State });
+  });
+
+  r.post("/sessions/end-others", (c) => {
+    const ended = auth.sessions.deleteAllExcept(c.get("session").id);
+    return c.json({ ended });
+  });
+
+  return r;
+}
+
+type Resolved =
+  | { state: "setup" | "login"; token: string | undefined }
+  | { state: "authenticated"; session: Session };
+
+async function resolveSession(c: Context<AuthEnv>, auth: Auth): Promise<Resolved> {
+  const token = getCookie(c, SESSION_COOKIE);
+  if (!(await auth.passwordIsSet())) return { state: "setup", token };
+  const session = token ? auth.sessions.validate(token) : null;
+  return session ? { state: "authenticated", session } : { state: "login", token };
+}
+
+function startSession(c: Context<AuthEnv>, auth: Auth, body: unknown): void {
+  const installed = typeof body === "object" && body !== null && (body as Record<string, unknown>).installed === true;
+  const { token } = auth.sessions.create(c.req.header("user-agent") ?? "", installed);
+  setCookie(c, SESSION_COOKIE, token, {
+    path: "/",
+    httpOnly: true,
+    secure: isHttps(c),
+    sameSite: "Lax",
+    maxAge: COOKIE_MAX_AGE_S,
+  });
+}
+
+/** Removes the cookie and asks the browser to wipe Markling's data on this device. */
+function endDeviceSession(c: Context<AuthEnv>): void {
+  deleteCookie(c, SESSION_COOKIE, { path: "/", secure: isHttps(c) });
+  c.header("Clear-Site-Data", CLEAR_SITE_DATA);
+}
+
+function tooManyAttempts(c: Context<AuthEnv>, waitMs: number) {
+  const retryAfter = Math.ceil(waitMs / 1000);
+  c.header("Retry-After", String(retryAfter));
+  return c.json({ error: "too_many_attempts", retryAfter }, 429);
+}
+
+/**
+ * HTTPS as seen by the browser. Behind a reverse proxy the server itself speaks plain HTTP, so the
+ * proxy's X-Forwarded-Proto is used. It only decides the cookie's Secure flag, so trusting it is safe.
+ */
+function isHttps(c: Context<AuthEnv>): boolean {
+  if (new URL(c.req.url).protocol === "https:") return true;
+  return firstValue(c.req.header("x-forwarded-proto")) === "https";
+}
+
+function clientKey(c: Context<AuthEnv>): string {
+  return c.env?.ip ?? "unknown";
+}
+
+async function readBody(c: Context<AuthEnv>): Promise<unknown> {
+  try {
+    return await c.req.json();
+  } catch {
+    return null;
+  }
+}
+
+function stringField(body: unknown, name: string): string | null {
+  if (typeof body !== "object" || body === null) return null;
+  const value = (body as Record<string, unknown>)[name];
+  return typeof value === "string" && value.length > 0 && value.length <= 4096 ? value : null;
+}
+
+function firstValue(header: string | undefined): string | undefined {
+  return header?.split(",")[0]?.trim() || undefined;
+}

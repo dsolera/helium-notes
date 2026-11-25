@@ -1,5 +1,7 @@
 import index from "../client/index.html";
 import { createApi } from "./api";
+import { Auth, passwordFile } from "./auth/auth";
+import { PasswordStore } from "./auth/password";
 import { loadConfig } from "./config";
 import { ensureDataDirs } from "./storage";
 
@@ -17,17 +19,34 @@ async function healthcheck(): Promise<never> {
   }
 }
 
+/**
+ * `markling reset-password`: removes the password. The running server then ends every session and
+ * prints a new setup code to its log. Only deletes a file, so it is safe to run as any user.
+ */
+async function resetPassword(): Promise<never> {
+  const removed = await new PasswordStore(passwordFile(config.dataDir)).remove();
+  console.log(
+    removed
+      ? "Password removed and all sessions ended. Open Markling and set a new password with the setup code printed in the server log."
+      : "No password was set. Open Markling and set one with the setup code printed in the server log.",
+  );
+  process.exit(0);
+}
+
 async function main(): Promise<void> {
   await ensureDataDirs(config.dataDir);
 
-  const api = createApi(config);
+  const auth = await Auth.open({ dataDir: config.dataDir });
+  setInterval(() => auth.sessions.prune(), 60 * 60 * 1000).unref();
+
+  const api = createApi(config, auth);
 
   const server = Bun.serve({
     port: config.port,
     hostname: config.host,
     development: config.dev,
     routes: {
-      "/api/*": (req) => api.fetch(req),
+      "/api/*": (req, server) => api.fetch(req, { ip: server.requestIP(req)?.address }),
       // Every other path is handled by the client app.
       "/*": index,
     },
@@ -40,6 +59,7 @@ async function main(): Promise<void> {
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.on(signal, () => {
       server.stop();
+      auth.close();
       process.exit(0);
     });
   }
@@ -47,6 +67,8 @@ async function main(): Promise<void> {
 
 if (process.argv.includes("healthcheck")) {
   await healthcheck();
+} else if (process.argv.includes("reset-password")) {
+  await resetPassword();
 } else {
   await main();
 }

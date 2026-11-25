@@ -5,7 +5,7 @@ Personal note-taking app. The spec is [Requirements.md](Requirements.md): read i
 ## Environment
 
 - Development happens in a Linux VM (Ubuntu 26.04 LTS in VirtualBox), set up as described in [docs/dev-environment.md](docs/dev-environment.md). Record any change to the environment there. All development happens inside the VM, with Claude Desktop for Linux. Only Docker, git, tmux, SSH and Claude Desktop are installed on it. Do not install Bun, Node or other tools on it: run everything through containers.
-- Dev server: `docker compose up` (hot reload, port 3000, LAN only). Type-check: `docker compose run --rm markling bun run typecheck`.
+- Dev server: `docker compose up` (hot reload, port 3000, LAN only). Type-check: `docker compose run --rm markling bun run typecheck`. Tests: `docker compose run --rm markling bun test`.
 - Production image: `scripts/build-image.sh`. AMD64 only for now; do not add anything that prevents ARM64 later.
 - Never expose the development environment to the internet. HTTPS features (PWA, service worker, offline) are tested on a staging container on the NAS.
 

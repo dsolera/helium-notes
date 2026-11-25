@@ -1,11 +1,17 @@
 import { Hono } from "hono";
+import type { Auth } from "./auth/auth";
+import { authRoutes, requireSession, sameOrigin, type AuthEnv } from "./auth/routes";
 import type { Config } from "./config";
 
 /** Internal API used by Markling's own frontend. Not a public, stable interface. */
-export function createApi(config: Config) {
-  const api = new Hono().basePath("/api");
+export function createApi(config: Config, auth: Auth) {
+  const api = new Hono<AuthEnv>().basePath("/api");
+
+  api.use(sameOrigin);
+  api.use(requireSession(auth));
 
   api.get("/health", (c) => c.json({ status: "ok", version: config.version }));
+  api.route("/", authRoutes(auth));
 
   api.notFound((c) => c.json({ error: "Not found" }, 404));
 

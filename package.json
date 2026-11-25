@@ -7,7 +7,9 @@
     "dev": "bun --hot src/server/index.ts",
     "start": "bun src/server/index.ts",
     "typecheck": "tsc --noEmit",
-    "build": "bun build --compile --minify --sourcemap --target=bun-linux-x64-baseline src/server/index.ts --outfile dist/markling"
+    "build": "bun build --compile --minify --sourcemap --target=bun-linux-x64-baseline src/server/index.ts --outfile dist/markling",
+    "test": "bun test",
+    "reset-password": "bun src/server/index.ts reset-password"
   },
   "dependencies": {
     "hono": "^4.6.0"
