@@ -105,28 +105,42 @@ Not needed for daily work, which happens inside the VM. Useful for copying files
 
 Claude Desktop for Linux (beta) includes Claude Code in its Code tab, so the CLI and Node are not needed. See Anthropic's [Claude Desktop on Linux](https://code.claude.com/docs/en/desktop-linux) page for the current steps.
 
-- [ ] Add Anthropic's apt repository and install the app:
+- [x] Add Anthropic's apt repository and install the app:
   ```bash
   sudo curl -fsSLo /usr/share/keyrings/claude-desktop-archive-keyring.asc https://downloads.claude.ai/claude-desktop/key.asc
   echo "deb [signed-by=/usr/share/keyrings/claude-desktop-archive-keyring.asc] https://downloads.claude.ai/claude-desktop/apt/stable stable main" | sudo tee /etc/apt/sources.list.d/claude-desktop.list
   sudo apt update && sudo apt install claude-desktop
   ```
-- [ ] Launch Claude from the applications menu (or `claude-desktop`) and sign in.
+- [x] Launch Claude from the applications menu (or `claude-desktop`) and sign in.
 - [ ] Open the **Code** tab and start a session on the repository folder.
 
 The app doesn't update itself on Linux: updates arrive with `sudo apt update && sudo apt upgrade`.
 
 ## 6. Repository
 
-- [ ] Clone the repository:
+The clone lives at `~/code/markling-notes`, on the VM's own disk. Never put it in a VirtualBox shared folder: file-change notifications (needed for hot reload), permissions and speed all break there.
+
+GitHub access uses an SSH key that belongs to this VM only, so it needs no extra tools and can be revoked on its own.
+
+- [ ] Create the VM's SSH key:
   ```bash
-  git clone https://github.com/dsolera/markling-notes.git
+  ssh-keygen -t ed25519 -C "markling-dev-vm"
+  cat ~/.ssh/id_ed25519.pub
   ```
-- [ ] Set up GitHub authentication for pushing (an SSH key added to GitHub, or a personal access token).
+- [ ] Add the public key on GitHub: *Settings → SSH and GPG keys → New SSH key*, title "markling-dev-vm".
+- [ ] Check the connection (accept GitHub's host key on first use):
+  ```bash
+  ssh -T git@github.com
+  ```
 - [ ] Set the commit identity:
   ```bash
   git config --global user.name "<name>"
   git config --global user.email "<email>"
+  ```
+- [ ] Clone the repository:
+  ```bash
+  mkdir -p ~/code && cd ~/code
+  git clone git@github.com:dsolera/markling-notes.git
   ```
 
 ## 7. First run
@@ -154,3 +168,4 @@ The app doesn't update itself on Linux: updates arrive with `sudo apt update && 
 | 2026-11-25 | Set both network adapters to virtio-net |
 | 2026-11-25 | Installed Docker Engine and the Compose plugin; both work, without `sudo` |
 | 2026-11-25 | Checked routing: the NAT default route has the lower metric, so internet traffic uses NAT; no change needed |
+| 2026-11-25 | Installed Claude Desktop for Linux and signed in |
