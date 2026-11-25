@@ -5,7 +5,7 @@ export interface Config {
   port: number;
   /** Interface the server binds to. */
   host: string;
-  /** Folder holding notes, attachments and the index. */
+  /** The data volume: notes (with their attachments), the index, config and sessions. */
   dataDir: string;
   /** Development mode: hot reload, unminified client bundle. */
   dev: boolean;

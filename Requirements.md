@@ -15,8 +15,10 @@ Markling is built for one person. It should be simple to run, simple to understa
 
 ### Storage
 
-1. Notes are stored as plain Markdown files (`.md`) in a data folder.
-2. Attachments (images, documents, any other file) are stored as-is in the data folder.
+1. Notes are stored as plain Markdown files (`.md`) in the `notes` folder of the data volume, organised in subfolders of any depth.
+    * A note's name is its file name without `.md`; its path includes the folders. For example `notes/work/Ideas.md` is the note "Ideas", with path `work/Ideas`.
+    * Files and folders whose names start with a dot (for example `.git`) are ignored.
+2. Attachments (images, documents, any file that is not a note) are stored as-is anywhere inside the `notes` folder, next to the notes. Notes link to them with standard Markdown links and relative paths, so the links also work in other editors.
 3. Changes made to files outside Markling (for example with another editor) are detected and indexed.
 
 ### Viewing and editing
@@ -33,9 +35,10 @@ Markling is built for one person. It should be simple to run, simple to understa
 ### Links
 
 12. Notes link to each other with wikilinks: `[[Note Name]]` or `[[Note Name|Display Text]]`.
-13. A link to a note that does not exist yet is shown as such, and opening it creates the note.
+    * Notes in different folders may have the same name. `[[Ideas]]` links to the note named "Ideas" when only one exists. When several do, the link includes the folder: `[[work/Ideas]]`.
+13. A link to a note that does not exist yet is shown as such, and opening it creates the note: in the folder given in the link, or at the top of the `notes` folder when the link has none.
 14. Each note shows its **backlinks** (the notes that link to it).
-15. When a note is renamed, all wikilinks pointing to it are updated in every other note.
+15. When a note is renamed or moved to another folder, all wikilinks pointing to it are updated in every other note. Relative links to attachments inside a moved note are updated too, and so are links to an attachment that is renamed or moved.
 
 ### Hashtags
 
@@ -60,7 +63,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 ### Journal
 
 25. A **Today** action opens the journal note for the current day, creating it from a configurable template if it does not exist.
-26. Journal notes are ordinary notes, stored one per day (for example `journal/2026-11-24.md`).
+26. Journal notes are ordinary notes, stored one per day in the `journal` subfolder of the notes (for example `notes/journal/2026-11-24.md`). The folder is configurable.
 
 ### Widgets
 
@@ -73,7 +76,8 @@ Markling is built for one person. It should be simple to run, simple to understa
 ### Attachments
 
 29. Files can be attached by pasting or dropping them into the editor, or by picking them (including from the phone camera). A link is inserted into the note.
-30. An attachment manager lists all attachments, shows which notes use each one, finds unused attachments, and renames or deletes them.
+    * An attached file is saved in an `attachments` subfolder next to the note: a file attached to `notes/projects/Plan.md` goes to `notes/projects/attachments/`, and the inserted link is relative (`attachments/photo.jpg`). If a file with that name already exists, a number is added to the new one.
+30. An attachment manager lists all attachments (every file in the notes folder that is not a note, wherever it is), shows which notes use each one, finds unused attachments, and renames, moves or deletes them.
 
 ### Mobile, PWA and offline
 
@@ -116,9 +120,9 @@ Markling is built for one person. It should be simple to run, simple to understa
 
 ```
 /data
-  pages/          Markdown notes
-  journal/        daily notes
-  attachments/    attached files
+  notes/          Markdown notes and attachments, in subfolders of any depth
+    journal/      daily notes (folder name configurable)
+    …/attachments/  files attached from the editor, next to the note they belong to
   config.yaml     optional configuration
   .auth/          password hash and login sessions (not rebuildable: deleting it logs out every device)
   .index.db       search index, can be deleted and rebuilt at any time

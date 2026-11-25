@@ -25,14 +25,16 @@ let config: Config;
 
 beforeAll(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "markling-server-"));
-  for (const sub of ["pages", "journal", "attachments", "attachments/sub"]) {
+  // Notes in subfolders, with attachments anywhere among them (Requirements: Storage).
+  for (const sub of ["notes/journal", "notes/projects/attachments", "notes/projects/deep/attachments"]) {
     await mkdir(join(dataDir, sub), { recursive: true });
   }
-  await writeFile(join(dataDir, "pages", "secret.md"), `# Secret\n${MARKER} note\n`);
-  await writeFile(join(dataDir, "pages", "index.html"), `<p>${MARKER} html note</p>`);
-  await writeFile(join(dataDir, "journal", "2026-11-25.md"), `${MARKER} journal\n`);
-  await writeFile(join(dataDir, "attachments", "secret.txt"), `${MARKER} attachment\n`);
-  await writeFile(join(dataDir, "attachments", "sub", "photo.jpg"), `${MARKER} photo\n`);
+  await writeFile(join(dataDir, "notes", "secret.md"), `# Secret\n${MARKER} note\n`);
+  await writeFile(join(dataDir, "notes", "index.html"), `<p>${MARKER} html file among the notes</p>`);
+  await writeFile(join(dataDir, "notes", "journal", "2026-11-25.md"), `${MARKER} journal\n`);
+  await writeFile(join(dataDir, "notes", "projects", "Plan.md"), `${MARKER} note in a subfolder\n`);
+  await writeFile(join(dataDir, "notes", "projects", "attachments", "secret.txt"), `${MARKER} attachment\n`);
+  await writeFile(join(dataDir, "notes", "projects", "deep", "attachments", "photo.jpg"), `${MARKER} photo\n`);
   await writeFile(join(dataDir, "config.yaml"), `# ${MARKER} config\n`);
   await writeFile(join(dataDir, ".index.db"), `${MARKER} index\n`);
   auth = await Auth.open({ dataDir, log: () => {} });
@@ -87,7 +89,7 @@ describe("API", () => {
 
   test("unknown API paths are refused too, not just missing", async () => {
     const api = createApi(config, auth);
-    for (const path of ["/api/notes/secret", "/api/pages/secret.md", "/api/attachments/secret.txt", "/api/files"]) {
+    for (const path of ["/api/notes/secret", "/api/notes/secret.md", "/api/attachments/secret.txt", "/api/files"]) {
       const res = await api.fetch(new Request(`http://markling.test${path}`), {});
       expect(res.status).toBe(401);
     }
@@ -132,41 +134,47 @@ function rawGet(port: number, path: string): Promise<{ status: number; body: str
 
 const PROBES = [
   "/",
-  "/pages/secret.md",
+  "/notes/secret.md",
   "/secret.md",
   "/secret",
-  "/data/pages/secret.md",
-  "/pages/index.html",
+  "/data/notes/secret.md",
+  "/notes/index.html",
+  "/index.html",
   "/journal/2026-11-25.md",
-  "/attachments/secret.txt",
-  "/attachments/sub/photo.jpg",
+  "/notes/journal/2026-11-25.md",
+  "/notes/projects/Plan.md",
+  "/projects/Plan.md",
+  "/notes/projects/attachments/secret.txt",
+  "/projects/attachments/secret.txt",
+  "/notes/projects/deep/attachments/photo.jpg",
+  "/projects/deep/attachments/photo.jpg",
   "/config.yaml",
   "/.index.db",
   "/.auth/password",
   "/.auth/sessions.db",
-  "/../pages/secret.md",
-  "/../../data/pages/secret.md",
-  "/%2e%2e/pages/secret.md",
-  "/%2e%2e/%2e%2e/data/pages/secret.md",
-  "/..%2fpages%2fsecret.md",
-  "/fonts/../pages/secret.md",
-  "/fonts/%2e%2e/pages/secret.md",
-  "/fonts/..%2f..%2fdata%2fpages%2fsecret.md",
-  "/api/../pages/secret.md",
-  "/api/%2e%2e/pages/secret.md",
-  "/api/pages/secret.md",
+  "/../notes/secret.md",
+  "/../../data/notes/secret.md",
+  "/%2e%2e/notes/secret.md",
+  "/%2e%2e/%2e%2e/data/notes/secret.md",
+  "/..%2fnotes%2fsecret.md",
+  "/fonts/../notes/secret.md",
+  "/fonts/%2e%2e/notes/secret.md",
+  "/fonts/..%2f..%2fdata%2fnotes%2fsecret.md",
+  "/api/../notes/secret.md",
+  "/api/%2e%2e/notes/secret.md",
+  "/api/notes/secret.md",
   "/api/notes/secret",
   "/api/attachments/secret.txt",
-  "//pages/secret.md",
-  "/pages//secret.md",
+  "//notes/secret.md",
+  "/notes//secret.md",
   "/PAGES/SECRET.MD",
-  "/pages/secret.md%00",
-  "/pages/secret.md?raw",
+  "/notes/secret.md%00",
+  "/notes/secret.md?raw",
   // Bun's development bundle is served under /_bun/.
-  "/_bun/pages/secret.md",
-  "/_bun/asset/../../pages/secret.md",
-  "/_bun/client/../../pages/secret.md",
-  "/_bun/client/%2e%2e/%2e%2e/pages/secret.md",
+  "/_bun/notes/secret.md",
+  "/_bun/asset/../../notes/secret.md",
+  "/_bun/client/../../notes/secret.md",
+  "/_bun/client/%2e%2e/%2e%2e/notes/secret.md",
 ];
 
 describe.each([false, true])("server without a session (development: %p)", (dev) => {
@@ -187,7 +195,7 @@ describe.each([false, true])("server without a session (development: %p)", (dev)
   });
 
   test("the data folder's absolute path does not return data", async () => {
-    for (const path of [`${dataDir}/pages/secret.md`, `/${encodeURIComponent(dataDir)}/pages/secret.md`]) {
+    for (const path of [`${dataDir}/notes/secret.md`, `/${encodeURIComponent(dataDir)}/notes/secret.md`]) {
       const res = await rawGet(server.port!, path);
       expect(res.body).not.toContain(MARKER);
     }

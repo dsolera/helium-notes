@@ -53,3 +53,23 @@ If wanted later, Markling could prefer a locally installed "iA Writer Mono" and 
 * The CSS variable `--weight-strong` (600) is the only bold weight. `b`, `strong`, `th` and `h1`–`h6`, which browsers make 700 by default, are set to it.
 * `font-synthesis: none`: the browser never fakes a bold or a slanted italic, so every style on screen is a real font file. Asking for 700 anywhere would show 600 (the nearest bundled weight), but should not be done.
 * Heading levels are not settled yet: with a single heading weight they will differ by size, or by keeping the `#` markers visible, decided together with the editor.
+
+## Notes folder layout (2026-11-25)
+
+**Decision.** All notes live in `/data/notes/`, in subfolders of any depth. Attachments are ordinary files anywhere in that tree, and the journal is its `journal/` subfolder. There is no separate `pages/`, `journal/` or `attachments/` folder at the top of the data volume. The rules are in [Requirements.md](../Requirements.md) (Storage, Links, Journal, Attachments, Data folder).
+
+**Why one tree.** It is how people organise files anyway, and how other Markdown tools (Obsidian, iA Writer, plain folders in git) see them, so the notes folder can be opened in any editor without surprises. Journal notes are ordinary notes and can have attachments like any other, so they belong in the same tree.
+
+**Where new attachments go: an `attachments/` folder next to the note.** A file attached to `notes/projects/Plan.md` is saved as `notes/projects/attachments/photo.jpg` and linked as `attachments/photo.jpg`. Compared with the alternatives:
+
+* Same folder as the note: simplest, but folders fill up with images and files between the notes.
+* One shared folder (`notes/attachments/`): easy to find, but links from deep folders become long (`../../attachments/...`) and break more easily when notes move.
+
+With the chosen layout, moving a folder moves its attachments with it, and the relative links keep working. Files placed anywhere else by hand are still attachments: the attachment manager finds every file that is not a note.
+
+**Links use relative paths and standard Markdown** (`![](attachments/photo.jpg)`), so they work in other editors and on GitHub. Markling rewrites them when a note or an attachment is moved or renamed.
+
+**Same note name in several folders: allowed, with the folder in the link when needed.** `[[Ideas]]` resolves when one note is called "Ideas"; when several are, the link must say which, as in `[[work/Ideas]]`. This is how Obsidian behaves, so it is familiar. Requiring unique names was rejected: Markling could enforce it for its own changes, but files added or renamed outside Markling could break it anyway.
+
+**Dot files are ignored.** Files and folders whose names start with a dot (`.git`, `.obsidian`, `.DS_Store`) are not notes or attachments, so the notes folder can be a git repository or shared with other tools.
+
