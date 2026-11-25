@@ -27,7 +27,9 @@ Markling is built for one person. It should be simple to run, simple to understa
 5. Editing is **explicit**: an Edit action switches the note to the editor.
 6. While editing, changes are **saved automatically** after a short pause and when the app is hidden or closed. Saving never silently overwrites a newer version of the file; a conflict is reported instead.
 7. Unsaved changes survive the browser or the app being closed or killed, and are offered for recovery on the next open.
-8. Markdown support covers CommonMark plus GitHub Flavored Markdown (tables, task lists, strikethrough, autolinks).
+8. Markdown support covers CommonMark plus GitHub Flavored Markdown (tables, task lists, strikethrough, autolinks), and:
+    * `==highlighted text==`, shown as highlighted (marked) text, in view mode and in the editor;
+    * syntax colouring inside fenced code blocks that name their language (` ```ts `), in view mode and in the editor, with the same colours in both.
 9. The editor is a well-known, actively maintained open-source editor component.
 10. External links with any protocol (`https://`, `mailto:`, etc.) are clickable.
 11. Task list items (`- [ ]`, `* [ ]`, `1. [ ]`) can be checked and unchecked in view mode, without entering edit mode.

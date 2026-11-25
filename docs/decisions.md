@@ -105,3 +105,23 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 **New notes.** Opening a note that does not exist (a dimmed link) opens the editor with a `# Name` heading. The file is created by the first save, so nothing is created if nothing is typed.
 
 **Tasks in view mode.** Checking a task changes only the `[ ]`/`[x]` character on that line of the file and saves with the same version check. If the note changed meanwhile, the latest version is shown instead.
+
+## Highlights and code colours (planned, 2026-11-25)
+
+**Decision.** Support `==highlight==` and syntax colouring in fenced code blocks (Requirements: 8), in both view mode and the editor. Both are doable with what Markling already uses; this is the plan, not built yet.
+
+**`==highlight==`.** The same syntax as Obsidian and iA Writer, so notes stay portable; other editors show the `==` as plain text, which is still readable.
+
+* View mode: rendered as `<mark>`. Either `markdown-it-mark`, published by the markdown-it project, if it is maintained and works with markdown-it 15, or a small inline rule in `markdown.ts` like the wikilink one (a few lines: `==`, text, `==`, not across lines).
+* Editor: a small `@lezer/markdown` extension that parses `==…==` as a Highlight node, styled like `<mark>`, with the `==` markers muted like other Markdown markers.
+* Style: a background colour from the theme (light and dark), no change of weight.
+
+**Code colours: one highlighter for both modes.** CodeMirror already parses code with Lezer grammars. Using the same grammars and the same `HighlightStyle` for view mode (with `highlightCode` from `@lezer/highlight`) gives identical colours while editing and reading, with no second library such as highlight.js or Shiki.
+
+* Languages come from `@codemirror/language-data`, which loads each grammar only when a block uses it. In the editor it is passed to `markdown({ codeLanguages })`.
+* View mode renders the note at once with plain code blocks, then loads the grammars needed and colours the blocks in place, so the first paint is never delayed and the main bundle stays small.
+* Colours: a small palette defined as CSS variables, with light and dark values, tuned for IBM Plex Mono. Only colour and italic: weights stay 400 and 600 (see the font weights decision).
+* Blocks without a language, or with an unknown one, stay plain.
+
+**To check when building it:** the size of each lazily loaded grammar, that `markdown-it-mark` (if used) is current, and how `==` interacts with other inline syntax (for example `==**bold**==`, and `==` inside code, which must stay literal).
+
