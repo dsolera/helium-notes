@@ -414,9 +414,55 @@ button.danger {
   margin: 0 0 1rem;
 }
 
+/*
+ * Lists share one grid: the marker starts at the text's left edge and the item text 3 characters
+ * in. Numbers are drawn by the browser outside the text, right-aligned to it, and "1. " is
+ * exactly 3 characters of the monospace font. Bullets are drawn here, centred on the first
+ * character, because ::marker cannot be moved or changed in Safari. Longer numbers get a wider
+ * indent.
+ */
 .markdown ul,
 .markdown ol {
-  padding-left: 1.5rem;
+  padding-left: 3ch;
+}
+
+.markdown ul > li {
+  position: relative;
+  list-style: none;
+}
+
+.markdown ul > li::before {
+  content: "";
+  position: absolute;
+  left: calc(-2.5ch - 0.175em);
+  top: calc(0.75em - 0.175em);
+  width: 0.35em;
+  height: 0.35em;
+  background: currentColor;
+  border-radius: 50%;
+}
+
+.markdown ul ul > li::before {
+  background: none;
+  border: 1px solid currentColor;
+}
+
+.markdown ul ul ul > li::before {
+  background: currentColor;
+  border: 0;
+  border-radius: 0;
+}
+
+.markdown ul > li.task-list-item::before {
+  content: none;
+}
+
+.markdown ol:has(> li:nth-child(10)) {
+  padding-left: 4ch;
+}
+
+.markdown ol:has(> li:nth-child(100)) {
+  padding-left: 5ch;
 }
 
 .markdown li > ul,
@@ -427,10 +473,6 @@ button.danger {
 .markdown ul.contains-task-list {
   list-style: none;
   padding-left: 0.25rem;
-}
-
-.markdown ol.contains-task-list {
-  padding-left: 1.5rem;
 }
 
 .markdown .task-list-item .task-checkbox {
