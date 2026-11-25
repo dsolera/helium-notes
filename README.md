@@ -22,7 +22,7 @@ Put a reverse proxy with HTTPS in front of it.
 
 ## Development
 
-Only Docker is required. On the development machine (the Linux VM):
+Only Docker is required. The development VM is set up as described in [docs/dev-environment.md](docs/dev-environment.md). On the VM:
 
 ```sh
 docker compose up
