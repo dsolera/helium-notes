@@ -122,22 +122,22 @@ The clone lives at `~/code/markling-notes`, on the VM's own disk. Never put it i
 
 GitHub access uses an SSH key that belongs to this VM only, so it needs no extra tools and can be revoked on its own.
 
-- [ ] Create the VM's SSH key:
+- [x] Create the VM's SSH key:
   ```bash
   ssh-keygen -t ed25519 -C "markling-dev-vm"
   cat ~/.ssh/id_ed25519.pub
   ```
-- [ ] Add the public key on GitHub: *Settings → SSH and GPG keys → New SSH key*, title "markling-dev-vm".
-- [ ] Check the connection (accept GitHub's host key on first use):
+- [x] Add the public key on GitHub: *Settings → SSH and GPG keys → New SSH key*, title "markling-dev-vm".
+- [x] Check the connection (accept GitHub's host key on first use):
   ```bash
   ssh -T git@github.com
   ```
-- [ ] Set the commit identity:
+- [x] Set the commit identity:
   ```bash
   git config --global user.name "<name>"
   git config --global user.email "<email>"
   ```
-- [ ] Clone the repository:
+- [x] Clone the repository:
   ```bash
   mkdir -p ~/code && cd ~/code
   git clone git@github.com:dsolera/markling-notes.git
@@ -145,7 +145,7 @@ GitHub access uses an SSH key that belongs to this VM only, so it needs no extra
 
 ## 7. First run
 
-- [ ] Start the dev server: `docker compose up`. The first run creates `bun.lock`; commit it so image builds are reproducible.
+- [x] Start the dev server: `docker compose up`. The first run creates `bun.lock`; commit it so image builds are reproducible.
 - [ ] Open `http://<vm-ip>:3000` from a computer and from the phone. The page should show "Server status: ok (version dev)".
 - [ ] Build the image: `scripts/build-image.sh`.
 - [ ] Run the image once locally:
@@ -169,3 +169,6 @@ GitHub access uses an SSH key that belongs to this VM only, so it needs no extra
 | 2026-11-25 | Installed Docker Engine and the Compose plugin; both work, without `sudo` |
 | 2026-11-25 | Checked routing: the NAT default route has the lower metric, so internet traffic uses NAT; no change needed |
 | 2026-11-25 | Installed Claude Desktop for Linux and signed in |
+| 2026-11-25 | Created the VM's SSH key and added it to GitHub; `ssh -T git@github.com` authenticates |
+| 2026-11-25 | Set the global git identity and cloned the repository to `~/code/markling-notes` |
+| 2026-11-25 | First `docker compose up`: dependencies installed (Bun 1.3.14), server answers on port 3000; committed `bun.lock` |
