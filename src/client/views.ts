@@ -1,6 +1,12 @@
 import { api, errorMessage } from "./api";
 import { field, h } from "./dom";
 
+/** A screen: its title, shown in the header, and its content. */
+export interface View {
+  title: string;
+  content: Node;
+}
+
 export interface ViewContext {
   /** Re-checks the session state and shows the matching screen. */
   restart: () => void;
@@ -67,7 +73,7 @@ function usernameHint(): HTMLInputElement {
   return h("input", { type: "text", name: "username", autocomplete: "username", value: "markling", hidden: true });
 }
 
-export function setupView(ctx: ViewContext): Node {
+export function setupView(ctx: ViewContext): View {
   const code = h("input", {
     type: "text",
     name: "code",
@@ -76,10 +82,9 @@ export function setupView(ctx: ViewContext): Node {
     spellcheck: "false",
     required: true,
   });
-  return h(
+  const content = h(
     "section",
     { class: "card narrow" },
-    h("h1", {}, "Welcome to Markling"),
     h(
       "p",
       {},
@@ -106,32 +111,33 @@ export function setupView(ctx: ViewContext): Node {
       },
     ),
   );
+  return { title: "Welcome to Markling", content };
 }
 
-export function loginView(ctx: ViewContext): Node {
+export function loginView(ctx: ViewContext): View {
   const password = passwordInput("password", "current-password");
   password.autofocus = true;
-  return h(
+  const content = h(
     "section",
     { class: "card narrow" },
-    h("h1", {}, "Log in"),
     form("Log in", [usernameHint(), field("Password", password)], async (data) => {
       await api("POST", "/api/auth/login", { password: value(data, "password"), installed: isInstalled() });
       ctx.restart();
     }),
   );
+  return { title: "Log in", content };
 }
 
-export function homeView(): Node {
+export function homeView(): View {
   const status = h("span", {}, "checking…");
   api<{ status: string; version: string }>("GET", "/api/health").then(
     (health) => (status.textContent = `${health.status} (version ${health.version})`),
     (err) => (status.textContent = errorMessage(err)),
   );
-  return h("section", {}, h("h1", {}, "Notes"), h("p", {}, "Server status: ", status));
+  return { title: "Home", content: h("section", {}, h("p", {}, "Server status: ", status)) };
 }
 
-export function sessionsView(ctx: ViewContext): Node {
+export function sessionsView(ctx: ViewContext): View {
   const list = h("ul", { class: "sessions" });
   const message = h("p", { class: "notice", role: "status" });
   const endOthers = h("button", { type: "button", class: "danger" }, "End all other sessions");
@@ -195,23 +201,21 @@ export function sessionsView(ctx: ViewContext): Node {
   });
 
   void load();
-  return h(
+  const content = h(
     "section",
     {},
-    h("h1", {}, "Sessions"),
     h("p", {}, "Devices and browsers logged in to Markling. End a session you do not recognize, or one on a lost device."),
     list,
     message,
     endOthers,
-    h("p", {}, h("a", { href: "/password", "data-nav": true }, "Change password")),
   );
+  return { title: "Sessions", content };
 }
 
-export function passwordView(): Node {
-  return h(
+export function passwordView(): View {
+  const content = h(
     "section",
     { class: "narrow" },
-    h("h1", {}, "Change password"),
     h("p", {}, "Every other device is logged out and its Markling data is wiped."),
     form(
       "Change password",
@@ -231,6 +235,7 @@ export function passwordView(): Node {
       },
     ),
   );
+  return { title: "Change password", content };
 }
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });

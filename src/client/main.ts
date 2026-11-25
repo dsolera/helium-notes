@@ -1,11 +1,12 @@
 import { api, errorMessage, setSessionEndedHandler } from "./api";
 import { h } from "./dom";
-import { homeView, loginView, passwordView, sessionsView, setupView, type ViewContext } from "./views";
+import { header } from "./header";
+import { homeView, loginView, passwordView, sessionsView, setupView, type View, type ViewContext } from "./views";
 import { wipeLocalData } from "./wipe";
 
 const app = document.getElementById("app")!;
 
-const routes: Record<string, (ctx: ViewContext) => Node> = {
+const routes: Record<string, (ctx: ViewContext) => View> = {
   "/": homeView,
   "/sessions": sessionsView,
   "/password": passwordView,
@@ -19,26 +20,16 @@ const ctx: ViewContext = {
   },
 };
 
-function layout(content: Node, withNav: boolean): Node {
-  const nav =
-    withNav &&
+function render(view: View, signedIn: boolean): void {
+  document.title = `${view.title} · Markling`;
+  app.replaceChildren(
     h(
-      "nav",
-      { class: "nav" },
-      h("a", { href: "/", "data-nav": true }, "Notes"),
-      h("a", { href: "/sessions", "data-nav": true }, "Sessions"),
-      h("button", { type: "button", class: "link", onclick: logout }, "Log out"),
-    );
-  return h(
-    "div",
-    { class: "shell" },
-    h("header", { class: "topbar" }, h("span", { class: "brand" }, "Markling"), nav),
-    h("main", { class: "content" }, content),
+      "div",
+      { class: "shell" },
+      header({ title: view.title, signedIn, onLogout: () => void logout() }),
+      h("main", { class: "content" }, view.content),
+    ),
   );
-}
-
-function render(content: Node, withNav: boolean): void {
-  app.replaceChildren(layout(content, withNav));
 }
 
 function showRoute(): void {
@@ -72,7 +63,7 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
   } catch (err) {
     // Offline: keep what is on screen (and on the device); it is checked again once back online.
     if (options.onlyIfEnded) return;
-    render(h("section", { class: "card narrow" }, h("h1", {}, "Markling"), h("p", {}, errorMessage(err))), false);
+    render({ title: "Cannot connect", content: h("section", { class: "card narrow" }, h("p", {}, errorMessage(err))) }, false);
     return;
   }
 
