@@ -146,9 +146,9 @@ GitHub access uses an SSH key that belongs to this VM only, so it needs no extra
 ## 7. First run
 
 - [x] Start the dev server: `docker compose up`. The first run creates `bun.lock`; commit it so image builds are reproducible.
-- [ ] Open `http://<vm-ip>:3000` from a computer and from the phone. The page should show "Server status: ok (version dev)".
-- [ ] Build the image: `scripts/build-image.sh`.
-- [ ] Run the image once locally:
+- [x] Open `http://<vm-ip>:3000` from a computer and from the phone. The page should show "Server status: ok (version dev)".
+- [x] Build the image: `scripts/build-image.sh`.
+- [x] Run the image once locally:
   ```bash
   docker run --rm -p 3001:3000 -v "$PWD/data:/data" -e PUID=$(id -u) -e PGID=$(id -g) markling:latest
   ```
@@ -172,3 +172,6 @@ GitHub access uses an SSH key that belongs to this VM only, so it needs no extra
 | 2026-11-25 | Created the VM's SSH key and added it to GitHub; `ssh -T git@github.com` authenticates |
 | 2026-11-25 | Set the global git identity and cloned the repository to `~/code/markling-notes` |
 | 2026-11-25 | First `docker compose up`: dependencies installed (Bun 1.3.14), server answers on port 3000; committed `bun.lock` |
+| 2026-11-25 | Opened the dev server from a computer and from the phone: "Server status: ok (version dev)" |
+| 2026-11-25 | Fixed a missing space in the `build` script, then built the image with `scripts/build-image.sh` (248 MB) |
+| 2026-11-25 | Ran the image once on port 3001: healthy, runs as UID/GID 1000, page shows the build version |
