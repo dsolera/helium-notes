@@ -12,6 +12,7 @@ Personal note-taking app. The spec is [Requirements.md](Requirements.md): read i
 ## Conventions
 
 - Markdown files in the data folder are the source of truth. The SQLite index must always be rebuildable from them.
+- All application data (notes, attachments, index, config, sessions, secrets) lives under `MARKLING_DATA_DIR`, the single `/data` volume, in development too. Never write persistent state anywhere else.
 - Mobile first: design and test layouts for phones, then widen for desktop.
 - No plugin system or scripting inside notes; features are built in.
 - Never commit notes or other user data (`data/` is ignored).

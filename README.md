@@ -6,6 +6,8 @@ A personal, mobile-first note-taking app that stores notes as plain Markdown fil
 
 Both setups below are supported and run the same container. Put a reverse proxy with HTTPS in front of it.
 
+All application data (notes, journal, attachments, the search index and `config.yaml`) lives in the single `/data` volume. Back up that folder and nothing else; the container itself holds no state.
+
 With Docker Compose, using [compose.image.yaml](compose.image.yaml) (copy it next to the data folder, or set the variables listed at its top):
 
 ```sh
@@ -25,7 +27,7 @@ docker run -d --name markling --restart unless-stopped \
 | Variable | Default | Meaning |
 |---|---|---|
 | `MARKLING_PORT` | `3000` | HTTP port inside the container |
-| `MARKLING_DATA_DIR` | `/data` | Folder holding notes and attachments |
+| `MARKLING_DATA_DIR` | `/data` | Folder holding all application data |
 | `PUID` / `PGID` | `1000` | User and group that own the files in the data folder |
 
 ## Development
@@ -42,16 +44,17 @@ Or, with plain Docker, the same setup as [compose.yaml](compose.yaml):
 docker run --rm -it --init --name markling-dev \
   -p 3000:3000 \
   -v "$PWD:/app" -w /app \
+  -v "$PWD/data:/data" \
   --user "$(id -u):$(id -g)" \
   -e HOME=/tmp \
   -e BUN_INSTALL_CACHE_DIR=/app/.cache/bun \
   -e NODE_ENV=development \
-  -e MARKLING_DATA_DIR=/app/data \
+  -e MARKLING_DATA_DIR=/data \
   -e MARKLING_PORT=3000 \
   oven/bun:1.3 sh -c "bun install && bun run dev"
 ```
 
-Open `http://<vm-ip>:3000` from a computer or phone on the local network. Changes to the server reload automatically and the client uses hot module replacement. Development notes are stored in `./data`, which is not committed.
+Open `http://<vm-ip>:3000` from a computer or phone on the local network. Changes to the server reload automatically and the client uses hot module replacement. Development data is stored in `./data`, mounted at `/data` as in production, and is not committed.
 
 Type-check:
 
