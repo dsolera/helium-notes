@@ -88,6 +88,11 @@ Markling is built for one person. It should be simple to run, simple to understa
 36. Markling has a single user, protected by a password.
 37. Login creates a secure session cookie. Failed login attempts are rate-limited.
 38. The user can be logged in on several devices and browsers at the same time (for example a phone, a laptop and the installed PWA). Each login creates its own session; logging in or out on one device never ends the sessions on the others. Sessions are stored in the data volume, so they survive a container restart or update.
+39. **Remote session wiping**: a sessions page lists every active session (device and browser, when it logged in, when it was last used, and which one is the current device). From it the user can end any single session, or all sessions except the current one, for example after losing a phone.
+    * An ended session stops working at once: its next request is refused and the device returns to the login page.
+    * At that moment the device also wipes everything Markling keeps on it: cached pages and notes, unsaved edits kept for recovery (requirement 7), and quick notes written offline that were not sent yet (requirement 34).
+    * A device that is offline is wiped the next time it reaches the server.
+    * Changing the password ends every session except the current one.
 
 ## Technical requirements
 
