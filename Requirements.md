@@ -87,6 +87,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 
 36. Markling has a single user, protected by a password.
 37. Login creates a secure session cookie. Failed login attempts are rate-limited.
+38. The user can be logged in on several devices and browsers at the same time (for example a phone, a laptop and the installed PWA). Each login creates its own session; logging in or out on one device never ends the sessions on the others. Sessions are stored in the data volume, so they survive a container restart or update.
 
 ## Technical requirements
 
