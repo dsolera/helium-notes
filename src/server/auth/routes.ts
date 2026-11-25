@@ -27,7 +27,7 @@ const COOKIE_MAX_AGE_S = Math.floor(SESSION_IDLE_TIMEOUT_MS / 1000);
 const CLEAR_SITE_DATA = '"cache", "cookies", "storage"';
 
 /** API paths reachable without a session. Everything else under /api requires one. */
-const PUBLIC_PATHS = new Set(["/api/health", "/api/auth/status", "/api/auth/setup", "/api/auth/login", "/api/auth/logout"]);
+export const PUBLIC_PATHS = new Set(["/api/health", "/api/auth/status", "/api/auth/setup", "/api/auth/login", "/api/auth/logout"]);
 
 type State = "setup" | "login" | "authenticated";
 

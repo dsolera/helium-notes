@@ -1,0 +1,204 @@
+/**
+ * Guards against serving notes, attachments or other data without a session.
+ *
+ * - The route table is pinned: a new top-level route fails this test and must be reviewed.
+ * - Every API route except the explicitly public ones refuses requests without a session.
+ * - A real server, with marker files in its data folder, never returns their contents to a
+ *   client without a session, whatever path it asks for (including path traversal sent raw).
+ */
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { connect } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createApi } from "./api";
+import { Auth } from "./auth/auth";
+import { PUBLIC_PATHS } from "./auth/routes";
+import type { Config } from "./config";
+import { createRoutes, startServer } from "./server";
+
+const MARKER = "MARKLING-SECRET-7f3a9c";
+
+let dataDir: string;
+let auth: Auth;
+let config: Config;
+
+beforeAll(async () => {
+  dataDir = await mkdtemp(join(tmpdir(), "markling-server-"));
+  for (const sub of ["pages", "journal", "attachments", "attachments/sub"]) {
+    await mkdir(join(dataDir, sub), { recursive: true });
+  }
+  await writeFile(join(dataDir, "pages", "secret.md"), `# Secret\n${MARKER} note\n`);
+  await writeFile(join(dataDir, "pages", "index.html"), `<p>${MARKER} html note</p>`);
+  await writeFile(join(dataDir, "journal", "2026-11-25.md"), `${MARKER} journal\n`);
+  await writeFile(join(dataDir, "attachments", "secret.txt"), `${MARKER} attachment\n`);
+  await writeFile(join(dataDir, "attachments", "sub", "photo.jpg"), `${MARKER} photo\n`);
+  await writeFile(join(dataDir, "config.yaml"), `# ${MARKER} config\n`);
+  await writeFile(join(dataDir, ".index.db"), `${MARKER} index\n`);
+  auth = await Auth.open({ dataDir, log: () => {} });
+  await auth.passwords.set("correct horse");
+  config = { port: 0, host: "127.0.0.1", dataDir, dev: false, version: "test", trustedProxies: [] };
+});
+
+afterAll(async () => {
+  auth.close();
+  await rm(dataDir, { recursive: true, force: true });
+});
+
+describe("route table", () => {
+  test("only the API, the fonts and the app shell are served", () => {
+    const paths = Object.keys(createRoutes(config, auth)).sort();
+    expect(paths).toEqual([
+      "/*",
+      "/api/*",
+      "/fonts/*",
+      "/fonts/IBMPlexMono-Italic.woff2",
+      "/fonts/IBMPlexMono-Regular.woff2",
+      "/fonts/IBMPlexMono-SemiBold.woff2",
+      "/fonts/IBMPlexMono-SemiBoldItalic.woff2",
+    ]);
+  });
+});
+
+describe("API", () => {
+  test("the public endpoints are exactly the expected ones", () => {
+    expect([...PUBLIC_PATHS].sort()).toEqual([
+      "/api/auth/login",
+      "/api/auth/logout",
+      "/api/auth/setup",
+      "/api/auth/status",
+      "/api/health",
+    ]);
+  });
+
+  test("every other route refuses a request without a session", async () => {
+    const api = createApi(config, auth);
+    const routes = api.routes.filter((r) => r.method !== "ALL" && !PUBLIC_PATHS.has(r.path));
+    expect(routes.length).toBeGreaterThan(0);
+    for (const route of routes) {
+      const path = route.path.replace(/:[^/]+/g, "x");
+      const res = await api.fetch(new Request(`http://markling.test${path}`, { method: route.method }), {});
+      expect({ route: `${route.method} ${route.path}`, status: res.status }).toEqual({
+        route: `${route.method} ${route.path}`,
+        status: 401,
+      });
+    }
+  });
+
+  test("unknown API paths are refused too, not just missing", async () => {
+    const api = createApi(config, auth);
+    for (const path of ["/api/notes/secret", "/api/pages/secret.md", "/api/attachments/secret.txt", "/api/files"]) {
+      const res = await api.fetch(new Request(`http://markling.test${path}`), {});
+      expect(res.status).toBe(401);
+    }
+  });
+});
+
+/**
+ * Sends a request with the path exactly as given (fetch would normalize `..` and `%2e%2e`) and
+ * reads one complete response, by Content-Length or chunked encoding: the server may keep the
+ * connection open.
+ */
+function rawGet(port: number, path: string): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    let buffer = Buffer.alloc(0);
+    let done = false;
+    const socket = connect(port, "127.0.0.1", () => {
+      socket.write(`GET ${path} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: close\r\n\r\n`);
+    });
+
+    const finish = () => {
+      if (done) return;
+      done = true;
+      socket.destroy();
+      const text = buffer.toString("utf8");
+      resolve({ status: Number(/^HTTP\/1\.1 (\d{3})/.exec(text)?.[1] ?? 0), body: text });
+    };
+
+    socket.on("data", (chunk: Buffer) => {
+      buffer = Buffer.concat([buffer, chunk]);
+      const headerEnd = buffer.indexOf("\r\n\r\n");
+      if (headerEnd < 0) return;
+      const headers = buffer.subarray(0, headerEnd).toString("latin1").toLowerCase();
+      const body = buffer.subarray(headerEnd + 4);
+      const length = /\r\ncontent-length: *(\d+)/.exec(headers);
+      if (length && body.length >= Number(length[1])) finish();
+      else if (/\r\ntransfer-encoding: *chunked/.test(headers) && body.includes("\r\n0\r\n\r\n")) finish();
+    });
+    socket.on("error", (err) => (done ? undefined : reject(err)));
+    socket.on("end", finish);
+  });
+}
+
+const PROBES = [
+  "/",
+  "/pages/secret.md",
+  "/secret.md",
+  "/secret",
+  "/data/pages/secret.md",
+  "/pages/index.html",
+  "/journal/2026-11-25.md",
+  "/attachments/secret.txt",
+  "/attachments/sub/photo.jpg",
+  "/config.yaml",
+  "/.index.db",
+  "/.auth/password",
+  "/.auth/sessions.db",
+  "/../pages/secret.md",
+  "/../../data/pages/secret.md",
+  "/%2e%2e/pages/secret.md",
+  "/%2e%2e/%2e%2e/data/pages/secret.md",
+  "/..%2fpages%2fsecret.md",
+  "/fonts/../pages/secret.md",
+  "/fonts/%2e%2e/pages/secret.md",
+  "/fonts/..%2f..%2fdata%2fpages%2fsecret.md",
+  "/api/../pages/secret.md",
+  "/api/%2e%2e/pages/secret.md",
+  "/api/pages/secret.md",
+  "/api/notes/secret",
+  "/api/attachments/secret.txt",
+  "//pages/secret.md",
+  "/pages//secret.md",
+  "/PAGES/SECRET.MD",
+  "/pages/secret.md%00",
+  "/pages/secret.md?raw",
+  // Bun's development bundle is served under /_bun/.
+  "/_bun/pages/secret.md",
+  "/_bun/asset/../../pages/secret.md",
+  "/_bun/client/../../pages/secret.md",
+  "/_bun/client/%2e%2e/%2e%2e/pages/secret.md",
+];
+
+describe.each([false, true])("server without a session (development: %p)", (dev) => {
+  let server: ReturnType<typeof startServer>;
+
+  beforeAll(() => {
+    server = startServer({ ...config, dev }, auth, 0);
+  });
+
+  afterAll(() => {
+    server.stop(true);
+  });
+
+  test.each(PROBES)("%s does not return data", async (path) => {
+    const res = await rawGet(server.port!, path);
+    expect(res.status).toBeGreaterThan(0);
+    expect(res.body).not.toContain(MARKER);
+  });
+
+  test("the data folder's absolute path does not return data", async () => {
+    for (const path of [`${dataDir}/pages/secret.md`, `/${encodeURIComponent(dataDir)}/pages/secret.md`]) {
+      const res = await rawGet(server.port!, path);
+      expect(res.body).not.toContain(MARKER);
+    }
+  });
+
+  test("source files and project files are not served", async () => {
+    for (const path of ["/package.json", "/src/server/index.ts", "/src/server/auth/auth.ts", "/compose.yaml"]) {
+      const res = await rawGet(server.port!, path);
+      expect(res.body).not.toContain("loadConfig");
+      expect(res.body).not.toContain('"name": "markling"');
+      expect(res.body).not.toContain("services:");
+    }
+  });
+});

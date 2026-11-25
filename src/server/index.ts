@@ -1,10 +1,7 @@
-import index from "../client/index.html";
-import { createApi } from "./api";
 import { Auth, passwordFile } from "./auth/auth";
 import { PasswordStore } from "./auth/password";
 import { loadConfig } from "./config";
-import { fontRoutes } from "./fonts";
-import { clientAddress } from "./net";
+import { startServer } from "./server";
 import { ensureDataDirs } from "./storage";
 
 const config = loadConfig();
@@ -41,22 +38,7 @@ async function main(): Promise<void> {
   const auth = await Auth.open({ dataDir: config.dataDir });
   setInterval(() => auth.sessions.prune(), 60 * 60 * 1000).unref();
 
-  const api = createApi(config, auth);
-
-  const server = Bun.serve({
-    port: config.port,
-    hostname: config.host,
-    development: config.dev,
-    routes: {
-      "/api/*": (req, server) =>
-        api.fetch(req, {
-          ip: clientAddress(server.requestIP(req)?.address, req.headers.get("x-forwarded-for"), config.trustedProxies),
-        }),
-      ...fontRoutes,
-      // Every other path is handled by the client app.
-      "/*": index,
-    },
-  });
+  const server = startServer(config, auth);
 
   console.log(
     `Markling ${config.version} listening on ${server.url} (data: ${config.dataDir}, ${config.dev ? "development" : "production"})`,

@@ -1,0 +1,40 @@
+import type { Server } from "bun";
+import index from "../client/index.html";
+import { createApi } from "./api";
+import type { Auth } from "./auth/auth";
+import type { Config } from "./config";
+import { fontRoutes } from "./fonts";
+import { clientAddress } from "./net";
+
+/**
+ * Every path the server answers. This table is the whole public surface, and it is pinned by
+ * server.test.ts:
+ *
+ * - `/api/*`: the API. Every route requires a session except the few in PUBLIC_PATHS
+ *   (auth/routes.ts). Notes, attachments and any other content must only ever be served here.
+ * - `/fonts/*`: the bundled font files, from a fixed list compiled into the executable.
+ * - `/*`: the client app shell (HTML, JS, CSS bundled from src/client), the same for every path.
+ *
+ * Nothing serves files from the data folder directly. Do not add a route that does: content goes
+ * through an API route, behind the session check.
+ */
+export function createRoutes(config: Config, auth: Auth) {
+  const api = createApi(config, auth);
+  return {
+    "/api/*": (req: Request, server: Server<undefined>) =>
+      api.fetch(req, {
+        ip: clientAddress(server.requestIP(req)?.address, req.headers.get("x-forwarded-for"), config.trustedProxies),
+      }),
+    ...fontRoutes,
+    "/*": index,
+  };
+}
+
+export function startServer(config: Config, auth: Auth, port = config.port) {
+  return Bun.serve({
+    port,
+    hostname: config.host,
+    development: config.dev,
+    routes: createRoutes(config, auth),
+  });
+}

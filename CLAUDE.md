@@ -14,6 +14,7 @@ Personal note-taking app. The spec is [Requirements.md](Requirements.md): read i
 - Markdown files in the data folder are the source of truth. The SQLite index must always be rebuildable from them.
 - All application data (notes, attachments, index, config, sessions, secrets) lives under `MARKLING_DATA_DIR`, the single `/data` volume, in development too. Never write persistent state anywhere else.
 - Mobile first: design and test layouts for phones, then widen for desktop.
+- Content (notes, attachments, anything from the data folder) is served only through `/api` routes, which require a session by default. Never add a top-level route or static file serving for data. The route table and the public API paths are pinned in `src/server/server.test.ts`: changing them must be a deliberate, reviewed decision.
 - No plugin system or scripting inside notes; features are built in.
 - One font everywhere: IBM Plex Mono, bundled (see [docs/decisions.md](docs/decisions.md), which also records other design decisions). Use `var(--font-mono)`; never add another font or load one from a CDN. Only weights 400 and 600 exist: use `var(--weight-strong)` for bold, never 700.
 - Never commit notes or other user data (`data/` is ignored).
