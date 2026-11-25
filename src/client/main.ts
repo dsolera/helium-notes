@@ -2,7 +2,8 @@ import { api, errorMessage, setSessionEndedHandler } from "./api";
 import { h } from "./dom";
 import { registerFonts } from "./fonts";
 import { header } from "./header";
-import { homeView, loginView, passwordView, sessionsView, setupView, type View, type ViewContext } from "./views";
+import { notePathFromUrl } from "./links";
+import { homeView, loginView, noteView, passwordView, sessionsView, setupView, type View, type ViewContext } from "./views";
 import { wipeLocalData } from "./wipe";
 
 registerFonts();
@@ -36,8 +37,10 @@ function render(view: View, signedIn: boolean): void {
 }
 
 function showRoute(): void {
-  const view = routes[location.pathname] ?? homeView;
-  render(view(ctx), true);
+  const notePath = notePathFromUrl(location.pathname);
+  if (notePath !== null) render(noteView(notePath), true);
+  else render((routes[location.pathname] ?? homeView)(ctx), true);
+  window.scrollTo(0, 0);
 }
 
 async function logout(): Promise<void> {

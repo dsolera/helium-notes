@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" font-family="monospace" font-size="16">
+  <rect width="640" height="360" fill="#e9e4d4"/>
+  <g fill="#7a5638" stroke="#4a3322" stroke-width="3">
+    <rect x="40" y="40" width="240" height="120" rx="6"/>
+    <rect x="360" y="40" width="240" height="120" rx="6"/>
+    <rect x="40" y="200" width="240" height="120" rx="6"/>
+    <rect x="360" y="200" width="240" height="120" rx="6" stroke-dasharray="10 6"/>
+  </g>
+  <g fill="#fff" text-anchor="middle">
+    <text x="160" y="105">Tomatoes</text>
+    <text x="480" y="105">Courgettes</text>
+    <text x="160" y="265">Lettuce + herbs</text>
+    <text x="480" y="265">Bed 4 (to build)</text>
+  </g>
+  <text x="320" y="186" text-anchor="middle" fill="#4a3322" font-size="13">path 80 cm</text>
+</svg>

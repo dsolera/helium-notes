@@ -73,3 +73,21 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 
 **Dot files are ignored.** Files and folders whose names start with a dot (`.git`, `.obsidian`, `.DS_Store`) are not notes or attachments, so the notes folder can be a git repository or shared with other tools.
 
+
+## Viewing notes: rendering, URLs and the API (2026-11-25)
+
+**Rendering: markdown-it, in the browser.** markdown-it is actively maintained, implements CommonMark with tables, strikethrough and autolinks built in, and is small and fast enough to run on a phone. Wikilinks and GFM task lists are two small rules in `src/client/markdown.ts` rather than third-party plugins, most of which are unmaintained. Rendering happens in the client, which will also host the editor and offline support.
+
+**Raw HTML in notes is not rendered**: it is shown as text. A note can come from anywhere (pasted, synced, edited elsewhere), so letting it insert markup would let it run scripts in the app, next to the session. markdown-it also refuses `javascript:` and similar link targets. If inline HTML is ever wanted, it needs a sanitizer first.
+
+**Links inside a note.**
+
+* Relative Markdown links and images are resolved against the note's folder, as other editors do. Images and other attachments are loaded from `/api/file?path=…`; links to `.md` files open the note in the app.
+* Wikilinks resolve as in Obsidian (Requirements: Links). When several notes share the linked name and the link has no folder, Markling picks the one in the linking note's folder, otherwise the one nearest the top of `notes/`, rather than failing. Links to missing notes are shown dimmed and dashed.
+* External links open in a new tab.
+
+**URLs.** A note is shown at `/note/<path>`, its path inside `notes/` without `.md`, each segment URL-encoded: `/note/projects/Garden%20plan`. The address is readable, matches the file, and can be bookmarked.
+
+**API (read-only for now).** `GET /api/notes` lists every note; `GET /api/note?path=` returns one note's Markdown; `GET /api/file?path=` returns any file in the notes folder. Paths travel in the query string so names with any characters need no special routing. The server refuses absolute paths, `.` and `..` segments, dot files and symbolic links that lead outside `notes/`. Files are sent with `X-Content-Type-Options: nosniff` and a sandboxing `Content-Security-Policy`, so an HTML or SVG attachment opened on its own cannot run scripts.
+
+**Sample notes.** `samples/notes/` holds example notes with images and attachments (the images are generated, not taken from anywhere). They are used by the tests and can be copied into a development data folder.

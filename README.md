@@ -97,6 +97,16 @@ docker compose exec markling bun run reset-password
 docker exec markling-dev bun run reset-password
 ```
 
+### Sample notes
+
+[samples/notes/](samples/notes) holds a small set of example notes, in subfolders, with images and other attachments. To try Markling with them, copy them into the development data folder (existing files are kept):
+
+```sh
+mkdir -p data/notes && cp -r --update=none samples/notes/. data/notes/
+```
+
+The tests use the same notes as fixtures. Keep them in the repository; add to them when a feature needs an example.
+
 Type-check and test:
 
 ```sh
@@ -128,6 +138,7 @@ src/server/     Bun + Hono server: API, files, index
 src/client/     Frontend, bundled by Bun (fonts/: bundled IBM Plex Mono)
 docker/         Container entrypoint
 docs/           Development environment and design decisions
+samples/notes/  Example notes and attachments, for trying Markling and for tests
 scripts/        Build scripts
 Dockerfile      Production image (single executable on Debian slim)
 compose.yaml    Development environment

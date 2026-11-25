@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Auth } from "./auth/auth";
 import { authRoutes, requireSession, sameOrigin, type AuthEnv } from "./auth/routes";
 import type { Config } from "./config";
+import { notesRoutes } from "./notes";
 
 /** Internal API used by Markling's own frontend. Not a public, stable interface. */
 export function createApi(config: Config, auth: Auth) {
@@ -12,6 +13,7 @@ export function createApi(config: Config, auth: Auth) {
 
   api.get("/health", (c) => c.json({ status: "ok", version: config.version }));
   api.route("/", authRoutes(auth));
+  api.route("/", notesRoutes(config.dataDir));
 
   api.notFound((c) => c.json({ error: "Not found" }, 404));
 

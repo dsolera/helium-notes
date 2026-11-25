@@ -1,0 +1,94 @@
+import { describe, expect, test } from "bun:test";
+import { resolveRelative, resolveWikilink, notePathFromUrl, noteUrl } from "./links";
+import { createRenderer } from "./markdown";
+
+const NOTES = ["Welcome", "projects/Garden plan", "projects/Ideas", "work/Ideas", "journal/2026-11-25", "a/b/Deep"];
+
+describe("wikilinks", () => {
+  test("by name, by path and by path suffix", () => {
+    expect(resolveWikilink("Garden plan", "Welcome", NOTES)).toEqual({ path: "projects/Garden plan", exists: true });
+    expect(resolveWikilink("work/Ideas", "Welcome", NOTES)).toEqual({ path: "work/Ideas", exists: true });
+    expect(resolveWikilink("b/Deep", "Welcome", NOTES)).toEqual({ path: "a/b/Deep", exists: true });
+    expect(resolveWikilink("2026-11-25", "Welcome", NOTES)).toEqual({ path: "journal/2026-11-25", exists: true });
+    expect(resolveWikilink("Garden plan.md#Layout", "Welcome", NOTES).path).toBe("projects/Garden plan");
+  });
+
+  test("case is ignored only without an exact match", () => {
+    expect(resolveWikilink("garden PLAN", "Welcome", NOTES).path).toBe("projects/Garden plan");
+  });
+
+  test("a shared name prefers the linking note's folder", () => {
+    expect(resolveWikilink("Ideas", "work/Other", NOTES).path).toBe("work/Ideas");
+    expect(resolveWikilink("Ideas", "projects/Garden plan", NOTES).path).toBe("projects/Ideas");
+  });
+
+  test("a missing note goes in the link's folder or at the top", () => {
+    expect(resolveWikilink("Reading list", "projects/Garden plan", NOTES)).toEqual({ path: "Reading list", exists: false });
+    expect(resolveWikilink("books/Reading list", "Welcome", NOTES)).toEqual({ path: "books/Reading list", exists: false });
+  });
+});
+
+describe("relative links", () => {
+  test("resolve against the note's folder", () => {
+    expect(resolveRelative("attachments/photo.jpg", "projects/Plan")).toBe("projects/attachments/photo.jpg");
+    expect(resolveRelative("../Welcome.md", "projects/Plan")).toBe("Welcome.md");
+    expect(resolveRelative("./a%20b.png", "Plan")).toBe("a b.png");
+  });
+
+  test("other links and escapes are not relative", () => {
+    for (const href of ["https://example.com", "mailto:a@b.c", "/api/notes", "#top", "../x.png", ""]) {
+      expect(resolveRelative(href, "Plan")).toBeNull();
+    }
+  });
+});
+
+test("note URLs round-trip", () => {
+  for (const path of ["Welcome", "projects/Garden plan", "a/ü #?%/b"]) {
+    expect(notePathFromUrl(new URL(noteUrl(path), "http://x").pathname)).toBe(path);
+  }
+  expect(notePathFromUrl("/sessions")).toBeNull();
+});
+
+describe("rendering", () => {
+  const render = createRenderer();
+  const env = { path: "projects/Garden plan", notes: NOTES };
+
+  test("images and attachments go through the files API, relative to the note", () => {
+    const html = render("![Seedlings](attachments/seedlings.png)\n\n[list](attachments/seed-list.txt)", env);
+    expect(html).toContain('src="/api/file?path=projects%2Fattachments%2Fseedlings.png"');
+    expect(html).toContain('href="/api/file?path=projects%2Fattachments%2Fseed-list.txt"');
+  });
+
+  test("relative links to notes open in the app", () => {
+    expect(render("[home](../Welcome.md)", env)).toContain('href="/note/Welcome" data-nav=""');
+  });
+
+  test("wikilinks, existing and missing", () => {
+    const html = render("[[Ideas|the ideas]] and [[Reading list]]", env);
+    expect(html).toContain('<a href="/note/projects/Ideas" class="wikilink" data-nav>the ideas</a>');
+    expect(html).toContain('<a href="/note/Reading%20list" class="wikilink missing" data-nav');
+  });
+
+  test("task lists", () => {
+    const html = render("- [ ] open\n- [x] done\n1. [ ] numbered", env);
+    expect(html).toContain('<ul class="contains-task-list">');
+    expect(html).toContain('<li class="task-list-item"><input type="checkbox" class="task-checkbox" disabled> open</li>');
+    expect(html).toContain("disabled checked> done");
+    expect(html).toContain('<ol class="contains-task-list">');
+  });
+
+  test("GFM tables, strikethrough and bare URLs", () => {
+    const html = render("| a |\n| - |\n| 1 |\n\n~~gone~~ https://commonmark.org", env);
+    expect(html).toContain("<table>");
+    expect(html).toContain("<s>gone</s>");
+    expect(html).toContain('<a href="https://commonmark.org" target="_blank" rel="noopener noreferrer">');
+  });
+
+  test("raw HTML and script links are never rendered", () => {
+    const html = render('<script>alert(1)</script> <img src=x onerror=alert(1)>\n\n[x](javascript:alert(1)) [[<b>x</b>]]', env);
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain('href="javascript:');
+    expect(html).not.toContain("<b>");
+  });
+});

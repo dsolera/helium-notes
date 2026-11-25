@@ -1,0 +1,99 @@
+/** Note paths and links. A note path is relative to the notes folder, with `/`, without `.md`. */
+
+/** The note's name: its file name without `.md`. */
+export function noteName(path: string): string {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+
+/** The folder holding the note, "" at the top of the notes folder. */
+export function noteFolder(path: string): string {
+  const i = path.lastIndexOf("/");
+  return i < 0 ? "" : path.slice(0, i);
+}
+
+/** The app URL that shows a note. */
+export function noteUrl(path: string): string {
+  return "/note/" + path.split("/").map(encodeURIComponent).join("/");
+}
+
+/** The note path from an app URL, or null when the URL is not a note's. */
+export function notePathFromUrl(pathname: string): string | null {
+  if (!pathname.startsWith("/note/")) return null;
+  try {
+    const path = pathname.slice("/note/".length).split("/").map(decodeURIComponent).join("/");
+    return path ? path : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The API URL of a file (an attachment) in the notes folder. */
+export function fileUrl(path: string): string {
+  return "/api/file?path=" + encodeURIComponent(path);
+}
+
+/** Where a wikilink points: an existing note, or the path a new note would get. */
+export interface LinkTarget {
+  path: string;
+  exists: boolean;
+}
+
+/**
+ * Resolves a wikilink target (`Ideas`, `work/Ideas`, `Ideas.md`, `Ideas#Heading`) the way
+ * Obsidian does (Requirements: Links):
+ * - with a folder, the note at that path, or the only note whose path ends with it;
+ * - with a name only, the note with that name; when several have it, the one in the linking
+ *   note's folder, otherwise the one nearest the top of the notes folder.
+ * Matching ignores case when there is no exact match. A missing note goes in the link's folder,
+ * or at the top of the notes folder.
+ */
+export function resolveWikilink(target: string, from: string, notes: readonly string[]): LinkTarget {
+  let t = target.split("#")[0]!.trim().replace(/^\/+/, "");
+  if (t.toLowerCase().endsWith(".md")) t = t.slice(0, -3);
+  if (!t) return { path: from, exists: true };
+
+  const pick = (match: (path: string, lower: boolean) => boolean): string | undefined => {
+    for (const lower of [false, true]) {
+      const found = notes.filter((n) => match(lower ? n.toLowerCase() : n, lower));
+      if (found.length === 1) return found[0];
+      if (found.length > 1) {
+        const folder = noteFolder(from);
+        return (
+          found.find((n) => noteFolder(n) === folder) ??
+          [...found].sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b))[0]
+        );
+      }
+    }
+    return undefined;
+  };
+
+  const key = (lower: boolean) => (lower ? t.toLowerCase() : t);
+  const found = t.includes("/")
+    ? pick((n, lower) => n === key(lower)) ?? pick((n, lower) => n.endsWith("/" + key(lower)))
+    : pick((n, lower) => noteName(n) === key(lower));
+  return found ? { path: found, exists: true } : { path: t, exists: false };
+}
+
+/**
+ * Resolves a relative Markdown link or image source against the note's folder. Returns the path
+ * inside the notes folder, or null for links that are not relative (other protocols, absolute
+ * paths, anchors) or that would leave the notes folder.
+ */
+export function resolveRelative(href: string, from: string): string | null {
+  if (!href || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("/") || href.startsWith("#")) return null;
+  let path = href.split(/[?#]/)[0]!;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // Keep it as written.
+  }
+  const parts = noteFolder(from) ? noteFolder(from).split("/") : [];
+  for (const segment of path.split("/")) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
+      if (!parts.length) return null;
+      parts.pop();
+    } else parts.push(segment);
+  }
+  return parts.length ? parts.join("/") : null;
+}
