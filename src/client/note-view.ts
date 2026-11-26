@@ -12,6 +12,30 @@ import type { NoteEntry, View, ViewContext } from "./views";
 
 let render: ReturnType<typeof createRenderer> | null = null;
 
+const FOLDER_ICON =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
+
+/**
+ * The folder a note is in, as a small chip above it: every level, separated by slashes. A long
+ * path wraps between levels (and within a very long folder name) rather than overflowing.
+ */
+function folderChip(folder: string): HTMLElement {
+  const parts = folder.split("/");
+  return h(
+    "p",
+    { class: "note-folder", title: folder },
+    icon(FOLDER_ICON),
+    h(
+      "span",
+      { class: "note-folder-path" },
+      ...parts.flatMap((part, i) => [
+        ...(i > 0 ? [h("span", { class: "note-folder-sep", "aria-hidden": "true" }, "/")] : []),
+        h("span", {}, part),
+      ]),
+    ),
+  );
+}
+
 interface Note {
   content: string;
   version: string;
@@ -54,7 +78,7 @@ export function noteView(path: string, _ctx: ViewContext): View {
   // Read out by screen readers when the save state changes; the Done button shows it.
   const status = h("span", { class: "visually-hidden", role: "status" });
   const body = h("div", { class: "note-body" }, h("p", { class: "muted" }, "Loading…"));
-  const content = h("div", { class: "note" }, folder && h("p", { class: "note-folder" }, folder + "/"), banner, body);
+  const content = h("div", { class: "note" }, folder && folderChip(folder), banner, body);
 
   const action = h("button", { type: "button", class: "icon-button", hidden: true });
 

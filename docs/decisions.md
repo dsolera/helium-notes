@@ -84,6 +84,7 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 
 * Relative Markdown links and images are resolved against the note's folder, as other editors do. Images and other attachments are loaded from `/api/file?path=…`; links to `.md` files open the note in the app.
 * Wikilinks resolve as in Obsidian (Requirements: Links). When several notes share the linked name and the link has no folder, Markling picks the one in the linking note's folder, otherwise the one nearest the top of `notes/`, rather than failing. Links to missing notes are shown dimmed and dashed.
+* A note in a subfolder shows its folder as a small grey chip with a folder icon above it, every level separated by slashes (`work / clients / acme`). A long path wraps between levels rather than overflowing. The folder is not in the top bar or the tab title, which show the note's name only.
 * External links open in a new tab.
 
 **URLs (changed 2026-11-26).** A note is shown at the root, at its path inside `notes/` without `.md`, each segment URL-encoded: `/projects/Garden%20plan`. The address is readable, matches the file, and can be bookmarked.
