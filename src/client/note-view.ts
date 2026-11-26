@@ -3,8 +3,9 @@ import { h } from "./dom";
 import { drafts, type Draft } from "./drafts";
 import type { Editor } from "./editor";
 import { DONE_ICON, EDIT_ICON, icon } from "./header";
-import { noteFolder, noteName } from "./links";
+import { noteFolder, noteName } from "../shared/links";
 import { createRenderer } from "./markdown";
+import { noteItem } from "./search-view";
 import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, type SaveState } from "./saver";
 import { setTask } from "./tasks";
 import { formattingToolbar, type Toolbar } from "./toolbar";
@@ -39,6 +40,14 @@ function folderChip(folder: string): HTMLElement {
 interface Note {
   content: string;
   version: string;
+}
+
+interface Backlink {
+  path: string;
+  name: string;
+  folder: string;
+  line: number;
+  context: string;
 }
 
 /** The save state, in full: the Done button's tooltip and accessible name, and the banner. */
@@ -84,6 +93,8 @@ export function noteView(path: string, _ctx: ViewContext): View {
 
   let note: Note | null = null;
   let notes: string[] = [];
+  /** The notes linking to this one, or null when they could not be loaded. */
+  let backlinks: Backlink[] | null = null;
   let editor: Editor | null = null;
   let saver: NoteSaver | null = null;
   let toolbar: Toolbar | null = null;
@@ -119,16 +130,19 @@ export function noteView(path: string, _ctx: ViewContext): View {
 
   async function load(): Promise<void> {
     try {
-      const [loaded, list] = await Promise.all([
+      const [loaded, list, links] = await Promise.all([
         api<Note>("GET", `/api/note?path=${enc}`).catch((err) => {
           if (err instanceof ApiError && err.status === 404) return null;
           throw err;
         }),
         api<{ notes: NoteEntry[] }>("GET", "/api/notes"),
+        // The note is shown without them if they cannot be loaded.
+        api<{ backlinks: Backlink[] }>("GET", `/api/backlinks?path=${enc}`).catch(() => null),
       ]);
       if (closed) return;
       note = loaded;
       notes = list.notes.map((n) => n.path);
+      backlinks = links?.backlinks ?? null;
     } catch (err) {
       body.replaceChildren(h("p", { class: "error" }, errorMessage(err)));
       return;
@@ -181,13 +195,25 @@ export function noteView(path: string, _ctx: ViewContext): View {
       const box = event.target;
       if (box instanceof HTMLInputElement && box.classList.contains("task-checkbox")) void toggleTask(article, box);
     });
-    body.replaceChildren(article);
+    const linked = backlinksSection();
+    body.replaceChildren(article, ...(linked ? [linked] : []));
     if (article.querySelector("pre > code[class*='language-']")) {
       import("./code-highlight").then(
         (m) => m.highlightCodeBlocks(article),
         () => {}, // Offline: code stays plain.
       );
     }
+  }
+
+  /** Under the note in view mode: the notes that link to it (Requirements: 14), if any. */
+  function backlinksSection(): HTMLElement | null {
+    if (!backlinks?.length) return null;
+    return h(
+      "section",
+      { class: "backlinks", "aria-labelledby": "backlinks-title" },
+      h("h2", { id: "backlinks-title" }, "Linked from ", h("span", { class: "muted" }, String(backlinks.length))),
+      h("ul", { class: "item-list" }, ...backlinks.map((b) => noteItem(b, b.context ? [document.createTextNode(b.context)] : []))),
+    );
   }
 
   /** Checks or unchecks a task in view mode and saves the note (Requirements: 11). */

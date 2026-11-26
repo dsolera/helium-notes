@@ -401,6 +401,121 @@ button.danger {
   }
 }
 
+/*
+ * Search (search-view.ts). The box is 16px text or more, so iOS does not zoom in when it gets
+ * the focus.
+ */
+.search-form {
+  margin: 0 0 0.75rem;
+}
+
+.search-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  font-size: max(1rem, 16px);
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.search-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  border-color: var(--accent);
+}
+
+.search-status {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+}
+
+.search-status:empty {
+  display: none;
+}
+
+/*
+ * A list of notes with a line of text each: search results and backlinks. Every row is one
+ * link, a full-width touch target: the name, its folder after it, then the text on three lines
+ * at most.
+ */
+.item-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item-list li a {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-height: 44px;
+  padding: 0.5rem 0.25rem;
+  box-sizing: border-box;
+  justify-content: center;
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.item-list li a:active {
+  background: var(--surface);
+}
+
+@media (hover: hover) {
+  .item-list li a:hover {
+    background: var(--surface);
+  }
+}
+
+.item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.625rem;
+}
+
+.item-name {
+  font-weight: var(--weight-strong);
+}
+
+.item-folder,
+.item-text {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.item-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+.item-text mark {
+  color: var(--fg);
+  background: var(--mark-bg);
+  border-radius: 0.2em;
+}
+
+/* Under a note in view mode: the notes linking to it (note-view.ts). */
+.backlinks {
+  margin-top: 2.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.backlinks h2 {
+  margin: 0 0 0.25rem;
+  font-size: 0.875rem;
+  color: var(--heading);
+}
+
 /* The folder a note is in: a small rounded chip above it (note-view.ts). */
 .note-folder {
   display: inline-flex;

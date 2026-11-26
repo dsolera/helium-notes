@@ -12,10 +12,11 @@ export function noteFolder(path: string): string {
 }
 
 /**
- * First path segments that are not notes: the server's own paths and the app's settings pages.
+ * First path segments that are not notes: the server's own paths and the app's own pages
+ * (settings, search).
  * Lowercase and exact, so a note called "Settings" still gets `/Settings`.
  */
-export const RESERVED_SEGMENTS = new Set(["api", "fonts", "settings", "_bun", "~"]);
+export const RESERVED_SEGMENTS = new Set(["api", "fonts", "settings", "search", "_bun", "~"]);
 
 /** Prefix that always means "a note": used for notes whose first segment is reserved. */
 const EXPLICIT = "/~/";
@@ -58,6 +59,16 @@ export interface LinkTarget {
 }
 
 /**
+ * The note part of a wikilink target, as written: without `#heading`, a leading `/` or `.md`.
+ * Empty for a link to a heading of the same note (`[[#Heading]]`).
+ */
+export function wikilinkPath(target: string): string {
+  let t = target.split("#")[0]!.trim().replace(/^\/+/, "");
+  if (t.toLowerCase().endsWith(".md")) t = t.slice(0, -3);
+  return t;
+}
+
+/**
  * Resolves a wikilink target (`Ideas`, `work/Ideas`, `Ideas.md`, `Ideas#Heading`) the way
  * Obsidian does (Requirements: Links):
  * - with a folder, the note at that path, or the only note whose path ends with it;
@@ -67,8 +78,7 @@ export interface LinkTarget {
  * or at the top of the notes folder.
  */
 export function resolveWikilink(target: string, from: string, notes: readonly string[]): LinkTarget {
-  let t = target.split("#")[0]!.trim().replace(/^\/+/, "");
-  if (t.toLowerCase().endsWith(".md")) t = t.slice(0, -3);
+  const t = wikilinkPath(target);
   if (!t) return { path: from, exists: true };
 
   const pick = (match: (path: string, lower: boolean) => boolean): string | undefined => {

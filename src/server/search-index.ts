@@ -1,0 +1,486 @@
+import { Database } from "bun:sqlite";
+import { existsSync, rmSync, watch, type FSWatcher } from "node:fs";
+import { join } from "node:path";
+import { noteFolder, noteName, resolveWikilink } from "../shared/links";
+import { createParser, extractLinksAndTags } from "../shared/markdown-parse";
+import type { Term } from "../shared/query";
+import { MAX_NOTE_BYTES, NOTE_EXT, walkNotes, type NoteFile } from "./notes";
+import { NOTES_DIR } from "./storage";
+
+/** The index file in the data volume. Deletable at any time: it is rebuilt from the notes. */
+export const INDEX_FILE = ".index.db";
+
+/** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
+const SCHEMA_VERSION = 1;
+
+/** The schema. Tags are filled now; attributes (Requirements: 19–21) come later. */
+const SCHEMA = `
+  CREATE TABLE notes (
+    id INTEGER PRIMARY KEY,
+    path TEXT NOT NULL UNIQUE,   -- relative to notes/, with /, without .md
+    name TEXT NOT NULL,
+    name_key TEXT NOT NULL,      -- name, lowercased
+    folder TEXT NOT NULL,
+    mtime REAL NOT NULL,         -- compared with the file to notice changes
+    size INTEGER NOT NULL
+  );
+  CREATE INDEX notes_name_key ON notes(name_key);
+
+  CREATE VIRTUAL TABLE notes_fts USING fts5(
+    name, path, body,            -- rowid = notes.id
+    tokenize = 'unicode61 remove_diacritics 2',
+    prefix = '2 3'
+  );
+
+  CREATE TABLE links (
+    note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,          -- 'wiki' or 'md'
+    target TEXT NOT NULL,        -- wiki: as written, resolved when asked; md: the resolved note path
+    target_key TEXT NOT NULL,    -- the target's last segment, lowercased: what backlinks look up
+    line INTEGER NOT NULL,       -- from 0
+    context TEXT NOT NULL        -- that line, shown under backlinks
+  );
+  CREATE INDEX links_target_key ON links(target_key);
+  CREATE INDEX links_note ON links(note_id);
+
+  CREATE TABLE tags (
+    note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+    tag TEXT NOT NULL,           -- lowercased, without #
+    line INTEGER NOT NULL
+  );
+  CREATE INDEX tags_tag ON tags(tag);
+  CREATE INDEX tags_note ON tags(note_id);
+
+  CREATE TABLE attributes (
+    note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+    line INTEGER NOT NULL,
+    item_line INTEGER,           -- the list item it belongs to, or NULL for the note
+    name TEXT NOT NULL,
+    value TEXT NOT NULL
+  );
+  CREATE INDEX attributes_name ON attributes(name, value);
+  CREATE INDEX attributes_note ON attributes(note_id);
+`;
+
+/** Marks around the matching words in a snippet (private-use characters, never in notes in practice). */
+export const MARK_START = "";
+export const MARK_END = "";
+
+const CONTEXT_CHARS = 200;
+const SNIPPET_TOKENS = 14;
+
+export interface SearchResult {
+  path: string;
+  name: string;
+  folder: string;
+  /** Text around the first match, matching words between MARK_START and MARK_END. */
+  snippet: string;
+}
+
+export interface Backlink {
+  path: string;
+  name: string;
+  folder: string;
+  /** Line of the linking note (from 0) holding the first link, and that line's text. */
+  line: number;
+  context: string;
+}
+
+export interface IndexOptions {
+  /** Watch the notes folder for changes made outside Markling. Default true. */
+  watch?: boolean;
+  /** Re-scan this often anyway, in case the watcher missed something. Default 5 minutes; 0 for never. */
+  rescanMs?: number;
+  /** Wait after a change before re-scanning, so a burst of changes is one scan. */
+  debounceMs?: number;
+  log?: (message: string) => void;
+}
+
+/**
+ * The search index (Requirements: 1, 3, 14, 22–24): a SQLite database with FTS5, built from the
+ * notes and never their source of truth.
+ *
+ * - Built (or brought up to date) in the background when opened.
+ * - Updated at once when Markling saves a note (`update`).
+ * - Brought up to date after changes made elsewhere: a watcher on the notes folder triggers a
+ *   re-scan, and a re-scan also runs every few minutes. A re-scan walks the folder and compares
+ *   each file's modification time and size with the index; only changed files are read.
+ * - Deleted and rebuilt when its file is missing, unreadable or of another schema version.
+ */
+export class NoteIndex {
+  private db: Database;
+  private readonly file: string;
+  private readonly notesDir: string;
+  private readonly md = createParser({ forIndex: true });
+  private readonly log: (message: string) => void;
+  private watcher: FSWatcher | null = null;
+  private timers: ReturnType<typeof setTimeout>[] = [];
+  private debounce: ReturnType<typeof setTimeout> | null = null;
+  private running: Promise<void> | null = null;
+  private again = false;
+  private closed = false;
+  private paths: string[] | null = null;
+  private built = false;
+  /** Resolves once the first scan is done. */
+  readonly ready: Promise<void>;
+
+  constructor(dataDir: string, options: IndexOptions = {}) {
+    this.file = join(dataDir, INDEX_FILE);
+    this.notesDir = join(dataDir, NOTES_DIR);
+    this.log = options.log ?? console.log;
+    this.db = this.open();
+    const started = performance.now();
+    this.ready = this.rescan().then(() => {
+      this.built = true;
+      this.log(`Index: ${this.count()} notes, up to date in ${Math.round(performance.now() - started)} ms`);
+    });
+    if (options.watch ?? true) this.startWatching(options.debounceMs ?? 300);
+    const every = options.rescanMs ?? 5 * 60 * 1000;
+    if (every > 0) {
+      const timer = setInterval(() => void this.rescan(), every);
+      timer.unref();
+      this.timers.push(timer);
+    }
+  }
+
+  /** Whether the first scan after start-up is still running (search results may be incomplete). */
+  get indexing(): boolean {
+    return !this.built;
+  }
+
+  close(): void {
+    this.closed = true;
+    this.watcher?.close();
+    for (const t of this.timers) clearInterval(t);
+    if (this.debounce) clearTimeout(this.debounce);
+    this.db.close();
+  }
+
+  // --- Keeping the index current ------------------------------------------------------------
+
+  /** Opens the index file, or deletes and recreates it if it cannot be used. */
+  private open(): Database {
+    try {
+      const db = this.connect();
+      const { user_version: version } = db.query<{ user_version: number }, []>("PRAGMA user_version").get()!;
+      if (version === SCHEMA_VERSION) return db;
+      db.close();
+      if (version !== 0) this.log(`Index: schema version ${version}, rebuilding for version ${SCHEMA_VERSION}`);
+    } catch (err) {
+      this.log(`Index: ${INDEX_FILE} cannot be used (${(err as Error).message}), rebuilding it`);
+    }
+    this.deleteFiles();
+    const db = this.connect();
+    db.transaction(() => {
+      db.exec(SCHEMA);
+      db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+    })();
+    return db;
+  }
+
+  private connect(): Database {
+    const db = new Database(this.file, { create: true, strict: true });
+    db.exec("PRAGMA journal_mode = WAL");
+    db.exec("PRAGMA busy_timeout = 5000");
+    db.exec("PRAGMA foreign_keys = ON");
+    return db;
+  }
+
+  private deleteFiles(): void {
+    for (const suffix of ["", "-wal", "-shm"]) rmSync(this.file + suffix, { force: true });
+  }
+
+  /** Starts over with an empty index, for example after its file was deleted. */
+  private reset(): void {
+    try {
+      this.db.close();
+    } catch {
+      // Closed already.
+    }
+    this.deleteFiles();
+    this.db = this.open();
+    this.paths = null;
+  }
+
+  private startWatching(debounceMs: number): void {
+    try {
+      this.watcher = watch(this.notesDir, { recursive: true }, (_event, filename) => {
+        // Dot files and folders (.git, Markling's own temporary files) are not notes.
+        const name = filename?.toString();
+        if (name && name.split(/[/\\]/).some((s) => s.startsWith("."))) return;
+        if (this.debounce) clearTimeout(this.debounce);
+        this.debounce = setTimeout(() => {
+          this.debounce = null;
+          void this.rescan();
+        }, debounceMs);
+      });
+      this.watcher.on("error", (err) => {
+        this.log(`Index: watching the notes folder failed (${err.message}); changes are found by the periodic re-scan`);
+        this.watcher?.close();
+        this.watcher = null;
+      });
+    } catch (err) {
+      this.log(`Index: cannot watch the notes folder (${(err as Error).message}); changes are found by the periodic re-scan`);
+    }
+  }
+
+  /**
+   * Brings the index up to date with the notes folder. Scans never overlap: a call during a
+   * scan runs one more scan after it, which covers every change made meanwhile.
+   */
+  rescan(): Promise<void> {
+    if (this.closed) return Promise.resolve();
+    if (this.running) {
+      this.again = true;
+      return this.running;
+    }
+    this.running = (async () => {
+      do {
+        this.again = false;
+        try {
+          await this.scanOnce();
+        } catch (err) {
+          if (this.closed) return;
+          this.log(`Index: re-scan failed (${(err as Error).message}), rebuilding the index`);
+          this.reset();
+          await this.scanOnce().catch((e) => this.log(`Index: rebuilding failed (${(e as Error).message})`));
+        }
+      } while (this.again && !this.closed);
+    })().finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+
+  private async scanOnce(): Promise<void> {
+    if (!existsSync(this.file)) {
+      this.log(`Index: ${INDEX_FILE} was deleted, rebuilding it`);
+      this.reset();
+    }
+    const files = await walkNotes(this.notesDir);
+    if (this.closed) return;
+    const known = new Map(
+      this.db
+        .query<{ path: string; mtime: number; size: number }, []>("SELECT path, mtime, size FROM notes")
+        .all()
+        .map((r) => [r.path, r]),
+    );
+    const changed: NoteFile[] = [];
+    for (const f of files) {
+      const row = known.get(f.path);
+      known.delete(f.path);
+      if (!row || row.mtime !== f.mtime || row.size !== f.size) changed.push(f);
+    }
+    if (known.size) {
+      const remove = this.db.prepare("DELETE FROM notes WHERE path = ?");
+      const removeFts = this.db.prepare("DELETE FROM notes_fts WHERE rowid = (SELECT id FROM notes WHERE path = ?)");
+      this.db.transaction(() => {
+        for (const path of known.keys()) {
+          removeFts.run(path);
+          remove.run(path);
+        }
+      })();
+      this.paths = null;
+    }
+    // Read in batches, each written in one transaction: a large first build stays quick.
+    for (let i = 0; i < changed.length; i += 200) {
+      const batch = await Promise.all(
+        changed.slice(i, i + 200).map(async (f) => ({ file: f, content: await this.read(f) })),
+      );
+      if (this.closed) return;
+      this.db.transaction(() => {
+        for (const { file, content } of batch) if (content !== null) this.write(file, content);
+      })();
+    }
+  }
+
+  private async read(f: NoteFile): Promise<string | null> {
+    if (f.size > MAX_NOTE_BYTES) return ""; // Indexed by name only.
+    return Bun.file(join(this.notesDir, f.path + NOTE_EXT))
+      .text()
+      .catch(() => null); // Gone meanwhile: the next scan removes it.
+  }
+
+  /**
+   * Indexes one note at once, after Markling has written it (`content` is what was written).
+   * The watcher's scan that follows finds it up to date.
+   */
+  async update(path: string, content: string): Promise<void> {
+    const info = await Bun.file(join(this.notesDir, path + NOTE_EXT))
+      .stat()
+      .catch(() => null);
+    if (!info || this.closed) return;
+    this.db.transaction(() => this.write({ path, mtime: info.mtimeMs, size: info.size }, content))();
+  }
+
+  /** Writes one note's rows (inside a transaction). */
+  private write(f: NoteFile, content: string): void {
+    const name = noteName(f.path);
+    const existing = this.db.query<{ id: number }, [string]>("SELECT id FROM notes WHERE path = ?").get(f.path);
+    let id: number;
+    if (existing) {
+      id = existing.id;
+      this.db.run("UPDATE notes SET mtime = ?, size = ? WHERE id = ?", [f.mtime, f.size, id]);
+      this.db.run("DELETE FROM notes_fts WHERE rowid = ?", [id]);
+      this.db.run("DELETE FROM links WHERE note_id = ?", [id]);
+      this.db.run("DELETE FROM tags WHERE note_id = ?", [id]);
+      this.db.run("DELETE FROM attributes WHERE note_id = ?", [id]);
+    } else {
+      id = Number(
+        this.db.run("INSERT INTO notes (path, name, name_key, folder, mtime, size) VALUES (?, ?, ?, ?, ?, ?)", [
+          f.path,
+          name,
+          name.toLowerCase(),
+          noteFolder(f.path),
+          f.mtime,
+          f.size,
+        ]).lastInsertRowid,
+      );
+      this.paths = null;
+    }
+    this.db.run("INSERT INTO notes_fts (rowid, name, path, body) VALUES (?, ?, ?, ?)", [id, name, f.path, content]);
+
+    const { links, tags } = extractLinksAndTags(this.md, content, f.path);
+    const lines = content.split(/\r?\n/);
+    const context = (line: number) => (lines[line] ?? "").trim().slice(0, CONTEXT_CHARS);
+    const addLink = this.db.prepare("INSERT INTO links (note_id, kind, target, target_key, line, context) VALUES (?, ?, ?, ?, ?, ?)");
+    for (const l of links) addLink.run(id, l.kind, l.target, noteName(l.target).toLowerCase(), l.line, context(l.line));
+    const addTag = this.db.prepare("INSERT INTO tags (note_id, tag, line) VALUES (?, ?, ?)");
+    for (const t of tags) addTag.run(id, t.tag, t.line);
+  }
+
+  // --- Reading --------------------------------------------------------------------------------
+
+  private count(): number {
+    return this.db.query<{ n: number }, []>("SELECT count(*) AS n FROM notes").get()!.n;
+  }
+
+  /** Every indexed note's path. */
+  allPaths(): string[] {
+    this.paths ??= this.db
+      .query<{ path: string }, []>("SELECT path FROM notes")
+      .all()
+      .map((r) => r.path)
+      .sort((a, b) => a.localeCompare(b)); // As the note listing sorts.
+    return this.paths;
+  }
+
+  /**
+   * The notes linking to `path`, through wikilinks (resolved with the same rules as the client,
+   * against the notes that exist now) or relative Markdown links. One entry per linking note,
+   * with its first link; the note's links to itself are left out.
+   */
+  backlinks(path: string): Backlink[] {
+    const rows = this.db
+      .query<
+        { path: string; name: string; folder: string; kind: string; target: string; line: number; context: string },
+        [string]
+      >(
+        `SELECT n.path, n.name, n.folder, l.kind, l.target, l.line, l.context
+         FROM links l JOIN notes n ON n.id = l.note_id
+         WHERE l.target_key = ? ORDER BY l.line`,
+      )
+      .all(noteName(path).toLowerCase());
+    const all = this.allPaths();
+    const found = new Map<string, Backlink>();
+    for (const r of rows) {
+      if (r.path === path || found.has(r.path)) continue;
+      const target = r.kind === "md" ? r.target : resolveWikilink(r.target, r.path, all);
+      const hit = typeof target === "string" ? target === path : target.exists && target.path === path;
+      if (hit) found.set(r.path, { path: r.path, name: r.name, folder: r.folder, line: r.line, context: r.context });
+    }
+    return [...found.values()].sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  /**
+   * The notes matching every term (see query.ts). Note names count most, then folders, then the
+   * text; a note whose name is exactly the query comes first. Returns at most `limit` results,
+   * and whether there are more.
+   */
+  search(terms: Term[], limit = 30): { results: SearchResult[]; more: boolean } {
+    const text = terms.filter((t): t is Exclude<Term, { kind: "tag" }> => t.kind !== "tag" && hasWord(t.text));
+    const positive = text.filter((t) => !t.negated);
+    const negative = text.filter((t) => t.negated);
+    const tags = terms.filter((t): t is Extract<Term, { kind: "tag" }> => t.kind === "tag");
+    if (!positive.length && !tags.some((t) => !t.negated)) return { results: [], more: false };
+
+    const where: string[] = [];
+    const params: (string | number)[] = [];
+    if (positive.length) {
+      where.push("notes_fts MATCH ?");
+      params.push(positive.map(ftsTerm).join(" AND "));
+    }
+    if (negative.length) {
+      where.push("n.id NOT IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)");
+      params.push(negative.map(ftsTerm).join(" OR "));
+    }
+    for (const t of tags) {
+      where.push(
+        `n.id ${t.negated ? "NOT IN" : "IN"} (SELECT note_id FROM tags WHERE tag = ? OR substr(tag, 1, ?) = ?)`,
+      );
+      params.push(t.tag, t.tag.length + 1, t.tag + "/");
+    }
+    const exact = positive.map((t) => t.text).join(" ").toLowerCase();
+    const sql = positive.length
+      ? `SELECT n.id, n.path, n.name, n.folder,
+           snippet(notes_fts, 2, '${MARK_START}', '${MARK_END}', '…', ${SNIPPET_TOKENS}) AS snippet
+         FROM notes_fts JOIN notes n ON n.id = notes_fts.rowid
+         WHERE ${where.join(" AND ")}
+         ORDER BY n.name_key = ? DESC, bm25(notes_fts, 10.0, 4.0, 1.0), n.path
+         LIMIT ?`
+      : `SELECT n.id, n.path, n.name, n.folder, NULL AS snippet
+         FROM notes n WHERE ${where.join(" AND ")}
+         ORDER BY n.name_key, n.path LIMIT ?`;
+    if (positive.length) params.push(exact);
+    params.push(limit + 1);
+
+    let rows: { id: number; path: string; name: string; folder: string; snippet: string | null }[];
+    try {
+      rows = this.db.query<(typeof rows)[number], (string | number)[]>(sql).all(...params);
+    } catch {
+      return { results: [], more: false }; // A query FTS5 cannot run, despite the quoting.
+    }
+    const more = rows.length > limit;
+    const results = rows.slice(0, limit).map((r) => ({
+      path: r.path,
+      name: r.name,
+      folder: r.folder,
+      snippet: tidy(r.snippet ?? this.tagSnippet(r.id, tags.find((t) => !t.negated)!.tag)),
+    }));
+    return { results, more };
+  }
+
+  /** For a search by tag only: the line with the tag, the tag marked. */
+  private tagSnippet(id: number, tag: string): string {
+    const row = this.db
+      .query<{ line: number; body: string }, [number, string, number, string]>(
+        `SELECT t.line, f.body FROM tags t JOIN notes_fts f ON f.rowid = t.note_id
+         WHERE t.note_id = ? AND (t.tag = ? OR substr(t.tag, 1, ?) = ?) ORDER BY t.line LIMIT 1`,
+      )
+      .get(id, tag, tag.length + 1, tag + "/");
+    if (!row) return "";
+    const line = (row.body.split(/\r?\n/)[row.line] ?? "").trim().slice(0, CONTEXT_CHARS);
+    const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return line.replace(new RegExp(`#${escaped}(?![\\p{L}\\p{N}_])`, "iu"), (m) => MARK_START + m + MARK_END);
+  }
+}
+
+/** Whether a term has anything FTS5 would index (letters or digits). */
+function hasWord(text: string): boolean {
+  return /[\p{L}\p{N}]/u.test(text);
+}
+
+/**
+ * One term as an FTS5 string, always quoted so nothing typed is read as FTS5 syntax. Words
+ * match as prefixes (search as you type), phrases exactly.
+ */
+function ftsTerm(t: Term): string {
+  const text = t.kind === "tag" ? t.tag : t.text;
+  const quoted = `"${text.replaceAll('"', '""')}"`;
+  return t.kind === "word" ? quoted + "*" : quoted;
+}
+
+/** A snippet on one line: new lines and runs of spaces become single spaces. */
+function tidy(snippet: string): string {
+  return snippet.replace(/\s+/g, " ").trim();
+}

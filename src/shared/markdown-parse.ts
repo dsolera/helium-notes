@@ -1,0 +1,213 @@
+import MarkdownIt, { type Delimiter, type StateCore, type StateInline, type Token } from "markdown-it";
+import { resolveRelative, wikilinkPath } from "./links";
+
+/**
+ * The Markdown parser shared by the client (rendering, markdown.ts) and the server (the index):
+ * CommonMark plus GFM (tables, strikethrough, autolinks, task lists), with wikilinks and
+ * `==highlights==`. A new line inside a paragraph is a line break (`breaks`). Raw HTML is not
+ * parsed as HTML (`html: false`), so it is shown as text.
+ */
+export function createParser(options: { forIndex?: boolean } = {}) {
+  const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
+  // For the index: escapes and entities (`\\#x`, `&#35;x`) stay apart from the text around
+  // them, so they never form a hashtag. The rendered view joins them (the default).
+  if (options.forIndex) md.core.ruler.disable("text_join");
+  md.inline.ruler.before("link", "wikilink", wikilinkRule);
+  md.inline.ruler.before("emphasis", "mark", markTokenize);
+  md.inline.ruler2.before("emphasis", "mark", markPostProcess);
+  md.core.ruler.after("inline", "task_list", taskListRule);
+  return md;
+}
+
+/** The configured markdown-it instance. */
+export type Parser = ReturnType<typeof createParser>;
+
+/** A link from a note to another note, found in its Markdown. */
+export interface NoteLink {
+  kind: "wiki" | "md";
+  /** Wikilink: the target as written, without `#heading` or `.md`. Markdown link: the resolved note path. */
+  target: string;
+  /** Line of the note (from 0) holding the link. */
+  line: number;
+}
+
+/** A hashtag found in a note: lowercased, without `#`. */
+export interface NoteTag {
+  tag: string;
+  line: number;
+}
+
+export interface Extracted {
+  links: NoteLink[];
+  tags: NoteTag[];
+}
+
+/**
+ * Hashtags: `#` after a start, space or punctuation (not inside a word, a URL or `&#…;`), then
+ * letters, digits, `_`, `-` and `/`, with at least one character that is not a digit, so `#1`
+ * is not a tag (as in Obsidian).
+ */
+const TAG = /(?<![\p{L}\p{N}_&/#])#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/gu;
+
+/**
+ * The links and hashtags of a note, from its parsed tokens, so they follow exactly the rules of
+ * the rendered view: nothing inside code (blocks or inline) counts. Links to the note's own
+ * headings (`[[#Heading]]`), external links, and Markdown links to files that are not notes
+ * are left out. `path` is the note's own path, to resolve relative links. `md` comes from
+ * `createParser({ forIndex: true })`.
+ */
+export function extractLinksAndTags(md: Parser, source: string, path: string): Extracted {
+  const links: NoteLink[] = [];
+  const tags: NoteTag[] = [];
+  let blockLine = 0;
+  for (const block of md.parse(source, {})) {
+    // Inline tokens in table cells have no line of their own: they use their row's.
+    if (block.map) blockLine = block.map[0];
+    if (block.type !== "inline" || !block.children) continue;
+    let line = blockLine;
+    let text = "";
+    let textLine = line;
+    const flushText = () => {
+      for (const m of text.matchAll(TAG)) {
+        const tag = m[1]!.replace(/[/-]+$/, "");
+        if (/\D/.test(tag)) tags.push({ tag: tag.toLowerCase(), line: textLine + countLines(text.slice(0, m.index)) });
+      }
+      text = "";
+    };
+    for (const token of block.children) {
+      if (token.type === "text") {
+        if (!text) textLine = line;
+        text += token.content;
+        continue;
+      }
+      flushText();
+      if (token.type === "softbreak" || token.type === "hardbreak") line++;
+      else if (token.type === "wikilink") {
+        const target = wikilinkPath((token.meta as { target: string }).target);
+        if (target) links.push({ kind: "wiki", target, line });
+      } else if (token.type === "link_open") {
+        const local = resolveRelative(String(token.attrGet("href") ?? ""), path);
+        if (local?.toLowerCase().endsWith(".md") && local.length > 3) links.push({ kind: "md", target: local.slice(0, -3), line });
+      }
+    }
+    flushText();
+  }
+  return { links, tags };
+}
+
+function countLines(text: string): number {
+  let n = 0;
+  for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) n++;
+  return n;
+}
+
+const EQUALS = 0x3d;
+
+/**
+ * `==highlight==`, rendered as `<mark>`. The same delimiter rules as GFM strikethrough (`~~`),
+ * which markdown-it implements: this is its algorithm with `=` as the marker, so highlights nest
+ * with emphasis and links the same way.
+ */
+function markTokenize(state: StateInline, silent: boolean): boolean {
+  if (silent || state.src.charCodeAt(state.pos) !== EQUALS) return false;
+  const scanned = state.scanDelims(state.pos, true);
+  let len = scanned.length;
+  if (len < 2) return false;
+  if (len % 2) {
+    state.push("text", "", 0).content = "=";
+    len--;
+  }
+  for (let i = 0; i < len; i += 2) {
+    state.push("text", "", 0).content = "==";
+    state.delimiters.push({
+      marker: EQUALS,
+      length: 0,
+      token: state.tokens.length - 1,
+      end: -1,
+      open: scanned.can_open,
+      close: scanned.can_close,
+    } as Delimiter);
+  }
+  state.pos += scanned.length;
+  return true;
+}
+
+function markDelimiters(state: StateInline, delimiters: Delimiter[]): void {
+  const loneMarkers: number[] = [];
+  for (const start of delimiters) {
+    if (start.marker !== EQUALS || start.end === -1) continue;
+    const end = delimiters[start.end]!;
+    Object.assign(state.tokens[start.token]!, { type: "mark_open", tag: "mark", nesting: 1, markup: "==", content: "" });
+    Object.assign(state.tokens[end.token]!, { type: "mark_close", tag: "mark", nesting: -1, markup: "==", content: "" });
+    const before = state.tokens[end.token - 1]!;
+    if (before.type === "text" && before.content === "=") loneMarkers.push(end.token - 1);
+  }
+  // A lone `=` left next to a closing marker belongs outside the highlight (`===a==` is `=` + mark).
+  while (loneMarkers.length) {
+    const i = loneMarkers.pop()!;
+    let j = i + 1;
+    while (j < state.tokens.length && state.tokens[j]!.type === "mark_close") j++;
+    j--;
+    if (i !== j) [state.tokens[i], state.tokens[j]] = [state.tokens[j]!, state.tokens[i]!];
+  }
+}
+
+function markPostProcess(state: StateInline): boolean {
+  markDelimiters(state, state.delimiters);
+  for (const meta of state.tokens_meta) if (meta?.delimiters) markDelimiters(state, meta.delimiters);
+  return true;
+}
+
+/** `[[target]]` and `[[target|text]]`, on one line. */
+function wikilinkRule(state: StateInline, silent: boolean): boolean {
+  const start = state.pos;
+  if (state.src.charCodeAt(start) !== 0x5b || state.src.charCodeAt(start + 1) !== 0x5b) return false;
+  const end = state.src.indexOf("]]", start + 2);
+  if (end < 0) return false;
+  const inner = state.src.slice(start + 2, end);
+  if (!inner.trim() || /[\n[\]]/.test(inner)) return false;
+  if (!silent) {
+    const bar = inner.indexOf("|");
+    const target = (bar < 0 ? inner : inner.slice(0, bar)).trim();
+    const text = (bar < 0 ? inner : inner.slice(bar + 1)).trim() || target;
+    const token = state.push("wikilink", "", 0);
+    token.meta = { target, text };
+  }
+  state.pos = end + 2;
+  return true;
+}
+
+/**
+ * GFM task list items: `- [ ]`, `* [x]`, `1. [ ]`. The checkbox carries the item's source line
+ * (`data-line`), so checking it in view mode changes that line of the note (tasks.ts).
+ */
+function taskListRule(state: StateCore): void {
+  const tokens = state.tokens;
+  for (let i = 2; i < tokens.length; i++) {
+    const inline = tokens[i]!;
+    if (inline.type !== "inline" || tokens[i - 1]!.type !== "paragraph_open" || tokens[i - 2]!.type !== "list_item_open") {
+      continue;
+    }
+    const first = inline.children?.[0];
+    const match = first?.type === "text" ? /^\[([ xX])\](?: |$)/.exec(first.content) : null;
+    if (!first || !match) continue;
+    first.content = first.content.slice(match[0].length);
+    const box = new state.Token("html_inline", "", 0);
+    const line = tokens[i - 2]!.map?.[0] ?? -1;
+    box.content = `<input type="checkbox" class="task-checkbox" data-line="${line}"${match[1] === " " ? "" : " checked"}> `;
+    inline.children!.unshift(box);
+    addClass(tokens[i - 2]!, "task-list-item");
+    for (let j = i - 3; j >= 0; j--) {
+      const t = tokens[j]!;
+      if ((t.type === "bullet_list_open" || t.type === "ordered_list_open") && t.level === tokens[i - 2]!.level - 1) {
+        addClass(t, "contains-task-list");
+        break;
+      }
+    }
+  }
+}
+
+function addClass(token: Token, cls: string): void {
+  const current = token.attrGet("class") === null ? null : String(token.attrGet("class"));
+  if (!current?.split(" ").includes(cls)) token.attrSet("class", current ? `${current} ${cls}` : cls);
+}

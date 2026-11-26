@@ -1,6 +1,7 @@
 import { Auth, passwordFile } from "./auth/auth";
 import { PasswordStore } from "./auth/password";
 import { loadConfig } from "./config";
+import { NoteIndex } from "./search-index";
 import { startServer } from "./server";
 import { ensureDataDirs } from "./storage";
 
@@ -38,7 +39,14 @@ async function main(): Promise<void> {
   const auth = await Auth.open({ dataDir: config.dataDir });
   setInterval(() => auth.sessions.prune(), 60 * 60 * 1000).unref();
 
-  const server = startServer(config, auth);
+  // Built or brought up to date in the background: the server answers meanwhile. In development,
+  // `bun --hot` runs this again on every change: the previous index (its watcher) is closed first.
+  const hot = globalThis as { marklingIndex?: NoteIndex };
+  hot.marklingIndex?.close();
+  const index = new NoteIndex(config.dataDir);
+  hot.marklingIndex = index;
+
+  const server = startServer(config, auth, index);
 
   console.log(
     `Markling ${config.version} listening on ${server.url} (data: ${config.dataDir}, ${config.dev ? "development" : "production"})`,
@@ -51,6 +59,7 @@ async function main(): Promise<void> {
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.on(signal, () => {
       server.stop();
+      index.close();
       auth.close();
       process.exit(0);
     });

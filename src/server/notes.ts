@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { chmod, mkdir, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
 import type { AuthEnv } from "./auth/routes";
+import type { NoteIndex } from "./search-index";
 import { NOTES_DIR } from "./storage";
 
 /** A note in the listing. `path` is relative to the notes folder, with `/` and without `.md`. */
@@ -12,7 +13,7 @@ export interface NoteEntry {
   modified: number;
 }
 
-const NOTE_EXT = ".md";
+export const NOTE_EXT = ".md";
 
 /** Largest note accepted on save. Notes are text; anything bigger is a mistake. */
 export const MAX_NOTE_BYTES = 5 * 1024 * 1024;
@@ -90,9 +91,20 @@ async function writeAtomically(file: string, content: string): Promise<void> {
   }
 }
 
-/** Every note under the notes folder, skipping dot files and folders and symbolic links. */
-export async function listNotes(notesDir: string): Promise<NoteEntry[]> {
-  const notes: NoteEntry[] = [];
+/** A note file found in the notes folder, with what the index compares to notice changes. */
+export interface NoteFile {
+  path: string;
+  /** Modification time, in milliseconds. */
+  mtime: number;
+  size: number;
+}
+
+/**
+ * Every note file under the notes folder, skipping dot files and folders and symbolic links:
+ * the one walk used by the listing and by the index, so both see the same notes.
+ */
+export async function walkNotes(notesDir: string): Promise<NoteFile[]> {
+  const notes: NoteFile[] = [];
   async function walk(dir: string, prefix: string): Promise<void> {
     let entries: Dirent[];
     try {
@@ -106,12 +118,17 @@ export async function listNotes(notesDir: string): Promise<NoteEntry[]> {
       if (entry.isDirectory()) await walk(full, `${prefix}${entry.name}/`);
       else if (entry.isFile() && entry.name.endsWith(NOTE_EXT) && entry.name.length > NOTE_EXT.length) {
         const info = await stat(full).catch(() => null);
-        if (info) notes.push({ path: prefix + entry.name.slice(0, -NOTE_EXT.length), modified: info.mtimeMs });
+        if (info) notes.push({ path: prefix + entry.name.slice(0, -NOTE_EXT.length), mtime: info.mtimeMs, size: info.size });
       }
     }
   }
   await walk(notesDir, "");
   return notes.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** Every note under the notes folder (see walkNotes), sorted by path. */
+export async function listNotes(notesDir: string): Promise<NoteEntry[]> {
+  return (await walkNotes(notesDir)).map((n) => ({ path: n.path, modified: n.mtime }));
 }
 
 /**
@@ -124,8 +141,11 @@ const FILE_HEADERS = {
   "Cache-Control": "private, no-cache",
 };
 
-/** Notes and attachments, read only for now. Mounted under /api, behind the session check. */
-export function notesRoutes(dataDir: string) {
+/**
+ * Notes and attachments. Mounted under /api, behind the session check. A saved note is indexed
+ * at once, so searching right after saving finds it.
+ */
+export function notesRoutes(dataDir: string, index: NoteIndex) {
   const notesDir = join(dataDir, NOTES_DIR);
   const r = new Hono<AuthEnv>();
 
@@ -166,6 +186,7 @@ export function notesRoutes(dataDir: string) {
         return c.json({ error: "conflict", version: currentVersion, content: current }, 409);
       }
       await writeAtomically(file, content);
+      await index.update(path, content).catch(() => {}); // The next re-scan catches up.
       return c.json({ path, version: noteVersion(content) });
     });
     writing = result.then(

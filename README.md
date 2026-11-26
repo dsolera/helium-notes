@@ -145,6 +145,7 @@ docker save markling:latest | ssh <nas> docker load
 ```
 src/server/     Bun + Hono server: API, files, index
 src/client/     Frontend, bundled by Bun (fonts/: bundled IBM Plex Mono)
+src/shared/     Used by both: note paths and link resolution, the Markdown parser, the query parser
 docker/         Container entrypoint
 docs/           Development environment, design decisions, known issues, ideas for later
 samples/notes/  Example notes and attachments, for trying Markling and for tests

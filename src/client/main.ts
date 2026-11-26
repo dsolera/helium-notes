@@ -2,8 +2,9 @@ import { api, errorMessage, setSessionEndedHandler } from "./api";
 import { h } from "./dom";
 import { registerFonts } from "./fonts";
 import { header } from "./header";
-import { notePathFromUrl } from "./links";
+import { notePathFromUrl } from "../shared/links";
 import { noteView } from "./note-view";
+import { searchView } from "./search-view";
 import { applyTheme } from "./theme";
 import { homeView, loginView, passwordView, sessionsView, setupView, type View, type ViewContext } from "./views";
 import { wipeLocalData } from "./wipe";
@@ -15,6 +16,7 @@ const app = document.getElementById("app")!;
 
 const routes: Record<string, (ctx: ViewContext) => View> = {
   "/": homeView,
+  "/search": searchView,
   "/settings/sessions": sessionsView,
   "/settings/password": passwordView,
 };
@@ -115,5 +117,19 @@ document.addEventListener("click", (event) => {
 });
 
 window.addEventListener("popstate", () => void start());
+
+// Keyboard: `/` or Ctrl+K (⌘K) opens search, except while typing somewhere or editing a note.
+document.addEventListener("keydown", (event) => {
+  if (!signedIn || event.defaultPrevented || event.altKey) return;
+  const slash = event.key === "/" && !event.ctrlKey && !event.metaKey;
+  const k = event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey) && !event.shiftKey;
+  if (!slash && !k) return;
+  const target = event.target as HTMLElement | null;
+  const typing = target?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable='false'])");
+  if ((slash && typing) || document.querySelector(".is-editing")) return;
+  event.preventDefault();
+  if (location.pathname === "/search") document.querySelector<HTMLInputElement>(".search-input")?.focus();
+  else ctx.navigate("/search");
+});
 
 void start();

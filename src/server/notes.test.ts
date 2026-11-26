@@ -3,6 +3,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApi } from "./api";
+import { NoteIndex } from "./search-index";
 import { Auth } from "./auth/auth";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
@@ -13,6 +14,7 @@ const OUTSIDE = "MARKLING-OUTSIDE-NOTES-41c2";
 
 let dataDir: string;
 let auth: Auth;
+let index: NoteIndex;
 let api: ReturnType<typeof createApi>;
 let cookie: string;
 
@@ -27,14 +29,17 @@ beforeAll(async () => {
   await writeFile(join(notes, ".hidden.md"), `${OUTSIDE}\n`);
   await symlink(join(dataDir, "config.yaml"), join(notes, "escape.md"));
   await symlink(dataDir, join(notes, "escape-dir"));
+  index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
+  await index.ready;
   auth = await Auth.open({ dataDir, log: () => {} });
   await auth.passwords.set("correct horse");
   cookie = `${SESSION_COOKIE}=${auth.sessions.create("test", false).token}`;
   const config: Config = { port: 0, host: "127.0.0.1", dataDir, dev: false, version: "test", trustedProxies: [] };
-  api = createApi(config, auth);
+  api = createApi(config, auth, index);
 });
 
 afterAll(async () => {
+  index.close();
   auth.close();
   await rm(dataDir, { recursive: true, force: true });
 });

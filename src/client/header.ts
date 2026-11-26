@@ -3,6 +3,8 @@ import { savedTheme, setTheme, type Theme } from "./theme";
 
 const HOME_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>';
+const SEARCH_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>';
 const USER_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>';
 
@@ -21,7 +23,7 @@ export function icon(svg: string): HTMLSpanElement {
 export interface HeaderOptions {
   /** The current page's title (later: the open note's title). */
   title: string;
-  /** Show Home and the user menu; false on the setup and login screens. */
+  /** Show Search, Home and the user menu; false on the setup and login screens. */
   signedIn: boolean;
   onLogout: () => void;
   /** Buttons for the current page (such as Edit), shown before Home. */
@@ -29,8 +31,8 @@ export interface HeaderOptions {
 }
 
 /**
- * The top bar: the page title on the left, Home and the user menu on the right. While a note is
- * edited, the shell has the `is-editing` class and only the page's own buttons show.
+ * The top bar: the page title on the left, Search, Home and the user menu on the right. While a
+ * note is edited, the shell has the `is-editing` class and only the page's own buttons show.
  *
  * The menu is a popover: the browser opens it on tap, and closes it on a tap outside or Escape,
  * without depending on hover.
@@ -63,6 +65,18 @@ export function header({ title, signedIn, onLogout, actions = [] }: HeaderOption
       { class: "topbar-row" },
       heading,
       ...actions,
+      h(
+        "a",
+        {
+          href: "/search",
+          "data-nav": true,
+          class: "icon-button nav-button",
+          "aria-label": "Search",
+          title: "Search (/)",
+          "aria-current": location.pathname === "/search" && "page",
+        },
+        icon(SEARCH_ICON),
+      ),
       h(
         "a",
         {

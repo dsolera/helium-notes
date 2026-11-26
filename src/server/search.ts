@@ -1,0 +1,34 @@
+import { Hono } from "hono";
+import { parseQuery } from "../shared/query";
+import type { AuthEnv } from "./auth/routes";
+import type { NoteIndex } from "./search-index";
+
+const MAX_QUERY_CHARS = 500;
+const DEFAULT_LIMIT = 30;
+const MAX_LIMIT = 100;
+
+/** Search and backlinks, from the index. Mounted under /api, behind the session check. */
+export function searchRoutes(index: NoteIndex) {
+  const r = new Hono<AuthEnv>();
+  const noStore = { "Cache-Control": "no-store" };
+
+  /**
+   * `GET /api/search?q=…&limit=…`: the notes matching the query (query.ts), best first.
+   * `indexing` is true while the index is still being built after start-up.
+   */
+  r.get("/search", (c) => {
+    const q = (c.req.query("q") ?? "").slice(0, MAX_QUERY_CHARS);
+    const limit = Math.min(Math.max(Number.parseInt(c.req.query("limit") ?? "", 10) || DEFAULT_LIMIT, 1), MAX_LIMIT);
+    const { results, more } = index.search(parseQuery(q), limit);
+    return c.json({ results, more, indexing: index.indexing }, 200, noStore);
+  });
+
+  /** `GET /api/backlinks?path=…`: the notes linking to this one. */
+  r.get("/backlinks", (c) => {
+    const path = c.req.query("path") ?? "";
+    if (!path) return c.json({ error: "invalid_request" }, 400);
+    return c.json({ backlinks: index.backlinks(path), indexing: index.indexing }, 200, noStore);
+  });
+
+  return r;
+}

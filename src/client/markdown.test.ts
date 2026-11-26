@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { resolveRelative, resolveWikilink, notePathFromUrl, noteUrl } from "./links";
+import { resolveRelative, resolveWikilink, notePathFromUrl, noteUrl } from "../shared/links";
 import { createRenderer } from "./markdown";
 
 const NOTES = ["Welcome", "projects/Garden plan", "projects/Ideas", "work/Ideas", "journal/2026-11-25", "a/b/Deep"];
@@ -53,7 +53,9 @@ test("reserved first segments use the explicit form, and app pages are not notes
   expect(noteUrl("api/Notes")).toBe("/~/api/Notes");
   expect(noteUrl("settings")).toBe("/~/settings");
   expect(noteUrl("Settings")).toBe("/Settings");
-  for (const page of ["/", "/settings/sessions", "/settings/password", "/api/notes", "/fonts/x.woff2", "/_bun/client"]) {
+  expect(noteUrl("search")).toBe("/~/search");
+  expect(noteUrl("Search")).toBe("/Search");
+  for (const page of ["/", "/search", "/settings/sessions", "/settings/password", "/api/notes", "/fonts/x.woff2", "/_bun/client"]) {
     expect(notePathFromUrl(page)).toBeNull();
   }
 });

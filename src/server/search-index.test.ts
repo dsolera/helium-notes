@@ -1,0 +1,261 @@
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { cp, mkdir, mkdtemp, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseQuery } from "../shared/query";
+import { INDEX_FILE, MARK_END, MARK_START, NoteIndex } from "./search-index";
+
+const SAMPLES = join(import.meta.dir, "..", "..", "samples", "notes");
+
+let dataDir: string;
+let notesDir: string;
+const open: NoteIndex[] = [];
+
+/** An index on the test data folder, without watcher or timer unless asked. */
+function openIndex(options: ConstructorParameters<typeof NoteIndex>[1] = {}): NoteIndex {
+  const index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {}, ...options });
+  open.push(index);
+  return index;
+}
+
+const search = (index: NoteIndex, q: string) => index.search(parseQuery(q)).results;
+const paths = (index: NoteIndex, q: string) => search(index, q).map((r) => r.path);
+const backlinks = (index: NoteIndex, path: string) => index.backlinks(path).map((b) => b.path);
+
+beforeAll(async () => {
+  dataDir = await mkdtemp(join(tmpdir(), "markling-index-"));
+  notesDir = join(dataDir, "notes");
+  await cp(SAMPLES, notesDir, { recursive: true });
+  // Never indexed: dot files and folders, and symbolic links (also those leaving the folder).
+  await mkdir(join(notesDir, ".git"));
+  await writeFile(join(notesDir, ".git", "Hidden.md"), "zebracorn in git\n");
+  await writeFile(join(notesDir, ".Hidden.md"), "zebracorn dot file\n");
+  await writeFile(join(dataDir, "outside.md"), "zebracorn outside\n");
+  await symlink(join(dataDir, "outside.md"), join(notesDir, "Escape.md"));
+  await symlink(join(notesDir, "Welcome.md"), join(notesDir, "Alias.md"));
+});
+
+afterEach(() => {
+  while (open.length) open.pop()!.close();
+});
+
+afterAll(async () => {
+  await rm(dataDir, { recursive: true, force: true });
+});
+
+describe("building", () => {
+  test("indexes every note, and nothing else", async () => {
+    const index = openIndex();
+    expect(index.indexing).toBe(true);
+    await index.ready;
+    expect(index.indexing).toBe(false);
+    expect(index.allPaths()).toEqual([
+      "journal/2026-11-24",
+      "journal/2026-11-25",
+      "Markdown showcase",
+      "projects/Garden plan",
+      "projects/Ideas",
+      "recipes/Pasta al pomodoro",
+      "Welcome",
+      "work/Ideas",
+    ]);
+    expect(search(index, "zebracorn")).toEqual([]);
+  });
+
+  test("is rebuilt when deleted, unreadable or of another version", async () => {
+    let index = openIndex();
+    await index.ready;
+    index.close();
+    open.pop();
+    await writeFile(join(dataDir, INDEX_FILE), "not a database");
+    await rm(join(dataDir, INDEX_FILE + "-wal"), { force: true });
+    index = openIndex();
+    await index.ready;
+    expect(paths(index, "basil")).toContain("recipes/Pasta al pomodoro");
+
+    // Deleted while running: the next re-scan notices and rebuilds.
+    await rm(join(dataDir, INDEX_FILE));
+    await index.rescan();
+    expect(paths(index, "basil")).toContain("recipes/Pasta al pomodoro");
+  });
+});
+
+describe("search", () => {
+  test("words match as prefixes, anywhere in the text, ignoring case and accents", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(paths(index, "wheelbar")).toEqual(["projects/Garden plan"]);
+    expect(paths(index, "MARIGOLDS")).toEqual(["projects/Ideas"]);
+    await writeFile(join(notesDir, "Café.md"), "# Café\n\nCrème brûlée\n");
+    await index.rescan();
+    expect(paths(index, "creme brulee")).toEqual(["Café"]);
+    await rm(join(notesDir, "Café.md"));
+    await index.rescan();
+  });
+
+  test("every term must match; phrases match in order; minus excludes", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(paths(index, "basil seedlings")).toEqual(["journal/2026-11-24"]);
+    expect(paths(index, `"raised beds"`).sort()).toEqual(["journal/2026-11-24", "projects/Garden plan"]);
+    expect(paths(index, `"beds raised"`)).toEqual([]);
+    expect(paths(index, "basil -pasta").sort()).toEqual(["journal/2026-11-24"]);
+    expect(paths(index, "-basil")).toEqual([]); // Exclusions alone find nothing.
+  });
+
+  test("names first: an exact name, then names, then folders, then text", async () => {
+    const index = openIndex();
+    await index.ready;
+    const ideas = paths(index, "ideas");
+    expect(ideas.slice(0, 2).sort()).toEqual(["projects/Ideas", "work/Ideas"]);
+    expect(paths(index, "garden")[0]).toBe("projects/Garden plan");
+    expect(paths(index, "journal").slice(0, 2).sort()).toEqual(["journal/2026-11-24", "journal/2026-11-25"]);
+  });
+
+  test("results have the name, folder and a snippet with the matches marked", async () => {
+    const index = openIndex();
+    await index.ready;
+    const [result] = search(index, "wheelbarrow");
+    expect(result).toMatchObject({ path: "projects/Garden plan", name: "Garden plan", folder: "projects" });
+    expect(result!.snippet).toContain(`${MARK_START}wheelbarrow${MARK_END}`);
+    expect(result!.snippet).not.toContain("\n");
+  });
+
+  test("tags, nested tags and their exclusion", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(paths(index, "#garden").sort()).toEqual(["projects/Garden plan", "projects/Ideas"]);
+    expect(paths(index, "#garden -#project")).toEqual(["projects/Ideas"]);
+    expect(paths(index, "#journal basil")).toEqual(["journal/2026-11-24"]);
+    const [tagged] = search(index, "#recipe");
+    expect(tagged!.snippet).toBe(`${MARK_START}#recipe${MARK_END} #italian`);
+    await writeFile(join(notesDir, "Veg.md"), "Beans #garden/veg\n");
+    await index.rescan();
+    expect(paths(index, "#garden")).toContain("Veg");
+    expect(paths(index, "#garden/veg")).toEqual(["Veg"]);
+    expect(paths(index, "#gard")).toEqual([]);
+    await rm(join(notesDir, "Veg.md"));
+    await index.rescan();
+  });
+
+  test("FTS5 syntax typed in the box is searched as text, never run", async () => {
+    const index = openIndex();
+    await index.ready;
+    for (const q of [`NEAR(a b)`, `basil OR pasta`, `"unclosed`, `*`, `name:x`, `a"b`, `^`, `"" -`, `(((`]) {
+      expect(() => index.search(parseQuery(q))).not.toThrow();
+    }
+    expect(paths(index, "basil OR pasta")).toEqual([]); // "or" is a word that must match too.
+  });
+
+  test("limit, and whether there are more", async () => {
+    const index = openIndex();
+    await index.ready;
+    const { results, more } = index.search(parseQuery("the"), 2);
+    expect(results.length).toBe(2);
+    expect(more).toBe(true);
+  });
+});
+
+describe("backlinks", () => {
+  test("through wikilinks by name, by path and with display text, and relative links", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(backlinks(index, "projects/Garden plan")).toEqual([
+      "journal/2026-11-24",
+      "journal/2026-11-25",
+      "Markdown showcase", // [Garden plan](projects/Garden%20plan.md)
+      "projects/Ideas",
+      "recipes/Pasta al pomodoro",
+      "Welcome",
+    ]);
+    expect(backlinks(index, "projects/Ideas")).toEqual(["projects/Garden plan", "Welcome"]);
+    expect(backlinks(index, "work/Ideas")).toEqual(["Welcome"]);
+    const [first] = index.backlinks("journal/2026-11-24");
+    expect(first).toEqual({
+      path: "journal/2026-11-25",
+      name: "2026-11-25",
+      folder: "journal",
+      line: 2,
+      context: "Morning walk, clear sky. Yesterday: [[2026-11-24]].",
+    });
+  });
+
+  test("follow the client's rules when names are shared, and change as notes come and go", async () => {
+    const index = openIndex();
+    await index.ready;
+    await writeFile(join(notesDir, "work", "Standup.md"), "See [[Ideas]] and [[Reading list]].\n");
+    await index.rescan();
+    // A shared name prefers the linking note's folder.
+    expect(backlinks(index, "work/Ideas")).toEqual(["Welcome", "work/Standup"]);
+    expect(backlinks(index, "projects/Ideas")).not.toContain("work/Standup");
+    // A link to a missing note becomes a backlink once the note exists.
+    expect(backlinks(index, "Reading list")).toEqual([]);
+    await writeFile(join(notesDir, "Reading list.md"), "# Reading list\n");
+    await index.rescan();
+    expect(backlinks(index, "Reading list").sort()).toEqual(["Welcome", "work/Standup"]);
+    await rm(join(notesDir, "work", "Standup.md"));
+    await rm(join(notesDir, "Reading list.md"));
+    await index.rescan();
+    expect(backlinks(index, "work/Ideas")).toEqual(["Welcome"]);
+  });
+
+  test("leave out the note's links to itself", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(backlinks(index, "Markdown showcase")).not.toContain("Markdown showcase");
+  });
+});
+
+describe("changes", () => {
+  test("a re-scan reads only files whose time or size changed, and drops deleted ones", async () => {
+    const index = openIndex();
+    await index.ready;
+    const file = join(notesDir, "work", "Ideas.md");
+    const original = await Bun.file(file).text();
+    // Same size and time as before: not read again (the index still has the old text).
+    const then = new Date("2026-11-01T10:00:00Z");
+    await utimes(file, then, then);
+    await index.rescan();
+    await writeFile(file, original.replace("Templates", "Tamplotes"));
+    await utimes(file, then, then);
+    await index.rescan();
+    expect(paths(index, "tamplotes")).toEqual([]);
+    // A new time: read again.
+    await utimes(file, new Date(), new Date());
+    await index.rescan();
+    expect(paths(index, "tamplotes")).toEqual(["work/Ideas"]);
+    await writeFile(file, original);
+
+    await rename(join(notesDir, "work", "Ideas.md"), join(notesDir, "work", "Plans.md"));
+    await index.rescan();
+    expect(index.allPaths()).toContain("work/Plans");
+    expect(index.allPaths()).not.toContain("work/Ideas");
+    await rename(join(notesDir, "work", "Plans.md"), join(notesDir, "work", "Ideas.md"));
+    await index.rescan();
+  });
+
+  test("update indexes a note saved by Markling at once", async () => {
+    const index = openIndex();
+    await index.ready;
+    const file = join(notesDir, "Quick.md");
+    await writeFile(file, "kumquat\n");
+    await index.update("Quick", "kumquat\n");
+    expect(paths(index, "kumquat")).toEqual(["Quick"]);
+    await rm(file);
+    await index.rescan();
+    expect(paths(index, "kumquat")).toEqual([]);
+  });
+
+  test("the watcher picks up changes made elsewhere, in subfolders too", async () => {
+    const index = openIndex({ watch: true, debounceMs: 20 });
+    await index.ready;
+    await mkdir(join(notesDir, "new", "deep"), { recursive: true });
+    await writeFile(join(notesDir, "new", "deep", "Elsewhere.md"), "persimmon\n");
+    const deadline = Date.now() + 5000;
+    while (!paths(index, "persimmon").length && Date.now() < deadline) await Bun.sleep(25);
+    expect(paths(index, "persimmon")).toEqual(["new/deep/Elsewhere"]);
+    await rm(join(notesDir, "new"), { recursive: true });
+    while (paths(index, "persimmon").length && Date.now() < deadline + 5000) await Bun.sleep(25);
+    expect(paths(index, "persimmon")).toEqual([]);
+  });
+});

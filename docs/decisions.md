@@ -76,7 +76,7 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 
 ## Viewing notes: rendering, URLs and the API (2026-11-25)
 
-**Rendering: markdown-it, in the browser.** markdown-it is actively maintained, implements CommonMark with tables, strikethrough and autolinks built in, and is small and fast enough to run on a phone. Wikilinks and GFM task lists are two small rules in `src/client/markdown.ts` rather than third-party plugins, most of which are unmaintained. Rendering happens in the client, which will also host the editor and offline support.
+**Rendering: markdown-it, in the browser.** markdown-it is actively maintained, implements CommonMark with tables, strikethrough and autolinks built in, and is small and fast enough to run on a phone. Wikilinks and GFM task lists are two small rules in `src/shared/markdown-parse.ts` (shared with the server since 2026-11-26, see Search index) rather than third-party plugins, most of which are unmaintained. Rendering happens in the client, which will also host the editor and offline support.
 
 **New lines are kept.** A single new line inside a paragraph is rendered as a line break (markdown-it's `breaks` option), not joined into one line as CommonMark specifies. Notes are written on phones line by line, and the editor shows them that way, so view mode matches what was typed. Obsidian (by default) and GitHub comments do the same. Two trailing spaces or a backslash still work, and a blank line still starts a new paragraph. A note opened in a strict CommonMark tool shows those lines joined; nothing in the file changes.
 
@@ -91,7 +91,7 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 
 **URLs (changed 2026-11-26).** A note is shown at the root, at its path inside `notes/` without `.md`, each segment URL-encoded: `/projects/Garden%20plan`. The address is readable, matches the file, and can be bookmarked.
 
-* A few lowercase first segments are reserved and never mean a note: `api` and `fonts` (served by the server), `settings` (the app's own pages, such as `/settings/sessions`), `_bun` (the development bundle) and `~`. Matching is exact and case-sensitive, so a note called "Settings" is still `/Settings`.
+* A few lowercase first segments are reserved and never mean a note: `api` and `fonts` (served by the server), `settings` and `search` (the app's own pages, such as `/settings/sessions`), `_bun` (the development bundle) and `~`. Matching is exact and case-sensitive, so a note called "Settings" is still `/Settings`.
 * A note whose path starts with a reserved name (a top-level folder called `api`, say) is shown at `/~/api/…`; `/~/` followed by a path always means a note. The links Markling generates use this form automatically.
 * Dot-prefixed paths (`/.settings`) were considered for the app's pages, since they can never be notes, but many reverse proxy configurations block paths starting with a dot.
 
@@ -139,7 +139,7 @@ Later, saving could continue in the background instead (Done always leaves); see
 
 **`==highlight==`.** The same syntax as Obsidian and iA Writer, so notes stay portable; other editors show the `==` as plain text, which is still readable.
 
-* View mode: rendered as `<mark>` by a small inline rule in `markdown.ts`, which is markdown-it's own strikethrough algorithm with `=` as the marker, so highlights nest with emphasis and links the same way. `markdown-it-mark` was not used: unchanged since 2023 and without types, for about 50 lines of code.
+* View mode: rendered as `<mark>` by a small inline rule in `markdown-parse.ts`, which is markdown-it's own strikethrough algorithm with `=` as the marker, so highlights nest with emphasis and links the same way. `markdown-it-mark` was not used: unchanged since 2023 and without types, for about 50 lines of code.
 * Editor: a `@lezer/markdown` extension in `markdown-syntax.ts`, modelled on its Strikethrough, styled like `<mark>`, with the `==` muted like other Markdown markers. Tests check that both parsers agree on the same cases.
 * `==` stays literal in code, when surrounded by spaces (`a == b`) and when not closed.
 * Style: a yellow background (`--mark-bg`), softer in dark mode; no change of weight.
@@ -244,3 +244,54 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 * **Caching.** `no-cache` with an ETag (size and modification time for a custom file, content hash for a default): browsers keep the icon but check it on each use, so a replaced icon shows on the next reload. An icon already on a phone's home screen keeps its image until the app is removed and added again.
 * **Links added by script.** Bun's HTML bundler tries to bundle every `<link>` href as a file, so it fails on API paths. The small inline script in index.html's head, which already applies the theme, adds the three icon links before the first paint. Browsers that ask for `/favicon.ico` regardless get the app shell, which they ignore.
 * The default files are embedded in the executable (`type: "file"` imports in `src/server/icon.ts`), like the fonts.
+
+## Search index, search and backlinks (2026-11-26)
+
+**Decision.** A SQLite database with FTS5 (bun:sqlite) at `/data/.index.db` holds what search and backlinks need (Requirements: 1, 3, 14, 22–24). It is a cache: built from the notes, never written to them, and deletable at any time ([src/server/search-index.ts](../src/server/search-index.ts)).
+
+**Schema.**
+
+| Table | Holds |
+|---|---|
+| `notes` | one row per note: path, name (and lowercased), folder, modification time and size |
+| `notes_fts` | FTS5 over name, path and text (`rowid` = `notes.id`), `unicode61` with accents removed, prefix indexes for 2 and 3 characters |
+| `links` | each link to a note: `wiki` (target as written, without `#heading` or `.md`) or `md` (relative link, resolved path), the target's last segment lowercased (the lookup key), the line and its text |
+| `tags` | each hashtag, lowercased, with its line |
+| `attributes` | created empty: filled with attributes (Requirements: 19–21) later |
+
+`PRAGMA user_version` is the schema version. An index of another version, or one that cannot be opened, is deleted and rebuilt, so a change to the schema or to what is extracted only needs the number bumped.
+
+**Same rules as the client, by sharing the code.** `src/shared/` holds what both sides need: `links.ts` (note paths, wikilink and relative link resolution), `markdown-parse.ts` (the markdown-it parser with the wikilink, highlight and task rules, plus `extractLinksAndTags`) and `query.ts`. The client renders with the same parser, so a link or tag counts for the index exactly when it is a link or tag in view mode: never inside code. For the index the parser keeps escapes and entities apart from the text around them (`text_join` off), so `\#x` and `&#35;x` are not tags.
+
+**Wikilinks are resolved when backlinks are asked for, not when indexed.** Where `[[Ideas]]` points depends on which notes exist (shared names, folder preference), so a resolved target stored at indexing time would go stale whenever a note is added, removed or renamed elsewhere. The index stores the target as written; backlinks of `work/Ideas` take the links whose key is `ideas` and keep those that `resolveWikilink` (the client's function) resolves to `work/Ideas` among the notes that exist now. A link to a missing note becomes a backlink as soon as the note appears. Relative Markdown links do not depend on other notes and are resolved when indexed.
+
+**Detecting changes.**
+
+* **On start-up**, in the background (the server answers meanwhile; search says `indexing` until done): the notes folder is walked with the same function as the note listing (`walkNotes`: no dot files or folders, no symbolic links), and each file's modification time and size are compared with its row. Only new or changed files are read; rows of missing files are deleted. The sample notes take about 50 ms.
+* **When Markling saves** a note, it is indexed at once, so a search right after saving finds it. The watcher's re-scan that follows finds it up to date.
+* **Changes made elsewhere** (another editor, git, sync): a recursive `fs.watch` (inotify) on the notes folder. Events are collected for 300 ms, then the same re-scan runs. A full walk costs only `stat` calls, and is more robust than following single paths through folder renames and `git checkout`. Events inside dot folders (`.git`) and Markling's own temporary files are ignored.
+* **Every 5 minutes** a re-scan runs anyway: inotify can overflow, and gives no events for network shares or some Docker Desktop bind mounts.
+* Re-scans never overlap; one asked for during another runs once more after it.
+* Time and size together miss only a rewrite of the same size within the file system's time resolution (nanoseconds on ext4), which in practice does not happen with edits.
+* **The index file deleted while running** is noticed by the next re-scan and rebuilt. To rebuild by hand: delete `.index.db` (and `-wal`, `-shm`) and restart, or just wait for the next change.
+
+**Search** (`GET /api/search?q=`). The query is parsed into terms by `query.ts`, separately from how they are searched, so the full syntax of requirement 23 (`name:value`, `due<…`, `is:task`) can be added as new kinds of terms:
+
+* `word` matches words starting with it (search as you type), `"phrase"` the words in order, `#tag` the tag or a tag nested under it (`#garden` finds `#garden/veg`), `-` excludes. Every term must match; exclusions alone find nothing.
+* Every term reaches FTS5 inside double quotes, so FTS5 operators typed in the box (`OR`, `NEAR`, `*`, column filters) are searched as text, never run.
+* Ranking: a note whose name is exactly the query first, then `bm25` with weights 10 for the name, 4 for the path, 1 for the text.
+* Each result has the name, folder and a snippet of about 14 words from FTS5 `snippet()`, the matches between two private-use characters. The client turns those into `<mark>` elements as DOM nodes, never as HTML. Snippets show the Markdown as written (`[[Garden plan]]`, `**bold**`); cleaning that up can come later. A search by tag only shows the line with the tag.
+* At most 30 results (up to 100 with `limit`), and `more` says whether there are others.
+
+**Backlinks** (`GET /api/backlinks?path=`): one entry per linking note, with the line of its first link, sorted like the note listing; a note's links to itself are left out.
+
+**Search page: a route, `/search?q=…`**, rather than an overlay. Back from a note opened from the results returns to them, the query is in the address, and on a phone Back closes search like any page. This made `search` a reserved first segment (see URLs).
+
+* The magnifier sits in the top bar before Home and, like Home, is hidden while editing. On desktop `/` or Ctrl+K (⌘K) opens it.
+* The box gets the focus (the keyboard opens on a phone), 16px text so iOS does not zoom; results update 150 ms after typing stops, and answers arriving out of order are dropped.
+* Enter on a phone closes the keyboard to show the results; with a mouse and keyboard it opens the first result, and arrow keys move through them.
+* Each result is one full-width link: the name, the folder after it, and the snippet on at most three lines.
+
+**Backlinks under the note** in view mode: "Linked from n", then the same rows as search results, with the linking line as the text. Hidden while editing and when there are none. They load with the note, and the note is shown without them if they fail.
+
+**In development**, `bun --hot` runs the start-up code again on every change; the previous index (its watcher and timer) is closed first.

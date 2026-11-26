@@ -6,6 +6,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApi } from "./api";
+import { NoteIndex } from "./search-index";
 import { Auth } from "./auth/auth";
 import type { Config } from "./config";
 import { MAX_ICON_BYTES } from "./icon";
@@ -20,17 +21,21 @@ const DEFAULT_TOUCH = Buffer.from(
 
 let dataDir: string;
 let auth: Auth;
+let index: NoteIndex;
 let api: ReturnType<typeof createApi>;
 
 beforeAll(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "markling-icon-"));
   await mkdir(join(dataDir, "notes"));
+  index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
+  await index.ready;
   auth = await Auth.open({ dataDir, log: () => {} });
   const config: Config = { port: 0, host: "127.0.0.1", dataDir, dev: false, version: "test", trustedProxies: [] };
-  api = createApi(config, auth);
+  api = createApi(config, auth, index);
 });
 
 afterAll(async () => {
+  index.close();
   auth.close();
   await rm(dataDir, { recursive: true, force: true });
 });

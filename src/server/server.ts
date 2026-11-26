@@ -5,6 +5,7 @@ import type { Auth } from "./auth/auth";
 import type { Config } from "./config";
 import { fontRoutes } from "./fonts";
 import { clientAddress } from "./net";
+import type { NoteIndex } from "./search-index";
 
 /**
  * Every path the server answers. This table is the whole public surface, and it is pinned by
@@ -19,8 +20,8 @@ import { clientAddress } from "./net";
  * API route, icon.ts, from two fixed file names). Do not add a route that does: content goes
  * through an API route, behind the session check.
  */
-export function createRoutes(config: Config, auth: Auth) {
-  const api = createApi(config, auth);
+export function createRoutes(config: Config, auth: Auth, noteIndex: NoteIndex) {
+  const api = createApi(config, auth, noteIndex);
   return {
     "/api/*": (req: Request, server: Server<undefined>) =>
       api.fetch(req, {
@@ -31,11 +32,11 @@ export function createRoutes(config: Config, auth: Auth) {
   };
 }
 
-export function startServer(config: Config, auth: Auth, port = config.port) {
+export function startServer(config: Config, auth: Auth, noteIndex: NoteIndex, port = config.port) {
   return Bun.serve({
     port,
     hostname: config.host,
     development: config.dev,
-    routes: createRoutes(config, auth),
+    routes: createRoutes(config, auth, noteIndex),
   });
 }

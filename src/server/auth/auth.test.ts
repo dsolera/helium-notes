@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApi } from "../api";
+import { NoteIndex } from "../search-index";
 import type { Config } from "../config";
 import { Auth } from "./auth";
 import { PasswordStore } from "./password";
@@ -17,6 +18,7 @@ const LAPTOP_UA = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Fire
 
 let dataDir: string;
 let auth: Auth;
+let index: NoteIndex;
 let logs: string[];
 let clock: number;
 let app: ReturnType<typeof createApi>;
@@ -27,11 +29,14 @@ beforeEach(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "markling-auth-"));
   logs = [];
   clock = Date.UTC(2026, 10, 25);
+  index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
+  await index.ready;
   auth = await Auth.open({ dataDir, log: (m) => logs.push(m), now: () => clock });
-  app = createApi({ ...config, dataDir }, auth);
+  app = createApi({ ...config, dataDir }, auth, index);
 });
 
 afterEach(async () => {
+  index.close();
   auth.close();
   await rm(dataDir, { recursive: true, force: true });
 });
@@ -211,7 +216,7 @@ describe("login and sessions", () => {
     const phone = await setUp();
     auth.close();
     auth = await Auth.open({ dataDir, log: (m) => logs.push(m), now: () => clock });
-    app = createApi({ ...config, dataDir }, auth);
+    app = createApi({ ...config, dataDir }, auth, index);
     expect((await call("GET", "/api/sessions", { cookie: phone })).status).toBe(200);
   });
 

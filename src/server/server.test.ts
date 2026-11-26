@@ -12,6 +12,7 @@ import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApi } from "./api";
+import { NoteIndex } from "./search-index";
 import { Auth } from "./auth/auth";
 import { PUBLIC_PATHS } from "./auth/routes";
 import type { Config } from "./config";
@@ -21,6 +22,7 @@ const MARKER = "MARKLING-SECRET-7f3a9c";
 
 let dataDir: string;
 let auth: Auth;
+let index: NoteIndex;
 let config: Config;
 
 beforeAll(async () => {
@@ -37,19 +39,22 @@ beforeAll(async () => {
   await writeFile(join(dataDir, "notes", "projects", "deep", "attachments", "photo.jpg"), `${MARKER} photo\n`);
   await writeFile(join(dataDir, "config.yaml"), `# ${MARKER} config\n`);
   await writeFile(join(dataDir, ".index.db"), `${MARKER} index\n`);
+  index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
+  await index.ready;
   auth = await Auth.open({ dataDir, log: () => {} });
   await auth.passwords.set("correct horse");
   config = { port: 0, host: "127.0.0.1", dataDir, dev: false, version: "test", trustedProxies: [] };
 });
 
 afterAll(async () => {
+  index.close();
   auth.close();
   await rm(dataDir, { recursive: true, force: true });
 });
 
 describe("route table", () => {
   test("only the API, the fonts and the app shell are served", () => {
-    const paths = Object.keys(createRoutes(config, auth)).sort();
+    const paths = Object.keys(createRoutes(config, auth, index)).sort();
     expect(paths).toEqual([
       "/*",
       "/api/*",
@@ -77,7 +82,7 @@ describe("API", () => {
   });
 
   test("every other route refuses a request without a session", async () => {
-    const api = createApi(config, auth);
+    const api = createApi(config, auth, index);
     const routes = api.routes.filter((r) => r.method !== "ALL" && !PUBLIC_PATHS.has(r.path));
     expect(routes.length).toBeGreaterThan(0);
     for (const route of routes) {
@@ -91,7 +96,7 @@ describe("API", () => {
   });
 
   test("unknown API paths are refused too, not just missing", async () => {
-    const api = createApi(config, auth);
+    const api = createApi(config, auth, index);
     for (const path of ["/api/notes/secret", "/api/notes/secret.md", "/api/attachments/secret.txt", "/api/files"]) {
       const res = await api.fetch(new Request(`http://markling.test${path}`), {});
       expect(res.status).toBe(401);
@@ -191,7 +196,7 @@ describe.each([false, true])("server without a session (development: %p)", (dev)
   let server: ReturnType<typeof startServer>;
 
   beforeAll(() => {
-    server = startServer({ ...config, dev }, auth, 0);
+    server = startServer({ ...config, dev }, auth, index, 0);
   });
 
   afterAll(() => {

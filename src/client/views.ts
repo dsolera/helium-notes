@@ -1,6 +1,6 @@
 import { api, errorMessage } from "./api";
 import { field, h } from "./dom";
-import { noteFolder, noteName, noteUrl } from "./links";
+import { noteFolder, noteName, noteUrl } from "../shared/links";
 
 /** A screen: its title, shown in the header, and its content. */
 export interface View {
