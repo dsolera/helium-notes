@@ -222,6 +222,35 @@ describe("attachments", () => {
     expect(files(index, "seedlings")[0]!.name).toBe("seedlings.png");
   });
 
+  test("a note found only by a file name shows the file's line and the name, marked", async () => {
+    const index = openIndex();
+    await index.ready;
+    // In Welcome the image reads "Hills at sunset": the phrase with "png" is only in its file name.
+    const [welcome] = search(index, `"hills at sunset png"`);
+    expect(welcome).toMatchObject({ path: "Welcome", snippet: `Hills at sunset · ${MARK_START}hills-at-sunset.png${MARK_END}` });
+    // The showcase links to seed-list.txt as "seed list"; Garden plan shows the name as its text.
+    const results = search(index, "seed-list.txt");
+    expect(results.find((r) => r.path === "Markdown showcase")!.snippet).toBe(
+      `An attachment that is not an image: seed list · ${MARK_START}seed-list.txt${MARK_END}`,
+    );
+    expect(results.find((r) => r.path === "projects/Garden plan")!.snippet).toContain(
+      `(list in ${MARK_START}seed-list.txt${MARK_END})`,
+    );
+    // Two notes using the same image each show their own line.
+    await writeFile(join(notesDir, "Terrace.md"), "# Terrace\n\nView: ![From the terrace](attachments/hills-at-sunset.png)\n");
+    await writeFile(join(notesDir, "Photos.md"), "Some photos\n\n![](attachments/IMG_2041.jpg)\n");
+    await index.rescan();
+    const sunset = search(index, "hills-at-sunset");
+    expect(sunset.find((r) => r.path === "Terrace")!.snippet).toBe(
+      `View: From the terrace · ${MARK_START}hills-at-sunset${MARK_END}.png`,
+    );
+    // Without alternative text, an image reads as its file name: the text matches, as usual.
+    expect(search(index, "img_2041")[0]!.snippet).toBe(`Some photos · ${MARK_START}IMG_2041${MARK_END}.jpg`);
+    await rm(join(notesDir, "Terrace.md"));
+    await rm(join(notesDir, "Photos.md"));
+    await index.rescan();
+  });
+
   test("not for a tag, and minus excludes", async () => {
     const index = openIndex();
     await index.ready;

@@ -548,12 +548,13 @@ export class NoteIndex {
       return none; // A query FTS5 cannot run, despite the quoting.
     }
     const more = rows.length > limit;
-    const results = rows.slice(0, limit).map((r) => ({
-      path: r.path,
-      name: r.name,
-      folder: r.folder,
-      snippet: tidy(r.snippet ?? this.tagSnippet(r.id, tags.find((t) => !t.negated)!.tag)),
-    }));
+    const results = rows.slice(0, limit).map((r) => {
+      let snippet = r.snippet ?? this.tagSnippet(r.id, tags.find((t) => !t.negated)!.tag);
+      // Nothing marked: the text did not match, so the note was found by the name of a file it
+      // shows or links to (the hidden column). Show that file's line and name instead.
+      if (r.snippet !== null && !snippet.includes(MARK_START)) snippet = this.fileSnippet(r.id, positive) ?? snippet;
+      return { path: r.path, name: r.name, folder: r.folder, snippet: tidy(snippet) };
+    });
     // Files have no tags: a search for a tag finds notes only.
     const files = tags.some((t) => !t.negated) || !positive.length ? null : this.searchFiles(positive, negative, limit);
     return { results, more, files: files?.files ?? [], moreFiles: files?.more ?? false };
@@ -596,6 +597,26 @@ export class NoteIndex {
     };
   }
 
+  /**
+   * For a note found by the name of a file it uses: the line with the first image or link whose
+   * file name has every term, then the file name with the matching words marked
+   * (`Hills at sunset · ⟨hills-at-sunset⟩.png`). Null when no file name matches (for example a
+   * note found by the address of a web link, which is not a file).
+   */
+  private fileSnippet(id: number, terms: Term[]): string | null {
+    const links = this.db
+      .query<{ target: string; context: string }, [number]>(
+        "SELECT target, context FROM links WHERE note_id = ? AND kind = 'file' ORDER BY line",
+      )
+      .all(id);
+    for (const { target, context } of links) {
+      const name = target.slice(target.lastIndexOf("/") + 1);
+      const marked = markTerms(name, terms);
+      if (marked) return context ? `${context} · ${marked}` : marked;
+    }
+    return null;
+  }
+
   /** For a search by tag only: the line with the tag, the tag marked. */
   private tagSnippet(id: number, tag: string): string {
     const row = this.db
@@ -609,6 +630,46 @@ export class NoteIndex {
     const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return line.replace(new RegExp(`#${escaped}(?![\\p{L}\\p{N}_])`, "iu"), (m) => MARK_START + m + MARK_END);
   }
+}
+
+/** The words of a text as FTS5's `unicode61` tokenizer sees them: letters and digits, lowercased, without accents. */
+function words(text: string): { word: string; start: number; end: number }[] {
+  return [...text.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => ({
+    word: m[0].normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(),
+    start: m.index,
+    end: m.index + m[0].length,
+  }));
+}
+
+/**
+ * `text` with the words of every term marked, as FTS5 would match them (a word term's last word
+ * as a prefix), or null when a term is not in it.
+ */
+function markTerms(text: string, terms: Term[]): string | null {
+  const inText = words(text);
+  const ranges: [number, number][] = [];
+  for (const term of terms) {
+    if (term.kind === "tag") continue;
+    const wanted = words(term.text).map((w) => w.word);
+    if (!wanted.length) continue;
+    let found = false;
+    for (let i = 0; i + wanted.length <= inText.length && !found; i++) {
+      found = wanted.every((w, j) => {
+        const have = inText[i + j]!.word;
+        return j === wanted.length - 1 && term.kind === "word" ? have.startsWith(w) : have === w;
+      });
+      if (found) ranges.push([inText[i]!.start, inText[i + wanted.length - 1]!.end]);
+    }
+    if (!found) return null;
+  }
+  let out = "";
+  let at = 0;
+  for (const [start, end] of ranges.sort((a, b) => a[0] - b[0])) {
+    if (start < at) continue; // Overlapping terms: marked once.
+    out += text.slice(at, start) + MARK_START + text.slice(start, end) + MARK_END;
+    at = end;
+  }
+  return out + text.slice(at);
 }
 
 /** Whether a term has anything FTS5 would index (letters or digits). */
