@@ -1,10 +1,10 @@
 # Markdown showcase
 
-Markling renders CommonMark plus GitHub Flavored Markdown.
+Markling renders CommonMark plus GitHub Flavored Markdown, with ==highlights== and coloured code blocks.
 
 ## Text
 
-Plain text with **bold**, *italic*, ***both***, ~~strikethrough~~ and `inline code`.
+Plain text with **bold**, *italic*, ***both***, ~~strikethrough~~, ==highlighted== and `inline code`.
 A line break follows,  
 and this is the next line.
 
@@ -52,10 +52,49 @@ and this is the next line.
 
 ## Code
 
+Code blocks that name their language are coloured, the same way in view mode and in the editor.
+
 ```ts
-function greet(name: string): string {
-  return `Hello, ${name}!`;
+// A typed greeting.
+interface Person {
+  name: string;
+  age?: number;
 }
+
+export function greet(person: Person): string {
+  const when = new Date().getHours() < 12 ? "morning" : "day";
+  return `Good ${when}, ${person.name}!`;
+}
+```
+
+```python
+def fibonacci(n: int) -> list[int]:
+    """The first n Fibonacci numbers."""
+    a, b = 0, 1
+    result = []
+    for _ in range(n):
+        result.append(a)
+        a, b = b, a + b
+    return result
+```
+
+```sh
+# Copy the sample notes into the development data folder.
+mkdir -p data/notes && cp -r --update=none samples/notes/. data/notes/
+```
+
+```json
+{ "name": "markling", "private": true, "version": "0.1.0" }
+```
+
+```css
+.markdown mark {
+  background: var(--mark-bg); /* yellow, softer in dark mode */
+}
+```
+
+```
+A block without a language stays plain.
 ```
 
     Indented code block

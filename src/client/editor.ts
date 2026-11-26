@@ -8,10 +8,12 @@
  */
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { languages } from "@codemirror/language-data";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { tags as t } from "@lezer/highlight";
+import { classHighlighter, tags as t } from "@lezer/highlight";
+import { Highlight, highlightTag } from "./markdown-syntax";
 
 export interface Editor {
   /** The note's text, with its original line endings. */
@@ -23,6 +25,7 @@ export interface Editor {
 }
 
 const highlight = HighlightStyle.define([
+  { tag: highlightTag, backgroundColor: "var(--mark-bg)", color: "var(--mark-fg)" },
   { tag: t.heading1, fontSize: "1.5rem", fontWeight: "var(--weight-strong)" },
   { tag: t.heading2, fontSize: "1.25rem", fontWeight: "var(--weight-strong)" },
   { tag: t.heading3, fontSize: "1.125rem", fontWeight: "var(--weight-strong)" },
@@ -54,8 +57,11 @@ export function createEditor(parent: HTMLElement, content: string, onChange: (co
         crlf ? EditorState.lineSeparator.of("\r\n") : [],
         history(),
         keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-        markdown({ base: markdownLanguage }),
+        // Code blocks are coloured by their language's grammar, loaded when first used, with the
+        // same classes and colours as in view mode (code-highlight.ts).
+        markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight] }),
         syntaxHighlighting(highlight),
+        syntaxHighlighting(classHighlighter),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({ autocapitalize: "sentences", autocorrect: "on", spellcheck: "true" }),
         theme,

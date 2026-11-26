@@ -31,7 +31,7 @@ let current: View | null = null;
 function render(view: View, signedIn: boolean): void {
   current?.dispose?.();
   current = view;
-  document.title = `${view.title} · Markling`;
+  document.title = view.title;
   app.replaceChildren(
     h(
       "div",

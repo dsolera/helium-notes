@@ -12,6 +12,18 @@
   --accent-fg: #ffffff;
   --danger: #c0392b;
   --surface: #f5f7fa;
+  /* ==Highlighted== text. */
+  --mark-bg: #fff1a8;
+  --mark-fg: inherit;
+  /* Code colours, shared by view mode and the editor. Colour and italic only, never weight. */
+  --code-keyword: #a626a4;
+  --code-string: #2f7d32;
+  --code-number: #b35900;
+  --code-comment: #6a737d;
+  --code-type: #0b6e99;
+  --code-definition: #2563eb;
+  --code-property: #8a5a00;
+  --code-tag: #c0392b;
   /* The same monospace font everywhere: notes, editor, menus and forms. */
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   /* Two weights only: 400 for text, 600 for everything bold. No 700 is bundled (docs/decisions.md). */
@@ -35,6 +47,15 @@
     --accent-fg: #0b0e11;
     --danger: #f0776a;
     --surface: #1b2128;
+    --mark-bg: rgb(250 204 21 / 0.3);
+    --code-keyword: #d19ce8;
+    --code-string: #98c379;
+    --code-number: #e0a46c;
+    --code-comment: #8b95a1;
+    --code-type: #56b6c2;
+    --code-definition: #7cb7ff;
+    --code-property: #e5c07b;
+    --code-tag: #f0776a;
   }
 }
 
@@ -578,4 +599,53 @@ button.danger {
 /* The editor grows with the note; the page scrolls, which behaves best with on-screen keyboards. */
 .note-editor {
   min-height: 50vh;
+}
+
+.markdown mark {
+  color: var(--mark-fg);
+  background: var(--mark-bg);
+  border-radius: 0.2em;
+}
+
+/*
+ * Code colours: token classes from @lezer/highlight's classHighlighter, used in view mode
+ * (code-highlight.ts) and in the editor (editor.ts). Scoped to code blocks in view mode and to
+ * the editor, and limited to code tokens, so Markdown text in the editor keeps its own styles.
+ */
+:is(.markdown pre, .cm-content) :is(.tok-keyword, .tok-operator.tok-keyword) {
+  color: var(--code-keyword);
+}
+
+:is(.markdown pre, .cm-content) :is(.tok-string, .tok-string2, .tok-inserted) {
+  color: var(--code-string);
+}
+
+:is(.markdown pre, .cm-content) :is(.tok-number, .tok-bool, .tok-atom, .tok-literal) {
+  color: var(--code-number);
+}
+
+:is(.markdown pre, .cm-content) .tok-comment {
+  color: var(--code-comment);
+  font-style: italic;
+}
+
+:is(.markdown pre, .cm-content) :is(.tok-typeName, .tok-className, .tok-namespace, .tok-macroName) {
+  color: var(--code-type);
+}
+
+:is(.markdown pre, .cm-content) :is(.tok-variableName.tok-definition, .tok-propertyName.tok-definition, .tok-labelName) {
+  color: var(--code-definition);
+}
+
+:is(.markdown pre, .cm-content) .tok-propertyName {
+  color: var(--code-property);
+}
+
+:is(.markdown pre, .cm-content) :is(.tok-deleted, .tok-invalid) {
+  color: var(--danger);
+}
+
+:is(.markdown pre, .cm-content) .tok-tagName,
+.markdown pre .tok-meta {
+  color: var(--code-tag);
 }

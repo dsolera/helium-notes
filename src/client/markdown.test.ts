@@ -84,6 +84,26 @@ describe("rendering", () => {
     expect(html).toContain('<a href="https://commonmark.org" target="_blank" rel="noopener noreferrer">');
   });
 
+  test("==highlight==, nested with other inline syntax", () => {
+    expect(render("a ==marked== b", env)).toContain("a <mark>marked</mark> b");
+    expect(render("==**bold** and *italic*==", env)).toContain("<mark><strong>bold</strong> and <em>italic</em></mark>");
+    expect(render("**==both==**", env)).toContain("<strong><mark>both</mark></strong>");
+    expect(render("==[[Ideas]]==", env)).toContain('<mark><a href="/note/projects/Ideas"');
+    expect(render("===a==", env)).toContain("=<mark>a</mark>");
+  });
+
+  test("== stays literal in code, with spaces, alone or unclosed", () => {
+    expect(render("`==code==`", env)).toContain("<code>==code==</code>");
+    expect(render("```\n==x==\n```", env)).toContain("==x==");
+    expect(render("a == b == c", env)).not.toContain("<mark>");
+    expect(render("==open only", env)).not.toContain("<mark>");
+    expect(render("x = 1", env)).not.toContain("<mark>");
+  });
+
+  test("fenced code keeps its language for colouring", () => {
+    expect(render("```ts\nconst a = 1;\n```", env)).toContain('<pre><code class="language-ts">');
+  });
+
   test("raw HTML and script links are never rendered", () => {
     const html = render('<script>alert(1)</script> <img src=x onerror=alert(1)>\n\n[x](javascript:alert(1)) [[<b>x</b>]]', env);
     expect(html).not.toContain("<script");

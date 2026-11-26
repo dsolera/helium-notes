@@ -139,6 +139,12 @@ export function noteView(path: string, _ctx: ViewContext): View {
       if (box instanceof HTMLInputElement && box.classList.contains("task-checkbox")) void toggleTask(article, box);
     });
     body.replaceChildren(article);
+    if (article.querySelector("pre > code[class*='language-']")) {
+      import("./code-highlight").then(
+        (m) => m.highlightCodeBlocks(article),
+        () => {}, // Offline: code stays plain.
+      );
+    }
   }
 
   /** Checks or unchecks a task in view mode and saves the note (Requirements: 11). */

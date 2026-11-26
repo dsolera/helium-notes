@@ -106,22 +106,21 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 
 **Tasks in view mode.** Checking a task changes only the `[ ]`/`[x]` character on that line of the file and saves with the same version check. If the note changed meanwhile, the latest version is shown instead.
 
-## Highlights and code colours (planned, 2026-11-25)
+## Highlights and code colours (2026-11-26)
 
-**Decision.** Support `==highlight==` and syntax colouring in fenced code blocks (Requirements: 8), in both view mode and the editor. Both are doable with what Markling already uses; this is the plan, not built yet.
+**Decision.** `==highlight==` and syntax colouring in fenced code blocks (Requirements: 8), in both view mode and the editor.
 
 **`==highlight==`.** The same syntax as Obsidian and iA Writer, so notes stay portable; other editors show the `==` as plain text, which is still readable.
 
-* View mode: rendered as `<mark>`. Either `markdown-it-mark`, published by the markdown-it project, if it is maintained and works with markdown-it 15, or a small inline rule in `markdown.ts` like the wikilink one (a few lines: `==`, text, `==`, not across lines).
-* Editor: a small `@lezer/markdown` extension that parses `==…==` as a Highlight node, styled like `<mark>`, with the `==` markers muted like other Markdown markers.
-* Style: a background colour from the theme (light and dark), no change of weight.
+* View mode: rendered as `<mark>` by a small inline rule in `markdown.ts`, which is markdown-it's own strikethrough algorithm with `=` as the marker, so highlights nest with emphasis and links the same way. `markdown-it-mark` was not used: unchanged since 2023 and without types, for about 50 lines of code.
+* Editor: a `@lezer/markdown` extension in `markdown-syntax.ts`, modelled on its Strikethrough, styled like `<mark>`, with the `==` muted like other Markdown markers. Tests check that both parsers agree on the same cases.
+* `==` stays literal in code, when surrounded by spaces (`a == b`) and when not closed.
+* Style: a yellow background (`--mark-bg`), softer in dark mode; no change of weight.
 
-**Code colours: one highlighter for both modes.** CodeMirror already parses code with Lezer grammars. Using the same grammars and the same `HighlightStyle` for view mode (with `highlightCode` from `@lezer/highlight`) gives identical colours while editing and reading, with no second library such as highlight.js or Shiki.
+**Code colours: one highlighter for both modes.** The editor colours code with Lezer grammars from `@codemirror/language-data`. View mode uses the same grammars and `highlightCode` from `@lezer/highlight` (`code-highlight.ts`), and both emit the `tok-*` classes of `classHighlighter`, coloured by the same CSS. No second library such as highlight.js or Shiki.
 
-* Languages come from `@codemirror/language-data`, which loads each grammar only when a block uses it. In the editor it is passed to `markdown({ codeLanguages })`.
-* View mode renders the note at once with plain code blocks, then loads the grammars needed and colours the blocks in place, so the first paint is never delayed and the main bundle stays small.
-* Colours: a small palette defined as CSS variables, with light and dark values, tuned for IBM Plex Mono. Only colour and italic: weights stay 400 and 600 (see the font weights decision).
+* Each grammar is loaded the first time a block uses it (a separate chunk in the production build). View mode renders the note at once with plain code blocks, then colours them in place, so opening a note never waits for a grammar; offline, blocks stay plain.
+* Colours: a small palette of CSS variables (`--code-*`) with light and dark values. Only colour and italic (comments): weights stay 400 and 600.
+* The colour rules are scoped to code blocks in view mode and to the editor, and limited to code tokens, so Markdown text in the editor keeps its own styles.
 * Blocks without a language, or with an unknown one, stay plain.
-
-**To check when building it:** the size of each lazily loaded grammar, that `markdown-it-mark` (if used) is current, and how `==` interacts with other inline syntax (for example `==**bold**==`, and `==` inside code, which must stay literal).
-
+* Known difference: the editor wraps long code lines (the whole note wraps), view mode scrolls them sideways.

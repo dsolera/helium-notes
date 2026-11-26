@@ -1,4 +1,4 @@
-import MarkdownIt, { type StateCore, type StateInline, type Token } from "markdown-it";
+import MarkdownIt, { type Delimiter, type StateCore, type StateInline, type Token } from "markdown-it";
 import { fileUrl, noteUrl, resolveRelative, resolveWikilink } from "./links";
 
 /** What the renderer needs to know about the note being rendered. */
@@ -11,12 +11,14 @@ export interface RenderEnv {
 
 /**
  * Markdown to HTML: CommonMark plus GFM (tables, strikethrough, autolinks, task lists), with
- * wikilinks. Raw HTML in notes is shown as text, never inserted into the page, so a note cannot
+ * wikilinks and `==highlights==`. Raw HTML in notes is shown as text, never inserted into the page, so a note cannot
  * run scripts; markdown-it also refuses `javascript:` and similar link targets.
  */
 export function createRenderer(): (source: string, env: RenderEnv) => string {
   const md = new MarkdownIt({ html: false, linkify: true });
   md.inline.ruler.before("link", "wikilink", wikilinkRule);
+  md.inline.ruler.before("emphasis", "mark", markTokenize);
+  md.inline.ruler2.before("emphasis", "mark", markPostProcess);
   md.core.ruler.after("inline", "task_list", taskListRule);
   md.renderer.rules.wikilink = (tokens, idx, _options, env) => {
     const { path, notes } = env as unknown as RenderEnv;
@@ -54,6 +56,63 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   };
 
   return (source, env) => md.render(source, { ...env });
+}
+
+const EQUALS = 0x3d;
+
+/**
+ * `==highlight==`, rendered as `<mark>`. The same delimiter rules as GFM strikethrough (`~~`),
+ * which markdown-it implements: this is its algorithm with `=` as the marker, so highlights nest
+ * with emphasis and links the same way.
+ */
+function markTokenize(state: StateInline, silent: boolean): boolean {
+  if (silent || state.src.charCodeAt(state.pos) !== EQUALS) return false;
+  const scanned = state.scanDelims(state.pos, true);
+  let len = scanned.length;
+  if (len < 2) return false;
+  if (len % 2) {
+    state.push("text", "", 0).content = "=";
+    len--;
+  }
+  for (let i = 0; i < len; i += 2) {
+    state.push("text", "", 0).content = "==";
+    state.delimiters.push({
+      marker: EQUALS,
+      length: 0,
+      token: state.tokens.length - 1,
+      end: -1,
+      open: scanned.can_open,
+      close: scanned.can_close,
+    } as Delimiter);
+  }
+  state.pos += scanned.length;
+  return true;
+}
+
+function markDelimiters(state: StateInline, delimiters: Delimiter[]): void {
+  const loneMarkers: number[] = [];
+  for (const start of delimiters) {
+    if (start.marker !== EQUALS || start.end === -1) continue;
+    const end = delimiters[start.end]!;
+    Object.assign(state.tokens[start.token]!, { type: "mark_open", tag: "mark", nesting: 1, markup: "==", content: "" });
+    Object.assign(state.tokens[end.token]!, { type: "mark_close", tag: "mark", nesting: -1, markup: "==", content: "" });
+    const before = state.tokens[end.token - 1]!;
+    if (before.type === "text" && before.content === "=") loneMarkers.push(end.token - 1);
+  }
+  // A lone `=` left next to a closing marker belongs outside the highlight (`===a==` is `=` + mark).
+  while (loneMarkers.length) {
+    const i = loneMarkers.pop()!;
+    let j = i + 1;
+    while (j < state.tokens.length && state.tokens[j]!.type === "mark_close") j++;
+    j--;
+    if (i !== j) [state.tokens[i], state.tokens[j]] = [state.tokens[j]!, state.tokens[i]!];
+  }
+}
+
+function markPostProcess(state: StateInline): boolean {
+  markDelimiters(state, state.delimiters);
+  for (const meta of state.tokens_meta) if (meta?.delimiters) markDelimiters(state, meta.delimiters);
+  return true;
 }
 
 /** `[[target]]` and `[[target|text]]`, on one line. */
