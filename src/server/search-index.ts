@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { existsSync, rmSync, watch, type FSWatcher } from "node:fs";
 import { dirname, join } from "node:path";
 import { noteFolder, noteName, resolveWikilink } from "../shared/links";
-import { createParser, extractLinksAndTags } from "../shared/markdown-parse";
+import { createParser, extractNote } from "../shared/markdown-parse";
 import type { Term } from "../shared/query";
 import { MAX_NOTE_BYTES, NOTE_EXT, walkNotes, type NoteFile } from "./notes";
 import { NOTES_DIR } from "./storage";
@@ -23,10 +23,10 @@ export function deleteIndexFiles(dataDir: string): boolean {
 }
 
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
-const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 4;
 
 /** The schema. Tags are filled now; attributes (Requirements: 19–21) come later. */
-const SCHEMA = `
+export const SCHEMA = `
   CREATE TABLE notes (
     id INTEGER PRIMARY KEY,
     path TEXT NOT NULL UNIQUE,   -- relative to notes/, with /, without .md
@@ -39,7 +39,8 @@ const SCHEMA = `
   CREATE INDEX notes_name_key ON notes(name_key);
 
   CREATE VIRTUAL TABLE notes_fts USING fts5(
-    name, path, body,            -- rowid = notes.id
+    name, path, body, hidden,    -- rowid = notes.id; body: the note as plain text, hidden:
+                                 -- image and link addresses, searched but never shown (extractNote)
     tokenize = 'unicode61 remove_diacritics 2',
     prefix = '2 3'
   );
@@ -50,7 +51,7 @@ const SCHEMA = `
     target TEXT NOT NULL,        -- wiki: as written, resolved when asked; md: the resolved note path
     target_key TEXT NOT NULL,    -- the target's last segment, lowercased: what backlinks look up
     line INTEGER NOT NULL,       -- from 0
-    context TEXT NOT NULL        -- that line, shown under backlinks
+    context TEXT NOT NULL        -- that line as plain text, shown under backlinks
   );
   CREATE INDEX links_target_key ON links(target_key);
   CREATE INDEX links_note ON links(note_id);
@@ -58,7 +59,8 @@ const SCHEMA = `
   CREATE TABLE tags (
     note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
     tag TEXT NOT NULL,           -- lowercased, without #
-    line INTEGER NOT NULL
+    line INTEGER NOT NULL,
+    context TEXT NOT NULL        -- that line as plain text: the snippet of a search by tag
   );
   CREATE INDEX tags_tag ON tags(tag);
   CREATE INDEX tags_note ON tags(note_id);
@@ -362,15 +364,21 @@ export class NoteIndex {
       );
       this.paths = null;
     }
-    this.db.run("INSERT INTO notes_fts (rowid, name, path, body) VALUES (?, ?, ?, ?)", [id, name, f.path, content]);
-
-    const { links, tags } = extractLinksAndTags(this.md, content, f.path);
-    const lines = content.split(/\r?\n/);
-    const context = (line: number) => (lines[line] ?? "").trim().slice(0, CONTEXT_CHARS);
+    // The text as it reads in view mode, so snippets show no Markdown syntax.
+    const { text, hidden, links, tags } = extractNote(this.md, content, f.path);
+    this.db.run("INSERT INTO notes_fts (rowid, name, path, body, hidden) VALUES (?, ?, ?, ?, ?)", [
+      id,
+      name,
+      f.path,
+      text,
+      hidden,
+    ]);
     const addLink = this.db.prepare("INSERT INTO links (note_id, kind, target, target_key, line, context) VALUES (?, ?, ?, ?, ?, ?)");
-    for (const l of links) addLink.run(id, l.kind, l.target, noteName(l.target).toLowerCase(), l.line, context(l.line));
-    const addTag = this.db.prepare("INSERT INTO tags (note_id, tag, line) VALUES (?, ?, ?)");
-    for (const t of tags) addTag.run(id, t.tag, t.line);
+    for (const l of links) {
+      addLink.run(id, l.kind, l.target, noteName(l.target).toLowerCase(), l.line, l.context.slice(0, CONTEXT_CHARS));
+    }
+    const addTag = this.db.prepare("INSERT INTO tags (note_id, tag, line, context) VALUES (?, ?, ?, ?)");
+    for (const t of tags) addTag.run(id, t.tag, t.line, t.context.slice(0, CONTEXT_CHARS));
   }
 
   // --- Reading --------------------------------------------------------------------------------
@@ -452,7 +460,7 @@ export class NoteIndex {
            snippet(notes_fts, 2, '${MARK_START}', '${MARK_END}', '…', ${SNIPPET_TOKENS}) AS snippet
          FROM notes_fts JOIN notes n ON n.id = notes_fts.rowid
          WHERE ${where.join(" AND ")}
-         ORDER BY n.name_key = ? DESC, bm25(notes_fts, 10.0, 4.0, 1.0), n.path
+         ORDER BY n.name_key = ? DESC, bm25(notes_fts, 10.0, 4.0, 1.0, 0.5), n.path
          LIMIT ?`
       : `SELECT n.id, n.path, n.name, n.folder, NULL AS snippet
          FROM notes n WHERE ${where.join(" AND ")}
@@ -479,13 +487,13 @@ export class NoteIndex {
   /** For a search by tag only: the line with the tag, the tag marked. */
   private tagSnippet(id: number, tag: string): string {
     const row = this.db
-      .query<{ line: number; body: string }, [number, string, number, string]>(
-        `SELECT t.line, f.body FROM tags t JOIN notes_fts f ON f.rowid = t.note_id
-         WHERE t.note_id = ? AND (t.tag = ? OR substr(t.tag, 1, ?) = ?) ORDER BY t.line LIMIT 1`,
+      .query<{ context: string }, [number, string, number, string]>(
+        `SELECT context FROM tags
+         WHERE note_id = ? AND (tag = ? OR substr(tag, 1, ?) = ?) ORDER BY line LIMIT 1`,
       )
       .get(id, tag, tag.length + 1, tag + "/");
     if (!row) return "";
-    const line = (row.body.split(/\r?\n/)[row.line] ?? "").trim().slice(0, CONTEXT_CHARS);
+    const line = row.context;
     const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     return line.replace(new RegExp(`#${escaped}(?![\\p{L}\\p{N}_])`, "iu"), (m) => MARK_START + m + MARK_END);
   }
@@ -506,7 +514,15 @@ function ftsTerm(t: Term): string {
   return t.kind === "word" ? quoted + "*" : quoted;
 }
 
-/** A snippet on one line: new lines and runs of spaces become single spaces. */
+/**
+ * A snippet on one line: the lines of the text (headings, list items, paragraphs, line breaks)
+ * separated by a middle dot, so they do not run into each other; runs of spaces become one.
+ */
 function tidy(snippet: string): string {
-  return snippet.replace(/\s+/g, " ").trim();
+  return snippet
+    .split(/\s*\n\s*/)
+    .filter(Boolean)
+    .join(" · ")
+    .replace(/\s+/g, " ")
+    .trim();
 }

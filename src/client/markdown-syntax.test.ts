@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { GFM, parser } from "@lezer/markdown";
-import { createParser, extractLinksAndTags } from "../shared/markdown-parse";
+import { createParser, extractNote } from "../shared/markdown-parse";
 import { Hashtag, Highlight } from "./markdown-syntax";
 
 const md = parser.configure([GFM, Highlight, Hashtag]);
@@ -44,7 +44,7 @@ function editorTags(src: string): string[] {
 
 const viewParser = createParser();
 /** The tags view mode links (and the index stores, lowercased). */
-const viewTags = (src: string) => extractLinksAndTags(viewParser, src, "Note").tags.map((t) => t.tag);
+const viewTags = (src: string) => extractNote(viewParser, src, "Note").tags.map((t) => t.tag);
 
 test("the editor finds the same hashtags as view mode", () => {
   const cases = [

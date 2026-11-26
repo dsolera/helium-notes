@@ -3,7 +3,7 @@ import { cp, mkdir, mkdtemp, rename, rm, symlink, utimes, writeFile } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseQuery } from "../shared/query";
-import { deleteIndexFiles, INDEX_FILE, MARK_END, MARK_START, NoteIndex } from "./search-index";
+import { deleteIndexFiles, INDEX_FILE, MARK_END, MARK_START, NoteIndex, SCHEMA, SCHEMA_VERSION } from "./search-index";
 
 const SAMPLES = join(import.meta.dir, "..", "..", "samples", "notes");
 
@@ -41,6 +41,14 @@ afterEach(() => {
 
 afterAll(async () => {
   await rm(dataDir, { recursive: true, force: true });
+});
+
+test("the schema is pinned to its version: change one, change the other", () => {
+  // An index of the version in its file is kept as it is. A schema change without a new version
+  // would leave existing indexes without the change (tables or columns missing). When this
+  // fails: bump SCHEMA_VERSION, then update both values here.
+  const hash = new Bun.CryptoHasher("sha256").update(SCHEMA).digest("hex").slice(0, 16);
+  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 4, hash: "fa447a4776803d4b" });
 });
 
 describe("building", () => {
@@ -139,6 +147,18 @@ describe("search", () => {
     expect(result).toMatchObject({ path: "projects/Garden plan", name: "Garden plan", folder: "projects" });
     expect(result!.snippet).toContain(`${MARK_START}wheelbarrow${MARK_END}`);
     expect(result!.snippet).not.toContain("\n");
+    const [ideas] = search(index, "marigolds");
+    expect(ideas!.snippet).toContain("near the kitchen door · \uE000Marigolds\uE001 between");
+    // Rendered text: no Markdown syntax, no image.
+    const [welcome] = search(index, "sample notes");
+    expect(welcome!.path).toBe("Welcome");
+    expect(welcome!.snippet).not.toMatch(/\*\*|\[\[|!\[|hills-at-sunset|\.png|^#/);
+    // An image reads as its alternative text, and is found by its file name too.
+    const [hills] = search(index, "hills");
+    expect(hills!.path).toBe("Welcome");
+    expect(hills!.snippet).toContain(`${MARK_START}Hills${MARK_END} at sunset`);
+    expect(paths(index, "hills-at-sunset.png")).toEqual(["Welcome"]);
+    expect(paths(index, "seed-list.txt").sort()).toEqual(["Markdown showcase", "projects/Garden plan"]);
   });
 
   test("tags, nested tags and their exclusion", async () => {
@@ -196,7 +216,7 @@ describe("backlinks", () => {
       name: "2026-11-25",
       folder: "journal",
       line: 2,
-      context: "Morning walk, clear sky. Yesterday: [[2026-11-24]].",
+      context: "Morning walk, clear sky. Yesterday: 2026-11-24.",
     });
   });
 

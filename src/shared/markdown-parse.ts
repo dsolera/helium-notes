@@ -27,47 +27,132 @@ export interface NoteLink {
   target: string;
   /** Line of the note (from 0) holding the link. */
   line: number;
+  /** That line as text (see NoteText), shown under backlinks. */
+  context: string;
 }
 
 /** A hashtag found in a note: lowercased, without `#`. */
 export interface NoteTag {
   tag: string;
   line: number;
+  /** That line as text (see NoteText). */
+  context: string;
 }
 
-export interface Extracted {
+/** What the index keeps of a note (extractNote). */
+export interface NoteText {
+  /**
+   * The note as plain text, as it reads in view mode: no Markdown syntax (markers, link targets,
+   * heading and list marks), wikilinks as their displayed text, hashtags as `#tag`, code as its
+   * text, images as their alternative text (or file name). One block (paragraph, heading, list item, table row, code block)
+   * per line or more.
+   */
+  text: string;
+  /**
+   * What the note holds but does not show as text, still worth finding: the addresses of images
+   * and links (decoded, so `attachments/hills-at-sunset.png`, `seed-list.txt`). One per line.
+   */
+  hidden: string;
   links: NoteLink[];
   tags: NoteTag[];
 }
 
 /**
- * The links and hashtags of a note, from its parsed tokens, so they follow exactly the rules of
- * the rendered view: nothing inside code (blocks or inline) counts. Links to the note's own
- * headings (`[[#Heading]]`), external links, and Markdown links to files that are not notes
- * are left out. `path` is the note's own path, to resolve relative links.
+ * A note's plain text, links and hashtags, from its parsed tokens, so they follow exactly the
+ * rules of the rendered view: nothing inside code (blocks or inline) is a link or a tag. Links
+ * to the note's own headings (`[[#Heading]]`), external links, and Markdown links to files that
+ * are not notes are left out. `path` is the note's own path, to resolve relative links.
  */
-export function extractLinksAndTags(md: Parser, source: string, path: string): Extracted {
+export function extractNote(md: Parser, source: string, path: string): NoteText {
   const links: NoteLink[] = [];
   const tags: NoteTag[] = [];
+  const blocks: string[] = [];
+  const hidden: string[] = [];
+  /** Table cells of the current row, joined into one line when the row ends. */
+  let row: string[] | null = null;
   let blockLine = 0;
   for (const block of md.parse(source, {})) {
     // Inline tokens in table cells have no line of their own: they use their row's.
     if (block.map) blockLine = block.map[0];
+    if (block.type === "tr_open") row = [];
+    else if (block.type === "tr_close" && row) {
+      blocks.push(row.filter(Boolean).join("  "));
+      row = null;
+    } else if (block.type === "fence" || block.type === "code_block") blocks.push(block.content.replace(/\n$/, ""));
     if (block.type !== "inline" || !block.children) continue;
+
+    // The block's text, line by line (soft and hard breaks), and what each line holds.
+    const lines = [""];
+    const found: { item: { context: string }; at: number }[] = [];
     let line = blockLine;
     for (const token of block.children) {
-      if (token.type === "softbreak" || token.type === "hardbreak") line++;
-      else if (token.type === "hashtag") tags.push({ tag: (token.meta as { tag: string }).tag.toLowerCase(), line });
-      else if (token.type === "wikilink") {
-        const target = wikilinkPath((token.meta as { target: string }).target);
-        if (target) links.push({ kind: "wiki", target, line });
-      } else if (token.type === "link_open") {
-        const local = resolveRelative(String(token.attrGet("href") ?? ""), path);
-        if (local?.toLowerCase().endsWith(".md") && local.length > 3) links.push({ kind: "md", target: local.slice(0, -3), line });
+      const at = lines.length - 1;
+      switch (token.type) {
+        case "text":
+        case "text_special":
+        case "code_inline":
+          lines[at] += token.content;
+          break;
+        case "softbreak":
+        case "hardbreak":
+          lines.push("");
+          line++;
+          break;
+        case "hashtag": {
+          const tag = (token.meta as { tag: string }).tag;
+          lines[at] += "#" + tag;
+          const item = { tag: tag.toLowerCase(), line, context: "" };
+          tags.push(item);
+          found.push({ item, at });
+          break;
+        }
+        case "wikilink": {
+          const meta = token.meta as { target: string; text: string };
+          lines[at] += meta.text;
+          const target = wikilinkPath(meta.target);
+          if (target) {
+            const item: NoteLink = { kind: "wiki", target, line, context: "" };
+            links.push(item);
+            found.push({ item, at });
+          }
+          break;
+        }
+        case "image": {
+          // As text, not a picture: its alternative text, or its file name when it has none.
+          const src = decoded(String(token.attrGet("src") ?? ""));
+          lines[at] += token.content || src.slice(src.lastIndexOf("/") + 1);
+          hidden.push(src);
+          break;
+        }
+        case "link_open": {
+          hidden.push(decoded(String(token.attrGet("href") ?? "")));
+          const local = resolveRelative(String(token.attrGet("href") ?? ""), path);
+          if (local?.toLowerCase().endsWith(".md") && local.length > 3) {
+            const item: NoteLink = { kind: "md", target: local.slice(0, -3), line, context: "" };
+            links.push(item);
+            found.push({ item, at });
+          }
+          break;
+        }
+        // The task checkbox and the open and close markers of emphasis, links and highlights
+        // add no text.
       }
     }
+    const text = lines.map((l) => l.replace(/\s+/g, " ").trim());
+    for (const { item, at } of found) item.context = text[at]!;
+    const joined = text.filter(Boolean).join("\n");
+    if (row) row.push(joined);
+    else if (joined) blocks.push(joined);
   }
-  return { links, tags };
+  return { text: blocks.join("\n"), hidden: hidden.filter(Boolean).join("\n"), links, tags };
+}
+
+function decoded(href: string): string {
+  try {
+    return decodeURI(href);
+  } catch {
+    return href;
+  }
 }
 
 /** What may come right after `#` in a hashtag: letters, digits, `_`, `-` and `/`. */

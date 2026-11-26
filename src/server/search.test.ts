@@ -117,7 +117,7 @@ describe("backlinks", () => {
         name: "Welcome",
         folder: "",
         line: 11,
-        context: '- Two notes are both called "Ideas": [[work/Ideas]] and [[projects/Ideas|the garden ideas]].',
+        context: 'Two notes are both called "Ideas": work/Ideas and the garden ideas.',
       },
     ]);
   });

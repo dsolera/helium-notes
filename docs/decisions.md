@@ -254,14 +254,14 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 | Table | Holds |
 |---|---|
 | `notes` | one row per note: path, name (and lowercased), folder, modification time and size |
-| `notes_fts` | FTS5 over name, path and text (`rowid` = `notes.id`), `unicode61` with accents removed, prefix indexes for 2 and 3 characters |
-| `links` | each link to a note: `wiki` (target as written, without `#heading` or `.md`) or `md` (relative link, resolved path), the target's last segment lowercased (the lookup key), the line and its text |
-| `tags` | each hashtag, lowercased, with its line |
+| `notes_fts` | FTS5 over name, path, text (the note as plain text, see Snippets below) and `hidden` (image and link addresses) (`rowid` = `notes.id`), `unicode61` with accents removed, prefix indexes for 2 and 3 characters |
+| `links` | each link to a note: `wiki` (target as written, without `#heading` or `.md`) or `md` (relative link, resolved path), the target's last segment lowercased (the lookup key), the line and its plain text |
+| `tags` | each hashtag, lowercased, with its line and that line's plain text |
 | `attributes` | created empty: filled with attributes (Requirements: 19–21) later |
 
 `PRAGMA user_version` is the schema version. An index of another version, or one that cannot be opened, is deleted and rebuilt, so a change to the schema or to what is extracted only needs the number bumped.
 
-**Same rules as the client, by sharing the code.** `src/shared/` holds what both sides need: `links.ts` (note paths, wikilink and relative link resolution), `markdown-parse.ts` (the markdown-it parser with the wikilink, hashtag, highlight and task rules, plus `extractLinksAndTags`) and `query.ts`. The client renders with the same parser, so a link or tag counts for the index exactly when it is a link or tag in view mode: never inside code. (Tags were first found with a regular expression over the text; they are now parser tokens, see "Hashtags in view mode".)
+**Same rules as the client, by sharing the code.** `src/shared/` holds what both sides need: `links.ts` (note paths, wikilink and relative link resolution), `markdown-parse.ts` (the markdown-it parser with the wikilink, hashtag, highlight and task rules, plus `extractNote`: a note's plain text, links and tags in one pass) and `query.ts`. The client renders with the same parser, so a link or tag counts for the index exactly when it is a link or tag in view mode: never inside code. (Tags were first found with a regular expression over the text; they are now parser tokens, see "Hashtags in view mode".)
 
 **Wikilinks are resolved when backlinks are asked for, not when indexed.** Where `[[Ideas]]` points depends on which notes exist (shared names, folder preference), so a resolved target stored at indexing time would go stale whenever a note is added, removed or renamed elsewhere. The index stores the target as written; backlinks of `work/Ideas` take the links whose key is `ideas` and keep those that `resolveWikilink` (the client's function) resolves to `work/Ideas` among the notes that exist now. A link to a missing note becomes a backlink as soon as the note appears. Relative Markdown links do not depend on other notes and are resolved when indexed.
 
@@ -283,9 +283,19 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 
 * `word` matches words starting with it (search as you type), `"phrase"` the words in order, `#tag` the tag or a tag nested under it (`#garden` finds `#garden/veg`), `-` excludes. Every term must match; exclusions alone find nothing.
 * Every term reaches FTS5 inside double quotes, so FTS5 operators typed in the box (`OR`, `NEAR`, `*`, column filters) are searched as text, never run.
-* Ranking: a note whose name is exactly the query first, then `bm25` with weights 10 for the name, 4 for the path, 1 for the text.
-* Each result has the name, folder and a snippet of about 14 words from FTS5 `snippet()`, the matches between two private-use characters. The client turns those into `<mark>` elements as DOM nodes, never as HTML. Snippets show the Markdown as written (`[[Garden plan]]`, `**bold**`); cleaning that up can come later. A search by tag only shows the line with the tag.
+* Ranking: a note whose name is exactly the query first, then `bm25` with weights 10 for the name, 4 for the path, 1 for the text, 0.5 for image and link addresses.
+* Each result has the name, folder and a snippet of about 14 words from FTS5 `snippet()`, the matches between two private-use characters. The client turns those into `<mark>` elements as DOM nodes, never as HTML. A search by tag only shows the line with the tag.
 * At most 30 results (up to 100 with `limit`), and `more` says whether there are others.
+
+**Snippets show the text as it reads, not the Markdown** (changed 2026-11-26; at first they showed the source, `[[Garden plan]]`, `**bold**`, `![…](…)`). The index stores each note as plain text, made by `extractNote` from the parsed tokens, in the same pass that finds links and tags:
+
+* No Markdown syntax: emphasis, highlight and strikethrough marks, heading `#`, list and task marks, quote `>`, table pipes, link targets. Wikilinks read as their displayed text, hashtags as `#tag`, code as its text, escapes and entities as their characters.
+* Images are text, never pictures: an image reads as its alternative text ("Hills at sunset"), or its file name when it has none. The addresses of images and links (decoded: `attachments/hills-at-sunset.png`, `seed-list.txt`) go to a separate FTS column, `hidden`, which is searched (with the lowest weight) but never shown, so a note is also found by the names of the files it shows or links to (Requirements: 22). Attachments that no note uses are not found yet: they come with the attachment manager.
+* One line per block (paragraph line, heading, list item, table row, code block). In a snippet the lines are joined with ` · `, so a heading and the list items under it do not run together.
+* Backlinks and tag-only results show the plain text of the line too.
+* `[status: active]` and other attributes still show as written: they are text in view mode as well, until attributes are built (Requirements: 19).
+
+Schema version 4: an existing index is rebuilt once. (Version 3, the same day, lacked the `hidden` column: an index built as version 3 during development was kept as it was, without it. A test now pins a hash of the schema to its version, so changing the schema without a new version fails the tests.)
 
 **Backlinks** (`GET /api/backlinks?path=`): one entry per linking note, with the line of its first link, sorted like the note listing; a note's links to itself are left out.
 
@@ -296,7 +306,7 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 * Enter on a phone closes the keyboard to show the results; with a mouse and keyboard it opens the first result, and arrow keys move through them.
 * Each result is one full-width link: the name, the folder after it, and the snippet on at most three lines.
 
-**Backlinks under the note** in view mode: "Linked from 1 note" (or "3 notes"), then the same rows as search results, with the linking line as the text. Hidden while editing and when there are none. They load with the note, and the note is shown without them if they fail.
+**Backlinks under the note** in view mode: "Linked from 1 note" (or "3 notes"), then the same rows as search results, with the linking line, as plain text, as the text. Hidden while editing and when there are none. They load with the note, and the note is shown without them if they fail.
 
 **In development**, `bun --hot` runs the start-up code again on every change; the previous index (its watcher and timer) is closed first.
 
