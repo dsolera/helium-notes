@@ -121,18 +121,21 @@ export async function walkNotesFolder(notesDir: string): Promise<NotesFolder> {
     } catch {
       return;
     }
-    for (const entry of entries) {
-      if (entry.name.startsWith(".")) continue;
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) await walk(full, `${prefix}${entry.name}/`);
-      else if (entry.isFile()) {
+    // The files of a folder are checked in parallel, and its subfolders walked in parallel:
+    // one at a time, a folder of thousands of files took over a second.
+    await Promise.all(
+      entries.map(async (entry) => {
+        if (entry.name.startsWith(".")) return;
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) return walk(full, `${prefix}${entry.name}/`);
+        if (!entry.isFile()) return;
         const info = await stat(full).catch(() => null);
-        if (!info) continue;
+        if (!info) return;
         const note = entry.name.endsWith(NOTE_EXT) && entry.name.length > NOTE_EXT.length;
         const path = prefix + (note ? entry.name.slice(0, -NOTE_EXT.length) : entry.name);
         (note ? notes : files).push({ path, mtime: info.mtimeMs, size: info.size });
-      }
-    }
+      }),
+    );
   }
   await walk(notesDir, "");
   const byPath = (a: NoteFile, b: NoteFile) => a.path.localeCompare(b.path);

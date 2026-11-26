@@ -142,6 +142,14 @@ docker run --rm -v "$PWD:/app" -w /app --user "$(id -u):$(id -g)" -e HOME=/tmp o
 docker run --rm -v "$PWD:/app" -w /app --user "$(id -u):$(id -g)" -e HOME=/tmp oven/bun:1.4 bun test
 ```
 
+Index and search benchmark: generates a large notes folder (5,000 notes by default; it writes only to `/tmp` inside the container) and times the first build, re-scans, searches and backlinks. Results are in [docs/decisions.md](docs/decisions.md) ("Index speed").
+
+```sh
+docker compose run --rm markling bun scripts/bench-index.ts 5000
+# or
+docker run --rm -v "$PWD:/app" -w /app --user "$(id -u):$(id -g)" -e HOME=/tmp oven/bun:1.4 bun scripts/bench-index.ts 5000
+```
+
 ## Build the image
 
 ```sh

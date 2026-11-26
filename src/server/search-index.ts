@@ -3,7 +3,7 @@ import { existsSync, rmSync, watch, type FSWatcher } from "node:fs";
 import { dirname, join } from "node:path";
 import { noteFolder, noteName, resolveWikilink } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
-import type { Term } from "../shared/query";
+import type { Comparison, Term } from "../shared/query";
 import { parseDate, parseNumber, relativeDate } from "../shared/values";
 import { MAX_NOTE_BYTES, NOTE_EXT, walkNotesFolder, type NoteFile } from "./notes";
 import { NOTES_DIR } from "./storage";
@@ -24,7 +24,7 @@ export function deleteIndexFiles(dataDir: string): boolean {
 }
 
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 /** The schema. */
 export const SCHEMA = `
@@ -97,6 +97,8 @@ export const SCHEMA = `
     context TEXT NOT NULL        -- its line as plain text: the snippet of a search by attribute
   );
   CREATE INDEX attributes_name ON attributes(name, value_key);
+  CREATE INDEX attributes_date ON attributes(name, value_date);
+  CREATE INDEX attributes_num ON attributes(name, value_num);
   CREATE INDEX attributes_note ON attributes(note_id, item_line);
 
   -- GFM task-list items (- [ ] text).
@@ -650,43 +652,53 @@ export class NoteIndex {
     const own = "SELECT 1 FROM attributes a WHERE a.note_id = t.note_id AND a.item_line = t.line AND a.name = ?";
     const note = "SELECT 1 FROM attributes a WHERE a.note_id = t.note_id AND a.item_line IS NULL AND a.name = ?";
     for (const t of [...q.attributes, ...q.has]) {
-      const cond = t.kind === "attribute" ? attributeCondition(t, now) : { sql: "1", params: [] };
-      let sql = `EXISTS (${own} AND ${cond.sql})`;
-      const p: (string | number)[] = [t.name, ...cond.params];
-      if (t.name !== "due") {
-        sql = `(${sql} OR (NOT EXISTS (${own}) AND EXISTS (${note} AND ${cond.sql})))`;
-        p.push(t.name, t.name, ...cond.params);
+      // `due` is the task's own, kept (as a date) in an indexed column of its own.
+      if (t.name === "due") {
+        if (t.kind === "has") where.push(`t.due IS ${t.negated ? "" : "NOT "}NULL`);
+        else {
+          const date = relativeDate(t.value, now) ?? parseDate(t.value);
+          // A due date compared with something that is not a date matches nothing, as for notes.
+          const cond = date ? dateCondition("t.due", t.op, date) : { sql: "0", params: [] };
+          where.push(t.negated ? `NOT (${cond.sql} AND t.due IS NOT NULL)` : cond.sql);
+          params.push(...cond.params);
+        }
+        continue;
       }
+      const cond = t.kind === "attribute" ? attributeCondition(t, now) : { sql: "1", params: [] };
+      const sql = `(EXISTS (${own} AND ${cond.sql}) OR (NOT EXISTS (${own}) AND EXISTS (${note} AND ${cond.sql})))`;
       where.push(t.negated ? `NOT ${sql}` : sql);
-      params.push(...p);
+      params.push(t.name, ...cond.params, t.name, t.name, ...cond.params);
     }
-    let rows: { line: number; text: string; checked: number; due: string | null; path: string; name: string; folder: string }[];
+    // A task matching every word has its note's text, name or folder matching them all: the
+    // note's full-text index narrows the candidates before the exact check below.
+    if (q.positive.length) {
+      where.push("t.note_id IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)");
+      params.push(q.positive.map(ftsTerm).join(" AND "));
+    }
+    type Row = { line: number; text: string; checked: number; due: string | null; path: string; name: string; folder: string };
+    const found = (text: string, t: TextTerm) => markTerms(text, [t]) !== null;
+    const exact = (r: Row) =>
+      q.positive.every((t) => found(r.text, t) || found(r.name, t) || found(r.folder, t)) && !q.negative.some((t) => found(r.text, t));
+    // Open first, by due date (none last), then by note and line. Without words, SQLite stops
+    // after one more than `limit`; with words, rows are checked in that order until enough match.
+    const words = q.positive.length > 0 || q.negative.length > 0;
+    const matching: Row[] = [];
     try {
-      rows = this.db
-        .query<(typeof rows)[number], (string | number)[]>(
-          `SELECT t.line, t.text, t.checked, t.due, n.path, n.name, n.folder
-           FROM tasks t JOIN notes n ON n.id = t.note_id
-           ${where.length ? "WHERE " + where.join(" AND ") : ""}`,
-        )
-        .all(...params);
-      // Open first, by due date (none last), then by note as the note listing sorts, and line.
-      rows.sort(
-        (a, b) =>
-          a.checked - b.checked ||
-          (a.due === null ? 1 : 0) - (b.due === null ? 1 : 0) ||
-          (a.due ?? "").localeCompare(b.due ?? "") ||
-          a.path.localeCompare(b.path) ||
-          a.line - b.line,
+      const query = this.db.query<Row, (string | number)[]>(
+        `SELECT t.line, t.text, t.checked, t.due, n.path, n.name, n.folder
+         FROM tasks t JOIN notes n ON n.id = t.note_id
+         ${where.length ? "WHERE " + where.join(" AND ") : ""}
+         ORDER BY t.checked, t.due IS NULL, t.due, n.path COLLATE NOCASE, t.line
+         ${words ? "" : `LIMIT ${limit + 1}`}`,
       );
+      for (const row of query.iterate(...params)) {
+        if (!exact(row)) continue;
+        matching.push(row);
+        if (matching.length > limit) break;
+      }
     } catch {
       return { tasks: [], moreTasks: false };
     }
-    const found = (text: string, t: TextTerm) => markTerms(text, [t]) !== null;
-    const matching = rows.filter(
-      (r) =>
-        q.positive.every((t) => found(r.text, t) || found(r.name, t) || found(r.folder, t)) &&
-        !q.negative.some((t) => found(r.text, t)),
-    );
     return {
       tasks: matching.slice(0, limit).map((r) => ({
         path: r.path,
@@ -710,7 +722,9 @@ export class NoteIndex {
     const cond = t.kind === "attribute" ? attributeCondition(t, now) : { sql: "1", params: [] };
     const row = this.db
       .query<{ context: string; name: string; value: string }, (string | number)[]>(
-        `SELECT a.context, a.name, a.value FROM attributes a
+        // One note's attributes: without the hint, SQLite may pick the date index and go through
+        // every matching date of every note, once per result (half a second for 5,000 notes).
+        `SELECT a.context, a.name, a.value FROM attributes a INDEXED BY attributes_note
          WHERE a.note_id = ? AND a.name = ? AND ${cond.sql} ORDER BY a.line LIMIT 1`,
       )
       .get(id, t.name, ...cond.params);
@@ -870,12 +884,34 @@ const TAG_MATCH = "(tag = ? OR substr(tag, 1, ?) = ?)";
  */
 function attributeCondition(t: AttributeTerm, now: Date): { sql: string; params: (string | number)[] } {
   const date = relativeDate(t.value, now) ?? parseDate(t.value);
-  if (date) {
-    return date.length === 10 ? { sql: `substr(a.value_date, 1, 10) ${t.op} ?`, params: [date] } : { sql: `a.value_date ${t.op} ?`, params: [date] };
-  }
+  if (date) return dateCondition("a.value_date", t.op, date);
   const num = parseNumber(t.value);
   if (num !== null) return { sql: `a.value_num ${t.op} ?`, params: [num] };
   return { sql: `a.value_key ${t.op} ?`, params: [t.value.toLowerCase()] };
+}
+
+/**
+ * `column <op> date`, where the column holds `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`. A date without a
+ * time means the whole day, so `= 2026-12-15` also matches `2026-12-15 14:30`. Written as a range
+ * on the column itself (`<= 2026-12-15` is `< 2026-12-16`), not on part of it, so SQLite can use
+ * an index on it.
+ */
+function dateCondition(column: string, op: Comparison, date: string): { sql: string; params: string[] } {
+  if (date.length > 10) return { sql: `${column} ${op} ?`, params: [date] };
+  const [y, m, d] = date.split("-").map(Number);
+  const next = new Date(Date.UTC(y!, m! - 1, d! + 1)).toISOString().slice(0, 10);
+  switch (op) {
+    case "=":
+      return { sql: `${column} >= ? AND ${column} < ?`, params: [date, next] };
+    case "<":
+      return { sql: `${column} < ?`, params: [date] };
+    case "<=":
+      return { sql: `${column} < ?`, params: [next] };
+    case ">":
+      return { sql: `${column} >= ?`, params: [next] };
+    case ">=":
+      return { sql: `${column} >= ?`, params: [date] };
+  }
 }
 
 /** Whether a term has anything FTS5 would index (letters or digits). */

@@ -394,3 +394,37 @@ The index's schema version went to 2 with this change, so an existing index is r
 
 **On the search page**, tasks are a list of their own: a box drawn like the note checkboxes (ticked when done; not a control, the row opens the note), the text (struck through and dimmed when done), then the note, its folder and the due date, in the danger colour with "(overdue)" once past this device's date. Enter with a keyboard opens the first result's note.
 
+## Index speed (2026-11-26)
+
+**Measured** with `scripts/bench-index.ts` (README: Development), which generates a notes folder, the same on every run: a quarter journal notes, folders up to three deep, shared names, wikilinks, tags, attributes on 30% of the notes, about ten tasks per note with due dates around today, images and attachments. In the development VM (6 cores), in a container, with the dev server running beside it. Median of 20 runs.
+
+| | 5,000 notes | 20,000 notes |
+|---|---|---|
+| Attachments | 1,667 | 6,667 |
+| Tasks (deliberately many) | 50,000 | 200,000 |
+| First build (in the background) | 9 s | 54 s |
+| Index file | 60–70 MB | 250 MB |
+| Re-scan, nothing changed | 35 ms | 145 ms |
+| Re-scan, 20 notes changed | 105 ms | 246 ms |
+| Typing a search (`g`, `gar`, `garden`) | 12–20 ms | 26–44 ms |
+| Phrase, tag, `status:active` | 1–6 ms | 3–17 ms |
+| `due<today` (notes) | 29 ms | 104 ms |
+| `is:open due<today+7` | 19–27 ms | 113 ms |
+| `is:open` (all open tasks) | 48–68 ms | 245 ms |
+| Backlinks | under 1–15 ms | 2–52 ms |
+| Server memory | 100 MB | 120 MB |
+
+**Fixed after the first run** (5,000 notes):
+
+* **Re-scan: 1.4 s → 35 ms.** The walk checked the files one at a time (`await stat` in a loop); it now checks a folder's files, and walks its subfolders, in parallel. The watcher runs a re-scan after every change, so this matters most.
+* **Task searches: 128 ms → 19 ms** (`is:open due<today+7`). They loaded every task and sorted in JavaScript; now SQLite sorts and stops after 31, `due` uses the task's own indexed column (so for tasks only a real date counts: `[due: soon]` is not `has:due`), and words first narrow the candidates with the notes' full-text index (a task matching every word is in a note matching every word).
+* **Dates as ranges.** `due<=2026-11-26` is `due < 2026-11-27`, not `substr(due, 1, 10) <= …`, so the date index can be used. Same results, including dates with a time.
+* **`due<today`: 516 ms → 29 ms.** After adding the date index, SQLite chose it for the snippet's lookup of one note's attribute too, going through every past date once per result; that lookup now names the per-note index (`INDEXED BY attributes_note`).
+
+**Left as it is.**
+
+* `is:open` alone sorts every open task to show 30: 245 ms with 140,000 of them, under 70 ms with a realistic number. The Todo widget will ask for `is:open has:due`, which is fast.
+* The first build: one-off, in the background; search says the index is being built meanwhile.
+* The index size grows with the text (about 3.5 times it): the full-text index keeps the plain text for snippets. Deletable at any time.
+* Searches return at most 30 notes, 30 tasks and 30 files, so answers stay small (under 15 KB) whatever the folder.
+

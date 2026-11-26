@@ -48,7 +48,7 @@ test("the schema is pinned to its version: change one, change the other", () => 
   // would leave existing indexes without the change (tables or columns missing). When this
   // fails: bump SCHEMA_VERSION, then update both values here.
   const hash = new Bun.CryptoHasher("sha256").update(SCHEMA).digest("hex").slice(0, 16);
-  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 6, hash: "ba8bca0ebed20d24" });
+  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 7, hash: "91a16d9cab3ecd06" });
 });
 
 describe("building", () => {
@@ -385,6 +385,26 @@ describe("attributes and tasks", () => {
     expect(tasks(index, "is:open garden -compost")).not.toContain("Buy compost");
     const [marked] = find(index, "is:open seed list").tasks;
     expect(marked!.text).toBe(`Write the ${MARK_START}seed${MARK_END} ${MARK_START}list${MARK_END} into Garden plan`);
+  });
+
+  test("a date without a time is the whole day", async () => {
+    const index = openIndex();
+    await index.ready;
+    await writeFile(join(notesDir, "Timed.md"), "- [ ] At two [due: 2026-12-15 14:00]\n- [ ] Next day [due: 2026-12-16]\n");
+    await index.rescan();
+    const both = ["At two", "Next day"];
+    expect(tasks(index, "is:open due:2026-12-15")).toEqual(["At two"]);
+    expect(tasks(index, "is:open due<=2026-12-15")).toContain("At two");
+    expect(tasks(index, "is:open due<2026-12-15")).not.toContain("At two");
+    expect(tasks(index, "is:open due>2026-12-15").filter((t) => both.includes(t))).toEqual(["Next day"]);
+    expect(tasks(index, "is:open due>=2026-12-15").filter((t) => both.includes(t))).toEqual(both);
+    // A time: quoted, or with T.
+    expect(tasks(index, `is:open due>"2026-12-15 12:00"`).filter((t) => both.includes(t))).toEqual(both);
+    expect(tasks(index, "is:open due<2026-12-15T12:00")).not.toContain("At two");
+    expect(tasks(index, "is:open due<2026-12-15T15:00")).toContain("At two");
+    expect(notes(index, "due:2026-12-15")).toEqual(["Timed"]);
+    await rm(join(notesDir, "Timed.md"));
+    await index.rescan();
   });
 
   test("a task's own attribute wins over its note's", async () => {
