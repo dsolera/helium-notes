@@ -30,6 +30,7 @@ Markling is built for one person. It should be simple to run, simple to understa
     * Reloading is always **explicit**: Markling says the note was changed and offers to show the latest version, and never replaces what is on screen by itself. While editing with unsaved changes, the choice is the same as for a conflict (keep mine, or use the other version).
 7. Unsaved changes survive the browser or the app being closed or killed, and are offered for recovery on the next open.
 8. Markdown support covers CommonMark plus GitHub Flavored Markdown (tables, task lists, strikethrough, autolinks), and:
+    * a new line inside a paragraph is shown as a line break, as typed (CommonMark would join the lines); a blank line still starts a new paragraph;
     * `==highlighted text==`, shown as highlighted (marked) text, in view mode and in the editor;
     * syntax colouring inside fenced code blocks that name their language (` ```ts `), in view mode and in the editor, with the same colours in both.
 9. The editor is a well-known, actively maintained open-source editor component.

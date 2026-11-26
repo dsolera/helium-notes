@@ -78,6 +78,8 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 
 **Rendering: markdown-it, in the browser.** markdown-it is actively maintained, implements CommonMark with tables, strikethrough and autolinks built in, and is small and fast enough to run on a phone. Wikilinks and GFM task lists are two small rules in `src/client/markdown.ts` rather than third-party plugins, most of which are unmaintained. Rendering happens in the client, which will also host the editor and offline support.
 
+**New lines are kept.** A single new line inside a paragraph is rendered as a line break (markdown-it's `breaks` option), not joined into one line as CommonMark specifies. Notes are written on phones line by line, and the editor shows them that way, so view mode matches what was typed. Obsidian (by default) and GitHub comments do the same. Two trailing spaces or a backslash still work, and a blank line still starts a new paragraph. A note opened in a strict CommonMark tool shows those lines joined; nothing in the file changes.
+
 **Raw HTML in notes is not rendered**: it is shown as text. A note can come from anywhere (pasted, synced, edited elsewhere), so letting it insert markup would let it run scripts in the app, next to the session. markdown-it also refuses `javascript:` and similar link targets. If inline HTML is ever wanted, it needs a sanitizer first.
 
 **Links inside a note.**

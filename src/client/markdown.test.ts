@@ -121,3 +121,23 @@ describe("rendering", () => {
     expect(html).not.toContain("<b>");
   });
 });
+
+describe("line breaks", () => {
+  const render = createRenderer();
+  const env = { path: "Welcome", notes: NOTES };
+
+  test("a new line inside a paragraph is a line break", () => {
+    expect(render("first line\nsecond line\n", env)).toBe("<p>first line<br>\nsecond line</p>\n");
+    expect(render("- item\n  continued\n", env)).toContain("item<br>\ncontinued");
+  });
+
+  test("a blank line still starts a new paragraph, and code blocks are unchanged", () => {
+    expect(render("one\n\ntwo\n", env)).toBe("<p>one</p>\n<p>two</p>\n");
+    expect(render("```\na\nb\n```\n", env)).toBe("<pre><code>a\nb\n</code></pre>\n");
+  });
+
+  test("a CRLF note breaks lines the same way", () => {
+    expect(render("first\r\nsecond\r\n", env)).toBe("<p>first<br>\nsecond</p>\n");
+  });
+});
+

@@ -5,8 +5,8 @@ Markling renders CommonMark plus GitHub Flavored Markdown, with ==highlights== a
 ## Text
 
 Plain text with **bold**, *italic*, ***both***, ~~strikethrough~~, ==highlighted== and `inline code`.
-A line break follows,  
-and this is the next line.
+A new line inside a paragraph
+is shown as a line break, as typed.
 
 > A blockquote can hold **formatting** too.
 >

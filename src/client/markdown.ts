@@ -11,11 +11,13 @@ export interface RenderEnv {
 
 /**
  * Markdown to HTML: CommonMark plus GFM (tables, strikethrough, autolinks, task lists), with
- * wikilinks and `==highlights==`. Raw HTML in notes is shown as text, never inserted into the page, so a note cannot
- * run scripts; markdown-it also refuses `javascript:` and similar link targets.
+ * wikilinks and `==highlights==`. A new line inside a paragraph is shown as a line break, as
+ * typed (`breaks`), rather than joined into one line as CommonMark does. Raw HTML in notes is
+ * shown as text, never inserted into the page, so a note cannot run scripts; markdown-it also
+ * refuses `javascript:` and similar link targets.
  */
 export function createRenderer(): (source: string, env: RenderEnv) => string {
-  const md = new MarkdownIt({ html: false, linkify: true });
+  const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
   md.inline.ruler.before("link", "wikilink", wikilinkRule);
   md.inline.ruler.before("emphasis", "mark", markTokenize);
   md.inline.ruler2.before("emphasis", "mark", markPostProcess);
