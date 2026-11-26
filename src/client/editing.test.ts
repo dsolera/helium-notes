@@ -186,6 +186,29 @@ describe("autosave", () => {
     expect(srv.calls.length).toBe(2); // Disposed: no more retries.
   });
 
+  test("a save whose answer was lost is not reported as a conflict on the next try", async () => {
+    const srv = server("a");
+    // The server writes the content, but the first answer never arrives (timed out).
+    const save = srv.save;
+    let loseAnswer = true;
+    srv.save = async (text, base, keepalive) => {
+      const result = await save(text, base, keepalive);
+      if (loseAnswer) throw new TypeError("timed out");
+      return result;
+    };
+    const { s, conflicts, drafts } = saver(srv);
+    s.change("b");
+    await s.flush();
+    expect(s.current).toBe("offline");
+    expect(srv.content).toBe("b");
+    loseAnswer = false;
+    await wait(60); // The retry sends the old base and gets a conflict with its own content.
+    expect(conflicts).toEqual([]);
+    expect(s.current).toBe("saved");
+    expect(s.version).toBe(srv.version);
+    expect(drafts.map.has("Note")).toBe(false);
+  });
+
   test("a new note is created by its first save, and not at all when nothing is typed", async () => {
     const srv = server(null);
     const untouched = saver(srv, memoryDrafts(), "# New\n\n");

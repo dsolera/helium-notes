@@ -120,6 +120,9 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 * **Keep editing** (the default, also Escape): the editor stays open and keeps retrying.
 * **Leave**: the editor closes and the note shows the last version the server has (including saves made earlier in this edit), with the usual banner offering to restore the changes kept on the device. Restoring them once the server is back saves them without a conflict, as they are based on that same version. Retries stop on leaving.
 * If a retry saves while the dialog is open, it closes by itself and Done completes.
+* **Quick to appear.** When saving is already failing, Done asks at once (and tries once more meanwhile). Otherwise it waits at most 5 seconds for the save. A save still waiting then gets the same dialog.
+
+**Requests have a time limit.** A server whose machine does not answer at all (rather than refusing the connection) used to keep a request waiting until the browser gave up, often 20 seconds or more. Every API request now fails after 8 seconds, plus about 1 second per 20 KB sent so large notes on a slow connection are not cut off, and at once when the device knows it is offline (`navigator.onLine`). Either way it counts as offline, and saving is retried. A save can time out after the server has written it; the retry then finds the note "changed elsewhere" with exactly its own content, which is taken as saved rather than shown as a conflict.
 
 Later, saving could continue in the background instead (Done always leaves); see [later.md](later.md).
 

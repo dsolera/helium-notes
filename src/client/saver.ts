@@ -146,7 +146,19 @@ export class NoteSaver {
         this.schedule(this.o.delay ?? 1000);
       }
     } catch (err) {
-      if (err instanceof ConflictError) {
+      if (err instanceof ConflictError && err.current.version !== null && err.current.content === content) {
+        // The server has exactly this content already: an earlier save reached it, but its
+        // answer did not reach us (it timed out). Not a conflict.
+        this.base = err.current.version;
+        this.saved = content;
+        if (this.isSaved) {
+          this.o.drafts.remove(this.o.path);
+          this.setState("saved");
+        } else {
+          this.setState("pending");
+          this.schedule(this.o.delay ?? 1000);
+        }
+      } else if (err instanceof ConflictError) {
         this.setState("conflict");
         this.o.onConflict(err.current);
       } else if (err instanceof RefusedError) {

@@ -27,6 +27,12 @@ const STATUS: Record<SaveState, string> = {
   conflict: "Not saved: this note was changed somewhere else.",
 };
 
+/**
+ * How long Done waits for pending changes to be saved before offering to leave without them.
+ * If they are saved later, the dialog closes and Done completes.
+ */
+const DONE_WAIT_MS = 5000;
+
 /** The save state, in short, next to the Done check mark. Saving shows as a dot on the icon. */
 const STATUS_LABEL: Partial<Record<SaveState, string>> = {
   offline: "Offline",
@@ -255,7 +261,8 @@ export function noteView(path: string, _ctx: ViewContext): View {
    * this device, offered for restoring when the note is opened again. A conflict has its own banner.
    */
   function showUnsavedDialog(state: SaveState): void {
-    const offline = state === "offline";
+    // Offline, or still waiting for an answer: both may still be saved while the note is open.
+    const offline = state !== "error";
     const dialog = h(
       "dialog",
       { class: "dialog", "aria-labelledby": "unsaved-title", "aria-describedby": "unsaved-text" },
@@ -321,9 +328,13 @@ export function noteView(path: string, _ctx: ViewContext): View {
   /** Leaves edit mode once everything is saved. */
   async function done(): Promise<void> {
     if (!editor || !saver) return;
+    const s = saver;
+    // Already failing: ask at once (while trying once more). Otherwise give the save a moment.
+    const failing = s.current === "offline" || s.current === "error";
     action.disabled = true;
-    await saver.flush();
+    await Promise.race([s.flush(), new Promise((r) => setTimeout(r, failing ? 0 : DONE_WAIT_MS))]);
     action.disabled = false;
+    if (saver !== s) return;
     if (!saver.isSaved) {
       // The edits stay on screen and on the device. A conflict has its own banner already.
       if (saver.current !== "conflict" && !unsavedDialog) showUnsavedDialog(saver.current);
