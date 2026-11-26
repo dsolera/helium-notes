@@ -261,7 +261,7 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 
 `PRAGMA user_version` is the schema version. An index of another version, or one that cannot be opened, is deleted and rebuilt, so a change to the schema or to what is extracted only needs the number bumped.
 
-**Same rules as the client, by sharing the code.** `src/shared/` holds what both sides need: `links.ts` (note paths, wikilink and relative link resolution), `markdown-parse.ts` (the markdown-it parser with the wikilink, highlight and task rules, plus `extractLinksAndTags`) and `query.ts`. The client renders with the same parser, so a link or tag counts for the index exactly when it is a link or tag in view mode: never inside code. For the index the parser keeps escapes and entities apart from the text around them (`text_join` off), so `\#x` and `&#35;x` are not tags.
+**Same rules as the client, by sharing the code.** `src/shared/` holds what both sides need: `links.ts` (note paths, wikilink and relative link resolution), `markdown-parse.ts` (the markdown-it parser with the wikilink, hashtag, highlight and task rules, plus `extractLinksAndTags`) and `query.ts`. The client renders with the same parser, so a link or tag counts for the index exactly when it is a link or tag in view mode: never inside code. (Tags were first found with a regular expression over the text; they are now parser tokens, see "Hashtags in view mode".)
 
 **Wikilinks are resolved when backlinks are asked for, not when indexed.** Where `[[Ideas]]` points depends on which notes exist (shared names, folder preference), so a resolved target stored at indexing time would go stale whenever a note is added, removed or renamed elsewhere. The index stores the target as written; backlinks of `work/Ideas` take the links whose key is `ideas` and keep those that `resolveWikilink` (the client's function) resolves to `work/Ideas` among the notes that exist now. A link to a missing note becomes a backlink as soon as the note appears. Relative Markdown links do not depend on other notes and are resolved when indexed.
 
@@ -288,10 +288,28 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 **Search page: a route, `/search?q=…`**, rather than an overlay. Back from a note opened from the results returns to them, the query is in the address, and on a phone Back closes search like any page. This made `search` a reserved first segment (see URLs).
 
 * The magnifier sits in the top bar before Home and, like Home, is hidden while editing. On desktop `/` or Ctrl+K (⌘K) opens it.
-* The box gets the focus (the keyboard opens on a phone), 16px text so iOS does not zoom; results update 150 ms after typing stops, and answers arriving out of order are dropped.
+* Opened empty, the box gets the focus (the keyboard opens on a phone). Opened with a query, from a tag or by going Back, it does not, so the keyboard does not cover the results. 16px text so iOS does not zoom; results update 150 ms after typing stops, and answers arriving out of order are dropped.
 * Enter on a phone closes the keyboard to show the results; with a mouse and keyboard it opens the first result, and arrow keys move through them.
 * Each result is one full-width link: the name, the folder after it, and the snippet on at most three lines.
 
 **Backlinks under the note** in view mode: "Linked from 1 note" (or "3 notes"), then the same rows as search results, with the linking line as the text. Hidden while editing and when there are none. They load with the note, and the note is shown without them if they fail.
 
 **In development**, `bun --hot` runs the start-up code again on every change; the previous index (its watcher and timer) is closed first.
+
+## Hashtags in view mode (2026-11-26)
+
+**Decision.** A hashtag in a rendered note is a link, drawn as a pill, to the search for that tag: `#garden` opens `/search?q=%23garden`, which lists the notes tagged `#garden` or a tag nested under it (`#garden/veg`). For now this search is the tag page of Requirements 17; a page of its own can come with the Tags widget.
+
+**One rule, a parser token.** Hashtags are an inline rule of the shared parser (`hashtagRule` in `markdown-parse.ts`), like wikilinks, so view mode and the index agree by construction:
+
+* `#` at the start of the text or after a space or punctuation, then letters, digits, `_`, `-` and `/`, with at least one character that is not a digit (`#1` is not a tag, as in Obsidian). A trailing `-` or `/` is left out.
+* Not after a letter, digit, `_`, `&`, `/` or `#`: not `c#sharp`, not the `#frag` of a URL, not `##`.
+* Not in code, escapes (`\#x`) or entities (`&#35;x`), which their own rules consume first, and not in a link's text (`[#x](…)`), since a link cannot hold another link. Headings (`# Title`) are block syntax and never reach the rule; a tag inside a heading's text is a tag.
+* Shown as written (`#Garden`), matched without regard to case.
+
+The index's schema version went to 2 with this change, so an existing index is rebuilt once.
+
+**The pill.** Inline (it flows and wraps with the text, `box-decoration-break: clone` keeps both ends rounded), 0.875em, a tint of the accent behind accent-coloured text: `#3b68a3` on `#e8eff8` (4.9:1) in the light theme, `#9dbbe0` on `#1f2a37` (7.4:1) in the dark one. Tapped or hovered, it takes the accent colours of a primary button. No underline: the pill shape says it is a tag.
+
+**In-app links keep their query.** The click handler for `data-nav` links now passes the path and the query (`/search?q=…`), not the path alone.
+

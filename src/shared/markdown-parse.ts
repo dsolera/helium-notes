@@ -3,16 +3,14 @@ import { resolveRelative, wikilinkPath } from "./links";
 
 /**
  * The Markdown parser shared by the client (rendering, markdown.ts) and the server (the index):
- * CommonMark plus GFM (tables, strikethrough, autolinks, task lists), with wikilinks and
- * `==highlights==`. A new line inside a paragraph is a line break (`breaks`). Raw HTML is not
- * parsed as HTML (`html: false`), so it is shown as text.
+ * CommonMark plus GFM (tables, strikethrough, autolinks, task lists), with wikilinks, hashtags
+ * and `==highlights==`. A new line inside a paragraph is a line break (`breaks`). Raw HTML is
+ * not parsed as HTML (`html: false`), so it is shown as text.
  */
-export function createParser(options: { forIndex?: boolean } = {}) {
+export function createParser() {
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
-  // For the index: escapes and entities (`\\#x`, `&#35;x`) stay apart from the text around
-  // them, so they never form a hashtag. The rendered view joins them (the default).
-  if (options.forIndex) md.core.ruler.disable("text_join");
   md.inline.ruler.before("link", "wikilink", wikilinkRule);
+  md.inline.ruler.before("link", "hashtag", hashtagRule);
   md.inline.ruler.before("emphasis", "mark", markTokenize);
   md.inline.ruler2.before("emphasis", "mark", markPostProcess);
   md.core.ruler.after("inline", "task_list", taskListRule);
@@ -43,18 +41,10 @@ export interface Extracted {
 }
 
 /**
- * Hashtags: `#` after a start, space or punctuation (not inside a word, a URL or `&#…;`), then
- * letters, digits, `_`, `-` and `/`, with at least one character that is not a digit, so `#1`
- * is not a tag (as in Obsidian).
- */
-const TAG = /(?<![\p{L}\p{N}_&/#])#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/gu;
-
-/**
  * The links and hashtags of a note, from its parsed tokens, so they follow exactly the rules of
  * the rendered view: nothing inside code (blocks or inline) counts. Links to the note's own
  * headings (`[[#Heading]]`), external links, and Markdown links to files that are not notes
- * are left out. `path` is the note's own path, to resolve relative links. `md` comes from
- * `createParser({ forIndex: true })`.
+ * are left out. `path` is the note's own path, to resolve relative links.
  */
 export function extractLinksAndTags(md: Parser, source: string, path: string): Extracted {
   const links: NoteLink[] = [];
@@ -65,23 +55,9 @@ export function extractLinksAndTags(md: Parser, source: string, path: string): E
     if (block.map) blockLine = block.map[0];
     if (block.type !== "inline" || !block.children) continue;
     let line = blockLine;
-    let text = "";
-    let textLine = line;
-    const flushText = () => {
-      for (const m of text.matchAll(TAG)) {
-        const tag = m[1]!.replace(/[/-]+$/, "");
-        if (/\D/.test(tag)) tags.push({ tag: tag.toLowerCase(), line: textLine + countLines(text.slice(0, m.index)) });
-      }
-      text = "";
-    };
     for (const token of block.children) {
-      if (token.type === "text") {
-        if (!text) textLine = line;
-        text += token.content;
-        continue;
-      }
-      flushText();
       if (token.type === "softbreak" || token.type === "hardbreak") line++;
+      else if (token.type === "hashtag") tags.push({ tag: (token.meta as { tag: string }).tag.toLowerCase(), line });
       else if (token.type === "wikilink") {
         const target = wikilinkPath((token.meta as { target: string }).target);
         if (target) links.push({ kind: "wiki", target, line });
@@ -90,15 +66,32 @@ export function extractLinksAndTags(md: Parser, source: string, path: string): E
         if (local?.toLowerCase().endsWith(".md") && local.length > 3) links.push({ kind: "md", target: local.slice(0, -3), line });
       }
     }
-    flushText();
   }
   return { links, tags };
 }
 
-function countLines(text: string): number {
-  let n = 0;
-  for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) n++;
-  return n;
+/** What may come right after `#` in a hashtag: letters, digits, `_`, `-` and `/`. */
+const TAG_BODY = /^[\p{L}\p{N}_][\p{L}\p{N}_/-]*/u;
+/** A `#` right after one of these is not a tag: inside a word, a path or URL, or `##`. */
+const BEFORE_TAG = /[\p{L}\p{N}_&/#]/u;
+
+/**
+ * Hashtags (Requirements: 16): `#` at the start of the text or after a space or punctuation,
+ * then letters, digits, `_`, `-` and `/` (nested tags: `#garden/veg`), with at least one
+ * character that is not a digit, so `#1` is not a tag (as in Obsidian). A trailing `-` or `/`
+ * is not part of the tag. Never inside code, link text (no link inside a link), escapes
+ * (`\\#x`) or entities (`&#35;x`): those are consumed by their own rules first. The token keeps
+ * the tag as written, without `#`.
+ */
+function hashtagRule(state: StateInline, silent: boolean): boolean {
+  const start = state.pos;
+  if (state.src.charCodeAt(start) !== 0x23 || state.linkLevel > 0) return false;
+  if (start > 0 && BEFORE_TAG.test(state.src[start - 1]!)) return false;
+  const tag = TAG_BODY.exec(state.src.slice(start + 1, state.posMax))?.[0].replace(/[/-]+$/, "");
+  if (!tag || !/\D/.test(tag)) return false;
+  if (!silent) state.push("hashtag", "", 0).meta = { tag };
+  state.pos = start + 1 + tag.length;
+  return true;
 }
 
 const EQUALS = 0x3d;

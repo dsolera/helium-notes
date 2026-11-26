@@ -1,4 +1,4 @@
-import { fileUrl, noteUrl, resolveRelative, resolveWikilink } from "../shared/links";
+import { fileUrl, noteUrl, resolveRelative, resolveWikilink, tagUrl } from "../shared/links";
 import { createParser } from "../shared/markdown-parse";
 
 /** What the renderer needs to know about the note being rendered. */
@@ -11,10 +11,10 @@ export interface RenderEnv {
 
 /**
  * Markdown to HTML: CommonMark plus GFM (tables, strikethrough, autolinks, task lists), with
- * wikilinks and `==highlights==`. A new line inside a paragraph is shown as a line break, as
- * typed (`breaks`), rather than joined into one line as CommonMark does. Raw HTML in notes is
- * shown as text, never inserted into the page, so a note cannot run scripts; markdown-it also
- * refuses `javascript:` and similar link targets.
+ * wikilinks, hashtags (links to their search) and `==highlights==`. A new line inside a
+ * paragraph is shown as a line break, as typed (`breaks`), rather than joined into one line as
+ * CommonMark does. Raw HTML in notes is shown as text, never inserted into the page, so a note
+ * cannot run scripts; markdown-it also refuses `javascript:` and similar link targets.
  */
 export function createRenderer(): (source: string, env: RenderEnv) => string {
   const md = createParser();
@@ -25,6 +25,12 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     const cls = link.exists ? "wikilink" : "wikilink missing";
     const title = link.exists ? "" : ` title="${md.utils.escapeHtml(`${link.path} does not exist yet`)}"`;
     return `<a href="${md.utils.escapeHtml(noteUrl(link.path))}" class="${cls}" data-nav${title}>${md.utils.escapeHtml(text)}</a>`;
+  };
+
+  // A hashtag is a link to the search for it, shown as a pill (styles.css).
+  md.renderer.rules.hashtag = (tokens, idx) => {
+    const { tag } = tokens[idx]!.meta as { tag: string };
+    return `<a href="${md.utils.escapeHtml(tagUrl(tag))}" class="tag" data-nav>#${md.utils.escapeHtml(tag)}</a>`;
   };
 
   const defaultLinkOpen = md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));

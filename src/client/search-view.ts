@@ -150,11 +150,10 @@ export function searchView(ctx: ViewContext): View {
   });
 
   void run(initial);
-  // Once the view is on the page: focus opens the keyboard on phones.
-  requestAnimationFrame(() => {
-    input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
-  });
+  // Opened to type a search: focus the box once the view is on the page (on phones this opens
+  // the keyboard). Opened with a query (a tag's link, or Back from a result): show the results
+  // without covering them with the keyboard.
+  if (!initial) requestAnimationFrame(() => input.focus());
 
   return {
     title: "Search",

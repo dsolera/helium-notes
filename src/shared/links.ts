@@ -47,6 +47,11 @@ export function notePathFromUrl(pathname: string): string | null {
   }
 }
 
+/** The search page listing the notes with a tag (and tags nested under it): `/search?q=%23garden`. */
+export function tagUrl(tag: string): string {
+  return "/search?q=" + encodeURIComponent("#" + tag);
+}
+
 /** The API URL of a file (an attachment) in the notes folder. */
 export function fileUrl(path: string): string {
   return "/api/file?path=" + encodeURIComponent(path);

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createParser, extractLinksAndTags } from "./markdown-parse";
 
-const md = createParser({ forIndex: true });
+const md = createParser();
 const extract = (source: string, path = "projects/Plan") => extractLinksAndTags(md, source, path);
 
 describe("links", () => {
@@ -43,6 +43,11 @@ describe("tags", () => {
       { tag: "a", line: 5 },
       { tag: "b", line: 5 },
     ]);
+  });
+
+  test("in headings, emphasis, table cells and tasks, but not in link text", () => {
+    const { tags } = extract("## Plan #todo\n\n*#em* [#label](https://a.b)\n\n| #cell |\n| - |\n\n- [ ] #task\n");
+    expect(tags.map((t) => t.tag)).toEqual(["todo", "em", "cell", "task"]);
   });
 
   test("not headings, numbers, words, URLs, entities or code", () => {

@@ -23,6 +23,9 @@
   /* ==Highlighted== text. */
   --mark-bg: light-dark(#fff1a8, rgb(250 204 21 / 0.3));
   --mark-fg: inherit;
+  /* #hashtag pills: a tint of the accent, text 4.9:1 (light) and 7.4:1 (dark) on it. */
+  --tag-bg: light-dark(#e8eff8, #1f2a37);
+  --tag-fg: light-dark(#3b68a3, #9dbbe0);
   /* Code colours, shared by view mode and the editor. Colour and italic only, never weight. */
   --code-keyword: light-dark(#a626a4, #d19ce8);
   --code-string: light-dark(#2f7d32, #98c379);
@@ -782,6 +785,34 @@ button.danger {
 .markdown a.wikilink.missing {
   color: var(--muted);
   text-decoration-style: dashed;
+}
+
+/*
+ * A #hashtag: a pill linking to the search for the tag. Inline, so it flows with the text and
+ * a long nested tag can wrap (each piece keeps its rounded ends).
+ */
+.markdown a.tag {
+  padding: 0.0625em 0.5em;
+  font-size: 0.875em;
+  color: var(--tag-fg);
+  text-decoration: none;
+  background: var(--tag-bg);
+  border-radius: 999px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  overflow-wrap: anywhere;
+}
+
+.markdown a.tag:active {
+  color: var(--accent-fg);
+  background: var(--accent);
+}
+
+@media (hover: hover) {
+  .markdown a.tag:hover {
+    color: var(--accent-fg);
+    background: var(--accent);
+  }
 }
 
 /* Messages above a note: unsaved edits to restore, conflicts, errors. */

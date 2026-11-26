@@ -80,6 +80,27 @@ describe("rendering", () => {
     expect(html).toContain('<a href="/Reading%20list" class="wikilink missing" data-nav');
   });
 
+  test("hashtags link to the search for the tag, as written", () => {
+    const html = render("Plan #Garden/veg, and **#work**.", env);
+    expect(html).toContain('<a href="/search?q=%23Garden%2Fveg" class="tag" data-nav>#Garden/veg</a>,');
+    expect(html).toContain('<strong><a href="/search?q=%23work" class="tag" data-nav>#work</a></strong>');
+  });
+
+  test("not hashtags: headings, numbers, words, URLs, escapes, code and link text", () => {
+    const html = render(
+      "# Heading\n\nissue #12, c#sharp, https://a.b/#frag \\#escaped &#35;entity `#code` [#label](https://a.b) [[Ideas|#x]]",
+      env,
+    );
+    expect(html).not.toContain('class="tag"');
+    expect(html).toContain("#escaped");
+    expect(html).toContain("#entity");
+  });
+
+  test("a tag in a table cell and in a task", () => {
+    const html = render("| t |\n| - |\n| #a |\n\n- [ ] buy #b", env);
+    expect(html.match(/class="tag"/g)?.length).toBe(2);
+  });
+
   test("task lists", () => {
     const html = render("- [ ] open\n- [x] done\n1. [ ] numbered", env);
     expect(html).toContain('<ul class="contains-task-list">');

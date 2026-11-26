@@ -11,7 +11,7 @@ import { NOTES_DIR } from "./storage";
 export const INDEX_FILE = ".index.db";
 
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 /** The schema. Tags are filled now; attributes (Requirements: 19–21) come later. */
 const SCHEMA = `
@@ -111,7 +111,7 @@ export class NoteIndex {
   private db: Database;
   private readonly file: string;
   private readonly notesDir: string;
-  private readonly md = createParser({ forIndex: true });
+  private readonly md = createParser();
   private readonly log: (message: string) => void;
   private watcher: FSWatcher | null = null;
   private timers: ReturnType<typeof setTimeout>[] = [];
