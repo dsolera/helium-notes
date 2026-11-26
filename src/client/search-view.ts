@@ -140,9 +140,38 @@ function taskItem(task: TaskResult): HTMLLIElement {
   );
 }
 
-const HINT =
-  'Search notes by name and text, and files by name. "exact phrase" for words in order, #tag for a tag, ' +
-  "status:active or due<today for attributes, is:open for open tasks, -word to leave out.";
+/** The query syntax (Requirements: 23), shown while the box is empty: every kind of term, by example. */
+const HELP: [string, [string, string][]][] = [
+  [
+    "Notes and files",
+    [
+      ["garden", "notes with words starting with it, files by name"],
+      ['"raised beds"', "these words in this order"],
+      ["#garden", "tag, also #garden/veg"],
+      ["-compost", "leave out (also -#tag, -is:done…)"],
+    ],
+  ],
+  [
+    "Attributes",
+    [
+      ["status:active", "[status: active] in the note"],
+      ['with:"Anna B"', "a value with spaces"],
+      ["servings>2", "compare: < <= > >="],
+      ["due<today", "dates: today, today+7, today-1"],
+      ["has:due", "any value"],
+    ],
+  ],
+  [
+    "Tasks",
+    [
+      ["is:open", "open tasks, by due date"],
+      ["is:done", "completed tasks"],
+      ["is:task", "all tasks"],
+      ["is:open due<today+7", "due within a week"],
+      ["is:open #garden status:active", "everything combines"],
+    ],
+  ],
+];
 
 /**
  * Search (Requirements: 22–23): a box at the top, results as you type. The query is kept in the
@@ -162,6 +191,42 @@ export function searchView(ctx: ViewContext): View {
     enterkeyhint: "search",
   });
   const status = h("p", { class: "muted search-status", role: "status" });
+  // Shown while the box is empty. Tapping an example searches for it.
+  const help = h(
+    "div",
+    { class: "search-help" },
+    ...HELP.map(([title, rows]) =>
+      h(
+        "section",
+        {},
+        h("h2", { class: "search-group" }, title),
+        h(
+          "dl",
+          {},
+          ...rows.flatMap(([example, meaning]) => [
+            h(
+              "dt",
+              {},
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "search-example",
+                  title: `Search ${example}`,
+                  onclick: () => {
+                    input.value = example;
+                    void run(example);
+                  },
+                },
+                example,
+              ),
+            ),
+            h("dd", {}, meaning),
+          ]),
+        ),
+      ),
+    ),
+  );
   const list = h("ul", { class: "item-list search-results" });
   const taskList = h("ul", { class: "item-list search-tasks", "aria-label": "Tasks" });
   const fileList = h("ul", { class: "item-list search-files" });
@@ -172,6 +237,7 @@ export function searchView(ctx: ViewContext): View {
     { class: "search" },
     h("form", { role: "search", class: "search-form", onsubmit: (e: Event) => (e.preventDefault(), submit()) }, input),
     status,
+    help,
     list,
     taskList,
     filesTitle,
@@ -194,9 +260,11 @@ export function searchView(ctx: ViewContext): View {
       taskList.replaceChildren();
       fileList.replaceChildren();
       filesTitle.hidden = true;
-      status.textContent = HINT;
+      status.textContent = "";
+      help.hidden = false;
       return;
     }
+    help.hidden = true;
     try {
       const body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(q)}`);
       if (id !== latest) return;

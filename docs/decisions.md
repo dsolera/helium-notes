@@ -317,6 +317,7 @@ Schema version 5 (files tables and `file` links).
 * Opened empty, the box gets the focus (the keyboard opens on a phone). Opened with a query, from a tag or by going Back, it does not, so the keyboard does not cover the results. 16px text so iOS does not zoom; results update 150 ms after typing stops, and answers arriving out of order are dropped.
 * Enter on a phone closes the keyboard to show the results; with a mouse and keyboard it opens the first result, and arrow keys move through them.
 * Each result is one full-width link: the name, the folder after it, and the snippet on at most three lines.
+* While the box is empty, the query syntax is shown by example, grouped (notes and files, attributes, tasks), each example with a few words on what it finds. Every example is a button (44px) that puts it in the box and searches: easier than typing `<` or quotes on a phone. Keep this list in step with `query.ts` when the syntax grows.
 
 **Backlinks under the note** in view mode: "Linked from 1 note" (or "3 notes"), then the same rows as search results, with the linking line, as plain text, as the text. Hidden while editing and when there are none. They load with the note, and the note is shown without them if they fail.
 

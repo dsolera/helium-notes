@@ -493,6 +493,56 @@ button.danger {
   color: var(--danger);
 }
 
+/*
+ * The query syntax by example, while the box is empty (search-view.ts). Each example is a
+ * button that searches for it (44px tall), its meaning under it on phones, beside it on wider
+ * screens.
+ */
+.search-help .search-group:first-child {
+  margin-top: 0.5rem;
+}
+
+.search-help dl {
+  margin: 0;
+}
+
+.search-help dt {
+  margin: 0.25rem 0 0;
+}
+
+.search-help dd {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.search-example {
+  min-height: 44px;
+  padding: 0 0.75rem;
+  text-align: left;
+  background: var(--surface);
+  border-color: var(--border);
+  overflow-wrap: anywhere;
+}
+
+.search-example:active {
+  background: var(--border);
+}
+
+@media (min-width: 768px) {
+  .search-help dl {
+    display: grid;
+    /* One width for every group, so the meanings line up: the longest example and its padding. */
+    grid-template-columns: 33ch 1fr;
+    align-items: center;
+    column-gap: 1rem;
+  }
+
+  .search-help dd {
+    margin: 0.25rem 0 0;
+  }
+}
+
 /* "Files": attachments found by name, under the notes. */
 .search-group {
   margin: 1.5rem 0 0.25rem;
