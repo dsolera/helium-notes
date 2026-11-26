@@ -11,16 +11,35 @@ export function noteFolder(path: string): string {
   return i < 0 ? "" : path.slice(0, i);
 }
 
-/** The app URL that shows a note. */
+/**
+ * First path segments that are not notes: the server's own paths and the app's settings pages.
+ * Lowercase and exact, so a note called "Settings" still gets `/Settings`.
+ */
+export const RESERVED_SEGMENTS = new Set(["api", "fonts", "settings", "_bun", "~"]);
+
+/** Prefix that always means "a note": used for notes whose first segment is reserved. */
+const EXPLICIT = "/~/";
+
+/**
+ * The app URL that shows a note: its path at the root, each segment URL-encoded
+ * (`/projects/Garden%20plan`). A note whose first segment is reserved (a top-level folder named
+ * `api`, say) gets the explicit form `/~/api/Note`.
+ */
 export function noteUrl(path: string): string {
-  return "/note/" + path.split("/").map(encodeURIComponent).join("/");
+  const encoded = path.split("/").map(encodeURIComponent).join("/");
+  return RESERVED_SEGMENTS.has(path.split("/")[0]!) ? EXPLICIT + encoded : "/" + encoded;
 }
 
-/** The note path from an app URL, or null when the URL is not a note's. */
+/** The note path from an app URL, or null for the home page and the app's own pages. */
 export function notePathFromUrl(pathname: string): string | null {
-  if (!pathname.startsWith("/note/")) return null;
+  let rest: string;
+  if (pathname.startsWith(EXPLICIT)) rest = pathname.slice(EXPLICIT.length);
+  else {
+    rest = pathname.slice(1);
+    if (RESERVED_SEGMENTS.has(rest.split("/")[0]!)) return null;
+  }
   try {
-    const path = pathname.slice("/note/".length).split("/").map(decodeURIComponent).join("/");
+    const path = rest.split("/").map(decodeURIComponent).join("/");
     return path ? path : null;
   } catch {
     return null;

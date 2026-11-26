@@ -40,8 +40,8 @@ export function header({ title, signedIn, onLogout, actions = [] }: HeaderOption
   const menu = h(
     "div",
     { id: "user-menu", class: "menu", popover: "auto", role: "menu" },
-    menuLink("/sessions", "Sessions"),
-    menuLink("/password", "Change password"),
+    menuLink("/settings/sessions", "Sessions"),
+    menuLink("/settings/password", "Change password"),
     h("hr", { role: "separator" }),
     h("button", { type: "button", role: "menuitem", onclick: onLogout }, "Log out"),
   );

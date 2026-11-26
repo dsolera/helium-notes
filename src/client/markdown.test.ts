@@ -42,11 +42,20 @@ describe("relative links", () => {
   });
 });
 
-test("note URLs round-trip", () => {
-  for (const path of ["Welcome", "projects/Garden plan", "a/ü #?%/b"]) {
+test("note URLs are at the root and round-trip", () => {
+  expect(noteUrl("projects/Garden plan")).toBe("/projects/Garden%20plan");
+  for (const path of ["Welcome", "projects/Garden plan", "a/ü #?%/b", "Settings", "api/Notes", "settings", "~/x", "fonts"]) {
     expect(notePathFromUrl(new URL(noteUrl(path), "http://x").pathname)).toBe(path);
   }
-  expect(notePathFromUrl("/sessions")).toBeNull();
+});
+
+test("reserved first segments use the explicit form, and app pages are not notes", () => {
+  expect(noteUrl("api/Notes")).toBe("/~/api/Notes");
+  expect(noteUrl("settings")).toBe("/~/settings");
+  expect(noteUrl("Settings")).toBe("/Settings");
+  for (const page of ["/", "/settings/sessions", "/settings/password", "/api/notes", "/fonts/x.woff2", "/_bun/client"]) {
+    expect(notePathFromUrl(page)).toBeNull();
+  }
 });
 
 describe("rendering", () => {
@@ -60,13 +69,13 @@ describe("rendering", () => {
   });
 
   test("relative links to notes open in the app", () => {
-    expect(render("[home](../Welcome.md)", env)).toContain('href="/note/Welcome" data-nav=""');
+    expect(render("[home](../Welcome.md)", env)).toContain('href="/Welcome" data-nav=""');
   });
 
   test("wikilinks, existing and missing", () => {
     const html = render("[[Ideas|the ideas]] and [[Reading list]]", env);
-    expect(html).toContain('<a href="/note/projects/Ideas" class="wikilink" data-nav>the ideas</a>');
-    expect(html).toContain('<a href="/note/Reading%20list" class="wikilink missing" data-nav');
+    expect(html).toContain('<a href="/projects/Ideas" class="wikilink" data-nav>the ideas</a>');
+    expect(html).toContain('<a href="/Reading%20list" class="wikilink missing" data-nav');
   });
 
   test("task lists", () => {
@@ -88,7 +97,7 @@ describe("rendering", () => {
     expect(render("a ==marked== b", env)).toContain("a <mark>marked</mark> b");
     expect(render("==**bold** and *italic*==", env)).toContain("<mark><strong>bold</strong> and <em>italic</em></mark>");
     expect(render("**==both==**", env)).toContain("<strong><mark>both</mark></strong>");
-    expect(render("==[[Ideas]]==", env)).toContain('<mark><a href="/note/projects/Ideas"');
+    expect(render("==[[Ideas]]==", env)).toContain('<mark><a href="/projects/Ideas"');
     expect(render("===a==", env)).toContain("=<mark>a</mark>");
   });
 

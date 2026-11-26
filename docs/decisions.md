@@ -86,7 +86,11 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 * Wikilinks resolve as in Obsidian (Requirements: Links). When several notes share the linked name and the link has no folder, Markling picks the one in the linking note's folder, otherwise the one nearest the top of `notes/`, rather than failing. Links to missing notes are shown dimmed and dashed.
 * External links open in a new tab.
 
-**URLs.** A note is shown at `/note/<path>`, its path inside `notes/` without `.md`, each segment URL-encoded: `/note/projects/Garden%20plan`. The address is readable, matches the file, and can be bookmarked.
+**URLs (changed 2026-11-26).** A note is shown at the root, at its path inside `notes/` without `.md`, each segment URL-encoded: `/projects/Garden%20plan`. The address is readable, matches the file, and can be bookmarked.
+
+* A few lowercase first segments are reserved and never mean a note: `api` and `fonts` (served by the server), `settings` (the app's own pages, such as `/settings/sessions`), `_bun` (the development bundle) and `~`. Matching is exact and case-sensitive, so a note called "Settings" is still `/Settings`.
+* A note whose path starts with a reserved name (a top-level folder called `api`, say) is shown at `/~/api/…`; `/~/` followed by a path always means a note. The links Markling generates use this form automatically.
+* Dot-prefixed paths (`/.settings`) were considered for the app's pages, since they can never be notes, but many reverse proxy configurations block paths starting with a dot.
 
 **API.** `GET /api/notes` lists every note; `GET /api/note?path=` returns one note's Markdown and version; `PUT /api/note?path=` saves it (see Editing); `GET /api/file?path=` returns any file in the notes folder. Paths travel in the query string so names with any characters need no special routing. The server refuses absolute paths, `.` and `..` segments, dot files and symbolic links that lead outside `notes/`. Files are sent with `X-Content-Type-Options: nosniff` and a sandboxing `Content-Security-Policy`, so an HTML or SVG attachment opened on its own cannot run scripts.
 
@@ -124,3 +128,10 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 * The colour rules are scoped to code blocks in view mode and to the editor, and limited to code tokens, so Markdown text in the editor keeps its own styles.
 * Blocks without a language, or with an unknown one, stay plain.
 * Known difference: the editor wraps long code lines (the whole note wraps), view mode scrolls them sideways.
+
+## Content width on wide screens (2026-11-26)
+
+**Decision.** From 768px up, the text column (notes in view mode and in the editor, and every other page) is at most 120 characters of IBM Plex Mono wide, about 1150px of text: `max-width: calc(120ch + 2rem)` including the padding. The top bar stays full width.
+
+**Why 120 characters.** It is the usual upper limit for lines of code, so code blocks and tables rarely need to scroll, while prose lines stay readable. Expressed in `ch`, it follows the font rather than a pixel size. Phones are unaffected: they are narrower than the column.
+

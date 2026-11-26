@@ -13,8 +13,8 @@ const app = document.getElementById("app")!;
 
 const routes: Record<string, (ctx: ViewContext) => View> = {
   "/": homeView,
-  "/sessions": sessionsView,
-  "/password": passwordView,
+  "/settings/sessions": sessionsView,
+  "/settings/password": passwordView,
 };
 
 const ctx: ViewContext = {
