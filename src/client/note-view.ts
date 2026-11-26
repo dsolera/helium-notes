@@ -17,6 +17,7 @@ interface Note {
   version: string;
 }
 
+/** The save state, in full: the Done button's tooltip and accessible name, and the banner. */
 const STATUS: Record<SaveState, string> = {
   saved: "Saved",
   pending: "Saving…",
@@ -24,6 +25,13 @@ const STATUS: Record<SaveState, string> = {
   offline: "Offline. Your changes are kept on this device and saved once the server is back.",
   error: "Could not save. Your changes are kept on this device.",
   conflict: "Not saved: this note was changed somewhere else.",
+};
+
+/** The save state, in short, next to the Done check mark. Saving shows as a dot on the icon. */
+const STATUS_LABEL: Partial<Record<SaveState, string>> = {
+  offline: "Offline",
+  error: "Not saved",
+  conflict: "Not saved",
 };
 
 /**
@@ -37,7 +45,8 @@ export function noteView(path: string, _ctx: ViewContext): View {
   const name = noteName(path);
 
   const banner = h("div", { class: "banners" });
-  const status = h("p", { class: "save-status", role: "status" });
+  // Read out by screen readers when the save state changes; the Done button shows it.
+  const status = h("span", { class: "visually-hidden", role: "status" });
   const body = h("div", { class: "note-body" }, h("p", { class: "muted" }, "Loading…"));
   const content = h("div", { class: "note" }, folder && h("p", { class: "note-folder" }, folder + "/"), banner, body);
 
@@ -55,6 +64,8 @@ export function noteView(path: string, _ctx: ViewContext): View {
     action.replaceChildren(icon(kind === "edit" ? EDIT_ICON : DONE_ICON));
     action.setAttribute("aria-label", kind === "edit" ? "Edit" : "Done");
     action.title = kind === "edit" ? "Edit" : "Done";
+    delete action.dataset.state;
+    status.textContent = "";
     const blank = `# ${name}\n\n`;
     action.onclick =
       kind === "edit" ? () => void edit(note?.content ?? blank, note?.version ?? null, note?.content ?? blank) : () => void done();
@@ -201,16 +212,16 @@ export function noteView(path: string, _ctx: ViewContext): View {
     }
     if (closed) return;
     setAction("done");
-    status.textContent = "";
+    content.closest(".shell")?.classList.add("is-editing");
     const host = h("div", { class: "note-editor" });
-    body.replaceChildren(status, host);
+    body.replaceChildren(host);
     saver = new NoteSaver({
       path,
       base,
       saved,
       save,
       drafts,
-      onState: (state) => (status.textContent = STATUS[state]),
+      onState: showState,
       onConflict: showConflict,
     });
     editor = createEditor(host, text, (changed) => saver!.change(changed));
@@ -219,6 +230,58 @@ export function noteView(path: string, _ctx: ViewContext): View {
     // A restored draft, or edits whose base is unknown: save them now (or find the conflict).
     if (saved !== text) saver.change(text);
     editor.focus();
+  }
+
+  /** The dialog shown when Done cannot save; closed by itself if a retry saves meanwhile. */
+  let unsavedDialog: HTMLDialogElement | null = null;
+
+  /** The save state, on the Done button: a dot while saving, a short label when not saved. */
+  function showState(state: SaveState): void {
+    const label = STATUS_LABEL[state];
+    action.dataset.state = state;
+    action.replaceChildren(...(label ? [h("span", { class: "save-label" }, label)] : []), icon(DONE_ICON));
+    action.title = state === "saved" ? "Done" : `Done. ${STATUS[state]}`;
+    action.setAttribute("aria-label", action.title);
+    status.textContent = state === "pending" ? "" : STATUS[state];
+    if (state === "saved" && unsavedDialog) {
+      // Saved after all: finish what Done started.
+      unsavedDialog.close();
+      void done();
+    }
+  }
+
+  /**
+   * Done could not save (offline, or refused): keep editing, or leave with the changes kept on
+   * this device, offered for restoring when the note is opened again. A conflict has its own banner.
+   */
+  function showUnsavedDialog(state: SaveState): void {
+    const offline = state === "offline";
+    const dialog = h(
+      "dialog",
+      { class: "dialog", "aria-labelledby": "unsaved-title", "aria-describedby": "unsaved-text" },
+      h("h2", { id: "unsaved-title" }, offline ? "Can't reach the server" : "Can't save this note"),
+      h(
+        "p",
+        { id: "unsaved-text" },
+        offline
+          ? "Your changes are kept on this device. While the note stays open, they are saved as soon as the server is back."
+          : "The server did not accept the changes. They are kept on this device.",
+      ),
+      h("p", {}, "If you leave, Markling offers to restore them the next time you open this note."),
+      h(
+        "div",
+        { class: "dialog-actions" },
+        h("button", { type: "button", onclick: () => (dialog.close(), leave()) }, "Leave"),
+        h("button", { type: "button", class: "primary", autofocus: true, onclick: () => dialog.close() }, "Keep editing"),
+      ),
+    );
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      if (unsavedDialog === dialog) unsavedDialog = null;
+    });
+    unsavedDialog = dialog;
+    content.append(dialog);
+    dialog.showModal();
   }
 
   function showConflict(other: Conflict): void {
@@ -261,7 +324,11 @@ export function noteView(path: string, _ctx: ViewContext): View {
     action.disabled = true;
     await saver.flush();
     action.disabled = false;
-    if (!saver.isSaved) return; // The status line says why; the edits stay on screen and on the device.
+    if (!saver.isSaved) {
+      // The edits stay on screen and on the device. A conflict has its own banner already.
+      if (saver.current !== "conflict" && !unsavedDialog) showUnsavedDialog(saver.current);
+      return;
+    }
     const version = saver.version;
     const text = editor.content();
     closeEditor();
@@ -277,7 +344,30 @@ export function noteView(path: string, _ctx: ViewContext): View {
     window.scrollTo(0, 0);
   }
 
+  /**
+   * Leaves the editor without saving everything: shows what the server has (as far as this
+   * editor knows) and offers the changes kept on the device, as when the note is opened again.
+   */
+  function leave(): void {
+    if (saver && saver.version !== null && saver.savedContent !== null) {
+      // Saved at least once while editing: that is the server's version now.
+      note = { content: saver.savedContent, version: saver.version };
+      if (!notes.includes(path)) notes = [...notes, path];
+    }
+    closeEditor();
+    banner.replaceChildren();
+    if (note) showView();
+    else {
+      setAction("edit");
+      body.replaceChildren(h("p", { class: "muted" }, "This note does not exist yet."));
+    }
+    const draft = drafts.get(path);
+    if (draft) offerDraft(draft);
+    window.scrollTo(0, 0);
+  }
+
   function closeEditor(): void {
+    content.closest(".shell")?.classList.remove("is-editing");
     window.removeEventListener("online", onOnline);
     saver?.dispose();
     editor?.destroy();
@@ -292,7 +382,7 @@ export function noteView(path: string, _ctx: ViewContext): View {
   return {
     title: name,
     content,
-    actions: [action],
+    actions: [status, action],
     onHide: () => void saver?.flush(true),
     dispose() {
       closed = true;

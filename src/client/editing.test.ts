@@ -170,6 +170,22 @@ describe("autosave", () => {
     expect(drafts.map.has("Note")).toBe(false);
   });
 
+  test("leaving while offline: the last saved version and the draft are both known", async () => {
+    const srv = server("a");
+    const { s, drafts } = saver(srv);
+    s.change("saved while online");
+    await s.flush();
+    srv.online = false;
+    s.change("written offline");
+    await s.flush();
+    s.dispose();
+    // The editor shows what the server has and offers the draft, based on that same version.
+    expect({ version: s.version, content: s.savedContent }).toEqual({ version: srv.version, content: srv.content });
+    expect(drafts.map.get("Note")).toMatchObject({ content: "written offline", base: srv.version });
+    await wait(60);
+    expect(srv.calls.length).toBe(2); // Disposed: no more retries.
+  });
+
   test("a new note is created by its first save, and not at all when nothing is typed", async () => {
     const srv = server(null);
     const untouched = saver(srv, memoryDrafts(), "# New\n\n");

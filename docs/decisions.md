@@ -106,6 +106,23 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 
 **Unsaved edits on the device.** Every change is also kept at once in `localStorage` as a draft, with the version it started from, and removed once saved. When a note is opened and a draft for it differs from the server, Markling offers to restore or discard it. A restored draft whose base version is no longer the current one goes through the conflict choice. The session wipe clears drafts with everything else.
 
+**While editing, the top bar holds only Done.** Home and the user menu are hidden (the shell's `is-editing` class), so leaving the editor always goes through Done, which saves first. The browser's back button still works and saves on the way out.
+
+**Save state on the Done button**, not in a line above the note:
+
+* Saved: the check mark alone.
+* Waiting or saving: a small accent dot on the check mark. No text, so the bar does not change width every time typing pauses.
+* Offline, could not save, or a conflict: a short label before the check mark ("Offline", "Not saved"), red for the last two.
+* The full explanation is the button's tooltip and accessible name, and a hidden status line reads changes out to screen readers. A conflict has its own banner with the choices.
+
+**A way out when Done cannot save.** With Home and the menu hidden, Done is the only way out of the editor, so it must not trap the user when the server is unreachable. Tapping Done when the note cannot be saved (offline, or refused) opens a dialog, a native `<dialog>`, since it answers the tap:
+
+* **Keep editing** (the default, also Escape): the editor stays open and keeps retrying.
+* **Leave**: the editor closes and the note shows the last version the server has (including saves made earlier in this edit), with the usual banner offering to restore the changes kept on the device. Restoring them once the server is back saves them without a conflict, as they are based on that same version. Retries stop on leaving.
+* If a retry saves while the dialog is open, it closes by itself and Done completes.
+
+Later, saving could continue in the background instead (Done always leaves); see [later.md](later.md).
+
 **New notes.** Opening a note that does not exist (a dimmed link) opens the editor with a `# Name` heading. The file is created by the first save, so nothing is created if nothing is typed.
 
 **Tasks in view mode.** Checking a task changes only the `[ ]`/`[x]` character on that line of the file and saves with the same version check. If the note changed meanwhile, the latest version is shown instead.

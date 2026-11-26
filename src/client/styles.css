@@ -595,14 +595,51 @@ button.danger {
   margin-top: 0.75rem;
 }
 
-.save-status {
-  margin: 0 0 0.75rem;
+/* While a note is edited, the top bar keeps only the note's own buttons (Done). */
+.is-editing .topbar .nav-button {
+  display: none;
+}
+
+/*
+ * The save state on the Done button: a dot on the check mark while changes wait to be saved, a
+ * short label before it when they cannot be (the tooltip says why, and a dialog on Done).
+ */
+.icon-button[data-state] .icon {
+  position: relative;
+}
+
+.icon-button:is([data-state="pending"], [data-state="saving"]) .icon::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bar-bg);
+}
+
+.save-label {
   font-size: 0.875rem;
   color: var(--muted);
 }
 
-.save-status:empty {
-  display: none;
+.icon-button:is([data-state="error"], [data-state="conflict"]) {
+  color: var(--danger);
+}
+
+.icon-button:is([data-state="error"], [data-state="conflict"]) .save-label {
+  color: inherit;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* The editor grows with the note; the page scrolls, which behaves best with on-screen keyboards. */
@@ -758,4 +795,36 @@ button.danger {
 .menu .menu-theme button[aria-checked="true"] {
   color: var(--accent-fg);
   background: var(--accent);
+}
+
+/* A modal question: centred, the page dimmed behind it. */
+.dialog {
+  width: min(24rem, calc(100% - 2rem));
+  padding: 1.25rem;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.25);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.dialog h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.125rem;
+}
+
+.dialog p {
+  margin: 0 0 0.75rem;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
 }

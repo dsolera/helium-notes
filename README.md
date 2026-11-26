@@ -146,7 +146,7 @@ docker save markling:latest | ssh <nas> docker load
 src/server/     Bun + Hono server: API, files, index
 src/client/     Frontend, bundled by Bun (fonts/: bundled IBM Plex Mono)
 docker/         Container entrypoint
-docs/           Development environment, design decisions, known issues
+docs/           Development environment, design decisions, known issues, ideas for later
 samples/notes/  Example notes and attachments, for trying Markling and for tests
 scripts/        Build scripts
 Dockerfile      Production image (single executable on Debian slim)

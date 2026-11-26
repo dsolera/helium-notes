@@ -68,6 +68,11 @@ export class NoteSaver {
     return this.base;
   }
 
+  /** The content of that version: what the server has, as far as this editor knows. */
+  get savedContent(): string | null {
+    return this.saved;
+  }
+
   /** Whether everything typed has reached the server. */
   get isSaved(): boolean {
     return this.latest === null || this.latest === this.saved;

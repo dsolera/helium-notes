@@ -29,7 +29,8 @@ export interface HeaderOptions {
 }
 
 /**
- * The top bar: the page title on the left, Home and the user menu on the right.
+ * The top bar: the page title on the left, Home and the user menu on the right. While a note is
+ * edited, the shell has the `is-editing` class and only the page's own buttons show.
  *
  * The menu is a popover: the browser opens it on tap, and closes it on a tap outside or Escape,
  * without depending on hover.
@@ -67,7 +68,7 @@ export function header({ title, signedIn, onLogout, actions = [] }: HeaderOption
         {
           href: "/",
           "data-nav": true,
-          class: "icon-button",
+          class: "icon-button nav-button",
           "aria-label": "Home",
           title: "Home",
           "aria-current": location.pathname === "/" && "page",
@@ -78,7 +79,7 @@ export function header({ title, signedIn, onLogout, actions = [] }: HeaderOption
         "button",
         {
           type: "button",
-          class: "icon-button",
+          class: "icon-button nav-button",
           popovertarget: "user-menu",
           "aria-haspopup": "menu",
           "aria-label": "User menu",
