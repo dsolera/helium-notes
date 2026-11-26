@@ -32,10 +32,10 @@ export interface Editor {
 
 const highlight = HighlightStyle.define([
   { tag: highlightTag, backgroundColor: "var(--mark-bg)", color: "var(--mark-fg)" },
-  { tag: t.heading1, fontSize: "1.5rem", fontWeight: "var(--weight-strong)" },
-  { tag: t.heading2, fontSize: "1.25rem", fontWeight: "var(--weight-strong)" },
-  { tag: t.heading3, fontSize: "1.125rem", fontWeight: "var(--weight-strong)" },
-  { tag: [t.heading4, t.heading5, t.heading6], fontWeight: "var(--weight-strong)" },
+  { tag: t.heading1, fontSize: "1.5rem", fontWeight: "var(--weight-strong)", color: "var(--heading)" },
+  { tag: t.heading2, fontSize: "1.25rem", fontWeight: "var(--weight-strong)", color: "var(--heading)" },
+  { tag: t.heading3, fontSize: "1.125rem", fontWeight: "var(--weight-strong)", color: "var(--heading)" },
+  { tag: [t.heading4, t.heading5, t.heading6], fontWeight: "var(--weight-strong)", color: "var(--heading)" },
   { tag: t.strong, fontWeight: "var(--weight-strong)" },
   { tag: t.emphasis, fontStyle: "italic" },
   { tag: t.strikethrough, textDecoration: "line-through" },

@@ -203,6 +203,8 @@ Confirmed on the developer's Android phone in Chrome (2026-11-26): the toolbar k
 
 **Accent colour: the icon's blue.** Links, primary buttons, the selected theme, the saving dot and the line in the app icon share one muted blue, `#4677b8`, readable as text on white (4.6:1) and under white button text. The icon's first blue (`#60a5fa`) was too light for text on white (2.5:1). The dark theme uses a lighter tint of the same hue, `#7ea0ce` (6.8:1 on the dark background, with dark text on buttons). The code colour for definitions uses the same blue.
 
+**Text, headings and icons.** Body text keeps the near-black `--fg`. Headings, in view mode and in the editor, and the top bar's title share a greyer colour (`--heading`, 7.4:1 on white), so size and weight carry them rather than darkness. Top bar and phone toolbar icons are softer still (`--icon`, 6.5:1 on white), so they recede next to the text. Each colour has a dark-theme value.
+
 **Task checkboxes are drawn in CSS** (`appearance: none`): browsers choose the colour of their own check mark and it cannot be set, and on the dark theme's light blue it stayed white, hard to see (2.6:1). The tick now uses the colour of text on buttons: white on the light theme's blue, near-black on the dark theme's (7.2:1). The box is 0.875em of the text's size, centred on the capital letters: 1/16em above them and 1/16em below the baseline.
 
 **A task's checkbox takes the bullet's place.** In a bulleted list the checkbox hangs in the bullet column, so a list can mix tasks and ordinary items: their text lines up and the list keeps its normal padding. (Earlier, a list with any task lost its padding, which pushed the bullets of ordinary items off to the left.) In a numbered list the checkbox stays after the number.

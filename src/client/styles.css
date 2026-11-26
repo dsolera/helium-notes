@@ -8,6 +8,9 @@
   color-scheme: light dark;
   --bg: light-dark(#ffffff, #12161b);
   --fg: light-dark(#1f2933, #e4e7eb);
+  /* Headings and the top bar's title: greyer than the text. Toolbar icons: softer still, still well readable. */
+  --heading: light-dark(#4a5765, #b6bfc9);
+  --icon: light-dark(#52606d, #aab4bf);
   --bar-bg: light-dark(#ffffff, #181d23);
   --bar-shadow: light-dark(rgb(31 41 51 / 0.12), rgb(0 0 0 / 0.6));
   --muted: light-dark(#616e7c, #9aa5b1);
@@ -67,7 +70,9 @@ h4,
 h5,
 h6 {
   font-weight: var(--weight-strong);
+  color: var(--heading);
 }
+
 
 /* Form controls and code do not inherit the page font by default. */
 button,
@@ -118,6 +123,8 @@ body {
   flex: 1;
   min-width: 0;
   margin: 0 0.5rem 0 0;
+  /* The same colour as the headings in the note. */
+  color: var(--heading);
   font-size: 1.125rem;
   font-weight: var(--weight-strong);
   white-space: nowrap;
@@ -140,6 +147,10 @@ body {
   border: 0;
   border-radius: 0.5rem;
   cursor: pointer;
+}
+
+.topbar .icon-button {
+  color: var(--icon);
 }
 
 .icon-button:active,
@@ -854,7 +865,7 @@ button.danger {
     min-width: 44px;
     min-height: 44px;
     padding: 0;
-    color: inherit;
+    color: var(--icon);
     background: none;
     border: 0;
     border-radius: 0.5rem;
