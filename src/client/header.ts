@@ -131,7 +131,7 @@ function themeChoice(): HTMLElement {
       label,
     ),
   );
-  return h("div", { class: "menu-theme", role: "group", "aria-label": "Theme" }, h("span", {}, "Theme"), ...buttons);
+  return h("div", { class: "menu-theme", role: "group", "aria-label": "Theme" }, ...buttons);
 }
 
 function menuLink(path: string, label: string): HTMLAnchorElement {

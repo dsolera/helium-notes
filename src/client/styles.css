@@ -131,7 +131,7 @@ body {
   margin: 0 0.5rem 0 0;
   /* The same colour as the headings in the note. */
   color: var(--heading);
-  font-size: 1.125rem;
+  font-size: 1.5rem;
   font-weight: var(--weight-strong);
   white-space: nowrap;
   overflow: hidden;
@@ -688,21 +688,21 @@ button.danger {
 }
 
 .markdown h1 {
-  font-size: 1.5rem;
+  font-size: 1.75rem;
 }
 
 .markdown h2 {
-  font-size: 1.25rem;
+  font-size: 1.5rem;
 }
 
 .markdown h3 {
-  font-size: 1.125rem;
+  font-size: 1.25rem;
 }
 
 .markdown h4,
 .markdown h5,
 .markdown h6 {
-  font-size: 1rem;
+  font-size: 1.125rem;
 }
 
 .markdown p,
@@ -1188,17 +1188,13 @@ button.danger {
   }
 }
 
-/* Theme choice in the user menu: three buttons on one row, the current one marked. */
+/* Theme choice in the user menu: three buttons on one row, unlabelled, the current one marked. */
 .menu .menu-theme {
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.25rem 0.5rem 0.25rem 1rem;
-}
-
-.menu-theme > span {
-  flex: 1;
-  margin-right: 0.5rem;
+  /* Each button's own padding (0.625rem) lines its label up with the menu items' text at 1rem. */
+  padding: 0.25rem 0.5rem 0.25rem 0.375rem;
 }
 
 .menu .menu-theme button {
