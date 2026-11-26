@@ -31,6 +31,19 @@ function memoryDrafts(): DraftStore & { map: Map<string, Draft> } {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Waits until `done()` holds, for what the saver does on its own timers (autosave, retries).
+ * A fixed wait failed now and then when the machine was busy and timers fired late; this one
+ * gives up only after `limit` ms, and returns as soon as it can.
+ */
+async function until(done: () => boolean, limit = 2000): Promise<void> {
+  const end = Date.now() + limit;
+  while (!done()) {
+    if (Date.now() > end) throw new Error(`not done after ${limit} ms`);
+    await wait(5);
+  }
+}
+
 /** A fake server holding one note. */
 interface FakeServer {
   content: string | null;
@@ -86,7 +99,7 @@ describe("autosave", () => {
     s.change("abc");
     expect(drafts.map.get("Note")?.content).toBe("abc");
     expect(srv.calls).toHaveLength(0);
-    await wait(60);
+    await until(() => s.current === "saved");
     expect(srv.calls).toEqual([{ content: "abc", base: "v0" }]);
     expect(srv.content).toBe("abc");
     expect(drafts.map.has("Note")).toBe(false);
@@ -164,7 +177,7 @@ describe("autosave", () => {
     expect(s.current).toBe("offline");
     expect(drafts.map.get("Note")).toMatchObject({ content: "written offline", base: "v0" });
     srv.online = true;
-    await wait(60);
+    await until(() => s.current === "saved");
     expect(srv.content).toBe("written offline");
     expect(states.at(-1)).toBe("saved");
     expect(drafts.map.has("Note")).toBe(false);
@@ -202,7 +215,8 @@ describe("autosave", () => {
     expect(s.current).toBe("offline");
     expect(srv.content).toBe("b");
     loseAnswer = false;
-    await wait(60); // The retry sends the old base and gets a conflict with its own content.
+    // The retry sends the old base and gets a conflict with its own content.
+    await until(() => s.current !== "offline" && s.current !== "saving");
     expect(conflicts).toEqual([]);
     expect(s.current).toBe("saved");
     expect(s.version).toBe(srv.version);
