@@ -4,10 +4,12 @@ import { registerFonts } from "./fonts";
 import { header } from "./header";
 import { notePathFromUrl } from "./links";
 import { noteView } from "./note-view";
+import { applyTheme } from "./theme";
 import { homeView, loginView, passwordView, sessionsView, setupView, type View, type ViewContext } from "./views";
 import { wipeLocalData } from "./wipe";
 
 registerFonts();
+applyTheme();
 
 const app = document.getElementById("app")!;
 

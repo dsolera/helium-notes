@@ -131,7 +131,7 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 
 ## Content width on wide screens (2026-11-26)
 
-**Decision.** From 768px up, the text column (notes in view mode and in the editor, and every other page) is at most 120 characters of IBM Plex Mono wide, about 1150px of text: `max-width: calc(120ch + 2rem)` including the padding. The top bar stays full width.
+**Decision.** From 768px up, the text column (notes in view mode and in the editor, and every other page) is at most 120 characters of IBM Plex Mono wide, about 1150px of text: `max-width: calc(120ch + 2rem)` including the padding. The top bar's background stays full width, but its contents line up with the column (see Top bar).
 
 **Why 120 characters.** It is the usual upper limit for lines of code, so code blocks and tables rarely need to scroll, while prose lines stay readable. Expressed in `ch`, it follows the font rather than a pixel size. Phones are unaffected: they are narrower than the column.
 
@@ -163,3 +163,13 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 
 **Touch screens only** (`pointer: coarse`): on a desktop the bar is hidden.
 
+## Top bar and light/dark theme (2026-11-26)
+
+**Top bar.** Same colours as the page (dark text on white in the light theme), set apart by a soft drop shadow instead of a dark band. Its contents line up with the text column: the title starts at the text's left edge, and the last icon ends at its right edge (the 44px buttons are wider than their icons, so the row of buttons reaches 10px past the column). On wide screens the row is centred like the column, and the user menu opens under its button.
+
+**Theme.** The user menu has Theme: Auto, Light, Dark. Auto, the default, follows the system setting.
+
+* The choice is per device, kept in a cookie (`markling-theme`, about 400 days, the longest browsers allow), not in localStorage: localStorage is wiped when a session ends, and the theme is a device preference, not note data. The server ignores the cookie.
+* A small inline script in index.html applies the cookie before the first paint, so a page never flashes in the other theme. `theme.ts` does the same when the choice changes.
+* Every colour is written once as `light-dark(<light>, <dark>)` in styles.css, chosen by `color-scheme`: `light dark` follows the system, `data-theme="light"` or `"dark"` on the root element forces one. Native controls (scrollbars, checkboxes) follow it too.
+* The browser's own toolbar colour (`theme-color`) matches the top bar in both themes.

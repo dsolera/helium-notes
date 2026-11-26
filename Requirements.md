@@ -150,7 +150,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 
 * Multiple users
 * A public, documented REST API
-* Custom CSS or themes
+* Custom CSS or themes (beyond the built-in light and dark themes)
 * Plugins or scripting inside notes
 * Full offline editing and sync of existing notes
 * Real-time collaboration

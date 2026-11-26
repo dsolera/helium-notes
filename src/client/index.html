@@ -3,7 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#1f2933" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#181d23" media="(prefers-color-scheme: dark)" />
+    <!-- The theme chosen on this device (theme.ts), applied before the first paint. -->
+    <script>
+      (function () {
+        var m = /(?:^|;\s*)markling-theme=(light|dark)(?:;|$)/.exec(document.cookie);
+        if (m) document.documentElement.setAttribute("data-theme", m[1]);
+      })();
+    </script>
     <title>Markling</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>

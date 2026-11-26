@@ -1,4 +1,5 @@
 import { h } from "./dom";
+import { savedTheme, setTheme, type Theme } from "./theme";
 
 const HOME_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>';
@@ -35,7 +36,7 @@ export interface HeaderOptions {
  */
 export function header({ title, signedIn, onLogout, actions = [] }: HeaderOptions): HTMLElement {
   const heading = h("h1", { class: "page-title" }, title);
-  if (!signedIn) return h("header", { class: "topbar" }, heading);
+  if (!signedIn) return h("header", { class: "topbar" }, h("div", { class: "topbar-row" }, heading));
 
   const menu = h(
     "div",
@@ -43,44 +44,79 @@ export function header({ title, signedIn, onLogout, actions = [] }: HeaderOption
     menuLink("/settings/sessions", "Sessions"),
     menuLink("/settings/password", "Change password"),
     h("hr", { role: "separator" }),
+    themeChoice(),
+    h("hr", { role: "separator" }),
     h("button", { type: "button", role: "menuitem", onclick: onLogout }, "Log out"),
   );
-  // Close the menu once an item is chosen.
+  // Close the menu once an item is chosen; it stays open on a theme change, to see the result.
   menu.addEventListener("click", (event) => {
-    if ((event.target as Element).closest("a, button")) menu.hidePopover();
+    const item = (event.target as Element).closest("a, button");
+    if (item && !item.closest(".menu-theme")) menu.hidePopover();
   });
 
   return h(
     "header",
     { class: "topbar" },
-    heading,
-    ...actions,
     h(
-      "a",
-      {
-        href: "/",
-        "data-nav": true,
-        class: "icon-button",
-        "aria-label": "Home",
-        title: "Home",
-        "aria-current": location.pathname === "/" && "page",
-      },
-      icon(HOME_ICON),
+      "div",
+      { class: "topbar-row" },
+      heading,
+      ...actions,
+      h(
+        "a",
+        {
+          href: "/",
+          "data-nav": true,
+          class: "icon-button",
+          "aria-label": "Home",
+          title: "Home",
+          "aria-current": location.pathname === "/" && "page",
+        },
+        icon(HOME_ICON),
+      ),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "icon-button",
+          popovertarget: "user-menu",
+          "aria-haspopup": "menu",
+          "aria-label": "User menu",
+          title: "User menu",
+        },
+        icon(USER_ICON),
+      ),
+      menu,
     ),
+  );
+}
+
+const THEMES: [Theme, string][] = [
+  ["system", "Auto"],
+  ["light", "Light"],
+  ["dark", "Dark"],
+];
+
+/** Theme for this device: Auto follows the system setting. */
+function themeChoice(): HTMLElement {
+  const current = savedTheme();
+  const buttons = THEMES.map(([theme, label]) =>
     h(
       "button",
       {
         type: "button",
-        class: "icon-button",
-        popovertarget: "user-menu",
-        "aria-haspopup": "menu",
-        "aria-label": "User menu",
-        title: "User menu",
+        role: "menuitemradio",
+        "aria-checked": String(theme === current),
+        title: theme === "system" ? "Follow the system setting" : `${label} theme`,
+        onclick: (event: MouseEvent) => {
+          setTheme(theme);
+          for (const b of buttons) b.setAttribute("aria-checked", String(b === event.currentTarget));
+        },
       },
-      icon(USER_ICON),
+      label,
     ),
-    menu,
   );
+  return h("div", { class: "menu-theme", role: "group", "aria-label": "Theme" }, h("span", {}, "Theme"), ...buttons);
 }
 
 function menuLink(path: string, label: string): HTMLAnchorElement {

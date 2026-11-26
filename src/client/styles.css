@@ -1,29 +1,35 @@
 /* Mobile first: base styles target phones, wider screens are added with min-width queries. */
 
 :root {
+  /*
+   * Light and dark colours side by side: light-dark() picks one by the color-scheme below, which
+   * follows the system unless a theme was chosen on this device (theme.ts sets data-theme).
+   */
   color-scheme: light dark;
-  --bg: #ffffff;
-  --fg: #1f2933;
-  --bar-bg: #1f2933;
-  --bar-fg: #ffffff;
-  --muted: #616e7c;
-  --border: #cbd2d9;
-  --accent: #2563eb;
-  --accent-fg: #ffffff;
-  --danger: #c0392b;
-  --surface: #f5f7fa;
+  --bg: light-dark(#ffffff, #12161b);
+  --fg: light-dark(#1f2933, #e4e7eb);
+  --bar-bg: light-dark(#ffffff, #181d23);
+  --bar-shadow: light-dark(rgb(31 41 51 / 0.12), rgb(0 0 0 / 0.6));
+  --muted: light-dark(#616e7c, #9aa5b1);
+  --border: light-dark(#cbd2d9, #3e4c59);
+  --accent: light-dark(#2563eb, #60a5fa);
+  --accent-fg: light-dark(#ffffff, #0b0e11);
+  --danger: light-dark(#c0392b, #f0776a);
+  --surface: light-dark(#f5f7fa, #1b2128);
   /* ==Highlighted== text. */
-  --mark-bg: #fff1a8;
+  --mark-bg: light-dark(#fff1a8, rgb(250 204 21 / 0.3));
   --mark-fg: inherit;
   /* Code colours, shared by view mode and the editor. Colour and italic only, never weight. */
-  --code-keyword: #a626a4;
-  --code-string: #2f7d32;
-  --code-number: #b35900;
-  --code-comment: #6a737d;
-  --code-type: #0b6e99;
-  --code-definition: #2563eb;
-  --code-property: #8a5a00;
-  --code-tag: #c0392b;
+  --code-keyword: light-dark(#a626a4, #d19ce8);
+  --code-string: light-dark(#2f7d32, #98c379);
+  --code-number: light-dark(#b35900, #e0a46c);
+  --code-comment: light-dark(#6a737d, #8b95a1);
+  --code-type: light-dark(#0b6e99, #56b6c2);
+  --code-definition: light-dark(#2563eb, #7cb7ff);
+  --code-property: light-dark(#8a5a00, #e5c07b);
+  --code-tag: light-dark(#c0392b, #f0776a);
+  /* The text column on wide screens: see .content. */
+  --column: calc(120ch + 2rem);
   /* The same monospace font everywhere: notes, editor, menus and forms. */
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   /* Two weights only: 400 for text, 600 for everything bold. No 700 is bundled (docs/decisions.md). */
@@ -36,27 +42,13 @@
   line-height: 1.5;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12161b;
-    --fg: #e4e7eb;
-    --bar-bg: #0b0e11;
-    --muted: #9aa5b1;
-    --border: #3e4c59;
-    --accent: #60a5fa;
-    --accent-fg: #0b0e11;
-    --danger: #f0776a;
-    --surface: #1b2128;
-    --mark-bg: rgb(250 204 21 / 0.3);
-    --code-keyword: #d19ce8;
-    --code-string: #98c379;
-    --code-number: #e0a46c;
-    --code-comment: #8b95a1;
-    --code-type: #56b6c2;
-    --code-definition: #7cb7ff;
-    --code-property: #e5c07b;
-    --code-tag: #f0776a;
-  }
+/* A theme chosen in the user menu, for this device only. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 * {
@@ -95,26 +87,36 @@ body {
   color: var(--fg);
 }
 
-/* Top bar: page title, then Home and the user menu on the right. Every control is at least 44px. */
+/*
+ * Top bar: page title, then the page's buttons, Home and the user menu on the right. Same colours
+ * as the page, set apart by a soft shadow. Its contents line up with the text column below:
+ * the title with the text's left edge, the last icon with its right edge (the 44px buttons are
+ * wider than their icons, so the row reaches 10px further). Every control is at least 44px.
+ */
 .topbar {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
   position: sticky;
   top: 0;
   z-index: 10;
-  min-height: calc(env(safe-area-inset-top) + 3.25rem);
-  padding: calc(env(safe-area-inset-top) + 0.25rem) calc(env(safe-area-inset-right) + 0.25rem) 0.25rem
-    calc(env(safe-area-inset-left) + 0.25rem);
+  padding-top: env(safe-area-inset-top);
   background: var(--bar-bg);
-  color: var(--bar-fg);
+  color: var(--fg);
+  box-shadow:
+    0 1px 2px var(--bar-shadow),
+    0 2px 8px -2px var(--bar-shadow);
+}
+
+.topbar-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 3.25rem;
+  padding: 0.25rem calc(env(safe-area-inset-right) + 1rem - 10px) 0.25rem calc(env(safe-area-inset-left) + 1rem);
 }
 
 .topbar .page-title {
   flex: 1;
   min-width: 0;
-  margin: 0;
-  padding: 0 0.75rem;
+  margin: 0 0.5rem 0 0;
   font-size: 1.125rem;
   font-weight: var(--weight-strong);
   white-space: nowrap;
@@ -141,7 +143,7 @@ body {
 
 .icon-button:active,
 .icon-button:popover-open {
-  background: rgb(255 255 255 / 0.12);
+  background: var(--surface);
 }
 
 .icon {
@@ -153,7 +155,8 @@ body {
   position: fixed;
   inset: auto;
   top: calc(env(safe-area-inset-top) + 3.25rem);
-  right: calc(env(safe-area-inset-right) + 0.5rem);
+  /* Under the user button, which ends where the text column does. */
+  right: calc(max(0px, (100% - var(--column)) / 2) + env(safe-area-inset-right) + 1rem - 10px);
   margin: 0;
   min-width: 13rem;
   padding: 0.25rem 0;
@@ -188,7 +191,7 @@ body {
 
 @media (hover: hover) {
   .icon-button:hover {
-    background: rgb(255 255 255 / 0.12);
+    background: var(--surface);
   }
 
   .menu a:hover,
@@ -218,8 +221,9 @@ body {
  * prose. In `ch`, so it follows the font, not the pixel size.
  */
 @media (min-width: 768px) {
-  .content {
-    max-width: calc(120ch + 2rem);
+  .content,
+  .topbar-row {
+    max-width: var(--column);
     margin: 0 auto;
   }
 }
@@ -730,4 +734,28 @@ button.danger {
   .format-toolbar button:active {
     background: var(--border);
   }
+}
+
+/* Theme choice in the user menu: three buttons on one row, the current one marked. */
+.menu .menu-theme {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem 0.25rem 1rem;
+}
+
+.menu-theme > span {
+  flex: 1;
+  margin-right: 0.5rem;
+}
+
+.menu .menu-theme button {
+  width: auto;
+  padding: 0 0.625rem;
+  border-radius: 0.5rem;
+}
+
+.menu .menu-theme button[aria-checked="true"] {
+  color: var(--accent-fg);
+  background: var(--accent);
 }
