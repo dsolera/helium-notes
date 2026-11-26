@@ -34,6 +34,15 @@ and this is the next line.
 * [ ] A task with an asterisk
 1. [ ] A numbered task
 
+Tasks and ordinary items can share a list:
+
+- Plain item
+- [ ] A task in the same list, long enough to wrap onto a second line on a phone screen
+- [x] Done task
+  - [ ] A nested task
+  - A nested plain item
+- Another plain item
+
 ## Links
 
 - External: [Markling on GitHub](https://github.com/dsolera/markling-notes)

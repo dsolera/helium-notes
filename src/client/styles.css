@@ -530,9 +530,17 @@ button.danger {
   margin: 0;
 }
 
-.markdown ul.contains-task-list {
-  list-style: none;
-  padding-left: 0.25rem;
+/*
+ * In a bulleted list a task's checkbox takes the bullet's place: centred on the bullet column,
+ * hanging into the list's padding, with no width of its own in the line. Task text then lines up
+ * with the text of ordinary items in the same list, and the list keeps its normal padding. In a
+ * numbered list the checkbox stays after the number.
+ */
+.markdown ul > li.task-list-item > .task-checkbox,
+.markdown ul > li.task-list-item > p:first-child > .task-checkbox:first-child {
+  margin-left: calc(-2.5ch - 0.4375em);
+  /* The renderer puts a space after the checkbox (markdown.ts): 1ch less to take it back. */
+  margin-right: calc(1.5ch - 0.4375em);
 }
 
 /*

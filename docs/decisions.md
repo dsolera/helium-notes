@@ -205,6 +205,8 @@ Confirmed on the developer's Android phone in Chrome (2026-11-26): the toolbar k
 
 **Task checkboxes are drawn in CSS** (`appearance: none`): browsers choose the colour of their own check mark and it cannot be set, and on the dark theme's light blue it stayed white, hard to see (2.6:1). The tick now uses the colour of text on buttons: white on the light theme's blue, near-black on the dark theme's (7.2:1). The box is 0.875em of the text's size, centred on the capital letters: 1/16em above them and 1/16em below the baseline.
 
+**A task's checkbox takes the bullet's place.** In a bulleted list the checkbox hangs in the bullet column, so a list can mix tasks and ordinary items: their text lines up and the list keeps its normal padding. (Earlier, a list with any task lost its padding, which pushed the bullets of ordinary items off to the left.) In a numbered list the checkbox stays after the number.
+
 ## App icon (2026-11-26)
 
 **Default icon.** A white "M" over a blue text cursor on dark slate (`src/client/icons/icon.svg`), readable at 16px on light and dark browser tabs. Three forms:
