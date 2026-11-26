@@ -292,6 +292,6 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 * Enter on a phone closes the keyboard to show the results; with a mouse and keyboard it opens the first result, and arrow keys move through them.
 * Each result is one full-width link: the name, the folder after it, and the snippet on at most three lines.
 
-**Backlinks under the note** in view mode: "Linked from n", then the same rows as search results, with the linking line as the text. Hidden while editing and when there are none. They load with the note, and the note is shown without them if they fail.
+**Backlinks under the note** in view mode: "Linked from 1 note" (or "3 notes"), then the same rows as search results, with the linking line as the text. Hidden while editing and when there are none. They load with the note, and the note is shown without them if they fail.
 
 **In development**, `bun --hot` runs the start-up code again on every change; the previous index (its watcher and timer) is closed first.

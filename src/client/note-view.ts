@@ -211,7 +211,7 @@ export function noteView(path: string, _ctx: ViewContext): View {
     return h(
       "section",
       { class: "backlinks", "aria-labelledby": "backlinks-title" },
-      h("h2", { id: "backlinks-title" }, "Linked from ", h("span", { class: "muted" }, String(backlinks.length))),
+      h("h2", { id: "backlinks-title" }, `Linked from ${backlinks.length} ${backlinks.length === 1 ? "note" : "notes"}`),
       h("ul", { class: "item-list" }, ...backlinks.map((b) => noteItem(b, b.context ? [document.createTextNode(b.context)] : []))),
     );
   }
