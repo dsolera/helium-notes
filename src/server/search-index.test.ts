@@ -48,7 +48,7 @@ test("the schema is pinned to its version: change one, change the other", () => 
   // would leave existing indexes without the change (tables or columns missing). When this
   // fails: bump SCHEMA_VERSION, then update both values here.
   const hash = new Bun.CryptoHasher("sha256").update(SCHEMA).digest("hex").slice(0, 16);
-  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 5, hash: "5f2cae849cce4f89" });
+  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 6, hash: "ba8bca0ebed20d24" });
 });
 
 describe("building", () => {
@@ -288,6 +288,111 @@ describe("attachments", () => {
     await index.rescan();
     expect(index.backlinks("seedlings.png")).toEqual([]);
     await rm(join(notesDir, "seedlings.png.md"));
+    await index.rescan();
+  });
+});
+
+describe("attributes and tasks", () => {
+  /** 26 November 2026, local time: `today` in queries. */
+  const NOW = new Date(2026, 10, 26, 12, 0);
+  const find = (index: NoteIndex, q: string) => index.search(parseQuery(q), 30, NOW);
+  const notes = (index: NoteIndex, q: string) => find(index, q).results.map((r) => r.path);
+  /** Task texts, without the marks around matching words. */
+  const tasks = (index: NoteIndex, q: string) => find(index, q).tasks.map((t) => t.text.replace(/[\uE000\uE001]/g, ""));
+
+  test("notes by attributes anywhere in them: text, numbers and dates, has:, minus", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(notes(index, "status:active")).toEqual(["projects/Garden plan"]);
+    expect(notes(index, "STATUS:Active")).toEqual(["projects/Garden plan"]);
+    expect(notes(index, "status:waiting")).toEqual([]);
+    expect(notes(index, "servings>2")).toEqual(["recipes/Pasta al pomodoro"]);
+    expect(notes(index, "servings>4")).toEqual([]);
+    expect(notes(index, "servings>=4")).toEqual(["recipes/Pasta al pomodoro"]);
+    expect(notes(index, `time:"30 min"`)).toEqual(["recipes/Pasta al pomodoro"]);
+    expect(notes(index, "time:30")).toEqual([]); // A number; "30 min" is text.
+    // The note's own due date, or its tasks'. Without words, notes are sorted by name.
+    expect(notes(index, "due<2027-12-31")).toEqual(["journal/2026-11-24", "projects/Garden plan", "Markdown showcase"]);
+    expect(notes(index, "due<2026-12-05")).toEqual(["journal/2026-11-24", "Markdown showcase"]);
+    expect(notes(index, "due<today")).toEqual([]);
+    expect(notes(index, "due>today+100")).toEqual(["projects/Garden plan"]);
+    expect(notes(index, "has:due")).toEqual(["journal/2026-11-24", "projects/Garden plan", "Markdown showcase"]);
+    // A task's attribute: its note, the snippet on the task's line.
+    const [timber] = find(index, "due:2026-11-26").results;
+    expect(timber).toMatchObject({ path: "journal/2026-11-24" });
+    expect(timber!.snippet).toBe(`Call the hardware shop about timber ${MARK_START}due: 2026-11-26${MARK_END}`);
+    expect(notes(index, "has:servings -status:active")).toEqual(["recipes/Pasta al pomodoro"]);
+    expect(notes(index, "garden status:active")).toEqual(["projects/Garden plan"]);
+    // The snippet of a search by attribute only: its line, the attribute marked.
+    expect(find(index, "status:active").results[0]!.snippet).toBe(`${MARK_START}status: active${MARK_END}`);
+    // Files have no attributes.
+    expect(find(index, "status:active").files).toEqual([]);
+  });
+
+  test("is:open and is:done: tasks, open ones by due date", async () => {
+    const index = openIndex();
+    await index.ready;
+    const open = find(index, "is:open").tasks;
+    expect(open.slice(0, 4).map((t) => [t.text, t.due, t.path])).toEqual([
+      ["Call the hardware shop about timber", "2026-11-26", "journal/2026-11-24"],
+      ["Something to do", "2026-12-01", "Markdown showcase"],
+      ["Build the second bed", "2026-12-10", "projects/Garden plan"],
+      ["Buy compost", "2027-02-01", "projects/Garden plan"],
+    ]);
+    expect(open.every((t) => !t.checked)).toBe(true);
+    expect(open.length).toBe(10);
+    expect(tasks(index, "is:done").sort()).toEqual(["Done task", "Order seeds (list in seed-list.txt)", "Ordered the seeds", "Something done"]);
+    expect(find(index, "is:task").tasks.length).toBe(14);
+    // Without a due date: by note, as the note listing sorts, then by line.
+    expect(open.slice(4).map((t) => t.path)).toEqual([
+      "journal/2026-11-25",
+      "Markdown showcase",
+      "Markdown showcase",
+      "Markdown showcase",
+      "Markdown showcase",
+      "projects/Garden plan",
+    ]);
+    expect(find(index, "is:open").results).toEqual([]); // Tasks only.
+  });
+
+  test("tasks by due date: only their own, today and relative dates", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(tasks(index, "is:open due<today")).toEqual([]);
+    expect(tasks(index, "is:open due<=today")).toEqual(["Call the hardware shop about timber"]);
+    expect(tasks(index, "is:open due<today+7")).toEqual(["Call the hardware shop about timber", "Something to do"]);
+    expect(tasks(index, "is:open has:due").length).toBe(4);
+    // Garden plan's own due date (2027-03-15) is not its tasks'.
+    expect(tasks(index, "is:open due:2027-03-15")).toEqual([]);
+    expect(tasks(index, "is:open -has:due").length).toBe(6);
+  });
+
+  test("tasks by their note's attributes, tags and words", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(tasks(index, "is:open status:active")).toEqual(["Build the second bed", "Buy compost", "Transplant seedlings after the last frost"]);
+    expect(tasks(index, "is:open #journal")).toEqual(["Call the hardware shop about timber", "Write the seed list into Garden plan"]);
+    // Words in the task's text, or its note's name.
+    expect(tasks(index, "is:open garden")).toEqual([
+      "Build the second bed",
+      "Buy compost",
+      "Write the seed list into Garden plan",
+      "Transplant seedlings after the last frost",
+    ]);
+    expect(tasks(index, "is:open garden -compost")).not.toContain("Buy compost");
+    const [marked] = find(index, "is:open seed list").tasks;
+    expect(marked!.text).toBe(`Write the ${MARK_START}seed${MARK_END} ${MARK_START}list${MARK_END} into Garden plan`);
+  });
+
+  test("a task's own attribute wins over its note's", async () => {
+    const index = openIndex();
+    await index.ready;
+    await writeFile(join(notesDir, "Mixed.md"), "[status: active]\n\n- [ ] Follows the note\n- [ ] Its own [status: waiting]\n");
+    await index.rescan();
+    expect(tasks(index, "is:open status:active")).toContain("Follows the note");
+    expect(tasks(index, "is:open status:active")).not.toContain("Its own");
+    expect(tasks(index, "is:open status:waiting")).toEqual(["Its own"]);
+    await rm(join(notesDir, "Mixed.md"));
     await index.rescan();
   });
 });

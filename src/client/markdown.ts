@@ -1,4 +1,4 @@
-import { fileUrl, noteUrl, resolveRelative, resolveWikilink, tagUrl } from "../shared/links";
+import { attributeUrl, fileUrl, noteUrl, resolveRelative, resolveWikilink, tagUrl } from "../shared/links";
 import { createParser } from "../shared/markdown-parse";
 
 /** What the renderer needs to know about the note being rendered. */
@@ -11,10 +11,10 @@ export interface RenderEnv {
 
 /**
  * Markdown to HTML: CommonMark plus GFM (tables, strikethrough, autolinks, task lists), with
- * wikilinks, hashtags (links to their search) and `==highlights==`. A new line inside a
- * paragraph is shown as a line break, as typed (`breaks`), rather than joined into one line as
- * CommonMark does. Raw HTML in notes is shown as text, never inserted into the page, so a note
- * cannot run scripts; markdown-it also refuses `javascript:` and similar link targets.
+ * wikilinks, hashtags and attributes (both links to their search) and `==highlights==`. A new
+ * line inside a paragraph is shown as a line break, as typed (`breaks`), rather than joined into
+ * one line as CommonMark does. Raw HTML in notes is shown as text, never inserted into the page,
+ * so a note cannot run scripts; markdown-it also refuses `javascript:` and similar link targets.
  */
 export function createRenderer(): (source: string, env: RenderEnv) => string {
   const md = createParser();
@@ -31,6 +31,17 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   md.renderer.rules.hashtag = (tokens, idx) => {
     const { tag } = tokens[idx]!.meta as { tag: string };
     return `<a href="${md.utils.escapeHtml(tagUrl(tag))}" class="hashtag" data-nav>#${md.utils.escapeHtml(tag)}</a>`;
+  };
+
+  // An attribute is a link to the search for its value, shown as a pill (styles.css): the
+  // name, dimmed, then the value, without the brackets.
+  md.renderer.rules.attribute = (tokens, idx) => {
+    const { name, value } = tokens[idx]!.meta as { name: string; value: string };
+    const e = md.utils.escapeHtml;
+    // A short value (a date, a number, a word or two) stays on one line: `2026-12-10` must not
+    // break after a hyphen. A long one may wrap, so it never overflows a phone screen.
+    const short = value.length <= 24 ? ' class="attribute-value"' : "";
+    return `<a href="${e(attributeUrl(name, value))}" class="attribute" data-nav><span class="attribute-name">${e(name)}:</span> <span${short}>${e(value)}</span></a>`;
   };
 
   const defaultLinkOpen = md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));

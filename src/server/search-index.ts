@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { noteFolder, noteName, resolveWikilink } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import type { Term } from "../shared/query";
+import { parseDate, parseNumber, relativeDate } from "../shared/values";
 import { MAX_NOTE_BYTES, NOTE_EXT, walkNotesFolder, type NoteFile } from "./notes";
 import { NOTES_DIR } from "./storage";
 
@@ -23,9 +24,9 @@ export function deleteIndexFiles(dataDir: string): boolean {
 }
 
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
-/** The schema. Tags are filled now; attributes (Requirements: 19–21) come later. */
+/** The schema. */
 export const SCHEMA = `
   CREATE TABLE notes (
     id INTEGER PRIMARY KEY,
@@ -83,15 +84,32 @@ export const SCHEMA = `
   CREATE INDEX tags_tag ON tags(tag);
   CREATE INDEX tags_note ON tags(note_id);
 
+  -- [name: value] (Requirements: 19–21).
   CREATE TABLE attributes (
     note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
     line INTEGER NOT NULL,
-    item_line INTEGER,           -- the list item it belongs to, or NULL for the note
-    name TEXT NOT NULL,
-    value TEXT NOT NULL
+    item_line INTEGER,           -- the list item's first line (= tasks.line), or NULL for the note
+    name TEXT NOT NULL,          -- lowercased
+    value TEXT NOT NULL,         -- as written
+    value_key TEXT NOT NULL,     -- lowercased: what text comparisons use
+    value_date TEXT,             -- YYYY-MM-DD or YYYY-MM-DD HH:MM when the value is a date (values.ts)
+    value_num REAL,              -- when the value is a number
+    context TEXT NOT NULL        -- its line as plain text: the snippet of a search by attribute
   );
-  CREATE INDEX attributes_name ON attributes(name, value);
-  CREATE INDEX attributes_note ON attributes(note_id);
+  CREATE INDEX attributes_name ON attributes(name, value_key);
+  CREATE INDEX attributes_note ON attributes(note_id, item_line);
+
+  -- GFM task-list items (- [ ] text).
+  CREATE TABLE tasks (
+    note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+    line INTEGER NOT NULL,       -- the item's first line
+    parent_line INTEGER,         -- the task it is nested in
+    text TEXT NOT NULL,          -- plain text, without its attributes
+    checked INTEGER NOT NULL,
+    due TEXT                     -- its own [due: …] as a date, or NULL
+  );
+  CREATE INDEX tasks_note ON tasks(note_id);
+  CREATE INDEX tasks_due ON tasks(checked, due);
 `;
 
 /** Marks around the matching words in a snippet (private-use characters, never in notes in practice). */
@@ -121,12 +139,32 @@ export interface FileResult {
   usedIn: { path: string; name: string }[];
 }
 
-/** What a search finds: notes, then attachments; `more` and `moreFiles` say whether there are others. */
+/** A task found by `is:task`, `is:open` or `is:done`. */
+export interface TaskResult {
+  /** Its note. */
+  path: string;
+  name: string;
+  folder: string;
+  /** The task's first line in the note. */
+  line: number;
+  /** Its text, without attributes, matching words between MARK_START and MARK_END. */
+  text: string;
+  checked: boolean;
+  /** Its own due date (YYYY-MM-DD, or with a time), or null. */
+  due: string | null;
+}
+
+/**
+ * What a search finds: notes, then attachments; or, for `is:task` and the like, tasks only.
+ * `more`, `moreFiles` and `moreTasks` say whether there are others.
+ */
 export interface SearchResults {
   results: SearchResult[];
   more: boolean;
   files: FileResult[];
   moreFiles: boolean;
+  tasks: TaskResult[];
+  moreTasks: boolean;
 }
 
 export interface Backlink {
@@ -423,6 +461,7 @@ export class NoteIndex {
       this.db.run("DELETE FROM links WHERE note_id = ?", [id]);
       this.db.run("DELETE FROM tags WHERE note_id = ?", [id]);
       this.db.run("DELETE FROM attributes WHERE note_id = ?", [id]);
+      this.db.run("DELETE FROM tasks WHERE note_id = ?", [id]);
     } else {
       id = Number(
         this.db.run("INSERT INTO notes (path, name, name_key, folder, mtime, size) VALUES (?, ?, ?, ?, ?, ?)", [
@@ -437,7 +476,7 @@ export class NoteIndex {
       this.paths = null;
     }
     // The text as it reads in view mode, so snippets show no Markdown syntax.
-    const { text, hidden, links, tags } = extractNote(this.md, content, f.path);
+    const { text, hidden, links, tags, attributes, tasks } = extractNote(this.md, content, f.path);
     this.db.run("INSERT INTO notes_fts (rowid, name, path, body, hidden) VALUES (?, ?, ?, ?, ?)", [
       id,
       name,
@@ -451,6 +490,25 @@ export class NoteIndex {
     }
     const addTag = this.db.prepare("INSERT INTO tags (note_id, tag, line, context) VALUES (?, ?, ?, ?)");
     for (const t of tags) addTag.run(id, t.tag, t.line, t.context.slice(0, CONTEXT_CHARS));
+    const addAttribute = this.db.prepare(
+      `INSERT INTO attributes (note_id, line, item_line, name, value, value_key, value_date, value_num, context)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const a of attributes) {
+      addAttribute.run(
+        id,
+        a.line,
+        a.itemLine,
+        a.name,
+        a.value,
+        a.value.toLowerCase(),
+        parseDate(a.value),
+        parseNumber(a.value),
+        a.context.slice(0, CONTEXT_CHARS),
+      );
+    }
+    const addTask = this.db.prepare("INSERT INTO tasks (note_id, line, parent_line, text, checked, due) VALUES (?, ?, ?, ?, ?, ?)");
+    for (const t of tasks) addTask.run(id, t.line, t.parentLine, t.text, t.checked ? 1 : 0, t.due);
   }
 
   // --- Reading --------------------------------------------------------------------------------
@@ -498,18 +556,19 @@ export class NoteIndex {
   }
 
   /**
-   * The notes matching every term (see query.ts). Note names count most, then folders, then the
-   * text; a note whose name is exactly the query comes first. Returns at most `limit` results,
-   * and whether there are more.
+   * What matches every term (see query.ts): notes, best first, and attachments by name; or, with
+   * `is:task`, `is:open` or `is:done`, tasks. In notes, names count most, then folders, then the
+   * text; a note whose name is exactly the query comes first. At most `limit` of each, and
+   * whether there are more. `now` gives `today` in dates (the server's local date).
    */
-  search(terms: Term[], limit = 30): SearchResults {
+  search(terms: Term[], limit = 30, now = new Date()): SearchResults {
     this.noticeDeleted();
-    const text = terms.filter((t): t is Exclude<Term, { kind: "tag" }> => t.kind !== "tag" && hasWord(t.text));
-    const positive = text.filter((t) => !t.negated);
-    const negative = text.filter((t) => t.negated);
-    const tags = terms.filter((t): t is Extract<Term, { kind: "tag" }> => t.kind === "tag");
-    const none: SearchResults = { results: [], more: false, files: [], moreFiles: false };
-    if (!positive.length && !tags.some((t) => !t.negated)) return none;
+    const q = classify(terms);
+    const none: SearchResults = { results: [], more: false, files: [], moreFiles: false, tasks: [], moreTasks: false };
+    if (q.is.some((t) => !t.negated)) return { ...none, ...this.searchTasks(q, limit, now) };
+    const { positive, negative, tags } = q;
+    const filters = [...q.tags, ...q.attributes, ...q.has];
+    if (!positive.length && !filters.some((t) => !t.negated)) return none;
 
     const where: string[] = [];
     const params: (string | number)[] = [];
@@ -522,10 +581,19 @@ export class NoteIndex {
       params.push(negative.map(ftsTerm).join(" OR "));
     }
     for (const t of tags) {
-      where.push(
-        `n.id ${t.negated ? "NOT IN" : "IN"} (SELECT note_id FROM tags WHERE tag = ? OR substr(tag, 1, ?) = ?)`,
-      );
+      where.push(`n.id ${t.negated ? "NOT IN" : "IN"} (SELECT note_id FROM tags WHERE ${TAG_MATCH})`);
       params.push(t.tag, t.tag.length + 1, t.tag + "/");
+    }
+    // Attributes anywhere in the note: its own, or its list items' (every attribute pill links
+    // to its search, so the note it is in must be found).
+    for (const t of q.attributes) {
+      const cond = attributeCondition(t, now);
+      where.push(`n.id ${t.negated ? "NOT IN" : "IN"} (SELECT a.note_id FROM attributes a WHERE a.name = ? AND ${cond.sql})`);
+      params.push(t.name, ...cond.params);
+    }
+    for (const t of q.has) {
+      where.push(`n.id ${t.negated ? "NOT IN" : "IN"} (SELECT note_id FROM attributes WHERE name = ?)`);
+      params.push(t.name);
     }
     const exact = positive.map((t) => t.text).join(" ").toLowerCase();
     const sql = positive.length
@@ -549,29 +617,122 @@ export class NoteIndex {
     }
     const more = rows.length > limit;
     const results = rows.slice(0, limit).map((r) => {
-      let snippet = r.snippet ?? this.tagSnippet(r.id, tags.find((t) => !t.negated)!.tag);
+      let snippet = r.snippet ?? this.filterSnippet(r.id, q, now);
       // Nothing marked: the text did not match, so the note was found by the name of a file it
       // shows or links to (the hidden column). Show that file's line and name instead.
       if (r.snippet !== null && !snippet.includes(MARK_START)) snippet = this.fileSnippet(r.id, positive) ?? snippet;
       return { path: r.path, name: r.name, folder: r.folder, snippet: tidy(snippet) };
     });
-    // Files have no tags: a search for a tag finds notes only.
-    const files = tags.some((t) => !t.negated) || !positive.length ? null : this.searchFiles(positive, negative, limit);
-    return { results, more, files: files?.files ?? [], moreFiles: files?.more ?? false };
+    // Files have only names: a search with tags or attributes finds notes only.
+    const files = filters.length || !positive.length ? null : this.searchFiles(positive, negative, limit);
+    return { ...none, results, more, files: files?.files ?? [], moreFiles: files?.more ?? false };
+  }
+
+  /**
+   * Tasks (`is:task`, `is:open`, `is:done`). Attribute terms match the task's own attributes
+   * first; when the task has no attribute of that name, its note's: `is:task status:active`
+   * finds the tasks of active notes. Except `due`: a task without its own due date has none.
+   * Tags are the note's. Words match the task's text or its note's name or folder. Open tasks
+   * first, then by due date (none last), note and line.
+   */
+  private searchTasks(q: Classified, limit: number, now: Date): { tasks: TaskResult[]; moreTasks: boolean } {
+    const where: string[] = [];
+    const params: (string | number)[] = [];
+    for (const t of q.is) {
+      if (t.what === "task") {
+        if (t.negated) where.push("0");
+      } else where.push(`t.checked = ${(t.what === "done") !== t.negated ? 1 : 0}`);
+    }
+    for (const t of q.tags) {
+      where.push(`t.note_id ${t.negated ? "NOT IN" : "IN"} (SELECT note_id FROM tags WHERE ${TAG_MATCH})`);
+      params.push(t.tag, t.tag.length + 1, t.tag + "/");
+    }
+    const own = "SELECT 1 FROM attributes a WHERE a.note_id = t.note_id AND a.item_line = t.line AND a.name = ?";
+    const note = "SELECT 1 FROM attributes a WHERE a.note_id = t.note_id AND a.item_line IS NULL AND a.name = ?";
+    for (const t of [...q.attributes, ...q.has]) {
+      const cond = t.kind === "attribute" ? attributeCondition(t, now) : { sql: "1", params: [] };
+      let sql = `EXISTS (${own} AND ${cond.sql})`;
+      const p: (string | number)[] = [t.name, ...cond.params];
+      if (t.name !== "due") {
+        sql = `(${sql} OR (NOT EXISTS (${own}) AND EXISTS (${note} AND ${cond.sql})))`;
+        p.push(t.name, t.name, ...cond.params);
+      }
+      where.push(t.negated ? `NOT ${sql}` : sql);
+      params.push(...p);
+    }
+    let rows: { line: number; text: string; checked: number; due: string | null; path: string; name: string; folder: string }[];
+    try {
+      rows = this.db
+        .query<(typeof rows)[number], (string | number)[]>(
+          `SELECT t.line, t.text, t.checked, t.due, n.path, n.name, n.folder
+           FROM tasks t JOIN notes n ON n.id = t.note_id
+           ${where.length ? "WHERE " + where.join(" AND ") : ""}`,
+        )
+        .all(...params);
+      // Open first, by due date (none last), then by note as the note listing sorts, and line.
+      rows.sort(
+        (a, b) =>
+          a.checked - b.checked ||
+          (a.due === null ? 1 : 0) - (b.due === null ? 1 : 0) ||
+          (a.due ?? "").localeCompare(b.due ?? "") ||
+          a.path.localeCompare(b.path) ||
+          a.line - b.line,
+      );
+    } catch {
+      return { tasks: [], moreTasks: false };
+    }
+    const found = (text: string, t: TextTerm) => markTerms(text, [t]) !== null;
+    const matching = rows.filter(
+      (r) =>
+        q.positive.every((t) => found(r.text, t) || found(r.name, t) || found(r.folder, t)) &&
+        !q.negative.some((t) => found(r.text, t)),
+    );
+    return {
+      tasks: matching.slice(0, limit).map((r) => ({
+        path: r.path,
+        name: r.name,
+        folder: r.folder,
+        line: r.line,
+        text: markTerms(r.text, q.positive.filter((t) => found(r.text, t))) ?? r.text,
+        checked: r.checked === 1,
+        due: r.due,
+      })),
+      moreTasks: matching.length > limit,
+    };
+  }
+
+  /** For a note found without words: the line with the tag or attribute searched, marked. */
+  private filterSnippet(id: number, q: Classified, now: Date): string {
+    const tag = q.tags.find((t) => !t.negated);
+    if (tag) return this.tagSnippet(id, tag.tag);
+    const t = [...q.attributes, ...q.has].find((a) => !a.negated);
+    if (!t) return "";
+    const cond = t.kind === "attribute" ? attributeCondition(t, now) : { sql: "1", params: [] };
+    const row = this.db
+      .query<{ context: string; name: string; value: string }, (string | number)[]>(
+        `SELECT a.context, a.name, a.value FROM attributes a
+         WHERE a.note_id = ? AND a.name = ? AND ${cond.sql} ORDER BY a.line LIMIT 1`,
+      )
+      .get(id, t.name, ...cond.params);
+    if (!row) return "";
+    const shown = `${row.name}: ${row.value}`.toLowerCase();
+    const at = row.context.toLowerCase().indexOf(shown);
+    if (at < 0) return row.context;
+    return row.context.slice(0, at) + MARK_START + row.context.slice(at, at + shown.length) + MARK_END + row.context.slice(at + shown.length);
   }
 
   /**
    * Attachments whose name or folder has every word (Requirements: 22). A file whose name is
    * exactly the query, with or without its extension, comes first, then names before folders.
    */
-  private searchFiles(positive: Term[], negative: Term[], limit: number): { files: FileResult[]; more: boolean } {
+  private searchFiles(positive: TextTerm[], negative: TextTerm[], limit: number): { files: FileResult[]; more: boolean } {
     const where = ["files_fts MATCH ?"];
     const params: (string | number)[] = [positive.map(ftsTerm).join(" AND ")];
     if (negative.length) {
       where.push("f.id NOT IN (SELECT rowid FROM files_fts WHERE files_fts MATCH ?)");
       params.push(negative.map(ftsTerm).join(" OR "));
     }
-    const exact = positive.map((t) => (t.kind === "tag" ? t.tag : t.text)).join(" ").toLowerCase();
+    const exact = positive.map((t) => t.text).join(" ").toLowerCase();
     params.push(exact, exact.length + 1, exact + ".", limit + 1);
     let rows: { path: string; name: string; folder: string; marked: string }[];
     try {
@@ -603,7 +764,7 @@ export class NoteIndex {
    * (`Hills at sunset · ⟨hills-at-sunset⟩.png`). Null when no file name matches (for example a
    * note found by the address of a web link, which is not a file).
    */
-  private fileSnippet(id: number, terms: Term[]): string | null {
+  private fileSnippet(id: number, terms: TextTerm[]): string | null {
     const links = this.db
       .query<{ target: string; context: string }, [number]>(
         "SELECT target, context FROM links WHERE note_id = ? AND kind = 'file' ORDER BY line",
@@ -621,8 +782,7 @@ export class NoteIndex {
   private tagSnippet(id: number, tag: string): string {
     const row = this.db
       .query<{ context: string }, [number, string, number, string]>(
-        `SELECT context FROM tags
-         WHERE note_id = ? AND (tag = ? OR substr(tag, 1, ?) = ?) ORDER BY line LIMIT 1`,
+        `SELECT context FROM tags WHERE note_id = ? AND ${TAG_MATCH} ORDER BY line LIMIT 1`,
       )
       .get(id, tag, tag.length + 1, tag + "/");
     if (!row) return "";
@@ -645,11 +805,10 @@ function words(text: string): { word: string; start: number; end: number }[] {
  * `text` with the words of every term marked, as FTS5 would match them (a word term's last word
  * as a prefix), or null when a term is not in it.
  */
-function markTerms(text: string, terms: Term[]): string | null {
+function markTerms(text: string, terms: TextTerm[]): string | null {
   const inText = words(text);
   const ranges: [number, number][] = [];
   for (const term of terms) {
-    if (term.kind === "tag") continue;
     const wanted = words(term.text).map((w) => w.word);
     if (!wanted.length) continue;
     let found = false;
@@ -672,6 +831,53 @@ function markTerms(text: string, terms: Term[]): string | null {
   return out + text.slice(at);
 }
 
+type TextTerm = Extract<Term, { kind: "word" | "phrase" }>;
+type TagTerm = Extract<Term, { kind: "tag" }>;
+type AttributeTerm = Extract<Term, { kind: "attribute" }>;
+type HasTerm = Extract<Term, { kind: "has" }>;
+type IsTerm = Extract<Term, { kind: "is" }>;
+
+/** A query's terms by kind; words and phrases without letters or digits are dropped (FTS5 would find nothing). */
+interface Classified {
+  positive: TextTerm[];
+  negative: TextTerm[];
+  tags: TagTerm[];
+  attributes: AttributeTerm[];
+  has: HasTerm[];
+  is: IsTerm[];
+}
+
+function classify(terms: Term[]): Classified {
+  const text = terms.filter((t): t is TextTerm => (t.kind === "word" || t.kind === "phrase") && hasWord(t.text));
+  return {
+    positive: text.filter((t) => !t.negated),
+    negative: text.filter((t) => t.negated),
+    tags: terms.filter((t): t is TagTerm => t.kind === "tag"),
+    attributes: terms.filter((t): t is AttributeTerm => t.kind === "attribute"),
+    has: terms.filter((t): t is HasTerm => t.kind === "has"),
+    is: terms.filter((t): t is IsTerm => t.kind === "is"),
+  };
+}
+
+/** A tag, or one nested under it: parameters tag, its length + 1, tag + "/". */
+const TAG_MATCH = "(tag = ? OR substr(tag, 1, ?) = ?)";
+
+/**
+ * The SQL condition on an attribute row `a` for `name<op>value`. The value's type decides the
+ * comparison: a date (or `today`, `today+7`) compares dates, only the day when the query gives
+ * no time; a number compares numbers; anything else compares text, ignoring case. A row whose
+ * value is not of that type does not match.
+ */
+function attributeCondition(t: AttributeTerm, now: Date): { sql: string; params: (string | number)[] } {
+  const date = relativeDate(t.value, now) ?? parseDate(t.value);
+  if (date) {
+    return date.length === 10 ? { sql: `substr(a.value_date, 1, 10) ${t.op} ?`, params: [date] } : { sql: `a.value_date ${t.op} ?`, params: [date] };
+  }
+  const num = parseNumber(t.value);
+  if (num !== null) return { sql: `a.value_num ${t.op} ?`, params: [num] };
+  return { sql: `a.value_key ${t.op} ?`, params: [t.value.toLowerCase()] };
+}
+
 /** Whether a term has anything FTS5 would index (letters or digits). */
 function hasWord(text: string): boolean {
   return /[\p{L}\p{N}]/u.test(text);
@@ -681,9 +887,8 @@ function hasWord(text: string): boolean {
  * One term as an FTS5 string, always quoted so nothing typed is read as FTS5 syntax. Words
  * match as prefixes (search as you type), phrases exactly.
  */
-function ftsTerm(t: Term): string {
-  const text = t.kind === "tag" ? t.tag : t.text;
-  const quoted = `"${text.replaceAll('"', '""')}"`;
+function ftsTerm(t: TextTerm): string {
+  const quoted = `"${t.text.replaceAll('"', '""')}"`;
   return t.kind === "word" ? quoted + "*" : quoted;
 }
 

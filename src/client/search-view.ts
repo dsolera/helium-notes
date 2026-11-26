@@ -1,6 +1,7 @@
 import { api, errorMessage } from "./api";
 import { h } from "./dom";
 import { fileUrl, noteUrl } from "../shared/links";
+import { localDate } from "../shared/values";
 import type { View, ViewContext } from "./views";
 
 /** Marks around matching words in a snippet from the server (search-index.ts). */
@@ -27,11 +28,25 @@ interface FileResult {
   usedIn: { path: string; name: string }[];
 }
 
+/** A task found by `is:task`, `is:open` or `is:done` (search-index.ts). */
+interface TaskResult {
+  path: string;
+  name: string;
+  folder: string;
+  line: number;
+  /** Matching words between MARK_START and MARK_END. */
+  text: string;
+  checked: boolean;
+  due: string | null;
+}
+
 interface SearchResponse {
   results: SearchResult[];
   more: boolean;
   files: FileResult[];
   moreFiles: boolean;
+  tasks: TaskResult[];
+  moreTasks: boolean;
   indexing: boolean;
 }
 
@@ -95,8 +110,39 @@ function fileItem(file: FileResult): HTMLLIElement {
   );
 }
 
+/**
+ * A task in the search results: its checkbox state (shown, not a control: a tap opens the note),
+ * its text, its note and its due date, in the danger colour once past (this device's date).
+ */
+function taskItem(task: TaskResult): HTMLLIElement {
+  const overdue = !task.checked && task.due !== null && task.due.slice(0, 10) < localDate(new Date());
+  return h(
+    "li",
+    {},
+    h(
+      "a",
+      { href: noteUrl(task.path), "data-nav": true, class: task.checked ? "task-result done" : "task-result" },
+      h(
+        "span",
+        { class: "item-head" },
+        h("span", { class: task.checked ? "task-box checked" : "task-box", role: "img", "aria-label": task.checked ? "Done" : "Open" }),
+        h("span", { class: "task-text" }, ...markedText(task.text)),
+      ),
+      h(
+        "span",
+        { class: "item-text" },
+        task.name,
+        task.folder && ` · ${task.folder}`,
+        task.due && " · ",
+        task.due && h("span", { class: overdue ? "task-due overdue" : "task-due" }, `due ${task.due}${overdue ? " (overdue)" : ""}`),
+      ),
+    ),
+  );
+}
+
 const HINT =
-  'Search notes by name and text, and files by name. "exact phrase" for words in order, #tag for a tag, -word to leave notes out.';
+  'Search notes by name and text, and files by name. "exact phrase" for words in order, #tag for a tag, ' +
+  "status:active or due<today for attributes, is:open for open tasks, -word to leave out.";
 
 /**
  * Search (Requirements: 22–23): a box at the top, results as you type. The query is kept in the
@@ -117,6 +163,7 @@ export function searchView(ctx: ViewContext): View {
   });
   const status = h("p", { class: "muted search-status", role: "status" });
   const list = h("ul", { class: "item-list search-results" });
+  const taskList = h("ul", { class: "item-list search-tasks", "aria-label": "Tasks" });
   const fileList = h("ul", { class: "item-list search-files" });
   const filesTitle = h("h2", { class: "search-group", id: "search-files", hidden: true }, "Files");
   fileList.setAttribute("aria-labelledby", "search-files");
@@ -126,6 +173,7 @@ export function searchView(ctx: ViewContext): View {
     h("form", { role: "search", class: "search-form", onsubmit: (e: Event) => (e.preventDefault(), submit()) }, input),
     status,
     list,
+    taskList,
     filesTitle,
     fileList,
   );
@@ -134,13 +182,16 @@ export function searchView(ctx: ViewContext): View {
   /** Answers can arrive out of order: only the latest request's is shown. */
   let latest = 0;
   let results: SearchResult[] = [];
+  let tasks: TaskResult[] = [];
 
   async function run(q: string): Promise<void> {
     const id = ++latest;
     history.replaceState(null, "", q.trim() ? `/search?q=${encodeURIComponent(q)}` : "/search");
     if (!q.trim()) {
       results = [];
+      tasks = [];
       list.replaceChildren();
+      taskList.replaceChildren();
       fileList.replaceChildren();
       filesTitle.hidden = true;
       status.textContent = HINT;
@@ -150,12 +201,14 @@ export function searchView(ctx: ViewContext): View {
       const body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(q)}`);
       if (id !== latest) return;
       results = body.results;
+      tasks = body.tasks;
       list.replaceChildren(...results.map((r) => noteItem(r, markedText(r.snippet))));
+      taskList.replaceChildren(...tasks.map(taskItem));
       fileList.replaceChildren(...body.files.map(fileItem));
       filesTitle.hidden = body.files.length === 0;
       status.textContent = [
-        results.length || body.files.length ? "" : "Nothing matches.",
-        body.more || body.moreFiles ? "Only the first results are shown; add words to narrow the search." : "",
+        results.length || body.files.length || tasks.length ? "" : "Nothing matches.",
+        body.more || body.moreFiles || body.moreTasks ? "Only the first results are shown; add words to narrow the search." : "",
         body.indexing ? "The index is still being built: some notes may be missing." : "",
       ]
         .filter(Boolean)
@@ -175,14 +228,14 @@ export function searchView(ctx: ViewContext): View {
 
   /**
    * Enter: on a phone, closes the keyboard so the results can be seen; with a mouse and
-   * keyboard, opens the first result.
+   * keyboard, opens the first note (or the first task's note).
    */
   function submit(): void {
     if (timer) clearTimeout(timer);
     if (matchMedia("(pointer: coarse)").matches) {
       input.blur();
       void run(input.value);
-    } else if (results[0]) ctx.navigate(noteUrl(results[0].path));
+    } else if (results[0] ?? tasks[0]) ctx.navigate(noteUrl((results[0] ?? tasks[0])!.path));
     else void run(input.value);
   }
 

@@ -101,6 +101,21 @@ describe("rendering", () => {
     expect(html.match(/class="hashtag"/g)?.length).toBe(2);
   });
 
+  test("attributes link to the search for their value, without the brackets", () => {
+    expect(render("[status: active]", env)).toContain(
+      '<a href="/search?q=status%3Aactive" class="attribute" data-nav><span class="attribute-name">status:</span> <span class="attribute-value">active</span></a>',
+    );
+    expect(render("Met [With: Anna B] today", env)).toContain('href="/search?q=with%3A%22Anna%20B%22"');
+    const task = render("- [ ] Buy [due: 2027-02-01]", env);
+    expect(task).toContain('class="task-checkbox"');
+    expect(task).toContain('class="attribute"');
+    expect(render("[a: b](https://x.y) `[c: d]` [e: <b>]", env)).not.toContain('<span class="attribute-name">a');
+    expect(render("[e: <b>]", env)).toContain('<span class="attribute-value">&lt;b&gt;</span></a>');
+    expect(render("[note: a value long enough to wrap on a phone]", env)).toContain("<span>a value long enough");
+    // A link whose text holds an attribute stays a link, with the attribute as text.
+    expect(render("[see [k: l]](https://x.y)", env)).toContain('<a href="https://x.y" target="_blank" rel="noopener noreferrer">see [k: l]</a>');
+  });
+
   test("task lists", () => {
     const html = render("- [ ] open\n- [x] done\n1. [ ] numbered", env);
     expect(html).toContain('<ul class="contains-task-list">');

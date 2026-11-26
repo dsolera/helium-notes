@@ -33,10 +33,29 @@ describe("query parser", () => {
     ]);
   });
 
-  test("later syntax is kept as words for now", () => {
-    expect(parseQuery("status:waiting due<2026-12-31")).toEqual([
-      { kind: "word", text: "status:waiting", negated: false },
-      { kind: "word", text: "due<2026-12-31", negated: false },
+  test("attributes: equal, compared, quoted, negated; names ignore case", () => {
+    expect(parseQuery(`Status:waiting due<2026-12-31 due>=today-1 servings>2 with:"Anna B" -prio:1`)).toEqual([
+      { kind: "attribute", name: "status", op: "=", value: "waiting", negated: false },
+      { kind: "attribute", name: "due", op: "<", value: "2026-12-31", negated: false },
+      { kind: "attribute", name: "due", op: ">=", value: "today-1", negated: false },
+      { kind: "attribute", name: "servings", op: ">", value: "2", negated: false },
+      { kind: "attribute", name: "with", op: "=", value: "Anna B", negated: false },
+      { kind: "attribute", name: "prio", op: "=", value: "1", negated: true },
     ]);
+  });
+
+  test("has: and is:", () => {
+    expect(parseQuery("has:due is:open -is:done is:Task")).toEqual([
+      { kind: "has", name: "due", negated: false },
+      { kind: "is", what: "open", negated: false },
+      { kind: "is", what: "done", negated: true },
+      { kind: "is", what: "task", negated: false },
+    ]);
+    // Anything else after is: is an attribute called "is".
+    expect(parseQuery("is:later")).toEqual([{ kind: "attribute", name: "is", op: "=", value: "later", negated: false }]);
+  });
+
+  test("not attributes: URLs, times, empty values, names not starting with a letter", () => {
+    expect(parseQuery("https://example.com 10:30 status: 1a:b").map((t) => t.kind)).toEqual(["word", "word", "word", "word"]);
   });
 });

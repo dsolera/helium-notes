@@ -5,15 +5,57 @@
  * - `word`: notes containing a word that starts with it (`gard` finds "garden");
  * - `"exact phrase"`: notes containing these words in this order (an unclosed quote runs to the end);
  * - `#tag`: notes with this hashtag, or one nested under it (`#project` also finds `#project/x`);
- * - `-` before any of them: notes without it.
+ * - `name:value`: an attribute with this value (`status:waiting`, `with:"Anna B"`);
+ * - `name<value`, `<=`, `>`, `>=`: an attribute compared with the value, as a date, a number or
+ *   text (`due<2026-12-31`, `due<today+7`, `servings>2`);
+ * - `has:name`: an attribute with any value;
+ * - `is:task`, `is:open`, `is:done`: tasks instead of notes (open or done ones);
+ * - `-` before any of them: without it.
  *
- * Every term must match. Later kinds (`name:value`, `due<…`, `is:task`) become new term kinds;
- * until then they are searched as words.
+ * Every term must match. A value starting with `//` is not an attribute: `https://…` is a word.
  */
 export type Term =
   | { kind: "word"; text: string; negated: boolean }
   | { kind: "phrase"; text: string; negated: boolean }
-  | { kind: "tag"; tag: string; negated: boolean };
+  | { kind: "tag"; tag: string; negated: boolean }
+  | { kind: "attribute"; name: string; op: Comparison; value: string; negated: boolean }
+  | { kind: "has"; name: string; negated: boolean }
+  | { kind: "is"; what: "task" | "open" | "done"; negated: boolean };
+
+export type Comparison = "=" | "<" | "<=" | ">" | ">=";
+
+/** `name` and an operator at the start of a term: `status:`, `due<=`. */
+const ATTRIBUTE_START = /^(\p{L}[\p{L}\p{N}_-]*)(<=|>=|<|>|:)/u;
+
+/**
+ * An attribute term at the start of `text` (`status:active`, `with:"Anna B"`, `due<today`), with
+ * the number of characters it takes; null when `text` does not start with one.
+ */
+function attributeTerm(text: string, negated: boolean): { term: Term; length: number } | null {
+  const m = ATTRIBUTE_START.exec(text);
+  if (!m) return null;
+  const rest = text.slice(m[0].length);
+  let value: string;
+  let length: number;
+  if (rest.startsWith('"')) {
+    const end = rest.indexOf('"', 1);
+    value = rest.slice(1, end < 0 ? rest.length : end).trim();
+    length = m[0].length + (end < 0 ? rest.length : end + 1);
+  } else {
+    value = /^\S*/.exec(rest)![0];
+    length = m[0].length + value.length;
+  }
+  if (!value || value.startsWith("//")) return null;
+  const name = m[1]!.toLowerCase();
+  const op = m[2] === ":" ? "=" : (m[2] as Comparison);
+  if (op === "=" && name === "has" && /^\p{L}[\p{L}\p{N}_-]*$/u.test(value)) {
+    return { term: { kind: "has", name: value.toLowerCase(), negated }, length };
+  }
+  if (op === "=" && name === "is" && /^(task|open|done)$/i.test(value)) {
+    return { term: { kind: "is", what: value.toLowerCase() as "task" | "open" | "done", negated }, length };
+  }
+  return { term: { kind: "attribute", name, op, value, negated }, length };
+}
 
 /** What a hashtag may contain (as in markdown-parse.ts). */
 const TAG_CHARS = /^[\p{L}\p{N}_/-]+/u;
@@ -47,6 +89,12 @@ export function parseQuery(input: string): Term[] {
         while (i < input.length && !/\s/.test(input[i]!)) i++;
         continue;
       }
+    }
+    const attribute = attributeTerm(input.slice(i), negated);
+    if (attribute) {
+      terms.push(attribute.term);
+      i += attribute.length;
+      continue;
     }
     let end = i;
     while (end < input.length && !/\s/.test(input[end]!)) end++;

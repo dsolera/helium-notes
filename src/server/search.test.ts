@@ -84,6 +84,19 @@ describe("search", () => {
     expect((await search("#samples hills")).files).toEqual([]);
   });
 
+  test("attributes and tasks", async () => {
+    expect((await search("status:active")).results.map((r) => r.path)).toEqual(["projects/Garden plan"]);
+    const body = await search("is:open #journal");
+    expect(body.results).toEqual([]);
+    expect(body.files).toEqual([]);
+    expect(body.tasks.map((t) => [t.path, t.line, t.text.replace(/[\uE000\uE001]/g, ""), t.checked])).toEqual([
+      ["journal/2026-11-24", 4, "Call the hardware shop about timber", false],
+      ["journal/2026-11-25", 5, "Write the seed list into Garden plan", false],
+    ]);
+    expect(body.tasks[0]!.due).toBe("2026-11-26");
+    expect(body.moreTasks).toBe(false);
+  });
+
   test("an empty query finds nothing", async () => {
     expect((await search("")).results).toEqual([]);
     expect((await search("   ")).results).toEqual([]);

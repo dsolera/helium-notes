@@ -258,7 +258,7 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 | `links` | each link: `wiki` (target as written, without `#heading` or `.md`), `md` (relative link to a note, resolved path) or `file` (relative link or image to any other file, resolved path with its extension), the target's last segment lowercased (the lookup key), the line and its plain text |
 | `files`, `files_fts` | every attachment (any file in the notes folder that is not a note): path, name, folder, modification time and size; FTS5 over name and folder |
 | `tags` | each hashtag, lowercased, with its line and that line's plain text |
-| `attributes` | created empty: filled with attributes (Requirements: 19–21) later |
+| `attributes`, `tasks` | see Attributes and tasks |
 
 `PRAGMA user_version` is the schema version. An index of another version, or one that cannot be opened, is deleted and rebuilt, so a change to the schema or to what is extracted only needs the number bumped.
 
@@ -282,7 +282,7 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 
 **Search** (`GET /api/search?q=`). The query is parsed into terms by `query.ts`, separately from how they are searched, so the full syntax of requirement 23 (`name:value`, `due<…`, `is:task`) can be added as new kinds of terms:
 
-* `word` matches words starting with it (search as you type), `"phrase"` the words in order, `#tag` the tag or a tag nested under it (`#garden` finds `#garden/veg`), `-` excludes. Every term must match; exclusions alone find nothing.
+* `word` matches words starting with it (search as you type), `"phrase"` the words in order, `#tag` the tag or a tag nested under it (`#garden` finds `#garden/veg`), `-` excludes. Every term must match; exclusions alone find nothing. Attributes and tasks (`status:active`, `due<today`, `is:open`) are in Attributes and tasks.
 * Every term reaches FTS5 inside double quotes, so FTS5 operators typed in the box (`OR`, `NEAR`, `*`, column filters) are searched as text, never run.
 * Ranking: a note whose name is exactly the query first, then `bm25` with weights 10 for the name, 4 for the path, 1 for the text, 0.5 for image and link addresses.
 * Each result has the name, folder and a snippet of about 14 words from FTS5 `snippet()`, the matches between two private-use characters. The client turns those into `<mark>` elements as DOM nodes, never as HTML. A search by tag only shows the line with the tag.
@@ -295,7 +295,7 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 * A note found only that way has nothing to mark in its text, so its snippet would be the start of the note, unexplained. It shows instead the line holding the first image or link whose file name has every word searched, then that file name with the words marked: "Hills at sunset · ⟨hills-at-sunset.png⟩". The words are matched in the name the way FTS5 matches them (letters and digits, lowercased, without accents, the last word of a term as a prefix). A note that uses the same image as another shows its own line, with its own alternative text. A note found by the address of a web link (not a file) keeps the start of the note.
 * One line per block (paragraph line, heading, list item, table row, code block). In a snippet the lines are joined with ` · `, so a heading and the list items under it do not run together.
 * Backlinks and tag-only results show the plain text of the line too.
-* `[status: active]` and other attributes still show as written: they are text in view mode as well, until attributes are built (Requirements: 19).
+* Attributes read as `status: active`, without the brackets, as in view mode.
 
 Schema version 4: an existing index is rebuilt once. (Version 3, the same day, lacked the `hidden` column: an index built as version 3 during development was kept as it was, without it. A test now pins a hash of the schema to its version, so changing the schema without a new version fails the tests.)
 
@@ -345,4 +345,51 @@ The index's schema version went to 2 with this change, so an existing index is r
 **In the editor too.** The editor's Markdown parser (@lezer/markdown) gets the same rule as an extension (`Hashtag` in `markdown-syntax.ts`), and a test checks that both parsers find the same tags on the same cases, including link text, code, escapes and entities. Lezer's `hasOpenLink` stands in for markdown-it's `linkLevel`. The editor's highlight style gives tags the same `hashtag` class as view mode, so they share one CSS rule. One known difference: a `#tag` after a `[` that is never closed is a tag in view mode but not in the editor, which cannot know yet whether the bracket will become a link.
 
 **In-app links keep their query.** The click handler for `data-nav` links now passes the path and the query (`/search?q=…`), not the path alone.
+
+## Attributes and tasks (2026-11-26)
+
+**Decision.** `[name: value]` attributes (Requirements: 19–21) and GFM tasks are parsed, shown and indexed, and the query syntax (Requirements: 23) gains attribute terms and task searches. The widgets (Todo, Query, Tags) come later, on top of this.
+
+**Syntax: one inline rule, shared** (`attributeRule` in `markdown-parse.ts`, and `Attribute` in `markdown-syntax.ts` for the editor, with a test that both find the same attributes, as for tags).
+
+* `[name: value]`: the name is a letter, then letters, digits, `_` or `-`, with the colon right after it; the value is everything up to `]` on that line, trimmed, and not empty. Names ignore case (`Due` is `due`); values keep their case.
+* Not an attribute: inside code; followed by `(` or `[` (`[note: x](url)` stays a link); inside a link's text; `[x]` and `[ ]` (no colon, so task checkboxes are untouched).
+* markdown-it scans a link's text with the inline rules in "silent" mode, and treats anything that consumes a `[` with more after it as a nested link, which cancels the outer link. The rule does nothing in silent mode, so `[see [a: b]](url)` stays a link, as before attributes.
+* **Who it belongs to.** In a list item's text (any line of it, any paragraph): that item. Anywhere else: the note, including inside a sentence ("Met [with: Anna] today"). The requirement speaks of "a line of its own"; text written mid-sentence would otherwise silently not count.
+* The same name may appear more than once; every value is kept.
+
+**Shown as a pill**, like tags but grey: `status: active`, the name dimmed (`--attr-name`, 5.3:1 on the pill, since `--muted` was 4.4:1), the brackets not shown. A link to the search for that value (`status:active`, quoted when it has spaces). A short value (24 characters or fewer) stays on one line, so a date never breaks after its hyphens; a longer one wraps. In the editor the same pill around the source, `[` and `]` dimmed; CodeMirror draws it as several spans side by side, so only the brackets carry the rounded ends and the shadows that widen the pill (otherwise each piece's shadow covered the end of the one before). In plain text (snippets, backlinks) it reads `status: active`.
+
+**Values have a type** (`values.ts`), decided by their text:
+
+* a date, `2026-12-15` or `2026-12-15 14:30` (a real one: `2026-02-30` is text), stored as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`, strings that sort like the dates;
+* a number, `4`, `-2`, `2.5` (`30 min` is text);
+* anything else is text, compared ignoring case.
+
+**Tasks.** A GFM task-list item (`- [ ]`, `* [x]`, `1. [ ]`). The index keeps its note and first line, the first line of the task it is nested in, its text (first paragraph, plain, without its attributes), whether it is checked, and its own `due` as a date. A task does not inherit its note's `due`: a project with a deadline would otherwise fill the Todo list with all its tasks.
+
+**Index** (schema version 6):
+
+| Table | Holds |
+|---|---|
+| `attributes` | note, line, `item_line` (the list item's first line, `NULL` for the note), name, value, `value_key` (lowercased), `value_date`, `value_num`, the line as plain text |
+| `tasks` | note, line, `parent_line`, text, checked, due |
+
+`attributes.item_line` = `tasks.line` joins a task to its attributes.
+
+**Query terms** (`query.ts`):
+
+* `name:value`: equals; `name<value`, `<=`, `>`, `>=`: compares. Quotes for spaces: `with:"Anna B"`. The query value's type chooses the comparison: a date compares dates (only the day, when the query gives no time, so `due:2026-12-15` also matches `2026-12-15 14:30`), a number numbers, anything else text; a stored value of another type never matches.
+* `today`, `today+7`, `today-1`: dates relative to the server's local date (the container's time zone, UTC unless set).
+* `has:name`: the attribute with any value.
+* `is:task`, `is:open`, `is:done`: tasks instead of notes; `-is:done` with one of them narrows.
+* A value starting with `//` is not an attribute term, so `https://…` stays a word; times like `10:30` are words too (a name starts with a letter). `is:` with anything else is an attribute called `is`.
+
+**What they match.**
+
+* **Notes:** an attribute anywhere in the note, its own or one of its items'. Changed while building: at first only the note's own attributes counted, but then the pill on a task (`with: Anna B`) led to a search that found nothing. So `due<today` finds notes that are due, or have something due. The snippet of a note found by an attribute only is the line holding it, the attribute marked. Files have no attributes: such a search finds no files.
+* **Tasks** (`is:…`): an attribute term matches the task's own attribute; when the task has no attribute of that name, its note's: `is:open status:active` gives the open tasks of active projects, but a task with its own `[status: waiting]` is not one of them. Except `due`, never taken from the note. `#tag` means the note has the tag. Words match the task's text, or its note's name or folder; minus words exclude by the task's text.
+* Tasks are sorted open first, then by due date (none last), then by note as the note listing sorts, then by line.
+
+**On the search page**, tasks are a list of their own: a box drawn like the note checkboxes (ticked when done; not a control, the row opens the note), the text (struck through and dimmed when done), then the note, its folder and the due date, in the danger colour with "(overdue)" once past this device's date. Enter with a keyboard opens the first result's note.
 

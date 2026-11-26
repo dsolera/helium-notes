@@ -1,16 +1,18 @@
 import MarkdownIt, { type Delimiter, type StateCore, type StateInline, type Token } from "markdown-it";
 import { resolveRelative, wikilinkPath } from "./links";
+import { parseDate } from "./values";
 
 /**
  * The Markdown parser shared by the client (rendering, markdown.ts) and the server (the index):
- * CommonMark plus GFM (tables, strikethrough, autolinks, task lists), with wikilinks, hashtags
- * and `==highlights==`. A new line inside a paragraph is a line break (`breaks`). Raw HTML is
+ * CommonMark plus GFM (tables, strikethrough, autolinks, task lists), with wikilinks, hashtags,
+ * attributes (`[name: value]`) and `==highlights==`. A new line inside a paragraph is a line break (`breaks`). Raw HTML is
  * not parsed as HTML (`html: false`), so it is shown as text.
  */
 export function createParser() {
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
   md.inline.ruler.before("link", "wikilink", wikilinkRule);
   md.inline.ruler.before("link", "hashtag", hashtagRule);
+  md.inline.ruler.before("link", "attribute", attributeRule);
   md.inline.ruler.before("emphasis", "mark", markTokenize);
   md.inline.ruler2.before("emphasis", "mark", markPostProcess);
   md.core.ruler.after("inline", "task_list", taskListRule);
@@ -43,6 +45,32 @@ export interface NoteTag {
   context: string;
 }
 
+/** An attribute, `[name: value]` (Requirements: 19). */
+export interface NoteAttribute {
+  /** Lowercased. */
+  name: string;
+  /** As written, trimmed. */
+  value: string;
+  line: number;
+  /** The first line of the list item it belongs to, or null when it belongs to the note. */
+  itemLine: number | null;
+  /** Its line as plain text. */
+  context: string;
+}
+
+/** A task: a GFM task-list item (`- [ ] text`). */
+export interface NoteTask {
+  /** The item's first line, as `itemLine` of its attributes. */
+  line: number;
+  /** The first line of the task it is nested in, if any. */
+  parentLine: number | null;
+  /** Its text (first paragraph) as plain text, without its attributes. */
+  text: string;
+  checked: boolean;
+  /** Its own `[due: …]` as a date (values.ts), or null. */
+  due: string | null;
+}
+
 /** What the index keeps of a note (extractNote). */
 export interface NoteText {
   /**
@@ -59,10 +87,12 @@ export interface NoteText {
   hidden: string;
   links: NoteLink[];
   tags: NoteTag[];
+  attributes: NoteAttribute[];
+  tasks: NoteTask[];
 }
 
 /**
- * A note's plain text, links and hashtags, from its parsed tokens, so they follow exactly the
+ * A note's plain text, links, hashtags, attributes and tasks, from its parsed tokens, so they follow exactly the
  * rules of the rendered view: nothing inside code (blocks or inline) is a link or a tag. Links
  * to the note's own headings (`[[#Heading]]`) and to other sites are left out. `path` is the note's own path, to resolve relative links.
  */
@@ -71,12 +101,24 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
   const tags: NoteTag[] = [];
   const blocks: string[] = [];
   const hidden: string[] = [];
+  const attributes: NoteAttribute[] = [];
+  const tasks: NoteTask[] = [];
+  /** The list items around the current block, innermost last; `task` when it is one. */
+  const items: { line: number; task: NoteTask | null }[] = [];
   /** Table cells of the current row, joined into one line when the row ends. */
   let row: string[] | null = null;
   let blockLine = 0;
   for (const block of md.parse(source, {})) {
     // Inline tokens in table cells have no line of their own: they use their row's.
     if (block.map) blockLine = block.map[0];
+    if (block.type === "list_item_open") {
+      items.push({ line: block.map?.[0] ?? blockLine, task: null });
+      continue;
+    }
+    if (block.type === "list_item_close") {
+      items.pop();
+      continue;
+    }
     if (block.type === "tr_open") row = [];
     else if (block.type === "tr_close" && row) {
       blocks.push(row.filter(Boolean).join("  "));
@@ -84,12 +126,24 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
     } else if (block.type === "fence" || block.type === "code_block") blocks.push(block.content.replace(/\n$/, ""));
     if (block.type !== "inline" || !block.children) continue;
 
-    // The block's text, line by line (soft and hard breaks), and what each line holds.
+    // The block's text, line by line (soft and hard breaks), and what each line holds. `bare`
+    // is the same text without attributes: a task's text.
     const lines = [""];
+    const bare = [""];
+    const item = items.at(-1) ?? null;
+    // The first paragraph of a task item starts with its checkbox (taskListRule).
+    const box = block.children[0];
+    if (item && !item.task && box?.type === "html_inline" && box.content.includes("task-checkbox")) {
+      const parent = items.slice(0, -1).findLast((i) => i.task);
+      item.task = { line: item.line, parentLine: parent?.line ?? null, text: "", checked: box.content.includes(" checked"), due: null };
+      tasks.push(item.task);
+    }
+    const startsTask = item?.task?.text === "" && box?.type === "html_inline";
     const found: { item: { context: string }; at: number }[] = [];
     let line = blockLine;
     for (const token of block.children) {
       const at = lines.length - 1;
+      const before = lines[at]!.length;
       switch (token.type) {
         case "text":
         case "text_special":
@@ -99,8 +153,17 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
         case "softbreak":
         case "hardbreak":
           lines.push("");
+          bare.push("");
           line++;
           break;
+        case "attribute": {
+          const { name, value } = token.meta as { name: string; value: string };
+          lines[at] += `${name}: ${value}`;
+          const attribute = { name: name.toLowerCase(), value, line, itemLine: item?.line ?? null, context: "" };
+          attributes.push(attribute);
+          found.push({ item: attribute, at });
+          continue; // Not in `bare`.
+        }
         case "hashtag": {
           const tag = (token.meta as { tag: string }).tag;
           lines[at] += "#" + tag;
@@ -147,14 +210,20 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
         // The task checkbox and the open and close markers of emphasis, links and highlights
         // add no text.
       }
+      bare[bare.length - 1] += lines[at]!.slice(before);
     }
     const text = lines.map((l) => l.replace(/\s+/g, " ").trim());
+    if (startsTask) item!.task!.text = bare.join(" ").replace(/\s+/g, " ").trim();
     for (const { item, at } of found) item.context = text[at]!;
     const joined = text.filter(Boolean).join("\n");
     if (row) row.push(joined);
     else if (joined) blocks.push(joined);
   }
-  return { text: blocks.join("\n"), hidden: hidden.filter(Boolean).join("\n"), links, tags };
+  for (const task of tasks) {
+    const due = attributes.find((a) => a.itemLine === task.line && a.name === "due");
+    task.due = due ? parseDate(due.value) : null;
+  }
+  return { text: blocks.join("\n"), hidden: hidden.filter(Boolean).join("\n"), links, tags, attributes, tasks };
 }
 
 function decoded(href: string): string {
@@ -163,6 +232,32 @@ function decoded(href: string): string {
   } catch {
     return href;
   }
+}
+
+/**
+ * `[name: value]` at the current position: the name (a letter, then letters, digits, `_` or
+ * `-`), a colon right after it, a value without `]` or a line break, not empty once trimmed.
+ */
+const ATTRIBUTE = /^\[(\p{L}[\p{L}\p{N}_-]*):([^\]\n]*)\]/u;
+
+/**
+ * Attributes (Requirements: 19): `[name: value]`. Not inside code, and not when a link follows
+ * (`[name: x](url)` or `[name: x][ref]` stay links) or inside a link's text. `[x]` and `[ ]`
+ * have no colon, so task checkboxes are not attributes. The token keeps the name and value as
+ * written (the value trimmed).
+ */
+function attributeRule(state: StateInline, silent: boolean): boolean {
+  const start = state.pos;
+  // Silent: markdown-it is scanning a link's text (`[see [a: b]](url)`). Consuming the
+  // attribute there would read as a nested link and cancel the outer one.
+  if (silent || state.src.charCodeAt(start) !== 0x5b || state.linkLevel > 0) return false;
+  const m = ATTRIBUTE.exec(state.src.slice(start, state.posMax));
+  if (!m || !m[2]!.trim()) return false;
+  const next = state.src.charCodeAt(start + m[0].length);
+  if (next === 0x28 || next === 0x5b) return false;
+  state.push("attribute", "", 0).meta = { name: m[1], value: m[2]!.trim() };
+  state.pos = start + m[0].length;
+  return true;
 }
 
 /** What may come right after `#` in a hashtag: letters, digits, `_`, `-` and `/`. */

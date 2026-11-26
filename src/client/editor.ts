@@ -14,7 +14,17 @@ import { EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { classHighlighter, tags as t } from "@lezer/highlight";
 import { insertDue, insertTag, insertWikilink, toggleTask } from "./editor-commands";
-import { Hashtag, hashtagTag, Highlight, highlightTag } from "./markdown-syntax";
+import {
+  Attribute,
+  attributeCloseTag,
+  attributeNameTag,
+  attributeOpenTag,
+  attributeTag,
+  Hashtag,
+  hashtagTag,
+  Highlight,
+  highlightTag,
+} from "./markdown-syntax";
 
 /** The actions of the phone formatting toolbar. */
 export type EditorAction = "undo" | "task" | "wikilink" | "tag" | "due";
@@ -34,6 +44,12 @@ const highlight = HighlightStyle.define([
   { tag: highlightTag, backgroundColor: "var(--mark-bg)", color: "var(--mark-fg)" },
   // The same pill as in view mode: one CSS class for both (styles.css).
   { tag: hashtagTag, class: "hashtag" },
+  // Attributes: the same pill as in view mode, with the brackets and the name dimmed. The pill
+  // is drawn in pieces (one span per part): only the brackets carry its rounded ends.
+  { tag: attributeTag, class: "attribute" },
+  { tag: attributeNameTag, class: "attribute-name" },
+  { tag: attributeOpenTag, class: "attribute-mark attribute-open" },
+  { tag: attributeCloseTag, class: "attribute-mark attribute-close" },
   { tag: t.heading1, fontSize: "1.5rem", fontWeight: "var(--weight-strong)", color: "var(--heading)" },
   { tag: t.heading2, fontSize: "1.25rem", fontWeight: "var(--weight-strong)", color: "var(--heading)" },
   { tag: t.heading3, fontSize: "1.125rem", fontWeight: "var(--weight-strong)", color: "var(--heading)" },
@@ -67,7 +83,7 @@ export function createEditor(parent: HTMLElement, content: string, onChange: (co
         keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
         // Code blocks are coloured by their language's grammar, loaded when first used, with the
         // same classes and colours as in view mode (code-highlight.ts).
-        markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight, Hashtag] }),
+        markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight, Hashtag, Attribute] }),
         syntaxHighlighting(highlight),
         syntaxHighlighting(classHighlighter),
         EditorView.lineWrapping,

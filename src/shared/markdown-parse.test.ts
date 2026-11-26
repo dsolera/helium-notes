@@ -75,7 +75,7 @@ describe("plain text", () => {
           "See [[projects/Ideas]], [[work/Ideas|work ideas]], [the list](attachments/seed-list.txt) and https://example.com.\n",
       ),
     ).toBe(
-      "Garden plan\n[status: active]\nPlan the vegetable garden, next spring, not now.\n" +
+      "Garden plan\nstatus: active\nPlan the vegetable garden, next spring, not now.\n" +
         "See projects/Ideas, work ideas, the list and https://example.com.",
     );
   });
@@ -102,5 +102,52 @@ describe("plain text", () => {
 
   test("line breaks inside a paragraph stay, extra spaces do not", () => {
     expect(text("one   two\nthree  \nfour")).toBe("one two\nthree\nfour");
+  });
+});
+
+describe("attributes", () => {
+  test("on a line of their own or inside a sentence: the note's", () => {
+    const { attributes } = extract("# Plan\n\n[status: active]\n[Due: 2027-03-15]\n\nMet [with: Anna B] today.\n");
+    expect(attributes).toEqual([
+      { name: "status", value: "active", line: 2, itemLine: null, context: "status: active" },
+      { name: "due", value: "2027-03-15", line: 3, itemLine: null, context: "Due: 2027-03-15" },
+      { name: "with", value: "Anna B", line: 5, itemLine: null, context: "Met with: Anna B today." },
+    ]);
+  });
+
+  test("in a list item: that item's, nested items their own", () => {
+    const { attributes } = extract("- one [prio: 1]\n  more [who: me]\n  - inner [prio: 2]\n- two\n\n> quoted [q: 1]\n");
+    expect(attributes.map((a) => [a.name, a.value, a.line, a.itemLine])).toEqual([
+      ["prio", "1", 0, 0],
+      ["who", "me", 1, 0],
+      ["prio", "2", 2, 2],
+      ["q", "1", 5, null],
+    ]);
+  });
+
+  test("not links, checkboxes, wikilinks, code, empty values or names that do not start with a letter", () => {
+    const { attributes } = extract(
+      "- [x] done\n- [ ] open\n\n[a: b](https://x.y) [c: d][ref] [[e: f]] `[g: h]` [i: ] [1a: b] [j :k] [see [k: l]](u)\n\n[ref]: https://x.y\n",
+    );
+    expect(attributes).toEqual([]);
+  });
+});
+
+describe("tasks", () => {
+  test("text without attributes, checked or not, own due date, nesting", () => {
+    const { tasks } = extract(
+      "# T\n\n- [ ] Buy compost [due: 2027-02-01] #garden\n- [x] Order seeds\n  - [ ] Pick [due: 2026-02-30] varieties\n- not a task [due: 2026-01-01]\n1. [ ] Numbered\n",
+    );
+    expect(tasks).toEqual([
+      { line: 2, parentLine: null, text: "Buy compost #garden", checked: false, due: "2027-02-01" },
+      { line: 3, parentLine: null, text: "Order seeds", checked: true, due: null },
+      { line: 4, parentLine: 3, text: "Pick varieties", checked: false, due: null }, // Not a real date.
+      { line: 6, parentLine: null, text: "Numbered", checked: false, due: null },
+    ]);
+  });
+
+  test("a note's due is not its tasks'", () => {
+    const { tasks } = extract("[due: 2027-01-01]\n\n- [ ] A task\n");
+    expect(tasks[0]!.due).toBeNull();
   });
 });

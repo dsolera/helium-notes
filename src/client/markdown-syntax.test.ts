@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { GFM, parser } from "@lezer/markdown";
 import { createParser, extractNote } from "../shared/markdown-parse";
-import { Hashtag, Highlight } from "./markdown-syntax";
+import { Attribute, Hashtag, Highlight } from "./markdown-syntax";
 
-const md = parser.configure([GFM, Highlight, Hashtag]);
+const md = parser.configure([GFM, Highlight, Hashtag, Attribute]);
 
 /** The text of every Highlight node, as the editor would style it. */
 function highlights(src: string): string[] {
@@ -62,4 +62,34 @@ test("the editor finds the same hashtags as view mode", () => {
   ];
   for (const src of cases) expect(editorTags(src).map((t) => t.toLowerCase())).toEqual(viewTags(src));
   expect(editorTags("Plan #Garden/veg")).toEqual(["Garden/veg"]);
+});
+
+/** The attributes the editor marks, as `name: value`. */
+function editorAttributes(src: string): string[] {
+  const found: string[] = [];
+  md.parse(src).iterate({
+    enter(node) {
+      if (node.name === "Attribute") {
+        const m = /^\[([^:]+):([^\]]*)\]$/.exec(src.slice(node.from, node.to))!;
+        found.push(`${m[1]!.toLowerCase()}: ${m[2]!.trim()}`);
+      }
+    },
+  });
+  return found;
+}
+
+const viewAttributes = (src: string) => extractNote(viewParser, src, "Note").attributes.map((a) => `${a.name}: ${a.value}`);
+
+test("the editor finds the same attributes as view mode", () => {
+  const cases = [
+    "[status: active]\n[Due: 2027-03-15]",
+    "Met [with: Anna B] today, [prio: 1].",
+    "- [ ] Buy compost [due: 2027-02-01]\n- [x] done",
+    "| [a: 1] |\n| - |",
+    "## Heading [h: 1]",
+    "[a: b](https://x.y) [c: d][ref] [[e: f]] `[g: h]` [i: ] [1a: b] [j :k]",
+    "```\n[code: x]\n```",
+    "[#label: x] [x: #tag]",
+  ];
+  for (const src of cases) expect(editorAttributes(src)).toEqual(viewAttributes(src));
 });

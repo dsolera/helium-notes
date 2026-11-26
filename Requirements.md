@@ -54,8 +54,9 @@ Markling is built for one person. It should be simple to run, simple to understa
 ### Attributes
 
 19. Notes and list items carry attributes with the syntax `[name: value]`:
-    * On a line of its own, an attribute belongs to the note.
+    * On a line of its own, or anywhere outside a list item, an attribute belongs to the note.
     * Inline in a list item, an attribute belongs to that item.
+    * In view mode an attribute is shown as `name: value` and links to the notes with that value.
 20. Attributes are indexed and can be used in search and queries.
 21. The `due` attribute has a special meaning: it sets a **due date** (`[due: 2026-12-15]`) for a note or a list item, and drives the Todo widget.
 

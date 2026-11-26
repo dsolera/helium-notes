@@ -26,6 +26,9 @@
   /* #hashtag pills: a tint of the accent, text 4.9:1 (light) and 7.4:1 (dark) on it. */
   --tag-bg: light-dark(#e8eff8, #1f2a37);
   --tag-fg: light-dark(#3b68a3, #9dbbe0);
+  /* [name: value] attribute pills: grey, the text 12.5:1 / 11.1:1 and the name 5.3:1 / 5.5:1 on them. */
+  --attr-bg: light-dark(#e9edf1, #262e37);
+  --attr-name: light-dark(#56626f, #9aa5b1);
   /* Code colours, shared by view mode and the editor. Colour and italic only, never weight. */
   --code-keyword: light-dark(#a626a4, #d19ce8);
   --code-string: light-dark(#2f7d32, #98c379);
@@ -440,6 +443,56 @@ button.danger {
   display: none;
 }
 
+/*
+ * Tasks found by is:open and the like (search-view.ts): the checkbox state as a small box drawn
+ * like the task checkboxes in notes (not a control: the row opens the note), the text, then the
+ * note and the due date, in the danger colour once past.
+ */
+.task-result .item-head {
+  flex-wrap: nowrap;
+  column-gap: 0.5rem;
+}
+
+.task-box {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 0.875em;
+  height: 0.875em;
+  /* On the first line of the text, as in notes. */
+  margin-top: 0.3125em;
+  background: var(--bg);
+  border: 2px solid var(--muted);
+  border-radius: 0.2em;
+}
+
+.task-box.checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* The tick: the same mask as the task checkboxes in notes. */
+.task-box.checked::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 0.6em;
+  height: 0.6em;
+  background: var(--accent-fg);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 12.5 5 5 11-11'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.task-result.done .task-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.task-due.overdue {
+  color: var(--danger);
+}
+
 /* "Files": attachments found by name, under the notes. */
 .search-group {
   margin: 1.5rem 0 0.25rem;
@@ -796,13 +849,15 @@ button.danger {
 }
 
 /*
- * A #hashtag, the same in view mode (a link to the search for the tag, markdown.ts) and in the
- * editor (editor.ts): a pill at the size of the text around it. No padding, so the text keeps
- * its place on the monospace grid and lines break at the same place in both modes: the pill's
- * ends are two copies of the background, 0.2em to each side (box-shadow takes no room). Inline,
- * so a long nested tag wraps, each piece keeping its rounded ends.
+ * A #hashtag or a [name: value] attribute, the same in view mode (a link to the search for it,
+ * markdown.ts) and in the editor (editor.ts): a pill at the size of the text around it. No
+ * padding, so the text keeps its place on the monospace grid and lines break at the same place
+ * in both modes: the pill's ends are two copies of the background, 0.2em to each side
+ * (box-shadow takes no room). Inline, so a long one wraps, each piece keeping its rounded ends.
+ * Tags are blue, attributes grey with their name dimmed.
  */
-.hashtag {
+.hashtag,
+.attribute {
   --pill: var(--tag-bg);
   color: var(--tag-fg);
   text-decoration: none;
@@ -815,19 +870,63 @@ button.danger {
   box-decoration-break: clone;
 }
 
-.markdown a.hashtag {
+.attribute {
+  --pill: var(--attr-bg);
+  color: var(--fg);
+}
+
+/*
+ * In the editor an attribute is several spans side by side (`[`, `name:`, the value, `]`), each
+ * with the classes above. Only the brackets get the pill's rounded ends and the shadows that
+ * widen it, so no piece is drawn over the text of the one before it.
+ */
+.cm-content .attribute {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.cm-content .attribute.attribute-open {
+  border-radius: 0.35em 0 0 0.35em;
+  box-shadow: -0.2em 0 0 var(--pill);
+}
+
+.cm-content .attribute.attribute-close {
+  border-radius: 0 0.35em 0.35em 0;
+  box-shadow: 0.2em 0 0 var(--pill);
+}
+
+/* A short value on one line (markdown.ts): a date never breaks after its hyphens. */
+.attribute-value {
+  white-space: nowrap;
+}
+
+/* In view mode `name:`; in the editor also the brackets, which view mode does not show. */
+.attribute-name,
+.attribute-mark {
+  color: var(--attr-name);
+}
+
+.markdown :is(a.hashtag, a.attribute) {
   overflow-wrap: anywhere;
 }
 
-.markdown a.hashtag:active {
+.markdown :is(a.hashtag, a.attribute):active {
   --pill: var(--accent);
   color: var(--accent-fg);
 }
 
+.markdown a.attribute:active .attribute-name {
+  color: inherit;
+}
+
 @media (hover: hover) {
-  .markdown a.hashtag:hover {
+  .markdown :is(a.hashtag, a.attribute):hover {
     --pill: var(--accent);
     color: var(--accent-fg);
+  }
+
+  .markdown a.attribute:hover .attribute-name {
+    color: inherit;
   }
 }
 

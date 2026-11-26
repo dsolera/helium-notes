@@ -71,3 +71,50 @@ export const Hashtag: MarkdownConfig = {
     },
   ],
 };
+
+/** An attribute, `[name: value]`, its opening and closing brackets and `name:` inside it. */
+export const attributeTag = Tag.define();
+export const attributeNameTag = Tag.define();
+export const attributeOpenTag = Tag.define();
+export const attributeCloseTag = Tag.define();
+
+/** The same rule as view mode's (attributeRule in markdown-parse.ts). */
+const ATTRIBUTE = /^\[(\p{L}[\p{L}\p{N}_-]*):([^\]\n]*)\]/u;
+
+/**
+ * `[name: value]` attributes for the editor's Markdown parser, with view mode's rule
+ * (markdown-parse.ts): a name, a colon right after it, a value that is not empty, and no link
+ * after it (`[a: b](url)` stays a link) or around it. The node covers the whole attribute, with
+ * the brackets (`AttributeOpen`, `AttributeClose`) and `name:` (`AttributeName`) as parts, so
+ * the editor can dim them, and round the pill's two ends only (styles.css).
+ */
+export const Attribute: MarkdownConfig = {
+  defineNodes: [
+    { name: "Attribute", style: { "Attribute/...": attributeTag } },
+    { name: "AttributeName", style: attributeNameTag },
+    { name: "AttributeOpen", style: attributeOpenTag },
+    { name: "AttributeClose", style: attributeCloseTag },
+  ],
+  parseInline: [
+    {
+      name: "Attribute",
+      parse(cx, next, pos) {
+        if (next !== 91 || cx.hasOpenLink) return -1;
+        const m = ATTRIBUTE.exec(cx.slice(pos, cx.end));
+        if (!m || !m[2]!.trim()) return -1;
+        const end = pos + m[0].length;
+        const after = cx.char(end);
+        if (after === 40 || after === 91) return -1;
+        const nameEnd = pos + 1 + m[1]!.length + 1;
+        return cx.addElement(
+          cx.elt("Attribute", pos, end, [
+            cx.elt("AttributeOpen", pos, pos + 1),
+            cx.elt("AttributeName", pos + 1, nameEnd),
+            cx.elt("AttributeClose", end - 1, end),
+          ]),
+        );
+      },
+      before: "Link",
+    },
+  ],
+};

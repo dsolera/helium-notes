@@ -1,0 +1,41 @@
+/**
+ * Attribute values with a type (Requirements: 19–21), shared by the index (which stores them)
+ * and the query parser (which compares with them): a date, a number, or text.
+ */
+
+/**
+ * A date, `2026-12-15`, optionally with a time, `2026-12-15 14:30` (or with `T`), as
+ * `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`: strings in this form sort like the dates they are. Null
+ * when the text is not a date, or not a real one (`2026-02-30`).
+ */
+export function parseDate(text: string): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?$/.exec(text.trim());
+  if (!m) return null;
+  const [, y, mo, d, h, mi] = m;
+  const date = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d)));
+  if (date.getUTCFullYear() !== Number(y) || date.getUTCMonth() !== Number(mo) - 1 || date.getUTCDate() !== Number(d)) {
+    return null;
+  }
+  if (h === undefined) return `${y}-${mo}-${d}`;
+  if (Number(h) > 23 || Number(mi) > 59) return null;
+  return `${y}-${mo}-${d} ${h}:${mi}`;
+}
+
+/** A number, `4`, `-2`, `2.5`; null otherwise (`30 min` is text). */
+export function parseNumber(text: string): number | null {
+  return /^-?\d+(?:\.\d+)?$/.test(text.trim()) ? Number(text.trim()) : null;
+}
+
+/** The local date `days` from `now`, as `YYYY-MM-DD`. */
+export function localDate(now: Date, days = 0): string {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** `today`, `today+7`, `today-1` in a query, as a date; null for anything else. */
+export function relativeDate(text: string, now: Date): string | null {
+  const m = /^today(?:([+-])(\d{1,4}))?$/i.exec(text.trim());
+  if (!m) return null;
+  return localDate(now, m[1] ? (m[1] === "-" ? -1 : 1) * Number(m[2]) : 0);
+}
