@@ -172,9 +172,15 @@ Later, saving could continue in the background instead (Done always leaves); see
 
 **Pinned to both edges, not `height: 100%`.** Android Chrome resolves percentage heights against the viewport *with its address bar shown*, even while the bar is hidden. A column of `height: 100%` therefore ended one address-bar height above the bottom of the screen whenever the bar was hidden (for example after scrolling down before tapping Edit), and the empty strip under the toolbar looked like a toolbar twice as tall. The column is `top: 0; bottom: 0` instead. This was also the likely cause of the "twice as tall until scrolling up" seen with the earlier overlay.
 
-**No `viewport-fit=cover`.** With it, Android Chrome draws the page behind the gesture navigation bar and reports that bar's height as `env(safe-area-inset-bottom)`; the toolbar's safe-area padding then made it twice as tall. Without it, browsers keep the page clear of notches, the home indicator and system bars themselves (on iPhone too), and the insets are 0. The `env(safe-area-inset-*)` padding stays in the CSS, harmless, in case an installed app ever needs to draw edge to edge.
+**No `viewport-fit=cover`.** With it, Android Chrome draws the page behind the gesture navigation bar and reports that bar's height as `env(safe-area-inset-bottom)`; the toolbar's safe-area padding then made it twice as tall. Without it, iPhones keep the page clear of notches and the home indicator, and the insets are 0.
 
-**Open bug:** on a real Android phone the toolbar still looks about twice as tall; see [known-issues.md](known-issues.md).
+**No bottom safe-area inset while editing** (2026-11-26, later). Removing `viewport-fit=cover` was not enough. After the keyboard is collapsed, Android Chrome still reports the navigation bar's height as `env(safe-area-inset-bottom)`, although the page ends above that bar (the address bar is shown, and the navigation bar is below the page). While the keyboard is open the inset is 0. So the toolbar's `padding-bottom: env(safe-area-inset-bottom)` made it one navigation bar taller whenever the keyboard was collapsed, until it opened again.
+
+* The first attempt moved the inset to the column's `bottom` instead. The toolbar kept its height, but the same strip appeared below it in the page background: the inset itself is wrong there, not where it is applied.
+* So while editing, nothing uses the bottom inset: the column ends at `bottom: 0`, the toolbar's padding has none (53px tall, always), and neither has the note above it.
+* If the page ever did extend behind the navigation bar, the bar would cover the bottom of the toolbar. That needs `viewport-fit=cover` or a scrolled-away chin, and in editing the page neither has the setting nor scrolls.
+
+Confirmed on the developer's Android phone in Chrome (2026-11-26): the toolbar keeps its height after the keyboard is collapsed. Not yet tried in the installed PWA, which does not exist yet: the test is in [later.md](later.md), "Test the phone toolbar in the installed PWA".
 
 **Focus.** The buttons cancel `pointerdown`/`mousedown` and are not focusable, so tapping them never takes the focus from the editor and the keyboard stays open.
 

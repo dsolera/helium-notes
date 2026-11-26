@@ -770,6 +770,9 @@ button.danger {
    * Pinned to the top and the bottom of the screen, not `height: 100%`: Android Chrome resolves
    * percentage heights against the viewport with its address bar shown, so with the bar hidden
    * the column ended one bar-height above the bottom, which looked like a toolbar twice as tall.
+   * No env(safe-area-inset-bottom) here or in the toolbar: after the keyboard closes, Android
+   * Chrome reports the navigation bar's height there although the page already ends above that
+   * bar (0 while the keyboard is open), which left a strip one bar tall under the toolbar.
    * On iOS the height comes from the visual viewport instead (and wins over `bottom`).
    */
   html.editing .shell {
@@ -787,19 +790,21 @@ button.danger {
     flex: none;
   }
 
+  /* Not at the bottom of the screen here (the toolbar is), so no bottom inset either. */
   html.editing .shell > .content {
     flex: 1 1 auto;
     min-height: 0;
     width: 100%;
+    padding-bottom: 1rem;
     overflow-y: auto;
     overscroll-behavior: contain;
   }
 
+  /* Always the same height: no bottom inset in the padding (see the column above). */
   html.editing .format-toolbar {
     display: flex;
     flex: none;
-    padding: 0.25rem calc(env(safe-area-inset-right) + 0.25rem) calc(env(safe-area-inset-bottom) + 0.25rem)
-      calc(env(safe-area-inset-left) + 0.25rem);
+    padding: 0.25rem calc(env(safe-area-inset-right) + 0.25rem) 0.25rem calc(env(safe-area-inset-left) + 0.25rem);
     background: var(--surface);
     border-top: 1px solid var(--border);
   }
