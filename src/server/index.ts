@@ -1,7 +1,7 @@
 import { Auth, passwordFile } from "./auth/auth";
 import { PasswordStore } from "./auth/password";
 import { loadConfig } from "./config";
-import { NoteIndex } from "./search-index";
+import { deleteIndexFiles, INDEX_FILE, NoteIndex } from "./search-index";
 import { startServer } from "./server";
 import { ensureDataDirs } from "./storage";
 
@@ -66,10 +66,26 @@ async function main(): Promise<void> {
   }
 }
 
+/**
+ * `markling reindex`: deletes the search index. A running server notices at the next search or
+ * backlinks request and rebuilds it from the notes; a stopped one rebuilds it when it starts.
+ * Only deletes files, so it is safe to run as any user (as `reset-password`).
+ */
+function reindex(): never {
+  const existed = deleteIndexFiles(config.dataDir);
+  console.log(
+    `${existed ? `Deleted ${INDEX_FILE}` : `No ${INDEX_FILE} to delete`}. Markling rebuilds the index from the notes ` +
+      "at the next search or opened note if it is running, or when it starts.",
+  );
+  process.exit(0);
+}
+
 if (process.argv.includes("healthcheck")) {
   await healthcheck();
 } else if (process.argv.includes("reset-password")) {
   await resetPassword();
+} else if (process.argv.includes("reindex")) {
+  reindex();
 } else {
   await main();
 }

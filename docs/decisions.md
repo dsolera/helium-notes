@@ -273,7 +273,11 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 * **Every 5 minutes** a re-scan runs anyway: inotify can overflow, and gives no events for network shares or some Docker Desktop bind mounts.
 * Re-scans never overlap; one asked for during another runs once more after it.
 * Time and size together miss only a rewrite of the same size within the file system's time resolution (nanoseconds on ext4), which in practice does not happen with edits.
-* **The index file deleted while running** is noticed by the next re-scan and rebuilt. To rebuild by hand: delete `.index.db` (and `-wal`, `-shm`) and restart, or just wait for the next change.
+* **Rebuilding by hand: `markling reindex`** (changed 2026-11-26; README for both setups). Needed rarely, for example after a tool rewrote a note keeping its size and modification time, which a re-scan cannot see.
+    * The command only deletes the index files, like `reset-password`, so it is safe to run as any user: `docker exec` runs as root by default, and a database it built would belong to root and could not be written by the server.
+    * The server checks that its file still exists at every search and backlinks request (one `stat`), and at every re-scan. Once it is gone, it starts over: the first answer is empty with `indexing: true` (the search page says the index is being built), and a few hundred milliseconds later results are back for the sample notes. A stopped server builds it on start.
+    * Deleting `.index.db` (with `-wal` and `-shm`) by hand has the same effect.
+    * No button in the app: it would need an API route that changes state, for something the index rarely needs. It can come with a settings page.
 
 **Search** (`GET /api/search?q=`). The query is parsed into terms by `query.ts`, separately from how they are searched, so the full syntax of requirement 23 (`name:value`, `due<…`, `is:task`) can be added as new kinds of terms:
 

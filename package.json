@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "build": "bun build --compile --minify --splitting --sourcemap --target=bun-linux-x64-baseline src/server/index.ts --outfile dist/markling",
     "test": "bun test",
-    "reset-password": "bun src/server/index.ts reset-password"
+    "reset-password": "bun src/server/index.ts reset-password",
+    "reindex": "bun src/server/index.ts reindex"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",

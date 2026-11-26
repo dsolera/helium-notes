@@ -3,7 +3,7 @@ import { cp, mkdir, mkdtemp, rename, rm, symlink, utimes, writeFile } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseQuery } from "../shared/query";
-import { INDEX_FILE, MARK_END, MARK_START, NoteIndex } from "./search-index";
+import { deleteIndexFiles, INDEX_FILE, MARK_END, MARK_START, NoteIndex } from "./search-index";
 
 const SAMPLES = join(import.meta.dir, "..", "..", "samples", "notes");
 
@@ -77,6 +77,26 @@ describe("building", () => {
     await rm(join(dataDir, INDEX_FILE));
     await index.rescan();
     expect(paths(index, "basil")).toContain("recipes/Pasta al pomodoro");
+  });
+
+  test("markling reindex: deleted while running, rebuilt at the next request", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(deleteIndexFiles(dataDir)).toBe(true);
+    expect(await Bun.file(join(dataDir, INDEX_FILE)).exists()).toBe(false);
+    // The next search notices, starts over and says so while rebuilding.
+    index.search(parseQuery("basil"));
+    expect(index.indexing).toBe(true);
+    expect(await Bun.file(join(dataDir, INDEX_FILE)).exists()).toBe(true);
+    await index.rescan();
+    expect(index.indexing).toBe(false);
+    expect(paths(index, "basil")).toContain("recipes/Pasta al pomodoro");
+    expect(index.backlinks("work/Ideas").map((b) => b.path)).toEqual(["Welcome"]);
+    // Nothing to delete is not an error.
+    index.close();
+    open.pop();
+    deleteIndexFiles(dataDir);
+    expect(deleteIndexFiles(dataDir)).toBe(false);
   });
 });
 

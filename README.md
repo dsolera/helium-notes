@@ -45,6 +45,14 @@ docker exec markling /app/markling reset-password
 docker compose -f compose.image.yaml exec markling /app/markling reset-password
 ```
 
+Rebuild the search index: it is kept up to date by itself, including after changes made with other tools, but can be rebuilt from the notes at any time. The command deletes `/data/.index.db`; the running server rebuilds it at the next search or opened note (or on start, if it is stopped).
+
+```sh
+docker exec markling /app/markling reindex
+# or
+docker compose -f compose.image.yaml exec markling /app/markling reindex
+```
+
 | Variable | Default | Meaning |
 |---|---|---|
 | `MARKLING_PORT` | `3000` | HTTP port inside the container |
@@ -104,6 +112,14 @@ On first start the setup code is printed in the `docker compose up` output. To r
 docker compose exec markling bun run reset-password
 # or
 docker exec markling-dev bun run reset-password
+```
+
+To rebuild the development search index:
+
+```sh
+docker compose exec markling bun run reindex
+# or
+docker exec markling-dev bun run reindex
 ```
 
 ### Sample notes

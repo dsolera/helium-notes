@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { existsSync, rmSync, watch, type FSWatcher } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { noteFolder, noteName, resolveWikilink } from "../shared/links";
 import { createParser, extractLinksAndTags } from "../shared/markdown-parse";
 import type { Term } from "../shared/query";
@@ -9,6 +9,18 @@ import { NOTES_DIR } from "./storage";
 
 /** The index file in the data volume. Deletable at any time: it is rebuilt from the notes. */
 export const INDEX_FILE = ".index.db";
+
+/**
+ * Deletes the index files (`markling reindex`). Only deletes, so it is safe to run as any user,
+ * also while the server runs: the server notices at the next search or backlinks request (or
+ * re-scan) and rebuilds the index as its own user.
+ */
+export function deleteIndexFiles(dataDir: string): boolean {
+  const file = join(dataDir, INDEX_FILE);
+  const existed = existsSync(file);
+  for (const suffix of ["", "-wal", "-shm"]) rmSync(file + suffix, { force: true });
+  return existed;
+}
 
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
 const SCHEMA_VERSION = 2;
@@ -131,7 +143,6 @@ export class NoteIndex {
     this.db = this.open();
     const started = performance.now();
     this.ready = this.rescan().then(() => {
-      this.built = true;
       this.log(`Index: ${this.count()} notes, up to date in ${Math.round(performance.now() - started)} ms`);
     });
     if (options.watch ?? true) this.startWatching(options.debounceMs ?? 300);
@@ -143,7 +154,10 @@ export class NoteIndex {
     }
   }
 
-  /** Whether the first scan after start-up is still running (search results may be incomplete). */
+  /**
+   * Whether the index is being built, after start-up or after it was deleted: search results
+   * and backlinks may be incomplete.
+   */
   get indexing(): boolean {
     return !this.built;
   }
@@ -187,7 +201,7 @@ export class NoteIndex {
   }
 
   private deleteFiles(): void {
-    for (const suffix of ["", "-wal", "-shm"]) rmSync(this.file + suffix, { force: true });
+    deleteIndexFiles(dirname(this.file));
   }
 
   /** Starts over with an empty index, for example after its file was deleted. */
@@ -200,6 +214,15 @@ export class NoteIndex {
     this.deleteFiles();
     this.db = this.open();
     this.paths = null;
+    this.built = false;
+  }
+
+  /**
+   * Starts rebuilding at once if the index file was deleted (`markling reindex`), rather than
+   * at the next change or periodic re-scan. One `stat` per request.
+   */
+  private noticeDeleted(): void {
+    if (!this.closed && !existsSync(this.file)) void this.rescan();
   }
 
   private startWatching(debounceMs: number): void {
@@ -246,6 +269,7 @@ export class NoteIndex {
           await this.scanOnce().catch((e) => this.log(`Index: rebuilding failed (${(e as Error).message})`));
         }
       } while (this.again && !this.closed);
+      if (!this.closed) this.built = true;
     })().finally(() => {
       this.running = null;
     });
@@ -371,6 +395,7 @@ export class NoteIndex {
    * with its first link; the note's links to itself are left out.
    */
   backlinks(path: string): Backlink[] {
+    this.noticeDeleted();
     const rows = this.db
       .query<
         { path: string; name: string; folder: string; kind: string; target: string; line: number; context: string },
@@ -398,6 +423,7 @@ export class NoteIndex {
    * and whether there are more.
    */
   search(terms: Term[], limit = 30): { results: SearchResult[]; more: boolean } {
+    this.noticeDeleted();
     const text = terms.filter((t): t is Exclude<Term, { kind: "tag" }> => t.kind !== "tag" && hasWord(t.text));
     const positive = text.filter((t) => !t.negated);
     const negative = text.filter((t) => t.negated);
