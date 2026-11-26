@@ -12,6 +12,8 @@
 #   PUID / PGID         owner of the files    (default: 1000)
 #   MARKLING_TRUSTED_PROXIES  reverse proxies allowed to set X-Forwarded-For,
 #                       e.g. 172.16.0.0/12    (default: none, see README.md)
+#   TZ                  time zone, e.g. Europe/Rome: what "today" means in
+#                       searches              (default: UTC)
 
 # Own project name, so it can run next to the development compose.yaml.
 name: markling
@@ -24,6 +26,7 @@ services:
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
       MARKLING_TRUSTED_PROXIES: ${MARKLING_TRUSTED_PROXIES:-}
+      TZ: ${TZ:-UTC}
     ports:
       - "${MARKLING_HOST_PORT:-3000}:3000"
     volumes:

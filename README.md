@@ -22,6 +22,7 @@ docker run -d --name markling --restart unless-stopped \
   -v /path/to/notes:/data \
   -e PUID=1000 -e PGID=1000 \
   -e MARKLING_TRUSTED_PROXIES=172.16.0.0/12 \
+  -e TZ=Europe/Rome \
   markling:latest
 ```
 
@@ -59,6 +60,7 @@ docker compose -f compose.image.yaml exec markling /app/markling reindex
 | `MARKLING_DATA_DIR` | `/data` | Folder holding all application data |
 | `PUID` / `PGID` | `1000` | User and group that own the files in the data folder |
 | `MARKLING_TRUSTED_PROXIES` | none | Reverse proxies allowed to set the client address with `X-Forwarded-For`, as addresses or CIDR ranges separated by commas, e.g. `172.16.0.0/12` |
+| `TZ` | `UTC` | Time zone, e.g. `Europe/Rome` ([list](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)). Decides what `today`, `tomorrow` and `yesterday` mean in searches (`due<today`), and so which tasks are overdue. Without it, the day changes at midnight UTC. |
 
 ### Custom icon
 
@@ -99,12 +101,21 @@ docker run --rm -it --init --name markling-dev \
   -e HOME=/tmp \
   -e BUN_INSTALL_CACHE_DIR=/app/.cache/bun \
   -e NODE_ENV=development \
+  -e TZ="${TZ:-$(cat /etc/timezone 2>/dev/null || echo UTC)}" \
   -e MARKLING_DATA_DIR=/data \
   -e MARKLING_PORT=3000 \
   oven/bun:1.4 sh -c "bun install && bun run dev"
 ```
 
 Open `http://<vm-ip>:3000` from a computer or phone on the local network. Changes to the server reload automatically and the client uses hot module replacement. Development data is stored in `./data`, mounted at `/data` as in production, and is not committed.
+
+Time zone: Bun follows the `TZ` variable only, not the time zone set in the VM (`timedatectl`), so development would otherwise run on UTC and `today` in searches would change at midnight UTC. The plain `docker run` command above reads the VM's setting from `/etc/timezone`. For Docker Compose, write it once into `.env` next to `compose.yaml` (not committed), which Compose reads by itself:
+
+```sh
+echo "TZ=$(cat /etc/timezone)" >> .env
+```
+
+A running dev server picks it up when its container is recreated, with `docker compose up`; `docker compose restart` keeps the old settings.
 
 On first start the setup code is printed in the `docker compose up` output. To reset the development password (the dev server must be running):
 

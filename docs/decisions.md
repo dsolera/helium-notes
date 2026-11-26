@@ -381,7 +381,7 @@ The index's schema version went to 2 with this change, so an existing index is r
 **Query terms** (`query.ts`):
 
 * `name:value`: equals; `name<value`, `<=`, `>`, `>=`: compares. Quotes for spaces: `with:"Anna B"`. The query value's type chooses the comparison: a date compares dates (only the day, when the query gives no time, so `due:2026-12-15` also matches `2026-12-15 14:30`), a number numbers, anything else text; a stored value of another type never matches.
-* `today`, `tomorrow`, `yesterday`, each with an optional `+N` or `-N` days (`today+7`, `tomorrow+1`): dates relative to the server's local date (the container's time zone, UTC unless set).
+* `today`, `tomorrow`, `yesterday`, each with an optional `+N` or `-N` days (`today+7`, `tomorrow+1`): dates relative to the server's local date: the container's time zone, set with `TZ` (README), UTC without it.
 * `has:name`: the attribute with any value.
 * `is:task`, `is:open`, `is:done`: tasks instead of notes; `-is:done` with one of them narrows.
 * A value starting with `//` is not an attribute term, so `https://…` stays a word; times like `10:30` are words too (a name starts with a letter). `is:` with anything else is an attribute called `is`.
