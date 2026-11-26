@@ -448,3 +448,24 @@ The index's schema version went to 2 with this change, so an existing index is r
 * Asking again rather than for the next page (an offset) keeps it simple: the slowest search, `is:open` alone, sorts every task anyway, and the answers stay small.
 * The button sets no `display` in CSS: that would override its `hidden` attribute (it did, for a while, under a single result).
 
+## Renaming and moving notes (2026-11-26)
+
+**Decision.** Tapping a note's name in the top bar (in view mode) opens a dialog to rename it, move it to another folder, or both (Requirements: 15). The server renames the file and rewrites the links to it in every other note.
+
+**Tap, not double-click.** Phones have no double-click: a double tap zooms or selects a word. A single tap (or click) on the name is the same everywhere; on a desktop a dotted underline on hover, and a "Rename or move" tooltip, say it can be clicked. While editing it does nothing: Done comes first, so nothing unsaved is left behind.
+
+**The dialog**: a native `<dialog>` with the name (selected, so typing replaces it) and the folder (the existing folders offered; a new one is created). Refused in the dialog, before anything changes: an empty name, `/` in the name (the folder field moves the note), a name starting with a dot, a note already at the new path, a note changed elsewhere since it was opened (the same version check as saving). A change of case only works, through a temporary name. Afterwards the note opens at its new address, which replaces the old one in the history (Back does not lead to a note that no longer exists), with a banner: "Renamed. Links updated in 3 notes." Unsaved edits kept on the device follow the note.
+
+**`POST /api/note/rename`** with `{path, to, base}`, behind the session check, in the same queue as saves so nothing is written meanwhile. The index is brought up to date first, then:
+
+* **Which notes may change**: those with a wikilink by the old or the new name, or a relative link to the note (`linkCandidates` in the index), and the note itself. Each is read from disk and checked with the resolution rules: the index only narrows the search.
+* **Wikilinks to the note** get the shortest target that reaches it at its new path from that note: its name, or its name with as many folders as needed. `#heading` and `|text` are kept. `[[Garden plan#Layout|the beds]]` → `[[Vegetable garden#Layout|the beds]]`.
+* **Wikilinks that would change by accident** keep their target: a new name shared with another note could take over `[[Ideas]]` links meant for that one; those are rewritten with the folder. Links to missing notes stay as they are, even if the new name now completes them.
+* **Relative Markdown links to the note** are recomputed from each note's folder, special characters escaped (`%20`).
+* **The moved note's own links**: when its folder changes, every relative link (images, attachments, notes) is recomputed so it still reaches the same file (`attachments/a.png` → `../../projects/attachments/a.png`), and its wikilinks are adjusted where the new folder's preference would pick another note. Renamed in its folder, nothing in it changes. Its attachments stay where they are: see later.md, "Revisit where attachments are kept".
+* **Only lines with links** (from the parser, plus the next two, for a link whose text spans lines) are rewritten, so code blocks are never touched. Known limit: on such a line, a link-like text in inline code (`` `[[Garden plan]]` ``) beside a real link would be rewritten too.
+* Changed notes are written atomically, as saves are. One open in an editor on another device gets the usual "changed elsewhere" conflict on its next save; nothing is overwritten.
+* The answer gives the new path and version, and the notes whose links changed. The rewriting rules are pure functions (`rename.ts`), tested on their own; the route has its own tests on a fresh copy of the sample notes each time.
+
+**Not yet**: renaming folders, moving attachments (the attachment manager), undo (git covers it for now).
+

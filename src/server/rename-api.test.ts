@@ -1,0 +1,154 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { cp, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseQuery } from "../shared/query";
+import { createApi } from "./api";
+import { Auth } from "./auth/auth";
+import { SESSION_COOKIE } from "./auth/routes";
+import type { Config } from "./config";
+import { noteVersion } from "./notes";
+import { NoteIndex } from "./search-index";
+
+const SAMPLES = join(import.meta.dir, "..", "..", "samples", "notes");
+
+let dataDir: string;
+let notes: string;
+let auth: Auth;
+let index: NoteIndex;
+let api: ReturnType<typeof createApi>;
+let cookie: string;
+
+// A fresh copy of the sample notes for every test: renames change them.
+beforeEach(async () => {
+  dataDir = await mkdtemp(join(tmpdir(), "markling-rename-"));
+  notes = join(dataDir, "notes");
+  await cp(SAMPLES, notes, { recursive: true });
+  index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
+  await index.ready;
+  auth = await Auth.open({ dataDir, log: () => {} });
+  await auth.passwords.set("correct horse");
+  cookie = `${SESSION_COOKIE}=${auth.sessions.create("test", false).token}`;
+  const config: Config = { port: 0, host: "127.0.0.1", dataDir, dev: false, version: "test", trustedProxies: [] };
+  api = createApi(config, auth, index);
+});
+
+afterEach(async () => {
+  index.close();
+  auth.close();
+  await rm(dataDir, { recursive: true, force: true });
+});
+
+const read = (path: string) => readFile(join(notes, path + ".md"), "utf8");
+const exists = (path: string) => stat(join(notes, path)).then(() => true, () => false);
+
+async function rename(path: string, to: string, base?: string): Promise<Response> {
+  return api.fetch(
+    new Request("http://markling.test/api/note/rename", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ path, to, base: base ?? noteVersion(await read(path).catch(() => "")) }),
+    }),
+    {},
+  );
+}
+
+describe("renaming", () => {
+  test("in its folder: the file moves, links to it change everywhere", async () => {
+    const res = await rename("projects/Garden plan", "projects/Vegetable garden");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { path: string; version: string; updated: string[] };
+    expect(body.path).toBe("projects/Vegetable garden");
+    expect(body.updated).toEqual([
+      "journal/2026-11-24",
+      "journal/2026-11-25",
+      "Markdown showcase",
+      "projects/Ideas",
+      "recipes/Pasta al pomodoro",
+      "Welcome",
+    ]);
+    expect(await exists("projects/Garden plan.md")).toBe(false);
+    const moved = await read("projects/Vegetable garden");
+    expect(body.version).toBe(noteVersion(moved));
+    expect(moved).toStartWith("# Garden plan\n"); // The heading is the user's text: unchanged.
+    expect(moved).toContain("![Layout of the beds](attachments/garden-layout.svg)"); // Same folder: as written.
+    expect(await read("Welcome")).toContain("- [[Vegetable garden]]: a project note");
+    expect(await read("projects/Ideas")).toContain("Back to the [[Vegetable garden]].");
+    expect(await read("Markdown showcase")).toContain("[Garden plan](projects/Vegetable%20garden.md)");
+    // The index follows at once.
+    expect(index.backlinks("projects/Vegetable garden").length).toBe(6);
+    expect(index.backlinks("projects/Garden plan")).toEqual([]);
+    expect(index.search(parseQuery("vegetable")).results[0]!.path).toBe("projects/Vegetable garden");
+  });
+
+  test("to another folder: its own links still reach its images and notes", async () => {
+    const res = await rename("projects/Garden plan", "archive/2026/Garden plan");
+    expect(res.status).toBe(200);
+    const moved = await read("archive/2026/Garden plan");
+    expect(moved).toContain("![Layout of the beds](../../projects/attachments/garden-layout.svg)");
+    expect(moved).toContain("[seed-list.txt](../../projects/attachments/seed-list.txt)");
+    expect(moved).toContain("[[projects/Ideas]]"); // Was already explicit: unchanged.
+    // The name is still unique, so [[Garden plan]] elsewhere still reaches it: not rewritten.
+    const { updated } = (await res.json()) as { updated: string[] };
+    expect(updated).toEqual(["Markdown showcase"]); // Only its relative link.
+    expect(await read("Markdown showcase")).toContain("[Garden plan](archive/2026/Garden%20plan.md)");
+    expect(await read("Welcome")).toContain("- [[Garden plan]]: a project note");
+  });
+
+  test("a change of case only", async () => {
+    expect((await rename("Welcome", "welcome")).status).toBe(200);
+    expect(await read("welcome")).toStartWith("# Welcome to Markling");
+    expect(index.allPaths()).toContain("welcome");
+    expect(index.allPaths()).not.toContain("Welcome");
+  });
+
+  test("to the same path: nothing to do", async () => {
+    const res = await rename("Welcome", "Welcome");
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { updated: string[] }).updated).toEqual([]);
+  });
+});
+
+describe("refused", () => {
+  test("a note already there, or a changed note", async () => {
+    expect((await rename("projects/Ideas", "work/Ideas")).status).toBe(409);
+    const res = await rename("Welcome", "Hello", "an old version");
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string; content: string }).content).toStartWith("# Welcome");
+    expect(await exists("Welcome.md")).toBe(true);
+    expect(await exists("Hello.md")).toBe(false);
+  });
+
+  test("names a note may not have, and notes that do not exist", async () => {
+    for (const to of ["", "/Plan", "Plan/", ".hidden", "a/.git/b", "../outside", "a/../b", "a\\b", " Plan"]) {
+      expect((await rename("Welcome", to)).status).toBe(400);
+    }
+    expect((await rename("Nowhere", "Somewhere", "x")).status).toBe(404);
+    expect(await exists("Welcome.md")).toBe(true);
+  });
+
+  test("never out of the notes folder, through a symbolic link", async () => {
+    await writeFile(join(dataDir, "outside.md"), "outside\n");
+    await symlink(join(dataDir, "outside.md"), join(notes, "escape.md"));
+    await symlink(dataDir, join(notes, "escape-dir"));
+    expect((await rename("escape", "Inside", noteVersion("outside\n"))).status).toBe(404);
+    expect((await rename("Welcome", "escape-dir/Welcome")).status).toBe(400);
+    expect(await exists("Welcome.md")).toBe(true);
+    expect(await stat(join(dataDir, "Welcome.md")).catch(() => null)).toBeNull();
+  });
+
+  test("bad requests and no session", async () => {
+    const post = (body: string, withCookie = true) =>
+      api.fetch(
+        new Request("http://markling.test/api/note/rename", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(withCookie ? { Cookie: cookie } : {}) },
+          body,
+        }),
+        {},
+      );
+    expect((await post("not json")).status).toBe(400);
+    expect((await post(JSON.stringify({ path: "Welcome", to: "X" }))).status).toBe(400);
+    expect((await post(JSON.stringify({ path: "Welcome", to: "X", base: "v" }), false)).status).toBe(401);
+  });
+});

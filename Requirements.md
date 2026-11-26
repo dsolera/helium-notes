@@ -44,6 +44,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 13. A link to a note that does not exist yet is shown as such, and opening it creates the note: in the folder given in the link, or at the top of the `notes` folder when the link has none.
 14. Each note shows its **backlinks** (the notes that link to it, through wikilinks or relative Markdown links), each with the line that holds the link.
 15. When a note is renamed or moved to another folder, all wikilinks pointing to it are updated in every other note. Relative links to attachments inside a moved note are updated too, and so are links to an attachment that is renamed or moved.
+    * A note is renamed or moved by tapping its name in the top bar, in view mode. Renaming and moving attachments come with the attachment manager (30).
 
 ### Hashtags
 

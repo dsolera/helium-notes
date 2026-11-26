@@ -49,3 +49,13 @@ Ideas agreed on but deliberately not built yet, with enough context to pick them
 
 **Why later.** Relative paths already work, and are what attachments will insert (Requirements: 29). These forms fit with the attachment work and with updating links when files move (Requirements: 15), which must then update `![[…]]` embeds and `/…` paths too.
 
+
+## Revisit where attachments are kept (2026-11-26)
+
+**Today.** A file attached to a note goes into an `attachments/` folder next to the note (decisions.md, "Notes folder layout"). When a note is moved to another folder, its attachments stay where they are, and its links are rewritten to point back to them (decisions.md, "Renaming and moving notes"). So after a few moves, a note's images can live far from it, and `attachments/` folders can hold files of notes that are elsewhere.
+
+**To decide again**, together with the attachment manager (Requirements: 30) and renaming attachments (the rest of Requirements: 15):
+
+* Move a note's attachments with it when no other note uses them (the index knows which notes use each file), and keep shared ones where they are.
+* Or change the default location: one folder per note (`attachments/<note name>/`), a single top-level folder, or Obsidian's choices (same folder as the note, or a fixed folder).
+* What a moved file does to links in other notes that use it: rewritten, as for notes.

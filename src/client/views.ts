@@ -8,6 +8,8 @@ export interface View {
   content: Node;
   /** Buttons for this screen in the top bar. */
   actions?: Node[];
+  /** Makes the title in the top bar a button (a note's name: rename it), with this tooltip. */
+  onTitle?: { label: string; run: () => void };
   /** Called before the screen is replaced (navigation): save what is pending. */
   dispose?: () => void;
   /** Called when the app is hidden or closed: save what is pending now. */

@@ -534,6 +534,21 @@ export class NoteIndex {
   }
 
   /**
+   * The notes that may have to change when a note is renamed from `from` to `to`: those with a
+   * wikilink by either name (to the note, or one a new shared name could take over) or a
+   * relative link to it. A superset: rename.ts checks each link with the resolution rules.
+   */
+  linkCandidates(from: string, to: string): string[] {
+    return this.db
+      .query<{ path: string }, [string, string, string]>(
+        `SELECT DISTINCT n.path FROM links l JOIN notes n ON n.id = l.note_id
+         WHERE (l.kind = 'wiki' AND l.target_key IN (?, ?)) OR (l.kind = 'md' AND l.target = ?)`,
+      )
+      .all(noteName(from).toLowerCase(), noteName(to).toLowerCase(), from)
+      .map((r) => r.path);
+  }
+
+  /**
    * The notes linking to `path`, through wikilinks (resolved with the same rules as the client,
    * against the notes that exist now) or relative Markdown links. One entry per linking note,
    * with its first link; the note's links to itself are left out.

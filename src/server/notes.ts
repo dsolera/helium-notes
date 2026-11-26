@@ -3,7 +3,9 @@ import type { Dirent } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { chmod, mkdir, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
+import { createParser, extractNote } from "../shared/markdown-parse";
 import type { AuthEnv } from "./auth/routes";
+import { rewriteLinks, validNotePath } from "./rename";
 import type { NoteIndex } from "./search-index";
 import { NOTES_DIR } from "./storage";
 
@@ -209,6 +211,82 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
       await writeAtomically(file, content);
       await index.update(path, content).catch(() => {}); // The next re-scan catches up.
       return c.json({ path, version: noteVersion(content) });
+    });
+    writing = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  });
+
+  /**
+   * Renames or moves a note (Requirements: 15): `POST /api/note/rename` with `{path, to, base}`.
+   * `base` is the version the client has; when the note changed since, nothing happens and 409
+   * returns the current version, as for a save. The links to it in other notes, and its own
+   * relative links when its folder changes, are rewritten (rename.ts). In the same queue as
+   * saves, so nothing is written meanwhile. Answers the new path and version, and the notes
+   * whose links were updated.
+   */
+  const md = createParser();
+  r.post("/note/rename", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { path?: unknown; to?: unknown; base?: unknown } | null;
+    if (!body || typeof body.path !== "string" || typeof body.to !== "string" || typeof body.base !== "string") {
+      return c.json({ error: "invalid_request" }, 400);
+    }
+    const { path, to, base } = body as { path: string; to: string; base: string };
+    if (!validNotePath(to)) return c.json({ error: "invalid_name" }, 400);
+
+    const result = writing.then(async () => {
+      const source = await resolveNotePath(notesDir, path + NOTE_EXT);
+      if (!source) return c.json({ error: "not_found" }, 404);
+      const content = await Bun.file(source).text();
+      if (noteVersion(content) !== base) {
+        return c.json({ error: "conflict", version: noteVersion(content), content }, 409);
+      }
+      if (to === path) return c.json({ path, version: base, updated: [] });
+      const target = await resolveWritablePath(notesDir, to + NOTE_EXT);
+      if (!target) return c.json({ error: "invalid_name" }, 400);
+      // Another note there; but a change of case only, on a file system that ignores case, finds
+      // the note itself.
+      const sameFile = (await realpath(target).catch(() => null)) === source;
+      if (!sameFile && (await stat(target).catch(() => null))) return c.json({ error: "exists" }, 409);
+
+      // Every note whose links may change, read as they are now (the index is brought up to
+      // date first, so a note just changed elsewhere is not missed).
+      await index.rescan();
+      const before = index.allPaths().includes(path) ? index.allPaths() : [...index.allPaths(), path];
+      const after = [...before.filter((p) => p !== path), to];
+      const renamed = { from: path, to };
+      const writes = new Map<string, string>();
+      for (const p of new Set([path, ...index.linkCandidates(path, to)])) {
+        const file = p === path ? source : await resolveNotePath(notesDir, p + NOTE_EXT);
+        if (!file) continue;
+        const text = p === path ? content : await Bun.file(file).text();
+        // The lines the parser finds links on (and the next two: a link's text may span lines).
+        const lines = new Set(extractNote(md, text, p).links.flatMap((l) => [l.line, l.line + 1, l.line + 2]));
+        const next = rewriteLinks(text, p, lines, renamed, before, after);
+        if (next !== null) writes.set(p, next);
+      }
+
+      await mkdir(dirname(target), { recursive: true });
+      if (sameFile) {
+        // Case only: through a temporary name, which every file system accepts.
+        const tmp = join(dirname(source), `.markling-${randomBytes(6).toString("hex")}.tmp`);
+        await rename(source, tmp);
+        await rename(tmp, target);
+      } else await rename(source, target);
+      const moved = writes.get(path);
+      if (moved !== undefined) await writeAtomically(target, moved);
+      const updated: string[] = [];
+      for (const [p, text] of writes) {
+        if (p === path) continue;
+        const file = await resolveNotePath(notesDir, p + NOTE_EXT);
+        if (!file) continue;
+        await writeAtomically(file, text);
+        updated.push(p);
+      }
+      await index.rescan();
+      return c.json({ path: to, version: noteVersion(moved ?? content), updated: updated.sort((a, b) => a.localeCompare(b)) });
     });
     writing = result.then(
       () => {},

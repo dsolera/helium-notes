@@ -28,6 +28,8 @@ export interface HeaderOptions {
   onLogout: () => void;
   /** Buttons for the current page (such as Edit), shown before Home. */
   actions?: Node[];
+  /** Makes the title a button: tapping a note's name renames it (note-view.ts). */
+  onTitle?: { label: string; run: () => void };
 }
 
 /**
@@ -37,8 +39,14 @@ export interface HeaderOptions {
  * The menu is a popover: the browser opens it on tap, and closes it on a tap outside or Escape,
  * without depending on hover.
  */
-export function header({ title, signedIn, onLogout, actions = [] }: HeaderOptions): HTMLElement {
-  const heading = h("h1", { class: "page-title" }, title);
+export function header({ title, signedIn, onLogout, actions = [], onTitle }: HeaderOptions): HTMLElement {
+  const heading = h(
+    "h1",
+    { class: "page-title" },
+    onTitle
+      ? h("button", { type: "button", class: "title-button", title: onTitle.label, "aria-label": `${title}: ${onTitle.label}`, onclick: onTitle.run }, title)
+      : title,
+  );
   if (!signedIn) return h("header", { class: "topbar" }, h("div", { class: "topbar-row" }, heading));
 
   const menu = h(

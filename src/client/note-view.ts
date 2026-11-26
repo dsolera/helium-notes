@@ -1,9 +1,9 @@
 import { api, ApiError, errorMessage } from "./api";
-import { h } from "./dom";
+import { field, h } from "./dom";
 import { drafts, type Draft } from "./drafts";
 import type { Editor } from "./editor";
 import { DONE_ICON, EDIT_ICON, icon } from "./header";
-import { noteFolder, noteName } from "../shared/links";
+import { noteFolder, noteName, noteUrl } from "../shared/links";
 import { createRenderer } from "./markdown";
 import { noteItem } from "./search-view";
 import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, type SaveState } from "./saver";
@@ -12,6 +12,9 @@ import { formattingToolbar, type Toolbar } from "./toolbar";
 import type { NoteEntry, View, ViewContext } from "./views";
 
 let render: ReturnType<typeof createRenderer> | null = null;
+
+/** A message for the note opened next (after a rename, which opens the note at its new path). */
+let flash: { path: string; text: string } | null = null;
 
 const FOLDER_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
@@ -78,7 +81,7 @@ const STATUS_LABEL: Partial<Record<SaveState, string>> = {
  * automatically). Opening a note that does not exist yet starts editing it; the file is created
  * by the first save, so nothing is created when nothing is typed (Requirements: 13).
  */
-export function noteView(path: string, _ctx: ViewContext): View {
+export function noteView(path: string, ctx: ViewContext): View {
   const enc = encodeURIComponent(path);
   const folder = noteFolder(path);
   const name = noteName(path);
@@ -155,6 +158,8 @@ export function noteView(path: string, _ctx: ViewContext): View {
     if (note) {
       showView();
       showTargetLine();
+      if (flash?.path === path) message(flash.text);
+      flash = null;
       return;
     }
     setAction("edit");
@@ -204,6 +209,105 @@ export function noteView(path: string, _ctx: ViewContext): View {
         () => {}, // Offline: code stays plain.
       );
     }
+  }
+
+  /**
+   * Renames or moves the note (Requirements: 15), from its name in the top bar. A dialog with
+   * its name and folder (the existing folders offered); the server renames the file and updates
+   * the links to it (rename.ts). Then the note opens at its new address, which replaces the old
+   * one in the history, saying how many notes changed. Only in view mode: editing ends with Done
+   * first, so nothing unsaved is left behind.
+   */
+  function showRenameDialog(): void {
+    if (editor || !note || document.querySelector(".rename-dialog")) return;
+    const current = note;
+    const folders = [...new Set(notes.map(noteFolder).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const nameInput = h("input", { type: "text", name: "name", value: name, required: true, spellcheck: "false", enterkeyhint: "done" });
+    const folderInput = h("input", {
+      type: "text",
+      name: "folder",
+      value: folder,
+      list: "rename-folders",
+      placeholder: "top of the notes folder",
+      autocapitalize: "off",
+      spellcheck: "false",
+      enterkeyhint: "done",
+    });
+    const error = h("p", { class: "error", role: "alert" });
+    const submit = h("button", { type: "submit", class: "primary" }, "Rename");
+    const dialog = h(
+      "dialog",
+      { class: "dialog rename-dialog", "aria-labelledby": "rename-title" },
+      h(
+        "form",
+        { class: "form", onsubmit: (e: Event) => (e.preventDefault(), void rename()) },
+        h("h2", { id: "rename-title" }, "Rename or move"),
+        field("Name", nameInput),
+        field("Folder", folderInput),
+        h("datalist", { id: "rename-folders" }, ...folders.map((f) => h("option", { value: f }))),
+        error,
+        h(
+          "div",
+          { class: "dialog-actions" },
+          h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"),
+          submit,
+        ),
+      ),
+    );
+    dialog.addEventListener("close", () => dialog.remove());
+
+    async function rename(): Promise<void> {
+      const newName = nameInput.value.trim();
+      const newFolder = folderInput.value.trim().replace(/^\/+|\/+$/g, "");
+      if (!newName) return void (error.textContent = "The name cannot be empty.");
+      if (newName.includes("/")) return void (error.textContent = "A name cannot contain /: to move the note, change its folder.");
+      if (newName.startsWith(".") || newFolder.split("/").some((s) => s.startsWith("."))) {
+        return void (error.textContent = "Names starting with a dot are hidden from Markling.");
+      }
+      const to = newFolder ? `${newFolder}/${newName}` : newName;
+      if (to === path) return void dialog.close();
+      submit.disabled = true;
+      error.textContent = "";
+      try {
+        const result = await api<{ path: string; updated: string[] }>("POST", "/api/note/rename", {
+          path,
+          to,
+          base: current.version,
+        });
+        // Unsaved edits kept on this device follow the note.
+        const draft = drafts.get(path);
+        if (draft) {
+          drafts.set(result.path, draft);
+          drafts.remove(path);
+        }
+        const n = result.updated.length;
+        const what = noteFolder(result.path) === folder ? "Renamed" : noteName(result.path) === name ? "Moved" : "Renamed and moved";
+        flash = {
+          path: result.path,
+          text: n ? `${what}. Links updated in ${n} ${n === 1 ? "note" : "notes"}.` : `${what}. No other note linked to it.`,
+        };
+        dialog.close();
+        // The old address no longer exists: replace it rather than adding a step to go back to.
+        history.replaceState(null, "", noteUrl(result.path));
+        ctx.restart();
+      } catch (err) {
+        submit.disabled = false;
+        const code = err instanceof ApiError ? err.code : null;
+        error.textContent =
+          code === "exists"
+            ? `There is already a note called "${newName}" ${newFolder ? `in ${newFolder}` : "at the top of the notes folder"}.`
+            : code === "conflict"
+              ? "This note was changed somewhere else. Close this, open the note again and retry."
+              : code === "invalid_name"
+                ? "Markling cannot use that name."
+                : errorMessage(err);
+      }
+    }
+
+    content.append(dialog);
+    dialog.showModal();
+    nameInput.focus();
+    nameInput.select();
   }
 
   /**
@@ -478,6 +582,7 @@ export function noteView(path: string, _ctx: ViewContext): View {
     title: name,
     content,
     actions: [status, action],
+    onTitle: { label: "Rename or move", run: showRenameDialog },
     onHide: () => void saver?.flush(true),
     dispose() {
       closed = true;

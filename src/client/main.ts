@@ -40,7 +40,7 @@ function render(view: View, signedIn: boolean): void {
     h(
       "div",
       { class: "shell" },
-      header({ title: view.title, signedIn, onLogout: () => void logout(), actions: view.actions }),
+      header({ title: view.title, signedIn, onLogout: () => void logout(), actions: view.actions, onTitle: view.onTitle }),
       h("main", { class: "content" }, view.content),
     ),
   );
