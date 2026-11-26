@@ -13,14 +13,14 @@ export function searchRoutes(index: NoteIndex) {
   const noStore = { "Cache-Control": "no-store" };
 
   /**
-   * `GET /api/search?q=…&limit=…`: the notes matching the query (query.ts), best first.
+   * `GET /api/search?q=…&limit=…`: the notes matching the query (query.ts), best first, then the
+   * attachments whose names match (`files`).
    * `indexing` is true while the index is still being built after start-up.
    */
   r.get("/search", (c) => {
     const q = (c.req.query("q") ?? "").slice(0, MAX_QUERY_CHARS);
     const limit = Math.min(Math.max(Number.parseInt(c.req.query("limit") ?? "", 10) || DEFAULT_LIMIT, 1), MAX_LIMIT);
-    const { results, more } = index.search(parseQuery(q), limit);
-    return c.json({ results, more, indexing: index.indexing }, 200, noStore);
+    return c.json({ ...index.search(parseQuery(q), limit), indexing: index.indexing }, 200, noStore);
   });
 
   /** `GET /api/backlinks?path=…`: the notes linking to this one. */

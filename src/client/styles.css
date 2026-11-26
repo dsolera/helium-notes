@@ -440,6 +440,13 @@ button.danger {
   display: none;
 }
 
+/* "Files": attachments found by name, under the notes. */
+.search-group {
+  margin: 1.5rem 0 0.25rem;
+  font-size: 0.875rem;
+  color: var(--heading);
+}
+
 /*
  * A list of notes with a line of text each: search results and backlinks. Every row is one
  * link, a full-width touch target: the name, its folder after it, then the text on three lines
@@ -500,7 +507,8 @@ button.danger {
   overflow: hidden;
 }
 
-.item-text mark {
+.item-text mark,
+.item-name mark {
   color: var(--fg);
   background: var(--mark-bg);
   border-radius: 0.2em;

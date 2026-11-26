@@ -99,12 +99,21 @@ export interface NoteFile {
   size: number;
 }
 
+/** Everything in the notes folder: the notes, and every other file (attachments). */
+export interface NotesFolder {
+  notes: NoteFile[];
+  /** Files that are not notes; `path` is the full path inside the notes folder, with its extension. */
+  files: NoteFile[];
+}
+
 /**
- * Every note file under the notes folder, skipping dot files and folders and symbolic links:
- * the one walk used by the listing and by the index, so both see the same notes.
+ * Every file under the notes folder, skipping dot files and folders and symbolic links: the one
+ * walk used by the listing and by the index, so both see the same notes. Notes are the `.md`
+ * files (`path` without `.md`); every other file is an attachment (Requirements: 2).
  */
-export async function walkNotes(notesDir: string): Promise<NoteFile[]> {
+export async function walkNotesFolder(notesDir: string): Promise<NotesFolder> {
   const notes: NoteFile[] = [];
+  const files: NoteFile[] = [];
   async function walk(dir: string, prefix: string): Promise<void> {
     let entries: Dirent[];
     try {
@@ -116,14 +125,23 @@ export async function walkNotes(notesDir: string): Promise<NoteFile[]> {
       if (entry.name.startsWith(".")) continue;
       const full = join(dir, entry.name);
       if (entry.isDirectory()) await walk(full, `${prefix}${entry.name}/`);
-      else if (entry.isFile() && entry.name.endsWith(NOTE_EXT) && entry.name.length > NOTE_EXT.length) {
+      else if (entry.isFile()) {
         const info = await stat(full).catch(() => null);
-        if (info) notes.push({ path: prefix + entry.name.slice(0, -NOTE_EXT.length), mtime: info.mtimeMs, size: info.size });
+        if (!info) continue;
+        const note = entry.name.endsWith(NOTE_EXT) && entry.name.length > NOTE_EXT.length;
+        const path = prefix + (note ? entry.name.slice(0, -NOTE_EXT.length) : entry.name);
+        (note ? notes : files).push({ path, mtime: info.mtimeMs, size: info.size });
       }
     }
   }
   await walk(notesDir, "");
-  return notes.sort((a, b) => a.path.localeCompare(b.path));
+  const byPath = (a: NoteFile, b: NoteFile) => a.path.localeCompare(b.path);
+  return { notes: notes.sort(byPath), files: files.sort(byPath) };
+}
+
+/** Every note file under the notes folder (see walkNotesFolder), sorted by path. */
+export async function walkNotes(notesDir: string): Promise<NoteFile[]> {
+  return (await walkNotesFolder(notesDir)).notes;
 }
 
 /** Every note under the notes folder (see walkNotes), sorted by path. */

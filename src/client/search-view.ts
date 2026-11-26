@@ -1,6 +1,6 @@
 import { api, errorMessage } from "./api";
 import { h } from "./dom";
-import { noteUrl } from "../shared/links";
+import { fileUrl, noteUrl } from "../shared/links";
 import type { View, ViewContext } from "./views";
 
 /** Marks around matching words in a snippet from the server (search-index.ts). */
@@ -15,6 +15,24 @@ interface SearchResult {
   name: string;
   folder: string;
   snippet: string;
+}
+
+/** An attachment found by its name (search-index.ts). */
+interface FileResult {
+  path: string;
+  name: string;
+  folder: string;
+  /** The name, matching words between MARK_START and MARK_END. */
+  marked: string;
+  usedIn: { path: string; name: string }[];
+}
+
+interface SearchResponse {
+  results: SearchResult[];
+  more: boolean;
+  files: FileResult[];
+  moreFiles: boolean;
+  indexing: boolean;
 }
 
 /**
@@ -53,7 +71,32 @@ export function noteItem(note: { path: string; name: string; folder: string }, t
   );
 }
 
-const HINT = 'Search note names and text. "exact phrase" for words in order, #tag for a tag, -word to leave notes out.';
+/**
+ * An attachment in the search results: its name, folder, and the notes that use it. Opens in a
+ * new tab through the files API (images and PDFs show in the browser, other files download),
+ * until the attachment manager gives files a page of their own.
+ */
+function fileItem(file: FileResult): HTMLLIElement {
+  const used = file.usedIn.map((n) => n.name).join(", ");
+  return h(
+    "li",
+    {},
+    h(
+      "a",
+      { href: fileUrl(file.path), target: "_blank", rel: "noopener", title: `${file.path} (opens in a new tab)` },
+      h(
+        "span",
+        { class: "item-head" },
+        h("span", { class: "item-name" }, ...markedText(file.marked)),
+        file.folder && h("span", { class: "item-folder" }, file.folder),
+      ),
+      h("span", { class: "item-text" }, used ? `Used in ${used}` : "Not used in any note"),
+    ),
+  );
+}
+
+const HINT =
+  'Search notes by name and text, and files by name. "exact phrase" for words in order, #tag for a tag, -word to leave notes out.';
 
 /**
  * Search (Requirements: 22–23): a box at the top, results as you type. The query is kept in the
@@ -74,12 +117,17 @@ export function searchView(ctx: ViewContext): View {
   });
   const status = h("p", { class: "muted search-status", role: "status" });
   const list = h("ul", { class: "item-list search-results" });
+  const fileList = h("ul", { class: "item-list search-files" });
+  const filesTitle = h("h2", { class: "search-group", id: "search-files", hidden: true }, "Files");
+  fileList.setAttribute("aria-labelledby", "search-files");
   const content = h(
     "section",
     { class: "search" },
     h("form", { role: "search", class: "search-form", onsubmit: (e: Event) => (e.preventDefault(), submit()) }, input),
     status,
     list,
+    filesTitle,
+    fileList,
   );
 
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -93,20 +141,21 @@ export function searchView(ctx: ViewContext): View {
     if (!q.trim()) {
       results = [];
       list.replaceChildren();
+      fileList.replaceChildren();
+      filesTitle.hidden = true;
       status.textContent = HINT;
       return;
     }
     try {
-      const body = await api<{ results: SearchResult[]; more: boolean; indexing: boolean }>(
-        "GET",
-        `/api/search?q=${encodeURIComponent(q)}`,
-      );
+      const body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(q)}`);
       if (id !== latest) return;
       results = body.results;
       list.replaceChildren(...results.map((r) => noteItem(r, markedText(r.snippet))));
+      fileList.replaceChildren(...body.files.map(fileItem));
+      filesTitle.hidden = body.files.length === 0;
       status.textContent = [
-        results.length ? "" : "No notes match.",
-        body.more ? `The first ${results.length} notes are shown; add words to narrow the search.` : "",
+        results.length || body.files.length ? "" : "Nothing matches.",
+        body.more || body.moreFiles ? "Only the first results are shown; add words to narrow the search." : "",
         body.indexing ? "The index is still being built: some notes may be missing." : "",
       ]
         .filter(Boolean)
@@ -140,7 +189,7 @@ export function searchView(ctx: ViewContext): View {
   // Arrow down from the box moves to the results; arrow keys move between them.
   content.addEventListener("keydown", (event) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const links = [...list.querySelectorAll("a")];
+    const links = [...content.querySelectorAll<HTMLAnchorElement>(".item-list a")];
     const at = links.indexOf(document.activeElement as HTMLAnchorElement);
     const next = event.key === "ArrowDown" ? at + 1 : at - 1;
     if (next >= 0 && next < links.length) links[next]!.focus();

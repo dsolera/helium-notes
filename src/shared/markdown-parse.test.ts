@@ -26,11 +26,20 @@ describe("links", () => {
     ]);
   });
 
-  test("not in code, not to headings of the same note, not to other files or sites", () => {
+  test("not in code, not to headings of the same note, not to other sites or outside the folder", () => {
     const { links } = extract(
-      "`[[Inline]]`\n\n```\n[[Fenced]]\n```\n\n    [[Indented]]\n\n[[#Heading]] [x](photo.png) [y](https://a.b/c.md) [z](/abs.md)\n",
+      "`[[Inline]]`\n\n```\n[[Fenced]]\n```\n\n    [[Indented]]\n\n[[#Heading]] [y](https://a.b/c.md) [z](/abs.md) [w](../../out.png)\n",
     );
     expect(links).toEqual([]);
+  });
+
+  test("links and images to other files, resolved against the note's folder", () => {
+    const { links } = extract("![Tray](attachments/seedlings.png)\n\nList: [seeds](attachments/seed%20list.txt), [up](../top.pdf)\n");
+    expect(links).toEqual([
+      { kind: "file", target: "projects/attachments/seedlings.png", line: 0, context: "Tray" },
+      { kind: "file", target: "projects/attachments/seed list.txt", line: 2, context: "List: seeds, up" },
+      { kind: "file", target: "top.pdf", line: 2, context: "List: seeds, up" },
+    ]);
   });
 });
 

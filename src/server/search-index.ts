@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { noteFolder, noteName, resolveWikilink } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import type { Term } from "../shared/query";
-import { MAX_NOTE_BYTES, NOTE_EXT, walkNotes, type NoteFile } from "./notes";
+import { MAX_NOTE_BYTES, NOTE_EXT, walkNotesFolder, type NoteFile } from "./notes";
 import { NOTES_DIR } from "./storage";
 
 /** The index file in the data volume. Deletable at any time: it is rebuilt from the notes. */
@@ -23,7 +23,7 @@ export function deleteIndexFiles(dataDir: string): boolean {
 }
 
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /** The schema. Tags are filled now; attributes (Requirements: 19–21) come later. */
 export const SCHEMA = `
@@ -45,15 +45,33 @@ export const SCHEMA = `
     prefix = '2 3'
   );
 
+  -- Attachments: every file in the notes folder that is not a note (Requirements: 2, 22, 30).
+  CREATE TABLE files (
+    id INTEGER PRIMARY KEY,
+    path TEXT NOT NULL UNIQUE,   -- relative to notes/, with /, with its extension
+    name TEXT NOT NULL,
+    name_key TEXT NOT NULL,      -- name, lowercased
+    folder TEXT NOT NULL,
+    mtime REAL NOT NULL,
+    size INTEGER NOT NULL
+  );
+
+  CREATE VIRTUAL TABLE files_fts USING fts5(
+    name, folder,                -- rowid = files.id; words split at - _ . and the like
+    tokenize = 'unicode61 remove_diacritics 2',
+    prefix = '2 3'
+  );
+
   CREATE TABLE links (
     note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL,          -- 'wiki' or 'md'
-    target TEXT NOT NULL,        -- wiki: as written, resolved when asked; md: the resolved note path
+    kind TEXT NOT NULL,          -- 'wiki', 'md' (relative link to a note) or 'file' (link or image)
+    target TEXT NOT NULL,        -- wiki: as written, resolved when asked; md, file: the resolved path
     target_key TEXT NOT NULL,    -- the target's last segment, lowercased: what backlinks look up
     line INTEGER NOT NULL,       -- from 0
     context TEXT NOT NULL        -- that line as plain text, shown under backlinks
   );
   CREATE INDEX links_target_key ON links(target_key);
+  CREATE INDEX links_file ON links(target) WHERE kind = 'file';
   CREATE INDEX links_note ON links(note_id);
 
   CREATE TABLE tags (
@@ -89,6 +107,26 @@ export interface SearchResult {
   folder: string;
   /** Text around the first match, matching words between MARK_START and MARK_END. */
   snippet: string;
+}
+
+/** An attachment found by its name or folder. */
+export interface FileResult {
+  /** Inside the notes folder, with its extension. */
+  path: string;
+  name: string;
+  folder: string;
+  /** The name, matching words between MARK_START and MARK_END. */
+  marked: string;
+  /** The notes that show it or link to it. */
+  usedIn: { path: string; name: string }[];
+}
+
+/** What a search finds: notes, then attachments; `more` and `moreFiles` say whether there are others. */
+export interface SearchResults {
+  results: SearchResult[];
+  more: boolean;
+  files: FileResult[];
+  moreFiles: boolean;
 }
 
 export interface Backlink {
@@ -283,8 +321,9 @@ export class NoteIndex {
       this.log(`Index: ${INDEX_FILE} was deleted, rebuilding it`);
       this.reset();
     }
-    const files = await walkNotes(this.notesDir);
+    const { notes: files, files: attachments } = await walkNotesFolder(this.notesDir);
     if (this.closed) return;
+    this.scanFiles(attachments);
     const known = new Map(
       this.db
         .query<{ path: string; mtime: number; size: number }, []>("SELECT path, mtime, size FROM notes")
@@ -318,6 +357,39 @@ export class NoteIndex {
         for (const { file, content } of batch) if (content !== null) this.write(file, content);
       })();
     }
+  }
+
+  /** Brings the attachments up to date: only their names, folders, times and sizes are indexed. */
+  private scanFiles(found: NoteFile[]): void {
+    const known = new Map(
+      this.db
+        .query<{ id: number; path: string; mtime: number; size: number }, []>("SELECT id, path, mtime, size FROM files")
+        .all()
+        .map((r) => [r.path, r]),
+    );
+    const insert = this.db.prepare("INSERT INTO files (path, name, name_key, folder, mtime, size) VALUES (?, ?, ?, ?, ?, ?)");
+    const insertFts = this.db.prepare("INSERT INTO files_fts (rowid, name, folder) VALUES (?, ?, ?)");
+    const update = this.db.prepare("UPDATE files SET mtime = ?, size = ? WHERE id = ?");
+    const remove = this.db.prepare("DELETE FROM files WHERE id = ?");
+    const removeFts = this.db.prepare("DELETE FROM files_fts WHERE rowid = ?");
+    this.db.transaction(() => {
+      for (const f of found) {
+        const row = known.get(f.path);
+        known.delete(f.path);
+        if (row) {
+          if (row.mtime !== f.mtime || row.size !== f.size) update.run(f.mtime, f.size, row.id);
+          continue;
+        }
+        const name = noteName(f.path);
+        const folder = noteFolder(f.path);
+        const id = Number(insert.run(f.path, name, name.toLowerCase(), folder, f.mtime, f.size).lastInsertRowid);
+        insertFts.run(id, name, folder);
+      }
+      for (const row of known.values()) {
+        removeFts.run(row.id);
+        remove.run(row.id);
+      }
+    })();
   }
 
   private async read(f: NoteFile): Promise<string | null> {
@@ -417,7 +489,7 @@ export class NoteIndex {
     const all = this.allPaths();
     const found = new Map<string, Backlink>();
     for (const r of rows) {
-      if (r.path === path || found.has(r.path)) continue;
+      if (r.path === path || found.has(r.path) || r.kind === "file") continue;
       const target = r.kind === "md" ? r.target : resolveWikilink(r.target, r.path, all);
       const hit = typeof target === "string" ? target === path : target.exists && target.path === path;
       if (hit) found.set(r.path, { path: r.path, name: r.name, folder: r.folder, line: r.line, context: r.context });
@@ -430,13 +502,14 @@ export class NoteIndex {
    * text; a note whose name is exactly the query comes first. Returns at most `limit` results,
    * and whether there are more.
    */
-  search(terms: Term[], limit = 30): { results: SearchResult[]; more: boolean } {
+  search(terms: Term[], limit = 30): SearchResults {
     this.noticeDeleted();
     const text = terms.filter((t): t is Exclude<Term, { kind: "tag" }> => t.kind !== "tag" && hasWord(t.text));
     const positive = text.filter((t) => !t.negated);
     const negative = text.filter((t) => t.negated);
     const tags = terms.filter((t): t is Extract<Term, { kind: "tag" }> => t.kind === "tag");
-    if (!positive.length && !tags.some((t) => !t.negated)) return { results: [], more: false };
+    const none: SearchResults = { results: [], more: false, files: [], moreFiles: false };
+    if (!positive.length && !tags.some((t) => !t.negated)) return none;
 
     const where: string[] = [];
     const params: (string | number)[] = [];
@@ -472,7 +545,7 @@ export class NoteIndex {
     try {
       rows = this.db.query<(typeof rows)[number], (string | number)[]>(sql).all(...params);
     } catch {
-      return { results: [], more: false }; // A query FTS5 cannot run, despite the quoting.
+      return none; // A query FTS5 cannot run, despite the quoting.
     }
     const more = rows.length > limit;
     const results = rows.slice(0, limit).map((r) => ({
@@ -481,7 +554,46 @@ export class NoteIndex {
       folder: r.folder,
       snippet: tidy(r.snippet ?? this.tagSnippet(r.id, tags.find((t) => !t.negated)!.tag)),
     }));
-    return { results, more };
+    // Files have no tags: a search for a tag finds notes only.
+    const files = tags.some((t) => !t.negated) || !positive.length ? null : this.searchFiles(positive, negative, limit);
+    return { results, more, files: files?.files ?? [], moreFiles: files?.more ?? false };
+  }
+
+  /**
+   * Attachments whose name or folder has every word (Requirements: 22). A file whose name is
+   * exactly the query, with or without its extension, comes first, then names before folders.
+   */
+  private searchFiles(positive: Term[], negative: Term[], limit: number): { files: FileResult[]; more: boolean } {
+    const where = ["files_fts MATCH ?"];
+    const params: (string | number)[] = [positive.map(ftsTerm).join(" AND ")];
+    if (negative.length) {
+      where.push("f.id NOT IN (SELECT rowid FROM files_fts WHERE files_fts MATCH ?)");
+      params.push(negative.map(ftsTerm).join(" OR "));
+    }
+    const exact = positive.map((t) => (t.kind === "tag" ? t.tag : t.text)).join(" ").toLowerCase();
+    params.push(exact, exact.length + 1, exact + ".", limit + 1);
+    let rows: { path: string; name: string; folder: string; marked: string }[];
+    try {
+      rows = this.db
+        .query<(typeof rows)[number], (string | number)[]>(
+          `SELECT f.path, f.name, f.folder, highlight(files_fts, 0, '${MARK_START}', '${MARK_END}') AS marked
+           FROM files_fts JOIN files f ON f.id = files_fts.rowid
+           WHERE ${where.join(" AND ")}
+           ORDER BY (f.name_key = ? OR substr(f.name_key, 1, ?) = ?) DESC, bm25(files_fts, 10.0, 2.0), f.path
+           LIMIT ?`,
+        )
+        .all(...params);
+    } catch {
+      return { files: [], more: false };
+    }
+    const usedIn = this.db.query<{ path: string; name: string }, [string]>(
+      `SELECT DISTINCT n.path, n.name FROM links l JOIN notes n ON n.id = l.note_id
+       WHERE l.kind = 'file' AND l.target = ? ORDER BY n.path`,
+    );
+    return {
+      files: rows.slice(0, limit).map((r) => ({ ...r, usedIn: usedIn.all(r.path).sort((a, b) => a.path.localeCompare(b.path)) })),
+      more: rows.length > limit,
+    };
   }
 
   /** For a search by tag only: the line with the tag, the tag marked. */

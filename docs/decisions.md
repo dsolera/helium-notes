@@ -255,7 +255,8 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 |---|---|
 | `notes` | one row per note: path, name (and lowercased), folder, modification time and size |
 | `notes_fts` | FTS5 over name, path, text (the note as plain text, see Snippets below) and `hidden` (image and link addresses) (`rowid` = `notes.id`), `unicode61` with accents removed, prefix indexes for 2 and 3 characters |
-| `links` | each link to a note: `wiki` (target as written, without `#heading` or `.md`) or `md` (relative link, resolved path), the target's last segment lowercased (the lookup key), the line and its plain text |
+| `links` | each link: `wiki` (target as written, without `#heading` or `.md`), `md` (relative link to a note, resolved path) or `file` (relative link or image to any other file, resolved path with its extension), the target's last segment lowercased (the lookup key), the line and its plain text |
+| `files`, `files_fts` | every attachment (any file in the notes folder that is not a note): path, name, folder, modification time and size; FTS5 over name and folder |
 | `tags` | each hashtag, lowercased, with its line and that line's plain text |
 | `attributes` | created empty: filled with attributes (Requirements: 19–21) later |
 
@@ -267,7 +268,7 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 
 **Detecting changes.**
 
-* **On start-up**, in the background (the server answers meanwhile; search says `indexing` until done): the notes folder is walked with the same function as the note listing (`walkNotes`: no dot files or folders, no symbolic links), and each file's modification time and size are compared with its row. Only new or changed files are read; rows of missing files are deleted. The sample notes take about 50 ms.
+* **On start-up**, in the background (the server answers meanwhile; search says `indexing` until done): the notes folder is walked with the same function as the note listing (`walkNotesFolder`: no dot files or folders, no symbolic links), and each file's modification time and size are compared with its row. Only new or changed notes are read; attachments are never read, only their names are indexed; rows of missing files are deleted. The sample notes take about 50 ms.
 * **When Markling saves** a note, it is indexed at once, so a search right after saving finds it. The watcher's re-scan that follows finds it up to date.
 * **Changes made elsewhere** (another editor, git, sync): a recursive `fs.watch` (inotify) on the notes folder. Events are collected for 300 ms, then the same re-scan runs. A full walk costs only `stat` calls, and is more robust than following single paths through folder renames and `git checkout`. Events inside dot folders (`.git`) and Markling's own temporary files are ignored.
 * **Every 5 minutes** a re-scan runs anyway: inotify can overflow, and gives no events for network shares or some Docker Desktop bind mounts.
@@ -290,12 +291,22 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 **Snippets show the text as it reads, not the Markdown** (changed 2026-11-26; at first they showed the source, `[[Garden plan]]`, `**bold**`, `![…](…)`). The index stores each note as plain text, made by `extractNote` from the parsed tokens, in the same pass that finds links and tags:
 
 * No Markdown syntax: emphasis, highlight and strikethrough marks, heading `#`, list and task marks, quote `>`, table pipes, link targets. Wikilinks read as their displayed text, hashtags as `#tag`, code as its text, escapes and entities as their characters.
-* Images are text, never pictures: an image reads as its alternative text ("Hills at sunset"), or its file name when it has none. The addresses of images and links (decoded: `attachments/hills-at-sunset.png`, `seed-list.txt`) go to a separate FTS column, `hidden`, which is searched (with the lowest weight) but never shown, so a note is also found by the names of the files it shows or links to (Requirements: 22). Attachments that no note uses are not found yet: they come with the attachment manager.
+* Images are text, never pictures: an image reads as its alternative text ("Hills at sunset"), or its file name when it has none. The addresses of images and links (decoded: `attachments/hills-at-sunset.png`, `seed-list.txt`) go to a separate FTS column, `hidden`, which is searched (with the lowest weight) but never shown, so a note is also found by the names of the files it shows or links to (Requirements: 22). The files themselves are found too, see Attachments in search.
 * One line per block (paragraph line, heading, list item, table row, code block). In a snippet the lines are joined with ` · `, so a heading and the list items under it do not run together.
 * Backlinks and tag-only results show the plain text of the line too.
 * `[status: active]` and other attributes still show as written: they are text in view mode as well, until attributes are built (Requirements: 19).
 
 Schema version 4: an existing index is rebuilt once. (Version 3, the same day, lacked the `hidden` column: an index built as version 3 during development was kept as it was, without it. A test now pins a hash of the schema to its version, so changing the schema without a new version fails the tests.)
+
+**Attachments in search** (2026-11-26, Requirements: 22). Every file in the notes folder that is not a note is indexed by name and folder: never its content (PDFs, documents, images), only what `stat` gives. Words are split at `-`, `_`, `.` and spaces, so `hills` or `sunset` finds `hills-at-sunset.png`, and `projects attachments` every file in that folder.
+
+* Found and changed like notes: the same walk at start-up and at every re-scan (the watcher sees any file), one `stat` per file. Renamed, moved, added or deleted on disk, a file is found under its new name at the next re-scan.
+* `GET /api/search` answers `files` (with `moreFiles`) after the notes: path, name with the matching words marked, folder, and `usedIn`, the notes that show it or link to it. `usedIn` comes from `file` links: images and relative links to files are resolved against the note's folder when the note is indexed, which is also what the attachment manager (Requirements: 30) and updating links when files move (Requirements: 15) will need.
+* Ranking: a file whose name is exactly the query, with or without its extension, first, then `bm25` with name 10, folder 2.
+* A query with a `#tag` finds no files: files have no tags. `-word` leaves files out too.
+* On the search page, a "Files" group under the notes: each row has the name (matches highlighted), the folder, and "Used in …" or "Not used in any note". A tap opens the file in a new tab through `/api/file`: images and PDFs show in the browser, other files download. When the attachment manager exists, each file gets a page in the app and the result will lead there. Enter with a keyboard opens the first note, never a file.
+
+Schema version 5 (files tables and `file` links).
 
 **Backlinks** (`GET /api/backlinks?path=`): one entry per linking note, with the line of its first link, sorted like the note listing; a note's links to itself are left out.
 

@@ -20,10 +20,14 @@ export function createParser() {
 /** The configured markdown-it instance. */
 export type Parser = ReturnType<typeof createParser>;
 
-/** A link from a note to another note, found in its Markdown. */
+/** A link from a note to another note, or to a file (an image, an attachment), found in its Markdown. */
 export interface NoteLink {
-  kind: "wiki" | "md";
-  /** Wikilink: the target as written, without `#heading` or `.md`. Markdown link: the resolved note path. */
+  /** `wiki`: a wikilink; `md`: a relative link to a note; `file`: a relative link or image to any other file. */
+  kind: "wiki" | "md" | "file";
+  /**
+   * Wikilink: the target as written, without `#heading` or `.md`. Markdown link: the resolved
+   * note path. File: the resolved path inside the notes folder, with its extension.
+   */
   target: string;
   /** Line of the note (from 0) holding the link. */
   line: number;
@@ -60,8 +64,7 @@ export interface NoteText {
 /**
  * A note's plain text, links and hashtags, from its parsed tokens, so they follow exactly the
  * rules of the rendered view: nothing inside code (blocks or inline) is a link or a tag. Links
- * to the note's own headings (`[[#Heading]]`), external links, and Markdown links to files that
- * are not notes are left out. `path` is the note's own path, to resolve relative links.
+ * to the note's own headings (`[[#Heading]]`) and to other sites are left out. `path` is the note's own path, to resolve relative links.
  */
 export function extractNote(md: Parser, source: string, path: string): NoteText {
   const links: NoteLink[] = [];
@@ -122,13 +125,20 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
           const src = decoded(String(token.attrGet("src") ?? ""));
           lines[at] += token.content || src.slice(src.lastIndexOf("/") + 1);
           hidden.push(src);
+          const local = resolveRelative(String(token.attrGet("src") ?? ""), path);
+          if (local) {
+            const item: NoteLink = { kind: "file", target: local, line, context: "" };
+            links.push(item);
+            found.push({ item, at });
+          }
           break;
         }
         case "link_open": {
           hidden.push(decoded(String(token.attrGet("href") ?? "")));
           const local = resolveRelative(String(token.attrGet("href") ?? ""), path);
-          if (local?.toLowerCase().endsWith(".md") && local.length > 3) {
-            const item: NoteLink = { kind: "md", target: local.slice(0, -3), line, context: "" };
+          if (local) {
+            const note = local.toLowerCase().endsWith(".md") && local.length > 3;
+            const item: NoteLink = { kind: note ? "md" : "file", target: note ? local.slice(0, -3) : local, line, context: "" };
             links.push(item);
             found.push({ item, at });
           }

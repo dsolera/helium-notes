@@ -3,7 +3,7 @@ import { cp, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApi } from "./api";
-import { NoteIndex, type Backlink, type SearchResult } from "./search-index";
+import { NoteIndex, type Backlink, type SearchResults } from "./search-index";
 import { Auth } from "./auth/auth";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
@@ -45,11 +45,11 @@ function get(path: string, withSession = true): Promise<Response> {
   );
 }
 
-async function search(query: string, extra = ""): Promise<{ results: SearchResult[]; more: boolean; indexing: boolean }> {
+async function search(query: string, extra = ""): Promise<SearchResults & { indexing: boolean }> {
   const res = await get(`/api/search?q=${encodeURIComponent(query)}${extra}`);
   expect(res.status).toBe(200);
   expect(res.headers.get("cache-control")).toBe("no-store");
-  return (await res.json()) as { results: SearchResult[]; more: boolean; indexing: boolean };
+  return (await res.json()) as SearchResults & { indexing: boolean };
 }
 
 async function backlinks(path: string): Promise<Backlink[]> {
@@ -74,6 +74,14 @@ describe("search", () => {
   test("words, phrases and tags", async () => {
     expect((await search(`"clear sky"`)).results.map((r) => r.path)).toEqual(["journal/2026-11-25"]);
     expect((await search("#recipe")).results.map((r) => r.path)).toEqual(["recipes/Pasta al pomodoro"]);
+  });
+
+  test("attachments by name, after the notes, with the notes that use them", async () => {
+    const body = await search("hills");
+    expect(body.results.map((r) => r.path)).toEqual(["Welcome"]);
+    expect(body.files.map((f) => [f.path, f.usedIn.map((n) => n.path)])).toEqual([["attachments/hills-at-sunset.png", ["Welcome"]]]);
+    expect(body.moreFiles).toBe(false);
+    expect((await search("#samples hills")).files).toEqual([]);
   });
 
   test("an empty query finds nothing", async () => {

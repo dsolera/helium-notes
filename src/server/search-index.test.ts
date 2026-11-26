@@ -48,7 +48,7 @@ test("the schema is pinned to its version: change one, change the other", () => 
   // would leave existing indexes without the change (tables or columns missing). When this
   // fails: bump SCHEMA_VERSION, then update both values here.
   const hash = new Bun.CryptoHasher("sha256").update(SCHEMA).digest("hex").slice(0, 16);
-  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 4, hash: "fa447a4776803d4b" });
+  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 5, hash: "5f2cae849cce4f89" });
 });
 
 describe("building", () => {
@@ -193,6 +193,73 @@ describe("search", () => {
     const { results, more } = index.search(parseQuery("the"), 2);
     expect(results.length).toBe(2);
     expect(more).toBe(true);
+  });
+});
+
+describe("attachments", () => {
+  const files = (index: NoteIndex, q: string) => index.search(parseQuery(q)).files;
+
+  test("found by any word of their name or folder, with the notes that use them", async () => {
+    const index = openIndex();
+    await index.ready;
+    const [hills] = files(index, "hills");
+    expect(hills).toEqual({
+      path: "attachments/hills-at-sunset.png",
+      name: "hills-at-sunset.png",
+      folder: "attachments",
+      marked: `${MARK_START}hills${MARK_END}-at-sunset.png`,
+      usedIn: [{ path: "Welcome", name: "Welcome" }],
+    });
+    expect(files(index, "sunset png").map((f) => f.path)).toEqual(["attachments/hills-at-sunset.png"]);
+    expect(files(index, "seed-list.txt")[0]!.usedIn.map((n) => n.path)).toEqual(["Markdown showcase", "projects/Garden plan"]);
+    // By folder: every file in projects/attachments.
+    expect(files(index, "projects attachments").map((f) => f.name).sort()).toEqual([
+      "garden-layout.svg",
+      "seed-list.txt",
+      "seedlings.png",
+    ]);
+    // An exact name, with or without its extension, comes first.
+    expect(files(index, "seedlings")[0]!.name).toBe("seedlings.png");
+  });
+
+  test("not for a tag, and minus excludes", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(files(index, "#garden")).toEqual([]);
+    expect(files(index, "hills #samples")).toEqual([]);
+    expect(files(index, "attachments -png").map((f) => f.name)).toEqual(["garden-layout.svg", "seed-list.txt"]);
+  });
+
+  test("added, renamed and removed on disk; dot files and symlinks never", async () => {
+    const index = openIndex();
+    await index.ready;
+    await writeFile(join(notesDir, "attachments", "Receipt 2026.pdf"), "pdf");
+    await writeFile(join(notesDir, "attachments", ".hidden.pdf"), "pdf");
+    await symlink(join(dataDir, "outside.md"), join(notesDir, "attachments", "outside.txt"));
+    await index.rescan();
+    expect(files(index, "receipt").map((f) => f.path)).toEqual(["attachments/Receipt 2026.pdf"]);
+    expect(files(index, "receipt")[0]!.usedIn).toEqual([]);
+    expect(files(index, "hidden")).toEqual([]);
+    expect(files(index, "outside")).toEqual([]);
+    await rename(join(notesDir, "attachments", "Receipt 2026.pdf"), join(notesDir, "attachments", "Invoice 2026.pdf"));
+    await index.rescan();
+    expect(files(index, "receipt")).toEqual([]);
+    expect(files(index, "invoice").map((f) => f.path)).toEqual(["attachments/Invoice 2026.pdf"]);
+    await rm(join(notesDir, "attachments", "Invoice 2026.pdf"));
+    await rm(join(notesDir, "attachments", ".hidden.pdf"));
+    await rm(join(notesDir, "attachments", "outside.txt"));
+    await index.rescan();
+    expect(files(index, "invoice")).toEqual([]);
+  });
+
+  test("links to files are not backlinks of a note with the same name", async () => {
+    const index = openIndex();
+    await index.ready;
+    await writeFile(join(notesDir, "seedlings.png.md"), "# A note named like the image\n");
+    await index.rescan();
+    expect(index.backlinks("seedlings.png")).toEqual([]);
+    await rm(join(notesDir, "seedlings.png.md"));
+    await index.rescan();
   });
 });
 
