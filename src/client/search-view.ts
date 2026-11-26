@@ -157,7 +157,7 @@ const HELP: [string, [string, string][]][] = [
       ["status:active", "[status: active] in the note"],
       ['with:"Anna B"', "a value with spaces"],
       ["servings>2", "compare: < <= > >="],
-      ["due<today", "dates: today, today+7, today-1"],
+      ["due<today", "dates: today, tomorrow, yesterday, today+7"],
       ["has:due", "any value"],
     ],
   ],

@@ -7,7 +7,7 @@
  * - `#tag`: notes with this hashtag, or one nested under it (`#project` also finds `#project/x`);
  * - `name:value`: an attribute with this value (`status:waiting`, `with:"Anna B"`);
  * - `name<value`, `<=`, `>`, `>=`: an attribute compared with the value, as a date, a number or
- *   text (`due<2026-12-31`, `due<today+7`, `servings>2`);
+ *   text (`due<2026-12-31`, `due<today+7`, `due:tomorrow`, `servings>2`);
  * - `has:name`: an attribute with any value;
  * - `is:task`, `is:open`, `is:done`: tasks instead of notes (open or done ones);
  * - `-` before any of them: without it.

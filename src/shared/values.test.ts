@@ -18,11 +18,16 @@ test("numbers, and text that only starts with one", () => {
   expect(parseNumber("1e3")).toBeNull();
 });
 
-test("today, today+N and today-N, in local time, across months and years", () => {
+test("today, tomorrow, yesterday, ±N days, in local time, across months and years", () => {
   const now = new Date(2026, 11, 30, 23, 30);
   expect(relativeDate("today", now)).toBe("2026-12-30");
   expect(relativeDate("TODAY+2", now)).toBe("2027-01-01");
   expect(relativeDate("today-30", now)).toBe("2026-11-30");
-  expect(relativeDate("tomorrow", now)).toBeNull();
+  expect(relativeDate("tomorrow", now)).toBe("2026-12-31");
+  expect(relativeDate("Tomorrow+1", now)).toBe("2027-01-01");
+  expect(relativeDate("yesterday", new Date(2027, 0, 1))).toBe("2026-12-31");
+  expect(relativeDate("yesterday-6", now)).toBe("2026-12-23");
+  expect(relativeDate("next week", now)).toBeNull();
+  expect(relativeDate("todays", now)).toBeNull();
   expect(localDate(new Date(2026, 0, 5))).toBe("2026-01-05");
 });

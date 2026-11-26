@@ -361,6 +361,9 @@ describe("attributes and tasks", () => {
     expect(tasks(index, "is:open due<today")).toEqual([]);
     expect(tasks(index, "is:open due<=today")).toEqual(["Call the hardware shop about timber"]);
     expect(tasks(index, "is:open due<today+7")).toEqual(["Call the hardware shop about timber", "Something to do"]);
+    expect(tasks(index, "is:open due>yesterday due<tomorrow")).toEqual(["Call the hardware shop about timber"]);
+    expect(tasks(index, "is:open due:tomorrow")).toEqual([]);
+    expect(tasks(index, "is:open due:yesterday+1")).toEqual(["Call the hardware shop about timber"]);
     expect(tasks(index, "is:open has:due").length).toBe(4);
     // Garden plan's own due date (2027-03-15) is not its tasks'.
     expect(tasks(index, "is:open due:2027-03-15")).toEqual([]);

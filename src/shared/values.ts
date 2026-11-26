@@ -33,9 +33,15 @@ export function localDate(now: Date, days = 0): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** `today`, `today+7`, `today-1` in a query, as a date; null for anything else. */
+/** Where `today`, `tomorrow` and `yesterday` are, in days from today. */
+const DAYS: Record<string, number> = { yesterday: -1, today: 0, tomorrow: 1 };
+
+/**
+ * `today`, `tomorrow`, `yesterday`, each optionally with `+N` or `-N` days (`today+7`,
+ * `tomorrow+1`), in a query, as a date; null for anything else.
+ */
 export function relativeDate(text: string, now: Date): string | null {
-  const m = /^today(?:([+-])(\d{1,4}))?$/i.exec(text.trim());
+  const m = /^(today|tomorrow|yesterday)(?:([+-])(\d{1,4}))?$/i.exec(text.trim());
   if (!m) return null;
-  return localDate(now, m[1] ? (m[1] === "-" ? -1 : 1) * Number(m[2]) : 0);
+  return localDate(now, DAYS[m[1]!.toLowerCase()]! + (m[2] ? (m[2] === "-" ? -1 : 1) * Number(m[3]) : 0));
 }
