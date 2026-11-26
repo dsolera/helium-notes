@@ -107,6 +107,9 @@ describe("search", () => {
     expect(body.results.length).toBe(1);
     expect(body.more).toBe(true);
     expect((await search("the", "&limit=-5")).results.length).toBeGreaterThan(0);
+    // Up to 1,000 of each kind, for "Show more".
+    expect((await search("is:task", "&limit=1000")).tasks.length).toBe(14);
+    expect((await search("is:task", "&limit=5000")).moreTasks).toBe(false);
   });
 
   test("never returns hidden files or files outside the notes folder", async () => {

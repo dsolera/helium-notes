@@ -24,7 +24,7 @@ const routes: Record<string, (ctx: ViewContext) => View> = {
 const ctx: ViewContext = {
   restart: () => void start(),
   navigate(path) {
-    if (path !== location.pathname + location.search) history.pushState(null, "", path);
+    if (path !== location.pathname + location.search + location.hash) history.pushState(null, "", path);
     void start();
   },
 };
@@ -113,8 +113,9 @@ document.addEventListener("click", (event) => {
   if (!(link instanceof HTMLAnchorElement) || event.defaultPrevented || event.button !== 0) return;
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  // With the query: a tag's link opens the search for it (`/search?q=%23tag`).
-  ctx.navigate(link.pathname + link.search);
+  // With the query (a tag's link opens its search, `/search?q=%23tag`) and the line
+  // (a task opens its note there, `#L23`).
+  ctx.navigate(link.pathname + link.search + link.hash);
 });
 
 window.addEventListener("popstate", () => void start());

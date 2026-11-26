@@ -286,7 +286,7 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 * Every term reaches FTS5 inside double quotes, so FTS5 operators typed in the box (`OR`, `NEAR`, `*`, column filters) are searched as text, never run.
 * Ranking: a note whose name is exactly the query first, then `bm25` with weights 10 for the name, 4 for the path, 1 for the text, 0.5 for image and link addresses.
 * Each result has the name, folder and a snippet of about 14 words from FTS5 `snippet()`, the matches between two private-use characters. The client turns those into `<mark>` elements as DOM nodes, never as HTML. A search by tag only shows the line with the tag.
-* At most 30 results (up to 100 with `limit`), and `more` says whether there are others.
+* At most 30 results (up to 1,000 with `limit`), and `more` says whether there are others; see "Show more" below.
 
 **Snippets show the text as it reads, not the Markdown** (changed 2026-11-26; at first they showed the source, `[[Garden plan]]`, `**bold**`, `![…](…)`). The index stores each note as plain text, made by `extractNote` from the parsed tokens, in the same pass that finds links and tags:
 
@@ -426,5 +426,25 @@ The index's schema version went to 2 with this change, so an existing index is r
 * `is:open` alone sorts every open task to show 30: 245 ms with 140,000 of them, under 70 ms with a realistic number. The Todo widget will ask for `is:open has:due`, which is fast.
 * The first build: one-off, in the background; search says the index is being built meanwhile.
 * The index size grows with the text (about 3.5 times it): the full-text index keeps the plain text for snippets. Deletable at any time.
-* Searches return at most 30 notes, 30 tasks and 30 files, so answers stay small (under 15 KB) whatever the folder.
+* Searches return 30 notes, 30 tasks and 30 files at first, so answers stay small (under 15 KB) whatever the folder; "Show more" asks for 30 more each time.
+
+## Opening a note at a line, and Show more (2026-11-26)
+
+**Links to a line.** Every result opens its note where it matched: `/recipes/Pasta%20al%20pomodoro#L20`, numbered from 1 as on GitHub (the index counts from 0).
+
+* A task: its line. A backlink: the line of the link.
+* A note found by words: the first line holding every word searched, or failing that, any of them. For this the index keeps, for each line of a note's plain text, the source line it comes from (`notes.text_lines`, schema version 8; `extractNote` records it while making the text: a paragraph's lines, a table row, each line of a code block). A note found by its name only opens at the top.
+* A note found by a tag or an attribute: the line holding it. By a file name: the line with that image or link.
+* At first only tasks and backlinks had a line; opening a note found by words at the top was reported as not working, which it fairly was.
+
+* The renderer marks every block (paragraph, heading, list item, table row, quote, code block) with the source line it starts on (`data-line`, a markdown-it core rule in `markdown.ts`). The task checkboxes already carried theirs.
+* On opening, the note looks for the last block starting at or before that line. Of several starting on the same line it takes the first that is not just a container: a list item, not its list; a table row, not its table or `tbody`; a code block's `pre`.
+* It scrolls the block to the middle of the screen and highlights it in the `==highlight==` colour, fading out over 2.5 s; with reduced motion, the highlight stays 4 s and disappears without fading.
+* Only when the note is loaded (opened, or reloaded after a change elsewhere): leaving the editor does not scroll back.
+* In-app navigation now keeps the `#…` part of a link (it kept the path and the query only).
+
+**Show more.** Under all the results (notes, tasks and files), a "Show more" button when any kind has more than is shown. It asks again with 30 more of each kind (`limit`, up to 1,000), so the order stays exactly the same and the page does not jump. The number shown is in the address (`/search?q=kiwi&n=60`), so going Back from a note brings back the same list; typing a new search starts again at 30. This replaced "Only the first results are shown; add words to narrow the search".
+
+* Asking again rather than for the next page (an offset) keeps it simple: the slowest search, `is:open` alone, sorts every task anyway, and the answers stay small.
+* The button sets no `display` in CSS: that would override its `hidden` attribute (it did, for a while, under a single result).
 

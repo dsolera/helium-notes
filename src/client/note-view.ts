@@ -154,6 +154,7 @@ export function noteView(path: string, _ctx: ViewContext): View {
 
     if (note) {
       showView();
+      showTargetLine();
       return;
     }
     setAction("edit");
@@ -205,6 +206,34 @@ export function noteView(path: string, _ctx: ViewContext): View {
     }
   }
 
+  /**
+   * A link to a line of this note (`#L23`, from a task in the search results or a backlink):
+   * scrolls to the block holding it and highlights it for a moment. The block is the last one
+   * starting at or before that line; of several starting on the same line, the outermost that is
+   * not just a container (a list item, not its list; a table row, not its table).
+   */
+  function showTargetLine(): void {
+    const m = /^#L(\d+)$/.exec(location.hash);
+    const article = body.querySelector("article");
+    if (!m || !article) return;
+    const line = Number(m[1]) - 1;
+    let target: HTMLElement | null = null;
+    let targetLine = -1;
+    for (const el of article.querySelectorAll<HTMLElement>("[data-line]")) {
+      if (el.matches("input, ul, ol, table, thead, tbody")) continue;
+      const at = Number(el.dataset.line);
+      if (at <= line && at > targetLine) {
+        target = el;
+        targetLine = at;
+      }
+    }
+    if (!target) return;
+    const block = target.closest("pre") ?? target;
+    block.scrollIntoView({ block: "center" });
+    block.classList.add("line-target");
+    block.addEventListener("animationend", () => block.classList.remove("line-target"), { once: true });
+  }
+
   /** Under the note in view mode: the notes that link to it (Requirements: 14), if any. */
   function backlinksSection(): HTMLElement | null {
     if (!backlinks?.length) return null;
@@ -212,7 +241,12 @@ export function noteView(path: string, _ctx: ViewContext): View {
       "section",
       { class: "backlinks", "aria-labelledby": "backlinks-title" },
       h("h2", { id: "backlinks-title" }, `Linked from ${backlinks.length} ${backlinks.length === 1 ? "note" : "notes"}`),
-      h("ul", { class: "item-list" }, ...backlinks.map((b) => noteItem(b, b.context ? [document.createTextNode(b.context)] : []))),
+      h(
+        "ul",
+        { class: "item-list" },
+        // Each opens the linking note at the line of its link.
+        ...backlinks.map((b) => noteItem(b, b.context ? [document.createTextNode(b.context)] : [], b.line)),
+      ),
     );
   }
 

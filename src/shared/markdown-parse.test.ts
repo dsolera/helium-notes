@@ -100,6 +100,12 @@ describe("plain text", () => {
     );
   });
 
+  test("each line of the text knows its source line", () => {
+    const note = extract("# T\n\nOne\ntwo\n\n- item\n\n```\na\n\nb\n```\n\n| x |\n| - |\n| 1 |\n\n![Pic](p.png)\n");
+    expect(note.text.split("\n")).toEqual(["T", "One", "two", "item", "a", "", "b", "x", "1", "Pic"]);
+    expect(note.textLines).toEqual([0, 2, 3, 5, 8, 9, 10, 13, 15, 17]);
+  });
+
   test("line breaks inside a paragraph stay, extra spaces do not", () => {
     expect(text("one   two\nthree  \nfour")).toBe("one two\nthree\nfour");
   });

@@ -60,8 +60,18 @@ test("reserved first segments use the explicit form, and app pages are not notes
   }
 });
 
-describe("rendering", () => {
+/**
+ * The renderer, without the source lines on blocks (`data-line` on everything but the task
+ * checkbox), which only "blocks carry the line they start on" checks.
+ */
+function withoutLines(): ReturnType<typeof createRenderer> {
   const render = createRenderer();
+  return (source, env) => render(source, env).replace(/<(?!input\b)([a-z0-9]+)([^>]*?) data-line="\d+"/g, "<$1$2");
+}
+
+describe("rendering", () => {
+  const render = withoutLines();
+  const withLines = createRenderer();
   const env = { path: "projects/Garden plan", notes: NOTES };
 
   test("images and attachments go through the files API, relative to the note", () => {
@@ -116,6 +126,16 @@ describe("rendering", () => {
     expect(render("[see [k: l]](https://x.y)", env)).toContain('<a href="https://x.y" target="_blank" rel="noopener noreferrer">see [k: l]</a>');
   });
 
+  test("blocks carry the line they start on", () => {
+    const html = withLines("# Title\n\nText\nmore\n\n- one\n- [ ] two\n\n```ts\nx\n```\n\n| a |\n| - |\n| 1 |\n", env);
+    expect(html).toContain('<h1 data-line="0">');
+    expect(html).toContain('<p data-line="2">Text<br>');
+    expect(html).toContain('<li data-line="5">one</li>');
+    expect(html).toContain('<li class="task-list-item" data-line="6"><input type="checkbox" class="task-checkbox" data-line="6">');
+    expect(html).toContain('<code data-line="8" class="language-ts">');
+    expect(html).toContain('<tr data-line="14">\n<td>1</td>');
+  });
+
   test("task lists", () => {
     const html = render("- [ ] open\n- [x] done\n1. [ ] numbered", env);
     expect(html).toContain('<ul class="contains-task-list">');
@@ -161,7 +181,7 @@ describe("rendering", () => {
 });
 
 describe("line breaks", () => {
-  const render = createRenderer();
+  const render = withoutLines();
   const env = { path: "Welcome", notes: NOTES };
 
   test("a new line inside a paragraph is a line break", () => {

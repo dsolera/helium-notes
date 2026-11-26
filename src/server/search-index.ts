@@ -24,7 +24,7 @@ export function deleteIndexFiles(dataDir: string): boolean {
 }
 
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 /** The schema. */
 export const SCHEMA = `
@@ -35,7 +35,8 @@ export const SCHEMA = `
     name_key TEXT NOT NULL,      -- name, lowercased
     folder TEXT NOT NULL,
     mtime REAL NOT NULL,         -- compared with the file to notice changes
-    size INTEGER NOT NULL
+    size INTEGER NOT NULL,
+    text_lines TEXT NOT NULL DEFAULT '' -- for each line of notes_fts.body, its source line (comma-separated)
   );
   CREATE INDEX notes_name_key ON notes(name_key);
 
@@ -127,6 +128,8 @@ export interface SearchResult {
   folder: string;
   /** Text around the first match, matching words between MARK_START and MARK_END. */
   snippet: string;
+  /** The source line (from 0) of the first match, to open the note there; null for the top. */
+  line: number | null;
 }
 
 /** An attachment found by its name or folder. */
@@ -478,7 +481,8 @@ export class NoteIndex {
       this.paths = null;
     }
     // The text as it reads in view mode, so snippets show no Markdown syntax.
-    const { text, hidden, links, tags, attributes, tasks } = extractNote(this.md, content, f.path);
+    const { text, textLines, hidden, links, tags, attributes, tasks } = extractNote(this.md, content, f.path);
+    this.db.run("UPDATE notes SET text_lines = ? WHERE id = ?", [textLines.join(","), id]);
     this.db.run("INSERT INTO notes_fts (rowid, name, path, body, hidden) VALUES (?, ?, ?, ?, ?)", [
       id,
       name,
@@ -599,19 +603,27 @@ export class NoteIndex {
     }
     const exact = positive.map((t) => t.text).join(" ").toLowerCase();
     const sql = positive.length
-      ? `SELECT n.id, n.path, n.name, n.folder,
+      ? `SELECT n.id, n.path, n.name, n.folder, n.text_lines, notes_fts.body,
            snippet(notes_fts, 2, '${MARK_START}', '${MARK_END}', '…', ${SNIPPET_TOKENS}) AS snippet
          FROM notes_fts JOIN notes n ON n.id = notes_fts.rowid
          WHERE ${where.join(" AND ")}
          ORDER BY n.name_key = ? DESC, bm25(notes_fts, 10.0, 4.0, 1.0, 0.5), n.path
          LIMIT ?`
-      : `SELECT n.id, n.path, n.name, n.folder, NULL AS snippet
+      : `SELECT n.id, n.path, n.name, n.folder, n.text_lines, NULL AS body, NULL AS snippet
          FROM notes n WHERE ${where.join(" AND ")}
          ORDER BY n.name_key, n.path LIMIT ?`;
     if (positive.length) params.push(exact);
     params.push(limit + 1);
 
-    let rows: { id: number; path: string; name: string; folder: string; snippet: string | null }[];
+    let rows: {
+      id: number;
+      path: string;
+      name: string;
+      folder: string;
+      text_lines: string;
+      body: string | null;
+      snippet: string | null;
+    }[];
     try {
       rows = this.db.query<(typeof rows)[number], (string | number)[]>(sql).all(...params);
     } catch {
@@ -619,11 +631,13 @@ export class NoteIndex {
     }
     const more = rows.length > limit;
     const results = rows.slice(0, limit).map((r) => {
-      let snippet = r.snippet ?? this.filterSnippet(r.id, q, now);
-      // Nothing marked: the text did not match, so the note was found by the name of a file it
-      // shows or links to (the hidden column). Show that file's line and name instead.
-      if (r.snippet !== null && !snippet.includes(MARK_START)) snippet = this.fileSnippet(r.id, positive) ?? snippet;
-      return { path: r.path, name: r.name, folder: r.folder, snippet: tidy(snippet) };
+      let found: Found;
+      if (r.snippet === null) found = this.filterSnippet(r.id, q, now);
+      else if (r.snippet.includes(MARK_START)) found = { text: r.snippet, line: firstMatchLine(r.body ?? "", r.text_lines, positive) };
+      // Nothing marked: the text did not match, so the note was found by its name, or by the
+      // name of a file it shows or links to (the hidden column): then that file's line and name.
+      else found = this.fileSnippet(r.id, positive) ?? { text: r.snippet, line: null };
+      return { path: r.path, name: r.name, folder: r.folder, snippet: tidy(found.text), line: found.line };
     });
     // Files have only names: a search with tags or attributes finds notes only.
     const files = filters.length || !positive.length ? null : this.searchFiles(positive, negative, limit);
@@ -714,25 +728,26 @@ export class NoteIndex {
   }
 
   /** For a note found without words: the line with the tag or attribute searched, marked. */
-  private filterSnippet(id: number, q: Classified, now: Date): string {
+  private filterSnippet(id: number, q: Classified, now: Date): Found {
     const tag = q.tags.find((t) => !t.negated);
     if (tag) return this.tagSnippet(id, tag.tag);
     const t = [...q.attributes, ...q.has].find((a) => !a.negated);
-    if (!t) return "";
+    if (!t) return { text: "", line: null };
     const cond = t.kind === "attribute" ? attributeCondition(t, now) : { sql: "1", params: [] };
     const row = this.db
-      .query<{ context: string; name: string; value: string }, (string | number)[]>(
+      .query<{ context: string; name: string; value: string; line: number }, (string | number)[]>(
         // One note's attributes: without the hint, SQLite may pick the date index and go through
         // every matching date of every note, once per result (half a second for 5,000 notes).
-        `SELECT a.context, a.name, a.value FROM attributes a INDEXED BY attributes_note
+        `SELECT a.context, a.name, a.value, a.line FROM attributes a INDEXED BY attributes_note
          WHERE a.note_id = ? AND a.name = ? AND ${cond.sql} ORDER BY a.line LIMIT 1`,
       )
       .get(id, t.name, ...cond.params);
-    if (!row) return "";
+    if (!row) return { text: "", line: null };
     const shown = `${row.name}: ${row.value}`.toLowerCase();
     const at = row.context.toLowerCase().indexOf(shown);
-    if (at < 0) return row.context;
-    return row.context.slice(0, at) + MARK_START + row.context.slice(at, at + shown.length) + MARK_END + row.context.slice(at + shown.length);
+    if (at < 0) return { text: row.context, line: row.line };
+    const c = row.context;
+    return { text: c.slice(0, at) + MARK_START + c.slice(at, at + shown.length) + MARK_END + c.slice(at + shown.length), line: row.line };
   }
 
   /**
@@ -778,31 +793,31 @@ export class NoteIndex {
    * (`Hills at sunset · ⟨hills-at-sunset⟩.png`). Null when no file name matches (for example a
    * note found by the address of a web link, which is not a file).
    */
-  private fileSnippet(id: number, terms: TextTerm[]): string | null {
+  private fileSnippet(id: number, terms: TextTerm[]): Found | null {
     const links = this.db
-      .query<{ target: string; context: string }, [number]>(
-        "SELECT target, context FROM links WHERE note_id = ? AND kind = 'file' ORDER BY line",
+      .query<{ target: string; context: string; line: number }, [number]>(
+        "SELECT target, context, line FROM links WHERE note_id = ? AND kind = 'file' ORDER BY line",
       )
       .all(id);
-    for (const { target, context } of links) {
+    for (const { target, context, line } of links) {
       const name = target.slice(target.lastIndexOf("/") + 1);
       const marked = markTerms(name, terms);
-      if (marked) return context ? `${context} · ${marked}` : marked;
+      if (marked) return { text: context ? `${context} · ${marked}` : marked, line };
     }
     return null;
   }
 
   /** For a search by tag only: the line with the tag, the tag marked. */
-  private tagSnippet(id: number, tag: string): string {
+  private tagSnippet(id: number, tag: string): Found {
     const row = this.db
-      .query<{ context: string }, [number, string, number, string]>(
-        `SELECT context FROM tags WHERE note_id = ? AND ${TAG_MATCH} ORDER BY line LIMIT 1`,
+      .query<{ context: string; line: number }, [number, string, number, string]>(
+        `SELECT context, line FROM tags WHERE note_id = ? AND ${TAG_MATCH} ORDER BY line LIMIT 1`,
       )
       .get(id, tag, tag.length + 1, tag + "/");
-    if (!row) return "";
-    const line = row.context;
+    if (!row) return { text: "", line: null };
     const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return line.replace(new RegExp(`#${escaped}(?![\\p{L}\\p{N}_])`, "iu"), (m) => MARK_START + m + MARK_END);
+    const text = row.context.replace(new RegExp(`#${escaped}(?![\\p{L}\\p{N}_])`, "iu"), (m) => MARK_START + m + MARK_END);
+    return { text, line: row.line };
   }
 }
 
@@ -843,6 +858,25 @@ function markTerms(text: string, terms: TextTerm[]): string | null {
     at = end;
   }
   return out + text.slice(at);
+}
+
+/** A snippet, and the source line (from 0) it comes from, or null when it has none. */
+type Found = { text: string; line: number | null };
+
+/**
+ * The source line of a note's first match: the first line of its plain text (`body`, with
+ * `textLines` from the index) holding every term, or failing that, any of them. Null when none
+ * does (a phrase broken across lines, or a match in the note's name only).
+ */
+function firstMatchLine(body: string, textLines: string, terms: TextTerm[]): number | null {
+  if (!terms.length || !textLines) return null;
+  const lines = body.split("\n");
+  const source = textLines.split(",").map(Number);
+  const at = (test: (text: string) => boolean) => {
+    const i = lines.findIndex(test);
+    return i < 0 ? null : (source[i] ?? null);
+  };
+  return at((l) => markTerms(l, terms) !== null) ?? at((l) => terms.some((t) => markTerms(l, [t]) !== null));
 }
 
 type TextTerm = Extract<Term, { kind: "word" | "phrase" }>;

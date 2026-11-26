@@ -80,6 +80,8 @@ export interface NoteText {
    * per line or more.
    */
   text: string;
+  /** For each line of `text`, the source line (from 0) it comes from. */
+  textLines: number[];
   /**
    * What the note holds but does not show as text, still worth finding: the addresses of images
    * and links (decoded, so `attachments/hills-at-sunset.png`, `seed-list.txt`). One per line.
@@ -99,7 +101,8 @@ export interface NoteText {
 export function extractNote(md: Parser, source: string, path: string): NoteText {
   const links: NoteLink[] = [];
   const tags: NoteTag[] = [];
-  const blocks: string[] = [];
+  /** The plain text, line by line, with the source line of each. */
+  const out: { text: string; line: number }[] = [];
   const hidden: string[] = [];
   const attributes: NoteAttribute[] = [];
   const tasks: NoteTask[] = [];
@@ -107,6 +110,7 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
   const items: { line: number; task: NoteTask | null }[] = [];
   /** Table cells of the current row, joined into one line when the row ends. */
   let row: string[] | null = null;
+  let rowLine = 0;
   let blockLine = 0;
   for (const block of md.parse(source, {})) {
     // Inline tokens in table cells have no line of their own: they use their row's.
@@ -119,11 +123,20 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
       items.pop();
       continue;
     }
-    if (block.type === "tr_open") row = [];
-    else if (block.type === "tr_close" && row) {
-      blocks.push(row.filter(Boolean).join("  "));
+    if (block.type === "tr_open") {
+      row = [];
+      rowLine = blockLine;
+    } else if (block.type === "tr_close" && row) {
+      out.push({ text: row.filter(Boolean).join("  "), line: rowLine });
       row = null;
-    } else if (block.type === "fence" || block.type === "code_block") blocks.push(block.content.replace(/\n$/, ""));
+    } else if (block.type === "fence" || block.type === "code_block") {
+      // A fence's code starts on the line after its opening ```.
+      const first = blockLine + (block.type === "fence" ? 1 : 0);
+      block.content
+        .replace(/\n$/, "")
+        .split("\n")
+        .forEach((text, i) => out.push({ text, line: first + i }));
+    }
     if (block.type !== "inline" || !block.children) continue;
 
     // The block's text, line by line (soft and hard breaks), and what each line holds. `bare`
@@ -215,15 +228,22 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
     const text = lines.map((l) => l.replace(/\s+/g, " ").trim());
     if (startsTask) item!.task!.text = bare.join(" ").replace(/\s+/g, " ").trim();
     for (const { item, at } of found) item.context = text[at]!;
-    const joined = text.filter(Boolean).join("\n");
-    if (row) row.push(joined);
-    else if (joined) blocks.push(joined);
+    if (row) row.push(text.filter(Boolean).join("\n"));
+    else text.forEach((t, i) => t && out.push({ text: t, line: blockLine + i }));
   }
   for (const task of tasks) {
     const due = attributes.find((a) => a.itemLine === task.line && a.name === "due");
     task.due = due ? parseDate(due.value) : null;
   }
-  return { text: blocks.join("\n"), hidden: hidden.filter(Boolean).join("\n"), links, tags, attributes, tasks };
+  return {
+    text: out.map((o) => o.text).join("\n"),
+    textLines: out.map((o) => o.line),
+    hidden: hidden.filter(Boolean).join("\n"),
+    links,
+    tags,
+    attributes,
+    tasks,
+  };
 }
 
 function decoded(href: string): string {

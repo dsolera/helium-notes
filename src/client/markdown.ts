@@ -70,5 +70,15 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     return defaultImage(tokens, idx, options, env, self);
   };
 
+  // Every block (paragraph, heading, list item, table row, quote, code) carries the source line
+  // it starts on, from 0, so a link to a line (`#L23`) can scroll to it (note-view.ts).
+  md.core.ruler.push("source_lines", (state) => {
+    for (const token of state.tokens) {
+      if (token.map && (token.nesting === 1 || token.type === "fence" || token.type === "code_block")) {
+        token.attrSet("data-line", String(token.map[0]));
+      }
+    }
+  });
+
   return (source, env) => md.render(source, { ...env });
 }

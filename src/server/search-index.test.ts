@@ -48,7 +48,7 @@ test("the schema is pinned to its version: change one, change the other", () => 
   // would leave existing indexes without the change (tables or columns missing). When this
   // fails: bump SCHEMA_VERSION, then update both values here.
   const hash = new Bun.CryptoHasher("sha256").update(SCHEMA).digest("hex").slice(0, 16);
-  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 7, hash: "91a16d9cab3ecd06" });
+  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 8, hash: "6f2c16d495f7ce1e" });
 });
 
 describe("building", () => {
@@ -159,6 +159,28 @@ describe("search", () => {
     expect(hills!.snippet).toContain(`${MARK_START}Hills${MARK_END} at sunset`);
     expect(paths(index, "hills-at-sunset.png")).toEqual(["Welcome"]);
     expect(paths(index, "seed-list.txt").sort()).toEqual(["Markdown showcase", "projects/Garden plan"]);
+  });
+
+  test("each note result has the source line of its first match, to open it there", async () => {
+    const index = openIndex();
+    await index.ready;
+    const line = (q: string, path: string) => search(index, q).find((r) => r.path === path)?.line;
+    // Words: the first line with all of them (Garden plan line 11: "Four raised beds…").
+    expect(line("wheelbarrow", "projects/Garden plan")).toBe(11);
+    expect(line("raised beds", "projects/Garden plan")).toBe(11);
+    // Not all on one line: the first line with any of them (compost is on line 24).
+    expect(line("wheelbarrow compost", "projects/Garden plan")).toBe(11);
+    expect(line("pomodoro", "recipes/Pasta al pomodoro")).toBe(0); // Its heading.
+    // A tag, an attribute, a file name: their own line.
+    expect(line("#recipe", "recipes/Pasta al pomodoro")).toBe(21);
+    expect(index.search(parseQuery("status:active")).results[0]!.line).toBe(2);
+    expect(line(`"hills at sunset png"`, "Welcome")).toBe(4);
+    // Only the name matched: the top.
+    await writeFile(join(notesDir, "Quince.md"), "Nothing about it in here.\n");
+    await index.rescan();
+    expect(line("quince", "Quince")).toBeNull();
+    await rm(join(notesDir, "Quince.md"));
+    await index.rescan();
   });
 
   test("tags, nested tags and their exclusion", async () => {

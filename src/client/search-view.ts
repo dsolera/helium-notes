@@ -8,6 +8,11 @@ import type { View, ViewContext } from "./views";
 const MARK_START = "";
 const MARK_END = "";
 
+/** Results of each kind shown at first, and added by each "Show more". */
+const PAGE = 30;
+/** The server's limit (search.ts). */
+const MAX_SHOWN = 1000;
+
 /** Wait after typing before searching, so a fast typist sends one request, not one per letter. */
 const TYPING_PAUSE_MS = 150;
 
@@ -16,6 +21,8 @@ interface SearchResult {
   name: string;
   folder: string;
   snippet: string;
+  /** The line of the first match, to open the note there; null for the top. */
+  line: number | null;
 }
 
 /** An attachment found by its name (search-index.ts). */
@@ -69,17 +76,22 @@ export function markedText(text: string): Node[] {
   return nodes;
 }
 
+/** `#L23`: opens a note at that line (from 0 in the index, from 1 in the address, as on GitHub). */
+function lineAnchor(line?: number): string {
+  return line === undefined ? "" : `#L${line + 1}`;
+}
+
 /**
  * One note in a list of search results or backlinks: its name, its folder and a line of text,
- * all inside one link, a full-width touch target.
+ * all inside one link, a full-width touch target. With `line`, the note opens at that line.
  */
-export function noteItem(note: { path: string; name: string; folder: string }, text: Node[]): HTMLLIElement {
+export function noteItem(note: { path: string; name: string; folder: string }, text: Node[], line?: number): HTMLLIElement {
   return h(
     "li",
     {},
     h(
       "a",
-      { href: noteUrl(note.path), "data-nav": true },
+      { href: noteUrl(note.path) + lineAnchor(line), "data-nav": true },
       h("span", { class: "item-head" }, h("span", { class: "item-name" }, note.name), note.folder && h("span", { class: "item-folder" }, note.folder)),
       text.length > 0 && h("span", { class: "item-text" }, ...text),
     ),
@@ -121,7 +133,7 @@ function taskItem(task: TaskResult): HTMLLIElement {
     {},
     h(
       "a",
-      { href: noteUrl(task.path), "data-nav": true, class: task.checked ? "task-result done" : "task-result" },
+      { href: noteUrl(task.path) + lineAnchor(task.line), "data-nav": true, class: task.checked ? "task-result done" : "task-result" },
       h(
         "span",
         { class: "item-head" },
@@ -178,7 +190,23 @@ const HELP: [string, [string, string][]][] = [
  * address (`/search?q=…`), so going back from a note shows the same results.
  */
 export function searchView(ctx: ViewContext): View {
-  const initial = new URLSearchParams(location.search).get("q") ?? "";
+  const params = new URLSearchParams(location.search);
+  const initial = params.get("q") ?? "";
+  /** How many of each kind to show: grows with "Show more", kept in the address (`&n=60`). */
+  let shown = Math.min(Math.max(Number.parseInt(params.get("n") ?? "", 10) || PAGE, PAGE), MAX_SHOWN);
+  const showMore = h(
+    "button",
+    {
+      type: "button",
+      class: "search-more",
+      hidden: true,
+      onclick: () => {
+        shown = Math.min(shown + PAGE, MAX_SHOWN);
+        void run(input.value);
+      },
+    },
+    "Show more",
+  );
   const input = h("input", {
     type: "search",
     class: "search-input",
@@ -242,6 +270,7 @@ export function searchView(ctx: ViewContext): View {
     taskList,
     filesTitle,
     fileList,
+    showMore,
   );
 
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -252,7 +281,8 @@ export function searchView(ctx: ViewContext): View {
 
   async function run(q: string): Promise<void> {
     const id = ++latest;
-    history.replaceState(null, "", q.trim() ? `/search?q=${encodeURIComponent(q)}` : "/search");
+    const more = shown > PAGE ? `&n=${shown}` : "";
+    history.replaceState(null, "", q.trim() ? `/search?q=${encodeURIComponent(q)}${more}` : "/search");
     if (!q.trim()) {
       results = [];
       tasks = [];
@@ -260,23 +290,25 @@ export function searchView(ctx: ViewContext): View {
       taskList.replaceChildren();
       fileList.replaceChildren();
       filesTitle.hidden = true;
+      showMore.hidden = true;
       status.textContent = "";
       help.hidden = false;
       return;
     }
     help.hidden = true;
     try {
-      const body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(q)}`);
+      const body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(q)}&limit=${shown}`);
       if (id !== latest) return;
       results = body.results;
       tasks = body.tasks;
-      list.replaceChildren(...results.map((r) => noteItem(r, markedText(r.snippet))));
+      list.replaceChildren(...results.map((r) => noteItem(r, markedText(r.snippet), r.line ?? undefined)));
       taskList.replaceChildren(...tasks.map(taskItem));
       fileList.replaceChildren(...body.files.map(fileItem));
       filesTitle.hidden = body.files.length === 0;
+      // More of any kind than shown, and the server's limit not reached yet.
+      showMore.hidden = !(body.more || body.moreFiles || body.moreTasks) || shown >= MAX_SHOWN;
       status.textContent = [
         results.length || body.files.length || tasks.length ? "" : "Nothing matches.",
-        body.more || body.moreFiles || body.moreTasks ? "Only the first results are shown; add words to narrow the search." : "",
         body.indexing ? "The index is still being built: some notes may be missing." : "",
       ]
         .filter(Boolean)
@@ -284,6 +316,7 @@ export function searchView(ctx: ViewContext): View {
       status.classList.remove("error");
     } catch (err) {
       if (id !== latest) return;
+      showMore.hidden = true;
       status.textContent = errorMessage(err);
       status.classList.add("error");
     }
@@ -291,6 +324,8 @@ export function searchView(ctx: ViewContext): View {
 
   input.addEventListener("input", () => {
     if (timer) clearTimeout(timer);
+    // A new search starts again with the first results.
+    shown = PAGE;
     timer = setTimeout(() => void run(input.value), TYPING_PAUSE_MS);
   });
 
@@ -303,7 +338,8 @@ export function searchView(ctx: ViewContext): View {
     if (matchMedia("(pointer: coarse)").matches) {
       input.blur();
       void run(input.value);
-    } else if (results[0] ?? tasks[0]) ctx.navigate(noteUrl((results[0] ?? tasks[0])!.path));
+    } else if (results[0]) ctx.navigate(noteUrl(results[0].path) + lineAnchor(results[0].line ?? undefined));
+    else if (tasks[0]) ctx.navigate(noteUrl(tasks[0].path) + lineAnchor(tasks[0].line));
     else void run(input.value);
   }
 

@@ -5,7 +5,8 @@ import type { NoteIndex } from "./search-index";
 
 const MAX_QUERY_CHARS = 500;
 const DEFAULT_LIMIT = 30;
-const MAX_LIMIT = 100;
+/** Enough for "Show more" several times over; each kind (notes, tasks, files) is limited apart. */
+const MAX_LIMIT = 1000;
 
 /** Search and backlinks, from the index. Mounted under /api, behind the session check. */
 export function searchRoutes(index: NoteIndex) {
