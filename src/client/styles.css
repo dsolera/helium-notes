@@ -654,3 +654,80 @@ button.danger {
 .markdown pre .tok-meta {
   color: var(--code-tag);
 }
+
+/*
+ * Editing on a touch screen (toolbar.ts): the app becomes a fixed column, the top bar, the note
+ * (the only part that scrolls) and the formatting toolbar in normal flow at the bottom. Nothing
+ * is positioned over the page and the page never scrolls, so the browser bars stay still.
+ * Android: the keyboard shrinks the page (interactive-widget in index.html), so the column ends
+ * above it with no script. iOS: --app-top and --app-height follow the visual viewport.
+ */
+.format-toolbar {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  html.editing,
+  html.editing body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  /*
+   * Pinned to the top and the bottom of the screen, not `height: 100%`: Android Chrome resolves
+   * percentage heights against the viewport with its address bar shown, so with the bar hidden
+   * the column ended one bar-height above the bottom, which looked like a toolbar twice as tall.
+   * On iOS the height comes from the visual viewport instead (and wins over `bottom`).
+   */
+  html.editing .shell {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: var(--app-top, 0px);
+    bottom: 0;
+    height: var(--app-height, auto);
+    display: flex;
+    flex-direction: column;
+  }
+
+  html.editing .shell > .topbar {
+    flex: none;
+  }
+
+  html.editing .shell > .content {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  html.editing .format-toolbar {
+    display: flex;
+    flex: none;
+    padding: 0.25rem calc(env(safe-area-inset-right) + 0.25rem) calc(env(safe-area-inset-bottom) + 0.25rem)
+      calc(env(safe-area-inset-left) + 0.25rem);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+
+  .format-toolbar button {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: 0.5rem;
+    white-space: nowrap;
+  }
+
+  .format-toolbar button:active {
+    background: var(--border);
+  }
+}

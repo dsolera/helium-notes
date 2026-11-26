@@ -7,6 +7,7 @@ import { noteFolder, noteName } from "./links";
 import { createRenderer } from "./markdown";
 import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, type SaveState } from "./saver";
 import { setTask } from "./tasks";
+import { formattingToolbar, type Toolbar } from "./toolbar";
 import type { NoteEntry, View, ViewContext } from "./views";
 
 let render: ReturnType<typeof createRenderer> | null = null;
@@ -46,6 +47,7 @@ export function noteView(path: string, _ctx: ViewContext): View {
   let notes: string[] = [];
   let editor: Editor | null = null;
   let saver: NoteSaver | null = null;
+  let toolbar: Toolbar | null = null;
   let closed = false;
 
   function setAction(kind: "edit" | "done"): void {
@@ -212,6 +214,7 @@ export function noteView(path: string, _ctx: ViewContext): View {
       onConflict: showConflict,
     });
     editor = createEditor(host, text, (changed) => saver!.change(changed));
+    toolbar = formattingToolbar(content.closest(".shell") ?? document.body, (action) => editor?.run(action));
     window.addEventListener("online", onOnline);
     // A restored draft, or edits whose base is unknown: save them now (or find the conflict).
     if (saved !== text) saver.change(text);
@@ -278,8 +281,10 @@ export function noteView(path: string, _ctx: ViewContext): View {
     window.removeEventListener("online", onOnline);
     saver?.dispose();
     editor?.destroy();
+    toolbar?.destroy();
     editor = null;
     saver = null;
+    toolbar = null;
   }
 
   void load();
@@ -297,6 +302,7 @@ export function noteView(path: string, _ctx: ViewContext): View {
       }
       window.removeEventListener("online", onOnline);
       editor?.destroy();
+      toolbar?.destroy();
     },
   };
 }

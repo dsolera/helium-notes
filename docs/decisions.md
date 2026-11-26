@@ -135,3 +135,31 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 
 **Why 120 characters.** It is the usual upper limit for lines of code, so code blocks and tables rarely need to scroll, while prose lines stay readable. Expressed in `ch`, it follows the font rather than a pixel size. Phones are unaffected: they are narrower than the column.
 
+## Phone formatting toolbar (2026-11-26)
+
+**Decision.** While editing on a touch screen, a toolbar sits at the bottom of the visible area, just above the on-screen keyboard (Requirements: 33). It is minimal for now: Undo, Task, Link to a note, Tag and Due date. The attachment button comes with attachments.
+
+* **Task** turns the selected lines into tasks (`text` and `- text` become `- [ ] text`), or a task back into a list item.
+* **Link** inserts `[[]]` with the cursor inside, or wraps the selection.
+* **Tag** inserts `#`, with a space before it when needed.
+* **Due** inserts `[due: <today>]` with the date selected, so typing replaces it.
+* The edits are pure functions of the editor state (`editor-commands.ts`), tested without a browser.
+
+**Above the keyboard: a fixed column, not an overlay.** While editing on a touch screen the app becomes a fixed column the height of the visible area: the top bar, the note (the only part that scrolls) and the toolbar in normal flow at the bottom (`html.editing` in styles.css). Nothing is positioned over the page, and the page itself never scrolls.
+
+* Android Chrome: the viewport setting `interactive-widget=resizes-content` (index.html) makes the keyboard shrink the page, so the column, and the toolbar at its end, stop above the keyboard. CSS only, no script.
+* iOS Safari ignores that setting and never resizes the page for the keyboard, so pure CSS cannot work there: the column's top and height follow the visual viewport (`--app-top`, `--app-height`), set from the VisualViewport API. Not yet tested on an iPhone.
+* Since the page does not scroll, the browser's address bar no longer slides in and out while editing, so nothing moves under the toolbar.
+
+**What did not work** (first attempts, the same day): a toolbar with `position: fixed; bottom: 0`, moved up by the height the keyboard covers (VisualViewport API). On Android it flickered while scrolling and was sometimes left raised, looking twice as tall, after the keyboard closed, until the next scroll. Scrolling the whole page makes Chrome slide its address bar, which resizes the viewport while fixed elements are drawn, and the window and the visual viewport report their new sizes at different moments. Removing `viewport-fit=cover` from script after the page had loaded did not help either: Chrome reads it once.
+
+**Pinned to both edges, not `height: 100%`.** Android Chrome resolves percentage heights against the viewport *with its address bar shown*, even while the bar is hidden. A column of `height: 100%` therefore ended one address-bar height above the bottom of the screen whenever the bar was hidden (for example after scrolling down before tapping Edit), and the empty strip under the toolbar looked like a toolbar twice as tall. The column is `top: 0; bottom: 0` instead. This was also the likely cause of the "twice as tall until scrolling up" seen with the earlier overlay.
+
+**No `viewport-fit=cover`.** With it, Android Chrome draws the page behind the gesture navigation bar and reports that bar's height as `env(safe-area-inset-bottom)`; the toolbar's safe-area padding then made it twice as tall. Without it, browsers keep the page clear of notches, the home indicator and system bars themselves (on iPhone too), and the insets are 0. The `env(safe-area-inset-*)` padding stays in the CSS, harmless, in case an installed app ever needs to draw edge to edge.
+
+**Open bug:** on a real Android phone the toolbar still looks about twice as tall; see [known-issues.md](known-issues.md).
+
+**Focus.** The buttons cancel `pointerdown`/`mousedown` and are not focusable, so tapping them never takes the focus from the editor and the keyboard stays open.
+
+**Touch screens only** (`pointer: coarse`): on a desktop the bar is hidden.
+

@@ -6,14 +6,18 @@
  * so a note looks the same in both. Native selection and caret are kept (no drawSelection):
  * they behave best with the Android and iOS on-screen keyboards.
  */
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentWithTab, undo } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { classHighlighter, tags as t } from "@lezer/highlight";
+import { insertDue, insertTag, insertWikilink, toggleTask } from "./editor-commands";
 import { Highlight, highlightTag } from "./markdown-syntax";
+
+/** The actions of the phone formatting toolbar. */
+export type EditorAction = "undo" | "task" | "wikilink" | "tag" | "due";
 
 export interface Editor {
   /** The note's text, with its original line endings. */
@@ -21,6 +25,8 @@ export interface Editor {
   /** Replaces the whole text (for example with the other version after a conflict). */
   setContent(content: string): void;
   focus(): void;
+  /** Runs a toolbar action on the selection. */
+  run(action: EditorAction): void;
   destroy(): void;
 }
 
@@ -77,6 +83,14 @@ export function createEditor(parent: HTMLElement, content: string, onChange: (co
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
     },
     focus: () => view.focus(),
+    run(action) {
+      if (action === "undo") undo(view);
+      else {
+        const command = { task: toggleTask, wikilink: insertWikilink, tag: insertTag, due: insertDue }[action];
+        view.dispatch(command(view.state));
+      }
+      view.focus();
+    },
     destroy: () => view.destroy(),
   };
 }

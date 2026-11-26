@@ -1,0 +1,87 @@
+import { h } from "./dom";
+import type { EditorAction } from "./editor";
+import { icon } from "./header";
+
+const UNDO_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
+
+/** Toolbar buttons: an action, its accessible name and its label (Markdown it inserts, or an icon). */
+const BUTTONS: [EditorAction, string, string | null][] = [
+  ["undo", "Undo", null],
+  ["task", "Task", "[ ]"],
+  ["wikilink", "Link to a note", "[[ ]]"],
+  ["tag", "Tag", "#"],
+  ["due", "Due date", "due"],
+];
+
+export interface Toolbar {
+  el: HTMLElement;
+  destroy(): void;
+}
+
+/**
+ * The formatting toolbar shown while editing on a phone (Requirements: 33), just above the
+ * on-screen keyboard. Shown only on touch screens.
+ *
+ * It is not positioned over the page. While it exists, the `editing` class on <html> turns the
+ * app into a fixed column (styles.css): the top bar, the note (the only part that scrolls) and
+ * this toolbar, in normal flow at the bottom. The page itself never scrolls, so the browser bars
+ * never animate under it.
+ *
+ * - Android Chrome: `interactive-widget=resizes-content` (index.html) makes the keyboard shrink
+ *   the page, so the column, and the toolbar with it, ends above the keyboard. CSS only.
+ * - iOS Safari ignores that setting and never resizes the page for the keyboard: there the
+ *   column is sized to the visual viewport (the part not covered by the keyboard) with two CSS
+ *   variables, updated from the VisualViewport API.
+ *
+ * Buttons never take the focus, so the keyboard stays open while they are used.
+ *
+ * @param shell The app's outer element; the toolbar is added at its end.
+ */
+export function formattingToolbar(shell: Element, onAction: (action: EditorAction) => void): Toolbar {
+  const el = h(
+    "div",
+    { class: "format-toolbar", role: "toolbar", "aria-label": "Formatting" },
+    ...BUTTONS.map(([action, name, label]) => {
+      const button = h("button", { type: "button", tabindex: "-1", "aria-label": name, title: name });
+      button.append(label === null ? icon(UNDO_ICON) : h("span", { "aria-hidden": "true" }, label));
+      // Keep the focus (and the keyboard) in the editor.
+      button.addEventListener("pointerdown", (e) => e.preventDefault());
+      button.addEventListener("mousedown", (e) => e.preventDefault());
+      button.addEventListener("click", () => onAction(action));
+      return button;
+    }),
+  );
+
+  const root = document.documentElement;
+  root.classList.add("editing");
+  shell.append(el);
+
+  const viewport = isIOS() ? window.visualViewport : null;
+  const fit = () => {
+    if (!viewport) return;
+    root.style.setProperty("--app-top", `${viewport.offsetTop}px`);
+    root.style.setProperty("--app-height", `${viewport.height}px`);
+  };
+  viewport?.addEventListener("resize", fit);
+  viewport?.addEventListener("scroll", fit);
+  fit();
+
+  return {
+    el,
+    destroy() {
+      viewport?.removeEventListener("resize", fit);
+      viewport?.removeEventListener("scroll", fit);
+      root.classList.remove("editing");
+      root.style.removeProperty("--app-top");
+      root.style.removeProperty("--app-height");
+      el.remove();
+    },
+  };
+}
+
+/** iPhone and iPad (iPadOS reports itself as a Mac, but with a touch screen). */
+function isIOS(): boolean {
+  const ua = navigator.userAgent;
+  return /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
+}
