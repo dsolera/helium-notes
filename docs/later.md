@@ -21,3 +21,19 @@ Ideas agreed on but deliberately not built yet, with enough context to pick them
 **Test.** On the Android phone, in the installed app: open a note for editing, open the keyboard, then collapse it. The formatting toolbar must stay 53px tall and sit directly on the navigation bar, with nothing below it and nothing covered by the bar. Repeat with the keyboard open: the toolbar sits directly on the keyboard.
 
 **Why.** In Chrome the toolbar was too tall after the keyboard closed, because Chrome reported the navigation bar's height as `env(safe-area-inset-bottom)` although the page already ended above that bar. Editing now ignores the bottom inset entirely (decisions.md, "No bottom safe-area inset while editing"). Confirmed in a Chrome tab, not yet in the installed app, where there is no address bar. If the installed app draws the page behind the navigation bar (Android 15+ draws apps edge to edge), the bar would cover the bottom of the toolbar, and the column would need to stop above it.
+
+## Notice when an open note changed elsewhere (2026-11-26)
+
+**Today.** A note open on one device is not refreshed when it is changed on another device or by another tool. The change is noticed only when acting on the note: a save reports a conflict (Requirements: 6), and ticking a task shows the latest version instead. Coming back to the app checks only that the session is still valid. The home page's list of notes is not refreshed either.
+
+**Agreed.** Notice the change sooner, but reload only when the user says so (Requirements: 6).
+
+* **When to check:** when the app returns to the foreground (`visibilitychange`), and about once a minute while a note is open and the app is visible. The check asks for the note's version only (its content hash), so it is cheap; a lighter `GET /api/note/version?path=…`, or `HEAD` with an ETag, avoids sending the content.
+* **View mode:** a banner, "This note was changed elsewhere", with **Show the latest**. The rendered note stays as it is until then. A note deleted elsewhere says so, with no reload button.
+* **Editing, nothing unsaved:** the same banner; Show the latest loads it into the editor.
+* **Editing, unsaved changes:** the conflict banner at once, with Keep my version and Use the other version, instead of waiting for the next save to find the conflict. Saving pauses meanwhile, as it does for a conflict today.
+* **Home page:** the same check for the list of notes when the app returns to the foreground, with a "Notes changed, refresh" banner rather than a silent update.
+* **Offline:** no check, and no banner; checks resume when back online.
+
+**Why later.** Not needed for single-device use, and the offline/PWA work will add a service worker and background sync that should share the same checks.
+

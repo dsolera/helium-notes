@@ -26,6 +26,8 @@ Markling is built for one person. It should be simple to run, simple to understa
 4. Notes open in **view mode**, showing rendered Markdown.
 5. Editing is **explicit**: an Edit action switches the note to the editor.
 6. While editing, changes are **saved automatically** after a short pause and when the app is hidden or closed. Saving never silently overwrites a newer version of the file; a conflict is reported instead.
+    * A note changed elsewhere (on another device, or by another tool) while it is open is noticed without waiting for a save: when the app returns to the foreground, and from time to time while the note is open. Not built yet; see [docs/later.md](docs/later.md).
+    * Reloading is always **explicit**: Markling says the note was changed and offers to show the latest version, and never replaces what is on screen by itself. While editing with unsaved changes, the choice is the same as for a conflict (keep mine, or use the other version).
 7. Unsaved changes survive the browser or the app being closed or killed, and are offered for recovery on the next open.
 8. Markdown support covers CommonMark plus GitHub Flavored Markdown (tables, task lists, strikethrough, autolinks), and:
     * `==highlighted text==`, shown as highlighted (marked) text, in view mode and in the editor;
