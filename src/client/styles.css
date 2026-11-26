@@ -12,7 +12,8 @@
   --bar-shadow: light-dark(rgb(31 41 51 / 0.12), rgb(0 0 0 / 0.6));
   --muted: light-dark(#616e7c, #9aa5b1);
   --border: light-dark(#cbd2d9, #3e4c59);
-  --accent: light-dark(#2563eb, #60a5fa);
+  /* The icon's blue (src/client/icons/icon.svg): muted, 4.6:1 on white; a lighter tint in the dark theme. */
+  --accent: light-dark(#4677b8, #7ea0ce);
   --accent-fg: light-dark(#ffffff, #0b0e11);
   --danger: light-dark(#c0392b, #f0776a);
   --surface: light-dark(#f5f7fa, #1b2128);
@@ -25,7 +26,7 @@
   --code-number: light-dark(#b35900, #e0a46c);
   --code-comment: light-dark(#6a737d, #8b95a1);
   --code-type: light-dark(#0b6e99, #56b6c2);
-  --code-definition: light-dark(#2563eb, #7cb7ff);
+  --code-definition: light-dark(#4677b8, #7ea0ce);
   --code-property: light-dark(#8a5a00, #e5c07b);
   --code-tag: light-dark(#c0392b, #f0776a);
   /* The text column on wide screens: see .content. */
@@ -505,12 +506,62 @@ button.danger {
   padding-left: 0.25rem;
 }
 
+/*
+ * Task checkboxes are drawn here rather than by the browser, whose check mark colour cannot be
+ * set: on the dark theme's light blue it stayed white and hard to see. The tick uses the same
+ * colour as text on buttons (--accent-fg): white in the light theme, near-black in the dark one.
+ */
+/*
+ * Sized and placed in the text's em (form controls default to a smaller font size): 0.875em,
+ * centred on the capital letters (0.75em tall in IBM Plex Mono), so 1/16em above them and below
+ * the baseline. With no content in flow (the tick is positioned), the box's baseline is its
+ * bottom edge, which makes vertical-align exact.
+ */
 .markdown .task-list-item .task-checkbox {
-  width: 1.1em;
-  height: 1.1em;
+  appearance: none;
+  position: relative;
+  display: inline-block;
+  font-size: inherit;
+  width: 0.875em;
+  height: 0.875em;
   margin: 0 0.25rem 0 0;
-  vertical-align: -0.15em;
-  accent-color: var(--accent);
+  vertical-align: -0.0625em;
+  background: var(--bg);
+  border: 2px solid var(--muted);
+  border-radius: 0.2em;
+  cursor: pointer;
+}
+
+.markdown .task-list-item .task-checkbox::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 0.6em;
+  height: 0.6em;
+  background: var(--accent-fg);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 12.5 5 5 11-11'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  visibility: hidden;
+}
+
+.markdown .task-list-item .task-checkbox:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.markdown .task-list-item .task-checkbox:checked::before {
+  visibility: visible;
+}
+
+.markdown .task-list-item .task-checkbox:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.markdown .task-list-item .task-checkbox:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .markdown blockquote {

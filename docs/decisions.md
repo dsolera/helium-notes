@@ -191,6 +191,10 @@ Later, saving could continue in the background instead (Done always leaves); see
 * Every colour is written once as `light-dark(<light>, <dark>)` in styles.css, chosen by `color-scheme`: `light dark` follows the system, `data-theme="light"` or `"dark"` on the root element forces one. Native controls (scrollbars, checkboxes) follow it too.
 * The browser's own toolbar colour (`theme-color`) matches the top bar in both themes.
 
+**Accent colour: the icon's blue.** Links, primary buttons, the selected theme, the saving dot and the line in the app icon share one muted blue, `#4677b8`, readable as text on white (4.6:1) and under white button text. The icon's first blue (`#60a5fa`) was too light for text on white (2.5:1). The dark theme uses a lighter tint of the same hue, `#7ea0ce` (6.8:1 on the dark background, with dark text on buttons). The code colour for definitions uses the same blue.
+
+**Task checkboxes are drawn in CSS** (`appearance: none`): browsers choose the colour of their own check mark and it cannot be set, and on the dark theme's light blue it stayed white, hard to see (2.6:1). The tick now uses the colour of text on buttons: white on the light theme's blue, near-black on the dark theme's (7.2:1). The box is 0.875em of the text's size, centred on the capital letters: 1/16em above them and 1/16em below the baseline.
+
 ## App icon (2026-11-26)
 
 **Default icon.** A white "M" over a blue text cursor on dark slate (`src/client/icons/icon.svg`), readable at 16px on light and dark browser tabs. Three forms:
