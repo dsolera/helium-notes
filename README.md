@@ -52,6 +52,15 @@ docker compose -f compose.image.yaml exec markling /app/markling reset-password
 | `PUID` / `PGID` | `1000` | User and group that own the files in the data folder |
 | `MARKLING_TRUSTED_PROXIES` | none | Reverse proxies allowed to set the client address with `X-Forwarded-For`, as addresses or CIDR ranges separated by commas, e.g. `172.16.0.0/12` |
 
+### Custom icon
+
+To replace Markling's icon in browser tabs and on phone home screens, put your own in the data folder:
+
+* `icon.svg`, used by browsers for tabs;
+* `icon.png`, square, at least 512×512 and without transparency, used for iPhone home screens and by browsers without SVG icons. On its own it is used everywhere.
+
+Reload the page to see it. An icon already added to a home screen keeps its old image until the app is removed and added again. Files that are not usable (a PNG that is not a PNG, larger than 1 MB, a symlink) are ignored and the default icon is shown. The icon is visible without logging in.
+
 ### Behind a reverse proxy
 
 Failed logins are rate-limited per client address. Behind a reverse proxy every request seems to come from the proxy, so all devices would share one limit. List the proxy's address in `MARKLING_TRUSTED_PROXIES` and make sure it sets `X-Forwarded-For` (Caddy and Traefik do by default; with nginx add `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`).

@@ -173,3 +173,37 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 * A small inline script in index.html applies the cookie before the first paint, so a page never flashes in the other theme. `theme.ts` does the same when the choice changes.
 * Every colour is written once as `light-dark(<light>, <dark>)` in styles.css, chosen by `color-scheme`: `light dark` follows the system, `data-theme="light"` or `"dark"` on the root element forces one. Native controls (scrollbars, checkboxes) follow it too.
 * The browser's own toolbar colour (`theme-color`) matches the top bar in both themes.
+
+## App icon (2026-11-26)
+
+**Default icon.** A white "M" over a blue text cursor on dark slate (`src/client/icons/icon.svg`), readable at 16px on light and dark browser tabs. Three forms:
+
+* `icon.svg`, used by current browsers at every size;
+* `icon-32.png`, a fallback for browsers without SVG icons;
+* `apple-touch-icon.png`, 180px with square corners and no transparency: iOS rounds home-screen icons itself and fills transparent corners with black.
+
+The PNGs are made from the SVG with `rsvg-convert` in a throwaway Debian container (no tools are installed on the VM):
+
+```sh
+docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c '
+  apt-get update -qq && apt-get install -y -qq librsvg2-bin && cd /icons &&
+  rsvg-convert -w 32 -h 32 icon.svg -o icon-32.png &&
+  sed "s/ rx=\"112\"//" icon.svg | rsvg-convert -w 180 -h 180 -b "#1f2933" -o apple-touch-icon.png &&
+  chown 1000:1000 *.png'
+```
+
+**Custom icon: a file in the data folder.** `/data/icon.svg` and/or `/data/icon.png` (square, at least 512px, opaque for iOS) replace the default; without them the default is used. No upload page yet: a settings page can later write the same files.
+
+| Route (public) | Serves |
+|---|---|
+| `/api/icon` | the tab icon: `icon.svg`, else `icon.png`, else the default SVG |
+| `/api/icon/png` | browsers without SVG icons: `icon.png`, else the default 32px PNG |
+| `/api/icon/apple-touch` | iOS home screens, which need a PNG: `icon.png`, else the default 180px PNG |
+
+* **Public, by exception.** Browsers fetch the icon on the login page and when the app is added to a home screen, without a session, so these three paths are in `PUBLIC_PATHS` (pinned in server.test.ts). They are the only data-folder files served without a session, and they can only return those two fixed file names or a bundled default: no path comes from the request.
+* **Checked before use.** A custom file is used only if it is a regular file (not a symlink or folder), not empty, at most 1 MB, and, for `icon.png`, starts with the PNG signature. Otherwise the default is served, so a broken file never leaves the app without an icon.
+* **Served safely.** Fixed `Content-Type`, `nosniff`, and a sandboxing CSP, so an SVG opened on its own cannot run scripts or load anything (SVGs used as icons never run scripts anyway).
+* **Not resized.** The server has no image library; browsers scale the icon down well. A single large PNG serves every size.
+* **Caching.** `no-cache` with an ETag (size and modification time for a custom file, content hash for a default): browsers keep the icon but check it on each use, so a replaced icon shows on the next reload. An icon already on a phone's home screen keeps its image until the app is removed and added again.
+* **Links added by script.** Bun's HTML bundler tries to bundle every `<link>` href as a file, so it fails on API paths. The small inline script in index.html's head, which already applies the theme, adds the three icon links before the first paint. Browsers that ask for `/favicon.ico` regardless get the app shell, which they ignore.
+* The default files are embedded in the executable (`type: "file"` imports in `src/server/icon.ts`), like the fonts.

@@ -96,7 +96,7 @@ Markling is built for one person. It should be simple to run, simple to understa
     * Only a hash of the password is stored (argon2id), in the data volume, never in environment variables or configuration files.
     * On first run no password is set. Markling prints a one-time **setup code** to its log, and the password is chosen in the app by entering that code, so reaching the server first is not enough to claim it.
     * A forgotten password is reset with `markling reset-password` run inside the container. It ends every session and a new setup code is printed.
-    * Notes, journal entries, attachments, the index, configuration and anything else from the data folder are only ever sent to a client with a valid session. Without one, the server serves nothing but the login and setup screens, the app shell, the bundled fonts and a health check. No file from the data folder is served directly; content goes through the API, behind the session check.
+    * Notes, journal entries, attachments, the index, configuration and anything else from the data folder are only ever sent to a client with a valid session. Without one, the server serves nothing but the login and setup screens, the app shell, the bundled fonts, the app icon and a health check. No file from the data folder is served directly; content goes through the API, behind the session check. The one exception is the custom app icon (`icon.svg`, `icon.png`), which browsers fetch before logging in.
     * A session ends after 30 days without use. A session in use has no time limit: it lasts until logout or until it is ended from the sessions page.
     * Rate limiting counts per client address. Behind a reverse proxy, the client address is taken from `X-Forwarded-For` only when the request comes from a proxy listed in `MARKLING_TRUSTED_PROXIES`.
 38. The user can be logged in on several devices and browsers at the same time (for example a phone, a laptop and the installed PWA). Each login creates its own session; logging in or out on one device never ends the sessions on the others. Sessions are stored in the data volume, so they survive a container restart or update.
@@ -126,6 +126,8 @@ Markling is built for one person. It should be simple to run, simple to understa
     journal/      daily notes (folder name configurable)
     …/attachments/  files attached from the editor, next to the note they belong to
   config.yaml     optional configuration
+  icon.svg        optional custom app icon (browser tabs)
+  icon.png        optional custom app icon (PNG: home screens, older browsers), square, 512px or more
   .auth/          password hash and login sessions (not rebuildable: deleting it logs out every device)
   .index.db       search index, can be deleted and rebuilt at any time
 ```

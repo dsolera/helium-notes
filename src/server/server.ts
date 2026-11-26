@@ -15,7 +15,8 @@ import { clientAddress } from "./net";
  * - `/fonts/*`: the bundled font files, from a fixed list compiled into the executable.
  * - `/*`: the client app shell (HTML, JS, CSS bundled from src/client), the same for every path.
  *
- * Nothing serves files from the data folder directly. Do not add a route that does: content goes
+ * Nothing serves files from the data folder directly (the custom app icon is read by a public
+ * API route, icon.ts, from two fixed file names). Do not add a route that does: content goes
  * through an API route, behind the session check.
  */
 export function createRoutes(config: Config, auth: Auth) {

@@ -26,8 +26,20 @@ const COOKIE_MAX_AGE_S = Math.floor(SESSION_IDLE_TIMEOUT_MS / 1000);
  */
 const CLEAR_SITE_DATA = '"cache", "cookies", "storage"';
 
-/** API paths reachable without a session. Everything else under /api requires one. */
-export const PUBLIC_PATHS = new Set(["/api/health", "/api/auth/status", "/api/auth/setup", "/api/auth/login", "/api/auth/logout"]);
+/**
+ * API paths reachable without a session. Everything else under /api requires one. The icon is
+ * public because browsers fetch it on the login page and for home screens (icon.ts).
+ */
+export const PUBLIC_PATHS = new Set([
+  "/api/health",
+  "/api/auth/status",
+  "/api/auth/setup",
+  "/api/auth/login",
+  "/api/auth/logout",
+  "/api/icon",
+  "/api/icon/png",
+  "/api/icon/apple-touch",
+]);
 
 type State = "setup" | "login" | "authenticated";
 

@@ -70,6 +70,9 @@ describe("API", () => {
       "/api/auth/setup",
       "/api/auth/status",
       "/api/health",
+      "/api/icon",
+      "/api/icon/apple-touch",
+      "/api/icon/png",
     ]);
   });
 
@@ -165,6 +168,13 @@ const PROBES = [
   "/api/notes/secret.md",
   "/api/notes/secret",
   "/api/attachments/secret.txt",
+  // The icon routes are public: nothing but the icon may be reachable through them.
+  "/api/icon/../notes/secret.md",
+  "/api/icon/%2e%2e/notes/secret.md",
+  "/api/icon/../../config.yaml",
+  "/api/icon?path=notes/secret.md",
+  "/api/icon/secret.md",
+  "/api/icon/png/../../.index.db",
   "//notes/secret.md",
   "/notes//secret.md",
   "/PAGES/SECRET.MD",
