@@ -12,6 +12,7 @@ data/
 # Local configuration and secrets
 .env
 .env.*
+.claude/
 
 # Editors and OS
 .vscode/
