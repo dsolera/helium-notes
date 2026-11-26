@@ -183,3 +183,4 @@ Both setups (Compose and plain `docker run`) are kept working for the dev server
 | 2026-11-25 | Compose and plain `docker run` are now both supported for the dev server and the image: added `compose.image.yaml` and the plain-Docker dev command; all four tested. Added `init: true` to `compose.yaml`, so the dev container stops at once instead of after 10 s |
 | 2026-11-25 | All application data now lives in one `/data` volume in development too (`./data` mounted at `/data`); checked that the image runs healthy with a read-only root filesystem, so it writes nothing outside `/data` |
 | 2026-11-25 | Updated to Bun 1.4 (1.4.5) in `compose.yaml`, the Dockerfile and README; dependencies to their latest majors (markdown-it 15, TypeScript 7) |
+| 2026-11-26 | Dependencies checked (npm packages, Bun image, Debian base image); next check no earlier than 2026-11-27 |
