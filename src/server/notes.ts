@@ -262,8 +262,8 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
         const file = p === path ? source : await resolveNotePath(notesDir, p + NOTE_EXT);
         if (!file) continue;
         const text = p === path ? content : await Bun.file(file).text();
-        // The lines the parser finds links on (and the next two: a link's text may span lines).
-        const lines = new Set(extractNote(md, text, p).links.flatMap((l) => [l.line, l.line + 1, l.line + 2]));
+        // The lines the parser finds links on (rewriteLinks also reads the two after each).
+        const lines = new Set(extractNote(md, text, p).links.map((l) => l.line));
         const next = rewriteLinks(text, p, lines, renamed, before, after);
         if (next !== null) writes.set(p, next);
       }

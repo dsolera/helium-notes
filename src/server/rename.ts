@@ -57,8 +57,11 @@ export function relativeHref(from: string, target: string): string {
 
 /**
  * The text of the note at `path` (its path before the rename), with its links rewritten for the
- * rename, or null when nothing changes. Only `lines` (from 0) are read: the lines holding links,
- * from the parser, so text in code blocks is never touched.
+ * rename, or null when nothing changes. Only `lines` (from 0) are read: the lines the parser
+ * found links on, and the two after each (a link's text may span lines, and the parser does not
+ * count a line break inside inline code, so a link after one is reported a line early). Code
+ * blocks are never touched; on the lines read, inline code is set aside first (codeSpans), so
+ * link-like text in it is not touched either.
  *
  * - A wikilink to the renamed note gets the shortest target that reaches it at its new path;
  *   `#heading` and `|text` are kept.
@@ -81,12 +84,17 @@ export function rewriteLinks(
   const fromMd = rename.from + ".md";
   // Lines keep their own endings (LF or CRLF).
   const parts = content.split(/(?<=\n)/);
+  const starts: number[] = [];
+  parts.reduce((at, p) => (starts.push(at), at + p.length), 0);
+  const spans = codeSpans(content);
   let changed = false;
-  for (const i of lines) {
+  for (const i of new Set([...lines].flatMap((l) => [l, l + 1, l + 2]))) {
     const part = parts[i];
     if (part === undefined) continue;
     const ending = /\r?\n$/.exec(part)?.[0] ?? "";
-    let line = part.slice(0, part.length - ending.length);
+    // Inline code on this line is set aside, so link-like text in it is never rewritten.
+    const kept: string[] = [];
+    let line = hideCode(part.slice(0, part.length - ending.length), starts[i]!, spans, kept);
 
     line = line.replace(WIKILINK, (whole, inner: string) => {
       const bar = inner.indexOf("|");
@@ -117,12 +125,77 @@ export function rewriteLinks(
       return `](${angle ? `<${next}>` : next}${title})`;
     });
 
+    line = line.replace(/\u0000(\d+)\u0000/g, (_, k: string) => kept[Number(k)]!);
     if (line + ending !== part) {
       parts[i] = line + ending;
       changed = true;
     }
   }
   return changed ? parts.join("") : null;
+}
+
+/**
+ * The inline code spans of a note, as offsets `[start, end)`: a run of backticks up to the next
+ * run of exactly as many (CommonMark), within a paragraph (not across a blank line). A backslash
+ * outside code escapes a backtick. Fenced code blocks may show up here too, which is harmless:
+ * their lines are never rewritten anyway.
+ */
+export function codeSpans(content: string): [number, number][] {
+  const spans: [number, number][] = [];
+  const n = content.length;
+  const blankAfter = (k: number) => /^[ \t]*(\r?\n|$)/.test(content.slice(k + 1, k + 200));
+  let i = 0;
+  while (i < n) {
+    const c = content[i];
+    if (c === "\\") {
+      i += 2;
+      continue;
+    }
+    if (c !== "`") {
+      i++;
+      continue;
+    }
+    let j = i;
+    while (content[j] === "`") j++;
+    const length = j - i;
+    let k = j;
+    let end = -1;
+    while (k < n) {
+      if (content[k] === "\n" && blankAfter(k)) break;
+      if (content[k] === "`") {
+        let m = k;
+        while (content[m] === "`") m++;
+        if (m - k === length) {
+          end = m;
+          break;
+        }
+        k = m;
+      } else k++;
+    }
+    if (end < 0) i = j; // No closing run: the backticks are text.
+    else {
+      spans.push([i, end]);
+      i = end;
+    }
+  }
+  return spans;
+}
+
+/**
+ * `line` (starting at offset `start` of the note) with the parts inside code spans replaced by
+ * placeholders (`\0` + index + `\0`), the originals kept in `kept` to be put back.
+ */
+function hideCode(line: string, start: number, spans: [number, number][], kept: string[]): string {
+  const end = start + line.length;
+  let out = line;
+  for (const [s, e] of [...spans].reverse()) {
+    if (e <= start || s >= end) continue;
+    const from = Math.max(s, start) - start;
+    const to = Math.min(e, end) - start;
+    kept.push(out.slice(from, to));
+    out = out.slice(0, from) + `\u0000${kept.length - 1}\u0000` + out.slice(to);
+  }
+  return out;
 }
 
 /**

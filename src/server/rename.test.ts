@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createParser, extractNote } from "../shared/markdown-parse";
-import { relativeHref, rewriteLinks, shortestWikilink, validNotePath, type Rename } from "./rename";
+import { codeSpans, relativeHref, rewriteLinks, shortestWikilink, validNotePath, type Rename } from "./rename";
 
 const md = createParser();
 
@@ -49,6 +49,34 @@ describe("links to the renamed note", () => {
     expect(rewrite("[[Garden plan]]\n", "Welcome", shared, NOTES)).toBe("[[zeta/Ideas]]\n");
     // Where it is the first one, the name is enough.
     expect(rewrite("[[Garden plan]]\n", "Welcome", { from: "projects/Garden plan", to: "archive/Ideas" }, NOTES)).toBe("[[Ideas]]\n");
+  });
+});
+
+describe("code is never rewritten", () => {
+  const rename = { from: "projects/Garden plan", to: "projects/Beds" };
+
+  test("inline code beside a real link, with one or two backticks, or spanning two lines", () => {
+    const text =
+      "Use `[[Garden plan]]` or ``[[Garden plan]] and `x` `` for [[Garden plan]].\n" +
+      "Link with `[plan](projects/Garden%20plan.md)`: [plan](projects/Garden%20plan.md)\n" +
+      "A span `starting [[Garden plan]]\non two lines` then [[Garden plan]]\n";
+    expect(rewrite(text, "Welcome", rename, NOTES)).toBe(
+      "Use `[[Garden plan]]` or ``[[Garden plan]] and `x` `` for [[Beds]].\n" +
+        "Link with `[plan](projects/Garden%20plan.md)`: [plan](projects/Beds.md)\n" +
+        "A span `starting [[Garden plan]]\non two lines` then [[Beds]]\n",
+    );
+  });
+
+  test("a lone or escaped backtick is text: the link after it still changes", () => {
+    expect(rewrite("A lone ` then [[Garden plan]]\n", "Welcome", rename, NOTES)).toBe("A lone ` then [[Beds]]\n");
+    expect(rewrite("Escaped \\` [[Garden plan]] \\`\n", "Welcome", rename, NOTES)).toBe("Escaped \\` [[Beds]] \\`\n");
+  });
+
+  test("code spans: matching runs, not across a blank line", () => {
+    const spans = (t: string) => codeSpans(t).map(([a, b]) => t.slice(a, b));
+    expect(spans("a `b` c ``d ` e`` f")).toEqual(["`b`", "``d ` e``"]);
+    expect(spans("`open\n\nclosed`")).toEqual([]);
+    expect(spans("\\`not` `yes`")).toEqual(["` `"]);
   });
 });
 
