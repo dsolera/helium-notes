@@ -30,7 +30,7 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   // A hashtag is a link to the search for it, shown as a pill (styles.css).
   md.renderer.rules.hashtag = (tokens, idx) => {
     const { tag } = tokens[idx]!.meta as { tag: string };
-    return `<a href="${md.utils.escapeHtml(tagUrl(tag))}" class="tag" data-nav>#${md.utils.escapeHtml(tag)}</a>`;
+    return `<a href="${md.utils.escapeHtml(tagUrl(tag))}" class="hashtag" data-nav>#${md.utils.escapeHtml(tag)}</a>`;
   };
 
   const defaultLinkOpen = md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));

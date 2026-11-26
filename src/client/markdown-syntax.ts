@@ -5,6 +5,9 @@ import type { MarkdownConfig } from "@lezer/markdown";
 /** Text inside `==highlight==`. */
 export const highlightTag = Tag.define();
 
+/** A `#hashtag`. */
+export const hashtagTag = Tag.define();
+
 const PUNCTUATION = /[\p{P}\p{S}]/u;
 
 /** One shared object: Lezer pairs opening and closing delimiters by identity. */
@@ -43,3 +46,28 @@ export const Highlight: MarkdownConfig = {
   ],
 };
 
+/** The same rule as view mode's (hashtagRule in markdown-parse.ts). */
+const TAG_BODY = /^[\p{L}\p{N}_][\p{L}\p{N}_/-]*/u;
+const BEFORE_TAG = /[\p{L}\p{N}_&/#]/u;
+
+/**
+ * `#hashtags` for the editor's Markdown parser, with view mode's rule (markdown-parse.ts): `#`
+ * not after a letter, digit, `_`, `&`, `/` or `#`, then letters, digits, `_`, `-` and `/`, not
+ * digits only, without a trailing `-` or `/`. Code, escapes and entities are parsed by their
+ * own rules first, and a `#` inside a link's text is not a tag.
+ */
+export const Hashtag: MarkdownConfig = {
+  defineNodes: [{ name: "Hashtag", style: hashtagTag }],
+  parseInline: [
+    {
+      name: "Hashtag",
+      parse(cx, next, pos) {
+        if (next !== 35 || cx.hasOpenLink) return -1;
+        if (pos > cx.offset && BEFORE_TAG.test(cx.slice(pos - 1, pos))) return -1;
+        const tag = TAG_BODY.exec(cx.slice(pos + 1, cx.end))?.[0].replace(/[/-]+$/, "");
+        if (!tag || !/\D/.test(tag)) return -1;
+        return cx.addElement(cx.elt("Hashtag", pos, pos + 1 + tag.length));
+      },
+    },
+  ],
+};

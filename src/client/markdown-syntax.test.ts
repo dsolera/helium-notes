@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import { GFM, parser } from "@lezer/markdown";
-import { Highlight } from "./markdown-syntax";
+import { createParser, extractLinksAndTags } from "../shared/markdown-parse";
+import { Hashtag, Highlight } from "./markdown-syntax";
 
-const md = parser.configure([GFM, Highlight]);
+const md = parser.configure([GFM, Highlight, Hashtag]);
 
 /** The text of every Highlight node, as the editor would style it. */
 function highlights(src: string): string[] {
@@ -28,4 +29,37 @@ test("== stays plain in code, with spaces, alone or unclosed", () => {
   expect(highlights("a == b == c")).toEqual([]);
   expect(highlights("==open only")).toEqual([]);
   expect(highlights("x = 1")).toEqual([]);
+});
+
+/** The tags the editor colours, without `#`. */
+function editorTags(src: string): string[] {
+  const found: string[] = [];
+  md.parse(src).iterate({
+    enter(node) {
+      if (node.name === "Hashtag") found.push(src.slice(node.from + 1, node.to));
+    },
+  });
+  return found;
+}
+
+const viewParser = createParser();
+/** The tags view mode links (and the index stores, lowercased). */
+const viewTags = (src: string) => extractLinksAndTags(viewParser, src, "Note").tags.map((t) => t.tag);
+
+test("the editor finds the same hashtags as view mode", () => {
+  const cases = [
+    "Plan #Garden/veg, and **#work**.",
+    "#a at the start, #b-c- and #d/ at the end",
+    "## Heading #todo",
+    "| #cell |\n| - |",
+    "- [ ] buy #milk",
+    "issue #12, c#sharp, https://a.b/#frag, ##double, a&#x",
+    "\\#escaped &#35;entity `#code`",
+    "```\n#fenced\n```",
+    "[#label](https://a.b) and [[Ideas|#x]]",
+    "a [note] #after a closed bracket",
+    "#über #日本 #snake_case",
+  ];
+  for (const src of cases) expect(editorTags(src).map((t) => t.toLowerCase())).toEqual(viewTags(src));
+  expect(editorTags("Plan #Garden/veg")).toEqual(["Garden/veg"]);
 });

@@ -309,7 +309,14 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 
 The index's schema version went to 2 with this change, so an existing index is rebuilt once.
 
-**The pill.** Inline (it flows and wraps with the text, `box-decoration-break: clone` keeps both ends rounded), 0.875em, a tint of the accent behind accent-coloured text: `#3b68a3` on `#e8eff8` (4.9:1) in the light theme, `#9dbbe0` on `#1f2a37` (7.4:1) in the dark one. Tapped or hovered, it takes the accent colours of a primary button. No underline: the pill shape says it is a tag.
+**The pill: one class, `hashtag`, in view mode and in the editor**, so a tag looks the same in both (changed the same day: view mode's pill first had padding and 0.875em text, the editor only a coloured glow, and they did not match).
+
+* The size of the text around it, and no padding: the text keeps its place on the monospace grid, and lines break at the same place in both modes. The pill's ends are two copies of its background, 0.2em to each side, drawn with `box-shadow`, which takes no room. 0.2em leaves a small gap between two tags separated by a space (0.6em in Plex Mono).
+* Corners of 0.35em: a fully round end (999px) would cut into the `#` at the start, since the shadows add only 0.2em.
+* A tint of the accent behind accent-coloured text: `#3b68a3` on `#e8eff8` (4.9:1) in the light theme, `#9dbbe0` on `#1f2a37` (7.4:1) in the dark one. In view mode, tapped or hovered, it takes the accent colours of a primary button (the shadows follow, through the `--pill` variable). No underline: the shape says it is a tag.
+* Inline, so a long nested tag wraps; `box-decoration-break: clone` keeps both ends of each piece rounded.
+
+**In the editor too.** The editor's Markdown parser (@lezer/markdown) gets the same rule as an extension (`Hashtag` in `markdown-syntax.ts`), and a test checks that both parsers find the same tags on the same cases, including link text, code, escapes and entities. Lezer's `hasOpenLink` stands in for markdown-it's `linkLevel`. The editor's highlight style gives tags the same `hashtag` class as view mode, so they share one CSS rule. One known difference: a `#tag` after a `[` that is never closed is a tag in view mode but not in the editor, which cannot know yet whether the bracket will become a link.
 
 **In-app links keep their query.** The click handler for `data-nav` links now passes the path and the query (`/search?q=…`), not the path alone.
 

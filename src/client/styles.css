@@ -788,30 +788,38 @@ button.danger {
 }
 
 /*
- * A #hashtag: a pill linking to the search for the tag. Inline, so it flows with the text and
- * a long nested tag can wrap (each piece keeps its rounded ends).
+ * A #hashtag, the same in view mode (a link to the search for the tag, markdown.ts) and in the
+ * editor (editor.ts): a pill at the size of the text around it. No padding, so the text keeps
+ * its place on the monospace grid and lines break at the same place in both modes: the pill's
+ * ends are two copies of the background, 0.2em to each side (box-shadow takes no room). Inline,
+ * so a long nested tag wraps, each piece keeping its rounded ends.
  */
-.markdown a.tag {
-  padding: 0.0625em 0.5em;
-  font-size: 0.875em;
+.hashtag {
+  --pill: var(--tag-bg);
   color: var(--tag-fg);
   text-decoration: none;
-  background: var(--tag-bg);
-  border-radius: 999px;
+  background: var(--pill);
+  border-radius: 0.35em;
+  box-shadow:
+    -0.2em 0 0 var(--pill),
+    0.2em 0 0 var(--pill);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+}
+
+.markdown a.hashtag {
   overflow-wrap: anywhere;
 }
 
-.markdown a.tag:active {
+.markdown a.hashtag:active {
+  --pill: var(--accent);
   color: var(--accent-fg);
-  background: var(--accent);
 }
 
 @media (hover: hover) {
-  .markdown a.tag:hover {
+  .markdown a.hashtag:hover {
+    --pill: var(--accent);
     color: var(--accent-fg);
-    background: var(--accent);
   }
 }
 
