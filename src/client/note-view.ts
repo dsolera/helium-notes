@@ -927,13 +927,20 @@ export function noteView(path: string, ctx: ViewContext): View {
    * Back in the foreground: check the note, and refresh its widgets (their results may have
    * changed meanwhile; the note itself is not replaced).
    */
-  const onVisible = () => {
-    if (document.visibilityState !== "visible") return;
-    void checkForChanges();
+  const refreshWidgets = () => {
     const article = editor ? null : body.querySelector<HTMLElement>("article");
     if (article) fillWidgets(article, widgetOptions);
   };
-  const onBackOnline = () => void checkForChanges();
+  const onVisible = () => {
+    if (document.visibilityState !== "visible") return;
+    void checkForChanges();
+    refreshWidgets();
+  };
+  // Back online: results may have changed while away, and a refresh may have failed meanwhile.
+  const onBackOnline = () => {
+    void checkForChanges();
+    refreshWidgets();
+  };
   document.addEventListener("visibilitychange", onVisible);
   window.addEventListener("online", onBackOnline);
   const checkTimer = setInterval(() => void checkForChanges(), CHECK_MS);

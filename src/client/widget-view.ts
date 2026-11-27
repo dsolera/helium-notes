@@ -7,6 +7,11 @@
  *   listed in its own "Recently changed"); that note's tasks are not. Open tasks can be ticked from the widget; the task's
  *   note is saved with the same version check as any save.
  * - Tags: every tag with its number of notes, nested tags under their parents.
+ *
+ * A widget is filled again when its note is shown again, after a task is ticked, and when the app
+ * returns to the foreground. Once it has shown results, a refresh that fails keeps them, and tries
+ * once more a little later: on Android, coming back to the foreground often happens before the
+ * network is back, and the reader should not see an error for a moment.
  */
 import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
@@ -23,6 +28,22 @@ export interface WidgetOptions {
   path: string;
   /** Called after a task was ticked in a note: the note shown may be that one. */
   onNoteChanged: (path: string) => void;
+}
+
+/** Pause before trying again a refresh that failed. */
+const RETRY_MS = 3000;
+
+/**
+ * A widget's results could not be loaded. The first time, the error takes their place; when it
+ * already shows results, they stay, and `retry` runs once more after a pause.
+ */
+function failed(el: HTMLElement, title: HTMLElement, err: unknown, retry: (() => void) | null): void {
+  el.style.minHeight = "";
+  if (el.dataset.filled === "true") {
+    if (retry) setTimeout(() => el.isConnected && retry(), RETRY_MS);
+    return;
+  }
+  el.replaceChildren(title, h("p", { class: "widget-status error" }, errorMessage(err)));
 }
 
 /** Fills every widget placeholder in `root`, each on its own. */
@@ -50,16 +71,14 @@ function showError(el: HTMLElement, title: string, error: string): void {
  * A Tags widget: each tag as its pill (a link to its search) with its number of notes, nested
  * tags indented under their parent. The first `limit` top-level tags, then "Show all".
  */
-async function fillTags(el: HTMLElement, w: TagsWidget): Promise<void> {
+async function fillTags(el: HTMLElement, w: TagsWidget, retried = false): Promise<void> {
   if (el.offsetHeight) el.style.minHeight = `${el.offsetHeight}px`;
   const title = h("p", { class: "widget-title" }, w.title ?? "Tags");
   let body: { tags: { tag: string; notes: number }[]; indexing: boolean };
   try {
     body = await api("GET", "/api/tags");
   } catch (err) {
-    el.replaceChildren(title, h("p", { class: "widget-status error" }, errorMessage(err)));
-    el.style.minHeight = "";
-    return;
+    return failed(el, title, err, retried ? null : () => void fillTags(el, w, true));
   }
   if (!el.isConnected) return;
   const tree = tagTree(body.tags, w);
@@ -87,6 +106,7 @@ async function fillTags(el: HTMLElement, w: TagsWidget): Promise<void> {
     ...(body.indexing ? [h("p", { class: "widget-status muted" }, "The index is still being built: some tags may be missing.")] : []),
   );
   el.style.minHeight = "";
+  el.dataset.filled = "true";
 }
 
 function tagRow(node: TagNode): HTMLLIElement {
@@ -119,7 +139,7 @@ export function changedWhen(ms: number, now = new Date()): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(ms);
 }
 
-async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions): Promise<void> {
+async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, retried = false): Promise<void> {
   // Keeps its height while loading again, so the page does not jump.
   if (el.offsetHeight) el.style.minHeight = `${el.offsetHeight}px`;
   const title = h("p", { class: "widget-title" }, h("a", { href: searchUrl(w), "data-nav": true }, w.title ?? w.query));
@@ -129,9 +149,7 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions): Pr
     // One more than shown: room to leave out the note the widget sits in.
     body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(w.query)}&limit=${w.limit + 1}${sort}`);
   } catch (err) {
-    el.replaceChildren(title, h("p", { class: "widget-status error" }, errorMessage(err)));
-    el.style.minHeight = "";
-    return;
+    return failed(el, title, err, retried ? null : () => void fill(el, w, options, true));
   }
   if (!el.isConnected) return;
 
@@ -163,6 +181,7 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions): Pr
     ...(more ? [h("a", { class: "widget-more", href: searchUrl(w), "data-nav": true }, "More in search")] : []),
   );
   el.style.minHeight = "";
+  el.dataset.filled = "true";
 }
 
 /**
