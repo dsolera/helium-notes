@@ -1377,8 +1377,8 @@ button.danger {
  * Bottom bar on phones (Requirements: 32; header.ts): Home, Today, Search, New and Menu, each a fifth
  * of the width and 52px tall (as the top bar), icons only. On phones the top bar keeps only
  * the title and the page's own buttons (Edit, Done). Hidden while a note is edited (the
- * formatting toolbar sits at the bottom then) and while typing in a field, where the on-screen
- * keyboard would push it up over the page. Wider screens keep everything in the top bar.
+ * formatting toolbar sits at the bottom then) and while the on-screen keyboard is open, which
+ * would push it up over the page. Wider screens keep everything in the top bar.
  */
 .bottombar {
   display: none;
@@ -1447,12 +1447,13 @@ button.danger {
     padding-bottom: calc(1rem + 3.25rem);
   }
 
+  /* While the on-screen keyboard is open (keyboard.ts), not merely while a field has the focus. */
   .is-editing .bottombar,
-  .shell:has(.content :is(input, textarea, select):focus) .bottombar {
+  .keyboard-open .bottombar {
     display: none;
   }
 
-  .shell:has(.content :is(input, textarea, select):focus) .content {
+  .keyboard-open .content {
     padding-bottom: 1rem;
   }
 

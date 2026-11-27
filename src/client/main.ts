@@ -5,6 +5,7 @@ import { bottomBar, header } from "./header";
 import { HOME_PATH } from "../shared/home";
 import { notePathFromUrl } from "../shared/links";
 import { openToday } from "./journal";
+import { watchKeyboard } from "./keyboard";
 import { showNewNoteDialog } from "./new-note";
 import { noteView } from "./note-view";
 import { searchView } from "./search-view";
@@ -15,6 +16,7 @@ import { wipeLocalData } from "./wipe";
 
 registerFonts();
 applyTheme();
+watchKeyboard();
 
 const app = document.getElementById("app")!;
 

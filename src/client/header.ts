@@ -222,7 +222,7 @@ function versionLine(): HTMLParagraphElement {
  * The bottom bar on phones (Requirements: 32): Home, Today, Search, New and the menu, where thumbs
  * reach, each a full-height target: icons only, their names for screen readers and as tooltips. Hidden on wider screens (where
  * the same buttons are in the top bar), while a note is edited (the formatting toolbar takes its
- * place) and while typing in a field (styles.css). Opens the same user menu as the top bar's.
+ * place) and while the on-screen keyboard is open (keyboard.ts). Opens the same user menu as the top bar's.
  */
 export function bottomBar({ onNewNote, onToday }: { onNewNote: () => void; onToday: () => void }): HTMLElement {
   const named = (label: string) => ({ "aria-label": label, title: label });
