@@ -159,3 +159,22 @@ Ideas after the query and Tags widgets, agreed for later.
   * The list of every note by folder goes away from Home. The search page covers it (`is:note`, sorted by name). A widget grouping notes by folder could bring it back if missed.
 
 **Why later.** Not built yet. Requirements gets a new item (Viewing and editing, or Widgets) when it is.
+
+## Keyboard shortcuts for formatting in the editor (2026-11-27)
+
+**Today.** The editor has only CodeMirror's standard keys (editor.ts: the default and history keymaps, Tab to indent). Formatting is typed by hand, or comes from the phone toolbar (Requirements: 33), which offers no bold or italic. With a physical keyboard there is no quick way to make text bold.
+
+**Idea.** Shortcuts for the common formatting. The keys below are only a first guess, `Mod` being Ctrl on Windows and Linux and Cmd on macOS. The actual ones get chosen when this is built, after checking how they work across browsers and systems. Each one wraps the selection in the Markdown marks, or removes them if the selection already has them. With nothing selected, it inserts the pair with the cursor between them, or wraps the word under the cursor:
+
+* `Mod-b` bold (`**…**`), `Mod-i` italic (`*…*`).
+* `Mod-Shift-x` strikethrough (`~~…~~`), `Mod-Shift-h` highlight (`==…==`), `Mod-e` inline code.
+* `Mod-k` link: `[selection](|)` with the cursor in the parentheses. `Mod-Shift-k` wikilink, as the toolbar's button does (editor-commands.ts, `insertWikilink`).
+* `Mod-Enter` toggles the task on the current line, as the toolbar's button does (`toggleTask`).
+* `Mod-1` to `Mod-3` make the line a heading of that level, and `Mod-0` makes it plain text again.
+
+**Open points:**
+
+* **Choosing the keys.** Some of the keys above replace CodeMirror's own: `Mod-i` (select the enclosing syntax) and `Mod-Enter` (insert a blank line). Browsers use some of these keys too: `Mod-k` for the search bar, and `Mod-1`…`Mod-3` to switch tabs, which a page may not be able to override. Check each shortcut in Chrome, Firefox and Safari, and pick other keys where the browser wins.
+* **Showing them.** A list of the shortcuts somewhere: a help page, or the tooltips of the toolbar buttons on desktop.
+
+**Why later.** Notes are mostly written on the phone, where the toolbar matters more. This only affects desktop editing. Requirements gets a new item under editing when it is built.
