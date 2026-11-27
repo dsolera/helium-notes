@@ -243,11 +243,40 @@ describe("paths outside the notes folder or hidden", () => {
   });
 });
 
+describe("templates", () => {
+  test("listed by name; a filled template, the default one (Default.md when there is one), or the blank one", async () => {
+    const list = async () => ((await (await get("/api/templates")).json()) as { templates: string[] }).templates;
+    const content = async (query: string) => {
+      const res = await get(`/api/template?${query}`);
+      expect(res.status).toBe(200);
+      return ((await res.json()) as { content: string }).content;
+    };
+    expect(await list()).toEqual([]);
+    expect(await content(`title=${q("Plan")}`)).toBe("# Plan\n\n");
+    const dir = join(dataDir, "templates");
+    await mkdir(dir, { recursive: true });
+    try {
+      await writeFile(join(dir, "Meeting.md"), "# {{title}}\n\n#meeting\n");
+      await writeFile(join(dir, "Default.md"), "# {{title}}\n\n#inbox\n");
+      expect(await list()).toEqual(["Default", "Meeting"]);
+      expect(await content(`name=Meeting&title=${q("Team sync")}`)).toBe("# Team sync\n\n#meeting\n");
+      expect(await content(`title=${q("Plan")}`)).toBe("# Plan\n\n#inbox\n");
+      expect(await content(`name=Default&title=${q("Plan")}`)).toBe("# Plan\n\n#inbox\n");
+      expect(await content(`blank=1&title=${q("Plan")}`)).toBe("# Plan\n\n");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+    for (const name of ["Nowhere", "../config", ".hidden"]) expect((await get(`/api/template?name=${q(name)}`)).status).toBe(404);
+  });
+});
+
 describe("without a session", () => {
   test.each([
     "/api/notes",
     `/api/note?path=${q("Welcome")}`,
     `/api/file?path=${q("attachments/hills-at-sunset.png")}`,
+    "/api/templates",
+    "/api/template?title=x",
   ])("%s is refused", async (path) => {
     const res = await get(path, false);
     expect(res.status).toBe(401);

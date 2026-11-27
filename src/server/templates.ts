@@ -1,0 +1,83 @@
+/**
+ * Note templates (Requirements: 13, 18, 25). Templates are Markdown files in `/data/templates/`,
+ * next to the notes rather than inside them: they are not indexed, so their tasks, tags and words
+ * never show up in searches and widgets. Markling only reads them; they are edited on disk for
+ * now. The file name is the template's name (`Meeting.md`: "Meeting"). Tags a new note should
+ * have are written in its template.
+ *
+ * `Default.md`, when there is one, is the default template: chosen at first in the New note
+ * dialog, and what a note starts as when a link to a missing note is opened. Without it, the
+ * built-in blank template (the name as the heading) is.
+ *
+ * Placeholders, filled when a note is created from a template:
+ * - `{{title}}`: the new note's name;
+ * - `{{date}}`, `{{date+7}}`, `{{date-1}}`: today's date (the server's, as `today` in searches),
+ *   or another day;
+ * - `{{time}}`: the time now, `HH:MM`.
+ * Anything else between `{{` and `}}` stays as written: no scripting (Requirements: 28).
+ */
+import { readdir, readFile, realpath, stat } from "node:fs/promises";
+import { join, sep } from "node:path";
+import { localDate } from "../shared/values";
+
+export const TEMPLATES_DIR = "templates";
+
+/** The built-in blank template: the note's name as its heading. */
+export const BLANK_TEMPLATE = "# {{title}}\n\n";
+
+/** The default template's name: `Default.md`. */
+export const DEFAULT_NAME = "Default";
+
+/** Largest template read: templates are short. */
+const MAX_TEMPLATE_BYTES = 256 * 1024;
+
+/** Whether `name` may be a template's name: one file name in the templates folder, not hidden. */
+function validName(name: string): boolean {
+  return name.length > 0 && name.length <= 200 && !/[/\\\0]/.test(name) && !name.startsWith(".") && name.trim() === name;
+}
+
+/** The templates' names (their file names without `.md`), sorted; none when the folder is missing. */
+export async function listTemplates(dataDir: string): Promise<string[]> {
+  const dir = join(dataDir, TEMPLATES_DIR);
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+  return entries
+    .filter((e) => e.isFile() && e.name.endsWith(".md") && validName(e.name.slice(0, -3)))
+    .map((e) => e.name.slice(0, -3))
+    .sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * A template's text, or null when there is no such template. Never outside the templates folder,
+ * also through a symbolic link.
+ */
+export async function readTemplate(dataDir: string, name: string): Promise<string | null> {
+  if (!validName(name)) return null;
+  try {
+    const root = await realpath(join(dataDir, TEMPLATES_DIR));
+    const real = await realpath(join(root, name + ".md"));
+    if (!real.startsWith(root + sep)) return null;
+    const info = await stat(real);
+    if (!info.isFile() || info.size > MAX_TEMPLATE_BYTES) return null;
+    return await readFile(real, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+/** The default template: `Default.md` when there is one, the built-in blank one otherwise. */
+export async function readDefaultTemplate(dataDir: string): Promise<string> {
+  return (await readTemplate(dataDir, DEFAULT_NAME)) ?? BLANK_TEMPLATE;
+}
+
+const PLACEHOLDER = /\{\{\s*(title|date|time)\s*(?:([+-])\s*(\d{1,4}))?\s*\}\}/g;
+
+/** A template's text with its placeholders filled (see the top of this file). */
+export function fillTemplate(template: string, values: { title: string; now: Date }): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return template.replace(PLACEHOLDER, (whole, name: string, sign?: string, days?: string) => {
+    if (name === "date") return localDate(values.now, sign ? (sign === "-" ? -1 : 1) * Number(days) : 0);
+    if (sign) return whole; // Only dates take a number of days.
+    if (name === "title") return values.title;
+    return `${pad(values.now.getHours())}:${pad(values.now.getMinutes())}`;
+  });
+}

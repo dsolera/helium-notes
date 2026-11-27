@@ -319,7 +319,14 @@ a {
   gap: 0.25rem;
 }
 
-.field input {
+/* "Blank (no template)" in the New note dialog, where the browser styles options (desktop). */
+.template-blank {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.field input,
+.field select {
   min-height: 44px;
   padding: 0.5rem 0.75rem;
   font: inherit;

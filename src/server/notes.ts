@@ -8,6 +8,7 @@ import type { AuthEnv } from "./auth/routes";
 import { rewriteLinks, validNotePath } from "./rename";
 import type { NoteIndex } from "./search-index";
 import { NOTES_DIR } from "./storage";
+import { BLANK_TEMPLATE, fillTemplate, listTemplates, readDefaultTemplate, readTemplate } from "./templates";
 
 /** A note in the listing. `path` is relative to the notes folder, with `/` and without `.md`. */
 export interface NoteEntry {
@@ -173,6 +174,23 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
   const r = new Hono<AuthEnv>();
 
   r.get("/notes", async (c) => c.json({ notes: await listNotes(notesDir) }));
+
+  /** `GET /api/templates`: the templates' names, for the New note dialog (templates.ts). */
+  r.get("/templates", async (c) => c.json({ templates: await listTemplates(dataDir) }));
+
+  /**
+   * `GET /api/template?name=…&title=…`: the text a new note starts with, from that template, its
+   * placeholders filled. Without `name`, the default template (`Default.md`, or the built-in
+   * blank one); with `blank=1`, the built-in blank one. Nothing is written: the note is
+   * created by saving it (`PUT /api/note` with no base, which refuses a note that exists).
+   */
+  r.get("/template", async (c) => {
+    const name = c.req.query("name") ?? "";
+    const title = (c.req.query("title") ?? "").slice(0, 1000);
+    const template = c.req.query("blank") ? BLANK_TEMPLATE : name ? await readTemplate(dataDir, name) : await readDefaultTemplate(dataDir);
+    if (template === null) return c.json({ error: "not_found" }, 404);
+    return c.json({ content: fillTemplate(template, { title, now: new Date() }) }, 200, { "Cache-Control": "no-store" });
+  });
 
   /** One note, by path without `.md`: `GET /api/note?path=projects/Garden plan`. */
   r.get("/note", async (c) => {

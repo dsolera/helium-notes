@@ -3,6 +3,7 @@ import { h } from "./dom";
 import { registerFonts } from "./fonts";
 import { header } from "./header";
 import { notePathFromUrl } from "../shared/links";
+import { showNewNoteDialog } from "./new-note";
 import { noteView } from "./note-view";
 import { searchView } from "./search-view";
 import { applyTheme } from "./theme";
@@ -40,7 +41,14 @@ function render(view: View, signedIn: boolean): void {
     h(
       "div",
       { class: "shell" },
-      header({ title: view.title, signedIn, onLogout: () => void logout(), actions: view.actions, onTitle: view.onTitle }),
+      header({
+        title: view.title,
+        signedIn,
+        onLogout: () => void logout(),
+        actions: view.actions,
+        onTitle: view.onTitle,
+        onNewNote: () => showNewNoteDialog(ctx),
+      }),
       h("main", { class: "content" }, view.content),
     ),
   );

@@ -6,6 +6,8 @@ const HOME_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>';
 const SEARCH_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>';
+const NEW_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
 const USER_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>';
 
@@ -31,6 +33,8 @@ export interface HeaderOptions {
   actions?: Node[];
   /** Makes the title a button: tapping a note's name renames it (note-view.ts). */
   onTitle?: { label: string; run: () => void };
+  /** The `+` button: opens the New note dialog (new-note.ts). */
+  onNewNote?: () => void;
 }
 
 /**
@@ -40,7 +44,7 @@ export interface HeaderOptions {
  * The menu is a popover: the browser opens it on tap, and closes it on a tap outside or Escape,
  * without depending on hover.
  */
-export function header({ title, signedIn, onLogout, actions = [], onTitle }: HeaderOptions): HTMLElement {
+export function header({ title, signedIn, onLogout, actions = [], onTitle, onNewNote }: HeaderOptions): HTMLElement {
   const heading = h(
     "h1",
     { class: "page-title" },
@@ -75,6 +79,12 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle }: Hea
       { class: "topbar-row" },
       heading,
       ...actions,
+      onNewNote &&
+        h(
+          "button",
+          { type: "button", class: "icon-button nav-button", "aria-label": "New note", title: "New note", onclick: onNewNote },
+          icon(NEW_ICON),
+        ),
       h(
         "a",
         {

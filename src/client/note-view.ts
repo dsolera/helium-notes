@@ -17,6 +17,14 @@ let render: ReturnType<typeof createRenderer> | null = null;
 /** A message for the note opened next (after a rename, which opens the note at its new path). */
 let flash: { path: string; text: string } | null = null;
 
+/** A note to open in the editor rather than in view mode: one just created (new-note.ts). */
+let editNext: string | null = null;
+
+/** Opens the note at `path`, when it is next shown, in the editor. */
+export function editWhenOpened(path: string): void {
+  editNext = path;
+}
+
 const FOLDER_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
 
@@ -96,6 +104,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   const action = h("button", { type: "button", class: "icon-button", hidden: true });
 
   let note: Note | null = null;
+  /** What a note that does not exist yet starts as (the blank template, once loaded). */
+  let blank = `# ${name}\n\n`;
   let notes: string[] = [];
   /** The notes linking to this one, or null when they could not be loaded. */
   let backlinks: Backlink[] | null = null;
@@ -111,7 +121,6 @@ export function noteView(path: string, ctx: ViewContext): View {
     action.title = kind === "edit" ? "Edit" : "Done";
     delete action.dataset.state;
     status.textContent = "";
-    const blank = `# ${name}\n\n`;
     action.onclick =
       kind === "edit" ? () => void edit(note?.content ?? blank, note?.version ?? null, note?.content ?? blank) : () => void done();
   }
@@ -156,6 +165,12 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (draft && note && draft.content === note.content) drafts.remove(path);
     else if (draft) offerDraft(draft);
 
+    if (note && editNext === path) {
+      editNext = null;
+      showView();
+      void edit(note.content, note.version, note.content);
+      return;
+    }
     if (note) {
       showView();
       showTargetLine();
@@ -163,9 +178,15 @@ export function noteView(path: string, ctx: ViewContext): View {
       flash = null;
       return;
     }
+    // A new note starts as the blank template: its name as the heading, or Default.md (templates.ts).
+    blank = await api<{ content: string }>("GET", `/api/template?title=${encodeURIComponent(name)}`).then(
+      (r) => r.content,
+      () => blank, // Offline: the name alone.
+    );
+    if (closed) return;
     setAction("edit");
     if (draft) body.replaceChildren(h("p", { class: "muted" }, "This note does not exist yet."));
-    else void edit(`# ${name}\n\n`, null, `# ${name}\n\n`);
+    else void edit(blank, null, blank);
   }
 
   /** Unsaved edits from an earlier visit (the app was closed before they were saved). */
@@ -186,7 +207,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         () => {
           drafts.remove(path);
           banner.replaceChildren();
-          if (!note) void edit(`# ${name}\n\n`, null, `# ${name}\n\n`);
+          if (!note) void edit(blank, null, blank);
         },
       ],
     ]);

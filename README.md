@@ -62,6 +62,18 @@ docker compose -f compose.image.yaml exec markling /app/markling reindex
 | `MARKLING_TRUSTED_PROXIES` | none | Reverse proxies allowed to set the client address with `X-Forwarded-For`, as addresses or CIDR ranges separated by commas, e.g. `172.16.0.0/12` |
 | `TZ` | `UTC` | Time zone, e.g. `Europe/Rome` ([list](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)). Decides what `today`, `tomorrow` and `yesterday` mean in searches (`due<today`), and so which tasks are overdue. Without it, the day changes at midnight UTC. |
 
+### Templates
+
+New notes (the `+` in the top bar) can start from a template: a Markdown file in `/data/templates/`, named as it should appear (`Meeting.md` shows as "Meeting"). Markling only reads them; edit them with any editor. Tags written in a template are the new note's tags. Placeholders, filled when the note is created:
+
+| Placeholder | Becomes |
+| --- | --- |
+| `{{title}}` | the new note's name |
+| `{{date}}`, `{{date+7}}`, `{{date-1}}` | today's date (in `TZ`), or another day: `2026-11-27` |
+| `{{time}}` | the time now: `09:30` |
+
+Anything else between `{{ }}` stays as written. `Default.md` is the default template: chosen at first in the New note dialog, and used for notes created by opening a link to a missing note. Put there what every new note should start with, such as its tags (`# {{title}}`, then `#inbox`). On the first start, Markling creates the templates folder with a `Default.md` that is just `# {{title}}`, ready to change; once the folder exists it is never recreated, so deleting `Default.md` is kept. Without it, the default is "Blank (no template)": just the name as a heading, which stays available at the bottom of the list. [samples/templates/](samples/templates) has examples.
+
 ### Custom icon
 
 To replace Markling's icon in browser tabs and on phone home screens, put your own in the data folder:
@@ -143,6 +155,12 @@ mkdir -p data/notes && cp -r --update=none samples/notes/. data/notes/
 
 The tests use the same notes as fixtures. Keep them in the repository; add to them when a feature needs an example.
 
+[samples/templates/](samples/templates) holds example note templates, to copy into the data folder the same way:
+
+```sh
+mkdir -p data/templates && cp -r --update=none samples/templates/. data/templates/
+```
+
 Type-check and test:
 
 ```sh
@@ -184,6 +202,7 @@ src/shared/     Used by both: note paths and link resolution, the Markdown parse
 docker/         Container entrypoint
 docs/           Development environment, design decisions, known issues, ideas for later
 samples/notes/  Example notes and attachments, for trying Markling and for tests
+samples/templates/  Example note templates
 scripts/        Build scripts
 Dockerfile      Production image (single executable on Debian slim)
 compose.yaml    Development environment

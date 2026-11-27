@@ -42,6 +42,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 12. Notes link to each other with wikilinks: `[[Note Name]]` or `[[Note Name|Display Text]]`.
     * Notes in different folders may have the same name. `[[Ideas]]` links to the note named "Ideas" when only one exists. When several do, the link includes the folder: `[[work/Ideas]]`.
 13. A link to a note that does not exist yet is shown as such, and opening it creates the note: in the folder given in the link, or at the top of the `notes` folder when the link has none.
+    * A **New note** action creates a note with a name, a folder and a template: blank (the name as its heading), or one of the Markdown files in `/data/templates/`. Templates are edited on disk for now; their placeholders `{{title}}`, `{{date}}` (also `{{date+7}}`) and `{{time}}` are filled when the note is created. A template named `Default.md`, if present, is the default: chosen at first in the New note dialog, and used for notes created by opening a link. "Blank" (the name as the heading) stays available.
 14. Each note shows its **backlinks** (the notes that link to it, through wikilinks or relative Markdown links), each with the line that holds the link.
 15. When a note is renamed or moved to another folder, all wikilinks pointing to it are updated in every other note. Relative links to attachments inside a moved note are updated too, and so are links to an attachment that is renamed or moved.
     * A note is renamed or moved by tapping its name in the top bar, in view mode. Renaming and moving attachments come with the attachment manager (30).
@@ -49,8 +50,8 @@ Markling is built for one person. It should be simple to run, simple to understa
 ### Hashtags
 
 16. Notes are tagged with hashtags written anywhere in the body, such as `#project` or `#myTag`. Text inside code blocks and inline code is not treated as tags. In view mode a tag is a link to the notes with that tag.
-17. Each tag has a page listing all notes with that tag.
-18. A configurable list of **default tags** is added to every new note.
+17. Each tag links to its search (`/search?q=%23tag`), which lists all notes with that tag, including tags nested under it. There is no separate tag page.
+18. **Default tags** are written in the templates: a note gets the tags of the template it is created from. Tags for every new note go in `Default.md`.
 
 ### Attributes
 
@@ -119,7 +120,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 2. Only **AMD64** is supported for now. Nothing in the build may prevent adding ARM64 later.
 3. The container has one data volume (`/data`) and one HTTP port. HTTPS is provided by a reverse proxy in front of it.
     * **All** application data lives in that volume: notes, journal, attachments, the index, configuration, and any state the app creates at runtime (for example login sessions or secrets). Nothing that must survive a restart is written anywhere else in the container, so the volume alone is enough to back up, move or restore an installation.
-4. Configuration comes from environment variables and an optional `/data/config.yaml` (default tags, journal template, etc.).
+4. Configuration comes from environment variables and an optional `/data/config.yaml` (journal folder, etc.).
 5. The container runs as a non-root user, with configurable user and group IDs so that files on the host belong to the right user.
 6. The image is built with a multi-stage Dockerfile and kept small.
 
@@ -130,6 +131,7 @@ Markling is built for one person. It should be simple to run, simple to understa
   notes/          Markdown notes and attachments, in subfolders of any depth
     journal/      daily notes (folder name configurable)
     …/attachments/  files attached from the editor, next to the note they belong to
+  templates/      note templates (Markdown, edited on disk); Default.md created on the first start
   config.yaml     optional configuration
   icon.svg        optional custom app icon (browser tabs)
   icon.png        optional custom app icon (PNG: home screens, older browsers), square, 512px or more
