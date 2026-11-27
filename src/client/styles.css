@@ -193,6 +193,28 @@ body {
   color: var(--icon);
 }
 
+/*
+ * The page's own buttons (Edit, Done) act on what is shown; New, Search, Home and the menu move
+ * around the app. A gap between the two groups, with a short line in its middle, tells them
+ * apart. Only on wider screens: on phones the navigation buttons are in the bottom bar.
+ */
+.topbar-row > .icon-button:not(.nav-button, [hidden]) + .nav-button {
+  position: relative;
+  margin-left: 1rem;
+}
+
+.topbar-row > .icon-button:not(.nav-button, [hidden]) + .nav-button::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  /* The middle of the space between the two buttons: the row's 0.25rem gap plus this margin. */
+  left: calc(-0.625rem - 0.5px);
+  width: 1px;
+  height: 1.5rem;
+  background: var(--border);
+  transform: translateY(-50%);
+}
+
 .icon-button:active,
 .icon-button:popover-open {
   background: var(--surface);
