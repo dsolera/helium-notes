@@ -49,7 +49,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 
 ### Hashtags
 
-16. Notes are tagged with hashtags written anywhere in the body, such as `#project` or `#myTag`. Text inside code blocks and inline code is not treated as tags. In view mode a tag is a link to the notes with that tag.
+16. Notes are tagged with hashtags written anywhere in the body, such as `#project` or `#myTag`. Text inside code blocks and inline code is not treated as tags. In view mode a tag is a link to the notes with that tag. While editing, typing `#` (or the toolbar's tag button) suggests the tags already used, most used first.
 17. Each tag links to its search (`/search?q=%23tag`), which lists all notes with that tag, including tags nested under it. There is no separate tag page.
 18. **Default tags** are written in the templates: a note gets the tags of the template it is created from. Tags for every new note go in `Default.md`.
 

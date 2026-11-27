@@ -6,6 +6,7 @@
  * so a note looks the same in both. Native selection and caret are kept (no drawSelection):
  * they behave best with the Android and iOS on-screen keyboards.
  */
+import { autocompletion, startCompletion } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab, undo } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
@@ -13,7 +14,9 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { classHighlighter, tags as t } from "@lezer/highlight";
+import { api } from "./api";
 import { insertDue, insertTag, insertWikilink, toggleTask } from "./editor-commands";
+import { tagCompletion, type TagCount } from "./tag-completion";
 import {
   Attribute,
   attributeCloseTag,
@@ -69,6 +72,28 @@ const theme = EditorView.theme({
   ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.5", overflow: "visible" },
   ".cm-content": { padding: "0 0 40vh", caretColor: "var(--fg)" },
   ".cm-line": { padding: "0" },
+  // Tag suggestions: the app's font and colours, rows tall enough to tap.
+  ".cm-tooltip.cm-tooltip-autocomplete": {
+    border: "1px solid var(--border)",
+    borderRadius: "0.5rem",
+    backgroundColor: "var(--bg)",
+    boxShadow: "0 8px 24px rgb(0 0 0 / 0.2)",
+    overflow: "hidden",
+  },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul": { fontFamily: "var(--font-mono)", maxHeight: "min(15rem, 40vh)", minWidth: "12rem" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > li": {
+    display: "flex",
+    alignItems: "center",
+    gap: "1rem",
+    minHeight: "44px",
+    padding: "0 0.75rem",
+    color: "var(--tag-fg)",
+  },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--accent)", color: "var(--accent-fg)" },
+  ".cm-completionLabel": { flex: "1" },
+  ".cm-completionDetail": { fontStyle: "normal", color: "var(--muted)", fontSize: "0.875rem" },
+  "li[aria-selected] .cm-completionDetail": { color: "inherit" },
+  ".cm-completionMatchedText": { textDecoration: "none", fontWeight: "var(--weight-strong)" },
 });
 
 export function createEditor(parent: HTMLElement, content: string, onChange: (content: string) => void): Editor {
@@ -84,6 +109,11 @@ export function createEditor(parent: HTMLElement, content: string, onChange: (co
         // Code blocks are coloured by their language's grammar, loaded when first used, with the
         // same classes and colours as in view mode (code-highlight.ts).
         markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight, Hashtag, Attribute] }),
+        // After #, the tags of every note, most used first (tag-completion.ts).
+        autocompletion({
+          override: [tagCompletion(() => api<{ tags: TagCount[] }>("GET", "/api/tags").then((r) => r.tags))],
+          icons: false,
+        }),
         syntaxHighlighting(highlight),
         syntaxHighlighting(classHighlighter),
         EditorView.lineWrapping,
@@ -106,6 +136,8 @@ export function createEditor(parent: HTMLElement, content: string, onChange: (co
       else {
         const command = { task: toggleTask, wikilink: insertWikilink, tag: insertTag, due: insertDue }[action];
         view.dispatch(command(view.state));
+        // The toolbar's # is not typing: ask for the suggestions.
+        if (action === "tag") startCompletion(view);
       }
       view.focus();
     },
