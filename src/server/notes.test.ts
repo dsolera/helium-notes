@@ -78,6 +78,7 @@ describe("notes", () => {
     const { notes } = (await res.json()) as { notes: { path: string; modified: number }[] };
     expect(notes.map((n) => n.path)).toEqual([
       "Dashboard",
+      "Home",
       "journal/2026-11-24",
       "journal/2026-11-25",
       "Markdown showcase",

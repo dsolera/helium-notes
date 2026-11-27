@@ -3,6 +3,7 @@ import { field, h } from "./dom";
 import { drafts, type Draft } from "./drafts";
 import type { Editor } from "./editor";
 import { DONE_ICON, EDIT_ICON, icon } from "./header";
+import { HOME_CONTENT, HOME_PATH } from "../shared/home";
 import { noteFolder, noteName, noteUrl } from "../shared/links";
 import { createRenderer } from "./markdown";
 import { noteItem } from "./search-view";
@@ -10,7 +11,7 @@ import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, typ
 import { setTask } from "./tasks";
 import { fillWidgets } from "./widget-view";
 import { formattingToolbar, type Toolbar } from "./toolbar";
-import { noticeOnHome, type NoteEntry, type View, type ViewContext } from "./views";
+import { noticeOnHome, takeHomeNotice, type NoteEntry, type View, type ViewContext } from "./views";
 
 let render: ReturnType<typeof createRenderer> | null = null;
 
@@ -92,11 +93,17 @@ const STATUS_LABEL: Partial<Record<SaveState, string>> = {
  * A note: view mode (rendered Markdown, tasks can be checked) and edit mode (CodeMirror, saved
  * automatically). Opening a note that does not exist yet starts editing it; the file is created
  * by the first save, so nothing is created when nothing is typed (Requirements: 13).
+ *
+ * Home (`Home.md`, shown at `/`: shared/home.ts) is edited like any other note, but has no
+ * rename or delete. When it is missing, it is offered with its first content, in one tap.
  */
 export function noteView(path: string, ctx: ViewContext): View {
   const enc = encodeURIComponent(path);
   const folder = noteFolder(path);
   const name = noteName(path);
+  const isHome = path === HOME_PATH;
+  /** A notice for Home (after a note was deleted, which opens Home). */
+  const homeNotice = isHome ? takeHomeNotice() : null;
 
   const banner = h("div", { class: "banners" });
   // Read out by screen readers when the save state changes; the Done button shows it.
@@ -178,7 +185,12 @@ export function noteView(path: string, ctx: ViewContext): View {
       showView();
       showTargetLine();
       if (flash?.path === path) message(flash.text);
+      else if (homeNotice) message(homeNotice);
       flash = null;
+      return;
+    }
+    if (isHome) {
+      offerHome();
       return;
     }
     // A new note starts as the blank template: its name as the heading, or Default.md (templates.ts).
@@ -190,6 +202,41 @@ export function noteView(path: string, ctx: ViewContext): View {
     setAction("edit");
     if (draft) body.replaceChildren(h("p", { class: "muted" }, "This note does not exist yet."));
     else void edit(blank, null, blank);
+  }
+
+  /**
+   * No home note (deleted or renamed outside Markling): offers to create it with its first
+   * content, which opens it in view mode. Markling never writes it again by itself.
+   */
+  function offerHome(): void {
+    action.hidden = true;
+    const create = h("button", { type: "button", class: "primary" }, "Create the home note");
+    const error = h("p", { class: "error", role: "alert" });
+    create.addEventListener("click", async () => {
+      create.disabled = true;
+      error.textContent = "";
+      try {
+        const { version } = await api<{ version: string }>("PUT", `/api/note?path=${enc}`, { content: HOME_CONTENT, base: null });
+        if (closed) return;
+        note = { content: HOME_CONTENT, version };
+        if (!notes.includes(path)) notes = [...notes, path];
+        showView();
+      } catch (err) {
+        create.disabled = false;
+        error.textContent = errorMessage(err);
+      }
+    });
+    body.replaceChildren(
+      h(
+        "section",
+        { class: "card narrow" },
+        h("p", {}, "There is no home note. Markling shows ", h("code", {}, `${HOME_PATH}.md`), ", at the top of the notes folder, here."),
+        h("p", {}, "Create it with the recently changed notes and the tags? You can edit it afterwards."),
+        error,
+        create,
+      ),
+    );
+    if (homeNotice) message(homeNotice);
   }
 
   /** Unsaved edits from an earlier visit (the app was closed before they were saved). */
@@ -710,7 +757,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     title: name,
     content,
     actions: [status, action],
-    onTitle: { label: "Rename, move or delete", run: showRenameDialog },
+    // Home stays where it is: no rename, move or delete.
+    onTitle: isHome ? undefined : { label: "Rename, move or delete", run: showRenameDialog },
     onHide: () => void saver?.flush(true),
     dispose() {
       closed = true;

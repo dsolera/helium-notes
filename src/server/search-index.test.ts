@@ -59,6 +59,7 @@ describe("building", () => {
     expect(index.indexing).toBe(false);
     expect(index.allPaths()).toEqual([
       "Dashboard",
+      "Home",
       "journal/2026-11-24",
       "journal/2026-11-25",
       "Markdown showcase",

@@ -131,6 +131,14 @@ describe("refused", () => {
     expect(await exists("Hello.md")).toBe(false);
   });
 
+  test("Home: stays where it is", async () => {
+    const res = await rename("Home", "Start");
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "home" });
+    expect((await rename("Home", "archive/Home")).status).toBe(403);
+    expect(await exists("Home.md")).toBe(true);
+  });
+
   test("names a note may not have, and notes that do not exist", async () => {
     for (const to of ["", "/Plan", "Plan/", ".hidden", "a/.git/b", "../outside", "a/../b", "a\\b", " Plan"]) {
       expect((await rename("Welcome", to)).status).toBe(400);

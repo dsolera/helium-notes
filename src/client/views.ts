@@ -1,6 +1,5 @@
 import { api, errorMessage } from "./api";
 import { field, h } from "./dom";
-import { noteFolder, noteName, noteUrl } from "../shared/links";
 
 /** A screen: its title, shown in the header, and its content. */
 export interface View {
@@ -150,44 +149,11 @@ export function noticeOnHome(text: string): void {
   homeNotice = text;
 }
 
-/** Home: every note, top-level ones first, then one group per folder. */
-export function homeView(): View {
-  const list = h("div", {}, h("p", { class: "muted" }, "Loading…"));
-  const notice = homeNotice && h("div", { class: "banners" }, h("div", { class: "banner notice", role: "status" }, h("p", {}, homeNotice)));
+/** The notice for Home, once: Home shows it and it is gone. */
+export function takeHomeNotice(): string | null {
+  const text = homeNotice;
   homeNotice = null;
-  const content = h("section", { class: "note-list" }, notice, list);
-  api<{ notes: NoteEntry[] }>("GET", "/api/notes").then(
-    ({ notes }) => {
-      if (!notes.length) {
-        list.replaceChildren(h("p", { class: "muted" }, "No notes yet. Markdown files in the notes folder show up here."));
-        return;
-      }
-      const groups = new Map<string, NoteEntry[]>();
-      for (const note of notes) {
-        const folder = noteFolder(note.path);
-        groups.set(folder, [...(groups.get(folder) ?? []), note]);
-      }
-      const folders = [...groups.keys()].sort((a, b) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b)));
-      list.replaceChildren(
-        ...folders.map((folder) =>
-          h(
-            "div",
-            { class: "note-group" },
-            folder && h("h2", { class: "folder" }, folder + "/"),
-            h(
-              "ul",
-              {},
-              ...groups.get(folder)!.map((note) =>
-                h("li", {}, h("a", { href: noteUrl(note.path), "data-nav": true }, noteName(note.path))),
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-    (err) => list.replaceChildren(h("p", { class: "error" }, errorMessage(err))),
-  );
-  return { title: "Home", content };
+  return text;
 }
 
 export function sessionsView(ctx: ViewContext): View {

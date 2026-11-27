@@ -2,12 +2,13 @@ import { api, errorMessage, setSessionEndedHandler } from "./api";
 import { h } from "./dom";
 import { registerFonts } from "./fonts";
 import { bottomBar, header } from "./header";
+import { HOME_PATH } from "../shared/home";
 import { notePathFromUrl } from "../shared/links";
 import { showNewNoteDialog } from "./new-note";
 import { noteView } from "./note-view";
 import { searchView } from "./search-view";
 import { applyTheme } from "./theme";
-import { homeView, loginView, passwordView, sessionsView, setupView, type View, type ViewContext } from "./views";
+import { loginView, passwordView, sessionsView, setupView, type View, type ViewContext } from "./views";
 import { wipeLocalData } from "./wipe";
 
 registerFonts();
@@ -16,7 +17,6 @@ applyTheme();
 const app = document.getElementById("app")!;
 
 const routes: Record<string, (ctx: ViewContext) => View> = {
-  "/": homeView,
   "/search": searchView,
   "/settings/sessions": sessionsView,
   "/settings/password": passwordView,
@@ -58,7 +58,7 @@ function render(view: View, signedIn: boolean): void {
 function showRoute(): void {
   const notePath = notePathFromUrl(location.pathname);
   if (notePath !== null) render(noteView(notePath, ctx), true);
-  else render((routes[location.pathname] ?? homeView)(ctx), true);
+  else render(routes[location.pathname]?.(ctx) ?? noteView(HOME_PATH, ctx), true);
   window.scrollTo(0, 0);
 }
 

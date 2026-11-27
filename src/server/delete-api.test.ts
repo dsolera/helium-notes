@@ -113,6 +113,13 @@ describe("refused", () => {
     expect(await exists("Welcome.md")).toBe(true);
   });
 
+  test("Home", async () => {
+    const res = await remove("Home");
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "home" });
+    expect(await exists("Home.md")).toBe(true);
+  });
+
   test("notes that do not exist, and paths that are not notes", async () => {
     expect((await remove("Nowhere", "x")).status).toBe(404);
     expect((await remove("../config", "x")).status).toBe(404);

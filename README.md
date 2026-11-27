@@ -62,6 +62,10 @@ docker compose -f compose.image.yaml exec markling /app/markling reindex
 | `MARKLING_TRUSTED_PROXIES` | none | Reverse proxies allowed to set the client address with `X-Forwarded-For`, as addresses or CIDR ranges separated by commas, e.g. `172.16.0.0/12` |
 | `TZ` | `UTC` | Time zone, e.g. `Europe/Rome` ([list](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)). Decides what `today`, `tomorrow` and `yesterday` mean in searches (`due<today`), and so which tasks are overdue. Without it, the day changes at midnight UTC. |
 
+### Home page
+
+Home (`/`) shows the note `Home.md` at the top of `/data/notes/`. Edit it like any other note, for example to add query widgets; it cannot be renamed or deleted from Markling. On the first start, Markling creates it with the recently changed notes and the tags. If it goes missing, Home offers to create it again.
+
 ### Templates
 
 New notes (the `+` in the top bar) can start from a template: a Markdown file in `/data/templates/`, named as it should appear (`Meeting.md` shows as "Meeting"). Markling only reads them; edit them with any editor. Tags written in a template are the new note's tags. Placeholders, filled when the note is created:

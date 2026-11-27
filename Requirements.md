@@ -24,6 +24,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 ### Viewing and editing
 
 4. Notes open in **view mode**, showing rendered Markdown.
+    * **Home** (`/`) is a note too, `Home.md` at the top of the `notes` folder, edited like any other note. It cannot be renamed, moved or deleted from Markling. A new instance starts with one listing the recently changed notes and the tags; when it is missing, Home offers to create it with that content.
 5. Editing is **explicit**: an Edit action switches the note to the editor.
 6. While editing, changes are **saved automatically** after a short pause and when the app is hidden or closed. Saving never silently overwrites a newer version of the file; a conflict is reported instead.
     * A note changed elsewhere (on another device, or by another tool) while it is open is noticed without waiting for a save: when the app returns to the foreground, and from time to time while the note is open. Not built yet; see [docs/later.md](docs/later.md).
@@ -130,6 +131,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 ```
 /data
   notes/          Markdown notes and attachments, in subfolders of any depth
+    Home.md       the home page (`/`), created on the first start
     journal/      daily notes (folder name configurable)
     …/attachments/  files attached from the editor, next to the note they belong to
   templates/      note templates (Markdown, edited on disk); Default.md created on the first start

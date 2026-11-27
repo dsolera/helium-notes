@@ -8,6 +8,7 @@ import type { AuthEnv } from "./auth/routes";
 import { rewriteLinks, validNotePath } from "./rename";
 import type { NoteIndex } from "./search-index";
 import { NOTES_DIR } from "./storage";
+import { HOME_PATH } from "../shared/home";
 import { BLANK_TEMPLATE, fillTemplate, listTemplates, readDefaultTemplate, readTemplate } from "./templates";
 
 /** A note in the listing. `path` is relative to the notes folder, with `/` and without `.md`. */
@@ -261,7 +262,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
    * `base` is the version the client has; when the note changed since, nothing happens and 409
    * returns the current version, as for a save. The links to it in other notes, and its own
    * relative links when its folder changes, are rewritten (rename.ts). In the same queue as
-   * saves, so nothing is written meanwhile. Answers the new path and version, and the notes
+   * saves, so nothing is written meanwhile. Home cannot be renamed or moved (403). Answers the new path and version, and the notes
    * whose links were updated.
    */
   const md = createParser();
@@ -271,6 +272,8 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
       return c.json({ error: "invalid_request" }, 400);
     }
     const { path, to, base } = body as { path: string; to: string; base: string };
+    // Home is shown at `/` and stays where it is (shared/home.ts).
+    if (path === HOME_PATH) return c.json({ error: "home" }, 403);
     if (!validNotePath(to)) return c.json({ error: "invalid_name" }, 400);
 
     const result = writing.then(async () => {
@@ -341,13 +344,14 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
    * changes made elsewhere are never lost unseen. Only the note's file goes, and the folders that
    * leaves empty; its attachments and the links to it in other notes (shown as missing from then
    * on) stay.
-   * In the same queue as saves and renames.
+   * Home cannot be deleted (403). In the same queue as saves and renames.
    */
   r.delete("/note", async (c) => {
     const path = c.req.query("path") ?? "";
     const body = (await c.req.json().catch(() => null)) as { base?: unknown } | null;
     if (!body || typeof body.base !== "string") return c.json({ error: "invalid_request" }, 400);
     const base = body.base;
+    if (path === HOME_PATH) return c.json({ error: "home" }, 403);
 
     const result = writing.then(async () => {
       const file = await resolveNotePath(notesDir, path + NOTE_EXT);

@@ -26,7 +26,7 @@ Check the bottom bar too (decisions.md, "Bottom bar on phones"): like the toolba
 
 ## Notice when an open note changed elsewhere (2026-11-26)
 
-**Today.** A note open on one device is not refreshed when it is changed on another device or by another tool. The change is noticed only when acting on the note: a save reports a conflict (Requirements: 6), and ticking a task shows the latest version instead. Coming back to the app checks only that the session is still valid. The home page's list of notes is not refreshed either.
+**Today.** A note open on one device is not refreshed when it is changed on another device or by another tool. The change is noticed only when acting on the note: a save reports a conflict (Requirements: 6), and ticking a task shows the latest version instead. Coming back to the app checks only that the session is still valid. Nor are the widgets on Home.
 
 **Agreed.** Notice the change sooner, but reload only when the user says so (Requirements: 6).
 
@@ -34,7 +34,7 @@ Check the bottom bar too (decisions.md, "Bottom bar on phones"): like the toolba
 * **View mode:** a banner, "This note was changed elsewhere", with **Show the latest**. The rendered note stays as it is until then. A note deleted elsewhere says so, with no reload button.
 * **Editing, nothing unsaved:** the same banner; Show the latest loads it into the editor.
 * **Editing, unsaved changes:** the conflict banner at once, with Keep my version and Use the other version, instead of waiting for the next save to find the conflict. Saving pauses meanwhile, as it does for a conflict today.
-* **Home page:** the same check for the list of notes when the app returns to the foreground, with a "Notes changed, refresh" banner rather than a silent update.
+* **Home page:** Home is now a note (decisions.md, "Home is a note"): its widgets refresh with the others (see "Refresh when the app comes back" under "More for widgets").
 * **Offline:** no check, and no banner; checks resume when back online.
 
 **Why later.** Not needed for single-device use, and the offline/PWA work will add a service worker and background sync that should share the same checks.
@@ -128,37 +128,11 @@ Check the bottom bar too (decisions.md, "Bottom bar on phones"): like the toolba
 
 Ideas after the query and Tags widgets, agreed for later.
 
-* **"This note" in queries:** for example `links:this` (notes linking here) or `in:this` (this note's own tasks). That makes widgets useful in templates, such as the daily journal note (Requirements: 25) listing the tasks due that day. Needs a design: how `this` is resolved, and what it means on the search page, where there is no note.
+* **"This note" in queries:** for example `links:this` (notes linking here) or `in:this` (this note's own tasks), or a way to leave the note out (Home lists itself in its "Recently changed" widget once edited: decisions.md, "Home is a note"). That makes widgets useful in templates, such as the daily journal note (Requirements: 25) listing the tasks due that day. Needs a design: how `this` is resolved, and what it means on the search page, where there is no note.
 * **Refresh when the app comes back:** widgets refresh only when their note is shown. With the app left open on a dashboard, they should refresh when it returns to the foreground (`visibilitychange`). Same trigger as "Notice when an open note changed elsewhere" above.
 * **Insert a widget from the editor:** a button in the phone toolbar (Requirements: 33) that adds a ```` ```query ```` block with the cursor inside, since backticks are awkward to type on a phone.
 * **Group tasks by note** in a query widget (`group=note`): the note's name as a heading, its tasks under it, for long Todo lists.
 
-
-## Home is a note: `Home.md` (2026-11-27)
-
-**Today.** Home (`/`) is a fixed page listing every note, top-level ones first, then one group per folder (views.ts). It cannot be changed, and with many notes it becomes a long list.
-
-**Agreed.** Home is an ordinary note, `Home.md` at the top of the notes folder, shown at `/` in view mode like any other note: Edit, widgets and ticking tasks all work there.
-
-* **A magic name**, like `Default.md` among the templates (decisions.md, "New notes and templates"). It is not configurable for now. It could become a setting in `config.yaml` later, next to the journal folder (Requirements: 26).
-* **Its first content** starts with a query widget for the last 20 notes changed:
-
-  ````markdown
-  # Home
-
-  ```query title="Recently changed" show=notes sort=modified limit=20
-  is:note
-  ```
-  ````
-
-* **Created once**, as `Default.md` is: when the notes folder is created on a first start, and added to the samples. After that, Markling never writes it by itself. A `Home.md` deleted or renamed on purpose does not come back silently. Instead `/` says there is no home note and offers to create it with that content in one tap.
-* **Addresses.** `/` shows it, with "Home" as the title. Its own address (`/Home`) works too. The Home buttons (top bar, bottom bar) lead to `/`.
-* **Open points:**
-  * Home itself shows up in its own "Recently changed" list after it is edited. The query syntax has no way yet to leave one note out by path. Possible fixes: such a term, or the widget leaving out the note it sits in ("This note" in "More for widgets" above).
-  * Renaming or deleting Home from `/` must then open the fallback above, not a missing note.
-  * The list of every note by folder goes away from Home. The search page covers it (`is:note`, sorted by name). A widget grouping notes by folder could bring it back if missed.
-
-**Why later.** Not built yet. Requirements gets a new item (Viewing and editing, or Widgets) when it is.
 
 ## Keyboard shortcuts for formatting in the editor (2026-11-27)
 

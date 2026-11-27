@@ -441,44 +441,6 @@ button.danger {
   color: var(--muted);
 }
 
-/* Home: the notes, grouped by folder. Each row is a full-width touch target. */
-.note-group + .note-group {
-  margin-top: 1.25rem;
-}
-
-.note-group h2.folder {
-  margin: 0 0 0.25rem;
-  font-size: 0.875rem;
-  color: var(--muted);
-}
-
-.note-list ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.note-list li a {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 0.25rem;
-  color: inherit;
-  text-decoration: none;
-  border-bottom: 1px solid var(--border);
-  overflow-wrap: anywhere;
-}
-
-.note-list li a:active {
-  background: var(--surface);
-}
-
-@media (hover: hover) {
-  .note-list li a:hover {
-    background: var(--surface);
-  }
-}
-
 /*
  * Search (search-view.ts). The box is 16px text or more, so iOS does not zoom in when it gets
  * the focus.
