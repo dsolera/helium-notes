@@ -1,5 +1,6 @@
 import { attributeUrl, fileUrl, noteUrl, resolveRelative, resolveWikilink, tagUrl } from "../shared/links";
 import { createParser } from "../shared/markdown-parse";
+import { isQueryWidget } from "../shared/widgets";
 
 /** What the renderer needs to know about the note being rendered. */
 export interface RenderEnv {
@@ -68,6 +69,19 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     if (local !== null) token.attrSet("src", fileUrl(local));
     token.attrSet("loading", "lazy");
     return defaultImage(tokens, idx, options, env, self);
+  };
+
+  // A ```query block is a widget (widgets.ts): a placeholder carrying its settings and query,
+  // filled with results once the note is on the page (widget-view.ts). Other blocks are code.
+  const defaultFence = md.renderer.rules.fence!;
+  md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+    const token = tokens[idx]!;
+    if (!isQueryWidget(token.info)) return defaultFence(tokens, idx, options, env, self);
+    const e = md.utils.escapeHtml;
+    return (
+      `<div class="widget" data-line="${e(String(token.attrGet("data-line") ?? ""))}" data-info="${e(token.info.trim())}"` +
+      ` data-query="${e(token.content)}"><p class="muted widget-status">Loading…</p></div>\n`
+    );
   };
 
   // Every block (paragraph, heading, list item, table row, quote, code) carries the source line

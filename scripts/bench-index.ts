@@ -189,6 +189,13 @@ for (const q of queries) {
   console.log(`  ${q.padEnd(24)} ${(await repeat(() => index.search(terms))).padEnd(22)} ${count}, ${(bytes / 1024).toFixed(1)} KB`);
 }
 
+console.log("\nSorted for query widgets (median of 20, slowest):");
+for (const [q, sort] of [["garden", "name"], ["garden", "modified"], [`#${TAGS[0]}`, "modified"]] as const) {
+  const terms = parseQuery(q);
+  const r = index.search(terms, 10, new Date(), sort);
+  console.log(`  ${(q + " sort=" + sort).padEnd(24)} ${(await repeat(() => index.search(terms, 10, new Date(), sort))).padEnd(22)} ${r.results.length}${r.more ? "+" : ""} notes`);
+}
+
 console.log("\nBacklinks (median of 20, slowest):");
 for (const p of ["Ideas", paths[NOTES - 1]!, paths[0]!]) {
   const target = index.allPaths().find((x) => x.endsWith(p)) ?? p;

@@ -184,4 +184,5 @@ Both setups (Compose and plain `docker run`) are kept working for the dev server
 | 2026-11-25 | All application data now lives in one `/data` volume in development too (`./data` mounted at `/data`); checked that the image runs healthy with a read-only root filesystem, so it writes nothing outside `/data` |
 | 2026-11-25 | Updated to Bun 1.4 (1.4.5) in `compose.yaml`, the Dockerfile and README; dependencies to their latest majors (markdown-it 15, TypeScript 7) |
 | 2026-11-26 | Dependencies checked (npm packages, Bun image, Debian base image); next check no earlier than 2026-11-27 |
+| 2026-11-27 | Dependencies checked: patch updates (@codemirror/view 6.44.2, hono 4.13.23, @types/node 26.6.11); Bun 1.4.5 and Debian trixie-slim are current; next check no earlier than 2026-11-28 |
 | 2026-11-26 | Dev containers follow the VM's time zone: Bun reads only `TZ`, not `/etc/localtime`, so `TZ=Europe/Rome` (from `/etc/timezone`) is in `.env` (not committed), which Compose reads; the plain `docker run` dev command reads `/etc/timezone` itself |

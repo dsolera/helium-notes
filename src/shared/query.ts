@@ -103,3 +103,15 @@ export function parseQuery(input: string): Term[] {
   }
   return terms;
 }
+
+/**
+ * How notes found by a search are ordered (query widgets' `sort`, the search page's `&sort=`):
+ * best match first, by name, or the most recently changed first. Tasks always go by due date.
+ */
+export const SORTS = ["relevance", "name", "modified"] as const;
+export type Sort = (typeof SORTS)[number];
+
+/** A sort from an address or a widget, or null when it is not one. */
+export function parseSort(value: string | null | undefined): Sort | null {
+  return SORTS.find((s) => s === value) ?? null;
+}

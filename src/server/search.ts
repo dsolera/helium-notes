@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { parseQuery } from "../shared/query";
+import { parseQuery, parseSort } from "../shared/query";
 import type { AuthEnv } from "./auth/routes";
 import type { NoteIndex } from "./search-index";
 
@@ -14,14 +14,16 @@ export function searchRoutes(index: NoteIndex) {
   const noStore = { "Cache-Control": "no-store" };
 
   /**
-   * `GET /api/search?q=…&limit=…`: the notes matching the query (query.ts), best first, then the
-   * attachments whose names match (`files`).
+   * `GET /api/search?q=…&limit=…&sort=…`: the notes matching the query (query.ts), best first
+   * (or by `name`, or the most recently `modified` first), then the attachments whose names
+   * match (`files`).
    * `indexing` is true while the index is still being built after start-up.
    */
   r.get("/search", (c) => {
     const q = (c.req.query("q") ?? "").slice(0, MAX_QUERY_CHARS);
     const limit = Math.min(Math.max(Number.parseInt(c.req.query("limit") ?? "", 10) || DEFAULT_LIMIT, 1), MAX_LIMIT);
-    return c.json({ ...index.search(parseQuery(q), limit), indexing: index.indexing }, 200, noStore);
+    const sort = parseSort(c.req.query("sort")) ?? "relevance";
+    return c.json({ ...index.search(parseQuery(q), limit, new Date(), sort), indexing: index.indexing }, 200, noStore);
   });
 
   /** `GET /api/backlinks?path=…`: the notes linking to this one. */

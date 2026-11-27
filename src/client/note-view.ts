@@ -8,6 +8,7 @@ import { createRenderer } from "./markdown";
 import { noteItem } from "./search-view";
 import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, type SaveState } from "./saver";
 import { setTask } from "./tasks";
+import { fillWidgets } from "./widget-view";
 import { formattingToolbar, type Toolbar } from "./toolbar";
 import type { NoteEntry, View, ViewContext } from "./views";
 
@@ -203,6 +204,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     });
     const linked = backlinksSection();
     body.replaceChildren(article, ...(linked ? [linked] : []));
+    // A task ticked in a widget may be in this very note: show it as saved.
+    fillWidgets(article, { onNoteChanged: (changed) => void (changed === path && reloadNote()) });
     if (article.querySelector("pre > code[class*='language-']")) {
       import("./code-highlight").then(
         (m) => m.highlightCodeBlocks(article),
@@ -352,6 +355,24 @@ export function noteView(path: string, ctx: ViewContext): View {
         ...backlinks.map((b) => noteItem(b, b.context ? [document.createTextNode(b.context)] : [], b.line)),
       ),
     );
+  }
+
+  /**
+   * Shows the note's latest version where the reader is, after a task in it was ticked from a
+   * widget. Not while editing: the editor has its own copy, and saves report any conflict.
+   */
+  async function reloadNote(): Promise<void> {
+    if (editor || closed) return;
+    try {
+      const latest = await api<Note>("GET", `/api/note?path=${enc}`);
+      if (editor || closed) return;
+      const y = window.scrollY;
+      note = latest;
+      showView();
+      window.scrollTo(0, y);
+    } catch {
+      // The note stays as shown; the next visit loads it.
+    }
   }
 
   /** Checks or unchecks a task in view mode and saves the note (Requirements: 11). */

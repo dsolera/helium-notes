@@ -80,6 +80,14 @@ describe("rendering", () => {
     expect(html).toContain('href="/api/file?path=projects%2Fattachments%2Fseed-list.txt"');
   });
 
+  test("a query block becomes a widget placeholder; other code stays code", () => {
+    const html = withLines('Intro\n\n```query title="A <b>" limit=3\nis:open #x\n```\n\n```ts\nconst a = 1;\n```\n', env);
+    expect(html).toContain(
+      '<div class="widget" data-line="2" data-info="query title=&quot;A &lt;b&gt;&quot; limit=3" data-query="is:open #x\n"><p class="muted widget-status">Loading…</p></div>',
+    );
+    expect(html).toContain('class="language-ts">const a = 1;');
+  });
+
   test("relative links to notes open in the app", () => {
     expect(render("[home](../Welcome.md)", env)).toContain('href="/Welcome" data-nav=""');
   });

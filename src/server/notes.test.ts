@@ -77,6 +77,7 @@ describe("notes", () => {
     expect(res.status).toBe(200);
     const { notes } = (await res.json()) as { notes: { path: string; modified: number }[] };
     expect(notes.map((n) => n.path)).toEqual([
+      "Dashboard",
       "journal/2026-11-24",
       "journal/2026-11-25",
       "Markdown showcase",

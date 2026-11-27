@@ -3,7 +3,7 @@ import { existsSync, rmSync, watch, type FSWatcher } from "node:fs";
 import { dirname, join } from "node:path";
 import { noteFolder, noteName, resolveWikilink } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
-import type { Comparison, Term } from "../shared/query";
+import type { Comparison, Sort, Term } from "../shared/query";
 import { parseDate, parseNumber, relativeDate } from "../shared/values";
 import { MAX_NOTE_BYTES, NOTE_EXT, walkNotesFolder, type NoteFile } from "./notes";
 import { NOTES_DIR } from "./storage";
@@ -24,7 +24,7 @@ export function deleteIndexFiles(dataDir: string): boolean {
 }
 
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 /** The schema. */
 export const SCHEMA = `
@@ -130,6 +130,8 @@ export interface SearchResult {
   snippet: string;
   /** The source line (from 0) of the first match, to open the note there; null for the top. */
   line: number | null;
+  /** When the file last changed, in milliseconds since 1970. */
+  modified: number;
 }
 
 /** An attachment found by its name or folder. */
@@ -582,7 +584,7 @@ export class NoteIndex {
    * text; a note whose name is exactly the query comes first. At most `limit` of each, and
    * whether there are more. `now` gives `today` in dates (the server's local date).
    */
-  search(terms: Term[], limit = 30, now = new Date()): SearchResults {
+  search(terms: Term[], limit = 30, now = new Date(), sort: Sort = "relevance"): SearchResults {
     this.noticeDeleted();
     const q = classify(terms);
     const none: SearchResults = { results: [], more: false, files: [], moreFiles: false, tasks: [], moreTasks: false };
@@ -617,17 +619,24 @@ export class NoteIndex {
       params.push(t.name);
     }
     const exact = positive.map((t) => t.text).join(" ").toLowerCase();
+    // Best match first only when there are words to match; by name otherwise.
+    const order =
+      sort === "modified"
+        ? "n.mtime DESC, n.path"
+        : sort === "name" || !positive.length
+          ? "n.name_key, n.path"
+          : "n.name_key = ? DESC, bm25(notes_fts, 10.0, 4.0, 1.0, 0.5), n.path";
     const sql = positive.length
-      ? `SELECT n.id, n.path, n.name, n.folder, n.text_lines, notes_fts.body,
+      ? `SELECT n.id, n.path, n.name, n.folder, n.text_lines, n.mtime, notes_fts.body,
            snippet(notes_fts, 2, '${MARK_START}', '${MARK_END}', '…', ${SNIPPET_TOKENS}) AS snippet
          FROM notes_fts JOIN notes n ON n.id = notes_fts.rowid
          WHERE ${where.join(" AND ")}
-         ORDER BY n.name_key = ? DESC, bm25(notes_fts, 10.0, 4.0, 1.0, 0.5), n.path
+         ORDER BY ${order}
          LIMIT ?`
-      : `SELECT n.id, n.path, n.name, n.folder, n.text_lines, NULL AS body, NULL AS snippet
+      : `SELECT n.id, n.path, n.name, n.folder, n.text_lines, n.mtime, NULL AS body, NULL AS snippet
          FROM notes n WHERE ${where.join(" AND ")}
-         ORDER BY n.name_key, n.path LIMIT ?`;
-    if (positive.length) params.push(exact);
+         ORDER BY ${order} LIMIT ?`;
+    if (order.includes("?")) params.push(exact);
     params.push(limit + 1);
 
     let rows: {
@@ -636,6 +645,7 @@ export class NoteIndex {
       name: string;
       folder: string;
       text_lines: string;
+      mtime: number;
       body: string | null;
       snippet: string | null;
     }[];
@@ -652,7 +662,7 @@ export class NoteIndex {
       // Nothing marked: the text did not match, so the note was found by its name, or by the
       // name of a file it shows or links to (the hidden column): then that file's line and name.
       else found = this.fileSnippet(r.id, positive) ?? { text: r.snippet, line: null };
-      return { path: r.path, name: r.name, folder: r.folder, snippet: tidy(found.text), line: found.line };
+      return { path: r.path, name: r.name, folder: r.folder, snippet: tidy(found.text), line: found.line, modified: Math.round(r.mtime) };
     });
     // Files have only names: a search with tags or attributes finds notes only.
     const files = filters.length || !positive.length ? null : this.searchFiles(positive, negative, limit);

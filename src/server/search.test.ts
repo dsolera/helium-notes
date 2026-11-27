@@ -71,6 +71,15 @@ describe("search", () => {
     expect(body.results.every((r) => typeof r.snippet === "string")).toBe(true);
   });
 
+  test("sorted as asked: by name, by modification time; an unknown sort is relevance", async () => {
+    const names = (r: SearchResults) => r.results.map((n) => n.name);
+    const byName = names(await search("garden", "&sort=name"));
+    expect(byName).toEqual([...byName].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())));
+    const modified = (await search("garden", "&sort=modified")).results.map((n) => n.modified);
+    expect(modified).toEqual([...modified].sort((a, b) => b - a));
+    expect(names(await search("garden", "&sort=nonsense"))).toEqual(names(await search("garden")));
+  });
+
   test("words, phrases and tags", async () => {
     expect((await search(`"clear sky"`)).results.map((r) => r.path)).toEqual(["journal/2026-11-25"]);
     expect((await search("#recipe")).results.map((r) => r.path)).toEqual(["recipes/Pasta al pomodoro"]);

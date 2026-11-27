@@ -60,58 +60,6 @@ Ideas agreed on but deliberately not built yet, with enough context to pick them
 * Or change the default location: one folder per note (`attachments/<note name>/`), a single top-level folder, or Obsidian's choices (same folder as the note, or a fixed folder).
 * What a moved file does to links in other notes that use it: rewritten, as for notes.
 
-## Query widget: plan for implementation (2026-11-26)
-
-**Agreed design.** One generic widget covers Todo and Query (Requirements: 27). Tags stays a separate widget, for later.
-
-* **Syntax:** a fenced block in the `query` language. The body is the query, as typed in the search box. Settings go on the opening line:
-
-  ````markdown
-  ```query title="This week" limit=5 show=tasks sort=name
-  is:open due<=today+7
-  ```
-  ````
-
-  * `title`: the card's heading (default: the query).
-  * `limit`: rows per group (default 10).
-  * `show`: `notes`, `tasks` or `files`, to show one group only (default: the groups the search page would show).
-  * `sort`: `relevance`, `name` or `modified`, for notes. The default is relevance when the query has words or phrases, and name otherwise. Tasks keep their order, by due date.
-* **Todo** is ```` ```query is:open ````. Overdue tasks are highlighted as on the search page (search-view.ts already does it).
-* **View mode:** the block becomes a card.
-  * The title links to the search page for the query, with the same sort.
-  * The same groups as search: Notes, Tasks, Files. Rows are compact, with no snippets.
-  * Each row opens at its line, and "N more" leads to the search page.
-  * There are messages for nothing found, a query error, and offline.
-* **Ticking tasks from a widget: yes**, with the same safety as ticking in a note (note-view.ts `toggleTask`).
-* **Not indexed as tags:** a widget's `#tag` is inside code, so it doesn't tag the note that holds the widget.
-* **Editor:** a plain code block with the `query` language label. No preview.
-
-**Steps**
-
-1. **Parsing the block** (new `src/shared/widgets.ts`): `parseWidget(info, body)` → `{ query, title, limit, show, sort }`, or an error for an unknown setting or bad value. `limit` is clamped to 1–100. Unit tests.
-2. **Sort in search** (search-index.ts, search.ts): `search(query, limit, sort)`, and `GET /api/search?…&sort=name|modified|relevance`. This is a new parameter on the existing route, so the route table and server.test.ts are unchanged.
-   * name: `ORDER BY n.name_key, n.path`.
-   * modified: `ORDER BY n.mtime DESC, n.path`.
-   * Tasks and files are unaffected. Tests, and a check in the benchmark at its largest size.
-3. **Rendering** (markdown.ts): the `fence` renderer turns `info` starting with `query` into a placeholder `<div class="widget" data-query=… data-settings=… data-line=…>`. The renderer stays synchronous and keeps the source text as a fallback.
-4. **Filling the cards** (new `src/client/widget-view.ts`): after a note renders, note-view.ts finds the placeholders and fetches `/api/search` for each, in parallel. It reuses search-view.ts's item builders, split out into small exported functions so the two look the same. The page doesn't jump: the card keeps a minimum height while loading. It refreshes each time the note is shown and after leaving the editor.
-5. **Ticking** (widget-view.ts + `src/client/tasks.ts setTask`):
-   * GET `/api/note?path=` for the task's note.
-   * Check that the line is still that task (same text); otherwise say "This task changed: refreshed" and refresh the card.
-   * `setTask`, then PUT with `base`. A 409 refreshes the card with a message.
-   * Boxes in that card are disabled while saving, and the card refreshes afterwards.
-   * If the task is in the note being shown, reload that note too (its own copy is now stale).
-6. **Search page sort:** search-view.ts reads `&sort=` from its URL and passes it on, so the widget's title and "N more" show the same order. No sort control in the UI.
-7. **Styles** (styles.css): the card has a light border and the same item list as search, compact, with 44px touch targets on phones. Check light and dark modes.
-8. **Help and docs:**
-   * the search help mentions the widget;
-   * decisions.md gets a "Query widget" entry;
-   * Requirements 27 says Todo is a query widget, with the `sort` setting;
-   * a sample note in samples/notes shows a Todo, `#pinned` sorted by name, and recently changed notes.
-9. **Check:** typecheck and tests. Test in the browser at phone and desktop sizes on a scratch copy of the samples: ticking, a conflict (change the file on disk between rendering and ticking), a bad query, `sort=modified` after an edit.
-
-**Open for tomorrow.** No decisions are left, only details: whether "modified" rows show the date (suggested: yes, as "today" / "2 days ago" / the date), and the card's look on desktop.
-
 ## Notifications for tasks due today (2026-11-26)
 
 **Today.** Due tasks only show up when you look: in the search page (`is:open due<=today`) or, once built, in a Todo widget. Nothing reminds you.

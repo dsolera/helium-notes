@@ -48,7 +48,7 @@ test("the schema is pinned to its version: change one, change the other", () => 
   // would leave existing indexes without the change (tables or columns missing). When this
   // fails: bump SCHEMA_VERSION, then update both values here.
   const hash = new Bun.CryptoHasher("sha256").update(SCHEMA).digest("hex").slice(0, 16);
-  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 8, hash: "6f2c16d495f7ce1e" });
+  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 9, hash: "6f2c16d495f7ce1e" });
 });
 
 describe("building", () => {
@@ -58,6 +58,7 @@ describe("building", () => {
     await index.ready;
     expect(index.indexing).toBe(false);
     expect(index.allPaths()).toEqual([
+      "Dashboard",
       "journal/2026-11-24",
       "journal/2026-11-25",
       "Markdown showcase",
@@ -543,5 +544,41 @@ describe("changes", () => {
     await rm(join(notesDir, "new"), { recursive: true });
     while (paths(index, "persimmon").length && Date.now() < deadline + 5000) await Bun.sleep(25);
     expect(paths(index, "persimmon")).toEqual([]);
+  });
+});
+
+describe("sorting notes", () => {
+  test("by relevance, by name, or the most recently changed first", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "markling-sort-"));
+    try {
+      await mkdir(join(dir, "notes"));
+      const notes: [string, string, number][] = [
+        ["Beta", "#pinned compost compost compost\n", 3],
+        ["Alpha", "#pinned compost\n", 1],
+        ["Gamma", "#pinned nothing here\n", 2],
+        // A query widget's words are not the note's: never found by them.
+        ["Delta", "Widgets\n\n```query sort=name\ncompost\n```\n", 4],
+      ];
+      for (const [name, text, day] of notes) {
+        const file = join(dir, "notes", name + ".md");
+        await writeFile(file, text);
+        await utimes(file, new Date(2026, 10, day), new Date(2026, 10, day));
+      }
+      const index = new NoteIndex(dir, { watch: false, rescanMs: 0, log: () => {} });
+      open.push(index);
+      await index.ready;
+      const order = (q: string, sort?: "relevance" | "name" | "modified") =>
+        index.search(parseQuery(q), 30, new Date(), sort).results.map((r) => r.path);
+      expect(order("compost")).toEqual(["Beta", "Alpha"]);
+      expect(order("compost", "name")).toEqual(["Alpha", "Beta"]);
+      expect(order("#pinned")).toEqual(["Alpha", "Beta", "Gamma"]); // No words: by name.
+      expect(order("#pinned", "relevance")).toEqual(["Alpha", "Beta", "Gamma"]);
+      expect(order("#pinned", "modified")).toEqual(["Beta", "Gamma", "Alpha"]);
+      expect(order("compost", "modified")).toEqual(["Beta", "Alpha"]);
+      expect(index.search(parseQuery("#pinned"), 1, new Date(), "modified").more).toBe(true);
+      expect(index.search(parseQuery("gamma")).results[0]!.modified).toBe(new Date(2026, 10, 2).getTime());
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

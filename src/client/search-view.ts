@@ -1,6 +1,7 @@
 import { api, errorMessage } from "./api";
 import { h } from "./dom";
 import { fileUrl, noteUrl } from "../shared/links";
+import { parseSort } from "../shared/query";
 import { localDate } from "../shared/values";
 import type { View, ViewContext } from "./views";
 
@@ -16,17 +17,19 @@ const MAX_SHOWN = 1000;
 /** Wait after typing before searching, so a fast typist sends one request, not one per letter. */
 const TYPING_PAUSE_MS = 150;
 
-interface SearchResult {
+export interface SearchResult {
   path: string;
   name: string;
   folder: string;
   snippet: string;
   /** The line of the first match, to open the note there; null for the top. */
   line: number | null;
+  /** When the file last changed, in milliseconds since 1970. */
+  modified: number;
 }
 
 /** An attachment found by its name (search-index.ts). */
-interface FileResult {
+export interface FileResult {
   path: string;
   name: string;
   folder: string;
@@ -36,7 +39,7 @@ interface FileResult {
 }
 
 /** A task found by `is:task`, `is:open` or `is:done` (search-index.ts). */
-interface TaskResult {
+export interface TaskResult {
   path: string;
   name: string;
   folder: string;
@@ -47,7 +50,7 @@ interface TaskResult {
   due: string | null;
 }
 
-interface SearchResponse {
+export interface SearchResponse {
   results: SearchResult[];
   more: boolean;
   files: FileResult[];
@@ -77,7 +80,7 @@ export function markedText(text: string): Node[] {
 }
 
 /** `#L23`: opens a note at that line (from 0 in the index, from 1 in the address, as on GitHub). */
-function lineAnchor(line?: number): string {
+export function lineAnchor(line?: number): string {
   return line === undefined ? "" : `#L${line + 1}`;
 }
 
@@ -103,7 +106,7 @@ export function noteItem(note: { path: string; name: string; folder: string }, t
  * new tab through the files API (images and PDFs show in the browser, other files download),
  * until the attachment manager gives files a page of their own.
  */
-function fileItem(file: FileResult): HTMLLIElement {
+export function fileItem(file: FileResult): HTMLLIElement {
   const used = file.usedIn.map((n) => n.name).join(", ");
   return h(
     "li",
@@ -127,7 +130,6 @@ function fileItem(file: FileResult): HTMLLIElement {
  * its text, its note and its due date, in the danger colour once past (this device's date).
  */
 function taskItem(task: TaskResult): HTMLLIElement {
-  const overdue = !task.checked && task.due !== null && task.due.slice(0, 10) < localDate(new Date());
   return h(
     "li",
     {},
@@ -140,15 +142,21 @@ function taskItem(task: TaskResult): HTMLLIElement {
         h("span", { class: task.checked ? "task-box checked" : "task-box", role: "img", "aria-label": task.checked ? "Done" : "Open" }),
         h("span", { class: "task-text" }, ...markedText(task.text)),
       ),
-      h(
-        "span",
-        { class: "item-text" },
-        task.name,
-        task.folder && ` · ${task.folder}`,
-        task.due && " · ",
-        task.due && h("span", { class: overdue ? "task-due overdue" : "task-due" }, `due ${task.due}${overdue ? " (overdue)" : ""}`),
-      ),
+      taskDetails(task),
     ),
+  );
+}
+
+/** Under a task: its note, its folder and its due date, in the danger colour once past (this device's date). */
+export function taskDetails(task: TaskResult): HTMLElement {
+  const overdue = !task.checked && task.due !== null && task.due.slice(0, 10) < localDate(new Date());
+  return h(
+    "span",
+    { class: "item-text" },
+    task.name,
+    task.folder && ` · ${task.folder}`,
+    task.due && " · ",
+    task.due && h("span", { class: overdue ? "task-due overdue" : "task-due" }, `due ${task.due}${overdue ? " (overdue)" : ""}`),
   );
 }
 
@@ -192,6 +200,9 @@ const HELP: [string, [string, string][]][] = [
 export function searchView(ctx: ViewContext): View {
   const params = new URLSearchParams(location.search);
   const initial = params.get("q") ?? "";
+  /** The order of notes, from a widget's link (`&sort=name`); kept while searching. No control for it. */
+  const sort = parseSort(params.get("sort"));
+  const sortParam = sort ? `&sort=${sort}` : "";
   /** How many of each kind to show: grows with "Show more", kept in the address (`&n=60`). */
   let shown = Math.min(Math.max(Number.parseInt(params.get("n") ?? "", 10) || PAGE, PAGE), MAX_SHOWN);
   const showMore = h(
@@ -255,6 +266,13 @@ export function searchView(ctx: ViewContext): View {
       ),
     ),
   );
+  help.append(
+    h(
+      "p",
+      { class: "muted search-widget-hint" },
+      "In a note, a ```query block shows the results of a search, updated each time the note is shown. Settings on its first line: title=\"…\" limit=10 show=notes|tasks|files sort=relevance|name|modified.",
+    ),
+  );
   const list = h("ul", { class: "item-list search-results" });
   const taskList = h("ul", { class: "item-list search-tasks", "aria-label": "Tasks" });
   const fileList = h("ul", { class: "item-list search-files" });
@@ -282,7 +300,7 @@ export function searchView(ctx: ViewContext): View {
   async function run(q: string): Promise<void> {
     const id = ++latest;
     const more = shown > PAGE ? `&n=${shown}` : "";
-    history.replaceState(null, "", q.trim() ? `/search?q=${encodeURIComponent(q)}${more}` : "/search");
+    history.replaceState(null, "", q.trim() ? `/search?q=${encodeURIComponent(q)}${sortParam}${more}` : "/search");
     if (!q.trim()) {
       results = [];
       tasks = [];
@@ -297,7 +315,7 @@ export function searchView(ctx: ViewContext): View {
     }
     help.hidden = true;
     try {
-      const body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(q)}&limit=${shown}`);
+      const body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(q)}&limit=${shown}${sortParam}`);
       if (id !== latest) return;
       results = body.results;
       tasks = body.tasks;

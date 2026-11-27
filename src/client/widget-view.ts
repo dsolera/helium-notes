@@ -1,0 +1,167 @@
+/**
+ * Query widgets in view mode (Requirements: 27–28): each placeholder the renderer leaves for a
+ * ```query block (markdown.ts) is filled with the results of its query, from the same search
+ * API and in the same rows as the search page, compact: no snippets. Open tasks can be ticked
+ * from the widget; the task's note is saved with the same version check as any save.
+ */
+import { api, ApiError, errorMessage } from "./api";
+import { h } from "./dom";
+import { noteUrl } from "../shared/links";
+import { createParser, extractNote } from "../shared/markdown-parse";
+import { parseWidget, type QueryWidget } from "../shared/widgets";
+import { fileItem, lineAnchor, markedText, noteItem, taskDetails, type SearchResponse, type TaskResult } from "./search-view";
+import { setTask } from "./tasks";
+
+let parser: ReturnType<typeof createParser> | null = null;
+
+export interface WidgetOptions {
+  /** Called after a task was ticked in a note: the note shown may be that one. */
+  onNoteChanged: (path: string) => void;
+}
+
+/** Fills every widget placeholder in `root`, each on its own. */
+export function fillWidgets(root: HTMLElement, options: WidgetOptions): void {
+  for (const el of root.querySelectorAll<HTMLElement>(".widget")) {
+    const parsed = parseWidget(el.dataset.info ?? "", el.dataset.query ?? "");
+    if ("error" in parsed) {
+      el.replaceChildren(h("p", { class: "widget-title" }, "Query widget"), h("p", { class: "widget-status error" }, parsed.error));
+      continue;
+    }
+    void fill(el, parsed.widget, options);
+  }
+}
+
+/** The search page for the widget's query, in the same order. */
+function searchUrl(w: QueryWidget): string {
+  return `/search?q=${encodeURIComponent(w.query)}${w.sort ? `&sort=${w.sort}` : ""}`;
+}
+
+/** When a note changed, for widgets sorted by it: today, yesterday, 3 days ago, or the date. */
+export function changedWhen(ms: number, now = new Date()): string {
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = Math.round((day(now) - day(new Date(ms))) / 86_400_000);
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 7) return `${days} days ago`;
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(ms);
+}
+
+async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions): Promise<void> {
+  // Keeps its height while loading again, so the page does not jump.
+  if (el.offsetHeight) el.style.minHeight = `${el.offsetHeight}px`;
+  const title = h("p", { class: "widget-title" }, h("a", { href: searchUrl(w), "data-nav": true }, w.title ?? w.query));
+  let body: SearchResponse;
+  try {
+    const sort = w.sort ? `&sort=${w.sort}` : "";
+    body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(w.query)}&limit=${w.limit}${sort}`);
+  } catch (err) {
+    el.replaceChildren(title, h("p", { class: "widget-status error" }, errorMessage(err)));
+    el.style.minHeight = "";
+    return;
+  }
+  if (!el.isConnected) return;
+
+  const groups: [string, HTMLLIElement[], boolean][] = [];
+  if (w.show === null || w.show === "notes") {
+    const rows = body.results.map((r) => noteItem(r, w.sort === "modified" ? [document.createTextNode(changedWhen(r.modified))] : [], r.line ?? undefined));
+    groups.push(["Notes", rows, body.more]);
+  }
+  if (w.show === null || w.show === "tasks") {
+    groups.push(["Tasks", body.tasks.map((t) => taskRow(t, el, w, options)), body.moreTasks]);
+  }
+  if (w.show === null || w.show === "files") groups.push(["Files", body.files.map(fileItem), body.moreFiles]);
+
+  const shown = groups.filter(([, rows]) => rows.length > 0);
+  const more = groups.some(([, , m]) => m);
+  el.replaceChildren(
+    title,
+    ...shown.flatMap(([name, rows]) => [
+      ...(shown.length > 1 ? [h("p", { class: "widget-group" }, name)] : []),
+      h("ul", { class: "item-list widget-list", "aria-label": name }, ...rows),
+    ]),
+    ...(shown.length === 0 ? [h("p", { class: "widget-status muted" }, "Nothing matches.")] : []),
+    ...(body.indexing ? [h("p", { class: "widget-status muted" }, "The index is still being built: some notes may be missing.")] : []),
+    ...(more ? [h("a", { class: "widget-more", href: searchUrl(w), "data-nav": true }, "More in search")] : []),
+  );
+  el.style.minHeight = "";
+}
+
+/**
+ * A task in a widget: a real checkbox (ticks it in its note) beside a link to the task's line,
+ * with its note and due date under it.
+ */
+function taskRow(task: TaskResult, el: HTMLElement, w: QueryWidget, options: WidgetOptions): HTMLLIElement {
+  const box = h("input", {
+    type: "checkbox",
+    class: "widget-checkbox",
+    checked: task.checked,
+    "aria-label": task.checked ? "Mark as not done" : "Mark as done",
+  });
+  box.addEventListener("change", () => void tick(task, box, el, w, options));
+  return h(
+    "li",
+    { class: task.checked ? "widget-task done" : "widget-task" },
+    h("label", { class: "widget-box" }, box),
+    h(
+      "a",
+      { href: noteUrl(task.path) + lineAnchor(task.line), "data-nav": true, class: task.checked ? "task-result done" : "task-result" },
+      h("span", { class: "item-head" }, h("span", { class: "task-text" }, ...markedText(task.text))),
+      taskDetails(task),
+    ),
+  );
+}
+
+/** The task's text as the index has it, without the marks around matching words. */
+function plain(text: string): string {
+  return text.replace(/[]/g, "");
+}
+
+/**
+ * Ticks (or unticks) a task in its note: reads the note, checks that the line is still that
+ * task, changes that one character (tasks.ts) and saves with the version just read, so a change
+ * made meanwhile is never overwritten. Then the widget shows its results again.
+ */
+async function tick(task: TaskResult, box: HTMLInputElement, el: HTMLElement, w: QueryWidget, options: WidgetOptions): Promise<void> {
+  const boxes = [...el.querySelectorAll<HTMLInputElement>(".widget-checkbox")];
+  boxes.forEach((b) => (b.disabled = true));
+  const failed = (text: string) => {
+    box.checked = !box.checked;
+    boxes.forEach((b) => (b.disabled = false));
+    showNotice(el, text);
+  };
+  const enc = encodeURIComponent(task.path);
+  let saved = false;
+  try {
+    const note = await api<{ content: string; version: string }>("GET", `/api/note?path=${enc}`);
+    parser ??= createParser();
+    const now = extractNote(parser, note.content, task.path).tasks.find((t) => t.line === task.line);
+    const next = now && now.text === plain(task.text) ? setTask(note.content, task.line, box.checked) : null;
+    if (next === null) {
+      await fill(el, w, options);
+      showNotice(el, `${task.name} changed: here are the latest results. Tick the task again if needed.`);
+      return;
+    }
+    await api("PUT", `/api/note?path=${enc}`, { content: next, base: note.version });
+    saved = true;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 409) {
+      await fill(el, w, options);
+      showNotice(el, `${task.name} was changed somewhere else: here are the latest results. Tick the task again if needed.`);
+    } else if (err instanceof ApiError && err.status === 404) {
+      await fill(el, w, options);
+      showNotice(el, `${task.name} no longer exists.`);
+    } else failed(errorMessage(err));
+    return;
+  }
+  if (saved) {
+    options.onNoteChanged(task.path);
+    await fill(el, w, options);
+  }
+}
+
+/** A message at the top of the widget, under its title, until it is filled again. */
+function showNotice(el: HTMLElement, text: string): void {
+  el.querySelector(".widget-notice")?.remove();
+  const notice = h("p", { class: "widget-status widget-notice", role: "status" }, text);
+  el.querySelector(".widget-title")?.after(notice);
+}

@@ -470,3 +470,13 @@ The index's schema version went to 2 with this change, so an existing index is r
 
 **Not yet**: renaming folders, moving attachments (the attachment manager), undo (git covers it for now).
 
+## Query widget (2026-11-27)
+
+One generic widget covers Todo and Query (Requirements: 27). Todo is `is:open`. Tags will be a widget of its own, since it counts tags rather than searching.
+
+* **Syntax: a fenced block in the `query` language.** Its body is the query, as typed in the search box; its lines are joined with spaces. Settings go on the opening line: `title="…"`, `limit=` (1–100, default 10), `show=notes|tasks|files`, `sort=relevance|name|modified`. Other editors and GitHub show a readable code block. An unknown setting or a bad value is shown as an error in the card, never guessed.
+* **Not the note's text.** A query block's words are left out of the index (markdown-parse.ts), otherwise a widget for `garden` would always find the note it sits in. Its `#tags` were never tags, being code. The index version went to 9, so existing indexes are rebuilt.
+* **Rendering.** The renderer stays synchronous: it leaves a placeholder carrying the settings and the query (markdown.ts). Once the note is on the page, widget-view.ts fills each one from `/api/search`. The rows are the search page's own, compact (no snippets); notes sorted by `modified` show when they changed ("yesterday", "3 days ago"). The title and "More in search" open the search page with the same query and sort. Widgets refresh whenever view mode is shown again, including after editing.
+* **Sort.** A new `sort` parameter on the existing `/api/search` route (no new route). The default stays as before: best match first when there are words, by name otherwise. The search page follows `&sort=` from its address but has no control for it.
+* **Ticking tasks from a widget.** It reads the task's note, checks that the task's line still holds the same task (its text, as the index has it), changes that one character (tasks.ts) and saves with the version just read. If anything changed meanwhile, nothing is written: the widget refreshes and says so. A task in the note being shown reloads that note too, keeping the scroll position. Ticking stays out of the search page.
+

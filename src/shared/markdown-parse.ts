@@ -1,6 +1,7 @@
 import MarkdownIt, { type Delimiter, type StateCore, type StateInline, type Token } from "markdown-it";
 import { resolveRelative, wikilinkPath } from "./links";
 import { parseDate } from "./values";
+import { isQueryWidget } from "./widgets";
 
 /**
  * The Markdown parser shared by the client (rendering, markdown.ts) and the server (the index):
@@ -129,6 +130,9 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
     } else if (block.type === "tr_close" && row) {
       out.push({ text: row.filter(Boolean).join("  "), line: rowLine });
       row = null;
+    } else if (block.type === "fence" && isQueryWidget(block.info)) {
+      // A query widget's text is a search, not the note's content: searching for its words must
+      // not find the note that holds it (widgets.ts).
     } else if (block.type === "fence" || block.type === "code_block") {
       // A fence's code starts on the line after its opening ```.
       const first = blockLine + (block.type === "fence" ? 1 : 0);
