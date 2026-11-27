@@ -60,7 +60,7 @@ Check the bottom bar too (decisions.md, "Bottom bar on phones"): like the toolba
 
 * Only the attachments no other note uses. The index knows which notes link to each file, as the attachment manager will. Files still used elsewhere are not offered. The modal may say how many of those there are.
 * An unticked checkbox, "Also delete 3 attachments only this note uses", which lists them (name, and folder if not `attachments/` next to the note) and can be expanded. Nothing extra is deleted unless it is ticked.
-* The server checks again when deleting, in the same queue, so a note that started using the file meanwhile keeps it. It then deletes the note and those files together.
+* The server checks again when deleting, in the same queue, so a note that started using the file meanwhile keeps it. It then deletes the note and those files together, and removes the folders left empty (`removeEmptyFolders`, as for notes): an `attachments/` folder emptied this way goes too.
 
 **Why later.** It needs the index of which notes use which attachment, which comes with the attachment manager (Requirements: 30), and it should follow whatever is decided in "Revisit where attachments are kept" below.
 

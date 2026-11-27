@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseQuery } from "../shared/query";
@@ -7,7 +7,7 @@ import { createApi } from "./api";
 import { Auth } from "./auth/auth";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
-import { noteVersion } from "./notes";
+import { noteVersion, removeEmptyFolders } from "./notes";
 import { NoteIndex } from "./search-index";
 import { copySamples } from "./test-samples";
 
@@ -63,7 +63,7 @@ describe("deleting", () => {
     expect(index.search(parseQuery("wheelbarrow")).results).toEqual([]);
   });
 
-  test("its folder, its attachments and the links to it stay", async () => {
+  test("its attachments and the links to it stay", async () => {
     const welcome = await read("Welcome");
     expect((await remove("projects/Garden plan")).status).toBe(200);
     expect(await exists("projects/Ideas.md")).toBe(true);
@@ -71,9 +71,35 @@ describe("deleting", () => {
     expect(await read("Welcome")).toBe(welcome);
   });
 
-  test("the last note of a folder: the folder stays", async () => {
+  test("the last note of a folder: the folder goes, and its parents left empty", async () => {
     expect((await remove("recipes/Pasta al pomodoro")).status).toBe(200);
-    expect((await stat(join(notes, "recipes"))).isDirectory()).toBe(true);
+    expect(await exists("recipes")).toBe(false);
+    await mkdir(join(notes, "archive/2026/q4"), { recursive: true });
+    await writeFile(join(notes, "archive/2026/q4/Old.md"), "old\n");
+    await writeFile(join(notes, "archive/Keep.md"), "keep\n");
+    expect((await remove("archive/2026/q4/Old")).status).toBe(200);
+    expect(await exists("archive/2026")).toBe(false);
+    expect(await exists("archive/Keep.md")).toBe(true);
+  });
+
+  test("folders that still hold something stay: attachments, hidden files", async () => {
+    expect((await remove("projects/Garden plan")).status).toBe(200);
+    expect((await remove("projects/Ideas")).status).toBe(200);
+    expect(await exists("projects/attachments/seed-list.txt")).toBe(true);
+    await mkdir(join(notes, "hidden"));
+    await writeFile(join(notes, "hidden/.DS_Store"), "");
+    await writeFile(join(notes, "hidden/Note.md"), "note\n");
+    expect((await remove("hidden/Note")).status).toBe(200);
+    expect(await exists("hidden/.DS_Store")).toBe(true);
+  });
+
+  test("the notes folder itself always stays, even left empty", async () => {
+    const root = join(dataDir, "only");
+    await mkdir(root);
+    await writeFile(join(root, "Only.md"), "only\n");
+    await rm(join(root, "Only.md"));
+    await removeEmptyFolders(root, join(root, "Only.md"));
+    expect((await stat(root)).isDirectory()).toBe(true);
   });
 });
 

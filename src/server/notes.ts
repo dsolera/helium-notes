@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Dirent } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { chmod, mkdir, readdir, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, realpath, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import type { AuthEnv } from "./auth/routes";
@@ -91,6 +91,25 @@ async function writeAtomically(file: string, content: string): Promise<void> {
   } catch (err) {
     await rm(tmp, { force: true });
     throw err;
+  }
+}
+
+/**
+ * Removes the folders a deletion left empty: `file`'s folder, then its parents, up to the notes
+ * folder, which always stays. Stops at the first folder that is not empty, hidden files included
+ * (a `.git` or `.DS_Store` keeps its folder: Markling ignores those files, but never deletes
+ * them). For notes now, and for attachments when the attachment manager deletes them; also after a note is moved.
+ */
+export async function removeEmptyFolders(notesDir: string, file: string): Promise<void> {
+  const root = await realpath(notesDir);
+  let dir = dirname(file);
+  while (dir.startsWith(root + sep)) {
+    try {
+      await rmdir(dir); // Refuses a folder that is not empty.
+    } catch {
+      return;
+    }
+    dir = dirname(dir);
   }
 }
 
@@ -292,7 +311,10 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
         const tmp = join(dirname(source), `.markling-${randomBytes(6).toString("hex")}.tmp`);
         await rename(source, tmp);
         await rename(tmp, target);
-      } else await rename(source, target);
+      } else {
+        await rename(source, target);
+        await removeEmptyFolders(notesDir, source); // The folder it leaves, if left empty.
+      }
       const moved = writes.get(path);
       if (moved !== undefined) await writeAtomically(target, moved);
       const updated: string[] = [];
@@ -316,8 +338,9 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
   /**
    * Deletes a note: `DELETE /api/note?path=…` with `{base}`, the version the client has. When the
    * note changed since, nothing is deleted and 409 returns the current version, as for a save, so
-   * changes made elsewhere are never lost unseen. Only the note's file goes: its folder stays,
-   * and so do its attachments and the links to it in other notes (shown as missing from then on).
+   * changes made elsewhere are never lost unseen. Only the note's file goes, and the folders that
+   * leaves empty; its attachments and the links to it in other notes (shown as missing from then
+   * on) stay.
    * In the same queue as saves and renames.
    */
   r.delete("/note", async (c) => {
@@ -334,6 +357,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
         return c.json({ error: "conflict", version: noteVersion(content), content }, 409);
       }
       await rm(file);
+      await removeEmptyFolders(notesDir, file);
       await index.rescan().catch(() => {}); // The next re-scan catches up.
       return c.json({ path });
     });

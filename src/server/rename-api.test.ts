@@ -95,6 +95,18 @@ describe("renaming", () => {
     expect(await read("Welcome")).toContain("- [[Garden plan]]: a project note");
   });
 
+  test("out of a folder: the folders it leaves empty go, the others stay", async () => {
+    expect((await rename("recipes/Pasta al pomodoro", "Pasta al pomodoro")).status).toBe(200);
+    expect(await exists("recipes")).toBe(false);
+    expect((await rename("Pasta al pomodoro", "archive/2026/Pasta al pomodoro")).status).toBe(200);
+    expect((await rename("archive/2026/Pasta al pomodoro", "Pasta al pomodoro")).status).toBe(200);
+    expect(await exists("archive")).toBe(false);
+    // Its attachments keep its old folder.
+    expect((await rename("projects/Garden plan", "Garden plan")).status).toBe(200);
+    expect((await rename("projects/Ideas", "Ideas 2")).status).toBe(200);
+    expect(await exists("projects/attachments/seed-list.txt")).toBe(true);
+  });
+
   test("a change of case only", async () => {
     expect((await rename("Welcome", "welcome")).status).toBe(200);
     expect(await read("welcome")).toStartWith("# Welcome to Markling");
