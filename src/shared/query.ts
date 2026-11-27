@@ -11,7 +11,8 @@
  * - `has:name`: an attribute with any value;
  * - `is:task`, `is:open`, `is:done`: tasks instead of notes (open or done ones);
  * - `is:note`: every note (`is:note sort=modified` in a widget: the latest notes);
- * - `-` before any of them: without it.
+ * - `-` before any of them: without it; alone, everything else (`-#tag`: every note without the
+ *   tag, and every file; `-is:done` is `is:open`; `-is:note` lists files);
  *
  * Every term must match. A value starting with `//` is not an attribute: `https://…` is a word.
  */

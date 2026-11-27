@@ -129,7 +129,9 @@ describe("search", () => {
     expect(paths(index, `"raised beds"`).sort()).toEqual(["journal/2026-11-24", "projects/Garden plan"]);
     expect(paths(index, `"beds raised"`)).toEqual([]);
     expect(paths(index, "basil -pasta").sort()).toEqual(["journal/2026-11-24"]);
-    expect(paths(index, "-basil")).toEqual([]); // Exclusions alone find nothing.
+    // Exclusions alone find the rest.
+    expect(paths(index, "-basil").sort()).toEqual(index.allPaths().filter((p) => !paths(index, "basil").includes(p)).sort());
+    expect(paths(index, "")).toEqual([]);
   });
 
   test("names first: an exact name, then names, then folders, then text", async () => {
@@ -326,9 +328,46 @@ describe("is:note", () => {
     expect(paths(index, "is:note -#garden").sort()).toEqual(index.allPaths().filter((p) => !paths(index, "#garden").includes(p)).sort());
     expect(index.search(parseQuery("is:note seed")).files).toEqual([]);
     expect(index.search(parseQuery("seed")).files.length).toBeGreaterThan(0);
-    expect(paths(index, "-is:note")).toEqual([]);
     expect(index.search(parseQuery("is:note is:open")).tasks.length).toBeGreaterThan(0); // Tasks win.
     expect(index.search(parseQuery("is:note"), 2).more).toBe(true);
+  });
+
+  test("-is: leaves a kind out and finds the others", async () => {
+    const index = openIndex();
+    await index.ready;
+    const files = (q: string) => index.search(parseQuery(q)).files.map((f) => f.path);
+    // -is:note: every file, by name, and no notes.
+    const all = files("-is:note");
+    expect(all.length).toBeGreaterThan(1);
+    expect(paths(index, "-is:note")).toEqual([]);
+    const names = index.search(parseQuery("-is:note")).files.map((f) => f.name.toLowerCase());
+    expect(names).toEqual([...names].sort());
+    expect(files("-is:note seed")).toEqual(files("seed"));
+    expect(files("-is:note -seed")).toEqual(all.filter((p) => !files("seed").includes(p)));
+    expect(files("-is:note #garden")).toEqual([]); // Files have no tags.
+    expect(files("is:note -is:note")).toEqual([]);
+    // -is:task: notes and files, every one when alone.
+    expect(paths(index, "-is:task").sort()).toEqual(index.allPaths().sort());
+    expect(files("-is:task").sort()).toEqual([...all].sort());
+    expect(paths(index, "-is:task seed")).toEqual(paths(index, "seed"));
+    expect(index.search(parseQuery("-is:task")).tasks).toEqual([]);
+    // Any exclusion alone: every note without it, and every file (none has a tag or attribute).
+    const without = (found: string[]) => index.allPaths().filter((p) => !found.includes(p)).sort();
+    expect(paths(index, "-#garden").sort()).toEqual(without(paths(index, "#garden")));
+    expect(paths(index, "-status:active").sort()).toEqual(without(paths(index, "status:active")));
+    expect(paths(index, "-has:due").sort()).toEqual(without(paths(index, "has:due")));
+    expect(paths(index, "-#garden -#journal").sort()).toEqual(without([...paths(index, "#garden"), ...paths(index, "#journal")]));
+    expect(files("-#garden").sort()).toEqual([...all].sort());
+    expect(files("seed -#garden")).toEqual(files("seed"));
+    expect(files("#garden")).toEqual([]);
+    expect(index.search(parseQuery("-#garden")).tasks).toEqual([]);
+    // -is:done is is:open, -is:open is:done.
+    const tasks = (q: string) => index.search(parseQuery(q), 100).tasks.map((t) => `${t.path}:${t.line}`);
+    expect(tasks("-is:done")).toEqual(tasks("is:open"));
+    expect(tasks("-is:open")).toEqual(tasks("is:done"));
+    expect(tasks("-is:done #garden")).toEqual(tasks("is:open #garden"));
+    expect(tasks("-is:open -is:done")).toEqual([]);
+    expect(tasks("is:task -is:task")).toEqual([]);
   });
 });
 

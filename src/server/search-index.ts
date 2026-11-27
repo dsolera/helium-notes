@@ -614,14 +614,23 @@ export class NoteIndex {
     this.noticeDeleted();
     const q = classify(terms);
     const none: SearchResults = { results: [], more: false, files: [], moreFiles: false, tasks: [], moreTasks: false };
-    // `is:note` is every note; with `is:task` and the like, tasks are searched and it is ignored.
+    // A search finds notes and files, or tasks. `is:note` is every note; with `is:task` and the
+    // like, tasks are searched and it is ignored. A `-` term leaves out what matches it, so
+    // finds the rest: `-#garden` alone is every note without the tag and every file, `-is:done`
+    // is `is:open`, `-is:note` every file, `-is:task` every note and file.
     const notes = q.is.filter((t) => t.what === "note");
     q.is = q.is.filter((t) => t.what !== "note");
-    if (q.is.some((t) => !t.negated)) return { ...none, ...this.searchTasks(q, limit, now) };
-    if (notes.some((t) => t.negated)) return none;
+    if (q.is.some((t) => !t.negated || t.what !== "task")) return { ...none, ...this.searchTasks(q, limit, now) };
     const { positive, negative, tags } = q;
     const filters = [...q.tags, ...q.attributes, ...q.has];
-    if (!positive.length && !filters.some((t) => !t.negated) && !notes.length) return none;
+    const filtered = filters.some((t) => !t.negated);
+    if (notes.some((t) => t.negated)) {
+      // Files only. They have no tags or attributes: none has one, every one lacks it.
+      if (notes.some((t) => !t.negated) || filtered) return none;
+      return { ...none, ...this.filesResult(this.searchFiles(positive, negative, limit, sort)) };
+    }
+    // Nothing to search for: an empty query finds nothing.
+    if (!positive.length && !negative.length && !filters.length && !notes.length && !q.is.length) return none;
 
     const where: string[] = [];
     const params: (string | number)[] = [];
@@ -694,10 +703,14 @@ export class NoteIndex {
       else found = this.fileSnippet(r.id, positive) ?? { text: r.snippet, line: null };
       return { path: r.path, name: r.name, folder: r.folder, snippet: tidy(found.text), line: found.line, modified: Math.round(r.mtime) };
     });
-    // Files have only names: a search with tags or attributes finds notes only.
-    // `is:note`: notes only.
-    const files = filters.length || !positive.length || notes.length ? null : this.searchFiles(positive, negative, limit);
-    return { ...none, results, more, files: files?.files ?? [], moreFiles: files?.more ?? false };
+    // Files have only names: a search for a tag or attribute finds notes only, while every file
+    // lacks one (`-#garden`). `is:note`: notes only.
+    const files = filtered || notes.length ? null : this.searchFiles(positive, negative, limit, sort);
+    return { ...none, results, more, ...this.filesResult(files) };
+  }
+
+  private filesResult(files: { files: FileResult[]; more: boolean } | null): Pick<SearchResults, "files" | "moreFiles"> {
+    return { files: files?.files ?? [], moreFiles: files?.more ?? false };
   }
 
   /**
@@ -810,24 +823,41 @@ export class NoteIndex {
    * Attachments whose name or folder has every word (Requirements: 22). A file whose name is
    * exactly the query, with or without its extension, comes first, then names before folders.
    */
-  private searchFiles(positive: TextTerm[], negative: TextTerm[], limit: number): { files: FileResult[]; more: boolean } {
-    const where = ["files_fts MATCH ?"];
-    const params: (string | number)[] = [positive.map(ftsTerm).join(" AND ")];
+  private searchFiles(positive: TextTerm[], negative: TextTerm[], limit: number, sort: Sort = "relevance"): { files: FileResult[]; more: boolean } {
+    const where: string[] = [];
+    const params: (string | number)[] = [];
+    if (positive.length) {
+      where.push("files_fts MATCH ?");
+      params.push(positive.map(ftsTerm).join(" AND "));
+    }
     if (negative.length) {
       where.push("f.id NOT IN (SELECT rowid FROM files_fts WHERE files_fts MATCH ?)");
       params.push(negative.map(ftsTerm).join(" OR "));
     }
+    // Without words (`-is:note`), every file: by name.
     const exact = positive.map((t) => t.text).join(" ").toLowerCase();
-    params.push(exact, exact.length + 1, exact + ".", limit + 1);
+    const order =
+      sort === "modified"
+        ? "f.mtime DESC, f.path"
+        : sort === "name" || !positive.length
+          ? "f.name_key, f.path"
+          : "(f.name_key = ? OR substr(f.name_key, 1, ?) = ?) DESC, bm25(files_fts, 10.0, 2.0), f.path";
+    if (order.includes("?")) params.push(exact, exact.length + 1, exact + ".");
+    params.push(limit + 1);
     let rows: { path: string; name: string; folder: string; marked: string }[];
     try {
       rows = this.db
         .query<(typeof rows)[number], (string | number)[]>(
-          `SELECT f.path, f.name, f.folder, highlight(files_fts, 0, '${MARK_START}', '${MARK_END}') AS marked
-           FROM files_fts JOIN files f ON f.id = files_fts.rowid
-           WHERE ${where.join(" AND ")}
-           ORDER BY (f.name_key = ? OR substr(f.name_key, 1, ?) = ?) DESC, bm25(files_fts, 10.0, 2.0), f.path
-           LIMIT ?`,
+          positive.length
+            ? `SELECT f.path, f.name, f.folder, highlight(files_fts, 0, '${MARK_START}', '${MARK_END}') AS marked
+               FROM files_fts JOIN files f ON f.id = files_fts.rowid
+               WHERE ${where.join(" AND ")}
+               ORDER BY ${order}
+               LIMIT ?`
+            : `SELECT f.path, f.name, f.folder, f.name AS marked
+               FROM files f WHERE ${where.join(" AND ") || "1"}
+               ORDER BY ${order}
+               LIMIT ?`,
         )
         .all(...params);
     } catch {

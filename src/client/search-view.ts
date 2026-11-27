@@ -168,7 +168,7 @@ const HELP: [string, [string, string][]][] = [
       ["garden", "notes with words starting with it, files by name"],
       ['"raised beds"', "these words in this order"],
       ["#garden", "tag, also #garden/veg"],
-      ["-compost", "leave out (also -#tag, -is:done…)"],
+      ["-compost", "leave out (also -#tag, -is:done…); alone, all the rest"],
     ],
   ],
   [
@@ -183,12 +183,15 @@ const HELP: [string, [string, string][]][] = [
   ],
   [
     "Notes",
-    [["is:note", "every note, by name"]],
+    [
+      ["is:note", "every note, by name"],
+      ["-is:note", "every file, by name"],
+    ],
   ],
   [
     "Tasks",
     [
-      ["is:open", "open tasks, by due date"],
+      ["is:open", "open tasks, by due date (also -is:done)"],
       ["is:done", "completed tasks"],
       ["is:task", "all tasks"],
       ["is:open due<today+7", "due within a week"],
