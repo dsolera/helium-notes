@@ -142,13 +142,24 @@ export interface NoteEntry {
   modified: number;
 }
 
+/** A notice for Home when it is next shown (after a note is deleted, which opens Home). */
+let homeNotice: string | null = null;
+
+/** Shows `text` in a banner the next time Home opens. */
+export function noticeOnHome(text: string): void {
+  homeNotice = text;
+}
+
 /** Home: every note, top-level ones first, then one group per folder. */
 export function homeView(): View {
-  const content = h("section", { class: "note-list" }, h("p", { class: "muted" }, "Loading…"));
+  const list = h("div", {}, h("p", { class: "muted" }, "Loading…"));
+  const notice = homeNotice && h("div", { class: "banners" }, h("div", { class: "banner notice", role: "status" }, h("p", {}, homeNotice)));
+  homeNotice = null;
+  const content = h("section", { class: "note-list" }, notice, list);
   api<{ notes: NoteEntry[] }>("GET", "/api/notes").then(
     ({ notes }) => {
       if (!notes.length) {
-        content.replaceChildren(h("p", { class: "muted" }, "No notes yet. Markdown files in the notes folder show up here."));
+        list.replaceChildren(h("p", { class: "muted" }, "No notes yet. Markdown files in the notes folder show up here."));
         return;
       }
       const groups = new Map<string, NoteEntry[]>();
@@ -157,7 +168,7 @@ export function homeView(): View {
         groups.set(folder, [...(groups.get(folder) ?? []), note]);
       }
       const folders = [...groups.keys()].sort((a, b) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b)));
-      content.replaceChildren(
+      list.replaceChildren(
         ...folders.map((folder) =>
           h(
             "div",
@@ -174,7 +185,7 @@ export function homeView(): View {
         ),
       );
     },
-    (err) => content.replaceChildren(h("p", { class: "error" }, errorMessage(err))),
+    (err) => list.replaceChildren(h("p", { class: "error" }, errorMessage(err))),
   );
   return { title: "Home", content };
 }

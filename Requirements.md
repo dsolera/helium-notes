@@ -46,6 +46,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 14. Each note shows its **backlinks** (the notes that link to it, through wikilinks or relative Markdown links), each with the line that holds the link.
 15. When a note is renamed or moved to another folder, all wikilinks pointing to it are updated in every other note. Relative links to attachments inside a moved note are updated too, and so are links to an attachment that is renamed or moved.
     * A note is renamed or moved by tapping its name in the top bar, in view mode. Renaming and moving attachments come with the attachment manager (30).
+    * A note is deleted from the same dialog, after a confirmation that names it and says how many notes link to it. Only the note's file is deleted: links to it then show as missing, and its attachments stay. A note changed elsewhere since it was opened is not deleted. Offering to delete the attachments it uses, when no other note uses them, comes with the attachment manager (30); see [docs/later.md](docs/later.md).
 
 ### Hashtags
 

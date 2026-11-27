@@ -515,3 +515,12 @@ One generic widget covers Todo and Query (Requirements: 27). Todo is `is:open`. 
 * **Later:** Today (Requirements: 25) joins the bar when the journal is built.
 * Also: a deeper shadow under the top bar, and more space between it and the page.
 
+
+## Deleting notes (2026-11-27)
+
+* **Where:** a bin icon in the dialog that opens when you tap the note's name (view mode only), at the far left of the row with Cancel and Rename, away from Rename. It is outlined in the danger colour, and named "Delete note…" for screen readers and in its tooltip. The dialog is now called "Rename, move or delete", as is the name's tooltip. The top bar has no room for another button (see "Bottom bar on phones"), and deleting is rare, so it does not need a button of its own. An icon, not a "Delete note…" label, so the three buttons fit in one row on a phone (with the label, Rename wrapped onto a second row).
+* **Confirmation:** a modal of its own, "Delete this note?", with the note's name and folder, "This cannot be undone", and, when other notes link to it, how many do and that their links will show as missing. When this device keeps unsaved changes for the note, it says those go too. **Cancel has the focus**, so Enter or a stray tap deletes nothing. Delete is drawn in the danger colour.
+* **`DELETE /api/note?path=…` with `{base}`**, behind the session check, in the same queue as saves and renames. `base` is the version shown. When the note changed elsewhere since, nothing is deleted, and 409 returns the current version, as for a save. The modal then says the note was changed elsewhere and was not deleted. The index forgets the note at once (a re-scan).
+* **Only the note's file goes.** Its folder stays, even when it is left empty. Its attachments stay. Links to it in other notes are not touched: they show as missing, and opening one creates the note again (Requirements: 13). Unsaved edits this device kept for it are removed.
+* **Afterwards** Home opens with a notice, "Deleted "Garden plan" in projects.". Home replaces the note's address in the history, so Back does not lead to a note that no longer exists. Back would only offer to create it again.
+* **No trash, no undo** for now. git covers it, as for renames. Deleting the attachments the note uses: see later.md, "Delete a note's attachments with it".

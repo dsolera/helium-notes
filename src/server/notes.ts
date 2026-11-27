@@ -313,6 +313,37 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
     return result;
   });
 
+  /**
+   * Deletes a note: `DELETE /api/note?path=…` with `{base}`, the version the client has. When the
+   * note changed since, nothing is deleted and 409 returns the current version, as for a save, so
+   * changes made elsewhere are never lost unseen. Only the note's file goes: its folder stays,
+   * and so do its attachments and the links to it in other notes (shown as missing from then on).
+   * In the same queue as saves and renames.
+   */
+  r.delete("/note", async (c) => {
+    const path = c.req.query("path") ?? "";
+    const body = (await c.req.json().catch(() => null)) as { base?: unknown } | null;
+    if (!body || typeof body.base !== "string") return c.json({ error: "invalid_request" }, 400);
+    const base = body.base;
+
+    const result = writing.then(async () => {
+      const file = await resolveNotePath(notesDir, path + NOTE_EXT);
+      if (!file) return c.json({ error: "not_found" }, 404);
+      const content = await Bun.file(file).text();
+      if (noteVersion(content) !== base) {
+        return c.json({ error: "conflict", version: noteVersion(content), content }, 409);
+      }
+      await rm(file);
+      await index.rescan().catch(() => {}); // The next re-scan catches up.
+      return c.json({ path });
+    });
+    writing = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  });
+
   /** Any file in the notes folder, such as an image: `GET /api/file?path=projects/attachments/photo.jpg`. */
   r.get("/file", async (c) => {
     const path = c.req.query("path") ?? "";

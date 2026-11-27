@@ -1413,6 +1413,20 @@ button.danger {
   margin-top: 1.25rem;
 }
 
+/* A button showing only its icon, square: its name is in aria-label and the tooltip. */
+button.icon-only {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 0;
+}
+
+/* A secondary action set apart at the left of the row (the bin, in the Rename dialog). */
+.dialog-actions .dialog-aside {
+  margin-right: auto;
+}
+
 /*
  * Query widgets in notes (widget-view.ts): a card with the query (or its title) linking to the
  * search page, then the rows of the search page, compact. Inside .markdown, so the note's list

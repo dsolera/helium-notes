@@ -10,7 +10,7 @@ import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, typ
 import { setTask } from "./tasks";
 import { fillWidgets } from "./widget-view";
 import { formattingToolbar, type Toolbar } from "./toolbar";
-import type { NoteEntry, View, ViewContext } from "./views";
+import { noticeOnHome, type NoteEntry, type View, type ViewContext } from "./views";
 
 let render: ReturnType<typeof createRenderer> | null = null;
 
@@ -24,6 +24,9 @@ let editNext: string | null = null;
 export function editWhenOpened(path: string): void {
   editNext = path;
 }
+
+const BIN_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5"/><path d="M14 11v5"/></svg>';
 
 const FOLDER_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
@@ -264,7 +267,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       h(
         "form",
         { class: "form", onsubmit: (e: Event) => (e.preventDefault(), void rename()) },
-        h("h2", { id: "rename-title" }, "Rename or move"),
+        h("h2", { id: "rename-title" }, "Rename, move or delete"),
         field("Name", nameInput),
         field("Folder", folderInput),
         h("datalist", { id: "rename-folders" }, ...folders.map((f) => h("option", { value: f }))),
@@ -272,6 +275,18 @@ export function noteView(path: string, ctx: ViewContext): View {
         h(
           "div",
           { class: "dialog-actions" },
+          // At the far left, away from Rename; it only asks, in a dialog of its own.
+          h(
+            "button",
+            {
+              type: "button",
+              class: "danger icon-only dialog-aside",
+              "aria-label": "Delete note…",
+              title: "Delete note…",
+              onclick: () => (dialog.close(), showDeleteDialog()),
+            },
+            icon(BIN_ICON),
+          ),
           h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"),
           submit,
         ),
@@ -331,6 +346,73 @@ export function noteView(path: string, ctx: ViewContext): View {
     dialog.showModal();
     nameInput.focus();
     nameInput.select();
+  }
+
+  /**
+   * Deletes the note, after asking (Requirements: 13), from the Rename dialog. The question names
+   * the note and its folder, and says how many notes link to it, since their links will show as
+   * missing. Cancel is the default, so Enter or a stray tap deletes nothing. The server deletes
+   * only the version shown here: a note changed elsewhere meanwhile is kept, and says so. Then
+   * Home opens in place of the note's address (Back does not lead to it), with a notice; unsaved
+   * edits kept on this device for it go too.
+   */
+  function showDeleteDialog(): void {
+    if (editor || !note || document.querySelector(".delete-dialog")) return;
+    const current = note;
+    const linking = new Set((backlinks ?? []).map((b) => b.path)).size;
+    const error = h("p", { class: "error", role: "alert" });
+    const submit = h("button", { type: "button", class: "danger", onclick: () => void remove() }, "Delete");
+    const where = folder ? ` in ${folder}` : "";
+    const dialog = h(
+      "dialog",
+      { class: "dialog delete-dialog", "aria-labelledby": "delete-title", "aria-describedby": "delete-text" },
+      h("h2", { id: "delete-title" }, "Delete this note?"),
+      h(
+        "div",
+        { id: "delete-text" },
+        h("p", {}, `"${name}"${where} will be deleted. This cannot be undone.`),
+        linking > 0 &&
+          h(
+            "p",
+            {},
+            `${linking} ${linking === 1 ? "note links" : "notes link"} to it. ${linking === 1 ? "Its link" : "Their links"} will show as missing.`,
+          ),
+        drafts.get(path) && h("p", {}, "The unsaved changes this device kept for it are deleted too."),
+      ),
+      error,
+      h(
+        "div",
+        { class: "dialog-actions" },
+        h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, "Cancel"),
+        submit,
+      ),
+    );
+    dialog.addEventListener("close", () => dialog.remove());
+
+    async function remove(): Promise<void> {
+      submit.disabled = true;
+      error.textContent = "";
+      try {
+        await api("DELETE", `/api/note?path=${enc}`, { base: current.version });
+        drafts.remove(path);
+        dialog.close();
+        noticeOnHome(`Deleted "${name}"${where}.`);
+        history.replaceState(null, "", "/");
+        ctx.restart();
+      } catch (err) {
+        submit.disabled = false;
+        const code = err instanceof ApiError ? err.code : null;
+        error.textContent =
+          code === "conflict"
+            ? "This note was changed somewhere else, so it was not deleted. Close this, open the note again and check."
+            : code === "not_found"
+              ? "This note is no longer there: it was deleted or moved somewhere else."
+              : errorMessage(err);
+      }
+    }
+
+    content.append(dialog);
+    dialog.showModal();
   }
 
   /**
@@ -628,7 +710,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     title: name,
     content,
     actions: [status, action],
-    onTitle: { label: "Rename or move", run: showRenameDialog },
+    onTitle: { label: "Rename, move or delete", run: showRenameDialog },
     onHide: () => void saver?.flush(true),
     dispose() {
       closed = true;

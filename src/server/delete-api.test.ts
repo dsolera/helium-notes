@@ -1,0 +1,121 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { parseQuery } from "../shared/query";
+import { createApi } from "./api";
+import { Auth } from "./auth/auth";
+import { SESSION_COOKIE } from "./auth/routes";
+import type { Config } from "./config";
+import { noteVersion } from "./notes";
+import { NoteIndex } from "./search-index";
+import { copySamples } from "./test-samples";
+
+let dataDir: string;
+let notes: string;
+let auth: Auth;
+let index: NoteIndex;
+let api: ReturnType<typeof createApi>;
+let cookie: string;
+
+// A fresh copy of the sample notes for every test: deleting changes them.
+beforeEach(async () => {
+  dataDir = await mkdtemp(join(tmpdir(), "markling-delete-"));
+  notes = join(dataDir, "notes");
+  await copySamples(notes);
+  index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
+  await index.ready;
+  auth = await Auth.open({ dataDir, log: () => {} });
+  await auth.passwords.set("correct horse");
+  cookie = `${SESSION_COOKIE}=${auth.sessions.create("test", false).token}`;
+  const config: Config = { port: 0, host: "127.0.0.1", dataDir, dev: false, version: "test", trustedProxies: [] };
+  api = createApi(config, auth, index);
+});
+
+afterEach(async () => {
+  index.close();
+  auth.close();
+  await rm(dataDir, { recursive: true, force: true });
+});
+
+const read = (path: string) => readFile(join(notes, path + ".md"), "utf8");
+const exists = (path: string) => stat(join(notes, path)).then(() => true, () => false);
+
+async function remove(path: string, base?: string, withCookie = true): Promise<Response> {
+  return api.fetch(
+    new Request(`http://markling.test/api/note?path=${encodeURIComponent(path)}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json", ...(withCookie ? { Cookie: cookie } : {}) },
+      body: JSON.stringify({ base: base ?? noteVersion(await read(path).catch(() => "")) }),
+    }),
+    {},
+  );
+}
+
+describe("deleting", () => {
+  test("the file goes, and the index forgets it at once", async () => {
+    expect(index.allPaths()).toContain("projects/Garden plan");
+    const res = await remove("projects/Garden plan");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ path: "projects/Garden plan" });
+    expect(await exists("projects/Garden plan.md")).toBe(false);
+    expect(index.allPaths()).not.toContain("projects/Garden plan");
+    expect(index.search(parseQuery("wheelbarrow")).results).toEqual([]);
+  });
+
+  test("its folder, its attachments and the links to it stay", async () => {
+    const welcome = await read("Welcome");
+    expect((await remove("projects/Garden plan")).status).toBe(200);
+    expect(await exists("projects/Ideas.md")).toBe(true);
+    expect(await exists("projects/attachments/garden-layout.svg")).toBe(true);
+    expect(await read("Welcome")).toBe(welcome);
+  });
+
+  test("the last note of a folder: the folder stays", async () => {
+    expect((await remove("recipes/Pasta al pomodoro")).status).toBe(200);
+    expect((await stat(join(notes, "recipes"))).isDirectory()).toBe(true);
+  });
+});
+
+describe("refused", () => {
+  test("a note changed since: nothing is deleted, the current version comes back", async () => {
+    const res = await remove("Welcome", "an old version");
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: string; version: string; content: string };
+    expect(body.error).toBe("conflict");
+    expect(body.version).toBe(noteVersion(await read("Welcome")));
+    expect(await exists("Welcome.md")).toBe(true);
+  });
+
+  test("notes that do not exist, and paths that are not notes", async () => {
+    expect((await remove("Nowhere", "x")).status).toBe(404);
+    expect((await remove("../config", "x")).status).toBe(404);
+    expect((await remove(".hidden", "x")).status).toBe(404);
+    // An attachment is not a note: the path gets `.md` added.
+    expect((await remove("projects/attachments/seed-list.txt", "x")).status).toBe(404);
+    expect(await exists("projects/attachments/seed-list.txt")).toBe(true);
+  });
+
+  test("never out of the notes folder, through a symbolic link", async () => {
+    await writeFile(join(dataDir, "outside.md"), "outside\n");
+    await symlink(join(dataDir, "outside.md"), join(notes, "escape.md"));
+    expect((await remove("escape", noteVersion("outside\n"))).status).toBe(404);
+    expect(await readFile(join(dataDir, "outside.md"), "utf8")).toBe("outside\n");
+  });
+
+  test("bad requests and no session", async () => {
+    const send = (body: string) =>
+      api.fetch(
+        new Request("http://markling.test/api/note?path=Welcome", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json", Cookie: cookie },
+          body,
+        }),
+        {},
+      );
+    expect((await send("not json")).status).toBe(400);
+    expect((await send(JSON.stringify({}))).status).toBe(400);
+    expect((await remove("Welcome", undefined, false)).status).toBe(401);
+    expect(await exists("Welcome.md")).toBe(true);
+  });
+});
