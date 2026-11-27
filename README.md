@@ -90,6 +90,42 @@ journal:
   folder: Diary
 ```
 
+### Search and widgets
+
+The search box and the query widgets share one syntax. Every term must match; any term can be negated with `-`. While the search box is empty, the search page shows the common terms; this is the full list.
+
+| Term | Finds |
+| --- | --- |
+| `garden` | notes with a word starting with it, and files by name |
+| `"raised beds"` | these words in this order |
+| `#garden` | notes with the tag, or a tag under it (`#garden/veg`) |
+| `status:active` | notes with the attribute `[status: active]` |
+| `with:"Anna B"` | an attribute value with spaces, in quotes |
+| `servings>2`, `due<=today+7` | compare with `<` `<=` `>` `>=`: as dates (`today`, `tomorrow`, `yesterday`, `today+7`), numbers or text |
+| `has:due` | notes with the attribute, whatever its value |
+| `is:task`, `is:open`, `is:done` | tasks instead of notes: all, open (by due date) or completed |
+| `is:note` | every note; `-is:note` every file |
+| `is:broken` | notes with a link or image whose target is gone |
+| `is:unresolved` | notes with a `[[link]]` to a note that does not exist yet |
+| `-compost`, `-#garden`, `-is:done` | without it; alone, everything else (`-is:done` is the same as `is:open`) |
+
+Terms combine: `is:open #garden due<today` lists the overdue tasks of the notes tagged `#garden`.
+
+A widget is a fenced code block in a note, shown in view mode and readable as code in other editors:
+
+````markdown
+```query title="This week" show=tasks limit=5
+is:open due<=today+7
+```
+
+```tags sort=name
+#garden
+```
+````
+
+* `query` shows a search's results. Settings on its first line: `title="…"`, `limit=10` (1 to 100), `show=notes|tasks|files` (one group only), `sort=relevance|name|modified`. The note the widget sits in is not listed among its notes.
+* `tags` lists the tags with their number of notes, nested tags under their parent. Settings: `title="…"`, `limit=20`, `sort=count|name`. A tag on its second line shows only that tag and the ones under it.
+
 ### Custom icon
 
 To replace Markling's icon in browser tabs and on phone home screens, put your own in the data folder:

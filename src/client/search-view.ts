@@ -160,44 +160,42 @@ export function taskDetails(task: TaskResult): HTMLElement {
   );
 }
 
-/** The query syntax (Requirements: 23), shown while the box is empty: every kind of term, by example. */
+/**
+ * The query syntax (Requirements: 23), shown while the box is empty: the main kinds of term, by
+ * example, each with a few words. Short on purpose: a reminder, not a manual.
+ */
 const HELP: [string, [string, string][]][] = [
   [
-    "Notes and files",
+    "Words",
     [
-      ["garden", "notes with words starting with it, files by name"],
-      ['"raised beds"', "these words in this order"],
-      ["#garden", "tag, also #garden/veg"],
-      ["-compost", "leave out (also -#tag, -is:done…); alone, all the rest"],
+      ["garden", "words starting with it"],
+      ['"raised beds"', "this exact phrase"],
+      ["-compost", "without it"],
     ],
   ],
   [
-    "Attributes",
+    "Tags and attributes",
     [
-      ["status:active", "[status: active] in the note"],
-      ['with:"Anna B"', "a value with spaces"],
-      ["servings>2", "compare: < <= > >="],
-      ["due<today", "dates: today, tomorrow, yesterday, today+7"],
+      ["#garden", "a tag, and tags under it"],
+      ["status:active", "an attribute's value"],
+      ["due<today+7", "compare dates or numbers"],
       ["has:due", "any value"],
-    ],
-  ],
-  [
-    "Notes",
-    [
-      ["is:note", "every note, by name"],
-      ["-is:note", "every file, by name"],
-      ["is:broken", "links or images whose target is gone"],
-      ["is:unresolved", "[[links]] to notes not written yet"],
     ],
   ],
   [
     "Tasks",
     [
-      ["is:open", "open tasks, by due date (also -is:done)"],
+      ["is:open", "open tasks, by due date"],
       ["is:done", "completed tasks"],
-      ["is:task", "all tasks"],
-      ["is:open due<today+7", "due within a week"],
-      ["is:open #garden status:active", "everything combines"],
+    ],
+  ],
+  [
+    "Notes and files",
+    [
+      ["is:note", "every note"],
+      ["-is:note", "every file"],
+      ["is:broken", "links whose target is gone"],
+      ["is:unresolved", "links to notes not written yet"],
     ],
   ],
 ];
@@ -240,46 +238,41 @@ export function searchView(ctx: ViewContext): View {
   });
   const status = h("p", { class: "muted search-status", role: "status" });
   // Shown while the box is empty. Tapping an example searches for it.
+  const example = (text: string, meaning: string) =>
+    h(
+      "li",
+      {},
+      h(
+        "button",
+        {
+          type: "button",
+          class: "search-example",
+          title: `Search ${text}`,
+          onclick: () => {
+            input.value = text;
+            void run(text);
+          },
+        },
+        h("code", {}, text),
+        h("span", {}, meaning),
+      ),
+    );
   const help = h(
     "div",
     { class: "search-help" },
     ...HELP.map(([title, rows]) =>
-      h(
-        "section",
-        {},
-        h("h2", { class: "search-group" }, title),
-        h(
-          "dl",
-          {},
-          ...rows.flatMap(([example, meaning]) => [
-            h(
-              "dt",
-              {},
-              h(
-                "button",
-                {
-                  type: "button",
-                  class: "search-example",
-                  title: `Search ${example}`,
-                  onclick: () => {
-                    input.value = example;
-                    void run(example);
-                  },
-                },
-                example,
-              ),
-            ),
-            h("dd", {}, meaning),
-          ]),
-        ),
-      ),
+      h("section", {}, h("h2", { class: "search-group" }, title), h("ul", { class: "search-examples" }, ...rows.map(([t, m]) => example(t, m)))),
     ),
-  );
-  help.append(
     h(
       "p",
-      { class: "muted search-widget-hint" },
-      "In a note, a ```query block shows the results of a search, updated each time the note is shown. Settings on its first line: title=\"…\" limit=10 show=notes|tasks|files sort=relevance|name|modified. A ```tags block lists the tags (sort=count|name).",
+      { class: "search-help-note" },
+      "Terms combine: ",
+      h("code", {}, "is:open #garden due<today"),
+      ". In a note, a ",
+      h("code", {}, "```query"),
+      " block shows a search's results, and a ",
+      h("code", {}, "```tags"),
+      " block lists the tags.",
     ),
   );
   const list = h("ul", { class: "item-list search-results" });
