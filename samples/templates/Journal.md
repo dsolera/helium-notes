@@ -1,10 +1,8 @@
-# {{date}}
+# {{weekday}} {{date}}
 
 #journal
 
-## Due today
-
-```query title="Due today or overdue" show=tasks
+```query title="Due" show=tasks
 is:open due<={{date}}
 ```
 

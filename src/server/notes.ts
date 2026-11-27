@@ -11,7 +11,10 @@ import { NOTES_DIR } from "./storage";
 import { HOME_PATH } from "../shared/home";
 import { noteFolder } from "../shared/links";
 import { ATTACHMENTS_DIR, attachmentName, isNoteName, MAX_ATTACHMENT_BYTES, numberedName, validAttachmentPath } from "./attachments";
-import { BLANK_TEMPLATE, fillTemplate, listTemplates, readDefaultTemplate, readTemplate } from "./templates";
+import { BLANK_TEMPLATE, fillTemplate, listTemplates, readDefaultTemplate, readJournalTemplate, readTemplate } from "./templates";
+import { readSettings } from "./settings";
+import { entryDate } from "../shared/journal";
+import { localDate } from "../shared/values";
 
 /** A note in the listing. `path` is relative to the notes folder, with `/` and without `.md`. */
 export interface NoteEntry {
@@ -203,15 +206,37 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
   /**
    * `GET /api/template?name=…&title=…`: the text a new note starts with, from that template, its
    * placeholders filled. Without `name`, the default template (`Default.md`, or the built-in
-   * blank one); with `blank=1`, the built-in blank one. Nothing is written: the note is
-   * created by saving it (`PUT /api/note` with no base, which refuses a note that exists).
+   * blank one); with `blank=1`, the built-in blank one. With `path=…` instead of `name`, the
+   * template for a note opened at that path: for a journal entry, the journal template
+   * (`Journal.md`) with the entry's date; the default one otherwise. Nothing is written: the note
+   * is created by saving it (`PUT /api/note` with no base, which refuses a note that exists).
    */
   r.get("/template", async (c) => {
     const name = c.req.query("name") ?? "";
+    const path = c.req.query("path");
     const title = (c.req.query("title") ?? "").slice(0, 1000);
-    const template = c.req.query("blank") ? BLANK_TEMPLATE : name ? await readTemplate(dataDir, name) : await readDefaultTemplate(dataDir);
+    const day = !name && path ? entryDate(path, (await readSettings(dataDir)).journalFolder) : null;
+    const template = c.req.query("blank")
+      ? BLANK_TEMPLATE
+      : name
+        ? await readTemplate(dataDir, name)
+        : day
+          ? await readJournalTemplate(dataDir)
+          : await readDefaultTemplate(dataDir);
     if (template === null) return c.json({ error: "not_found" }, 404);
-    return c.json({ content: fillTemplate(template, { title, now: new Date() }) }, 200, { "Cache-Control": "no-store" });
+    return c.json({ content: fillTemplate(template, { title, now: new Date(), day: day ?? undefined }) }, 200, {
+      "Cache-Control": "no-store",
+    });
+  });
+
+  /**
+   * `GET /api/journal`: the journal folder and today's date (the server's, as `today` in
+   * searches), for Today and an entry's previous and next links (Requirements: 25–26). Today's
+   * entry is at `folder/today`, whether it exists or not.
+   */
+  r.get("/journal", async (c) => {
+    const { journalFolder } = await readSettings(dataDir);
+    return c.json({ folder: journalFolder, today: localDate(new Date()) }, 200, { "Cache-Control": "no-store" });
   });
 
   /** One note, by path without `.md`: `GET /api/note?path=projects/Garden plan`. */

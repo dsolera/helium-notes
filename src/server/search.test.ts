@@ -90,7 +90,7 @@ describe("search", () => {
   });
 
   test("words, phrases and tags", async () => {
-    expect((await search(`"clear sky"`)).results.map((r) => r.path)).toEqual(["journal/2026-11-25"]);
+    expect((await search(`"clear sky"`)).results.map((r) => r.path)).toEqual(["Journal/2026-11-25"]);
     expect((await search("#recipe")).results.map((r) => r.path)).toEqual(["recipes/Pasta al pomodoro"]);
   });
 
@@ -108,8 +108,8 @@ describe("search", () => {
     expect(body.results).toEqual([]);
     expect(body.files).toEqual([]);
     expect(body.tasks.map((t) => [t.path, t.line, t.text.replace(/[\uE000\uE001]/g, ""), t.checked])).toEqual([
-      ["journal/2026-11-24", 4, "Call the hardware shop about timber", false],
-      ["journal/2026-11-25", 5, "Write the seed list into Garden plan", false],
+      ["Journal/2026-11-24", 4, "Call the hardware shop about timber", false],
+      ["Journal/2026-11-25", 5, "Write the seed list into Garden plan", false],
     ]);
     expect(body.tasks[0]!.due).toBe("2026-11-26");
     expect(body.moreTasks).toBe(false);
@@ -165,7 +165,7 @@ describe("backlinks", () => {
   });
 
   test("a note nobody links to, or a missing one, has none; no path is refused", async () => {
-    expect(await backlinks("journal/2026-11-25")).toEqual([
+    expect(await backlinks("Journal/2026-11-25")).toEqual([
       expect.objectContaining({ path: "Welcome" }),
     ]);
     expect(await backlinks("Nowhere")).toEqual([]);

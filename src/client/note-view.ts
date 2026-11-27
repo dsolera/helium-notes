@@ -4,6 +4,8 @@ import { drafts, type Draft } from "./drafts";
 import type { Editor, Insertion } from "./editor";
 import { BIN_ICON, DONE_ICON, EDIT_ICON, icon } from "./header";
 import { HOME_CONTENT, HOME_PATH } from "../shared/home";
+import { entryDate, neighbourEntries } from "../shared/journal";
+import { journalInfo } from "./journal";
 import { attachmentMarkdown, isImageName, noteFolder, noteName, noteUrl } from "../shared/links";
 import { createRenderer } from "./markdown";
 import { noteItem } from "./search-view";
@@ -48,6 +50,34 @@ function folderChip(folder: string): HTMLElement {
       ]),
     ),
   );
+}
+
+const PREVIOUS_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.5 6-6 6 6 6"/></svg>';
+const NEXT_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 6 6 6-6 6"/></svg>';
+
+/**
+ * In a journal entry: links to the previous and next entries that exist, skipping the days
+ * without one (Requirements: 26). An empty place on a side with none, so both stay where they are.
+ */
+function journalNav(paths: string[], folder: string, date: string): HTMLElement {
+  const { previous, next } = neighbourEntries(paths, folder, date);
+  const link = (day: string | null, side: "previous" | "next") =>
+    day
+      ? h(
+          "a",
+          {
+            href: noteUrl(`${folder}/${day}`),
+            "data-nav": true,
+            class: `journal-${side}`,
+            rel: side === "previous" ? "prev" : "next",
+            "aria-label": `${side === "previous" ? "Previous" : "Next"} entry: ${day}`,
+          },
+          ...(side === "previous" ? [icon(PREVIOUS_ICON), h("span", {}, day)] : [h("span", {}, day), icon(NEXT_ICON)]),
+        )
+      : h("span", { class: `journal-${side}` });
+  return h("nav", { class: "journal-nav", "aria-label": "Journal" }, link(previous, "previous"), link(next, "next"));
 }
 
 interface Note {
@@ -108,7 +138,9 @@ export function noteView(path: string, ctx: ViewContext): View {
   // Read out by screen readers when the save state changes; the Done button shows it.
   const status = h("span", { class: "visually-hidden", role: "status" });
   const body = h("div", { class: "note-body" }, h("p", { class: "muted" }, "Loading…"));
-  const content = h("div", { class: "note" }, folder && folderChip(folder), banner, uploadsBanner, body);
+  /** The previous and next journal entries, when this note is one (once loaded). */
+  const journal = h("div", { class: "journal-slot" });
+  const content = h("div", { class: "note" }, folder && folderChip(folder), journal, banner, uploadsBanner, body);
 
   const action = h("button", { type: "button", class: "icon-button", hidden: true });
   /**
@@ -168,7 +200,7 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   async function load(): Promise<void> {
     try {
-      const [loaded, list, links] = await Promise.all([
+      const [loaded, list, links, { folder: journalFolder }] = await Promise.all([
         api<Note>("GET", `/api/note?path=${enc}`).catch((err) => {
           if (err instanceof ApiError && err.status === 404) return null;
           throw err;
@@ -176,11 +208,14 @@ export function noteView(path: string, ctx: ViewContext): View {
         api<{ notes: NoteEntry[] }>("GET", "/api/notes"),
         // The note is shown without them if they cannot be loaded.
         api<{ backlinks: Backlink[] }>("GET", `/api/backlinks?path=${enc}`).catch(() => null),
+        journalInfo(),
       ]);
       if (closed) return;
       note = loaded;
       notes = list.notes.map((n) => n.path);
       backlinks = links?.backlinks ?? null;
+      const date = entryDate(path, journalFolder);
+      if (date) journal.replaceChildren(journalNav(notes, journalFolder, date));
     } catch (err) {
       body.replaceChildren(h("p", { class: "error" }, errorMessage(err)));
       return;
@@ -208,8 +243,9 @@ export function noteView(path: string, ctx: ViewContext): View {
       offerHome();
       return;
     }
-    // A new note starts as the blank template: its name as the heading, or Default.md (templates.ts).
-    blank = await api<{ content: string }>("GET", `/api/template?title=${encodeURIComponent(name)}`).then(
+    // A new note starts as the blank template: its name as the heading, or Default.md; a journal
+    // entry as Journal.md, with its own date (templates.ts).
+    blank = await api<{ content: string }>("GET", `/api/template?path=${enc}&title=${encodeURIComponent(name)}`).then(
       (r) => r.content,
       () => blank, // Offline: the name alone.
     );

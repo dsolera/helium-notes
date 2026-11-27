@@ -8,6 +8,8 @@ import { Auth } from "./auth/auth";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
 import { noteVersion } from "./notes";
+import { JOURNAL_TEMPLATE } from "./templates";
+import { localDate } from "../shared/values";
 import { copySamples } from "./test-samples";
 
 const OUTSIDE = "MARKLING-OUTSIDE-NOTES-41c2";
@@ -79,8 +81,8 @@ describe("notes", () => {
     expect(notes.map((n) => n.path)).toEqual([
       "Dashboard",
       "Home",
-      "journal/2026-11-24",
-      "journal/2026-11-25",
+      "Journal/2026-11-24",
+      "Journal/2026-11-25",
       "Markdown showcase",
       "projects/Garden plan",
       "projects/Ideas",
@@ -271,6 +273,47 @@ describe("templates", () => {
   });
 });
 
+describe("journal", () => {
+  const journal = async () => (await (await get("/api/journal")).json()) as { folder: string; today: string };
+  const content = async (path: string) => {
+    const res = await get(`/api/template?path=${q(path)}&title=${q(path.slice(path.lastIndexOf("/") + 1))}`);
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { content: string }).content;
+  };
+
+  test("the folder is Journal unless config.yaml says otherwise; today is the server's", async () => {
+    expect(await journal()).toEqual({ folder: "Journal", today: localDate(new Date()) });
+    const config = join(dataDir, "config.yaml");
+    const before = await readFile(config, "utf8");
+    try {
+      await writeFile(config, "journal:\n  folder: /Diary/Daily/\n");
+      expect((await journal()).folder).toBe("Diary/Daily");
+      await writeFile(config, "journal:\n  folder: ../outside\n");
+      expect((await journal()).folder).toBe("Journal");
+    } finally {
+      await writeFile(config, before);
+    }
+  });
+
+  test("an entry starts as the journal template, with its own day; other notes as the default", async () => {
+    expect(await content("Journal/2026-11-20")).toBe(
+      JOURNAL_TEMPLATE.replaceAll("{{weekday}}", "Friday").replaceAll("{{date}}", "2026-11-20"),
+    );
+    // Not entries: another folder, not a date, a date that does not exist, a subfolder.
+    for (const path of ["2026-11-20", "work/2026-11-20", "Journal/Ideas", "Journal/2026-02-30", "Journal/x/2026-11-20"]) {
+      expect(await content(path)).toBe(`# ${path.slice(path.lastIndexOf("/") + 1)}\n\n`);
+    }
+    const dir = join(dataDir, "templates");
+    await mkdir(dir, { recursive: true });
+    try {
+      await writeFile(join(dir, "Journal.md"), "# {{date}}\n\nYesterday: [[{{date-1}}]] at {{time}}\n");
+      expect(await content("Journal/2026-03-01")).toMatch(/^# 2026-03-01\n\nYesterday: \[\[2026-02-28\]\] at \d\d:\d\d\n$/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("without a session", () => {
   test.each([
     "/api/notes",
@@ -278,6 +321,7 @@ describe("without a session", () => {
     `/api/file?path=${q("attachments/hills-at-sunset.png")}`,
     "/api/templates",
     "/api/template?title=x",
+    "/api/journal",
   ])("%s is refused", async (path) => {
     const res = await get(path, false);
     expect(res.status).toBe(401);

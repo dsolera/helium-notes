@@ -73,10 +73,22 @@ New notes (the `+` in the top bar) can start from a template: a Markdown file in
 | Placeholder | Becomes |
 | --- | --- |
 | `{{title}}` | the new note's name |
-| `{{date}}`, `{{date+7}}`, `{{date-1}}` | today's date (in `TZ`), or another day: `2026-11-27` |
+| `{{date}}`, `{{date+7}}`, `{{date-1}}` | today's date (in `TZ`), or another day: `2026-11-27`; in a journal entry, the entry's day |
+| `{{weekday}}` | that day's name: `Friday` |
 | `{{time}}` | the time now: `09:30` |
 
 Anything else between `{{ }}` stays as written. `Default.md` is the default template: chosen at first in the New note dialog, and used for notes created by opening a link to a missing note. Put there what every new note should start with, such as its tags (`# {{title}}`, then `#inbox`). On the first start, Markling creates the templates folder with a `Default.md` that is just `# {{title}}`, ready to change; once the folder exists it is never recreated, so deleting `Default.md` is kept. Without it, the default is "Blank (no template)": just the name as a heading, which stays available at the bottom of the list. [samples/templates/](samples/templates) has examples.
+
+### Journal
+
+Today (the calendar in the top or bottom bar) opens today's journal entry, `/data/notes/Journal/2026-11-27.md`. When there is none yet, it starts from the template `Journal.md`: the day as the heading, the `#journal` tag, the open tasks due by that day, and a Notes section. The file is only created once you write something, so days you skip have no entry. Each entry links to the previous and next entries that exist. A missing `Journal.md` means the built-in one, with the same content; Markling writes `Journal.md` on the first start, like `Default.md`.
+
+The folder can be changed in `/data/config.yaml` (read again at every use, no restart needed); a nested folder works too:
+
+```yaml
+journal:
+  folder: Diary
+```
 
 ### Custom icon
 

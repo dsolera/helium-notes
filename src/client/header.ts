@@ -1,5 +1,7 @@
 import { h } from "./dom";
 import { api } from "./api";
+import { knownTodayPath } from "./journal";
+import { noteUrl } from "../shared/links";
 import { savedTheme, setTheme, type Theme } from "./theme";
 
 const HOME_ICON =
@@ -8,6 +10,9 @@ const SEARCH_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>';
 const NEW_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
+/** A calendar page: Today, the journal (Requirements: 25). */
+const TODAY_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M8 14.5h3"/></svg>';
 const USER_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>';
 
@@ -39,18 +44,26 @@ export interface HeaderOptions {
   onTitle?: { label: string; run: () => void };
   /** The `+` button: opens the New note dialog (new-note.ts). */
   onNewNote?: () => void;
+  /** Today: opens today's journal entry (journal.ts). */
+  onToday?: () => void;
+}
+
+/** Whether today's journal entry is the page shown, as far as already known. */
+function showingToday(): boolean {
+  const path = knownTodayPath();
+  return path !== null && location.pathname === noteUrl(path);
 }
 
 /**
  * The top bar: the page title on the left, then the page's own buttons (Edit, or Done while
- * editing), then New, Search, Home and the user menu. On phones those four move to the bottom
+ * editing), then New, Today, Search, Home and the user menu. On phones those five move to the bottom
  * bar (bottomBar, Requirements: 32) and the top bar keeps the title and the page's buttons. While
  * a note is edited, the shell has the `is-editing` class and only the page's own buttons show.
  *
  * The menu is a popover: the browser opens it on tap, and closes it on a tap outside or Escape,
  * without depending on hover.
  */
-export function header({ title, signedIn, onLogout, actions = [], onTitle, onNewNote }: HeaderOptions): HTMLElement {
+export function header({ title, signedIn, onLogout, actions = [], onTitle, onNewNote, onToday }: HeaderOptions): HTMLElement {
   const heading = h(
     "h1",
     { class: "page-title" },
@@ -92,6 +105,19 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
           "button",
           { type: "button", class: "icon-button nav-button", "aria-label": "New note", title: "New note", onclick: onNewNote },
           icon(NEW_ICON),
+        ),
+      onToday &&
+        h(
+          "button",
+          {
+            type: "button",
+            class: "icon-button nav-button",
+            "aria-label": "Today",
+            title: "Today's journal",
+            "aria-current": showingToday() && "page",
+            onclick: onToday,
+          },
+          icon(TODAY_ICON),
         ),
       h(
         "a",
@@ -193,17 +219,18 @@ function versionLine(): HTMLParagraphElement {
 }
 
 /**
- * The bottom bar on phones (Requirements: 32): Home, Search, New and the menu, where thumbs
+ * The bottom bar on phones (Requirements: 32): Home, Today, Search, New and the menu, where thumbs
  * reach, each a full-height target: icons only, their names for screen readers and as tooltips. Hidden on wider screens (where
  * the same buttons are in the top bar), while a note is edited (the formatting toolbar takes its
  * place) and while typing in a field (styles.css). Opens the same user menu as the top bar's.
  */
-export function bottomBar({ onNewNote }: { onNewNote: () => void }): HTMLElement {
+export function bottomBar({ onNewNote, onToday }: { onNewNote: () => void; onToday: () => void }): HTMLElement {
   const named = (label: string) => ({ "aria-label": label, title: label });
   return h(
     "nav",
     { class: "bottombar", "aria-label": "Main" },
     h("a", { href: "/", "data-nav": true, "aria-current": location.pathname === "/" && "page", ...named("Home") }, icon(HOME_ICON)),
+    h("button", { type: "button", onclick: onToday, "aria-current": showingToday() && "page", ...named("Today") }, icon(TODAY_ICON)),
     h("a", { href: "/search", "data-nav": true, "aria-current": location.pathname === "/search" && "page", ...named("Search") }, icon(SEARCH_ICON)),
     h("button", { type: "button", onclick: onNewNote, ...named("New note") }, icon(NEW_ICON)),
     h("button", { type: "button", popovertarget: "user-menu", "aria-haspopup": "menu", ...named("User menu") }, icon(USER_ICON)),

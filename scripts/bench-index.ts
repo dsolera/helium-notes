@@ -72,7 +72,7 @@ async function generate(): Promise<string[]> {
   await rm(DIR, { recursive: true, force: true });
   const paths: string[] = [];
   const journal = Math.round(NOTES * 0.25);
-  for (let i = 0; i < journal; i++) paths.push(`journal/${localDate(new Date(2026, 10, 26), -i)}`);
+  for (let i = 0; i < journal; i++) paths.push(`Journal/${localDate(new Date(2026, 10, 26), -i)}`);
   while (paths.length < NOTES) {
     const folder = pick(FOLDERS);
     // Some names repeat in several folders, as "Ideas" does in the samples.

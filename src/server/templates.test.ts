@@ -15,6 +15,13 @@ describe("filling a template", () => {
     );
   });
 
+  test("a given day: its dates and weekday; the time is still now", () => {
+    expect(fillTemplate("{{weekday}} {{date}} {{date+1}} {{weekday+1}} {{time}}", { title: "x", now: NOW, day: "2026-02-28" })).toBe(
+      "Saturday 2026-02-28 2026-03-01 {{weekday+1}} 09:05",
+    );
+    expect(fillTemplate("{{weekday}}", { title: "x", now: NOW })).toBe("Friday");
+  });
+
   test("anything else stays as written", () => {
     expect(fill("{{name}} {{title+1}} {{ date+x }} {title}")).toBe("{{name}} {{title+1}} {{ date+x }} {title}");
   });

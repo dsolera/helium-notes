@@ -9,10 +9,16 @@
  * dialog, and what a note starts as when a link to a missing note is opened. Without it, the
  * built-in blank template (the name as the heading) is.
  *
+ * `Journal.md` is what a journal entry starts as (Requirements: 25), however it is opened: Today,
+ * a link, or its address. Without it, the built-in journal template (JOURNAL_TEMPLATE) is. Its
+ * dates are the entry's day, not the day it is written: yesterday's entry written this morning
+ * gets yesterday's date.
+ *
  * Placeholders, filled when a note is created from a template:
  * - `{{title}}`: the new note's name;
  * - `{{date}}`, `{{date+7}}`, `{{date-1}}`: today's date (the server's, as `today` in searches),
  *   or another day;
+ * - `{{weekday}}`: that day's name (`Friday`), in English like the rest of Markling;
  * - `{{time}}`: the time now, `HH:MM`.
  * Anything else between `{{` and `}}` stays as written: no scripting (Requirements: 28).
  */
@@ -27,6 +33,26 @@ export const BLANK_TEMPLATE = "# {{title}}\n\n";
 
 /** The default template's name: `Default.md`. */
 export const DEFAULT_NAME = "Default";
+
+/** The journal template's name: `Journal.md`. */
+export const JOURNAL_NAME = "Journal";
+
+/**
+ * The journal template Markling starts with (written as `Journal.md` on the first start), and
+ * uses when there is no `Journal.md`: the day as the heading, the `#journal` tag, the tasks due
+ * by that day, and room to write.
+ */
+export const JOURNAL_TEMPLATE = `# {{weekday}} {{date}}
+
+#journal
+
+\`\`\`query title="Due" show=tasks
+is:open due<={{date}}
+\`\`\`
+
+## Notes
+
+`;
 
 /** Largest template read: templates are short. */
 const MAX_TEMPLATE_BYTES = 256 * 1024;
@@ -69,15 +95,28 @@ export async function readDefaultTemplate(dataDir: string): Promise<string> {
   return (await readTemplate(dataDir, DEFAULT_NAME)) ?? BLANK_TEMPLATE;
 }
 
-const PLACEHOLDER = /\{\{\s*(title|date|time)\s*(?:([+-])\s*(\d{1,4}))?\s*\}\}/g;
+/** The journal template: `Journal.md` when there is one, the built-in one otherwise. */
+export async function readJournalTemplate(dataDir: string): Promise<string> {
+  return (await readTemplate(dataDir, JOURNAL_NAME)) ?? JOURNAL_TEMPLATE;
+}
 
-/** A template's text with its placeholders filled (see the top of this file). */
-export function fillTemplate(template: string, values: { title: string; now: Date }): string {
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+const PLACEHOLDER = /\{\{\s*(title|date|weekday|time)\s*(?:([+-])\s*(\d{1,4}))?\s*\}\}/g;
+
+/**
+ * A template's text with its placeholders filled (see the top of this file). `day` (`YYYY-MM-DD`)
+ * is the day `{{date}}` and `{{weekday}}` stand for: a journal entry's; today without it.
+ */
+export function fillTemplate(template: string, values: { title: string; now: Date; day?: string }): string {
   const pad = (n: number) => String(n).padStart(2, "0");
+  const [y, m, d] = values.day ? values.day.split("-").map(Number) : [];
+  const day = y ? new Date(y, m! - 1, d) : values.now;
   return template.replace(PLACEHOLDER, (whole, name: string, sign?: string, days?: string) => {
-    if (name === "date") return localDate(values.now, sign ? (sign === "-" ? -1 : 1) * Number(days) : 0);
+    if (name === "date") return localDate(day, sign ? (sign === "-" ? -1 : 1) * Number(days) : 0);
     if (sign) return whole; // Only dates take a number of days.
     if (name === "title") return values.title;
+    if (name === "weekday") return WEEKDAYS[day.getDay()]!;
     return `${pad(values.now.getHours())}:${pad(values.now.getMinutes())}`;
   });
 }

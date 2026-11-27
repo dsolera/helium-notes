@@ -855,6 +855,45 @@ button.danger {
 }
 
 /*
+ * A journal entry's previous and next entries (note-view.ts), under the folder chip: one at each
+ * end of the row, each a full touch target. Hidden while editing, like the bars.
+ */
+.journal-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: -0.5rem -0.5rem 0.25rem;
+}
+
+.journal-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-decoration: none;
+  border-radius: 0.5rem;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.journal-nav a:active {
+  background: var(--surface);
+}
+
+@media (hover: hover) {
+  .journal-nav a:hover {
+    color: var(--fg);
+    background: var(--surface);
+  }
+}
+
+.is-editing .journal-nav {
+  display: none;
+}
+
+/*
  * A rendered note. Heading sizes are provisional (to be settled with the editor): the font is
  * the same everywhere, so headings differ by size and weight only.
  */
@@ -1257,7 +1296,7 @@ button.danger {
 }
 
 /*
- * Bottom bar on phones (Requirements: 32; header.ts): Home, Search, New and Menu, each a quarter
+ * Bottom bar on phones (Requirements: 32; header.ts): Home, Today, Search, New and Menu, each a fifth
  * of the width and 52px tall (as the top bar), icons only. On phones the top bar keeps only
  * the title and the page's own buttons (Edit, Done). Hidden while a note is edited (the
  * formatting toolbar sits at the bottom then) and while typing in a field, where the on-screen

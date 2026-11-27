@@ -4,6 +4,7 @@ import { registerFonts } from "./fonts";
 import { bottomBar, header } from "./header";
 import { HOME_PATH } from "../shared/home";
 import { notePathFromUrl } from "../shared/links";
+import { openToday } from "./journal";
 import { showNewNoteDialog } from "./new-note";
 import { noteView } from "./note-view";
 import { searchView } from "./search-view";
@@ -50,9 +51,10 @@ function render(view: View, signedIn: boolean): void {
         actions: view.actions,
         onTitle: view.onTitle,
         onNewNote: () => showNewNoteDialog(ctx),
+        onToday: () => void openToday(ctx),
       }),
       h("main", { class: "content" }, view.content),
-      signedIn && bottomBar({ onNewNote: () => showNewNoteDialog(ctx) }),
+      signedIn && bottomBar({ onNewNote: () => showNewNoteDialog(ctx), onToday: () => void openToday(ctx) }),
     ),
   );
 }

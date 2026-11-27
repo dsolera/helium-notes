@@ -60,8 +60,8 @@ describe("renaming", () => {
     const body = (await res.json()) as { path: string; version: string; updated: string[] };
     expect(body.path).toBe("projects/Vegetable garden");
     expect(body.updated).toEqual([
-      "journal/2026-11-24",
-      "journal/2026-11-25",
+      "Journal/2026-11-24",
+      "Journal/2026-11-25",
       "Markdown showcase",
       "projects/Ideas",
       "recipes/Pasta al pomodoro",

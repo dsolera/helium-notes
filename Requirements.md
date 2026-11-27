@@ -73,7 +73,10 @@ Markling is built for one person. It should be simple to run, simple to understa
 ### Journal
 
 25. A **Today** action opens the journal note for the current day, creating it from a configurable template if it does not exist.
-26. Journal notes are ordinary notes, stored one per day in the `journal` subfolder of the notes (for example `notes/journal/2026-11-24.md`). The folder is configurable.
+    * The template is `Journal.md` among the templates (a magic name, like `Default.md`), created on the first start; without it, a built-in one with the same content. Its dates (`{{date}}`, `{{weekday}}`) are the entry's day. It is used for a journal entry however it is opened: Today, a link, or its address.
+    * As for any new note, the file is created only once something is written: a day where nothing is written has no entry.
+26. Journal notes are ordinary notes, stored one per day in the `Journal` subfolder of the notes (for example `notes/Journal/2026-11-24.md`). The folder is configurable (`journal.folder` in `config.yaml`).
+    * Not every day has an entry. An entry links to the previous and the next entries that exist, skipping the days without one.
 
 ### Widgets
 
@@ -133,9 +136,9 @@ Markling is built for one person. It should be simple to run, simple to understa
 /data
   notes/          Markdown notes and attachments, in subfolders of any depth
     Home.md       the home page (`/`), created on the first start
-    journal/      daily notes (folder name configurable)
+    Journal/      daily notes (folder name configurable)
     …/attachments/  files attached from the editor, next to the note they belong to
-  templates/      note templates (Markdown, edited on disk); Default.md created on the first start
+  templates/      note templates (Markdown, edited on disk); Default.md and Journal.md created on the first start
   config.yaml     optional configuration
   icon.svg        optional custom app icon (browser tabs)
   icon.png        optional custom app icon (PNG: home screens, older browsers), square, 512px or more

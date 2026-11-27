@@ -60,8 +60,8 @@ describe("building", () => {
     expect(index.allPaths()).toEqual([
       "Dashboard",
       "Home",
-      "journal/2026-11-24",
-      "journal/2026-11-25",
+      "Journal/2026-11-24",
+      "Journal/2026-11-25",
       "Markdown showcase",
       "projects/Garden plan",
       "projects/Ideas",
@@ -126,10 +126,10 @@ describe("search", () => {
   test("every term must match; phrases match in order; minus excludes", async () => {
     const index = openIndex();
     await index.ready;
-    expect(paths(index, "basil seedlings")).toEqual(["journal/2026-11-24"]);
-    expect(paths(index, `"raised beds"`).sort()).toEqual(["journal/2026-11-24", "projects/Garden plan"]);
+    expect(paths(index, "basil seedlings")).toEqual(["Journal/2026-11-24"]);
+    expect(paths(index, `"raised beds"`).sort()).toEqual(["Journal/2026-11-24", "projects/Garden plan"]);
     expect(paths(index, `"beds raised"`)).toEqual([]);
-    expect(paths(index, "basil -pasta").sort()).toEqual(["journal/2026-11-24"]);
+    expect(paths(index, "basil -pasta").sort()).toEqual(["Journal/2026-11-24"]);
     // Exclusions alone find the rest.
     expect(paths(index, "-basil").sort()).toEqual(index.allPaths().filter((p) => !paths(index, "basil").includes(p)).sort());
     expect(paths(index, "")).toEqual([]);
@@ -141,7 +141,7 @@ describe("search", () => {
     const ideas = paths(index, "ideas");
     expect(ideas.slice(0, 2).sort()).toEqual(["projects/Ideas", "work/Ideas"]);
     expect(paths(index, "garden")[0]).toBe("projects/Garden plan");
-    expect(paths(index, "journal").slice(0, 2).sort()).toEqual(["journal/2026-11-24", "journal/2026-11-25"]);
+    expect(paths(index, "journal").slice(0, 2).sort()).toEqual(["Journal/2026-11-24", "Journal/2026-11-25"]);
   });
 
   test("results have the name, folder and a snippet with the matches marked", async () => {
@@ -192,7 +192,7 @@ describe("search", () => {
     await index.ready;
     expect(paths(index, "#garden").sort()).toEqual(["projects/Garden plan", "projects/Ideas"]);
     expect(paths(index, "#garden -#project")).toEqual(["projects/Ideas"]);
-    expect(paths(index, "#journal basil")).toEqual(["journal/2026-11-24"]);
+    expect(paths(index, "#journal basil")).toEqual(["Journal/2026-11-24"]);
     const [tagged] = search(index, "#recipe");
     expect(tagged!.snippet).toBe(`${MARK_START}#recipe${MARK_END} #italian`);
     await writeFile(join(notesDir, "Veg.md"), "Beans #garden/veg\n");
@@ -392,14 +392,14 @@ describe("attributes and tasks", () => {
     expect(notes(index, `time:"30 min"`)).toEqual(["recipes/Pasta al pomodoro"]);
     expect(notes(index, "time:30")).toEqual([]); // A number; "30 min" is text.
     // The note's own due date, or its tasks'. Without words, notes are sorted by name.
-    expect(notes(index, "due<2027-12-31")).toEqual(["journal/2026-11-24", "projects/Garden plan", "Markdown showcase"]);
-    expect(notes(index, "due<2026-12-05")).toEqual(["journal/2026-11-24", "Markdown showcase"]);
+    expect(notes(index, "due<2027-12-31")).toEqual(["Journal/2026-11-24", "projects/Garden plan", "Markdown showcase"]);
+    expect(notes(index, "due<2026-12-05")).toEqual(["Journal/2026-11-24", "Markdown showcase"]);
     expect(notes(index, "due<today")).toEqual([]);
     expect(notes(index, "due>today+100")).toEqual(["projects/Garden plan"]);
-    expect(notes(index, "has:due")).toEqual(["journal/2026-11-24", "projects/Garden plan", "Markdown showcase"]);
+    expect(notes(index, "has:due")).toEqual(["Journal/2026-11-24", "projects/Garden plan", "Markdown showcase"]);
     // A task's attribute: its note, the snippet on the task's line.
     const [timber] = find(index, "due:2026-11-26").results;
-    expect(timber).toMatchObject({ path: "journal/2026-11-24" });
+    expect(timber).toMatchObject({ path: "Journal/2026-11-24" });
     expect(timber!.snippet).toBe(`Call the hardware shop about timber ${MARK_START}due: 2026-11-26${MARK_END}`);
     expect(notes(index, "has:servings -status:active")).toEqual(["recipes/Pasta al pomodoro"]);
     expect(notes(index, "garden status:active")).toEqual(["projects/Garden plan"]);
@@ -414,7 +414,7 @@ describe("attributes and tasks", () => {
     await index.ready;
     const open = find(index, "is:open").tasks;
     expect(open.slice(0, 4).map((t) => [t.text, t.due, t.path])).toEqual([
-      ["Call the hardware shop about timber", "2026-11-26", "journal/2026-11-24"],
+      ["Call the hardware shop about timber", "2026-11-26", "Journal/2026-11-24"],
       ["Something to do", "2026-12-01", "Markdown showcase"],
       ["Build the second bed", "2026-12-10", "projects/Garden plan"],
       ["Buy compost", "2027-02-01", "projects/Garden plan"],
@@ -425,7 +425,7 @@ describe("attributes and tasks", () => {
     expect(find(index, "is:task").tasks.length).toBe(14);
     // Without a due date: by note, as the note listing sorts, then by line.
     expect(open.slice(4).map((t) => t.path)).toEqual([
-      "journal/2026-11-25",
+      "Journal/2026-11-25",
       "Markdown showcase",
       "Markdown showcase",
       "Markdown showcase",
@@ -505,8 +505,8 @@ describe("backlinks", () => {
     const index = openIndex();
     await index.ready;
     expect(backlinks(index, "projects/Garden plan")).toEqual([
-      "journal/2026-11-24",
-      "journal/2026-11-25",
+      "Journal/2026-11-24",
+      "Journal/2026-11-25",
       "Markdown showcase", // [Garden plan](projects/Garden%20plan.md)
       "projects/Ideas",
       "recipes/Pasta al pomodoro",
@@ -514,11 +514,11 @@ describe("backlinks", () => {
     ]);
     expect(backlinks(index, "projects/Ideas")).toEqual(["projects/Garden plan", "Welcome"]);
     expect(backlinks(index, "work/Ideas")).toEqual(["Welcome"]);
-    const [first] = index.backlinks("journal/2026-11-24");
+    const [first] = index.backlinks("Journal/2026-11-24");
     expect(first).toEqual({
-      path: "journal/2026-11-25",
+      path: "Journal/2026-11-25",
       name: "2026-11-25",
-      folder: "journal",
+      folder: "Journal",
       line: 2,
       context: "Morning walk, clear sky. Yesterday: 2026-11-24.",
     });
