@@ -588,3 +588,16 @@ One generic widget covers Todo and Query (Requirements: 27). Todo is `is:open`. 
 * **The app icon** follows: `#25272a` behind the M, the steel blue for the cursor line; its PNGs were made again. The browser toolbar's dark colour (`theme-color`, `BAR_COLOR` in theme.ts) is the new dark top bar, `#1c1d1f`.
 * Only the variables at the top of styles.css changed: every colour still comes from them.
 
+## Noticing changes made elsewhere (2026-11-27)
+
+Requirements 6: a note open here and changed on another device, or by another tool, is noticed without waiting for a save, and nothing on screen is ever replaced without asking.
+
+* **When:** when the app returns to the foreground, when the connection comes back, and once a minute while a note is on screen. Not while the app is hidden or offline, not while a save is on its way (its answer changes the version), and not for a note that does not exist yet and is not being edited.
+* **How:** `GET /api/note/version?path=…` answers the note's version alone (the content hash, as saves use), or 404: cheap enough to ask every minute. Under `/api`, behind the session; the pinned lists are unchanged. An answer is dropped if a save, an edit or a reload happened here while it was on its way, so a slow answer never reports this device's own save as a change.
+* **View mode:** a banner, "This note was changed somewhere else", with **Show the latest**; the rendered note stays until then. A note deleted elsewhere gets a notice without a button: what is shown is the last version this device saw.
+* **Editing, nothing unsaved:** the same banner; Show the latest loads the other version into the editor. If something was typed in the meantime, it becomes the conflict below instead.
+* **Editing, unsaved changes:** the conflict banner at once (Keep my version, Use the other version), as if a save had found it, instead of waiting for the next save. Saving pauses meanwhile (`NoteSaver.reportConflict`). A note deleted elsewhere while editing is that same conflict, whether or not anything was typed. Keeping my version without having typed anything saves what the editor shows (it used to save an empty note in that case, which no save could reach before).
+* **Each other version is reported once**, not at every check; a further change is reported again.
+* **Widgets** in view mode refresh when the app returns to the foreground: with the app left open on Home or a dashboard, their results stay current. Not every minute: results moving under the reader's finger would be worse.
+* Shared later with the service worker's background sync (later.md, "Save unsaved edits in the background").
+

@@ -273,6 +273,20 @@ describe("templates", () => {
   });
 });
 
+describe("note version", () => {
+  test("the version alone, the same as with the content; 404 for no note, hidden or outside", async () => {
+    const full = await read("Welcome");
+    const res = await get(`/api/note/version?path=${q("Welcome")}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(await res.json()).toEqual({ version: full.version });
+    for (const path of ["Nowhere", ".hidden", "escape", "../config"]) {
+      expect((await get(`/api/note/version?path=${q(path)}`)).status).toBe(404);
+    }
+    expect((await get(`/api/note/version?path=${q("Welcome")}`, false)).status).toBe(401);
+  });
+});
+
 describe("journal", () => {
   const journal = async () => (await (await get("/api/journal")).json()) as { folder: string; today: string };
   const content = async (path: string) => {

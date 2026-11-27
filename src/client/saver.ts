@@ -106,11 +106,29 @@ export class NoteSaver {
     }
   }
 
+  /** Whether a save is on its way: the version may be about to change. */
+  get busy(): boolean {
+    return this.inflight !== null || this.state === "saving";
+  }
+
+  /**
+   * A change made elsewhere, noticed before saving (an open note checks from time to time): the
+   * same as a save that found it, so saving pauses and the conflict is reported at once.
+   */
+  reportConflict(current: Conflict): void {
+    if (this.state === "conflict") return;
+    this.clearTimer();
+    this.setState("conflict");
+    this.o.onConflict(current);
+  }
+
   /** Resolves a conflict by saving this content over the version given (the other one). */
   overwrite(otherVersion: string | null): Promise<void> {
+    // Nothing typed yet (a conflict noticed before any edit): what this editor shows is the
+    // version it started from.
+    if (this.latest === null) this.latest = this.saved ?? "";
     this.base = otherVersion;
     this.saved = null;
-    if (this.latest === null) this.latest = "";
     this.setState("pending");
     return this.flush();
   }

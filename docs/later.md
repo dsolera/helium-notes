@@ -24,21 +24,6 @@ Check the bottom bar too (decisions.md, "Bottom bar on phones"): like the toolba
 
 **Why.** In Chrome the toolbar was too tall after the keyboard closed, because Chrome reported the navigation bar's height as `env(safe-area-inset-bottom)` although the page already ended above that bar. Editing now ignores the bottom inset entirely (decisions.md, "No bottom safe-area inset while editing"). Confirmed in a Chrome tab, not yet in the installed app, where there is no address bar. If the installed app draws the page behind the navigation bar (Android 15+ draws apps edge to edge), the bar would cover the bottom of the toolbar, and the column would need to stop above it.
 
-## Notice when an open note changed elsewhere (2026-11-26)
-
-**Today.** A note open on one device is not refreshed when it is changed on another device or by another tool. The change is noticed only when acting on the note: a save reports a conflict (Requirements: 6), and ticking a task shows the latest version instead. Coming back to the app checks only that the session is still valid. Nor are the widgets on Home.
-
-**Agreed.** Notice the change sooner, but reload only when the user says so (Requirements: 6).
-
-* **When to check:** when the app returns to the foreground (`visibilitychange`), and about once a minute while a note is open and the app is visible. The check asks for the note's version only (its content hash), so it is cheap; a lighter `GET /api/note/version?path=…`, or `HEAD` with an ETag, avoids sending the content.
-* **View mode:** a banner, "This note was changed elsewhere", with **Show the latest**. The rendered note stays as it is until then. A note deleted elsewhere says so, with no reload button.
-* **Editing, nothing unsaved:** the same banner; Show the latest loads it into the editor.
-* **Editing, unsaved changes:** the conflict banner at once, with Keep my version and Use the other version, instead of waiting for the next save to find the conflict. Saving pauses meanwhile, as it does for a conflict today.
-* **Home page:** Home is now a note (decisions.md, "Home is a note"): its widgets refresh with the others (see "Refresh when the app comes back" under "More for widgets").
-* **Offline:** no check, and no banner; checks resume when back online.
-
-**Why later.** Not needed for single-device use, and the offline/PWA work will add a service worker and background sync that should share the same checks.
-
 ## Embed files by name, and paths from the top of the notes folder (2026-11-26)
 
 **Today.** Any image or file in the notes folder can be shown or linked from any note, but only with a path relative to that note: from `journal/2026-11-25`, `![Seedlings](../projects/attachments/seedlings.png)`. A path starting with `/` is not recognised (a broken image), Obsidian's `![[seedlings.png]]` is not supported, and spaces need `<…>` or `%20`.
@@ -125,7 +110,6 @@ Check the bottom bar too (decisions.md, "Bottom bar on phones"): like the toolba
 Ideas after the query and Tags widgets, agreed for later.
 
 * **"This note" in queries:** for example `links:this` (notes linking here) or `in:this` (this note's own tasks). That makes widgets useful in templates, such as the daily journal note (Requirements: 25) listing the tasks due that day. Needs a design: how `this` is resolved, and what it means on the search page, where there is no note.
-* **Refresh when the app comes back:** widgets refresh only when their note is shown. With the app left open on a dashboard, they should refresh when it returns to the foreground (`visibilitychange`). Same trigger as "Notice when an open note changed elsewhere" above.
 * **Insert a widget from the editor:** a button in the phone toolbar (Requirements: 33) that adds a ```` ```query ```` block with the cursor inside, since backticks are awkward to type on a phone.
 * **Group tasks by note** in a query widget (`group=note`): the note's name as a heading, its tasks under it, for long Todo lists.
 

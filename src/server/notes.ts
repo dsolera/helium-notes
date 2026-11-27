@@ -249,6 +249,17 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
   });
 
   /**
+   * A note's version alone: `GET /api/note/version?path=…` answers `{version}`, or 404 when there
+   * is no such note. An open note asks for it from time to time, to notice a change made
+   * elsewhere without fetching the content (Requirements: 6).
+   */
+  r.get("/note/version", async (c) => {
+    const file = await resolveNotePath(notesDir, (c.req.query("path") ?? "") + NOTE_EXT);
+    if (!file) return c.json({ error: "not_found" }, 404);
+    return c.json({ version: noteVersion(await Bun.file(file).text()) }, 200, { "Cache-Control": "no-store" });
+  });
+
+  /**
    * Saves a note: `PUT /api/note?path=…` with `{content, base}`. `base` is the version the
    * client started from, or null to create a new note. When the file has changed since (or
    * exists already, for a new note), nothing is written and 409 returns the current version,

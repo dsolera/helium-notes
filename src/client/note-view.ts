@@ -17,6 +17,9 @@ import { noticeOnHome, takeHomeNotice, type NoteEntry, type View, type ViewConte
 
 let render: ReturnType<typeof createRenderer> | null = null;
 
+/** How often an open note, while on screen, asks whether it was changed elsewhere (Requirements: 6). */
+const CHECK_MS = 60_000;
+
 /** A message for the note opened next (after a rename, which opens the note at its new path). */
 let flash: { path: string; text: string } | null = null;
 
@@ -852,6 +855,89 @@ export function noteView(path: string, ctx: ViewContext): View {
     toolbar = null;
   }
 
+  // --- Changes made elsewhere (Requirements: 6) -------------------------------------------------
+
+  /** A check is on its way. */
+  let checking = false;
+  /** The other version already reported, so each check does not report it again (null: deleted). */
+  let noticed: string | null | undefined;
+
+  /**
+   * Asks the server for the note's version and compares it with the one shown or edited here.
+   * When it changed, says so and offers to show it, never replacing what is on screen by itself;
+   * while editing with unsaved changes, reports the conflict at once and saving pauses. Not
+   * while hidden or offline, while a save is on its way, or for a note that does not exist yet
+   * and is not being edited.
+   */
+  async function checkForChanges(): Promise<void> {
+    const s = saver;
+    if (closed || checking || document.visibilityState !== "visible" || navigator.onLine === false) return;
+    if (s ? s.busy || s.current === "conflict" : !note) return;
+    const known = s ? s.version : note!.version;
+    checking = true;
+    let version: string | null;
+    try {
+      version = await api<{ version: string }>("GET", `/api/note/version?path=${enc}`).then(
+        (r) => r.version,
+        (err) => {
+          if (err instanceof ApiError && err.status === 404) return null;
+          throw err;
+        },
+      );
+    } catch {
+      return; // Offline or unreachable: the next check tries again.
+    } finally {
+      checking = false;
+    }
+    // Saved, edited or reloaded here meanwhile: this answer may be about an older state.
+    if (closed || saver !== s || (s ? s.busy || s.version !== known : note?.version !== known)) return;
+    if (version === known || version === noticed) return;
+    noticed = version;
+    if (s && !s.isSaved) {
+      // Unsaved edits: the conflict, as a save would find it, with the other version's text.
+      const other = version === null ? null : await api<Note>("GET", `/api/note?path=${enc}`).catch(() => undefined);
+      if (other === undefined) return void (noticed = undefined); // Try again at the next check.
+      if (saver === s) s.reportConflict(other ? { version: other.version, content: other.content } : { version: null, content: null });
+      return;
+    }
+    if (version === null) {
+      // Deleted: while editing, as a conflict (keep mine creates it again); in view mode, a notice.
+      if (s) s.reportConflict({ version: null, content: null });
+      else message("This note was deleted somewhere else. What is shown here is the last version this device saw.");
+      return;
+    }
+    message("This note was changed somewhere else.", [["Show the latest", () => void showLatest()]]);
+  }
+
+  /** Shows the latest version: in view mode, or in the editor when nothing here is unsaved. */
+  async function showLatest(): Promise<void> {
+    banner.replaceChildren();
+    noticed = undefined;
+    const s = saver;
+    if (!s) return reloadNote();
+    const latest = await api<Note>("GET", `/api/note?path=${enc}`).catch(() => null);
+    if (!latest || saver !== s) return;
+    // Typed meanwhile: the conflict, with the choice of versions.
+    if (!s.isSaved) return s.reportConflict({ version: latest.version, content: latest.content });
+    s.takeOther(latest.version, latest.content);
+    editor?.setContent(latest.content);
+  }
+
+  /**
+   * Back in the foreground: check the note, and refresh its widgets (their results may have
+   * changed meanwhile; the note itself is not replaced).
+   */
+  const onVisible = () => {
+    if (document.visibilityState !== "visible") return;
+    void checkForChanges();
+    const article = editor ? null : body.querySelector<HTMLElement>("article");
+    if (article) fillWidgets(article, widgetOptions);
+  };
+  const onBackOnline = () => void checkForChanges();
+  document.addEventListener("visibilitychange", onVisible);
+  window.addEventListener("online", onBackOnline);
+  const checkTimer = setInterval(() => void checkForChanges(), CHECK_MS);
+
   void load();
 
   return {
@@ -863,6 +949,9 @@ export function noteView(path: string, ctx: ViewContext): View {
     onHide: () => void saver?.flush(true),
     dispose() {
       closed = true;
+      clearInterval(checkTimer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onBackOnline);
       if (saver) {
         const s = saver;
         void s.flush(true).finally(() => s.dispose());

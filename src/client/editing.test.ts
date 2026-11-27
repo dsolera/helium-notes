@@ -153,6 +153,44 @@ describe("autosave", () => {
     expect(drafts.map.has("Note")).toBe(false);
   });
 
+  test("a change noticed before saving: reported at once, and saving pauses", async () => {
+    const srv = server("a");
+    const { s, conflicts, drafts } = saver(srv);
+    s.change("mine");
+    srv.content = "other";
+    srv.version = "vX";
+    s.reportConflict({ version: "vX", content: "other" });
+    expect(s.current).toBe("conflict");
+    expect(conflicts).toEqual([{ version: "vX", content: "other" }]);
+    // Reported once, and the pending save never runs.
+    s.reportConflict({ version: "vX", content: "other" });
+    expect(conflicts).toHaveLength(1);
+    await wait(40);
+    expect(srv.calls).toHaveLength(0);
+    expect(drafts.map.get("Note")?.content).toBe("mine");
+  });
+
+  test("keeping my version of a note deleted elsewhere, with nothing typed, saves what was shown", async () => {
+    const srv = server("a");
+    const { s } = saver(srv);
+    srv.content = null;
+    srv.version = null;
+    s.reportConflict({ version: null, content: null });
+    await s.overwrite(null);
+    expect(srv.content as string | null).toBe("a");
+  });
+
+  test("busy while a save is on its way", async () => {
+    const srv = server("a");
+    const { s } = saver(srv);
+    expect(s.busy).toBe(false);
+    s.change("ab");
+    const saving = s.flush();
+    expect(s.busy).toBe(true);
+    await saving;
+    expect(s.busy).toBe(false);
+  });
+
   test("taking the other version drops the edits", async () => {
     const srv = server("a");
     const { s, drafts } = saver(srv);
