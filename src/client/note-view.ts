@@ -204,8 +204,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     });
     const linked = backlinksSection();
     body.replaceChildren(article, ...(linked ? [linked] : []));
-    // A task ticked in a widget may be in this very note: show it as saved.
-    fillWidgets(article, { onNoteChanged: (changed) => void (changed === path && reloadNote()) });
+    fillWidgets(article, widgetOptions);
     if (article.querySelector("pre > code[class*='language-']")) {
       import("./code-highlight").then(
         (m) => m.highlightCodeBlocks(article),
@@ -357,6 +356,9 @@ export function noteView(path: string, ctx: ViewContext): View {
     );
   }
 
+  /** Query widgets in view mode. A task ticked in one may be in this very note: show it as saved. */
+  const widgetOptions = { onNoteChanged: (changed: string) => void (changed === path && reloadNote()) };
+
   /**
    * Shows the note's latest version where the reader is, after a task in it was ticked from a
    * widget. Not while editing: the editor has its own copy, and saves report any conflict.
@@ -387,6 +389,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     try {
       const { version } = await api<{ version: string }>("PUT", `/api/note?path=${enc}`, { content: next, base: note.version });
       note = { content: next, version };
+      // The note's own widgets may list this task: show them as saved (the index already is).
+      fillWidgets(article, widgetOptions);
       boxes.forEach((b) => (b.disabled = false));
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
