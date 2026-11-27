@@ -6,41 +6,51 @@
    * follows the system unless a theme was chosen on this device (theme.ts sets data-theme).
    */
   color-scheme: light dark;
-  --bg: light-dark(#ffffff, #12161b);
-  --fg: light-dark(#1f2933, #e4e7eb);
-  /* Headings and the top bar's title: greyer than the text. Toolbar icons: softer still, still well readable. */
-  --heading: light-dark(#4a5765, #b6bfc9);
-  --icon: light-dark(#52606d, #aab4bf);
-  --bar-bg: light-dark(#ffffff, #181d23);
-  --bar-shadow: light-dark(rgb(31 41 51 / 0.12), rgb(0 0 0 / 0.6));
-  --muted: light-dark(#616e7c, #9aa5b1);
-  --border: light-dark(#cbd2d9, #3e4c59);
-  /* The icon's blue (src/client/icons/icon.svg): muted, 4.6:1 on white; a lighter tint in the dark theme. */
-  --accent: light-dark(#4677b8, #7ea0ce);
-  --accent-fg: light-dark(#ffffff, #0b0e11);
-  --danger: light-dark(#c0392b, #f0776a);
-  --surface: light-dark(#f5f7fa, #1b2128);
+  /*
+   * The "Slate" palette (docs/decisions.md): near-neutral greys with a trace of cool, a steel blue
+   * and a muted red, so no colour shouts. Contrast ratios are on --bg unless said otherwise.
+   */
+  --bg: light-dark(#ffffff, #151617);
+  --fg: light-dark(#25272a, #e3e4e6);
+  /* Headings and the top bar's title: greyer than the text (8.4:1 / 9.6:1). Toolbar icons: softer still, still well readable. */
+  --heading: light-dark(#4a4e54, #babdc2);
+  --icon: light-dark(#575c63, #a9adb3);
+  /* Keep the dark value in sync with BAR_COLOR in theme.ts and theme-color in index.html. */
+  --bar-bg: light-dark(#ffffff, #1c1d1f);
+  --bar-shadow: light-dark(rgb(37 39 42 / 0.12), rgb(0 0 0 / 0.6));
+  /* 5.2:1 / 6.8:1. */
+  --muted: light-dark(#686d75, #9b9fa6);
+  --border: light-dark(#d9dbde, #3a3d41);
+  /* The icon's blue (src/client/icons/icon.svg): steel, 5.4:1 on white; a lighter tint in the dark theme (7.4:1). */
+  --accent: light-dark(#4a6d8c, #8aa9c6);
+  --accent-fg: light-dark(#ffffff, #111213);
+  /* A muted red, 5.4:1 / 6.6:1. */
+  --danger: light-dark(#b04a3e, #dc8577);
+  --surface: light-dark(#f4f5f6, #1d1f21);
   /* Table header rows: a grey band, a darker line under it. */
-  --table-head-bg: light-dark(#e9edf1, #232b34);
-  --table-head-line: light-dark(#9aa5b1, #52606d);
+  --table-head-bg: light-dark(#eceef0, #26282b);
+  --table-head-line: light-dark(#a3a7ad, #55595e);
   /* ==Highlighted== text. */
-  --mark-bg: light-dark(#fff1a8, rgb(250 204 21 / 0.3));
+  --mark-bg: light-dark(#faf0b4, rgb(240 210 100 / 0.26));
   --mark-fg: inherit;
-  /* #hashtag pills: a tint of the accent, text 4.9:1 (light) and 7.4:1 (dark) on it. */
-  --tag-bg: light-dark(#e8eff8, #1f2a37);
-  --tag-fg: light-dark(#3b68a3, #9dbbe0);
-  /* [name: value] attribute pills: grey, the text 12.5:1 / 11.1:1 and the name 5.3:1 / 5.5:1 on them. */
-  --attr-bg: light-dark(#e9edf1, #262e37);
-  --attr-name: light-dark(#56626f, #9aa5b1);
-  /* Code colours, shared by view mode and the editor. Colour and italic only, never weight. */
-  --code-keyword: light-dark(#a626a4, #d19ce8);
-  --code-string: light-dark(#2f7d32, #98c379);
-  --code-number: light-dark(#b35900, #e0a46c);
-  --code-comment: light-dark(#6a737d, #8b95a1);
-  --code-type: light-dark(#0b6e99, #56b6c2);
-  --code-definition: light-dark(#4677b8, #7ea0ce);
-  --code-property: light-dark(#8a5a00, #e5c07b);
-  --code-tag: light-dark(#c0392b, #f0776a);
+  /* #hashtag pills: a tint of the accent, text 5.7:1 (light) and 7.7:1 (dark) on it. */
+  --tag-bg: light-dark(#eaeef2, #1f262d);
+  --tag-fg: light-dark(#405f7c, #a3bbd2);
+  /* [name: value] attribute pills: grey, the text 12.9:1 / 11.6:1 and the name 5.2:1 / 5.6:1 on them. */
+  --attr-bg: light-dark(#eceef0, #26282b);
+  --attr-name: light-dark(#5e636a, #9b9fa6);
+  /*
+   * Code colours, shared by view mode and the editor. Colour and italic only, never weight.
+   * Softened to sit with the palette; each at least 4.5:1 on the code background (--surface).
+   */
+  --code-keyword: light-dark(#7d5a8c, #c0a3cf);
+  --code-string: light-dark(#4a7a4e, #9fbf93);
+  --code-number: light-dark(#985e2b, #d6a47c);
+  --code-comment: light-dark(#6b7078, #8d9299);
+  --code-type: light-dark(#3d6f80, #8db6c4);
+  --code-definition: light-dark(#4a6d8c, #8aa9c6);
+  --code-property: light-dark(#82692f, #d1ba87);
+  --code-tag: light-dark(#b04a3e, #dc8577);
   /* The text column on wide screens: see .content. */
   --column: calc(120ch + 2rem);
   /* The same monospace font everywhere: notes, editor, menus and forms. */

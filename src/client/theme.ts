@@ -10,7 +10,7 @@ const COOKIE = "markling-theme";
 /** About 400 days, the longest lifetime browsers keep a cookie for. */
 const MAX_AGE = 400 * 24 * 60 * 60;
 /** The top bar's colour, for the browser's own toolbar on phones (keep in sync with --bar-bg). */
-const BAR_COLOR = { light: "#ffffff", dark: "#181d23" };
+const BAR_COLOR = { light: "#ffffff", dark: "#1c1d1f" };
 
 export function savedTheme(): Theme {
   const value = new RegExp(`(?:^|;\\s*)${COOKIE}=(light|dark)(?:;|$)`).exec(document.cookie)?.[1];

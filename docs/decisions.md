@@ -203,7 +203,7 @@ Confirmed on the developer's Android phone in Chrome (2026-11-26): the toolbar k
 * Every colour is written once as `light-dark(<light>, <dark>)` in styles.css, chosen by `color-scheme`: `light dark` follows the system, `data-theme="light"` or `"dark"` on the root element forces one. Native controls (scrollbars, checkboxes) follow it too.
 * The browser's own toolbar colour (`theme-color`) matches the top bar in both themes.
 
-**Accent colour: the icon's blue.** Links, primary buttons, the selected theme, the saving dot and the line in the app icon share one muted blue, `#4677b8`, readable as text on white (4.6:1) and under white button text. The icon's first blue (`#60a5fa`) was too light for text on white (2.5:1). The dark theme uses a lighter tint of the same hue, `#7ea0ce` (6.8:1 on the dark background, with dark text on buttons). The code colour for definitions uses the same blue.
+**Accent colour: the icon's blue.** Links, primary buttons, the selected theme, the saving dot and the line in the app icon share one muted blue, readable as text on white and under white button text. The icon's first blue (`#60a5fa`) was too light for text on white (2.5:1). The dark theme uses a lighter tint of the same hue, with dark text on buttons. The code colour for definitions uses the same blue. First `#4677b8` / `#7ea0ce`; since the Slate palette (below), the steel blue `#4a6d8c` / `#8aa9c6`.
 
 **Text, headings and icons.** Body text keeps the near-black `--fg`. Headings, in view mode and in the editor, and the top bar's title share a greyer colour (`--heading`, 7.4:1 on white), so size and weight carry them rather than darkness. Top bar and phone toolbar icons are softer still (`--icon`, 6.5:1 on white), so they recede next to the text. Each colour has a dark-theme value.
 
@@ -225,7 +225,7 @@ The PNGs are made from the SVG with `rsvg-convert` in a throwaway Debian contain
 docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c '
   apt-get update -qq && apt-get install -y -qq librsvg2-bin && cd /icons &&
   rsvg-convert -w 32 -h 32 icon.svg -o icon-32.png &&
-  sed "s/ rx=\"112\"//" icon.svg | rsvg-convert -w 180 -h 180 -b "#1f2933" -o apple-touch-icon.png &&
+  sed "s/ rx=\"112\"//" icon.svg | rsvg-convert -w 180 -h 180 -b "#25272a" -o apple-touch-icon.png &&
   chown 1000:1000 *.png'
 ```
 
@@ -577,4 +577,13 @@ One generic widget covers Todo and Query (Requirements: 27). Todo is `is:open`. 
 * **One row per note, not per link**, like a tag search: the snippet is the line of the note's first such link, then `→` and where it points (marked), as an image's line may show no text at all; the result opens the note at that line. A note with several shows the first; fixing it shows the next.
 * **Cost**, measured with `scripts/bench-index.ts` on 20,000 notes (no broken links in that set): `is:broken` 32 ms, `is:unresolved` 250 ms (every wikilink is checked), `is:open is:unresolved` 430 ms, in line with `is:open` (380 ms) there. Nothing is stored: no index change, no schema version.
 * **The attachment manager's Missing filter**, beside All and Unused, with its count: every file linked to but not there (`GET /api/attachments` now also answers `missing`), by folder and name (no size or date, so the sort list is hidden), each with "Linked from" and the notes, each opening at the line of its first link to it, to fix it there or put the file back. Not clickable as a whole: there is nothing to rename or delete. A `?file=` address for a missing file opens this filter on it. On phones the three choices share the width, in a smaller size, so they fit in one line.
+
+## Slate palette (2026-11-27)
+
+* **Why:** the first greys had a clear blue cast, which made the interface cold and the saturated blue (`#4677b8`) and red (`#c0392b`) loud next to it. Two palettes were compared on the real app (a preview note in light and dark): "Paper", warm stone greys on an off-white page with an ink blue and a brick red, and "Slate". Slate was chosen: it keeps a white page and changes the look least, while every colour gets calmer.
+* **Greys:** near-neutral, with only a trace of cool: text `#25272a` / `#e3e4e6`, page `#ffffff` / `#151617`, surfaces `#f4f5f6` / `#1d1f21`, borders `#d9dbde` / `#3a3d41`. Muted text keeps its contrast (5.2:1 light, 6.8:1 dark).
+* **Steel blue** for the accent, links and tag pills (`#4a6d8c` / `#8aa9c6`): 5.4:1 on white, better than before. **Muted red** for danger and overdue dates (`#b04a3e` / `#dc8577`, 5.4:1 / 6.6:1). A softer yellow for highlights.
+* **Code colours** softened to match (a dusty violet, a sage green, an ochre...), each at least 4.5:1 on the code background in both themes; two light ones (numbers, comments) were darkened to get there.
+* **The app icon** follows: `#25272a` behind the M, the steel blue for the cursor line; its PNGs were made again. The browser toolbar's dark colour (`theme-color`, `BAR_COLOR` in theme.ts) is the new dark top bar, `#1c1d1f`.
+* Only the variables at the top of styles.css changed: every colour still comes from them.
 
