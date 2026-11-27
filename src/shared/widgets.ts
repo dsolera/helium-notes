@@ -49,6 +49,21 @@ export const DEFAULT_LIMIT = 10;
 export const DEFAULT_TAGS_LIMIT = 20;
 export const MAX_LIMIT = 100;
 
+/**
+ * A query widget's rows, fetched with one row more than its limit: without the note the widget
+ * sits in (when `self` is given), cut to the limit. `more` is the server's (more than limit + 1
+ * matched) or whether rows were left over after the cut.
+ */
+export function rowsShown<T extends { path: string }>(
+  rows: T[],
+  more: boolean,
+  limit: number,
+  self: string | null,
+): { rows: T[]; more: boolean } {
+  const kept = self === null ? rows : rows.filter((r) => r.path !== self);
+  return { rows: kept.slice(0, limit), more: more || kept.length > limit };
+}
+
 /** The kind of widget a fenced block is, from its info string's first word, or null for code. */
 export function widgetKind(info: string): WidgetKind | null {
   const word = /^(\S+)/.exec(info.trim())?.[1];

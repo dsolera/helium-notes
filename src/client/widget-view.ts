@@ -3,7 +3,8 @@
  * ```query or ```tags block (markdown.ts) is filled once the note is on the page.
  *
  * - Query: the results of its query, from the same search API and in the same rows as the
- *   search page, compact: no snippets. Open tasks can be ticked from the widget; the task's
+ *   search page, compact: no snippets. The note it sits in is left out of its notes (Home is not
+ *   listed in its own "Recently changed"); that note's tasks are not. Open tasks can be ticked from the widget; the task's
  *   note is saved with the same version check as any save.
  * - Tags: every tag with its number of notes, nested tags under their parents.
  */
@@ -11,13 +12,15 @@ import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
 import { noteUrl, tagUrl } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
-import { parseTagsWidget, parseWidget, tagTree, type QueryWidget, type TagNode, type TagsWidget } from "../shared/widgets";
+import { parseTagsWidget, parseWidget, rowsShown, tagTree, type QueryWidget, type TagNode, type TagsWidget } from "../shared/widgets";
 import { fileItem, lineAnchor, markedText, noteItem, taskDetails, type SearchResponse, type TaskResult } from "./search-view";
 import { setTask } from "./tasks";
 
 let parser: ReturnType<typeof createParser> | null = null;
 
 export interface WidgetOptions {
+  /** The note the widgets sit in: its query widgets leave it out of their notes. */
+  path: string;
   /** Called after a task was ticked in a note: the note shown may be that one. */
   onNoteChanged: (path: string) => void;
 }
@@ -123,7 +126,8 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions): Pr
   let body: SearchResponse;
   try {
     const sort = w.sort ? `&sort=${w.sort}` : "";
-    body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(w.query)}&limit=${w.limit}${sort}`);
+    // One more than shown: room to leave out the note the widget sits in.
+    body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(w.query)}&limit=${w.limit + 1}${sort}`);
   } catch (err) {
     el.replaceChildren(title, h("p", { class: "widget-status error" }, errorMessage(err)));
     el.style.minHeight = "";
@@ -133,13 +137,18 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions): Pr
 
   const groups: [string, HTMLLIElement[], boolean][] = [];
   if (w.show === null || w.show === "notes") {
-    const rows = body.results.map((r) => noteItem(r, w.sort === "modified" ? [document.createTextNode(changedWhen(r.modified))] : [], r.line ?? undefined));
-    groups.push(["Notes", rows, body.more]);
+    const notes = rowsShown(body.results, body.more, w.limit, options.path);
+    const rows = notes.rows.map((r) => noteItem(r, w.sort === "modified" ? [document.createTextNode(changedWhen(r.modified))] : [], r.line ?? undefined));
+    groups.push(["Notes", rows, notes.more]);
   }
   if (w.show === null || w.show === "tasks") {
-    groups.push(["Tasks", body.tasks.map((t) => taskRow(t, el, w, options)), body.moreTasks]);
+    const tasks = rowsShown(body.tasks, body.moreTasks, w.limit, null);
+    groups.push(["Tasks", tasks.rows.map((t) => taskRow(t, el, w, options)), tasks.more]);
   }
-  if (w.show === null || w.show === "files") groups.push(["Files", body.files.map(fileItem), body.moreFiles]);
+  if (w.show === null || w.show === "files") {
+    const files = rowsShown(body.files, body.moreFiles, w.limit, null);
+    groups.push(["Files", files.rows.map(fileItem), files.more]);
+  }
 
   const shown = groups.filter(([, rows]) => rows.length > 0);
   const more = groups.some(([, , m]) => m);

@@ -507,7 +507,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   /** Query widgets in view mode. A task ticked in one may be in this very note: show it as saved. */
-  const widgetOptions = { onNoteChanged: (changed: string) => void (changed === path && reloadNote()) };
+  const widgetOptions = { path, onNoteChanged: (changed: string) => void (changed === path && reloadNote()) };
 
   /**
    * Shows the note's latest version where the reader is, after a task in it was ticked from a

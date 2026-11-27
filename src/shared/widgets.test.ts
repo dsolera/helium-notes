@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseTagsWidget, parseWidget, tagTree, widgetKind } from "./widgets";
+import { parseTagsWidget, parseWidget, rowsShown, tagTree, widgetKind } from "./widgets";
 
 describe("query widgets", () => {
   test("only blocks whose language is query or tags", () => {
@@ -62,4 +62,19 @@ test("the tag tree: nested under parents, most used first or by name, from a roo
   expect(flat(tagTree(tags, { sort: "name", root: null }))).toEqual(["garden 3", "  garden/fruit 1", "  garden/veg 2", "journal 5", "work 3"]);
   expect(flat(tagTree(tags, { sort: "count", root: "garden" }))).toEqual(["garden 3", "  garden/veg 2", "  garden/fruit 1"]);
   expect(tagTree(tags, { sort: "count", root: "gard" })).toEqual([]);
+});
+
+describe("rows shown by a query widget (fetched with one row over its limit)", () => {
+  const rows = (...paths: string[]) => paths.map((path) => ({ path }));
+
+  test("the note it sits in is left out, and the row after it takes its place", () => {
+    expect(rowsShown(rows("Home", "A", "B"), false, 2, "Home")).toEqual({ rows: rows("A", "B"), more: false });
+    expect(rowsShown(rows("A", "Home", "B"), true, 2, "Home")).toEqual({ rows: rows("A", "B"), more: true });
+  });
+
+  test("without it, the extra row only says there is more", () => {
+    expect(rowsShown(rows("A", "B", "C"), false, 2, "Home")).toEqual({ rows: rows("A", "B"), more: true });
+    expect(rowsShown(rows("A", "B"), false, 2, "Home")).toEqual({ rows: rows("A", "B"), more: false });
+    expect(rowsShown(rows("Home", "B", "C"), false, 2, null)).toEqual({ rows: rows("Home", "B"), more: true });
+  });
 });

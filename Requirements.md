@@ -78,7 +78,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 ### Widgets
 
 27. Notes can embed predefined widgets that are rendered in view mode:
-    * **Query**: the notes, tasks or files matching any search query, for example all notes tagged `#pinned`. It is written as a fenced code block in the `query` language, so it stays readable in other editors. Settings on its opening line set a title, the number of rows, which group to show, and how notes are sorted (best match, name, or most recently changed). Tasks can be ticked from the widget.
+    * **Query**: the notes, tasks or files matching any search query, for example all notes tagged `#pinned`. It is written as a fenced code block in the `query` language, so it stays readable in other editors. Settings on its opening line set a title, the number of rows, which group to show, and how notes are sorted (best match, name, or most recently changed). Tasks can be ticked from the widget. The note holding the widget is not listed among its notes (its tasks are).
     * **Todo**: a query widget for `is:open`. Open tasks across all notes, sorted by due date, overdue items highlighted.
     * **Tags**: all tags, sorted by number of notes (or by name), nested tags under their parent. Written as a fenced code block in the `tags` language; it may name one tag to show only that tag and the ones nested under it.
 28. Widgets are fixed, built-in features configured with a few parameters. They are not scripts.
