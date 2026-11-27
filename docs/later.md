@@ -133,3 +133,29 @@ Ideas after the query and Tags widgets, agreed for later.
 * **Insert a widget from the editor:** a button in the phone toolbar (Requirements: 33) that adds a ```` ```query ```` block with the cursor inside, since backticks are awkward to type on a phone.
 * **Group tasks by note** in a query widget (`group=note`): the note's name as a heading, its tasks under it, for long Todo lists.
 
+
+## Home is a note: `Home.md` (2026-11-27)
+
+**Today.** Home (`/`) is a fixed page listing every note, top-level ones first, then one group per folder (views.ts). It cannot be changed, and with many notes it becomes a long list.
+
+**Agreed.** Home is an ordinary note, `Home.md` at the top of the notes folder, shown at `/` in view mode like any other note: Edit, widgets and ticking tasks all work there.
+
+* **A magic name**, like `Default.md` among the templates (decisions.md, "New notes and templates"). It is not configurable for now. It could become a setting in `config.yaml` later, next to the journal folder (Requirements: 26).
+* **Its first content** starts with a query widget for the last 20 notes changed:
+
+  ````markdown
+  # Home
+
+  ```query title="Recently changed" show=notes sort=modified limit=20
+  is:note
+  ```
+  ````
+
+* **Created once**, as `Default.md` is: when the notes folder is created on a first start, and added to the samples. After that, Markling never writes it by itself. A `Home.md` deleted or renamed on purpose does not come back silently. Instead `/` says there is no home note and offers to create it with that content in one tap.
+* **Addresses.** `/` shows it, with "Home" as the title. Its own address (`/Home`) works too. The Home buttons (top bar, bottom bar) lead to `/`.
+* **Open points:**
+  * Home itself shows up in its own "Recently changed" list after it is edited. The query syntax has no way yet to leave one note out by path. Possible fixes: such a term, or the widget leaving out the note it sits in ("This note" in "More for widgets" above).
+  * Renaming or deleting Home from `/` must then open the fallback above, not a missing note.
+  * The list of every note by folder goes away from Home. The search page covers it (`is:note`, sorted by name). A widget grouping notes by folder could bring it back if missed.
+
+**Why later.** Not built yet. Requirements gets a new item (Viewing and editing, or Widgets) when it is.
