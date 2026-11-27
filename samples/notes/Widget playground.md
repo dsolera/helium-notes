@@ -2,7 +2,7 @@
 
 A place to try query widgets. Each ```query block shows the results of its search. Change the settings with Edit, then press Done to see the result.
 
-Settings on the opening line: `title="…"`, `limit=` (1–100), `show=notes|tasks|files`, `sort=relevance|name|modified`.
+Settings on the opening line: `title="…"`, `limit=` (1–100), `show=notes|tasks|files`, `sort=relevance|name|modified`, `open=top|line` (where a row opens its note: at the top, or at the line found).
 
 ## Some tasks to tick
 
@@ -58,6 +58,18 @@ Two tags: notes that have both. A `-` leaves a tag out.
 
 ```query title="Anything about gardens" limit=5
 garden
+```
+
+## Where a row opens its note
+
+A row opens its note at the top. With `open=line`, it opens at the line the search found, highlighted: here the line where "seedlings" is written.
+
+```query title="Opens at the top" show=notes limit=3
+seedlings
+```
+
+```query title="Opens at the line" show=notes limit=3 open=line
+seedlings
 ```
 
 ## Mistakes show as errors

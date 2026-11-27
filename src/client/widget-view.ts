@@ -138,7 +138,7 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions): Pr
   const groups: [string, HTMLLIElement[], boolean][] = [];
   if (w.show === null || w.show === "notes") {
     const notes = rowsShown(body.results, body.more, w.limit, options.path);
-    const rows = notes.rows.map((r) => noteItem(r, w.sort === "modified" ? [document.createTextNode(changedWhen(r.modified))] : [], r.line ?? undefined));
+    const rows = notes.rows.map((r) => noteItem(r, w.sort === "modified" ? [document.createTextNode(changedWhen(r.modified))] : [], w.open === "line" ? (r.line ?? undefined) : undefined));
     groups.push(["Notes", rows, notes.more]);
   }
   if (w.show === null || w.show === "tasks") {
@@ -166,8 +166,8 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions): Pr
 }
 
 /**
- * A task in a widget: a real checkbox (ticks it in its note) beside a link to the task's line,
- * with its note and due date under it.
+ * A task in a widget: a real checkbox (ticks it in its note) beside a link to its note (at the
+ * task's line with `open=line`), with its note and due date under it.
  */
 function taskRow(task: TaskResult, el: HTMLElement, w: QueryWidget, options: WidgetOptions): HTMLLIElement {
   const box = h("input", {
@@ -183,7 +183,7 @@ function taskRow(task: TaskResult, el: HTMLElement, w: QueryWidget, options: Wid
     h("label", { class: "widget-box" }, box),
     h(
       "a",
-      { href: noteUrl(task.path) + lineAnchor(task.line), "data-nav": true, class: task.checked ? "task-result done" : "task-result" },
+      { href: noteUrl(task.path) + lineAnchor(w.open === "line" ? task.line : undefined), "data-nav": true, class: task.checked ? "task-result done" : "task-result" },
       h("span", { class: "item-head" }, h("span", { class: "task-text" }, ...markedText(task.text))),
       taskDetails(task),
     ),

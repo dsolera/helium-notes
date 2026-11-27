@@ -123,7 +123,7 @@ is:open due<=today+7
 ```
 ````
 
-* `query` shows a search's results. Settings on its first line: `title="…"`, `limit=10` (1 to 100), `show=notes|tasks|files` (one group only), `sort=relevance|name|modified`. The note the widget sits in is not listed among its notes.
+* `query` shows a search's results. Settings on its first line: `title="…"`, `limit=10` (1 to 100), `show=notes|tasks|files` (one group only), `sort=relevance|name|modified`, `open=top|line` (a row opens its note at the top, the default, or at the line found: the task, the matching words). The note the widget sits in is not listed among its notes.
 * `tags` lists the tags with their number of notes, nested tags under their parent. Settings: `title="…"`, `limit=20`, `sort=count|name`. A tag on its second line shows only that tag and the ones under it.
 
 ### Custom icon

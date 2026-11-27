@@ -601,3 +601,9 @@ Requirements 6: a note open here and changed on another device, or by another to
 * **Widgets** in view mode refresh when the app returns to the foreground: with the app left open on Home or a dashboard, their results stay current. Not every minute: results moving under the reader's finger would be worse.
 * Shared later with the service worker's background sync (later.md, "Save unsaved edits in the background").
 
+## Widget rows open notes at the top (2026-11-27)
+
+* **Why:** widget rows first opened their note at the line the search found (`#L…`), like the search page. On Home or a dashboard, where a widget is a list of notes to go to, landing in the middle of a note, with a line highlighted, was not convenient.
+* **Now:** a row opens its note at the top by default, notes and tasks alike. `open=line` on the block's opening line brings back the line, for a widget where it helps (a Todo list over long notes). Any other value is an error shown in the widget, like the other settings.
+* The search page keeps opening at the line: there the line is why a note was found. "More in search" leads there too.
+

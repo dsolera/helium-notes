@@ -4,7 +4,7 @@
  * Shared by the renderer (which leaves a placeholder), the index (which leaves their text out)
  * and the client code that fills them (widget-view.ts).
  *
- *     ```query title="This week" limit=5 show=tasks sort=name
+ *     ```query title="This week" limit=5 show=tasks sort=name open=line
  *     is:open due<=today+7
  *     ```
  *
@@ -31,7 +31,16 @@ export interface QueryWidget {
   show: Show | null;
   /** Null: best match first when the query has words, by name otherwise (the server's default). */
   sort: Sort | null;
+  /**
+   * Where a row opens its note: at the top (the default: a widget used as a list of notes, on
+   * Home or a dashboard), or at the line the search found (a task, the matching words), as the
+   * search page does.
+   */
+  open: Open;
 }
+
+export const OPENS = ["top", "line"] as const;
+export type Open = (typeof OPENS)[number];
 
 /** The Tags widget: every tag with its number of notes, nested tags under their parents. */
 export interface TagsWidget {
@@ -98,7 +107,7 @@ const LIMIT_ERROR = `limit must be a whole number from 1 to ${MAX_LIMIT}`;
  * body, or an error to show in its place: an unknown setting, a bad value, or no query.
  */
 export function parseWidget(info: string, body: string): { widget: QueryWidget } | { error: string } {
-  const widget: QueryWidget = { query: body.split("\n").map((l) => l.trim()).filter(Boolean).join(" "), title: null, limit: DEFAULT_LIMIT, show: null, sort: null };
+  const widget: QueryWidget = { query: body.split("\n").map((l) => l.trim()).filter(Boolean).join(" "), title: null, limit: DEFAULT_LIMIT, show: null, sort: null, open: "top" };
   const list = settings(info);
   if ("error" in list) return list;
   for (const [name, value] of list) {
@@ -115,7 +124,11 @@ export function parseWidget(info: string, body: string): { widget: QueryWidget }
       const sort = parseSort(value);
       if (!sort) return { error: "sort must be relevance, name or modified" };
       widget.sort = sort;
-    } else return { error: `Unknown setting: ${name} (title, limit, show, sort)` };
+    } else if (name === "open") {
+      const open = OPENS.find((o) => o === value);
+      if (!open) return { error: `open must be ${OPENS.join(" or ")}` };
+      widget.open = open;
+    } else return { error: `Unknown setting: ${name} (title, limit, show, sort, open)` };
   }
   if (!widget.query) return { error: "No query: write it on the lines inside the block" };
   return { widget };
