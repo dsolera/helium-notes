@@ -68,6 +68,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 
 22. Full-text search covers note contents, note names, hashtags, attributes and attachment names.
 23. A single query syntax is used both in the search box and in widgets, for example: `"exact phrase" #tag status:waiting due<2026-12-31 is:task`.
+    * `is:broken` finds the notes with a link or image whose target is gone (a missing file, or a relative link to a missing note); `is:unresolved` the notes with a wikilink to a note that does not exist yet. Each result shows the line of the first such link.
 24. Search uses a well-known, actively maintained open-source engine that runs inside the container (SQLite FTS5).
 
 ### Journal
@@ -91,7 +92,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 29. Files can be attached by pasting or dropping them into the editor, or by picking them (including from the phone camera). A link is inserted into the note.
     * An attached file is saved in an `attachments` subfolder next to the note: a file attached to `notes/projects/Plan.md` goes to `notes/projects/attachments/`, and the inserted link is relative (`attachments/photo.jpg`). If a file with that name already exists, a number is added to the new one. One folder per note folder, shared by its notes: not one global folder, and not one per note.
     * Images are inserted as images (`![photo](attachments/photo.jpg)`) on a line of their own, other files as links. A pasted image without a name of its own gets the date and time (`Pasted image 20261127143015.png`). Markdown files are not attached: they would become notes.
-30. An attachment manager lists all attachments (every file in the notes folder that is not a note, wherever it is), shows which notes use each one, finds unused attachments, and renames, moves or deletes them. It is reached from the user menu, and from the files in search results and widgets.
+30. An attachment manager lists all attachments (every file in the notes folder that is not a note, wherever it is), shows which notes use each one, finds unused attachments, and renames, moves or deletes them. It also lists the missing files: those notes link to or show that are not there, each with the notes linking to it, opening at the line of the link. It is reached from the user menu, and from the files in search results and widgets.
 
 ### Mobile, PWA and offline
 

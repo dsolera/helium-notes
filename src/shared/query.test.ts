@@ -60,3 +60,11 @@ describe("query parser", () => {
     expect(parseQuery("https://example.com 10:30 status: 1a:b").map((t) => t.kind)).toEqual(["word", "word", "word", "word"]);
   });
 });
+
+test("is:broken and is:unresolved are terms; other is: values are attributes", () => {
+  expect(parseQuery("is:broken -is:Unresolved is:gone")).toEqual([
+    { kind: "is", what: "broken", negated: false },
+    { kind: "is", what: "unresolved", negated: true },
+    { kind: "attribute", name: "is", op: "=", value: "gone", negated: false },
+  ]);
+});

@@ -179,6 +179,9 @@ const queries = [
   "is:open",
   "is:open due<today+7",
   "is:task #tag50 garden",
+  "is:broken",
+  "is:unresolved",
+  "is:open is:unresolved",
   "zzz",
 ];
 for (const q of queries) {

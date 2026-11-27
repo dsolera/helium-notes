@@ -684,7 +684,21 @@ button.danger {
 
 .segmented button {
   padding: 0 0.875rem;
+  white-space: nowrap;
   border-radius: 0;
+}
+
+/* On phones the choices share the width; the attachment manager's three fit in one line. */
+@media (max-width: 767px) {
+  .attachment-controls .segmented {
+    flex: 1 1 100%;
+  }
+
+  .attachment-controls .segmented button {
+    flex: 1 1 auto;
+    padding: 0 0.375rem;
+    font-size: 0.875rem;
+  }
 }
 
 .segmented button + button {
@@ -751,6 +765,43 @@ button.danger {
 
 .attachment-unused {
   color: var(--danger);
+}
+
+/*
+ * A missing file (the Missing filter): not a link itself, like the other rows, but a row holding
+ * links to the notes that point to it, each a full-height touch target.
+ */
+.attachment-missing {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.25rem 0.25rem;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.attachment-missing .attachment-ext {
+  font-size: 1.25rem;
+  color: var(--danger);
+}
+
+.attachment-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+}
+
+.item-list .attachment-missing a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  border: 0;
 }
 
 .attachment-none {

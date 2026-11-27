@@ -187,6 +187,16 @@ export interface Attachment {
   usedIn: { path: string; name: string; folder: string }[];
 }
 
+/** A file that notes link to or show, but that is not in the notes folder (Requirements: 30). */
+export interface MissingFile {
+  /** Where the links point, inside the notes folder, with its extension. */
+  path: string;
+  name: string;
+  folder: string;
+  /** The notes linking to it, each with the line (from 0) of its first such link. */
+  usedIn: { path: string; name: string; folder: string; line: number }[];
+}
+
 /** A tag (lowercased, as indexed) and how many notes have it or a tag nested under it. */
 export interface TagCount {
   tag: string;
@@ -580,6 +590,77 @@ export class NoteIndex {
       .sort(byPath);
   }
 
+  /** Every file that notes link to or show but that is not there, with those notes (Requirements: 30). */
+  missingFiles(): MissingFile[] {
+    this.noticeDeleted();
+    const rows = this.db
+      .query<{ target: string; path: string; name: string; folder: string; line: number }, []>(
+        `SELECT l.target, n.path, n.name, n.folder, min(l.line) AS line FROM links l JOIN notes n ON n.id = l.note_id
+         WHERE l.kind = 'file' AND NOT EXISTS (SELECT 1 FROM files f WHERE f.path = l.target)
+         GROUP BY l.target, n.id`,
+      )
+      .all();
+    const byFile = new Map<string, MissingFile>();
+    for (const r of rows) {
+      let file = byFile.get(r.target);
+      if (!file) byFile.set(r.target, (file = { path: r.target, name: noteName(r.target), folder: noteFolder(r.target), usedIn: [] }));
+      file.usedIn.push({ path: r.path, name: r.name, folder: r.folder, line: r.line });
+    }
+    const byPath = (a: { path: string }, b: { path: string }) => a.path.localeCompare(b.path);
+    for (const f of byFile.values()) f.usedIn.sort(byPath);
+    return [...byFile.values()].sort(byPath);
+  }
+
+  /**
+   * Wikilinks to notes that do not exist (`is:unresolved`), resolved as the client does
+   * (resolveWikilink): a name alone exists when a note has that name, in any case; with a folder,
+   * when a note's path is it or ends with it. Of one note when `noteId` is given. Names are
+   * compared in SQL through the indexed `name_key`; only links with a folder are checked here.
+   */
+  private unresolvedLinks(noteId?: number): { note_id: number; target: string; line: number; context: string }[] {
+    type Row = { note_id: number; target: string; line: number; context: string; candidates: string | null };
+    const rows = this.db
+      .query<Row, number[]>(
+        `SELECT l.note_id, l.target, l.line, l.context,
+           CASE WHEN instr(l.target, '/') > 0
+             THEN (SELECT group_concat(m.path, char(10)) FROM notes m WHERE m.name_key = l.target_key) END AS candidates
+         FROM links l
+         WHERE l.kind = 'wiki' ${noteId === undefined ? "" : "AND l.note_id = ?"}
+           AND (instr(l.target, '/') > 0 OR NOT EXISTS (SELECT 1 FROM notes m WHERE m.name_key = l.target_key))
+         ORDER BY l.note_id, l.line`,
+      )
+      .all(...(noteId === undefined ? [] : [noteId]));
+    return rows.filter((r) => {
+      if (!r.target.includes("/")) return true;
+      const t = r.target.toLowerCase();
+      return !(r.candidates ?? "").split("\n").some((p) => p && (p.toLowerCase() === t || p.toLowerCase().endsWith("/" + t)));
+    });
+  }
+
+  /** The SQL condition that `column` (a note id) has, or lacks, a broken or unresolved link. */
+  private linkCondition(t: IsTerm, column: string): { sql: string; params: string[] } {
+    const op = t.negated ? "NOT IN" : "IN";
+    if (t.what === "broken") return { sql: `${column} ${op} (SELECT l.note_id FROM links l WHERE ${BROKEN_LINK})`, params: [] };
+    const ids = [...new Set(this.unresolvedLinks().map((r) => r.note_id))];
+    return { sql: `${column} ${op} (SELECT value FROM json_each(?))`, params: [JSON.stringify(ids)] };
+  }
+
+  /** For a note found by `is:broken` or `is:unresolved` alone: the line of its first such link, with its target. */
+  private linkSnippet(id: number, what: string): Found {
+    const row =
+      what === "broken"
+        ? this.db
+            .query<{ target: string; line: number; context: string }, [number]>(
+              `SELECT l.target, l.line, l.context FROM links l WHERE l.note_id = ? AND ${BROKEN_LINK} ORDER BY l.line LIMIT 1`,
+            )
+            .get(id)
+        : this.unresolvedLinks(id)[0];
+    if (!row) return { text: "", line: null };
+    // The line as it reads, then where the link points (an image's line may show no text at all).
+    const target = MARK_START + row.target + MARK_END;
+    return { text: row.context ? `${row.context} → ${target}` : target, line: row.line };
+  }
+
   /** The notes with a link to the file at `path` (an image or a link): those to rewrite when it moves. */
   fileUsers(path: string): string[] {
     return this.db
@@ -671,7 +752,7 @@ export class NoteIndex {
     q.is = q.is.filter((t) => t.what !== "note");
     if (q.is.some((t) => !t.negated || t.what !== "task")) return { ...none, ...this.searchTasks(q, limit, now) };
     const { positive, negative, tags } = q;
-    const filters = [...q.tags, ...q.attributes, ...q.has];
+    const filters = [...q.tags, ...q.attributes, ...q.has, ...q.links];
     const filtered = filters.some((t) => !t.negated);
     if (notes.some((t) => t.negated)) {
       // Files only. They have no tags or attributes: none has one, every one lacks it.
@@ -705,6 +786,11 @@ export class NoteIndex {
     for (const t of q.has) {
       where.push(`n.id ${t.negated ? "NOT IN" : "IN"} (SELECT note_id FROM attributes WHERE name = ?)`);
       params.push(t.name);
+    }
+    for (const t of q.links) {
+      const cond = this.linkCondition(t, "n.id");
+      where.push(cond.sql);
+      params.push(...cond.params);
     }
     const exact = positive.map((t) => t.text).join(" ").toLowerCase();
     // Best match first only when there are words to match; by name otherwise.
@@ -801,6 +887,12 @@ export class NoteIndex {
       where.push(t.negated ? `NOT ${sql}` : sql);
       params.push(t.name, ...cond.params, t.name, t.name, ...cond.params);
     }
+    // `is:broken`, `is:unresolved`: the tasks of the notes with (or without) such links.
+    for (const t of q.links) {
+      const cond = this.linkCondition(t, "t.note_id");
+      where.push(cond.sql);
+      params.push(...cond.params);
+    }
     // A task matching every word has its note's text, name or folder matching them all: the
     // note's full-text index narrows the candidates before the exact check below.
     if (q.positive.length) {
@@ -845,12 +937,13 @@ export class NoteIndex {
     };
   }
 
-  /** For a note found without words: the line with the tag or attribute searched, marked. */
+  /** For a note found without words: the line with the tag, attribute or link searched, marked. */
   private filterSnippet(id: number, q: Classified, now: Date): Found {
     const tag = q.tags.find((t) => !t.negated);
     if (tag) return this.tagSnippet(id, tag.tag);
     const t = [...q.attributes, ...q.has].find((a) => !a.negated);
-    if (!t) return { text: "", line: null };
+    const link = q.links.find((l) => !l.negated);
+    if (!t) return link ? this.linkSnippet(id, link.what) : { text: "", line: null };
     const cond = t.kind === "attribute" ? attributeCondition(t, now) : { sql: "1", params: [] };
     const row = this.db
       .query<{ context: string; name: string; value: string; line: number }, (string | number)[]>(
@@ -1027,7 +1120,10 @@ interface Classified {
   tags: TagTerm[];
   attributes: AttributeTerm[];
   has: HasTerm[];
+  /** `is:task`, `is:open`, `is:done`, `is:note`: what is searched. */
   is: IsTerm[];
+  /** `is:broken`, `is:unresolved`: filters on the notes' links. */
+  links: IsTerm[];
 }
 
 function classify(terms: Term[]): Classified {
@@ -1038,9 +1134,20 @@ function classify(terms: Term[]): Classified {
     tags: terms.filter((t): t is TagTerm => t.kind === "tag"),
     attributes: terms.filter((t): t is AttributeTerm => t.kind === "attribute"),
     has: terms.filter((t): t is HasTerm => t.kind === "has"),
-    is: terms.filter((t): t is IsTerm => t.kind === "is"),
+    is: terms.filter((t): t is IsTerm => t.kind === "is" && !LINK_FILTERS.has(t.what)),
+    links: terms.filter((t): t is IsTerm => t.kind === "is" && LINK_FILTERS.has(t.what)),
   };
 }
+
+/** `is:` values that filter notes by their links rather than choosing what is searched. */
+const LINK_FILTERS = new Set<string>(["broken", "unresolved"]);
+
+/**
+ * Links whose target is gone (`is:broken`): an image or link to a file that is not in the notes
+ * folder, or a relative Markdown link to a note that does not exist. On a links row `l`.
+ */
+const BROKEN_LINK = `((l.kind = 'file' AND NOT EXISTS (SELECT 1 FROM files f WHERE f.path = l.target))
+  OR (l.kind = 'md' AND NOT EXISTS (SELECT 1 FROM notes m WHERE m.path = l.target)))`;
 
 /** A tag, or one nested under it: parameters tag, its length + 1, tag + "/". */
 const TAG_MATCH = "(tag = ? OR substr(tag, 1, ?) = ?)";

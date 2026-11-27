@@ -462,12 +462,13 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
 
   /**
    * The attachment manager's list (Requirements: 30): `GET /api/attachments`, every file in the
-   * notes folder that is not a note, with its size and the notes using it. The index is brought
+   * notes folder that is not a note, with its size and the notes using it, and (`missing`) the
+   * files notes link to that are not there, with those notes. The index is brought
    * up to date first, so a file just added or removed by another tool is listed as it is.
    */
   r.get("/attachments", async (c) => {
     await index.rescan().catch(() => {});
-    return c.json({ files: index.attachments() }, 200, { "Cache-Control": "no-store" });
+    return c.json({ files: index.attachments(), missing: index.missingFiles() }, 200, { "Cache-Control": "no-store" });
   });
 
   /**

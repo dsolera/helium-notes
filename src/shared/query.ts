@@ -11,6 +11,8 @@
  * - `has:name`: an attribute with any value;
  * - `is:task`, `is:open`, `is:done`: tasks instead of notes (open or done ones);
  * - `is:note`: every note (`is:note sort=modified` in a widget: the latest notes);
+ * - `is:broken`: notes with a link or image whose file is gone, or a relative link to a missing
+ *   note; `is:unresolved`: notes with a wikilink to a note that does not exist (yet);
  * - `-` before any of them: without it; alone, everything else (`-#tag`: every note without the
  *   tag, and every file; `-is:done` is `is:open`; `-is:note` lists files);
  *
@@ -22,7 +24,11 @@ export type Term =
   | { kind: "tag"; tag: string; negated: boolean }
   | { kind: "attribute"; name: string; op: Comparison; value: string; negated: boolean }
   | { kind: "has"; name: string; negated: boolean }
-  | { kind: "is"; what: "task" | "open" | "done" | "note"; negated: boolean };
+  | { kind: "is"; what: IsWhat; negated: boolean };
+
+/** What `is:` selects. */
+export const IS_VALUES = ["task", "open", "done", "note", "broken", "unresolved"] as const;
+export type IsWhat = (typeof IS_VALUES)[number];
 
 export type Comparison = "=" | "<" | "<=" | ">" | ">=";
 
@@ -53,8 +59,8 @@ function attributeTerm(text: string, negated: boolean): { term: Term; length: nu
   if (op === "=" && name === "has" && /^\p{L}[\p{L}\p{N}_-]*$/u.test(value)) {
     return { term: { kind: "has", name: value.toLowerCase(), negated }, length };
   }
-  if (op === "=" && name === "is" && /^(task|open|done|note)$/i.test(value)) {
-    return { term: { kind: "is", what: value.toLowerCase() as "task" | "open" | "done" | "note", negated }, length };
+  if (op === "=" && name === "is" && (IS_VALUES as readonly string[]).includes(value.toLowerCase())) {
+    return { term: { kind: "is", what: value.toLowerCase() as IsWhat, negated }, length };
   }
   return { term: { kind: "attribute", name, op, value, negated }, length };
 }

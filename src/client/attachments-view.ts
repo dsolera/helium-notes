@@ -1,7 +1,8 @@
 /**
  * The attachment manager (Requirements: 30), at `/settings/attachments`: every file in the notes
  * folder that is not a note, with the notes using it. Filter by name, show only the unused ones,
- * sort by name, size or date. A file opens a dialog with its preview, the notes using it, and
+ * sort by name, size or date. Missing lists the files notes link to that are not there, each with
+ * links to those notes at the line of the link. A file opens a dialog with its preview, the notes using it, and
  * Rename (name and folder: the server moves it and updates the links to it) or Delete.
  * `?file=path` opens that file's dialog at once: search results and widgets link here.
  */
@@ -20,7 +21,18 @@ interface Attachment {
   usedIn: { path: string; name: string; folder: string }[];
 }
 
+/** A file notes link to that is not in the notes folder (search-index.ts, missingFiles). */
+interface MissingFile {
+  path: string;
+  name: string;
+  folder: string;
+  usedIn: { path: string; name: string; folder: string; line: number }[];
+}
+
 type Sort = "name" | "size" | "modified";
+
+/** What the list shows: every file, the unused ones, or the missing ones. */
+type Mode = "all" | "unused" | "missing";
 
 const SORTS: [Sort, string][] = [
   ["name", "By folder and name"],
@@ -59,8 +71,9 @@ function tile(file: Attachment): HTMLElement {
 export function attachmentsView(): View {
   const params = new URLSearchParams(location.search);
   let files: Attachment[] = [];
+  let missing: MissingFile[] = [];
   let noteFolders: string[] = [];
-  let unusedOnly = false;
+  let mode: Mode = "all";
   let sort: Sort = "name";
 
   const banner = h("div", { class: "banners" });
@@ -75,18 +88,23 @@ export function attachmentsView(): View {
   });
   const allButton = h("button", { type: "button", "aria-pressed": "true" }, "All");
   const unusedButton = h("button", { type: "button", "aria-pressed": "false" }, "Unused");
+  const missingButton = h("button", { type: "button", "aria-pressed": "false" }, "Missing");
   const sortSelect = h("select", { class: "attachment-sort", "aria-label": "Sort" }, ...SORTS.map(([v, label]) => h("option", { value: v }, label)));
   const summary = h("p", { class: "search-status muted", role: "status" }, "Loading…");
   const list = h("ul", { class: "item-list attachment-list", "aria-label": "Attachments" });
 
-  function setUnused(value: boolean): void {
-    unusedOnly = value;
-    allButton.setAttribute("aria-pressed", String(!value));
-    unusedButton.setAttribute("aria-pressed", String(value));
+  function setMode(value: Mode): void {
+    mode = value;
+    allButton.setAttribute("aria-pressed", String(value === "all"));
+    unusedButton.setAttribute("aria-pressed", String(value === "unused"));
+    missingButton.setAttribute("aria-pressed", String(value === "missing"));
+    // Missing files have no size or date: they are listed by folder and name.
+    sortSelect.hidden = value === "missing";
     show();
   }
-  allButton.addEventListener("click", () => setUnused(false));
-  unusedButton.addEventListener("click", () => setUnused(true));
+  allButton.addEventListener("click", () => setMode("all"));
+  unusedButton.addEventListener("click", () => setMode("unused"));
+  missingButton.addEventListener("click", () => setMode("missing"));
   filter.addEventListener("input", () => show());
   sortSelect.addEventListener("change", () => {
     sort = sortSelect.value as Sort;
@@ -100,10 +118,11 @@ export function attachmentsView(): View {
   async function load(): Promise<void> {
     try {
       const [listed, notes] = await Promise.all([
-        api<{ files: Attachment[] }>("GET", "/api/attachments"),
+        api<{ files: Attachment[]; missing: MissingFile[] }>("GET", "/api/attachments"),
         api<{ notes: NoteEntry[] }>("GET", "/api/notes").catch(() => ({ notes: [] as NoteEntry[] })),
       ]);
       files = listed.files;
+      missing = listed.missing;
       noteFolders = [...new Set(notes.notes.map((n) => noteFolder(n.path)).filter(Boolean))];
     } catch (err) {
       summary.textContent = "";
@@ -116,7 +135,12 @@ export function attachmentsView(): View {
   function show(): void {
     const unused = files.filter((f) => f.usedIn.length === 0);
     const words = filter.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const shown = (unusedOnly ? unused : files).filter((f) => words.every((w) => f.path.toLowerCase().includes(w)));
+    const matches = (f: { path: string }) => words.every((w) => f.path.toLowerCase().includes(w));
+    unusedButton.textContent = `Unused (${unused.length})`;
+    allButton.textContent = `All (${files.length})`;
+    missingButton.textContent = `Missing (${missing.length})`;
+    if (mode === "missing") return showMissing(missing.filter(matches));
+    const shown = (mode === "unused" ? unused : files).filter(matches);
     const order: Record<Sort, (a: Attachment, b: Attachment) => number> = {
       name: (a, b) => a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name),
       size: (a, b) => b.size - a.size || a.path.localeCompare(b.path),
@@ -124,8 +148,6 @@ export function attachmentsView(): View {
     };
     shown.sort(order[sort]);
     const total = (list: Attachment[]) => formatSize(list.reduce((sum, f) => sum + f.size, 0));
-    unusedButton.textContent = `Unused (${unused.length})`;
-    allButton.textContent = `All (${files.length})`;
     summary.textContent = !files.length
       ? "No attachments yet. Files attached to notes, and any other file in the notes folder, show up here."
       : `${files.length} ${files.length === 1 ? "file" : "files"}, ${total(files)}` +
@@ -165,6 +187,45 @@ export function attachmentsView(): View {
       ),
     );
     if (files.length && !shown.length) list.append(h("li", { class: "muted attachment-none" }, "No file matches."));
+  }
+
+  /**
+   * The files notes link to that are not there: moved or deleted outside Markling, or a link
+   * typed wrong. Each with the notes linking to it, opening at the line of the link, to fix it
+   * there (or put the file back).
+   */
+  function showMissing(shown: MissingFile[]): void {
+    const notes = new Set(missing.flatMap((f) => f.usedIn.map((n) => n.path))).size;
+    summary.textContent = !missing.length
+      ? "No missing files: every image and file linked from a note is there."
+      : `${missing.length} missing ${missing.length === 1 ? "file" : "files"}, linked from ${notes} ${notes === 1 ? "note" : "notes"}. Open a note to fix its link, or put the file back.`;
+    shown.sort((a, b) => a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name));
+    list.replaceChildren(
+      ...shown.map((file) =>
+        h(
+          "li",
+          {},
+          h(
+            "div",
+            { class: "attachment-row attachment-missing" },
+            h("span", { class: "attachment-tile attachment-ext", "aria-hidden": "true" }, "?"),
+            h(
+              "span",
+              { class: "attachment-info" },
+              h("span", { class: "item-head" }, h("span", { class: "item-name" }, file.name), file.folder && h("span", { class: "item-folder" }, file.folder)),
+              // Each note a full-height touch target, side by side as long as they fit.
+              h(
+                "span",
+                { class: "item-text attachment-links" },
+                h("span", {}, "Linked from"),
+                ...file.usedIn.map((n) => h("a", { href: `${noteUrl(n.path)}#L${n.line + 1}`, "data-nav": true, title: n.path }, n.name)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (missing.length && !shown.length) list.append(h("li", { class: "muted attachment-none" }, "No file matches."));
   }
 
   /** One file: preview, details, the notes using it, and Rename, move or delete. */
@@ -330,7 +391,7 @@ export function attachmentsView(): View {
     { class: "attachments" },
     banner,
     h("div", { class: "search-form" }, filter),
-    h("div", { class: "attachment-controls" }, h("div", { class: "segmented", role: "group", "aria-label": "Show" }, allButton, unusedButton), sortSelect),
+    h("div", { class: "attachment-controls" }, h("div", { class: "segmented", role: "group", "aria-label": "Show" }, allButton, unusedButton, missingButton), sortSelect),
     summary,
     list,
   );
@@ -342,7 +403,10 @@ export function attachmentsView(): View {
     history.replaceState(null, "", "/settings/attachments");
     const file = files.find((f) => f.path === wanted);
     if (file) showFile(file);
-    else notice(`"${wanted}" is no longer there: it was deleted or moved somewhere else.`, "error");
+    else if (missing.some((f) => f.path === wanted)) {
+      filter.value = wanted;
+      setMode("missing");
+    } else notice(`"${wanted}" is no longer there: it was deleted or moved somewhere else.`, "error");
   });
 
   return { title: "Attachments", content };

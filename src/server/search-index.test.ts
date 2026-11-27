@@ -660,3 +660,75 @@ test("tag counts: notes per tag, nested tags counted for their parents once per 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+describe("broken and unresolved links", () => {
+  const dir = () => join(notesDir, "links-test");
+  beforeAll(async () => {
+    await mkdir(dir());
+    await writeFile(
+      join(dir(), "Broken.md"),
+      [
+        "# Broken",
+        "![Gone](attachments/gone.png)",
+        "See [plan](../projects/Garden%20plan.md) and [old](Old%20note.md).",
+        "[[Welcome]] [[welcome]] [[work/Ideas]] [[WORK/ideas]] [[Nowhere]]",
+        "- [ ] fix [[Nowhere]]",
+        "",
+      ].join("\n"),
+    );
+    await writeFile(join(dir(), "Folder.md"), "Only [[elsewhere/Ideas]] here.\n");
+    await writeFile(join(dir(), "Fine.md"), "[[Welcome]] and ![hills](../attachments/hills-at-sunset.png)\n");
+  });
+  afterAll(() => rm(dir(), { recursive: true, force: true }));
+
+  test("is:broken: a missing file or image, or a relative link to a missing note; at the first one", async () => {
+    const index = openIndex();
+    await index.ready;
+    const found = search(index, "is:broken");
+    expect(found.map((r) => [r.path, r.line])).toEqual([["links-test/Broken", 1]]);
+    expect(found[0]!.snippet).toBe(`Gone → ${MARK_START}links-test/attachments/gone.png${MARK_END}`);
+    expect(index.search(parseQuery("is:broken")).files).toEqual([]);
+    expect(paths(index, "-is:broken")).not.toContain("links-test/Broken");
+    expect(paths(index, "-is:broken")).toContain("links-test/Fine");
+
+    // Put the file back: only the relative link to the missing note is left.
+    await mkdir(join(dir(), "attachments"));
+    await writeFile(join(dir(), "attachments", "gone.png"), "png");
+    try {
+      await index.rescan();
+      expect(search(index, "is:broken").map((r) => [r.path, r.line])).toEqual([["links-test/Broken", 2]]);
+    } finally {
+      await rm(join(dir(), "attachments"), { recursive: true });
+      await index.rescan();
+    }
+  });
+
+  test("is:unresolved: wikilinks to no note, by name in any case or by folder, as the client resolves them", async () => {
+    const index = openIndex();
+    await index.ready;
+    const found = search(index, "is:unresolved");
+    expect(found.map((r) => [r.path, r.line]).sort()).toEqual([
+      ["Welcome", 12],
+      ["links-test/Broken", 3],
+      ["links-test/Folder", 0],
+    ]);
+    expect(found.find((r) => r.path === "links-test/Folder")!.snippet).toBe(`Only elsewhere/Ideas here. → ${MARK_START}elsewhere/Ideas${MARK_END}`);
+    // Combined with words, and with tasks: the tasks of those notes.
+    expect(paths(index, "is:unresolved elsewhere")).toEqual(["links-test/Folder"]);
+    expect(index.search(parseQuery("is:open is:unresolved")).tasks.map((t) => [t.path, t.line])).toEqual([["links-test/Broken", 4]]);
+    expect(index.search(parseQuery("is:open -is:unresolved")).tasks.map((t) => t.path)).not.toContain("links-test/Broken");
+  });
+
+  test("missing files, with the notes linking to them at the first such line", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(index.missingFiles()).toEqual([
+      {
+        path: "links-test/attachments/gone.png",
+        name: "gone.png",
+        folder: "links-test/attachments",
+        usedIn: [{ path: "links-test/Broken", name: "Broken", folder: "links-test", line: 1 }],
+      },
+    ]);
+  });
+});

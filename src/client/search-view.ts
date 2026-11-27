@@ -186,6 +186,8 @@ const HELP: [string, [string, string][]][] = [
     [
       ["is:note", "every note, by name"],
       ["-is:note", "every file, by name"],
+      ["is:broken", "links or images whose target is gone"],
+      ["is:unresolved", "[[links]] to notes not written yet"],
     ],
   ],
   [
