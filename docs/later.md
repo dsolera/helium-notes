@@ -178,3 +178,13 @@ Ideas after the query and Tags widgets, agreed for later.
 * **Showing them.** A list of the shortcuts somewhere: a help page, or the tooltips of the toolbar buttons on desktop.
 
 **Why later.** Notes are mostly written on the phone, where the toolbar matters more. This only affects desktop editing. Requirements gets a new item under editing when it is built.
+
+## Check for known vulnerabilities in the dependency check (2026-11-27)
+
+**When.** Once the app is mostly done, before it is relied on day to day.
+
+**Today.** The daily dependency check (CLAUDE.md, "Keep dependencies up to date") only looks for newer versions: npm packages, the Bun image and the Debian base image. A known vulnerability in a version we still use, or in one of its indirect dependencies, would only be noticed by updating.
+
+**Idea.** The same check also does a quick web search for known vulnerabilities (CVEs, security advisories) in the components used: Bun, Hono, markdown-it, CodeMirror and Lezer, SQLite as Bun bundles it, and the Debian base image. Anything found is fixed by updating, or written down with why it does not apply to Markling. The result goes into the log in dev-environment.md, as the version checks do. `bun audit`, which checks the installed packages against the npm advisory database, could cover the npm side.
+
+**Then.** Add the step to CLAUDE.md's dependency rule.
