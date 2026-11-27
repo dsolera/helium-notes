@@ -51,6 +51,7 @@ describe("query parser", () => {
       { kind: "is", what: "done", negated: true },
       { kind: "is", what: "task", negated: false },
     ]);
+    expect(parseQuery("is:Note")).toEqual([{ kind: "is", what: "note", negated: false }]);
     // Anything else after is: is an attribute called "is".
     expect(parseQuery("is:later")).toEqual([{ kind: "attribute", name: "is", op: "=", value: "later", negated: false }]);
   });

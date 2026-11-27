@@ -480,3 +480,10 @@ One generic widget covers Todo and Query (Requirements: 27). Todo is `is:open`. 
 * **Sort.** A new `sort` parameter on the existing `/api/search` route (no new route). The default stays as before: best match first when there are words, by name otherwise. The search page follows `&sort=` from its address but has no control for it.
 * **Ticking tasks from a widget.** It reads the task's note, checks that the task's line still holds the same task (its text, as the index has it), changes that one character (tasks.ts) and saves with the version just read. If anything changed meanwhile, nothing is written: the widget refreshes and says so. A task in the note being shown reloads that note too, keeping the scroll position. Ticking stays out of the search page.
 
+## Tags widget and is:note (2026-11-27)
+
+* **Tags widget** (Requirements: 27): a fenced block in the `tags` language. Settings: `title`, `limit` (top-level tags shown before "Show all", default 20), `sort=count|name`. The body is empty for every tag, or one tag (`#garden`) for that tag and the ones nested under it. Each row is the tag's pill, linking to its search, and its number of notes; nested tags are indented under their parent. A nested tag counts for its parents too, once per note: a note with `#garden` and `#garden/veg` counts once for `garden`. Tags are shown lowercased, as indexed.
+* **`GET /api/tags`**: every tag (and every parent of a nested one) with its number of notes. A new route under `/api`, behind the session like the others. The pinned lists in server.test.ts (top-level routes, public paths) are unchanged.
+* **`is:note`**: every note, by name, narrowed by any other term. Without it, a query with no words, tags or attributes finds nothing, so a widget could not list "the latest notes" (`is:note` with `sort=modified`). `-is:note` finds nothing. With `is:task` and the like, tasks are searched and `is:note` is ignored. It leaves files out, so with words it means notes only.
+* A `tags` block's text is left out of the index like a `query` block's. The index version went to 10.
+

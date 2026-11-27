@@ -196,6 +196,9 @@ for (const [q, sort] of [["garden", "name"], ["garden", "modified"], [`#${TAGS[0
   console.log(`  ${(q + " sort=" + sort).padEnd(24)} ${(await repeat(() => index.search(terms, 10, new Date(), sort))).padEnd(22)} ${r.results.length}${r.more ? "+" : ""} notes`);
 }
 
+console.log(`\nTag counts (Tags widget): ${await repeat(() => index.tagCounts())}  ${index.tagCounts().length} tags`);
+console.log(`is:note sort=modified:   ${await repeat(() => index.search(parseQuery("is:note"), 10, new Date(), "modified"))}`);
+
 console.log("\nBacklinks (median of 20, slowest):");
 for (const p of ["Ideas", paths[NOTES - 1]!, paths[0]!]) {
   const target = index.allPaths().find((x) => x.endsWith(p)) ?? p;

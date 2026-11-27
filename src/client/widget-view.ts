@@ -1,14 +1,17 @@
 /**
- * Query widgets in view mode (Requirements: 27–28): each placeholder the renderer leaves for a
- * ```query block (markdown.ts) is filled with the results of its query, from the same search
- * API and in the same rows as the search page, compact: no snippets. Open tasks can be ticked
- * from the widget; the task's note is saved with the same version check as any save.
+ * Widgets in view mode (Requirements: 27–28): each placeholder the renderer leaves for a
+ * ```query or ```tags block (markdown.ts) is filled once the note is on the page.
+ *
+ * - Query: the results of its query, from the same search API and in the same rows as the
+ *   search page, compact: no snippets. Open tasks can be ticked from the widget; the task's
+ *   note is saved with the same version check as any save.
+ * - Tags: every tag with its number of notes, nested tags under their parents.
  */
 import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
-import { noteUrl } from "../shared/links";
+import { noteUrl, tagUrl } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
-import { parseWidget, type QueryWidget } from "../shared/widgets";
+import { parseTagsWidget, parseWidget, tagTree, type QueryWidget, type TagNode, type TagsWidget } from "../shared/widgets";
 import { fileItem, lineAnchor, markedText, noteItem, taskDetails, type SearchResponse, type TaskResult } from "./search-view";
 import { setTask } from "./tasks";
 
@@ -22,13 +25,80 @@ export interface WidgetOptions {
 /** Fills every widget placeholder in `root`, each on its own. */
 export function fillWidgets(root: HTMLElement, options: WidgetOptions): void {
   for (const el of root.querySelectorAll<HTMLElement>(".widget")) {
-    const parsed = parseWidget(el.dataset.info ?? "", el.dataset.query ?? "");
-    if ("error" in parsed) {
-      el.replaceChildren(h("p", { class: "widget-title" }, "Query widget"), h("p", { class: "widget-status error" }, parsed.error));
+    const info = el.dataset.info ?? "";
+    const text = el.dataset.query ?? "";
+    if (el.dataset.kind === "tags") {
+      const parsed = parseTagsWidget(info, text);
+      if ("error" in parsed) showError(el, "Tags widget", parsed.error);
+      else void fillTags(el, parsed.widget);
       continue;
     }
-    void fill(el, parsed.widget, options);
+    const parsed = parseWidget(info, text);
+    if ("error" in parsed) showError(el, "Query widget", parsed.error);
+    else void fill(el, parsed.widget, options);
   }
+}
+
+function showError(el: HTMLElement, title: string, error: string): void {
+  el.replaceChildren(h("p", { class: "widget-title" }, title), h("p", { class: "widget-status error" }, error));
+}
+
+/**
+ * A Tags widget: each tag as its pill (a link to its search) with its number of notes, nested
+ * tags indented under their parent. The first `limit` top-level tags, then "Show all".
+ */
+async function fillTags(el: HTMLElement, w: TagsWidget): Promise<void> {
+  if (el.offsetHeight) el.style.minHeight = `${el.offsetHeight}px`;
+  const title = h("p", { class: "widget-title" }, w.title ?? "Tags");
+  let body: { tags: { tag: string; notes: number }[]; indexing: boolean };
+  try {
+    body = await api("GET", "/api/tags");
+  } catch (err) {
+    el.replaceChildren(title, h("p", { class: "widget-status error" }, errorMessage(err)));
+    el.style.minHeight = "";
+    return;
+  }
+  if (!el.isConnected) return;
+  const tree = tagTree(body.tags, w);
+  const list = h("ul", { class: "widget-tags", "aria-label": "Tags" });
+  const show = (all: boolean) => list.replaceChildren(...(all ? tree : tree.slice(0, w.limit)).map(tagRow));
+  show(false);
+  const more =
+    tree.length > w.limit &&
+    h(
+      "button",
+      {
+        type: "button",
+        class: "widget-more",
+        onclick: (e: Event) => {
+          show(true);
+          (e.currentTarget as HTMLElement).remove();
+        },
+      },
+      `Show all ${tree.length}`,
+    );
+  el.replaceChildren(
+    title,
+    ...(tree.length ? [list] : [h("p", { class: "widget-status muted" }, w.root ? `No notes tagged #${w.root}.` : "No tags yet.")]),
+    ...(more ? [more] : []),
+    ...(body.indexing ? [h("p", { class: "widget-status muted" }, "The index is still being built: some tags may be missing.")] : []),
+  );
+  el.style.minHeight = "";
+}
+
+function tagRow(node: TagNode): HTMLLIElement {
+  const count = `${node.notes} ${node.notes === 1 ? "note" : "notes"}`;
+  return h(
+    "li",
+    {},
+    h(
+      "a",
+      { class: "widget-tag", href: tagUrl(node.tag), "data-nav": true, title: `#${node.tag}: ${count}` },
+      h("span", { class: "hashtag" }, `#${node.tag}`),
+      h("span", { class: "widget-tag-count" }, String(node.notes)),
+    ),
+    node.children.length > 0 && h("ul", { class: "widget-tags" }, ...node.children.map(tagRow)),
+  );
 }
 
 /** The search page for the widget's query, in the same order. */

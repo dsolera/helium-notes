@@ -10,6 +10,7 @@
  *   text (`due<2026-12-31`, `due<today+7`, `due:tomorrow`, `servings>2`);
  * - `has:name`: an attribute with any value;
  * - `is:task`, `is:open`, `is:done`: tasks instead of notes (open or done ones);
+ * - `is:note`: every note (`is:note sort=modified` in a widget: the latest notes);
  * - `-` before any of them: without it.
  *
  * Every term must match. A value starting with `//` is not an attribute: `https://…` is a word.
@@ -20,7 +21,7 @@ export type Term =
   | { kind: "tag"; tag: string; negated: boolean }
   | { kind: "attribute"; name: string; op: Comparison; value: string; negated: boolean }
   | { kind: "has"; name: string; negated: boolean }
-  | { kind: "is"; what: "task" | "open" | "done"; negated: boolean };
+  | { kind: "is"; what: "task" | "open" | "done" | "note"; negated: boolean };
 
 export type Comparison = "=" | "<" | "<=" | ">" | ">=";
 
@@ -51,8 +52,8 @@ function attributeTerm(text: string, negated: boolean): { term: Term; length: nu
   if (op === "=" && name === "has" && /^\p{L}[\p{L}\p{N}_-]*$/u.test(value)) {
     return { term: { kind: "has", name: value.toLowerCase(), negated }, length };
   }
-  if (op === "=" && name === "is" && /^(task|open|done)$/i.test(value)) {
-    return { term: { kind: "is", what: value.toLowerCase() as "task" | "open" | "done", negated }, length };
+  if (op === "=" && name === "is" && /^(task|open|done|note)$/i.test(value)) {
+    return { term: { kind: "is", what: value.toLowerCase() as "task" | "open" | "done" | "note", negated }, length };
   }
   return { term: { kind: "attribute", name, op, value, negated }, length };
 }

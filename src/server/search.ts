@@ -26,6 +26,9 @@ export function searchRoutes(index: NoteIndex) {
     return c.json({ ...index.search(parseQuery(q), limit, new Date(), sort), indexing: index.indexing }, 200, noStore);
   });
 
+  /** `GET /api/tags`: every tag with its number of notes (search-index.ts `tagCounts`), for the Tags widget. */
+  r.get("/tags", (c) => c.json({ tags: index.tagCounts(), indexing: index.indexing }, 200, noStore));
+
   /** `GET /api/backlinks?path=…`: the notes linking to this one. */
   r.get("/backlinks", (c) => {
     const path = c.req.query("path") ?? "";

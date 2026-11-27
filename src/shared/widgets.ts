@@ -1,17 +1,23 @@
 /**
- * Query widgets (Requirements: 27–28): a fenced code block in the `query` language, whose body
- * is a search query and whose opening line holds a few settings.
+ * Widgets (Requirements: 27–28): fenced code blocks in the `query` or `tags` language, with a
+ * few settings on the opening line. In other Markdown editors they stay readable code blocks.
+ * Shared by the renderer (which leaves a placeholder), the index (which leaves their text out)
+ * and the client code that fills them (widget-view.ts).
  *
  *     ```query title="This week" limit=5 show=tasks sort=name
  *     is:open due<=today+7
  *     ```
  *
- * In other Markdown editors it stays a readable code block. Shared by the renderer (which
- * leaves a placeholder) and the client code that fills it (widget-view.ts).
+ *     ```tags limit=20 sort=name
+ *     #garden
+ *     ```
  */
 import { parseSort, type Sort } from "./query";
 
-/** What a widget shows: one group of results, or (null) every group the search page would. */
+export const WIDGET_KINDS = ["query", "tags"] as const;
+export type WidgetKind = (typeof WIDGET_KINDS)[number];
+
+/** What a query widget shows: one group of results, or (null) every group the search page would. */
 export const SHOWS = ["notes", "tasks", "files"] as const;
 export type Show = (typeof SHOWS)[number];
 
@@ -27,35 +33,65 @@ export interface QueryWidget {
   sort: Sort | null;
 }
 
+/** The Tags widget: every tag with its number of notes, nested tags under their parents. */
+export interface TagsWidget {
+  /** The card's heading; null for "Tags". */
+  title: string | null;
+  /** Top-level tags shown at first; the rest behind "Show all". */
+  limit: number;
+  /** Most used first, or by name. */
+  sort: "count" | "name";
+  /** Only this tag and the tags nested under it (lowercased, without `#`); null for all. */
+  root: string | null;
+}
+
 export const DEFAULT_LIMIT = 10;
+export const DEFAULT_TAGS_LIMIT = 20;
 export const MAX_LIMIT = 100;
 
-/** Whether a fenced block's info string makes it a query widget: its first word is `query`. */
-export function isQueryWidget(info: string): boolean {
-  return /^query(\s|$)/.test(info.trim());
+/** The kind of widget a fenced block is, from its info string's first word, or null for code. */
+export function widgetKind(info: string): WidgetKind | null {
+  const word = /^(\S+)/.exec(info.trim())?.[1];
+  return WIDGET_KINDS.find((k) => k === word) ?? null;
 }
 
 /** A setting on the opening line: `name=value` or `name="value with spaces"`. */
 const SETTING = /^([a-z]+)=(?:"([^"]*)"|([^"\s]\S*))\s*/;
 
-/**
- * The widget a fenced block describes, from its info string (`query title=…`) and its body, or
- * an error to show in its place: an unknown setting, a bad value, or no query.
- */
-export function parseWidget(info: string, body: string): { widget: QueryWidget } | { error: string } {
-  const widget: QueryWidget = { query: body.split("\n").map((l) => l.trim()).filter(Boolean).join(" "), title: null, limit: DEFAULT_LIMIT, show: null, sort: null };
-  let rest = info.trim().replace(/^query\s*/, "");
+/** The settings after the widget's kind, in order, or an error for text that is not one. */
+function settings(info: string): [string, string][] | { error: string } {
+  const out: [string, string][] = [];
+  let rest = info.trim().replace(/^\S+\s*/, "");
   while (rest) {
     const m = SETTING.exec(rest);
     if (!m) return { error: `Not a setting: ${rest.split(/\s/)[0]}` };
-    const [whole, name, quoted, plain] = m;
-    const value = quoted ?? plain!;
-    rest = rest.slice(whole.length);
+    out.push([m[1]!, m[2] ?? m[3]!]);
+    rest = rest.slice(m[0].length);
+  }
+  return out;
+}
+
+function parseLimit(value: string): number | null {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 ? Math.min(n, MAX_LIMIT) : null;
+}
+
+const LIMIT_ERROR = `limit must be a whole number from 1 to ${MAX_LIMIT}`;
+
+/**
+ * The query widget a fenced block describes, from its info string (`query title=…`) and its
+ * body, or an error to show in its place: an unknown setting, a bad value, or no query.
+ */
+export function parseWidget(info: string, body: string): { widget: QueryWidget } | { error: string } {
+  const widget: QueryWidget = { query: body.split("\n").map((l) => l.trim()).filter(Boolean).join(" "), title: null, limit: DEFAULT_LIMIT, show: null, sort: null };
+  const list = settings(info);
+  if ("error" in list) return list;
+  for (const [name, value] of list) {
     if (name === "title") widget.title = value.trim() || null;
     else if (name === "limit") {
-      const n = Number(value);
-      if (!Number.isInteger(n) || n < 1) return { error: `limit must be a whole number from 1 to ${MAX_LIMIT}` };
-      widget.limit = Math.min(n, MAX_LIMIT);
+      const n = parseLimit(value);
+      if (n === null) return { error: LIMIT_ERROR };
+      widget.limit = n;
     } else if (name === "show") {
       const show = SHOWS.find((s) => s === value);
       if (!show) return { error: `show must be ${SHOWS.join(", ")}` };
@@ -68,4 +104,67 @@ export function parseWidget(info: string, body: string): { widget: QueryWidget }
   }
   if (!widget.query) return { error: "No query: write it on the lines inside the block" };
   return { widget };
+}
+
+/**
+ * The Tags widget a fenced block describes (`tags limit=… sort=count|name`). Its body is empty
+ * for every tag, or one tag (`#garden`) for that tag and the ones nested under it.
+ */
+export function parseTagsWidget(info: string, body: string): { widget: TagsWidget } | { error: string } {
+  const widget: TagsWidget = { title: null, limit: DEFAULT_TAGS_LIMIT, sort: "count", root: null };
+  const list = settings(info);
+  if ("error" in list) return list;
+  for (const [name, value] of list) {
+    if (name === "title") widget.title = value.trim() || null;
+    else if (name === "limit") {
+      const n = parseLimit(value);
+      if (n === null) return { error: LIMIT_ERROR };
+      widget.limit = n;
+    } else if (name === "sort") {
+      if (value !== "count" && value !== "name") return { error: "sort must be count or name" };
+      widget.sort = value;
+    } else return { error: `Unknown setting: ${name} (title, limit, sort)` };
+  }
+  const text = body.trim();
+  if (text) {
+    const tag = /^#?([\p{L}\p{N}_][\p{L}\p{N}_/-]*)$/u.exec(text)?.[1]?.replace(/[/-]+$/, "");
+    if (!tag) return { error: "Inside the block: nothing, or one tag such as #garden" };
+    widget.root = tag.toLowerCase();
+  }
+  return { widget };
+}
+
+/** A tag in the Tags widget, with the tags nested directly under it. */
+export interface TagNode {
+  tag: string;
+  notes: number;
+  children: TagNode[];
+}
+
+/**
+ * The tags (from `/api/tags`: every tag and every parent of a nested one, with its number of
+ * notes) as a tree: each tag under its parent, each level most used first (then by name), or
+ * by name. With a root, only that tag and the ones nested under it.
+ */
+export function tagTree(tags: readonly { tag: string; notes: number }[], widget: Pick<TagsWidget, "sort" | "root">): TagNode[] {
+  const nodes = new Map<string, TagNode>();
+  const top: TagNode[] = [];
+  const { root } = widget;
+  const kept = root === null ? tags : tags.filter((t) => t.tag === root || t.tag.startsWith(root + "/"));
+  // Parents first: a parent's name is a prefix of its children's, so it is shorter.
+  for (const t of [...kept].sort((a, b) => a.tag.length - b.tag.length)) {
+    const node: TagNode = { tag: t.tag, notes: t.notes, children: [] };
+    nodes.set(t.tag, node);
+    const slash = t.tag.lastIndexOf("/");
+    const parent = slash < 0 ? undefined : nodes.get(t.tag.slice(0, slash));
+    (parent ? parent.children : top).push(node);
+  }
+  const byName = (a: TagNode, b: TagNode) => (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0);
+  const order = widget.sort === "name" ? byName : (a: TagNode, b: TagNode) => b.notes - a.notes || byName(a, b);
+  const sortAll = (list: TagNode[]) => {
+    list.sort(order);
+    for (const n of list) sortAll(n.children);
+  };
+  sortAll(top);
+  return top;
 }

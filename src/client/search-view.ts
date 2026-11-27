@@ -182,6 +182,10 @@ const HELP: [string, [string, string][]][] = [
     ],
   ],
   [
+    "Notes",
+    [["is:note", "every note, by name"]],
+  ],
+  [
     "Tasks",
     [
       ["is:open", "open tasks, by due date"],
@@ -270,7 +274,7 @@ export function searchView(ctx: ViewContext): View {
     h(
       "p",
       { class: "muted search-widget-hint" },
-      "In a note, a ```query block shows the results of a search, updated each time the note is shown. Settings on its first line: title=\"…\" limit=10 show=notes|tasks|files sort=relevance|name|modified.",
+      "In a note, a ```query block shows the results of a search, updated each time the note is shown. Settings on its first line: title=\"…\" limit=10 show=notes|tasks|files sort=relevance|name|modified. A ```tags block lists the tags (sort=count|name).",
     ),
   );
   const list = h("ul", { class: "item-list search-results" });

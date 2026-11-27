@@ -1,11 +1,11 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { cp, mkdir, mkdtemp, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseQuery } from "../shared/query";
 import { deleteIndexFiles, INDEX_FILE, MARK_END, MARK_START, NoteIndex, SCHEMA, SCHEMA_VERSION } from "./search-index";
+import { copySamples } from "./test-samples";
 
-const SAMPLES = join(import.meta.dir, "..", "..", "samples", "notes");
 
 let dataDir: string;
 let notesDir: string;
@@ -25,7 +25,7 @@ const backlinks = (index: NoteIndex, path: string) => index.backlinks(path).map(
 beforeAll(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "markling-index-"));
   notesDir = join(dataDir, "notes");
-  await cp(SAMPLES, notesDir, { recursive: true });
+  await copySamples(notesDir);
   // Never indexed: dot files and folders, and symbolic links (also those leaving the folder).
   await mkdir(join(notesDir, ".git"));
   await writeFile(join(notesDir, ".git", "Hidden.md"), "zebracorn in git\n");
@@ -48,7 +48,7 @@ test("the schema is pinned to its version: change one, change the other", () => 
   // would leave existing indexes without the change (tables or columns missing). When this
   // fails: bump SCHEMA_VERSION, then update both values here.
   const hash = new Bun.CryptoHasher("sha256").update(SCHEMA).digest("hex").slice(0, 16);
-  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 9, hash: "6f2c16d495f7ce1e" });
+  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 10, hash: "6f2c16d495f7ce1e" });
 });
 
 describe("building", () => {
@@ -312,6 +312,23 @@ describe("attachments", () => {
     expect(index.backlinks("seedlings.png")).toEqual([]);
     await rm(join(notesDir, "seedlings.png.md"));
     await index.rescan();
+  });
+});
+
+describe("is:note", () => {
+  test("every note, by name, narrowed by any other term; never files", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(paths(index, "is:note").sort()).toEqual(index.allPaths().sort());
+    const names = search(index, "is:note").map((r) => r.name.toLowerCase());
+    expect(names).toEqual([...names].sort()); // By name, not by folder.
+    expect(paths(index, "is:note #garden").sort()).toEqual(paths(index, "#garden").sort());
+    expect(paths(index, "is:note -#garden").sort()).toEqual(index.allPaths().filter((p) => !paths(index, "#garden").includes(p)).sort());
+    expect(index.search(parseQuery("is:note seed")).files).toEqual([]);
+    expect(index.search(parseQuery("seed")).files.length).toBeGreaterThan(0);
+    expect(paths(index, "-is:note")).toEqual([]);
+    expect(index.search(parseQuery("is:note is:open")).tasks.length).toBeGreaterThan(0); // Tasks win.
+    expect(index.search(parseQuery("is:note"), 2).more).toBe(true);
   });
 });
 
@@ -581,4 +598,25 @@ describe("sorting notes", () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+});
+
+test("tag counts: notes per tag, nested tags counted for their parents once per note", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "markling-tags-"));
+  try {
+    await mkdir(join(dir, "notes"));
+    await writeFile(join(dir, "notes", "A.md"), "#garden #garden/veg #garden/veg again\n");
+    await writeFile(join(dir, "notes", "B.md"), "#Garden/fruit\n");
+    await writeFile(join(dir, "notes", "C.md"), "#work `#notatag`\n");
+    const index = new NoteIndex(dir, { watch: false, rescanMs: 0, log: () => {} });
+    open.push(index);
+    await index.ready;
+    expect(index.tagCounts()).toEqual([
+      { tag: "garden", notes: 2 },
+      { tag: "garden/fruit", notes: 1 },
+      { tag: "garden/veg", notes: 1 },
+      { tag: "work", notes: 1 },
+    ]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

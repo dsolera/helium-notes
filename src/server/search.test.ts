@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { cp, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApi } from "./api";
@@ -7,8 +7,8 @@ import { NoteIndex, type Backlink, type SearchResults } from "./search-index";
 import { Auth } from "./auth/auth";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
+import { copySamples } from "./test-samples";
 
-const SAMPLES = join(import.meta.dir, "..", "..", "samples", "notes");
 const OUTSIDE = "MARKLING-OUTSIDE-SEARCH-9d1e";
 
 let dataDir: string;
@@ -20,7 +20,7 @@ let cookie: string;
 beforeAll(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "markling-search-"));
   const notes = join(dataDir, "notes");
-  await cp(SAMPLES, notes, { recursive: true });
+  await copySamples(notes);
   await writeFile(join(dataDir, "config.yaml"), `# ${OUTSIDE}\n`);
   await writeFile(join(notes, ".hidden.md"), `${OUTSIDE}\n`);
   await symlink(join(dataDir, "config.yaml"), join(notes, "escape.md"));
@@ -62,6 +62,7 @@ describe("search", () => {
   test("needs a session", async () => {
     expect((await get("/api/search?q=basil", false)).status).toBe(401);
     expect((await get("/api/backlinks?path=Welcome", false)).status).toBe(401);
+    expect((await get("/api/tags", false)).status).toBe(401);
   });
 
   test("returns name, folder and a snippet, best match first", async () => {
@@ -78,6 +79,14 @@ describe("search", () => {
     const modified = (await search("garden", "&sort=modified")).results.map((n) => n.modified);
     expect(modified).toEqual([...modified].sort((a, b) => b - a));
     expect(names(await search("garden", "&sort=nonsense"))).toEqual(names(await search("garden")));
+  });
+
+  test("tags with their number of notes", async () => {
+    const res = await get("/api/tags");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const { tags } = (await res.json()) as { tags: { tag: string; notes: number }[] };
+    expect(tags).toContainEqual({ tag: "garden", notes: 2 });
   });
 
   test("words, phrases and tags", async () => {

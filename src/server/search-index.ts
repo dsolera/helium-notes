@@ -24,7 +24,7 @@ export function deleteIndexFiles(dataDir: string): boolean {
 }
 
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 /** The schema. */
 export const SCHEMA = `
@@ -172,6 +172,12 @@ export interface SearchResults {
   moreFiles: boolean;
   tasks: TaskResult[];
   moreTasks: boolean;
+}
+
+/** A tag (lowercased, as indexed) and how many notes have it or a tag nested under it. */
+export interface TagCount {
+  tag: string;
+  notes: number;
 }
 
 export interface Backlink {
@@ -551,6 +557,26 @@ export class NoteIndex {
   }
 
   /**
+   * Every tag with the number of notes that have it (Requirements: 27, the Tags widget). A
+   * nested tag counts for its parents too: `#garden/veg` makes `garden` and `garden/veg` both
+   * listed, and a note with both counts once for `garden`. Ordered by tag.
+   */
+  tagCounts(): TagCount[] {
+    this.noticeDeleted();
+    const notes = new Map<string, Set<number>>();
+    for (const { note_id, tag } of this.db.query<{ note_id: number; tag: string }, []>("SELECT DISTINCT note_id, tag FROM tags").iterate()) {
+      const parts = tag.split("/");
+      for (let k = 1; k <= parts.length; k++) {
+        const key = parts.slice(0, k).join("/");
+        let set = notes.get(key);
+        if (!set) notes.set(key, (set = new Set()));
+        set.add(note_id);
+      }
+    }
+    return [...notes].map(([tag, set]) => ({ tag, notes: set.size })).sort((a, b) => (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
+  }
+
+  /**
    * The notes linking to `path`, through wikilinks (resolved with the same rules as the client,
    * against the notes that exist now) or relative Markdown links. One entry per linking note,
    * with its first link; the note's links to itself are left out.
@@ -588,10 +614,14 @@ export class NoteIndex {
     this.noticeDeleted();
     const q = classify(terms);
     const none: SearchResults = { results: [], more: false, files: [], moreFiles: false, tasks: [], moreTasks: false };
+    // `is:note` is every note; with `is:task` and the like, tasks are searched and it is ignored.
+    const notes = q.is.filter((t) => t.what === "note");
+    q.is = q.is.filter((t) => t.what !== "note");
     if (q.is.some((t) => !t.negated)) return { ...none, ...this.searchTasks(q, limit, now) };
+    if (notes.some((t) => t.negated)) return none;
     const { positive, negative, tags } = q;
     const filters = [...q.tags, ...q.attributes, ...q.has];
-    if (!positive.length && !filters.some((t) => !t.negated)) return none;
+    if (!positive.length && !filters.some((t) => !t.negated) && !notes.length) return none;
 
     const where: string[] = [];
     const params: (string | number)[] = [];
@@ -634,7 +664,7 @@ export class NoteIndex {
          ORDER BY ${order}
          LIMIT ?`
       : `SELECT n.id, n.path, n.name, n.folder, n.text_lines, n.mtime, NULL AS body, NULL AS snippet
-         FROM notes n WHERE ${where.join(" AND ")}
+         FROM notes n WHERE ${where.join(" AND ") || "1"}
          ORDER BY ${order} LIMIT ?`;
     if (order.includes("?")) params.push(exact);
     params.push(limit + 1);
@@ -665,7 +695,8 @@ export class NoteIndex {
       return { path: r.path, name: r.name, folder: r.folder, snippet: tidy(found.text), line: found.line, modified: Math.round(r.mtime) };
     });
     // Files have only names: a search with tags or attributes finds notes only.
-    const files = filters.length || !positive.length ? null : this.searchFiles(positive, negative, limit);
+    // `is:note`: notes only.
+    const files = filters.length || !positive.length || notes.length ? null : this.searchFiles(positive, negative, limit);
     return { ...none, results, more, files: files?.files ?? [], moreFiles: files?.more ?? false };
   }
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { cp, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseQuery } from "../shared/query";
@@ -9,8 +9,8 @@ import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
 import { noteVersion } from "./notes";
 import { NoteIndex } from "./search-index";
+import { copySamples } from "./test-samples";
 
-const SAMPLES = join(import.meta.dir, "..", "..", "samples", "notes");
 
 let dataDir: string;
 let notes: string;
@@ -23,7 +23,7 @@ let cookie: string;
 beforeEach(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "markling-rename-"));
   notes = join(dataDir, "notes");
-  await cp(SAMPLES, notes, { recursive: true });
+  await copySamples(notes);
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
   await index.ready;
   auth = await Auth.open({ dataDir, log: () => {} });

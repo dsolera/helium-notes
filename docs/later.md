@@ -109,3 +109,13 @@ Ideas agreed on but deliberately not built yet, with enough context to pick them
 * **Ticked elsewhere** (another editor, or the file changed on disk): the index notices a ticked repeating task with no next occurrence. Markling never rewrites files on its own while scanning, so it shows "Create the next one" on that task in the Tasks list and the widget, rather than writing silently.
 
 **Why later.** It builds on ticking from the query widget, which comes first, and on the shared date code (values.ts). Choosing between the two "when ticked" styles needs a decision. Requirements 21 should mention `repeat` when it is built.
+
+## More for widgets (2026-11-27)
+
+Ideas after the query and Tags widgets, agreed for later.
+
+* **"This note" in queries:** for example `links:this` (notes linking here) or `in:this` (this note's own tasks). That makes widgets useful in templates, such as the daily journal note (Requirements: 25) listing the tasks due that day. Needs a design: how `this` is resolved, and what it means on the search page, where there is no note.
+* **Refresh when the app comes back:** widgets refresh only when their note is shown. With the app left open on a dashboard, they should refresh when it returns to the foreground (`visibilitychange`). Same trigger as "Notice when an open note changed elsewhere" above.
+* **Insert a widget from the editor:** a button in the phone toolbar (Requirements: 33) that adds a ```` ```query ```` block with the cursor inside, since backticks are awkward to type on a phone.
+* **Group tasks by note** in a query widget (`group=note`): the note's name as a heading, its tasks under it, for long Todo lists.
+

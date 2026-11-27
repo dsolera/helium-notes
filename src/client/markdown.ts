@@ -1,6 +1,6 @@
 import { attributeUrl, fileUrl, noteUrl, resolveRelative, resolveWikilink, tagUrl } from "../shared/links";
 import { createParser } from "../shared/markdown-parse";
-import { isQueryWidget } from "../shared/widgets";
+import { widgetKind } from "../shared/widgets";
 
 /** What the renderer needs to know about the note being rendered. */
 export interface RenderEnv {
@@ -71,15 +71,16 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     return defaultImage(tokens, idx, options, env, self);
   };
 
-  // A ```query block is a widget (widgets.ts): a placeholder carrying its settings and query,
-  // filled with results once the note is on the page (widget-view.ts). Other blocks are code.
+  // A ```query or ```tags block is a widget (widgets.ts): a placeholder carrying its kind,
+  // settings and text, filled once the note is on the page (widget-view.ts). Other blocks are code.
   const defaultFence = md.renderer.rules.fence!;
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const token = tokens[idx]!;
-    if (!isQueryWidget(token.info)) return defaultFence(tokens, idx, options, env, self);
+    const kind = widgetKind(token.info);
+    if (!kind) return defaultFence(tokens, idx, options, env, self);
     const e = md.utils.escapeHtml;
     return (
-      `<div class="widget" data-line="${e(String(token.attrGet("data-line") ?? ""))}" data-info="${e(token.info.trim())}"` +
+      `<div class="widget" data-kind="${kind}" data-line="${e(String(token.attrGet("data-line") ?? ""))}" data-info="${e(token.info.trim())}"` +
       ` data-query="${e(token.content)}"><p class="muted widget-status">Loading…</p></div>\n`
     );
   };

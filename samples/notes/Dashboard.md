@@ -13,3 +13,11 @@ is:open
 ```query title="Journal, latest first" sort=modified limit=5
 #journal
 ```
+
+```query title="Latest notes" sort=modified limit=5
+is:note
+```
+
+```tags limit=10
+```
+

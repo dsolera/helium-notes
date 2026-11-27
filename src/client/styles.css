@@ -1454,3 +1454,75 @@ button.danger {
   color: var(--muted);
   text-decoration: none;
 }
+
+/*
+ * The Tags widget: one row per tag (its pill, then its number of notes at the right edge), a
+ * 44px touch target linking to the tag's search. Nested tags are indented under their parent.
+ */
+.markdown .widget ul.widget-tags {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.markdown .widget > ul.widget-tags {
+  border-top: 1px solid var(--border);
+}
+
+.markdown .widget ul.widget-tags ul.widget-tags {
+  padding-left: 1.5rem;
+}
+
+.markdown .widget ul.widget-tags > li {
+  margin: 0;
+}
+
+.markdown .widget ul.widget-tags > li::before {
+  content: none;
+}
+
+.markdown .widget .widget-tag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0 0.25rem 0 0.2em;
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.markdown .widget > ul.widget-tags > li:last-child > .widget-tag:last-child {
+  border-bottom: 0;
+}
+
+.markdown .widget .widget-tag:active .hashtag {
+  --pill: var(--accent);
+  color: var(--accent-fg);
+}
+
+@media (hover: hover) {
+  .markdown .widget .widget-tag:hover .hashtag {
+    --pill: var(--accent);
+    color: var(--accent-fg);
+  }
+}
+
+.markdown .widget .widget-tag-count {
+  flex: none;
+  color: var(--muted);
+}
+
+/* "Show all" in the Tags widget: a button drawn like the "More in search" link. */
+.markdown .widget button.widget-more {
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}

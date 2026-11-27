@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApi } from "./api";
@@ -8,8 +8,8 @@ import { Auth } from "./auth/auth";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
 import { noteVersion } from "./notes";
+import { copySamples } from "./test-samples";
 
-const SAMPLES = join(import.meta.dir, "..", "..", "samples", "notes");
 const OUTSIDE = "MARKLING-OUTSIDE-NOTES-41c2";
 
 let dataDir: string;
@@ -21,7 +21,7 @@ let cookie: string;
 beforeAll(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "markling-notes-"));
   const notes = join(dataDir, "notes");
-  await cp(SAMPLES, notes, { recursive: true });
+  await copySamples(notes);
   // Things that exist in the data folder but must never be reachable as notes or files.
   await writeFile(join(dataDir, "config.yaml"), `# ${OUTSIDE}\n`);
   await mkdir(join(notes, ".git"));
