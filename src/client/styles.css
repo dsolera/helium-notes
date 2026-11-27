@@ -68,6 +68,11 @@
   box-sizing: border-box;
 }
 
+/* `hidden` always hides, even an element whose class sets `display` (the icon buttons). */
+[hidden] {
+  display: none !important;
+}
+
 /* Browsers make these 700 by default, a weight that is not bundled. */
 b,
 strong,
@@ -1319,6 +1324,13 @@ button.danger {
  */
 .format-toolbar {
   display: none;
+}
+
+/* Attach, beside Done while editing: where there is no formatting toolbar (desktop), which has its own. */
+@media (pointer: coarse) {
+  .attach-button {
+    display: none;
+  }
 }
 
 @media (pointer: coarse) {

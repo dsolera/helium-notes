@@ -1,16 +1,16 @@
 import { api, ApiError, errorMessage } from "./api";
 import { field, h } from "./dom";
 import { drafts, type Draft } from "./drafts";
-import type { Editor } from "./editor";
+import type { Editor, Insertion } from "./editor";
 import { DONE_ICON, EDIT_ICON, icon } from "./header";
 import { HOME_CONTENT, HOME_PATH } from "../shared/home";
-import { noteFolder, noteName, noteUrl } from "../shared/links";
+import { attachmentMarkdown, isImageName, noteFolder, noteName, noteUrl } from "../shared/links";
 import { createRenderer } from "./markdown";
 import { noteItem } from "./search-view";
 import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, type SaveState } from "./saver";
 import { setTask } from "./tasks";
 import { fillWidgets } from "./widget-view";
-import { formattingToolbar, type Toolbar } from "./toolbar";
+import { ATTACH_ICON, formattingToolbar, type Toolbar } from "./toolbar";
 import { noticeOnHome, takeHomeNotice, type NoteEntry, type View, type ViewContext } from "./views";
 
 let render: ReturnType<typeof createRenderer> | null = null;
@@ -106,12 +106,30 @@ export function noteView(path: string, ctx: ViewContext): View {
   const homeNotice = isHome ? takeHomeNotice() : null;
 
   const banner = h("div", { class: "banners" });
+  /** Files being attached, and the ones that failed: apart from the note's own messages. */
+  const uploadsBanner = h("div", { class: "banners" });
   // Read out by screen readers when the save state changes; the Done button shows it.
   const status = h("span", { class: "visually-hidden", role: "status" });
   const body = h("div", { class: "note-body" }, h("p", { class: "muted" }, "Loading…"));
-  const content = h("div", { class: "note" }, folder && folderChip(folder), banner, body);
+  const content = h("div", { class: "note" }, folder && folderChip(folder), banner, uploadsBanner, body);
 
   const action = h("button", { type: "button", class: "icon-button", hidden: true });
+  /**
+   * Attach a file, beside Done while editing. On desktop only: on touch screens the formatting
+   * toolbar has the same button (styles.css).
+   */
+  const attachButton = h(
+    "button",
+    {
+      type: "button",
+      class: "icon-button attach-button",
+      hidden: true,
+      "aria-label": "Attach a file or photo",
+      title: "Attach a file or photo",
+      onclick: () => editor?.run("attach"),
+    },
+    icon(ATTACH_ICON),
+  );
 
   let note: Note | null = null;
   /** What a note that does not exist yet starts as (the blank template, once loaded). */
@@ -569,6 +587,51 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   const onOnline = () => void saver?.flush();
 
+  /** Attachments being uploaded: Done waits for them, so their links are saved too. */
+  const uploads = new Set<Promise<void>>();
+
+  /**
+   * Attaches files to the note (Requirements: 29), one after the other: each is uploaded to the
+   * `attachments` folder next to the note (the server picks a free name), then its link is
+   * inserted where it was pasted, dropped or picked: an image on a line of its own, another
+   * file inline (editor.ts, Insertion). Progress and failures show
+   * in a banner of their own; a failed file inserts nothing.
+   */
+  function attachFiles(files: File[], at: Insertion): void {
+    const failed: string[] = [];
+    const job = (async () => {
+      for (const [i, file] of files.entries()) {
+        const count = files.length > 1 ? ` (${i + 1} of ${files.length})` : "";
+        uploadsBanner.replaceChildren(
+          h("div", { class: "banner notice", role: "status" }, h("p", {}, `Attaching "${file.name}"${count}…`)),
+        );
+        try {
+          const query = `note=${encodeURIComponent(path)}&name=${encodeURIComponent(file.name)}`;
+          const { name: saved } = await api<{ name: string }>("POST", `/api/attachment?${query}`, file);
+          at.insert(attachmentMarkdown(saved), isImageName(saved));
+        } catch (err) {
+          failed.push(`"${file.name}": ${errorMessage(err)}`);
+        }
+      }
+      at.release();
+      uploadsBanner.replaceChildren(
+        ...(failed.length
+          ? [
+              h(
+                "div",
+                { class: "banner error", role: "alert" },
+                h("p", {}, failed.length === 1 ? `Could not attach ${failed[0]}` : "Could not attach:"),
+                failed.length > 1 && h("ul", {}, ...failed.map((f) => h("li", {}, f))),
+                h("div", { class: "banner-actions" }, h("button", { type: "button", onclick: () => uploadsBanner.replaceChildren() }, "OK")),
+              ),
+            ]
+          : []),
+      );
+    })();
+    uploads.add(job);
+    void job.finally(() => uploads.delete(job));
+  }
+
   async function edit(text: string, base: string | null, saved: string | null): Promise<void> {
     if (editor) return;
     body.replaceChildren(h("p", { class: "muted" }, "Loading the editor…"));
@@ -582,6 +645,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (closed) return;
     setAction("done");
     content.closest(".shell")?.classList.add("is-editing");
+    attachButton.hidden = false;
     const host = h("div", { class: "note-editor" });
     body.replaceChildren(host);
     saver = new NoteSaver({
@@ -593,7 +657,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       onState: showState,
       onConflict: showConflict,
     });
-    editor = createEditor(host, text, (changed) => saver!.change(changed));
+    editor = createEditor(host, text, (changed) => saver!.change(changed), { onFiles: attachFiles });
     toolbar = formattingToolbar(content.closest(".shell") ?? document.body, (action) => editor?.run(action));
     window.addEventListener("online", onOnline);
     // A restored draft, or edits whose base is unknown: save them now (or find the conflict).
@@ -695,6 +759,9 @@ export function noteView(path: string, ctx: ViewContext): View {
     // Already failing: ask at once (while trying once more). Otherwise give the save a moment.
     const failing = s.current === "offline" || s.current === "error";
     action.disabled = true;
+    // Files still uploading: their links go into the note first.
+    await Promise.allSettled([...uploads]);
+    if (saver !== s) return void (action.disabled = false);
     await Promise.race([s.flush(), new Promise((r) => setTimeout(r, failing ? 0 : DONE_WAIT_MS))]);
     action.disabled = false;
     if (saver !== s) return;
@@ -742,6 +809,7 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   function closeEditor(): void {
     content.closest(".shell")?.classList.remove("is-editing");
+    attachButton.hidden = true;
     window.removeEventListener("online", onOnline);
     saver?.dispose();
     editor?.destroy();
@@ -756,7 +824,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   return {
     title: name,
     content,
-    actions: [status, action],
+    actions: [status, attachButton, action],
     // Home stays where it is: no rename, move or delete.
     onTitle: isHome ? undefined : { label: "Rename, move or delete", run: showRenameDialog },
     onHide: () => void saver?.flush(true),

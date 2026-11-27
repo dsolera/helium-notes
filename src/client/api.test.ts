@@ -40,6 +40,14 @@ describe("api", () => {
     expect(REQUEST_TIMEOUT_MS).toBeLessThanOrEqual(10_000);
   });
 
+  test("a file is sent as it is, not as JSON", async () => {
+    const calls = mockFetch(async () => Response.json({ name: "a.png" }, { status: 201 }));
+    const file = new Blob(["PNG"]);
+    expect(await api("POST", "/api/attachment?note=a&name=a.png", file)).toEqual({ name: "a.png" });
+    expect(calls[0]!.body).toBe(file);
+    expect(calls[0]!.headers).toEqual({ "Content-Type": "application/octet-stream" });
+  });
+
   test("a request cut off by the time limit or the network is a NetworkError", async () => {
     mockFetch(async () => {
       throw new DOMException("The operation timed out.", "TimeoutError");

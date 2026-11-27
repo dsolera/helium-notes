@@ -31,23 +31,26 @@ const MS_PER_BYTE_SENT = 1 / 20;
 export class NetworkError extends Error {}
 
 /**
- * Calls the API. `keepalive` lets a request finish while the page is being hidden or closed
+ * Calls the API, with a JSON body, or a file's bytes when `body` is a Blob. `keepalive` lets a request finish while the page is being hidden or closed
  * (used to save edits); browsers allow it only for small bodies, so it is dropped for big ones.
  * Fails with NetworkError at once when the device knows it is offline, and after a time limit
  * when the server does not answer.
  */
 export async function api<T>(method: string, path: string, body?: unknown, options: { keepalive?: boolean } = {}): Promise<T> {
-  const json = body === undefined ? undefined : JSON.stringify(body);
+  // A file (a Blob) is sent as it is: an attachment. Anything else as JSON.
+  const raw = body instanceof Blob ? body : undefined;
+  const json = raw !== undefined || body === undefined ? undefined : JSON.stringify(body);
+  const size = raw?.size ?? json?.length ?? 0;
   if (navigator.onLine === false) throw new NetworkError("offline");
   let res: Response;
   try {
     res = await fetch(path, {
       method,
       credentials: "same-origin",
-      headers: json === undefined ? undefined : { "Content-Type": "application/json" },
-      body: json,
-      keepalive: options.keepalive === true && (json?.length ?? 0) < 60_000,
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS + (json?.length ?? 0) * MS_PER_BYTE_SENT),
+      headers: raw ? { "Content-Type": "application/octet-stream" } : json === undefined ? undefined : { "Content-Type": "application/json" },
+      body: raw ?? json,
+      keepalive: options.keepalive === true && json !== undefined && size < 60_000,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS + size * MS_PER_BYTE_SENT),
     });
   } catch (err) {
     throw new NetworkError(err instanceof Error ? err.message : String(err));
@@ -89,6 +92,10 @@ export function errorMessage(err: unknown): string {
         return "A password is already set. Reload the page to log in.";
       case "unauthenticated":
         return "Your session has ended. Log in again.";
+      case "too_large":
+        return "The file is too large (100 MB at most).";
+      case "note_file":
+        return "Markdown files are notes: put them in the notes folder rather than attaching them.";
       default:
         return `Something went wrong (${err.code}).`;
     }

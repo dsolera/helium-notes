@@ -5,13 +5,17 @@ import { icon } from "./header";
 const UNDO_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
 
-/** Toolbar buttons: an action, its accessible name and its label (Markdown it inserts, or an icon). */
-const BUTTONS: [EditorAction, string, string | null][] = [
-  ["undo", "Undo", null],
+export const ATTACH_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m20 11.5-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg>';
+
+/** Toolbar buttons: an action, its accessible name and its label (Markdown it inserts, or an icon's SVG). */
+const BUTTONS: [EditorAction, string, string | { svg: string }][] = [
+  ["undo", "Undo", { svg: UNDO_ICON }],
   ["task", "Task", "[ ]"],
   ["wikilink", "Link to a note", "[[ ]]"],
   ["tag", "Tag", "#"],
   ["due", "Due date", "due"],
+  ["attach", "Attach a file or photo", { svg: ATTACH_ICON }],
 ];
 
 export interface Toolbar {
@@ -44,7 +48,7 @@ export function formattingToolbar(shell: Element, onAction: (action: EditorActio
     { class: "format-toolbar", role: "toolbar", "aria-label": "Formatting" },
     ...BUTTONS.map(([action, name, label]) => {
       const button = h("button", { type: "button", tabindex: "-1", "aria-label": name, title: name });
-      button.append(label === null ? icon(UNDO_ICON) : h("span", { "aria-hidden": "true" }, label));
+      button.append(typeof label === "string" ? h("span", { "aria-hidden": "true" }, label) : icon(label.svg));
       // Keep the focus (and the keyboard) in the editor.
       button.addEventListener("pointerdown", (e) => e.preventDefault());
       button.addEventListener("mousedown", (e) => e.preventDefault());

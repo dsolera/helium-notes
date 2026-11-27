@@ -9,6 +9,8 @@ import { rewriteLinks, validNotePath } from "./rename";
 import type { NoteIndex } from "./search-index";
 import { NOTES_DIR } from "./storage";
 import { HOME_PATH } from "../shared/home";
+import { noteFolder } from "../shared/links";
+import { ATTACHMENTS_DIR, attachmentName, isNoteName, MAX_ATTACHMENT_BYTES, numberedName } from "./attachments";
 import { BLANK_TEMPLATE, fillTemplate, listTemplates, readDefaultTemplate, readTemplate } from "./templates";
 
 /** A note in the listing. `path` is relative to the notes folder, with `/` and without `.md`. */
@@ -364,6 +366,67 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
       await removeEmptyFolders(notesDir, file);
       await index.rescan().catch(() => {}); // The next re-scan catches up.
       return c.json({ path });
+    });
+    writing = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  });
+
+  /**
+   * Attaches a file to a note (Requirements: 29): `POST /api/attachment?note=…&name=…` with the
+   * file's bytes as the body. It is saved in the `attachments` folder next to the note (created
+   * if needed), under its name made safe (attachments.ts), with a number added when the name is
+   * taken: nothing is ever overwritten. The note need not exist yet (a new note being written).
+   * The bytes go to a hidden temporary file first, outside the queue; only choosing the name and
+   * moving the file there is in the queue, so two uploads of `image.jpg` get two names. Answers
+   * 201 with the file's path in the notes folder and its final name.
+   */
+  r.post("/attachment", async (c) => {
+    const note = c.req.query("note") ?? "";
+    const name = attachmentName(c.req.query("name") ?? "");
+    if (!validNotePath(note)) return c.json({ error: "invalid_path" }, 400);
+    if (!name) return c.json({ error: "invalid_name" }, 400);
+    if (isNoteName(name)) return c.json({ error: "note_file" }, 400);
+    if (!c.req.raw.body) return c.json({ error: "invalid_request" }, 400);
+    // Refused at once when the size is announced; checked again once written (chunked uploads).
+    if (Number(c.req.header("content-length") ?? 0) > MAX_ATTACHMENT_BYTES) return c.json({ error: "too_large" }, 413);
+    const folder = noteFolder(note);
+    const dir = folder ? `${folder}/${ATTACHMENTS_DIR}` : ATTACHMENTS_DIR;
+    if (!(await resolveWritablePath(notesDir, `${dir}/${name}`))) return c.json({ error: "invalid_path" }, 400);
+
+    // In the notes folder itself, so the move is a rename on the same file system. Hidden: the
+    // index and the listing skip it.
+    const root = await realpath(notesDir);
+    const tmp = join(root, `.markling-${randomBytes(6).toString("hex")}.tmp`);
+    try {
+      await Bun.write(tmp, new Response(c.req.raw.body));
+      if ((await stat(tmp)).size > MAX_ATTACHMENT_BYTES) {
+        await rm(tmp, { force: true });
+        return c.json({ error: "too_large" }, 413);
+      }
+    } catch {
+      await rm(tmp, { force: true });
+      return c.json({ error: "upload_failed" }, 400);
+    }
+
+    const result = writing.then(async () => {
+      try {
+        for (let n = 1; n < 10_000; n++) {
+          const candidate = numberedName(name, n);
+          const target = await resolveWritablePath(notesDir, `${dir}/${candidate}`);
+          if (!target) return c.json({ error: "invalid_path" }, 400);
+          if (await stat(target).catch(() => null)) continue;
+          await mkdir(dirname(target), { recursive: true });
+          await rename(tmp, target);
+          await index.rescan().catch(() => {}); // The next re-scan catches up.
+          return c.json({ path: `${dir}/${candidate}`, name: candidate }, 201);
+        }
+        return c.json({ error: "exists" }, 409);
+      } finally {
+        await rm(tmp, { force: true });
+      }
     });
     writing = result.then(
       () => {},

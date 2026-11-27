@@ -140,3 +140,25 @@ export function resolveRelative(href: string, from: string): string | null {
   }
   return parts.length ? parts.join("/") : null;
 }
+
+/** Extensions shown as images (`![…](…)`) when attached; other files get a plain link. */
+const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "bmp"]);
+
+/** Whether a file is shown as an image, by its extension. */
+export function isImageName(name: string): boolean {
+  return IMAGE_EXTENSIONS.has(name.slice(name.lastIndexOf(".") + 1).toLowerCase());
+}
+
+/**
+ * The Markdown inserted for a file just attached to a note (Requirements: 29), relative to the
+ * note: `![seedlings](attachments/seedlings.png)` for an image (its name without the extension
+ * as the alternative text), `[seed list.txt](attachments/seed%20list.txt)` for any other file.
+ * Spaces and the characters that would end or break the link are percent-encoded, other
+ * characters (accents) are kept, as Obsidian writes them.
+ */
+export function attachmentMarkdown(name: string): string {
+  const href = "attachments/" + name.replace(/[\s()<>[\]#?%\\]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"));
+  const image = isImageName(name);
+  const text = (image ? name.slice(0, name.lastIndexOf(".")) : name).replace(/([[\]\\])/g, "\\$1");
+  return `${image ? "!" : ""}[${text}](${href})`;
+}

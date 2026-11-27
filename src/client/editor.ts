@@ -15,6 +15,7 @@ import { EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { classHighlighter, tags as t } from "@lezer/highlight";
 import { api } from "./api";
+import { h } from "./dom";
 import { insertDue, insertTag, insertWikilink, toggleTask } from "./editor-commands";
 import { tagCompletion, type TagCount } from "./tag-completion";
 import {
@@ -30,7 +31,26 @@ import {
 } from "./markdown-syntax";
 
 /** The actions of the phone formatting toolbar. */
-export type EditorAction = "undo" | "task" | "wikilink" | "tag" | "due";
+export type EditorAction = "undo" | "task" | "wikilink" | "tag" | "due" | "attach";
+
+/**
+ * Where the links to files being attached go: a place in the text that follows the edits made
+ * while they upload, so typing on meanwhile neither moves the link nor is split by it.
+ */
+export interface Insertion {
+  /**
+   * Inserts `text` there, and the place moves after it, for the next file. A `block` (an
+   * image) gets a line of its own; other text is kept apart from the words around it by a space.
+   */
+  insert(text: string, block: boolean): void;
+  /** Stops following the edits: the files are done. */
+  release(): void;
+}
+
+export interface EditorOptions {
+  /** Files pasted, dropped or picked (the toolbar's attachment button), to attach at `at`. */
+  onFiles?: (files: File[], at: Insertion) => void;
+}
 
 export interface Editor {
   /** The note's text, with its original line endings. */
@@ -96,8 +116,71 @@ const theme = EditorView.theme({
   ".cm-completionMatchedText": { textDecoration: "none", fontWeight: "var(--weight-strong)" },
 });
 
-export function createEditor(parent: HTMLElement, content: string, onChange: (content: string) => void): Editor {
+/**
+ * Files from a paste, or null to let the editor paste text: when the clipboard also has text,
+ * the text wins (an office app puts a picture of the copied text next to the text itself).
+ * A pasted image has no name of its own ("image.png"): it gets the date and time, as in Obsidian.
+ */
+function pastedFiles(data: DataTransfer | null): File[] | null {
+  if (!data?.files.length || data.getData("text/plain").trim()) return null;
+  const d = new Date();
+  const two = (n: number) => String(n).padStart(2, "0");
+  // Local time, as Obsidian names them: Pasted image 20261127143015.png.
+  const stamp = `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
+  return [...data.files].map((file) => {
+    if (file.name && !/^image\.\w+$/i.test(file.name)) return file;
+    const ext = /\/(\w+)/.exec(file.type)?.[1]?.replace("jpeg", "jpg") ?? "bin";
+    return new File([file], `Pasted image ${stamp}.${ext}`, { type: file.type });
+  });
+}
+
+export function createEditor(
+  parent: HTMLElement,
+  content: string,
+  onChange: (content: string) => void,
+  options: EditorOptions = {},
+): Editor {
   const crlf = content.includes("\r\n");
+  /** Places waiting for attachments' links, moved by every edit (see Insertion). */
+  const places = new Set<{ pos: number }>();
+
+  function insertion(pos: number): Insertion {
+    const place = { pos };
+    places.add(place);
+    return {
+      insert(text, block) {
+        if (!places.has(place)) return;
+        const at = Math.min(place.pos, view.state.doc.length);
+        const before = view.state.sliceDoc(at - 1, at);
+        const after = view.state.sliceDoc(at, at + 1);
+        const [prefix, suffix] = block
+          ? [before && before !== "\n" ? "\n" : "", after && after !== "\n" ? "\n" : ""]
+          : [before && !/\s/.test(before) ? " " : "", after && !/\s/.test(after) ? " " : ""];
+        view.dispatch({ changes: { from: at, insert: prefix + text + suffix } });
+        place.pos = at + prefix.length + text.length;
+      },
+      release: () => void places.delete(place),
+    };
+  }
+
+  function attach(files: File[], pos: number): void {
+    if (files.length && options.onFiles) options.onFiles(files, insertion(pos));
+  }
+
+  /** The file picker (with the camera, on phones), for the toolbar's attachment button. */
+  function pickFiles(): void {
+    const input = h("input", { type: "file", multiple: true, hidden: true });
+    const pos = view.state.selection.main.head;
+    input.addEventListener("change", () => {
+      attach([...(input.files ?? [])], pos);
+      input.remove();
+    });
+    input.addEventListener("cancel", () => input.remove());
+    // Some browsers only open the picker for an input that is in the page.
+    document.body.append(input);
+    input.click();
+  }
+
   const view = new EditorView({
     parent,
     state: EditorState.create({
@@ -120,7 +203,26 @@ export function createEditor(parent: HTMLElement, content: string, onChange: (co
         EditorView.contentAttributes.of({ autocapitalize: "sentences", autocorrect: "on", spellcheck: "true" }),
         theme,
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) onChange(update.state.sliceDoc());
+          if (!update.docChanged) return;
+          // Text typed where a link will go stays after the link.
+          for (const place of places) place.pos = update.changes.mapPos(place.pos, -1);
+          onChange(update.state.sliceDoc());
+        }),
+        EditorView.domEventHandlers({
+          paste(event, view) {
+            const files = options.onFiles && pastedFiles(event.clipboardData);
+            if (!files) return false;
+            event.preventDefault();
+            attach(files, view.state.selection.main.head);
+            return true;
+          },
+          drop(event, view) {
+            const files = [...(event.dataTransfer?.files ?? [])];
+            if (!files.length || !options.onFiles) return false;
+            event.preventDefault();
+            attach(files, view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? view.state.selection.main.head);
+            return true;
+          },
         }),
       ],
     }),
@@ -133,6 +235,7 @@ export function createEditor(parent: HTMLElement, content: string, onChange: (co
     focus: () => view.focus(),
     run(action) {
       if (action === "undo") undo(view);
+      else if (action === "attach") return pickFiles();
       else {
         const command = { task: toggleTask, wikilink: insertWikilink, tag: insertTag, due: insertDue }[action];
         view.dispatch(command(view.state));
@@ -141,6 +244,9 @@ export function createEditor(parent: HTMLElement, content: string, onChange: (co
       }
       view.focus();
     },
-    destroy: () => view.destroy(),
+    destroy() {
+      places.clear();
+      view.destroy();
+    },
   };
 }
