@@ -25,6 +25,7 @@ FROM debian:trixie-slim AS runtime
 # The entrypoint needs setpriv (util-linux) to drop privileges: fail the build early if it is missing.
 RUN command -v setpriv
 
+# The version from package.json (scripts/build-image.sh); only labels the image.
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="Markling" \
       org.opencontainers.image.description="Personal note-taking app using plain Markdown files" \
@@ -32,7 +33,6 @@ LABEL org.opencontainers.image.title="Markling" \
       org.opencontainers.image.version="${VERSION}"
 
 ENV NODE_ENV=production \
-    MARKLING_VERSION=${VERSION} \
     MARKLING_PORT=3000 \
     MARKLING_HOST=0.0.0.0 \
     MARKLING_DATA_DIR=/data \

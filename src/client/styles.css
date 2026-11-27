@@ -238,6 +238,15 @@ body {
   background: var(--surface);
 }
 
+/* Markling's version, at the bottom of the menu: information, not an item. */
+.menu-version {
+  margin: 0;
+  padding: 0.5rem 1rem 0.375rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  border-top: 1px solid var(--border);
+}
+
 @media (hover: hover) {
   .icon-button:hover {
     background: var(--surface);

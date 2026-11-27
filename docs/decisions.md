@@ -487,3 +487,8 @@ One generic widget covers Todo and Query (Requirements: 27). Todo is `is:open`. 
 * **`is:note`**: every note, by name, narrowed by any other term. Without it, a query with no words, tags or attributes finds nothing, so a widget could not list "the latest notes" (`is:note` with `sort=modified`). `-is:note` finds nothing. With `is:task` and the like, tasks are searched and `is:note` is ignored. It leaves files out, so with words it means notes only.
 * A `tags` block's text is left out of the index like a `query` block's. The index version went to 10.
 
+## Versioning (2026-11-27)
+
+* **Semantic versioning, raised by hand.** The version lives in `package.json`. Each commit that changes the app raises it: the patch for a small change, the minor for each step of the initial development (with the patch back to 0). 1.0.0 marks the end of the initial development. Docs-only commits keep it. Started at 0.1.0. Nothing raises it automatically: no build step or git hook writes to the repository.
+* **Where it shows.** The server reads it from package.json (shared/version.ts, built into the executable) and reports it in `/api/health`, which is public. The user menu shows "Markling 0.1.0" at the bottom, asking `/api/health` once per page load, so the client bundle carries nothing from package.json (importing it there put the whole file, dependencies included, into the page's script). `scripts/build-image.sh` tags the image with it by default. `MARKLING_VERSION` is gone: the version is the code's, not the environment's.
+

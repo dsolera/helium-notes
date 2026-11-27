@@ -1,3 +1,4 @@
+import { VERSION } from "../shared/version";
 import { parseTrustedProxies, type IpRange } from "./net";
 
 export interface Config {
@@ -9,7 +10,7 @@ export interface Config {
   dataDir: string;
   /** Development mode: hot reload, unminified client bundle. */
   dev: boolean;
-  /** Build version, set by the image build. */
+  /** Markling's version, from package.json (shared/version.ts). */
   version: string;
   /** Reverse proxies whose X-Forwarded-For header is believed (MARKLING_TRUSTED_PROXIES). */
   trustedProxies: IpRange[];
@@ -27,7 +28,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     host: env.MARKLING_HOST ?? "0.0.0.0",
     dataDir: env.MARKLING_DATA_DIR ?? "./data",
     dev: env.NODE_ENV !== "production",
-    version: env.MARKLING_VERSION ?? "dev",
+    version: VERSION,
     trustedProxies: parseTrustedProxies(env.MARKLING_TRUSTED_PROXIES),
   };
 }

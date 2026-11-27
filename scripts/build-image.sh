@@ -6,7 +6,7 @@
 #
 # Environment:
 #   IMAGE     image name (default: markling)
-#   VERSION   image tag (default: derived from git, e.g. v0.1.0 or 1a2b3c4-dirty)
+#   VERSION   image tag (default: the version in package.json, e.g. 0.1.0)
 #
 # Examples:
 #   scripts/build-image.sh
@@ -18,7 +18,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 IMAGE="${IMAGE:-markling}"
-VERSION="${VERSION:-$(git describe --tags --always --dirty 2>/dev/null || echo dev)}"
+VERSION="${VERSION:-$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)}"
 
 SAVE_FILE=""
 BUILD_ARGS=()
