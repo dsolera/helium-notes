@@ -20,6 +20,8 @@ Ideas agreed on but deliberately not built yet, with enough context to pick them
 
 **Test.** On the Android phone, in the installed app: open a note for editing, open the keyboard, then collapse it. The formatting toolbar must stay 53px tall and sit directly on the navigation bar, with nothing below it and nothing covered by the bar. Repeat with the keyboard open: the toolbar sits directly on the keyboard.
 
+Check the bottom bar too (decisions.md, "Bottom bar on phones"): like the toolbar, it ignores the bottom inset, so it must sit directly on the navigation bar, with nothing below it and nothing covered.
+
 **Why.** In Chrome the toolbar was too tall after the keyboard closed, because Chrome reported the navigation bar's height as `env(safe-area-inset-bottom)` although the page already ended above that bar. Editing now ignores the bottom inset entirely (decisions.md, "No bottom safe-area inset while editing"). Confirmed in a Chrome tab, not yet in the installed app, where there is no address bar. If the installed app draws the page behind the navigation bar (Android 15+ draws apps edge to edge), the bar would cover the bottom of the toolbar, and the column would need to stop above it.
 
 ## Notice when an open note changed elsewhere (2026-11-26)

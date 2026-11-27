@@ -506,3 +506,12 @@ One generic widget covers Todo and Query (Requirements: 27). Todo is `is:open`. 
 * **When:** right after `#` where a tag can start (the same rule as the parser: not glued to a letter, digit, `&`, `/` or `#`), and not in code, links' text, addresses or HTML (tag-completion.ts, from the editor's syntax tree). A lone `#` at the start of a line is not suggested yet: it may become a heading; `#g` there is. The toolbar's tag button opens the list too.
 * **What:** every tag in the notes, from `/api/tags` (as the Tags widget), fetched once when the editor opens; lowercased, as indexed. Matches are ranked by CodeMirror, then by use (a boost growing with the number of notes), with the number of notes beside each. Rows are 44px tall, in the app's font and colours. Offline, no suggestions: typing works as before.
 
+## Bottom bar on phones (2026-11-27)
+
+* **Why:** with New added, the top bar held the title and five buttons on a note (Edit, New, Search, Home, menu): little room for the note's name, and no room for more. Requirements 32 asks for bottom navigation on phones anyway.
+* **Phones (narrower than 768px):** the top bar keeps the title and the page's own buttons (Edit; Done, which saves, while editing). Home, Search, New and Menu move to a bar at the bottom, each a quarter of the width and 52px tall (as the top bar), icons only: the four are familiar, and their names are there for screen readers and as tooltips (the first version had them under the icons, which only took room). The current page's is in the accent colour. The bar is fixed at the bottom, and the page's end stays above it. Like the formatting toolbar, it ignores `env(safe-area-inset-bottom)`: Android Chrome reports the navigation bar's height there although the page ends above that bar, which left an empty strip under the buttons (seen on the developer's phone). The user menu opens above it, from Menu.
+* **Hidden** while a note is edited (the formatting toolbar sits at the bottom then) and while a field on the page has focus (the search box, for example), where the on-screen keyboard would lift it over the results.
+* **Desktop (768px and wider):** unchanged, everything in the top bar.
+* **Later:** Today (Requirements: 25) joins the bar when the journal is built.
+* Also: a deeper shadow under the top bar, and more space between it and the page.
+

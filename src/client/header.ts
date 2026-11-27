@@ -38,8 +38,10 @@ export interface HeaderOptions {
 }
 
 /**
- * The top bar: the page title on the left, Search, Home and the user menu on the right. While a
- * note is edited, the shell has the `is-editing` class and only the page's own buttons show.
+ * The top bar: the page title on the left, then the page's own buttons (Edit, or Done while
+ * editing), then New, Search, Home and the user menu. On phones those four move to the bottom
+ * bar (bottomBar, Requirements: 32) and the top bar keeps the title and the page's buttons. While
+ * a note is edited, the shell has the `is-editing` class and only the page's own buttons show.
  *
  * The menu is a popover: the browser opens it on tap, and closes it on a tap outside or Escape,
  * without depending on hover.
@@ -182,5 +184,23 @@ function versionLine(): HTMLParagraphElement {
     }
   });
   return line;
+}
+
+/**
+ * The bottom bar on phones (Requirements: 32): Home, Search, New and the menu, where thumbs
+ * reach, each a full-height target: icons only, their names for screen readers and as tooltips. Hidden on wider screens (where
+ * the same buttons are in the top bar), while a note is edited (the formatting toolbar takes its
+ * place) and while typing in a field (styles.css). Opens the same user menu as the top bar's.
+ */
+export function bottomBar({ onNewNote }: { onNewNote: () => void }): HTMLElement {
+  const named = (label: string) => ({ "aria-label": label, title: label });
+  return h(
+    "nav",
+    { class: "bottombar", "aria-label": "Main" },
+    h("a", { href: "/", "data-nav": true, "aria-current": location.pathname === "/" && "page", ...named("Home") }, icon(HOME_ICON)),
+    h("a", { href: "/search", "data-nav": true, "aria-current": location.pathname === "/search" && "page", ...named("Search") }, icon(SEARCH_ICON)),
+    h("button", { type: "button", onclick: onNewNote, ...named("New note") }, icon(NEW_ICON)),
+    h("button", { type: "button", popovertarget: "user-menu", "aria-haspopup": "menu", ...named("User menu") }, icon(USER_ICON)),
+  );
 }
 

@@ -113,8 +113,8 @@ body {
   background: var(--bar-bg);
   color: var(--fg);
   box-shadow:
-    0 1px 2px var(--bar-shadow),
-    0 2px 8px -2px var(--bar-shadow);
+    0 1px 3px var(--bar-shadow),
+    0 4px 14px -2px var(--bar-shadow);
 }
 
 .topbar-row {
@@ -269,7 +269,7 @@ body {
 }
 
 .content {
-  padding: 1rem calc(env(safe-area-inset-right) + 1rem) calc(env(safe-area-inset-bottom) + 1rem)
+  padding: 1.375rem calc(env(safe-area-inset-right) + 1rem) calc(env(safe-area-inset-bottom) + 1rem)
     calc(env(safe-area-inset-left) + 1rem);
 }
 
@@ -1090,6 +1090,97 @@ button.danger {
 /* While a note is edited, the top bar keeps only the note's own buttons (Done). */
 .is-editing .topbar .nav-button {
   display: none;
+}
+
+/*
+ * Bottom bar on phones (Requirements: 32; header.ts): Home, Search, New and Menu, each a quarter
+ * of the width and 52px tall (as the top bar), icons only. On phones the top bar keeps only
+ * the title and the page's own buttons (Edit, Done). Hidden while a note is edited (the
+ * formatting toolbar sits at the bottom then) and while typing in a field, where the on-screen
+ * keyboard would push it up over the page. Wider screens keep everything in the top bar.
+ */
+.bottombar {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .topbar .nav-button {
+    display: none;
+  }
+
+  .bottombar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 10;
+    display: flex;
+    /*
+     * No env(safe-area-inset-bottom): Android Chrome reports the navigation bar's height there
+     * although the page already ends above that bar, which left an empty strip under the
+     * buttons (as for the formatting toolbar, decisions.md).
+     */
+    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    background: var(--bar-bg);
+    box-shadow:
+      0 -1px 3px var(--bar-shadow),
+      0 -4px 14px -2px var(--bar-shadow);
+  }
+
+  .bottombar > a,
+  .bottombar > button {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.25rem;
+    padding: 0;
+    color: var(--icon);
+    font: inherit;
+    text-decoration: none;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .bottombar > :active,
+  .bottombar > :popover-open {
+    background: var(--surface);
+  }
+
+  .bottombar [aria-current="page"] {
+    color: var(--accent);
+  }
+
+  /* All icons the same size. */
+  .bottombar .icon svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* The page's end stays above the bar. */
+  .content {
+    padding-bottom: calc(1rem + 3.25rem);
+  }
+
+  .is-editing .bottombar,
+  .shell:has(.content :is(input, textarea, select):focus) .bottombar {
+    display: none;
+  }
+
+  .shell:has(.content :is(input, textarea, select):focus) .content {
+    padding-bottom: 1rem;
+  }
+
+  /* The user menu opens above the bar, at its right end, from the Menu button. */
+  .menu {
+    top: auto;
+    bottom: calc(3.25rem + 0.5rem);
+    right: calc(env(safe-area-inset-right) + 0.5rem);
+  }
 }
 
 /*

@@ -1,7 +1,7 @@
 import { api, errorMessage, setSessionEndedHandler } from "./api";
 import { h } from "./dom";
 import { registerFonts } from "./fonts";
-import { header } from "./header";
+import { bottomBar, header } from "./header";
 import { notePathFromUrl } from "../shared/links";
 import { showNewNoteDialog } from "./new-note";
 import { noteView } from "./note-view";
@@ -50,6 +50,7 @@ function render(view: View, signedIn: boolean): void {
         onNewNote: () => showNewNoteDialog(ctx),
       }),
       h("main", { class: "content" }, view.content),
+      signedIn && bottomBar({ onNewNote: () => showNewNoteDialog(ctx) }),
     ),
   );
 }
