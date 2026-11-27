@@ -54,25 +54,21 @@ Check the bottom bar too (decisions.md, "Bottom bar on phones"): like the toolba
 
 ## Delete a note's attachments with it (2026-11-27)
 
-**Today.** Deleting a note deletes only its `.md` file (decisions.md, "Deleting notes"). The images and files it links to stay where they are, even when no other note uses them, and the attachment manager (Requirements: 30) will later list them as unused.
+**Today.** Deleting a note deletes only its `.md` file (decisions.md, "Deleting notes"). The images and files it links to stay where they are, even when no other note uses them, and the attachment manager (Requirements: 30) lists them as unused, to delete by hand.
 
 **Idea.** When the note being deleted links to attachments, the confirmation modal **may** also offer to delete them, never by default:
 
-* Only the attachments no other note uses. The index knows which notes link to each file, as the attachment manager will. Files still used elsewhere are not offered. The modal may say how many of those there are.
+* Only the attachments no other note uses. The index knows which notes link to each file (`fileUsers`, as the attachment manager uses). Files still used elsewhere are not offered. The modal may say how many of those there are.
 * An unticked checkbox, "Also delete 3 attachments only this note uses", which lists them (name, and folder if not `attachments/` next to the note) and can be expanded. Nothing extra is deleted unless it is ticked.
 * The server checks again when deleting, in the same queue, so a note that started using the file meanwhile keeps it. It then deletes the note and those files together, and removes the folders left empty (`removeEmptyFolders`, as for notes): an `attachments/` folder emptied this way goes too.
 
-**Why later.** It needs the index of which notes use which attachment, which comes with the attachment manager (Requirements: 30), and it should follow whatever is decided in "Revisit where attachments are kept" below.
+**Why later.** The attachment manager covers it by hand (its Unused filter). Doing it from the delete dialog is a convenience, built when missed.
 
-## Revisit where attachments are kept (2026-11-26)
+## Move a note's attachments with it (2026-11-27)
 
-**Today.** A file attached to a note goes into an `attachments/` folder next to the note (decisions.md, "Notes folder layout"). When a note is moved to another folder, its attachments stay where they are, and its links are rewritten to point back to them (decisions.md, "Renaming and moving notes"). So after a few moves, a note's images can live far from it, and `attachments/` folders can hold files of notes that are elsewhere.
+**Today.** Attachments are kept in one `attachments/` folder per note folder (decided: decisions.md, "Attaching files"). When a note is moved to another folder, its attachments stay where they are, and its links are rewritten to point back to them (decisions.md, "Renaming and moving notes"). After a few moves, a note's images can live far from it. The attachment manager (Requirements: 30) can move them by hand.
 
-**To decide again**, together with the attachment manager (Requirements: 30) and renaming attachments (the rest of Requirements: 15):
-
-* Move a note's attachments with it when no other note uses them (the index knows which notes use each file), and keep shared ones where they are.
-* Or change the default location: one folder per note (`attachments/<note name>/`), a single top-level folder, or Obsidian's choices (same folder as the note, or a fixed folder).
-* What a moved file does to links in other notes that use it: rewritten, as for notes.
+**Idea.** The note's Rename dialog offers, when the folder changes, to move along the attachments only that note uses (the index knows: `fileUsers`), unticked or ticked by default (to decide). Files used by other notes stay, and their links keep working.
 
 ## Notifications for tasks due today (2026-11-26)
 

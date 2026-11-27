@@ -1,6 +1,6 @@
 import { api, errorMessage } from "./api";
 import { h } from "./dom";
-import { fileUrl, noteUrl } from "../shared/links";
+import { fileUrl, noteUrl, attachmentUrl } from "../shared/links";
 import { parseSort } from "../shared/query";
 import { localDate } from "../shared/values";
 import type { View, ViewContext } from "./views";
@@ -102,9 +102,9 @@ export function noteItem(note: { path: string; name: string; folder: string }, t
 }
 
 /**
- * An attachment in the search results: its name, folder, and the notes that use it. Opens in a
- * new tab through the files API (images and PDFs show in the browser, other files download),
- * until the attachment manager gives files a page of their own.
+ * An attachment in the search results and query widgets: its name, folder, and the notes that
+ * use it. Opens it in the attachment manager (preview, the notes using it, rename, move, delete),
+ * which links to the file itself.
  */
 export function fileItem(file: FileResult): HTMLLIElement {
   const used = file.usedIn.map((n) => n.name).join(", ");
@@ -113,7 +113,7 @@ export function fileItem(file: FileResult): HTMLLIElement {
     {},
     h(
       "a",
-      { href: fileUrl(file.path), target: "_blank", rel: "noopener", title: `${file.path} (opens in a new tab)` },
+      { href: attachmentUrl(file.path), "data-nav": true, title: file.path },
       h(
         "span",
         { class: "item-head" },

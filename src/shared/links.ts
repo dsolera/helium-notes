@@ -61,6 +61,11 @@ export function attributeUrl(name: string, value: string): string {
   return "/search?q=" + encodeURIComponent(`${name.toLowerCase()}:${v}`);
 }
 
+/** The attachment manager with one file's dialog open: `/settings/attachments?file=…`. */
+export function attachmentUrl(path: string): string {
+  return "/settings/attachments?file=" + encodeURIComponent(path);
+}
+
 /** The API URL of a file (an attachment) in the notes folder. */
 export function fileUrl(path: string): string {
   return "/api/file?path=" + encodeURIComponent(path);

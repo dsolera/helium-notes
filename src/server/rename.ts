@@ -82,20 +82,7 @@ export function rewriteLinks(
   const moved = path === rename.from;
   const self = moved ? rename.to : path;
   const fromMd = rename.from + ".md";
-  // Lines keep their own endings (LF or CRLF).
-  const parts = content.split(/(?<=\n)/);
-  const starts: number[] = [];
-  parts.reduce((at, p) => (starts.push(at), at + p.length), 0);
-  const spans = codeSpans(content);
-  let changed = false;
-  for (const i of new Set([...lines].flatMap((l) => [l, l + 1, l + 2]))) {
-    const part = parts[i];
-    if (part === undefined) continue;
-    const ending = /\r?\n$/.exec(part)?.[0] ?? "";
-    // Inline code on this line is set aside, so link-like text in it is never rewritten.
-    const kept: string[] = [];
-    let line = hideCode(part.slice(0, part.length - ending.length), starts[i]!, spans, kept);
-
+  return editLinkLines(content, lines, (line) => {
     line = line.replace(WIKILINK, (whole, inner: string) => {
       const bar = inner.indexOf("|");
       const written = bar < 0 ? inner : inner.slice(0, bar);
@@ -110,21 +97,60 @@ export function rewriteLinks(
       const heading = hash < 0 ? "" : written.slice(hash).trimEnd();
       return `[[${shortestWikilink(wanted, self, after)}${heading}${rest}]]`;
     });
+    return rewriteMarkdownLinks(line, path, self, (target) => (target === fromMd ? rename.to + ".md" : target));
+  });
+}
 
-    line = line.replace(MARKDOWN_LINK, (whole, href: string, title: string) => {
-      const angle = href.startsWith("<");
-      const address = angle ? href.slice(1, -1) : href;
-      const target = resolveRelative(address, path);
-      if (target === null) return whole;
-      const newTarget = target === fromMd ? rename.to + ".md" : target;
-      // Same file, seen from the same folder: nothing to change, however it is written.
-      if (newTarget === target && noteFolder(self) === noteFolder(path)) return whole;
-      const suffix = /[?#].*$/.exec(address)?.[0] ?? "";
-      const next = relativeHref(self, newTarget) + suffix;
-      if (resolveRelative(next, self) !== newTarget || next === address) return whole;
-      return `](${angle ? `<${next}>` : next}${title})`;
-    });
+/**
+ * The text of the note at `path` with its links to the attachment `from` (a path inside the
+ * notes folder, with its extension) pointing to `to` instead, or null when nothing changes
+ * (Requirements: 30, renaming or moving an attachment). Images and links alike; the same lines
+ * are read, and code left alone, as for a note renamed (rewriteLinks).
+ */
+export function rewriteFileLinks(content: string, path: string, lines: ReadonlySet<number>, from: string, to: string): string | null {
+  return editLinkLines(content, lines, (line) => rewriteMarkdownLinks(line, path, path, (target) => (target === from ? to : target)));
+}
 
+/**
+ * Relative Markdown links and images on one line of the note at `path`, which is at `self` once
+ * renamed: each address whose target `move` changes, or every one when the note's folder
+ * changes, is recomputed from `self`; `?query` and `#part` are kept, and `<…>` too.
+ */
+function rewriteMarkdownLinks(line: string, path: string, self: string, move: (target: string) => string): string {
+  return line.replace(MARKDOWN_LINK, (whole, href: string, title: string) => {
+    const angle = href.startsWith("<");
+    const address = angle ? href.slice(1, -1) : href;
+    const target = resolveRelative(address, path);
+    if (target === null) return whole;
+    const newTarget = move(target);
+    // Same file, seen from the same folder: nothing to change, however it is written.
+    if (newTarget === target && noteFolder(self) === noteFolder(path)) return whole;
+    const suffix = /[?#].*$/.exec(address)?.[0] ?? "";
+    const next = relativeHref(self, newTarget) + suffix;
+    if (resolveRelative(next, self) !== newTarget || next === address) return whole;
+    return `](${angle ? `<${next}>` : next}${title})`;
+  });
+}
+
+/**
+ * Applies `edit` to `lines` (from 0) of the note and the two after each (a link's text may span
+ * lines, and the parser does not count a line break inside inline code, so a link after one is
+ * reported a line early), with the inline code on them set aside first (codeSpans), so
+ * link-like text in it is never touched. Lines keep their own endings (LF or CRLF). The new
+ * text, or null when nothing changed.
+ */
+function editLinkLines(content: string, lines: ReadonlySet<number>, edit: (line: string) => string): string | null {
+  const parts = content.split(/(?<=\n)/);
+  const starts: number[] = [];
+  parts.reduce((at, p) => (starts.push(at), at + p.length), 0);
+  const spans = codeSpans(content);
+  let changed = false;
+  for (const i of new Set([...lines].flatMap((l) => [l, l + 1, l + 2]))) {
+    const part = parts[i];
+    if (part === undefined) continue;
+    const ending = /\r?\n$/.exec(part)?.[0] ?? "";
+    const kept: string[] = [];
+    let line = edit(hideCode(part.slice(0, part.length - ending.length), starts[i]!, spans, kept));
     line = line.replace(/\u0000(\d+)\u0000/g, (_, k: string) => kept[Number(k)]!);
     if (line + ending !== part) {
       parts[i] = line + ending;

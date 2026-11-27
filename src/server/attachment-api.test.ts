@@ -155,3 +155,104 @@ describe("refused", () => {
     expect(await exists("attachments/a.txt")).toBe(false);
   });
 });
+
+interface Listed {
+  path: string;
+  name: string;
+  folder: string;
+  size: number;
+  modified: number;
+  usedIn: { path: string; name: string; folder: string }[];
+}
+
+function call(method: string, path: string, body?: unknown): Promise<Response> {
+  return Promise.resolve(
+    api.fetch(
+      new Request(`http://markling.test${path}`, {
+        method,
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
+      {},
+    ),
+  );
+}
+
+const list = async () => ((await (await call("GET", "/api/attachments")).json()) as { files: Listed[] }).files;
+const move = (path: string, to: string) => call("POST", "/api/attachment/rename", { path, to });
+const note = (path: string) => readFile(join(notes, path + ".md"), "utf8");
+
+describe("the attachment manager's list", () => {
+  test("every file that is not a note, with its size and the notes using it; unused ones too", async () => {
+    await mkdir(join(notes, "work/attachments"), { recursive: true });
+    await Bun.write(join(notes, "work/attachments/old.pdf"), "PDF!");
+    const files = await list();
+    expect(files.map((f) => f.path)).toEqual([
+      "attachments/hills-at-sunset.png",
+      "projects/attachments/garden-layout.svg",
+      "projects/attachments/seed-list.txt",
+      "projects/attachments/seedlings.png",
+      "work/attachments/old.pdf",
+    ]);
+    const seeds = files.find((f) => f.name === "seed-list.txt")!;
+    expect(seeds.folder).toBe("projects/attachments");
+    expect(seeds.usedIn.map((n) => n.path)).toEqual(["Markdown showcase", "projects/Garden plan"]);
+    const old = files.find((f) => f.name === "old.pdf")!;
+    expect(old).toMatchObject({ size: 4, usedIn: [] });
+    expect(old.modified).toBeGreaterThan(0);
+  });
+});
+
+describe("renaming and moving attachments", () => {
+  test("in its folder: the links in every note follow", async () => {
+    const res = await move("projects/attachments/seed-list.txt", "projects/attachments/seeds 2027.txt");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ path: "projects/attachments/seeds 2027.txt", updated: ["Markdown showcase", "projects/Garden plan"] });
+    expect(await exists("projects/attachments/seed-list.txt")).toBe(false);
+    expect(await note("projects/Garden plan")).toContain("[seed-list.txt](attachments/seeds%202027.txt)");
+    expect(await note("Markdown showcase")).toContain("[seed list](projects/attachments/seeds%202027.txt)");
+    expect((await list()).find((f) => f.name === "seeds 2027.txt")!.usedIn.length).toBe(2);
+  });
+
+  test("to another folder: links follow, and the folder left empty goes", async () => {
+    const res = await move("attachments/hills-at-sunset.png", "photos/2026/hills.png");
+    expect(await res.json()).toEqual({ path: "photos/2026/hills.png", updated: ["Welcome"] });
+    expect(await note("Welcome")).toContain("![Hills at sunset](photos/2026/hills.png)");
+    expect(await exists("attachments")).toBe(false);
+  });
+
+  test("a change of case only", async () => {
+    const res = await move("projects/attachments/seedlings.png", "projects/attachments/Seedlings.png");
+    expect(res.status).toBe(200);
+    expect(await note("projects/Garden plan")).toContain("(attachments/Seedlings.png)");
+  });
+
+  test("refused: a name taken, a note's name, unsafe names, missing files and notes", async () => {
+    expect((await move("projects/attachments/seedlings.png", "projects/attachments/seed-list.txt")).status).toBe(409);
+    expect(await (await move("projects/attachments/seedlings.png", "projects/Seedlings.md")).json()).toEqual({ error: "note_file" });
+    for (const to of ["", "/a.png", "a/../b.png", ".hidden.png", "a/.git/b.png", "what?.png", " a.png", "a\\b.png"]) {
+      expect((await move("projects/attachments/seedlings.png", to)).status).toBe(400);
+    }
+    expect((await move("nowhere.png", "somewhere.png")).status).toBe(404);
+    expect((await move("Welcome.md", "Welcome.txt")).status).toBe(404);
+    expect(await exists("projects/attachments/seedlings.png")).toBe(true);
+    expect(await exists("Welcome.md")).toBe(true);
+  });
+});
+
+describe("deleting attachments", () => {
+  test("the file goes, links to it stay, and the folders left empty go", async () => {
+    const res = await call("DELETE", "/api/attachment?path=" + encodeURIComponent("attachments/hills-at-sunset.png"));
+    expect(res.status).toBe(200);
+    expect(await exists("attachments")).toBe(false);
+    expect(await note("Welcome")).toContain("(attachments/hills-at-sunset.png)");
+    expect((await list()).map((f) => f.path)).not.toContain("attachments/hills-at-sunset.png");
+  });
+
+  test("never a note, nor anything outside the notes folder", async () => {
+    expect((await call("DELETE", "/api/attachment?path=Welcome.md")).status).toBe(404);
+    expect((await call("DELETE", "/api/attachment?path=../config.yaml")).status).toBe(404);
+    expect((await call("DELETE", "/api/attachment?path=nowhere.png")).status).toBe(404);
+    expect(await exists("Welcome.md")).toBe(true);
+  });
+});

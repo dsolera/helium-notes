@@ -8,6 +8,7 @@ import { showNewNoteDialog } from "./new-note";
 import { noteView } from "./note-view";
 import { searchView } from "./search-view";
 import { applyTheme } from "./theme";
+import { attachmentsView } from "./attachments-view";
 import { loginView, passwordView, sessionsView, setupView, type View, type ViewContext } from "./views";
 import { wipeLocalData } from "./wipe";
 
@@ -18,6 +19,7 @@ const app = document.getElementById("app")!;
 
 const routes: Record<string, (ctx: ViewContext) => View> = {
   "/search": searchView,
+  "/settings/attachments": attachmentsView,
   "/settings/sessions": sessionsView,
   "/settings/password": passwordView,
 };

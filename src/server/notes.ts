@@ -5,12 +5,12 @@ import { chmod, mkdir, readdir, realpath, rename, rm, rmdir, stat, writeFile } f
 import { dirname, join, sep } from "node:path";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import type { AuthEnv } from "./auth/routes";
-import { rewriteLinks, validNotePath } from "./rename";
+import { rewriteFileLinks, rewriteLinks, validNotePath } from "./rename";
 import type { NoteIndex } from "./search-index";
 import { NOTES_DIR } from "./storage";
 import { HOME_PATH } from "../shared/home";
 import { noteFolder } from "../shared/links";
-import { ATTACHMENTS_DIR, attachmentName, isNoteName, MAX_ATTACHMENT_BYTES, numberedName } from "./attachments";
+import { ATTACHMENTS_DIR, attachmentName, isNoteName, MAX_ATTACHMENT_BYTES, numberedName, validAttachmentPath } from "./attachments";
 import { BLANK_TEMPLATE, fillTemplate, listTemplates, readDefaultTemplate, readTemplate } from "./templates";
 
 /** A note in the listing. `path` is relative to the notes folder, with `/` and without `.md`. */
@@ -427,6 +427,99 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
       } finally {
         await rm(tmp, { force: true });
       }
+    });
+    writing = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  });
+
+  /**
+   * The attachment manager's list (Requirements: 30): `GET /api/attachments`, every file in the
+   * notes folder that is not a note, with its size and the notes using it. The index is brought
+   * up to date first, so a file just added or removed by another tool is listed as it is.
+   */
+  r.get("/attachments", async (c) => {
+    await index.rescan().catch(() => {});
+    return c.json({ files: index.attachments() }, 200, { "Cache-Control": "no-store" });
+  });
+
+  /**
+   * Renames or moves an attachment: `POST /api/attachment/rename` with `{path, to}`, paths in
+   * the notes folder with their extensions. Refused when `to` is taken (409 `exists`; nothing is
+   * overwritten), is not a safe name or is a note's (400). The links to it in every note are
+   * rewritten (rename.ts, rewriteFileLinks), and the folder it leaves is removed when left empty.
+   * In the same queue as saves, so no note is written meanwhile. Answers the new path and the
+   * notes whose links were updated.
+   */
+  r.post("/attachment/rename", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { path?: unknown; to?: unknown } | null;
+    if (!body || typeof body.path !== "string" || typeof body.to !== "string") return c.json({ error: "invalid_request" }, 400);
+    const { path, to } = body as { path: string; to: string };
+    if (isNoteName(to)) return c.json({ error: "note_file" }, 400);
+    if (!validAttachmentPath(to)) return c.json({ error: "invalid_name" }, 400);
+
+    const result = writing.then(async () => {
+      const source = isNoteName(path) ? null : await resolveNotePath(notesDir, path);
+      if (!source) return c.json({ error: "not_found" }, 404);
+      if (to === path) return c.json({ path, updated: [] });
+      const target = await resolveWritablePath(notesDir, to);
+      if (!target) return c.json({ error: "invalid_name" }, 400);
+      const sameFile = (await realpath(target).catch(() => null)) === source;
+      if (!sameFile && (await stat(target).catch(() => null))) return c.json({ error: "exists" }, 409);
+
+      await index.rescan();
+      const writes = new Map<string, string>();
+      for (const p of index.fileUsers(path)) {
+        const file = await resolveNotePath(notesDir, p + NOTE_EXT);
+        if (!file) continue;
+        const text = await Bun.file(file).text();
+        const lines = new Set(extractNote(md, text, p).links.map((l) => l.line));
+        const next = rewriteFileLinks(text, p, lines, path, to);
+        if (next !== null) writes.set(p, next);
+      }
+
+      await mkdir(dirname(target), { recursive: true });
+      if (sameFile) {
+        const tmp = join(dirname(source), `.markling-${randomBytes(6).toString("hex")}.tmp`);
+        await rename(source, tmp);
+        await rename(tmp, target);
+      } else {
+        await rename(source, target);
+        await removeEmptyFolders(notesDir, source);
+      }
+      const updated: string[] = [];
+      for (const [p, text] of writes) {
+        const file = await resolveNotePath(notesDir, p + NOTE_EXT);
+        if (!file) continue;
+        await writeAtomically(file, text);
+        updated.push(p);
+      }
+      await index.rescan();
+      return c.json({ path: to, updated: updated.sort((a, b) => a.localeCompare(b)) });
+    });
+    writing = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  });
+
+  /**
+   * Deletes an attachment: `DELETE /api/attachment?path=…`. Only that file goes, and the folders
+   * that leaves empty; links to it stay and show as missing (the manager says how many first).
+   * Never a note: notes are deleted with `DELETE /api/note`, which checks their version.
+   */
+  r.delete("/attachment", async (c) => {
+    const path = c.req.query("path") ?? "";
+    const result = writing.then(async () => {
+      const file = isNoteName(path) ? null : await resolveNotePath(notesDir, path);
+      if (!file) return c.json({ error: "not_found" }, 404);
+      await rm(file);
+      await removeEmptyFolders(notesDir, file);
+      await index.rescan().catch(() => {});
+      return c.json({ path });
     });
     writing = result.then(
       () => {},

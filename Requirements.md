@@ -88,7 +88,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 29. Files can be attached by pasting or dropping them into the editor, or by picking them (including from the phone camera). A link is inserted into the note.
     * An attached file is saved in an `attachments` subfolder next to the note: a file attached to `notes/projects/Plan.md` goes to `notes/projects/attachments/`, and the inserted link is relative (`attachments/photo.jpg`). If a file with that name already exists, a number is added to the new one. One folder per note folder, shared by its notes: not one global folder, and not one per note.
     * Images are inserted as images (`![photo](attachments/photo.jpg)`) on a line of their own, other files as links. A pasted image without a name of its own gets the date and time (`Pasted image 20261127143015.png`). Markdown files are not attached: they would become notes.
-30. An attachment manager lists all attachments (every file in the notes folder that is not a note, wherever it is), shows which notes use each one, finds unused attachments, and renames, moves or deletes them.
+30. An attachment manager lists all attachments (every file in the notes folder that is not a note, wherever it is), shows which notes use each one, finds unused attachments, and renames, moves or deletes them. It is reached from the user menu, and from the files in search results and widgets.
 
 ### Mobile, PWA and offline
 

@@ -174,6 +174,19 @@ export interface SearchResults {
   moreTasks: boolean;
 }
 
+/** An attachment in the attachment manager (Requirements: 30), with the notes using it. */
+export interface Attachment {
+  /** Inside the notes folder, with its extension. */
+  path: string;
+  name: string;
+  folder: string;
+  size: number;
+  /** When the file last changed, in milliseconds since 1970. */
+  modified: number;
+  /** The notes that show it or link to it, by path. */
+  usedIn: { path: string; name: string; folder: string }[];
+}
+
 /** A tag (lowercased, as indexed) and how many notes have it or a tag nested under it. */
 export interface TagCount {
   tag: string;
@@ -539,6 +552,42 @@ export class NoteIndex {
       .map((r) => r.path)
       .sort((a, b) => a.localeCompare(b)); // As the note listing sorts.
     return this.paths;
+  }
+
+  /** Every attachment, with the notes using it, by path (Requirements: 30). */
+  attachments(): Attachment[] {
+    this.noticeDeleted();
+    const files = this.db
+      .query<{ path: string; name: string; folder: string; size: number; mtime: number }, []>("SELECT path, name, folder, size, mtime FROM files")
+      .all();
+    const uses = this.db
+      .query<{ target: string; path: string; name: string; folder: string }, []>(
+        `SELECT DISTINCT l.target, n.path, n.name, n.folder FROM links l JOIN notes n ON n.id = l.note_id WHERE l.kind = 'file'`,
+      )
+      .all();
+    const byFile = new Map<string, Attachment["usedIn"]>();
+    for (const u of uses) byFile.set(u.target, [...(byFile.get(u.target) ?? []), { path: u.path, name: u.name, folder: u.folder }]);
+    const byPath = (a: { path: string }, b: { path: string }) => a.path.localeCompare(b.path);
+    return files
+      .map((f) => ({
+        path: f.path,
+        name: f.name,
+        folder: f.folder,
+        size: f.size,
+        modified: Math.round(f.mtime),
+        usedIn: (byFile.get(f.path) ?? []).sort(byPath),
+      }))
+      .sort(byPath);
+  }
+
+  /** The notes with a link to the file at `path` (an image or a link): those to rewrite when it moves. */
+  fileUsers(path: string): string[] {
+    return this.db
+      .query<{ path: string }, [string]>(
+        "SELECT DISTINCT n.path FROM links l JOIN notes n ON n.id = l.note_id WHERE l.kind = 'file' AND l.target = ?",
+      )
+      .all(path)
+      .map((r) => r.path);
   }
 
   /**

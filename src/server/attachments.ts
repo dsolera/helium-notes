@@ -36,6 +36,20 @@ export function attachmentName(raw: string): string | null {
   return name;
 }
 
+/**
+ * Whether `to` is a path an attachment may be renamed or moved to: a path inside the notes
+ * folder (no empty, `.`, `..` or hidden segments) whose file name is already safe (attachmentName
+ * leaves it as it is) and is not a note's. Folders are created as needed.
+ */
+export function validAttachmentPath(to: string): boolean {
+  if (!to || to.length > 1000 || /[\\\0]/.test(to)) return false;
+  const segments = to.split("/");
+  const name = segments.at(-1)!;
+  return (
+    segments.every((s) => s !== "" && s.trim() === s && !s.startsWith(".")) && attachmentName(name) === name && !isNoteName(name)
+  );
+}
+
 /** Whether the name is a note's (`.md`): attached, it would become a note. */
 export function isNoteName(name: string): boolean {
   return /\.md$/i.test(name);
