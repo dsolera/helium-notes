@@ -53,6 +53,8 @@ export class NoteSaver {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private inflight: Promise<void> | null = null;
   private state: SaveState = "saved";
+  /** Discarded (discard()): nothing is saved or kept any more. */
+  private discarded = false;
 
   constructor(private readonly o: SaverOptions) {
     this.base = o.base;
@@ -80,6 +82,7 @@ export class NoteSaver {
 
   /** Records new content: kept as a draft now, saved after a pause. */
   change(content: string): void {
+    if (this.discarded) return;
     this.latest = content;
     if (this.isSaved) {
       this.o.drafts.remove(this.o.path);
@@ -142,6 +145,21 @@ export class NoteSaver {
     this.setState("saved");
   }
 
+  /**
+   * Drops everything not saved yet: no more saves or retries, and the draft is removed. Resolves,
+   * once a save already on its way has landed, with the version then on the server (null: a new
+   * note that was never created), so the caller can delete what that save made.
+   */
+  async discard(): Promise<string | null> {
+    this.discarded = true;
+    this.clearTimer();
+    this.latest = null;
+    while (this.inflight) await this.inflight.catch(() => {});
+    this.clearTimer();
+    this.o.drafts.remove(this.o.path);
+    return this.base;
+  }
+
   /** Stops timers. Call flush() first to save what is pending. */
   dispose(): void {
     this.clearTimer();
@@ -190,6 +208,7 @@ export class NoteSaver {
 
   private schedule(ms: number): void {
     this.clearTimer();
+    if (this.discarded) return;
     this.timer = setTimeout(() => void this.flush(), ms);
   }
 

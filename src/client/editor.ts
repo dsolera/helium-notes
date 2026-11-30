@@ -57,7 +57,8 @@ export interface Editor {
   content(): string;
   /** Replaces the whole text (for example with the other version after a conflict). */
   setContent(content: string): void;
-  focus(): void;
+  /** Focuses the editor; with `atEnd`, the cursor goes after the last character (scrolled into view). */
+  focus(atEnd?: boolean): void;
   /** Runs a toolbar action on the selection. */
   run(action: EditorAction): void;
   destroy(): void;
@@ -232,7 +233,13 @@ export function createEditor(
     setContent(text) {
       view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
     },
-    focus: () => view.focus(),
+    focus(atEnd = false) {
+      if (atEnd) {
+        const end = view.state.doc.length;
+        view.dispatch({ selection: { anchor: end }, scrollIntoView: true });
+      }
+      view.focus();
+    },
     run(action) {
       if (action === "undo") undo(view);
       else if (action === "attach") return pickFiles();

@@ -30,6 +30,7 @@ Markling is built for one person. It should be simple to run, simple to understa
     * A note changed elsewhere (on another device, or by another tool) while it is open is noticed without waiting for a save: when the app returns to the foreground, and from time to time while the note is open.
     * Reloading is always **explicit**: Markling says the note was changed and offers to show the latest version, and never replaces what is on screen by itself. While editing with unsaved changes, the choice is the same as for a conflict (keep mine, or use the other version).
 7. Unsaved changes survive the browser or the app being closed or killed, and are offered for recovery on the next open.
+    * A **new note** (one made by New note, or a note or journal entry that did not exist when editing began) can be discarded while editing: Discard, beside Done, deletes it and what was written in it, after a confirmation when something was written, and returns to the page before.
 8. Markdown support covers CommonMark plus GitHub Flavored Markdown (tables, task lists, strikethrough, autolinks), and:
     * a new line inside a paragraph is shown as a line break, as typed (CommonMark would join the lines); a blank line still starts a new paragraph;
     * `==highlighted text==`, shown as highlighted (marked) text, in view mode and in the editor;

@@ -274,6 +274,30 @@ describe("autosave", () => {
     expect(s.version).toBe("v1");
   });
 
+  test("discarding drops unsaved edits and the draft, and reports what a save already made", async () => {
+    const srv = server(null);
+    const { s, drafts } = saver(srv, memoryDrafts(), "# New\n\n");
+    s.change("# New\n\nText");
+    expect(drafts.map.has("Note")).toBe(true);
+    expect(await s.discard()).toBeNull(); // Never saved: nothing on the server.
+    expect(drafts.map.has("Note")).toBe(false);
+    s.change("# New\n\nMore"); // Ignored once discarded.
+    await wait(60);
+    expect(srv.calls).toHaveLength(0);
+
+    // A save on its way when discarding: its version is reported, nothing more is saved.
+    const srv2 = server(null);
+    const two = saver(srv2, memoryDrafts(), "# New\n\n");
+    two.s.change("# New\n\nText");
+    const flushing = two.s.flush();
+    two.s.change("# New\n\nText and more");
+    expect(await two.s.discard()).toBe("v1");
+    await flushing;
+    await wait(60);
+    expect(srv2.calls).toHaveLength(1);
+    expect(two.drafts.map.has("Note")).toBe(false);
+  });
+
   test("a restored draft whose base is unknown is saved, or reported as a conflict", async () => {
     const srv = server("a");
     const { s, conflicts } = saver(srv, memoryDrafts(), null);

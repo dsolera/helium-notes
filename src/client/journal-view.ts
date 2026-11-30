@@ -86,7 +86,7 @@ export function journalView(): View {
         const key = `${year}-${pad(month + 1)}`;
         title.textContent = `${MONTHS[month]} ${year}`;
         const url = key === today.slice(0, 7) ? JOURNAL_PAGE : `${JOURNAL_PAGE}?month=${key}`;
-        if (location.pathname + location.search !== url) history.replaceState(null, "", url);
+        if (location.pathname + location.search !== url) history.replaceState(history.state, "", url);
         grid.replaceChildren(
           ...monthWeeks(year, month).map((week) =>
             h(

@@ -19,6 +19,8 @@ export interface ViewContext {
   /** Re-checks the session state and shows the matching screen. */
   restart: () => void;
   navigate: (path: string) => void;
+  /** Goes back to the page before, when the app opened this one; to Home otherwise. */
+  back: () => void;
 }
 
 interface SessionInfo {

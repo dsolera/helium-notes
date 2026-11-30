@@ -33,8 +33,17 @@ const routes: Record<string, (ctx: ViewContext) => View> = {
 const ctx: ViewContext = {
   restart: () => void start(),
   navigate(path) {
-    if (path !== location.pathname + location.search + location.hash) history.pushState(null, "", path);
+    // Marked, so back() knows the entry before is the app's too.
+    if (path !== location.pathname + location.search + location.hash) history.pushState({ inApp: true }, "", path);
     void start();
+  },
+  back() {
+    if ((history.state as { inApp?: boolean } | null)?.inApp) history.back();
+    else {
+      // Opened directly (a link, a reload): going back could leave Markling.
+      history.replaceState(null, "", "/");
+      void start();
+    }
   },
 };
 

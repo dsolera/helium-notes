@@ -23,7 +23,10 @@ const CHECK_MS = 60_000;
 /** A message for the note opened next (after a rename, which opens the note at its new path). */
 let flash: { path: string; text: string } | null = null;
 
-/** A note to open in the editor rather than in view mode: one just created (new-note.ts). */
+/**
+ * A note to open in the editor rather than in view mode: one just created (new-note.ts), so it
+ * can be discarded like a note that does not exist yet.
+ */
 let editNext: string | null = null;
 
 /** Opens the note at `path`, when it is next shown, in the editor. */
@@ -173,6 +176,25 @@ export function noteView(path: string, ctx: ViewContext): View {
   let saver: NoteSaver | null = null;
   let toolbar: Toolbar | null = null;
   let closed = false;
+  /** The text the editor opened with, to know whether discarding loses anything. */
+  let startText = "";
+
+  /**
+   * Discard, beside Done while editing a new note (one that did not exist when editing began, or
+   * just made by the New note dialog): leaves without keeping it.
+   */
+  const discardButton = h(
+    "button",
+    {
+      type: "button",
+      class: "icon-button discard-button",
+      hidden: true,
+      "aria-label": "Discard this new note",
+      title: "Discard this new note",
+      onclick: () => confirmDiscard(),
+    },
+    icon(BIN_ICON),
+  );
 
   function setAction(kind: "edit" | "done"): void {
     action.hidden = false;
@@ -231,7 +253,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (note && editNext === path) {
       editNext = null;
       showView();
-      void edit(note.content, note.version, note.content);
+      void edit(note.content, note.version, note.content, true);
       return;
     }
     if (note) {
@@ -668,7 +690,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     void job.finally(() => uploads.delete(job));
   }
 
-  async function edit(text: string, base: string | null, saved: string | null): Promise<void> {
+  /** `fresh`: a new note, which Discard deletes (a note that does not exist yet is always one). */
+  async function edit(text: string, base: string | null, saved: string | null, fresh = base === null): Promise<void> {
     if (editor) return;
     body.replaceChildren(h("p", { class: "muted" }, "Loading the editor…"));
     let createEditor: typeof import("./editor").createEditor;
@@ -682,6 +705,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     setAction("done");
     content.closest(".shell")?.classList.add("is-editing");
     attachButton.hidden = false;
+    discardButton.hidden = !fresh;
+    startText = text;
     const host = h("div", { class: "note-editor" });
     body.replaceChildren(host);
     saver = new NoteSaver({
@@ -698,7 +723,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     window.addEventListener("online", onOnline);
     // A restored draft, or edits whose base is unknown: save them now (or find the conflict).
     if (saved !== text) saver.change(text);
-    editor.focus();
+    // A new note: write after what its template put there (the heading), not before it.
+    editor.focus(fresh);
   }
 
   /** The dialog shown when Done cannot save; closed by itself if a retry saves meanwhile. */
@@ -843,9 +869,67 @@ export function noteView(path: string, ctx: ViewContext): View {
     window.scrollTo(0, 0);
   }
 
+  /** Asks first when something was written: discarding cannot be undone. */
+  function confirmDiscard(): void {
+    if (!editor || document.querySelector(".discard-dialog")) return;
+    if (editor.content() === startText && uploads.size === 0) return void discard();
+    const dialog = h(
+      "dialog",
+      { class: "dialog discard-dialog", "aria-labelledby": "discard-title", "aria-describedby": "discard-text" },
+      h("h2", { id: "discard-title" }, "Discard this note?"),
+      h("p", { id: "discard-text" }, `"${name}" and what you wrote in it are deleted. This cannot be undone.`),
+      h(
+        "div",
+        { class: "dialog-actions" },
+        h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, "Keep editing"),
+        h("button", { type: "button", class: "danger", onclick: () => (dialog.close(), void discard()) }, "Discard"),
+      ),
+    );
+    dialog.addEventListener("close", () => dialog.remove());
+    content.append(dialog);
+    dialog.showModal();
+  }
+
+  /**
+   * Leaves a new note without keeping it: stops saving, drops the draft, deletes the note if a
+   * save already created it, and goes back to the page before. Files attached meanwhile stay
+   * (the attachment manager lists them as unused).
+   */
+  async function discard(): Promise<void> {
+    if (!saver) return;
+    discardButton.disabled = action.disabled = true;
+    await Promise.allSettled([...uploads]);
+    const version = await saver.discard();
+    if (version !== null) {
+      try {
+        await api("DELETE", `/api/note?path=${enc}`, { base: version });
+      } catch (err) {
+        discardButton.disabled = action.disabled = false;
+        const code = err instanceof ApiError ? err.code : null;
+        // Already gone is what was wanted.
+        if (code !== "not_found") {
+          message(
+            code === "conflict"
+              ? "This note was changed somewhere else, so it was not discarded."
+              : `The note could not be discarded: ${errorMessage(err)}`,
+            [],
+            "error",
+          );
+          leave();
+          return;
+        }
+      }
+    }
+    drafts.remove(path);
+    closeEditor();
+    ctx.back();
+  }
+
   function closeEditor(): void {
     content.closest(".shell")?.classList.remove("is-editing");
     attachButton.hidden = true;
+    discardButton.hidden = true;
+    discardButton.disabled = false;
     window.removeEventListener("online", onOnline);
     saver?.dispose();
     editor?.destroy();
@@ -950,7 +1034,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   return {
     title: name,
     content,
-    actions: [status, attachButton, action],
+    actions: [status, discardButton, attachButton, action],
     // Home stays where it is: no rename, move or delete.
     onTitle: isHome ? undefined : { label: "Rename, move or delete", run: showRenameDialog },
     onHide: () => void saver?.flush(true),
