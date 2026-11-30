@@ -41,7 +41,7 @@ test("config.yaml: written again when missing, as the default changes nothing: t
   await ensureDataDirs(dataDir);
   expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe(DEFAULT_CONFIG);
   const warnings: string[] = [];
-  expect(await readSettings(dataDir, (m) => warnings.push(m))).toEqual({ journalFolder: null, ignore: ["@eaDir"] });
+  expect(await readSettings(dataDir, (m) => warnings.push(m))).toEqual({ journalFolder: null, ignore: ["@eaDir", "#recycle"] });
   expect(warnings).toEqual([]);
 });
 
@@ -49,17 +49,17 @@ test("config.yaml: an existing one is never overwritten", async () => {
   await writeFile(join(dataDir, "config.yaml"), "journal:\n  folder: Diary\n");
   await ensureDataDirs(dataDir);
   expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe("journal:\n  folder: Diary\n");
-  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Diary", ignore: ["@eaDir"] });
+  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Diary", ignore: ["@eaDir", "#recycle"] });
 });
 
 test("config.yaml: the commented-out journal lines, uncommented, turn the journal on", async () => {
   await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(journal:|  folder:)/gm, "$1"));
-  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Journal", ignore: ["@eaDir"] });
+  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Journal", ignore: ["@eaDir", "#recycle"] });
 });
 
 test("config.yaml: the commented-out ignore lines, uncommented, replace the default list", async () => {
   await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(ignore:|  - )/gm, "$1"));
-  expect(await readSettings(dataDir)).toEqual({ journalFolder: null, ignore: ["@eaDir", "*.tmp"] });
+  expect(await readSettings(dataDir)).toEqual({ journalFolder: null, ignore: ["@eaDir", "#recycle", "*.tmp"] });
 });
 
 test("config.yaml: ignore, set empty, skips only dot names; invalid, keeps the default with a warning", async () => {
@@ -70,10 +70,10 @@ test("config.yaml: ignore, set empty, skips only dot names; invalid, keeps the d
   const warnings: string[] = [];
   for (const bad of ["ignore: \"@eaDir\"\n", "ignore:\n  - a/b\n", "ignore:\n  - \"\"\n"]) {
     await writeFile(join(dataDir, "config.yaml"), bad);
-    expect((await readSettings(dataDir, (m) => warnings.push(m))).ignore).toEqual(["@eaDir"]);
+    expect((await readSettings(dataDir, (m) => warnings.push(m))).ignore).toEqual(["@eaDir", "#recycle"]);
   }
   // Logged once: the same warning is not repeated at every read.
-  expect(warnings).toEqual(["config.yaml: ignore must be a list of file or folder names; using the default (@eaDir)"]);
+  expect(warnings).toEqual(["config.yaml: ignore must be a list of file or folder names; using the default (@eaDir, #recycle)"]);
 });
 
 test("ignore patterns match whole names, with * and ?, and dot names always", () => {

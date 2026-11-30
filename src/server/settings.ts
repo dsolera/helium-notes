@@ -8,6 +8,7 @@
  *   folder: Journal   # inside the notes folder; may be nested (Diary/Daily)
  * ignore:             # file and folder names skipped in the notes folder; * and ? match any text
  *   - "@eaDir"
+ *   - "#recycle"
  * ```
  *
  * The journal is off unless `journal.folder` names a valid folder. Without `ignore`, the default
@@ -35,15 +36,20 @@ export const DEFAULT_CONFIG = `# Markling configuration. Read again at every use
 # Files and folders skipped in the notes folder: not listed, indexed or opened.
 # Each entry is a name (not a path) matched at any depth; * and ? match any text.
 # Names starting with a dot (.git) are always skipped. Without this option, the
-# list below applies (@eaDir: Synology thumbnails). Setting it replaces the
-# list, so keep @eaDir if you need it; "ignore: []" skips nothing more.
+# two names below apply (Synology's thumbnail folders and recycle bin). Setting
+# it replaces the list, so keep them if you need them; "ignore: []" skips
+# nothing more. Quote names starting with # or @, as below.
 #ignore:
 #  - "@eaDir"
+#  - "#recycle"
 #  - "*.tmp"
 `;
 
-/** What `ignore` is without the option: Synology's thumbnail folders (one in every folder it indexes). */
-export const DEFAULT_IGNORE: readonly string[] = ["@eaDir"];
+/**
+ * What `ignore` is without the option: Synology's thumbnail folders (one in every folder it
+ * indexes) and its recycle bin (at the top of a shared folder, when it is on).
+ */
+export const DEFAULT_IGNORE: readonly string[] = ["@eaDir", "#recycle"];
 
 export interface Settings {
   /**

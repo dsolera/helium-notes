@@ -18,7 +18,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 1. Notes are stored as plain Markdown files (`.md`) in the `notes` folder of the data volume, organised in subfolders of any depth.
     * A note's name is its file name without `.md`; its path includes the folders. For example `notes/work/Ideas.md` is the note "Ideas", with path `work/Ideas`.
     * Files and folders whose names start with a dot (for example `.git`) are ignored.
-    * So are those whose names match the `ignore` list in `config.yaml` (names, with `*` and `?` wildcards, at any depth): they are not listed, indexed, opened or created. Without the option, the list is `@eaDir` (the thumbnail folders a Synology NAS adds to every folder it indexes); setting it replaces that list.
+    * So are those whose names match the `ignore` list in `config.yaml` (names, with `*` and `?` wildcards, at any depth): they are not listed, indexed, opened or created. Without the option, the list is `@eaDir` and `#recycle` (the thumbnail folders a Synology NAS adds to every folder it indexes, and its recycle bin); setting it replaces that list.
 2. Attachments (images, documents, any file that is not a note) are stored as-is anywhere inside the `notes` folder, next to the notes. Notes link to them with standard Markdown links and relative paths, so the links also work in other editors, or embed them by name (`![[photo.jpg]]`, 12).
 3. Changes made to files outside Markling (for example with another editor) are detected and indexed.
 
