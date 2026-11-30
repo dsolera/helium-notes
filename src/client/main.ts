@@ -75,6 +75,9 @@ async function logout(): Promise<void> {
     // Logged out locally anyway.
   }
   await wipeLocalData();
+  // Logging back in opens Home rather than a settings page (Change password, Sessions…),
+  // which would look like the old session was still going.
+  if (location.pathname.startsWith("/settings/")) history.replaceState(null, "", "/");
   void start();
 }
 
