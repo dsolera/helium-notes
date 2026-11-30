@@ -95,6 +95,19 @@ async function logout(): Promise<void> {
   void start();
 }
 
+/**
+ * Installs the service worker (src/client/sw.ts), which makes the app installable and keeps the
+ * app shell for opening offline. Only with a session: logging out or an ended session wipes the
+ * device (wipe.ts), worker included. Browsers allow service workers over HTTPS (and localhost)
+ * only, so not on the development server opened over the local network.
+ */
+function registerServiceWorker(): void {
+  if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
+  navigator.serviceWorker.register("/sw.js").catch(() => {
+    // Not installable this time; tried again on the next start.
+  });
+}
+
 /** Whether an app screen (not setup or login) is shown. */
 let signedIn = false;
 
@@ -116,6 +129,7 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
   }
 
   if (state === "authenticated") {
+    registerServiceWorker();
     if (!options.onlyIfEnded || !signedIn) {
       signedIn = true;
       showRoute();

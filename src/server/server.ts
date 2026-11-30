@@ -5,6 +5,7 @@ import type { Auth } from "./auth/auth";
 import type { Config } from "./config";
 import { fontRoutes } from "./fonts";
 import { clientAddress } from "./net";
+import { pwaRoutes } from "./pwa";
 import type { NoteIndex } from "./search-index";
 
 /**
@@ -14,6 +15,8 @@ import type { NoteIndex } from "./search-index";
  * - `/api/*`: the API. Every route requires a session except the few in PUBLIC_PATHS
  *   (auth/routes.ts). Notes, attachments and any other content must only ever be served here.
  * - `/fonts/*`: the bundled font files, from a fixed list compiled into the executable.
+ * - `/sw.js` and `/manifest.webmanifest`: the service worker and the web app manifest (pwa.ts),
+ *   at the top so the worker controls every page. Fixed app files, never content.
  * - `/*`: the client app shell (HTML, JS, CSS bundled from src/client), the same for every path.
  *
  * Nothing serves files from the data folder directly (the custom app icon is read by a public
@@ -28,6 +31,7 @@ export function createRoutes(config: Config, auth: Auth, noteIndex: NoteIndex) {
         ip: clientAddress(server.requestIP(req)?.address, req.headers.get("x-forwarded-for"), config.trustedProxies),
       }),
     ...fontRoutes,
+    ...pwaRoutes(config),
     "/*": index,
   };
 }

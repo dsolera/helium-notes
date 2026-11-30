@@ -10,7 +10,7 @@
       user's own or the default (src/server/icon.ts). The icon links are added here rather than
       written as tags because Bun's HTML bundler would try to bundle their API paths as files.
       A PNG for browsers without SVG icons, then the main icon (browsers that can use it pick the
-      last one), and a PNG for iOS home screens.
+      last one), and a PNG for iOS home screens. Then the web app manifest (src/server/pwa.ts).
     -->
     <script>
       (function () {
@@ -20,6 +20,7 @@
           ["icon", "/api/icon/png", "32x32"],
           ["icon", "/api/icon", "any"],
           ["apple-touch-icon", "/api/icon/apple-touch"],
+          ["manifest", "/manifest.webmanifest"],
         ].forEach(function (i) {
           var link = document.createElement("link");
           link.rel = i[0];

@@ -53,7 +53,7 @@ afterAll(async () => {
 });
 
 describe("route table", () => {
-  test("only the API, the fonts and the app shell are served", () => {
+  test("only the API, the fonts, the app shell, the service worker and the manifest are served", () => {
     const paths = Object.keys(createRoutes(config, auth, index)).sort();
     expect(paths).toEqual([
       "/*",
@@ -63,6 +63,8 @@ describe("route table", () => {
       "/fonts/MonaspaceArgon-Regular.woff2",
       "/fonts/MonaspaceArgon-SemiBold.woff2",
       "/fonts/MonaspaceArgon-SemiBoldItalic.woff2",
+      "/manifest.webmanifest",
+      "/sw.js",
     ]);
   });
 });
@@ -77,6 +79,8 @@ describe("API", () => {
       "/api/health",
       "/api/icon",
       "/api/icon/apple-touch",
+      "/api/icon/large",
+      "/api/icon/maskable",
       "/api/icon/png",
     ]);
   });
@@ -180,6 +184,14 @@ const PROBES = [
   "/api/icon?path=notes/secret.md",
   "/api/icon/secret.md",
   "/api/icon/png/../../.index.db",
+  "/api/icon/large/../../notes/secret.md",
+  "/api/icon/maskable?path=notes/secret.md",
+  // The service worker and the manifest are public and fixed.
+  "/sw.js",
+  "/sw.js/../notes/secret.md",
+  "/sw.js?path=notes/secret.md",
+  "/manifest.webmanifest",
+  "/manifest.webmanifest/../config.yaml",
   "//notes/secret.md",
   "/notes//secret.md",
   "/PAGES/SECRET.MD",

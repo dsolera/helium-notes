@@ -39,6 +39,8 @@ export const PUBLIC_PATHS = new Set([
   "/api/icon",
   "/api/icon/png",
   "/api/icon/apple-touch",
+  "/api/icon/large",
+  "/api/icon/maskable",
 ]);
 
 type State = "setup" | "login" | "authenticated";

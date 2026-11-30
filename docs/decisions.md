@@ -245,6 +245,8 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
   apt-get update -qq && apt-get install -y -qq librsvg2-bin && cd /icons &&
   rsvg-convert -w 32 -h 32 icon.svg -o icon-32.png &&
   sed "s/ rx=\"112\"//" icon.svg | rsvg-convert -w 180 -h 180 -b "#25272a" -o apple-touch-icon.png &&
+  rsvg-convert -w 512 -h 512 icon.svg -o icon-512.png &&
+  rsvg-convert -w 512 -h 512 icon-maskable.svg -o icon-maskable-512.png &&
   chown 1000:1000 *.png'
 ```
 
@@ -255,8 +257,10 @@ docker run --rm -u 0 -v "$PWD/src/client/icons":/icons debian:trixie-slim sh -c 
 | `/api/icon` | the tab icon: `icon.svg`, else `icon.png`, else the default SVG |
 | `/api/icon/png` | browsers without SVG icons: `icon.png`, else the default 32px PNG |
 | `/api/icon/apple-touch` | iOS home screens, which need a PNG: `icon.png`, else the default 180px PNG |
+| `/api/icon/large` | the installed app (since 2026-11-30, see "Installable app"): `icon.png`, else the default 512px PNG |
+| `/api/icon/maskable` | the default icon for Android home screens, always the default (`icon-maskable.svg`: a full square, the "M" shrunk into the middle 80% that every launcher shape keeps) |
 
-* **Public, by exception.** Browsers fetch the icon on the login page and when the app is added to a home screen, without a session, so these three paths are in `PUBLIC_PATHS` (pinned in server.test.ts). They are the only data-folder files served without a session, and they can only return those two fixed file names or a bundled default: no path comes from the request.
+* **Public, by exception.** Browsers fetch the icon on the login page and when the app is added to a home screen, without a session, so these paths are in `PUBLIC_PATHS` (pinned in server.test.ts). They are the only data-folder files served without a session, and they can only return those two fixed file names or a bundled default: no path comes from the request.
 * **Checked before use.** A custom file is used only if it is a regular file (not a symlink or folder), not empty, at most 1 MB, and, for `icon.png`, starts with the PNG signature. Otherwise the default is served, so a broken file never leaves the app without an icon.
 * **Served safely.** Fixed `Content-Type`, `nosniff`, and a sandboxing CSP, so an SVG opened on its own cannot run scripts or load anything (SVGs used as icons never run scripts anyway).
 * **Not resized.** The server has no image library; browsers scale the icon down well. A single large PNG serves every size.
@@ -656,3 +660,15 @@ Requirements 6: a note open here and changed on another device, or by another to
 * **In the editor** (`editor.ts`, ahead of CodeMirror's defaults): Mod+Enter and Escape are Done (the tag suggestions' own keymap comes first, so Escape closes them before leaving); Mod+S saves at once and keeps the browser's "Save page" away, for the habit; Mod+B, Mod+I, Mod+E and Mod+Shift+X wrap or unwrap the selection in `**`, `*`, `` ` `` or `~~` (Mod+Shift+X as in Slack and Teams; Mod+Shift+S, Notion's, is Firefox's screenshot) (the stars around the selection are counted, so italic inside bold works); Mod+K makes a Markdown link (a selected address becomes its target). CodeMirror's Mod+I (select the enclosing syntax node) and Mod+Enter (insert a blank line) give way.
 * **Phones:** nothing changes; the formatting toolbar is the way there.
 * **Accessibility:** WCAG 2.1.4 asks that single-character shortcuts can be turned off. Markling is personal and the keys are inert while typing; a setting to turn them off can come if it is ever shared.
+
+## Installable app (PWA) (2026-11-30)
+
+Requirements 31. Tested on the staging container on the NAS, over HTTPS.
+
+* **Two top-level routes**, `/manifest.webmanifest` and `/sw.js` (`src/server/pwa.ts`), added to the pinned route table in server.test.ts. A service worker controls only the pages under its own folder, so it must be served from `/`; `/api/sw.js` with a `Service-Worker-Allowed: /` header would have worked too, but is less usual and would have put app code among the API paths. The manifest is public because browsers fetch it without the cookie. Neither carries content: the script is fixed, and the manifest only names the icon routes. Both are `no-cache`. The manifest link is added by the inline script in index.html, like the icon links (Bun's HTML bundler).
+* **Manifest:** standalone, starts at Home (`/`), the icon's slate as the splash colour (the same in both themes). Icons (App icon): with a custom `icon.png`, that one alone at its real size, read from its header (it is not resized); with only `icon.svg`, that one, which some phones cannot install (README says to add a PNG); with neither, the default SVG, a 512px PNG and a maskable 512px PNG. The custom PNG is not marked maskable: Android may show it on a white circle, but never cuts it.
+* **Service worker source:** `src/client/sw.ts`, type-checked with the rest (`/// <reference lib="webworker" />`). It is one self-contained function; the server writes its source (`Function.toString()`) into the script and calls it with the worker's scope and the version. That needs no separate bundle in the build and works in the compiled executable (its minified source stays self-contained; checked on the built image). pwa.test.ts runs the script against stand-ins for the worker's globals, so it fails if the function ever uses anything from outside.
+* **What it keeps:** only the app itself: the shell page, its scripts and styles, the fonts, and chunks such as the editor once used. Never `/api`: notes, attachments, the index and everything else from the data folder stay behind the session check and are never stored by the worker (Requirements: 37). One cache per version (`markling-<version>`): the version is in the script, so each release installs a new worker, which deletes the old caches. On install it keeps the shell and the files it links to, so the app opens offline even right after an update.
+* **Network first.** Online, every file comes from the server, so the app is never an old version and the development server is unaffected. The kept copy is used when the request fails or the server does not answer within 5 seconds (a sleeping NAS), and any page address opens the kept shell. What the shell then shows offline is the "Cannot connect" screen for now; the quick note (Requirements: 34) comes next.
+* **Only with a session.** The worker is registered once the server says this device is logged in. Logging out, an ended session and the login screen wipe the device (wipe.ts, Clear-Site-Data), worker and caches included, so a device without a session keeps nothing. Browsers allow service workers over HTTPS and on localhost only, so the development server opened over the LAN has none.
+

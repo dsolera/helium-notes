@@ -18,6 +18,10 @@ const DEFAULT_PNG = Buffer.from(await Bun.file(join(import.meta.dir, "../client/
 const DEFAULT_TOUCH = Buffer.from(
   await Bun.file(join(import.meta.dir, "../client/icons/apple-touch-icon.png")).arrayBuffer(),
 );
+const DEFAULT_LARGE = Buffer.from(await Bun.file(join(import.meta.dir, "../client/icons/icon-512.png")).arrayBuffer());
+const DEFAULT_MASKABLE = Buffer.from(
+  await Bun.file(join(import.meta.dir, "../client/icons/icon-maskable-512.png")).arrayBuffer(),
+);
 
 let dataDir: string;
 let auth: Auth;
@@ -71,6 +75,15 @@ describe("default icon", () => {
     expect(touch.body.equals(DEFAULT_TOUCH)).toBe(true);
   });
 
+  test("large and maskable icons for the installed app", async () => {
+    const large = await get("/api/icon/large");
+    expect(large.res.headers.get("content-type")).toBe("image/png");
+    expect(large.body.equals(DEFAULT_LARGE)).toBe(true);
+    const maskable = await get("/api/icon/maskable");
+    expect(maskable.res.headers.get("content-type")).toBe("image/png");
+    expect(maskable.body.equals(DEFAULT_MASKABLE)).toBe(true);
+  });
+
   test("an unchanged icon is not sent again", async () => {
     const first = await get("/api/icon");
     const etag = first.res.headers.get("etag")!;
@@ -93,7 +106,7 @@ describe("custom icon", () => {
 
   test("icon.png replaces every icon when there is no icon.svg", async () => {
     await writeFile(join(dataDir, "icon.png"), PNG);
-    for (const path of ["/api/icon", "/api/icon/png", "/api/icon/apple-touch"]) {
+    for (const path of ["/api/icon", "/api/icon/png", "/api/icon/apple-touch", "/api/icon/large"]) {
       const { res, body } = await get(path);
       expect(res.headers.get("content-type")).toBe("image/png");
       expect(body.equals(PNG)).toBe(true);
@@ -106,6 +119,12 @@ describe("custom icon", () => {
     expect((await get("/api/icon")).body.toString()).toBe(SVG);
     expect((await get("/api/icon/png")).body.equals(PNG)).toBe(true);
     expect((await get("/api/icon/apple-touch")).body.equals(PNG)).toBe(true);
+    expect((await get("/api/icon/large")).body.equals(PNG)).toBe(true);
+  });
+
+  test("the maskable icon is always the default", async () => {
+    await writeFile(join(dataDir, "icon.png"), PNG);
+    expect((await get("/api/icon/maskable")).body.equals(DEFAULT_MASKABLE)).toBe(true);
   });
 
   test("a replaced icon gets a new ETag", async () => {

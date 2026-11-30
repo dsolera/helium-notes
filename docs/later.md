@@ -16,7 +16,7 @@ Ideas agreed on but deliberately not built yet, with enough context to pick them
 
 ## Test the phone toolbar in the installed PWA (2026-11-26)
 
-**When.** As soon as Markling can be installed (Requirements: 31), on the NAS staging container, since installing needs HTTPS.
+**When.** Now: Markling can be installed since 0.16.0 (Requirements: 31). On the NAS staging container, since installing needs HTTPS.
 
 **Test.** On the Android phone, in the installed app: open a note for editing, open the keyboard, then collapse it. The formatting toolbar must stay 53px tall and sit directly on the navigation bar, with nothing below it and nothing covered by the bar. Repeat with the keyboard open: the toolbar sits directly on the keyboard.
 

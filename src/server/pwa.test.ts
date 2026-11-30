@@ -1,0 +1,214 @@
+/**
+ * The installable app: the manifest and its icons, and the service worker script, run against a
+ * stand-in for the browser's service worker scope.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Config } from "./config";
+import { pwaRoutes, serviceWorkerScript } from "./pwa";
+
+/** A PNG header (signature and IHDR) for an image of that size: enough to read the size. */
+function pngHeader(width: number, height: number): Buffer {
+  const ihdr = Buffer.alloc(16);
+  ihdr.writeUInt32BE(13, 0);
+  ihdr.write("IHDR", 4, "latin1");
+  ihdr.writeUInt32BE(width, 8);
+  ihdr.writeUInt32BE(height, 12);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), ihdr, Buffer.alloc(16)]);
+}
+
+let dataDir: string;
+let routes: ReturnType<typeof pwaRoutes>;
+
+beforeAll(async () => {
+  dataDir = await mkdtemp(join(tmpdir(), "markling-pwa-"));
+  const config: Config = { port: 0, host: "127.0.0.1", dataDir, dev: false, version: "9.8.7", trustedProxies: [] };
+  routes = pwaRoutes(config);
+});
+
+afterAll(async () => {
+  await rm(dataDir, { recursive: true, force: true });
+});
+
+beforeEach(async () => {
+  await rm(join(dataDir, "icon.svg"), { force: true });
+  await rm(join(dataDir, "icon.png"), { force: true });
+});
+
+async function getManifest() {
+  const res = await routes["/manifest.webmanifest"]();
+  expect(res.headers.get("content-type")).toBe("application/manifest+json");
+  expect(res.headers.get("cache-control")).toBe("no-cache");
+  return (await res.json()) as { start_url: string; display: string; icons: { src: string; sizes: string; purpose: string }[] };
+}
+
+describe("manifest", () => {
+  test("installable: standalone, starts at Home, default icons with a maskable one", async () => {
+    const m = await getManifest();
+    expect(m.start_url).toBe("/");
+    expect(m.display).toBe("standalone");
+    expect(m.icons.map((i) => `${i.src} ${i.sizes} ${i.purpose}`)).toEqual([
+      "/api/icon any any",
+      "/api/icon/large 512x512 any",
+      "/api/icon/maskable 512x512 maskable",
+    ]);
+  });
+
+  test("a custom icon.png is the only icon, at its real size", async () => {
+    await writeFile(join(dataDir, "icon.png"), pngHeader(1024, 1024));
+    await writeFile(join(dataDir, "icon.svg"), "<svg/>");
+    const m = await getManifest();
+    expect(m.icons.map((i) => `${i.src} ${i.sizes} ${i.purpose}`)).toEqual(["/api/icon/large 1024x1024 any"]);
+  });
+
+  test("a custom icon.svg alone is the only icon", async () => {
+    await writeFile(join(dataDir, "icon.svg"), "<svg/>");
+    const m = await getManifest();
+    expect(m.icons.map((i) => `${i.src} ${i.sizes} ${i.purpose}`)).toEqual(["/api/icon any any"]);
+  });
+});
+
+/** Stand-ins for what a service worker sees, recording what the script does with them. */
+function fakeWorker() {
+  const listeners = new Map<string, (event: unknown) => void>();
+  const store = new Map<string, Map<string, Response>>();
+  const fetched: string[] = [];
+  let online = true;
+
+  const keyOf = (req: Request | string) => new URL(typeof req === "string" ? req : req.url, "https://m.test").pathname;
+  const cache = (name: string) => {
+    if (!store.has(name)) store.set(name, new Map());
+    const c = store.get(name)!;
+    return {
+      put: async (req: Request | string, res: Response) => void c.set(keyOf(req), res),
+      add: async (req: string) => void c.set(keyOf(req), await fakeFetch(req)),
+      match: async (req: Request | string) => c.get(keyOf(req))?.clone(),
+    };
+  };
+  const caches = {
+    open: async (name: string) => cache(name),
+    keys: async () => [...store.keys()],
+    delete: async (name: string) => store.delete(name),
+    match: async (req: Request | string, opts: { cacheName: string }) => cache(opts.cacheName).match(req),
+  };
+  async function fakeFetch(req: Request | string): Promise<Response> {
+    const path = keyOf(req);
+    fetched.push(path);
+    if (!online) throw new TypeError("Failed to fetch");
+    const body =
+      path === "/"
+        ? '<script type="module" src="/app-1.js"></script><link href="./app-1.css"><a href="https://x.test/y">'
+        : `body of ${path}`;
+    // Same-origin responses are "basic" in a browser; constructed ones are "default".
+    return Object.defineProperty(new Response(body), "type", { value: "basic" });
+  }
+
+  const scope = {
+    location: new URL("https://m.test/sw.js"),
+    addEventListener: (type: string, fn: (event: unknown) => void) => listeners.set(type, fn),
+    skipWaiting: async () => {},
+    clients: { claim: async () => {} },
+    setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms) as unknown as number,
+    clearTimeout: (id: number) => clearTimeout(id),
+  };
+
+  /** Dispatches an event and waits for what it asked the browser to wait for. */
+  async function dispatch(type: string, extra: object = {}) {
+    const waits: Promise<unknown>[] = [];
+    let response: Promise<Response> | undefined;
+    listeners.get(type)?.({ ...extra, waitUntil: (p: Promise<unknown>) => waits.push(p), respondWith: (p: Promise<Response>) => (response = p) });
+    const res = await response;
+    await Promise.all(waits);
+    return res;
+  }
+
+  return {
+    listeners,
+    store,
+    fetched,
+    setOnline: (value: boolean) => (online = value),
+    dispatch,
+    globals: { self: scope, caches, fetch: fakeFetch },
+  };
+}
+
+function run(worker: ReturnType<typeof fakeWorker>) {
+  const { self, caches, fetch } = worker.globals;
+  new Function("self", "caches", "fetch", serviceWorkerScript("9.8.7"))(self, caches, fetch);
+}
+
+const request = (path: string, init: { method?: string; mode?: string } = {}) => ({
+  url: `https://m.test${path}`,
+  method: init.method ?? "GET",
+  mode: init.mode ?? "cors",
+});
+
+describe("service worker", () => {
+  test("served as a script, with the version in it so each release updates the worker", async () => {
+    const res = routes["/sw.js"]();
+    expect(res.headers.get("content-type")).toStartWith("text/javascript");
+    expect(res.headers.get("cache-control")).toBe("no-cache");
+    expect(await res.text()).toContain('"9.8.7"');
+  });
+
+  test("the script is self-contained: it runs with only the worker's globals", () => {
+    const worker = fakeWorker();
+    run(worker);
+    expect([...worker.listeners.keys()].sort()).toEqual(["activate", "fetch", "install"]);
+  });
+
+  test("install keeps the shell and the files it loads, not other sites", async () => {
+    const worker = fakeWorker();
+    run(worker);
+    await worker.dispatch("install");
+    expect([...worker.store.get("markling-9.8.7")!.keys()].sort()).toEqual(["/", "/app-1.css", "/app-1.js"]);
+  });
+
+  test("activate deletes the caches of other versions", async () => {
+    const worker = fakeWorker();
+    worker.store.set("markling-0.1.0", new Map());
+    worker.store.set("something-else", new Map());
+    run(worker);
+    await worker.dispatch("activate");
+    expect([...worker.store.keys()].sort()).toEqual(["something-else"]);
+  });
+
+  test("the API, other methods and other sites are left alone", async () => {
+    const worker = fakeWorker();
+    run(worker);
+    for (const req of [
+      request("/api/notes/secret"),
+      request("/api/icon"),
+      request("/note", { method: "POST" }),
+      request("/sw.js"),
+      request("/manifest.webmanifest"),
+      { url: "https://other.test/app.js", method: "GET", mode: "cors" },
+    ]) {
+      expect(await worker.dispatch("fetch", { request: req })).toBeUndefined();
+    }
+    expect(worker.fetched).toEqual([]);
+  });
+
+  test("online, app files come from the network and are kept; offline, the kept copy is used", async () => {
+    const worker = fakeWorker();
+    run(worker);
+    const online = await worker.dispatch("fetch", { request: request("/fonts/a.woff2") });
+    expect(await online!.text()).toBe("body of /fonts/a.woff2");
+    expect(worker.store.get("markling-9.8.7")!.has("/fonts/a.woff2")).toBe(true);
+
+    worker.setOnline(false);
+    const offline = await worker.dispatch("fetch", { request: request("/fonts/a.woff2") });
+    expect(await offline!.text()).toBe("body of /fonts/a.woff2");
+  });
+
+  test("offline, any page opens the kept shell", async () => {
+    const worker = fakeWorker();
+    run(worker);
+    await worker.dispatch("install");
+    worker.setOnline(false);
+    const res = await worker.dispatch("fetch", { request: request("/projects/Plan", { mode: "navigate" }) });
+    expect(await res!.text()).toContain("/app-1.js");
+  });
+});

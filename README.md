@@ -128,12 +128,18 @@ is:open due<=today+7
 * `query` shows a search's results. Settings on its first line: `title="…"`, `limit=10` (1 to 100), `show=notes|tasks|files` (one group only), `sort=relevance|name|modified`, `open=top|line` (a row opens its note at the top, the default, or at the line found: the task, the matching words). The note the widget sits in is not listed among its notes.
 * `tags` lists the tags with their number of notes, nested tags under their parent. Settings: `title="…"`, `limit=20`, `sort=count|name`. A tag on its second line shows only that tag and the ones under it.
 
+### Install as an app
+
+Over HTTPS, Markling can be installed as an app once you are logged in: in Chrome on Android, menu ⋮ → **Add to home screen** → **Install**; in Safari on iPhone, Share → **Add to Home Screen**; in Chrome or Edge on a computer, the install icon in the address bar. The installed app opens in its own window, without the browser's bars.
+
+It keeps a copy of the app itself (not your notes) on the device, so it starts even when the server cannot be reached. It always uses the server's latest version when it can. Logging out removes that copy. Browsers allow installing only over HTTPS: the development server, opened over plain HTTP, cannot be installed.
+
 ### Custom icon
 
 To replace Markling's icon in browser tabs and on phone home screens, put your own in the data folder:
 
 * `icon.svg`, used by browsers for tabs;
-* `icon.png`, square, at least 512×512 and without transparency, used for iPhone home screens and by browsers without SVG icons. On its own it is used everywhere.
+* `icon.png`, square, at least 512×512 and without transparency, used for home screens (the installed app on Android and computers, iPhone home screens) and by browsers without SVG icons. On its own it is used everywhere. With only `icon.svg`, some phones cannot install the app: add an `icon.png` too.
 
 Reload the page to see it. An icon already added to a home screen keeps its old image until the app is removed and added again. Files that are not usable (a PNG that is not a PNG, larger than 1 MB, a symlink) are ignored and the default icon is shown. The icon is visible without logging in.
 

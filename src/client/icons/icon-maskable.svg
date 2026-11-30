@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!--
+    The default icon for Android home screens (maskable): the same "M" over a text cursor, on a
+    full square, shrunk so it stays inside the safe zone (the middle 80%) whatever shape the
+    launcher cuts.
+  -->
+  <rect width="512" height="512" fill="#25272a"/>
+  <g transform="translate(256 256) scale(0.72) translate(-256 -258)">
+    <path d="M140 316V132l116 124 116-124v184" fill="none" stroke="#ffffff" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="112" y="368" width="288" height="44" rx="22" fill="#4a6d8c"/>
+  </g>
+</svg>
