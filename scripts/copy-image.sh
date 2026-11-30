@@ -22,6 +22,7 @@
 #
 # Examples:
 #   scripts/copy-image.sh                  # build, then copy markling-<version>.tar.gz
+#                                          # and point markling-latest.tar.gz at it
 #   scripts/copy-image.sh --no-build       # copy the image already built
 #   COPY_HOST=192.168.1.10:2222 COPY_DIR=/srv/images scripts/copy-image.sh
 set -euo pipefail
@@ -112,21 +113,35 @@ if [ "$BUILD" = 1 ]; then
   scripts/build-image.sh "${BUILD_ARGS[@]+"${BUILD_ARGS[@]}"}"
 fi
 
+# The archive carries <image>:latest too, for compose.image.yaml. It must be the
+# same image as the version copied (it is not when copying an older version with
+# --no-build), or the archive would hold two images and latest the wrong one.
+if [ "$(docker image inspect -f '{{.Id}}' "${IMAGE}:latest" 2>/dev/null)" \
+     != "$(docker image inspect -f '{{.Id}}' "${IMAGE}:${VERSION}")" ]; then
+  echo "Tagging ${IMAGE}:${VERSION} as ${IMAGE}:latest"
+  docker tag "${IMAGE}:${VERSION}" "${IMAGE}:latest"
+fi
+
 FILE="${IMAGE}-${VERSION}.tar.gz"
+LATEST="${IMAGE}-latest.tar.gz"
 REMOTE_DIR="$(printf '%q' "$COPY_DIR")"
-REMOTE_FILE="$(printf '%q' "${COPY_DIR}/${FILE}")"
 
 # Streamed through ssh, so the host needs neither SFTP nor scp, and no copy is
 # left here. Written to .part first: an interrupted copy never looks complete.
+# Then <image>-latest.tar.gz, a relative symlink, is pointed at it, so scripts
+# on the host can always load the same name; older versions stay for rollback.
 echo "Copying ${IMAGE}:${VERSION} to ${COPY_HOST}:${COPY_DIR}/${FILE}"
 docker save "${IMAGE}:${VERSION}" "${IMAGE}:latest" \
   | gzip \
   | ssh -S "$SOCKET" "${SSH_OPTS[@]+"${SSH_OPTS[@]}"}" "$COPY_HOST" \
-      "mkdir -p ${REMOTE_DIR} && cat > ${REMOTE_FILE}.part && mv ${REMOTE_FILE}.part ${REMOTE_FILE}"
+      "mkdir -p ${REMOTE_DIR} && cd ${REMOTE_DIR} \
+        && cat > $(printf '%q' "$FILE").part && mv $(printf '%q' "$FILE").part $(printf '%q' "$FILE") \
+        && ln -sfn $(printf '%q' "$FILE") $(printf '%q' "$LATEST")"
 
 cat <<EOF
 Done: ${COPY_HOST}:${COPY_DIR}/${FILE}
+      ${COPY_HOST}:${COPY_DIR}/${LATEST} -> ${FILE}
 
 On that host, load it (tags ${IMAGE}:${VERSION} and ${IMAGE}:latest):
-  docker load -i "${COPY_DIR}/${FILE}"
+  docker load -i "${COPY_DIR}/${LATEST}"
 EOF

@@ -241,7 +241,7 @@ VERSION=0.1.0 scripts/build-image.sh          # explicit version
 scripts/build-image.sh --save markling.tar    # also export to a file
 ```
 
-Build and copy the image over SSH to the host that runs it, without a registry, as `markling-<version>.tar.gz`. Set the destination in `.env.copy` at the top of the repository (not committed), or in the environment:
+Build and copy the image over SSH to the host that runs it, without a registry, as `markling-<version>.tar.gz`, and point the symlink `markling-latest.tar.gz` there at it: scripts on that host can always load the same name, and earlier versions stay for a rollback (delete them by hand). Set the destination in `.env.copy` at the top of the repository (not committed), or in the environment:
 
 ```sh
 COPY_HOST=192.168.1.10:2222         # host, optionally user@ and :port, or a ~/.ssh/config alias
@@ -258,7 +258,7 @@ scripts/copy-image.sh --no-build    # copy the image already built
 The host needs SSH and Docker, nothing else. There, load the archive (it carries both `markling:<version>` and `markling:latest`) and recreate the container, with Compose or plain Docker as above:
 
 ```sh
-docker load -i /srv/markling/images/markling-<version>.tar.gz
+docker load -i /srv/markling/images/markling-latest.tar.gz
 ```
 
 ## Project layout

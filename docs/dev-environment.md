@@ -161,14 +161,14 @@ Both setups (Compose and plain `docker run`) are kept working for the dev server
 
 ## 8. Copying images to the NAS (Synology)
 
-`scripts/copy-image.sh` builds the image and streams it over SSH to a host as `markling-<version>.tar.gz` (see the [README](../README.md#build-the-image)); loading and running it there is done by hand. Here the host is the NAS. The script asks for the user name and, unless an SSH key is accepted, the password, both once at the start. Set up once:
+`scripts/copy-image.sh` builds the image and streams it over SSH to a host as `markling-<version>.tar.gz`, with the symlink `markling-latest.tar.gz` pointing at the newest (see the [README](../README.md#build-the-image)); loading and running it there is done by hand. Here the host is the NAS. The script asks for the user name and, unless an SSH key is accepted, the password, both once at the start. Set up once:
 
 - [ ] On the NAS, in *Control Panel → Terminal & SNMP*, turn on *Enable SSH service* (the NAS uses a port other than 22). The SSH user must be in the *administrators* group.
 - [ ] Tell the script where to copy, in `.env.copy` at the top of the repository (not committed), with the NAS port after the address:
   ```bash
   printf 'COPY_HOST=<nas-ip>:<port>\nCOPY_DIR=/volume1/docker/markling/images\n' > .env.copy
   ```
-- [ ] Copy an image: `scripts/copy-image.sh`. The first connection asks to confirm the NAS's host key. Then on the NAS: `sudo docker load -i /volume1/docker/markling/images/markling-<version>.tar.gz` (on DSM, docker needs `sudo`).
+- [ ] Copy an image: `scripts/copy-image.sh`. The first connection asks to confirm the NAS's host key. Then on the NAS: `sudo docker load -i /volume1/docker/markling/images/markling-latest.tar.gz` (on DSM, docker needs `sudo`).
 - [ ] Optional, to skip the password: turn on *User Home* in *Control Panel → User & Group → Advanced*, then copy the VM's key with `ssh-copy-id -p <port> <user>@<nas-ip>`. DSM ignores keys when the home folder is writable by others; if SSH still asks for the password, run `chmod 755 ~ && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys` on the NAS.
 
 ## Log
@@ -202,3 +202,4 @@ Both setups (Compose and plain `docker run`) are kept working for the dev server
 | 2026-11-30 | Dependencies checked: patch updates (@codemirror/lang-markdown 6.5.3, @lezer/markdown 1.8.3; the lockfile now shares one undici-types 8.9.0, as @types/node pins it); Bun 1.4.5 and Debian trixie-slim are current; next check no earlier than 2026-12-01 |
 | 2026-11-30 | Added `scripts/copy-image.sh`: builds the image and streams it over SSH to a host (here the NAS) as a `.tar.gz` (85 MB for 0.14.0); tested with a local stand-in for `ssh`, then `docker load` of the archive restored both tags. NAS SSH setup (section 8) not done yet |
 | 2026-11-30 | `scripts/copy-image.sh`: SSH port (`host:port` or `COPY_PORT`), user name asked at the start, password when no key is accepted, asked once (one shared connection, opened before the build); the environment now wins over `.env.copy`. Tested against a throwaway password-only SSH server on port 2222 |
+| 2026-11-30 | `scripts/copy-image.sh` also points the symlink `markling-latest.tar.gz` at the archive it copied, so scripts on the NAS load a fixed name. Fixed copying an older version with `--no-build`: the archive also held the image tagged `latest` (two images, and the wrong `latest` once loaded); now that version is tagged `latest` first. Tested against a throwaway SSH server |
