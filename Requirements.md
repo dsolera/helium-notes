@@ -119,6 +119,11 @@ Markling is built for one person. It should be simple to run, simple to understa
     * A device that is offline is wiped the next time it reaches the server.
     * Changing the password ends every session except the current one.
 
+### Help
+
+40. **Help**, at the bottom of the menu, opens a dialog over the current page, which stays as it was. It shows the settings in use (the journal folder, today's date in the server's time zone, the templates) with where each is changed, and short references for writing (links, tags, attributes, tasks), the search syntax, widgets, template placeholders and keyboard shortcuts. The README stays the full reference.
+    * Every dialog closes when the area around it is tapped, as with Escape.
+
 ## Technical requirements
 
 ### Packaging and deployment

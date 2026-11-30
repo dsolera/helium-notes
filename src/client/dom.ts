@@ -30,3 +30,28 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 export function field(label: string, input: HTMLInputElement): HTMLLabelElement {
   return h("label", { class: "field" }, h("span", {}, label), input);
 }
+
+/**
+ * Closes the open dialog when the backdrop around it is tapped, as Escape does: a `cancel` event
+ * first, which a dialog may refuse, then `close`. Installed once, for every dialog. A tap counts
+ * only when it starts and ends outside the dialog's box, so selecting text in a field and letting
+ * go outside does not close it. (`closedby="any"` does this natively, but not in every browser yet.)
+ */
+export function closeDialogsOnTapOutside(): void {
+  const outside = (dialog: HTMLDialogElement, event: MouseEvent) => {
+    const r = dialog.getBoundingClientRect();
+    return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+  };
+  let startedOutside: HTMLDialogElement | null = null;
+  document.addEventListener("pointerdown", (event) => {
+    const dialog = event.target;
+    startedOutside = dialog instanceof HTMLDialogElement && dialog.open && outside(dialog, event) ? dialog : null;
+  });
+  document.addEventListener("click", (event) => {
+    const dialog = event.target;
+    const started = startedOutside;
+    startedOutside = null;
+    if (!(dialog instanceof HTMLDialogElement) || dialog !== started || !dialog.open || !outside(dialog, event)) return;
+    if (dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
+  });
+}

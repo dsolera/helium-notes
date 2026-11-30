@@ -1973,3 +1973,74 @@ button.icon-only {
     border-bottom: 0;
   }
 }
+
+/*
+ * Help dialog, from the menu: wider than the other dialogs, scrolling inside the screen, its
+ * sections closed except the settings. Each row: the syntax, then what it does, wrapping on phones.
+ */
+.help-dialog {
+  width: min(36rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+.help-section {
+  border-top: 1px solid var(--border);
+}
+
+.help-section summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+.help-section[open] {
+  padding-bottom: 0.75rem;
+}
+
+.help-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help-rows li {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.75rem;
+  padding: 0.3rem 0;
+}
+
+.help-rows code {
+  overflow-wrap: anywhere;
+}
+
+.help-rows li > span:last-child {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.help-label {
+  flex-basis: 100%;
+  font-weight: var(--weight-strong);
+}
+
+.help-dialog .help-note {
+  margin: 0.5rem 0;
+  font-size: 0.875rem;
+}
+
+.help-example {
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+  background: var(--surface);
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.help-dialog .dialog-actions {
+  margin-top: 0.75rem;
+}

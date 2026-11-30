@@ -187,3 +187,4 @@ Both setups (Compose and plain `docker run`) are kept working for the dev server
 | 2026-11-27 | Dependencies checked: patch updates (@codemirror/view 6.44.2, hono 4.13.23, @types/node 26.6.11); Bun 1.4.5 and Debian trixie-slim are current; next check no earlier than 2026-11-28 |
 | 2026-11-27 | Added `@codemirror/autocomplete` 6.20.4 as a direct dependency (tag suggestions); it was already installed through `@codemirror/lang-markdown` |
 | 2026-11-26 | Dev containers follow the VM's time zone: Bun reads only `TZ`, not `/etc/localtime`, so `TZ=Europe/Rome` (from `/etc/timezone`) is in `.env` (not committed), which Compose reads; the plain `docker run` dev command reads `/etc/timezone` itself |
+| 2026-11-30 | Dependencies checked: patch updates (@codemirror/lang-markdown 6.5.3, @lezer/markdown 1.8.3; the lockfile now shares one undici-types 8.9.0, as @types/node pins it); Bun 1.4.5 and Debian trixie-slim are current; next check no earlier than 2026-12-01 |

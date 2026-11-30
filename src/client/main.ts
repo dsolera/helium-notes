@@ -1,5 +1,5 @@
 import { api, errorMessage, setSessionEndedHandler } from "./api";
-import { h } from "./dom";
+import { closeDialogsOnTapOutside, h } from "./dom";
 import { registerFonts } from "./fonts";
 import { bottomBar, header } from "./header";
 import { HOME_PATH } from "../shared/home";
@@ -17,6 +17,7 @@ import { wipeLocalData } from "./wipe";
 registerFonts();
 applyTheme();
 watchKeyboard();
+closeDialogsOnTapOutside();
 
 const app = document.getElementById("app")!;
 

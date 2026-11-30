@@ -1,0 +1,152 @@
+import { api } from "./api";
+import { h } from "./dom";
+import { journalInfo } from "./journal";
+import { localDate } from "../shared/values";
+
+type Row = [code: string, meaning: string];
+
+/** A list of syntax examples: the code, then what it does. */
+function rows(items: Row[]): HTMLUListElement {
+  return h("ul", { class: "help-rows" }, ...items.map(([code, meaning]) => h("li", {}, h("code", {}, code), h("span", {}, meaning))));
+}
+
+/**
+ * A section that opens on tap, so the dialog fits a phone screen with all of them closed. They
+ * share a name, so opening one closes the one open (the browser does it; where it cannot, several
+ * stay open, which still works).
+ */
+function section(title: string, open: boolean, ...children: Node[]): HTMLDetailsElement {
+  return h("details", { class: "help-section", name: "help-section", open }, h("summary", {}, title), ...children);
+}
+
+function note(...children: (Node | string)[]): HTMLParagraphElement {
+  return h("p", { class: "help-note" }, ...children);
+}
+
+const code = (text: string) => h("code", {}, text);
+
+const WRITING: Row[] = [
+  ["[[Note]]", "a link to a note; [[Note|text]] shows the text"],
+  ["#tag", "a tag; #garden/veg is under #garden"],
+  ["[status: active]", "an attribute: of the note, or of the list item it is in"],
+  ["[due: 2026-12-15]", "a due date, for a note or a task"],
+  ["- [ ] task", "a task, ticked in view mode"],
+  ["==text==", "highlighted"],
+];
+
+const SEARCH: Row[] = [
+  ["garden", "notes with a word starting with it, and files by name"],
+  ['"raised beds"', "these words in this order"],
+  ["#garden", "notes with the tag, or a tag under it"],
+  ["status:active", "notes with the attribute [status: active]"],
+  ['with:"Anna B"', "an attribute value with spaces"],
+  ["due<=today+7", "compare with < <= > >=: dates (today, tomorrow, yesterday, today+7), numbers or text"],
+  ["has:due", "notes with the attribute, whatever its value"],
+  ["is:task", "all tasks; is:open by due date, is:done completed"],
+  ["is:note", "every note; -is:note every file"],
+  ["is:broken", "notes with a link or image whose target is gone"],
+  ["is:unresolved", "notes with a [[link]] to a note that does not exist yet"],
+  ["-compost", "without it; works with any term"],
+];
+
+const QUERY_SETTINGS: Row[] = [
+  ['title="This week"', "the widget's title"],
+  ["limit=10", "rows shown, 1 to 100"],
+  ["show=notes|tasks|files", "one group only"],
+  ["sort=relevance|name|modified", "how notes are sorted"],
+  ["open=top|line", "a row opens its note at the top, or at the line found"],
+];
+
+const TAGS_SETTINGS: Row[] = [
+  ['title="Tags"', "the widget's title"],
+  ["limit=20", "tags shown"],
+  ["sort=count|name", "most used first, or by name"],
+];
+
+const PLACEHOLDERS: Row[] = [
+  ["{{title}}", "the new note's name"],
+  ["{{date}}", "today (a journal entry's day); {{date+7}}, {{date-1}}"],
+  ["{{weekday}}", "that day's name"],
+  ["{{time}}", "the time now"],
+];
+
+const KEYS: Row[] = [
+  ["/", "search"],
+  ["Ctrl+K, ⌘K", "search, also from a text field (not while editing a note)"],
+  ["Ctrl+Z, Ctrl+Shift+Z", "undo and redo while editing"],
+];
+
+/** A fenced block, shown as it is written in a note. */
+function example(text: string): HTMLPreElement {
+  return h("pre", { class: "help-example" }, h("code", {}, text));
+}
+
+/**
+ * Settings in use: what the server says (the journal folder, its today, the templates), with
+ * where each is changed. Filled once the answers arrive; offline, what is known.
+ */
+function settingsSection(): HTMLDetailsElement {
+  const list = h("ul", { class: "help-rows" }, h("li", {}, h("span", {}, "Loading…")));
+  const item = (label: string, value: string, meaning: string) => h("li", {}, h("span", { class: "help-label" }, label), code(value), h("span", {}, meaning));
+
+  void Promise.all([journalInfo(), api<{ templates: string[] }>("GET", "/api/templates").catch(() => null)]).then(([journal, templates]) => {
+    const items = [
+      item("Journal folder", journal.folder, "set by journal.folder in config.yaml, in the data folder"),
+      item(
+        "Today",
+        journal.today,
+        journal.today === localDate(new Date())
+          ? "in the server's time zone (TZ): it decides today in searches and the journal"
+          : "in the server's time zone (TZ), which is not this device's: set TZ to change it",
+      ),
+    ];
+    if (templates) {
+      const names = templates.templates;
+      items.push(
+        item(
+          "Templates",
+          names.length ? names.join(", ") : "none",
+          "Markdown files in the templates folder of the data folder; Default is chosen at first, Journal starts the journal entries",
+        ),
+      );
+    }
+    list.replaceChildren(...items);
+  });
+  return section("Settings in use", false, list);
+}
+
+/** The Help dialog, from the menu. It opens over the page, which stays as it was. */
+export function showHelpDialog(): void {
+  if (document.querySelector(".help-dialog")) return;
+  const dialog = h(
+    "dialog",
+    { class: "dialog help-dialog", "aria-labelledby": "help-title" },
+    h("h2", { id: "help-title" }, "Help"),
+    section("Writing", true, rows(WRITING)),
+    section(
+      "Search",
+      false,
+      note("The search box and query widgets share this syntax. Every term must match."),
+      rows(SEARCH),
+      note("Terms combine: ", code("is:open #garden due<today"), " lists the overdue tasks of the notes tagged #garden."),
+    ),
+    section(
+      "Widgets",
+      false,
+      note("A widget is a fenced code block in a note, shown in view mode."),
+      example('```query title="This week" show=tasks limit=5\nis:open due<=today+7\n```'),
+      note("A ", code("query"), " widget shows a search's results. Settings on its first line:"),
+      rows(QUERY_SETTINGS),
+      example("```tags sort=name\n#garden\n```"),
+      note("A ", code("tags"), " widget lists the tags and their notes. A tag on its second line shows only that tag and those under it. Settings:"),
+      rows(TAGS_SETTINGS),
+    ),
+    section("Templates", false, note("Placeholders in a template, filled when the note is created:"), rows(PLACEHOLDERS)),
+    section("Keyboard", false, rows(KEYS)),
+    settingsSection(),
+    h("div", { class: "dialog-actions" }, h("button", { type: "button", class: "primary", onclick: () => dialog.close() }, "Close")),
+  );
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}

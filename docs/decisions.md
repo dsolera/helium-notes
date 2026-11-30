@@ -607,3 +607,11 @@ Requirements 6: a note open here and changed on another device, or by another to
 * **Now:** a row opens its note at the top by default, notes and tasks alike. `open=line` on the block's opening line brings back the line, for a widget where it helps (a Todo list over long notes). Any other value is an error shown in the widget, like the other settings.
 * The search page keeps opening at the line: there the line is why a note was found. "More in search" leads there too.
 
+## Help dialog (2026-11-30)
+
+* **Where:** "Help" at the bottom of the menu, above the version. A dialog, not a page: no address changes, so the page under it (a note being read, a search) stays as it was, and closing it (Close or Escape) returns there.
+* **Mobile first:** one section per topic, closed except the first (Writing), so the list of topics fits a phone screen; the dialog scrolls inside the screen. Only one is open at a time (`<details name>`): opening one closes the other, so the dialog never grows into a long page. Rows wrap, the syntax over its meaning on phones.
+* **Settings in use** come from what the client already asks for (`/api/journal`, `/api/templates`): no new API path. Today is the server's (its `TZ`); when it differs from the device's date, the dialog says so, since it decides `today` in searches and the journal.
+* **Kept in sync by hand** with the README (search syntax, widget settings, placeholders): the README is the full reference, the dialog a short one (`src/client/help.ts`).
+* The menu holds more than account settings now (Attachments, theme, Help), so "User menu" became "Menu", with a three-line icon.
+* **Every dialog closes on a tap outside it** (the backdrop), as with Escape: a `cancel` event, then `close`, so no dialog loses anything Escape would not. One listener for all dialogs (`closeDialogsOnTapOutside` in dom.ts); a tap counts only when it starts and ends outside the dialog, so selecting text in a field and releasing outside does not close it. `closedby="any"` would do it natively, but not every browser has it yet.

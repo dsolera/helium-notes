@@ -3,6 +3,7 @@ import { api } from "./api";
 import { knownTodayPath } from "./journal";
 import { noteUrl } from "../shared/links";
 import { savedTheme, setTheme, type Theme } from "./theme";
+import { showHelpDialog } from "./help";
 
 const HOME_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>';
@@ -85,6 +86,8 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
     themeChoice(),
     h("hr", { role: "separator" }),
     h("button", { type: "button", role: "menuitem", onclick: onLogout }, "Log out"),
+    h("hr", { role: "separator" }),
+    h("button", { type: "button", role: "menuitem", onclick: showHelpDialog }, "Help"),
     versionLine(),
   );
   // Close the menu once an item is chosen; it stays open on a theme change, to see the result.
