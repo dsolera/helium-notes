@@ -14,14 +14,6 @@ Ideas agreed on but deliberately not built yet, with enough context to pick them
 
 **Why later.** It needs a small sync queue over all drafts rather than one saver per open editor, and overlaps with the offline and PWA work (Requirements: Mobile, PWA and offline): the service worker, background sync and quick notes written offline (requirement 34) should share it. "Full offline editing and sync of existing notes" stays out of scope; this only finishes saving edits already made.
 
-## Test the bottom bar in the installed PWA (2026-11-26)
-
-**When.** Now: Markling can be installed since 0.16.0 (Requirements: 31). On the NAS staging container, since installing needs HTTPS.
-
-**Test.** On the Android phone, in the installed app, away from the editor: the bottom bar (decisions.md, "Bottom bar on phones") ignores the bottom inset, like the formatting toolbar, so it must sit directly on the navigation bar, with nothing below it and nothing covered.
-
-**Why.** The formatting toolbar, which handles the inset the same way, was confirmed in the installed app on 2026-11-30 (decisions.md, "Phone formatting toolbar"). If the installed app drew the page behind the navigation bar (Android 15+ draws apps edge to edge), the bar would cover the bottom of the bottom bar, which would then need to stop above it.
-
 ## Embed files by name, and paths from the top of the notes folder (2026-11-26)
 
 **Today.** Any image or file in the notes folder can be shown or linked from any note, but only with a path relative to that note: from `journal/2026-11-25`, `![Seedlings](../projects/attachments/seedlings.png)`. A path starting with `/` is not recognised (a broken image), Obsidian's `![[seedlings.png]]` is not supported, and spaces need `<…>` or `%20`.

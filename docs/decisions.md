@@ -205,7 +205,7 @@ Later, saving could continue in the background instead (Done always leaves); see
 * So while editing, nothing uses the bottom inset: the column ends at `bottom: 0`, the toolbar's padding has none (53px tall, always), and neither has the note above it.
 * If the page ever did extend behind the navigation bar, the bar would cover the bottom of the toolbar. That needs `viewport-fit=cover` or a scrolled-away chin, and in editing the page neither has the setting nor scrolls.
 
-Confirmed on the developer's Android phone in Chrome (2026-11-26): the toolbar keeps its height after the keyboard is collapsed. Confirmed in the installed app too (2026-11-30, 0.16.0, NAS staging), where there is no address bar: the toolbar is fine there as well. The bottom bar in the installed app is still to check: [later.md](later.md), "Test the bottom bar in the installed PWA".
+Confirmed on the developer's Android phone in Chrome (2026-11-26): the toolbar keeps its height after the keyboard is collapsed. Confirmed in the installed app too (2026-11-30, 0.16.0, NAS staging), where there is no address bar: the toolbar is fine there as well. So is the bottom bar (see "Bottom bar on phones").
 
 **Focus.** The buttons cancel `pointerdown`/`mousedown` and are not focusable, so tapping them never takes the focus from the editor and the keyboard stays open.
 
@@ -541,6 +541,7 @@ One generic widget covers Todo and Query (Requirements: 27). Todo is `is:open`. 
 * **Hidden** while a note is edited (the formatting toolbar sits at the bottom then) and while a field on the page has focus (the search box, for example), where the on-screen keyboard would lift it over the results. Since 0.9.3, while the on-screen keyboard is open rather than while a field has the focus: on Android, closing the keyboard (Back, or its collapse key) leaves the focus in the search box, so the bar stayed hidden and the search page had no way out but a result. `keyboard.ts` sets `keyboard-open` on the root while a text field has the focus and the visual viewport is more than 150px shorter than the tallest seen at that width (the keyboard shrinks it on Android and iOS alike; the browser's own bars change it by less).
 * **Desktop (768px and wider):** unchanged, everything in the top bar.
 * **Today** joined the bar with the journal (see "Journal"): five buttons, each a fifth of the width.
+* **Installed app:** confirmed on the developer's Android phone (2026-11-30, 0.16.0, NAS staging): the bar sits directly on the navigation bar, with nothing below it and nothing covered.
 * Also: a deeper shadow under the top bar, and more space between it and the page.
 
 
