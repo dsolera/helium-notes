@@ -718,7 +718,11 @@ export function noteView(path: string, ctx: ViewContext): View {
       onState: showState,
       onConflict: showConflict,
     });
-    editor = createEditor(host, text, (changed) => saver!.change(changed), { onFiles: attachFiles });
+    editor = createEditor(host, text, (changed) => saver!.change(changed), {
+      onFiles: attachFiles,
+      onDone: () => void done(),
+      onSave: () => void saver?.flush(),
+    });
     toolbar = formattingToolbar(content.closest(".shell") ?? document.body, (action) => editor?.run(action));
     window.addEventListener("online", onOnline);
     // A restored draft, or edits whose base is unknown: save them now (or find the conflict).
@@ -1038,6 +1042,10 @@ export function noteView(path: string, ctx: ViewContext): View {
     // Home stays where it is: no rename, move or delete.
     onTitle: isHome ? undefined : { label: "Rename, move or delete", run: showRenameDialog },
     onHide: () => void saver?.flush(true),
+    edit() {
+      // As tapping Edit: only in view mode, once the note (or its starting text) is loaded.
+      if (!editor && !action.hidden && action.getAttribute("aria-label") === "Edit") action.click();
+    },
     dispose() {
       closed = true;
       clearInterval(checkTimer);

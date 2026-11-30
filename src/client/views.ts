@@ -13,6 +13,8 @@ export interface View {
   dispose?: () => void;
   /** Called when the app is hidden or closed: save what is pending now. */
   onHide?: () => void;
+  /** The `e` shortcut: starts editing (a note in view mode). */
+  edit?: () => void;
 }
 
 export interface ViewContext {

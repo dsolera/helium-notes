@@ -126,6 +126,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 
 40. **Help**, at the bottom of the menu, opens a dialog over the current page, which stays as it was. It shows the settings in use (the journal folder, or that the journal is off, today's date in the server's time zone, the templates) with where each is changed, and short references for writing (links, tags, attributes, tasks), the search syntax, widgets, template placeholders and keyboard shortcuts. The README stays the full reference.
     * Every dialog closes when the area around it is tapped, as with Escape.
+41. **Keyboard shortcuts**, for hardware keyboards, listed in the Help dialog. Away from the editor, single keys that work only while not typing in a field: `/` search, `?` help, `n` new note, `e` edit, `t` today, and `g h`, `g j`, `g s` to go to Home, the journal and search; Ctrl+K (⌘K) also opens search. While editing: Ctrl+Enter or Escape for Done, Ctrl+S to save now, Ctrl+B, Ctrl+I and Ctrl+E for bold, italic and inline code, Ctrl+K for a link. None replaces a shortcut of the browser or the system.
 
 ## Technical requirements
 

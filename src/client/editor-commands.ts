@@ -1,5 +1,6 @@
 /**
- * Edits behind the phone formatting toolbar (Requirements: 33). Pure functions from an editor
+ * Edits behind the phone formatting toolbar (Requirements: 33) and the editor's keyboard
+ * shortcuts (bold, italic, code, link). Pure functions from an editor
  * state to a transaction, so they are tested without a browser (editor-commands.test.ts).
  */
 import { EditorSelection, type EditorState, type TransactionSpec } from "@codemirror/state";
@@ -82,6 +83,72 @@ export function insertDue(state: EditorState, date = today()): TransactionSpec {
       const insert = `${prefix}${date}]`;
       const start = range.from + prefix.length;
       return { changes: { from: range.from, to: range.to, insert }, range: EditorSelection.range(start, start + date.length) };
+    }),
+    scrollIntoView: true,
+    userEvent: "input",
+  };
+}
+
+/** How many `char`s run back from `pos`, and forward from `end`. */
+function runs(state: EditorState, char: string, pos: number, end: number): [before: number, after: number] {
+  let before = 0;
+  while (pos - before > 0 && state.sliceDoc(pos - before - 1, pos - before) === char) before++;
+  let after = 0;
+  while (end + after < state.doc.length && state.sliceDoc(end + after, end + after + 1) === char) after++;
+  return [before, after];
+}
+
+/**
+ * Bold (`**`), italic (`*`) or inline code (`` ` ``), for Mod+B, Mod+I and Mod+E: wraps the
+ * selection in the marker, or, when it is already wrapped (the markers right around it), unwraps
+ * it. With no selection, inserts a pair of markers with the cursor between them, or steps out of
+ * an empty pair. `*` and `**` are told apart by counting the stars around the selection, so
+ * italic inside bold (`***`) works both ways.
+ */
+export function toggleWrap(state: EditorState, marker: "**" | "*" | "`"): TransactionSpec {
+  const char = marker[0]!;
+  const n = marker.length;
+  const wrapped = (before: number, after: number) => {
+    const run = Math.min(before, after);
+    if (char !== "*") return run >= 1;
+    return n === 1 ? run === 1 || run >= 3 : run >= 2;
+  };
+  return {
+    ...state.changeByRange((range) => {
+      const [before, after] = runs(state, char, range.from, range.to);
+      if (wrapped(before, after)) {
+        return {
+          changes: [
+            { from: range.from - n, to: range.from },
+            { from: range.to, to: range.to + n },
+          ],
+          range: EditorSelection.range(range.from - n, range.to - n),
+        };
+      }
+      const text = state.sliceDoc(range.from, range.to);
+      return {
+        changes: { from: range.from, to: range.to, insert: marker + text + marker },
+        range: EditorSelection.range(range.from + n, range.to + n),
+      };
+    }),
+    scrollIntoView: true,
+    userEvent: "input",
+  };
+}
+
+/**
+ * A Markdown link, for Mod+K: the selected text becomes `[text]()` with the cursor in the
+ * parentheses, for the address; a selected address becomes `[](address)` with the cursor in the
+ * brackets, for the text; nothing selected inserts `[]()` with the cursor in the brackets.
+ */
+export function insertLink(state: EditorState): TransactionSpec {
+  return {
+    ...state.changeByRange((range) => {
+      const text = state.sliceDoc(range.from, range.to);
+      const isUrl = /^[a-z][a-z0-9+.-]*:\S+$/i.test(text);
+      const insert = isUrl ? `[](${text})` : `[${text}]()`;
+      const cursor = text && !isUrl ? range.from + text.length + 3 : range.from + 1;
+      return { changes: { from: range.from, to: range.to, insert }, range: EditorSelection.cursor(cursor) };
     }),
     scrollIntoView: true,
     userEvent: "input",

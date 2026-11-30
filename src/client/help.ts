@@ -70,10 +70,27 @@ const PLACEHOLDERS: Row[] = [
   ["{{time}}", "the time now"],
 ];
 
+/** Shortcuts away from the editor (shortcuts.ts): not while typing in a field. */
 const KEYS: Row[] = [
-  ["/", "search"],
-  ["Ctrl+K, ⌘K", "search, also from a text field (not while editing a note)"],
-  ["Ctrl+Z, Ctrl+Shift+Z", "undo and redo while editing"],
+  ["/", "search; Ctrl+K (⌘K) also from a text field"],
+  ["?", "this help"],
+  ["n", "new note"],
+  ["e", "edit the open note"],
+  ["t", "today's journal entry (with the journal on)"],
+  ["g h", "go to Home"],
+  ["g j", "go to the journal calendar (with the journal on)"],
+  ["g s", "go to search"],
+];
+
+/** While editing (editor.ts). */
+const EDITOR_KEYS: Row[] = [
+  ["Ctrl+Enter, Esc", "done (Esc first closes the tag suggestions)"],
+  ["Ctrl+S", "save now (it saves as you type anyway)"],
+  ["Ctrl+B", "bold"],
+  ["Ctrl+I", "italic"],
+  ["Ctrl+E", "inline code"],
+  ["Ctrl+K", "link"],
+  ["Ctrl+Z, Ctrl+Shift+Z", "undo, redo"],
 ];
 
 /** A fenced block, shown as it is written in a note. */
@@ -144,7 +161,15 @@ export function showHelpDialog(): void {
       rows(TAGS_SETTINGS),
     ),
     section("Templates", false, note("Placeholders in a template, filled when the note is created:"), rows(PLACEHOLDERS)),
-    section("Keyboard", false, rows(KEYS)),
+    section(
+      "Keyboard",
+      false,
+      note("With a keyboard. On a Mac, ⌘ instead of Ctrl."),
+      rows(KEYS),
+      note("While editing:"),
+      rows(EDITOR_KEYS),
+      note("g h: press g, then h."),
+    ),
     settingsSection(),
     h("div", { class: "dialog-actions" }, h("button", { type: "button", class: "primary", onclick: () => dialog.close() }, "Close")),
   );

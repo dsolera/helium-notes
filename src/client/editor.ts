@@ -11,12 +11,12 @@ import { defaultKeymap, history, historyKeymap, indentWithTab, undo } from "@cod
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { EditorState } from "@codemirror/state";
-import { EditorView, keymap } from "@codemirror/view";
+import { EditorState, type TransactionSpec } from "@codemirror/state";
+import { EditorView, keymap, type KeyBinding } from "@codemirror/view";
 import { classHighlighter, tags as t } from "@lezer/highlight";
 import { api } from "./api";
 import { h } from "./dom";
-import { insertDue, insertTag, insertWikilink, toggleTask } from "./editor-commands";
+import { insertDue, insertLink, insertTag, insertWikilink, toggleTask, toggleWrap } from "./editor-commands";
 import { tagCompletion, type TagCount } from "./tag-completion";
 import {
   Attribute,
@@ -50,6 +50,29 @@ export interface Insertion {
 export interface EditorOptions {
   /** Files pasted, dropped or picked (the toolbar's attachment button), to attach at `at`. */
   onFiles?: (files: File[], at: Insertion) => void;
+  /** Mod+Enter or Escape: leave the editor, as Done does. */
+  onDone?: () => void;
+  /** Mod+S: save now (the note is saved as it is typed anyway); never the browser's "Save page". */
+  onSave?: () => void;
+}
+
+/**
+ * The editor's own shortcuts, ahead of CodeMirror's defaults (whose Mod+I and Mod+Enter they
+ * replace). Mod is Ctrl, or ⌘ on a Mac. Escape reaches Done only when the tag suggestions are
+ * closed: their keymap comes first and closes them.
+ */
+function shortcuts(options: EditorOptions): KeyBinding[] {
+  const command = (spec: (state: EditorState) => TransactionSpec) => (view: EditorView) => (view.dispatch(spec(view.state)), true);
+  const call = (fn?: () => void) => () => (fn?.(), Boolean(fn));
+  return [
+    { key: "Mod-Enter", run: call(options.onDone) },
+    { key: "Escape", run: call(options.onDone) },
+    { key: "Mod-s", run: call(options.onSave), preventDefault: true },
+    { key: "Mod-b", run: command((s) => toggleWrap(s, "**")) },
+    { key: "Mod-i", run: command((s) => toggleWrap(s, "*")) },
+    { key: "Mod-e", run: command((s) => toggleWrap(s, "`")) },
+    { key: "Mod-k", run: command(insertLink) },
+  ];
 }
 
 export interface Editor {
@@ -189,7 +212,7 @@ export function createEditor(
       extensions: [
         crlf ? EditorState.lineSeparator.of("\r\n") : [],
         history(),
-        keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+        keymap.of([...shortcuts(options), ...defaultKeymap, ...historyKeymap, indentWithTab]),
         // Code blocks are coloured by their language's grammar, loaded when first used, with the
         // same classes and colours as in view mode (code-highlight.ts).
         markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight, Hashtag, Attribute] }),

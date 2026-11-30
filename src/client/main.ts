@@ -4,7 +4,9 @@ import { registerFonts } from "./fonts";
 import { bottomBar, header } from "./header";
 import { HOME_PATH } from "../shared/home";
 import { notePathFromUrl } from "../shared/links";
-import { JOURNAL_PAGE, journalInfo, openToday } from "./journal";
+import { JOURNAL_PAGE, journalInfo, journalKnownOn, openToday } from "./journal";
+import { showHelpDialog } from "./help";
+import { installShortcuts } from "./shortcuts";
 import { journalView } from "./journal-view";
 import { watchKeyboard } from "./keyboard";
 import { showNewNoteDialog } from "./new-note";
@@ -152,18 +154,35 @@ document.addEventListener("click", (event) => {
 
 window.addEventListener("popstate", () => void start());
 
-// Keyboard: `/` or Ctrl+K (⌘K) opens search, except while typing somewhere or editing a note.
-document.addEventListener("keydown", (event) => {
-  if (!signedIn || event.defaultPrevented || event.altKey) return;
-  const slash = event.key === "/" && !event.ctrlKey && !event.metaKey;
-  const k = event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey) && !event.shiftKey;
-  if (!slash && !k) return;
-  const target = event.target as HTMLElement | null;
-  const typing = target?.closest?.("input, textarea, select, [contenteditable]:not([contenteditable='false'])");
-  if ((slash && typing) || document.querySelector(".is-editing")) return;
-  event.preventDefault();
-  if (location.pathname === "/search") document.querySelector<HTMLInputElement>(".search-input")?.focus();
-  else ctx.navigate("/search");
+// Keyboard shortcuts (shortcuts.ts), for hardware keyboards; the editor has its own.
+installShortcuts({
+  active: () => signedIn,
+  run(shortcut) {
+    switch (shortcut) {
+      case "search":
+        if (location.pathname === "/search") document.querySelector<HTMLInputElement>(".search-input")?.focus();
+        else ctx.navigate("/search");
+        break;
+      case "help":
+        showHelpDialog();
+        break;
+      case "new":
+        showNewNoteDialog(ctx);
+        break;
+      case "edit":
+        current?.edit?.();
+        break;
+      case "today":
+        if (journalKnownOn()) void openToday(ctx);
+        break;
+      case "home":
+        ctx.navigate("/");
+        break;
+      case "journal":
+        if (journalKnownOn()) ctx.navigate(JOURNAL_PAGE);
+        break;
+    }
+  },
 });
 
 void start();
