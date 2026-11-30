@@ -3,29 +3,45 @@
 # compressed archive, ready to be loaded there with `docker load`.
 # Nothing is pushed to a registry and nothing is started on that host.
 #
+# It connects first, so the user name and password are asked at the start,
+# then builds and copies through that one connection. An SSH key accepted by
+# the host is used when there is one; otherwise SSH asks for the password.
+#
 # Usage:
 #   scripts/copy-image.sh [--no-build] [extra docker build args...]
 #
 # Settings, from the environment or from .env.copy at the top of this
-# repository (not committed):
-#   COPY_HOST  SSH destination: a host alias from ~/.ssh/config or user@host  (required)
-#   COPY_DIR   folder on that host for the archives                          (required)
-#   IMAGE      image name  (default: markling)
-#   VERSION    image tag   (default: the version in package.json)
+# repository (not committed); the environment wins:
+#   COPY_HOST  host name or address, a ~/.ssh/config alias, user@host,
+#              optionally with :port                                      (required)
+#   COPY_DIR   folder on that host for the archives                       (required)
+#   COPY_PORT  SSH port   (default: the one in COPY_HOST, else 22 or the alias's Port)
+#   COPY_USER  SSH user   (default: asked each time, unless COPY_HOST is user@host)
+#   IMAGE      image name (default: markling)
+#   VERSION    image tag  (default: the version in package.json)
 #
 # Examples:
 #   scripts/copy-image.sh                  # build, then copy markling-<version>.tar.gz
 #   scripts/copy-image.sh --no-build       # copy the image already built
-#   COPY_HOST=me@192.168.1.10 COPY_DIR=/srv/images scripts/copy-image.sh
+#   COPY_HOST=192.168.1.10:2222 COPY_DIR=/srv/images scripts/copy-image.sh
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# .env.copy only fills in what the environment does not set.
+SETTINGS=(COPY_HOST COPY_DIR COPY_PORT COPY_USER IMAGE VERSION)
 if [ -f .env.copy ]; then
+  declare -A FROM_ENV=()
+  for name in "${SETTINGS[@]}"; do
+    if [ -n "${!name:-}" ]; then FROM_ENV[$name]="${!name}"; fi
+  done
   set -a
   # shellcheck disable=SC1091
   . ./.env.copy
   set +a
+  for name in "${!FROM_ENV[@]}"; do
+    printf -v "$name" '%s' "${FROM_ENV[$name]}"
+  done
 fi
 
 IMAGE="${IMAGE:-markling}"
@@ -34,7 +50,7 @@ export IMAGE VERSION
 
 if [ -z "${COPY_HOST:-}" ] || [ -z "${COPY_DIR:-}" ]; then
   echo "Set COPY_HOST and COPY_DIR (in .env.copy or the environment), e.g." >&2
-  echo "  COPY_HOST=me@192.168.1.10 COPY_DIR=/srv/images" >&2
+  echo "  COPY_HOST=192.168.1.10:2222 COPY_DIR=/srv/images" >&2
   exit 2
 fi
 
@@ -47,11 +63,53 @@ for arg in "$@"; do
   esac
 done
 
-if [ "$BUILD" = 1 ]; then
-  scripts/build-image.sh "${BUILD_ARGS[@]+"${BUILD_ARGS[@]}"}"
-elif ! docker image inspect "${IMAGE}:${VERSION}" >/dev/null 2>&1; then
+if [ "$BUILD" = 0 ] && ! docker image inspect "${IMAGE}:${VERSION}" >/dev/null 2>&1; then
   echo "No image ${IMAGE}:${VERSION}: build it first, or run without --no-build" >&2
   exit 1
+fi
+
+# host:port (one colon only, so IPv6 addresses are left alone); COPY_PORT wins.
+case "$COPY_HOST" in
+  *:*:*) ;;
+  *:*)
+    COPY_PORT="${COPY_PORT:-${COPY_HOST##*:}}"
+    COPY_HOST="${COPY_HOST%:*}"
+    ;;
+esac
+
+SSH_OPTS=()
+if [ -n "${COPY_PORT:-}" ]; then
+  SSH_OPTS+=(-p "$COPY_PORT")
+fi
+
+case "$COPY_HOST" in
+  *@*) ;;
+  *)
+    if [ -z "${COPY_USER:-}" ]; then
+      # Offer the user SSH would pick (from ~/.ssh/config, or the local one).
+      DEFAULT_USER="$(ssh -G "${SSH_OPTS[@]+"${SSH_OPTS[@]}"}" "$COPY_HOST" 2>/dev/null | sed -n 's/^user //p')"
+      read -r -p "User on ${COPY_HOST} [${DEFAULT_USER}]: " COPY_USER </dev/tty
+      COPY_USER="${COPY_USER:-$DEFAULT_USER}"
+    fi
+    SSH_OPTS+=(-l "$COPY_USER")
+    ;;
+esac
+
+# One shared connection: the password (if any) is asked once, now, and the
+# copy reuses it after the build.
+SOCKET_DIR="$(mktemp -d)"
+SOCKET="${SOCKET_DIR}/ssh"
+cleanup() {
+  ssh -S "$SOCKET" -O exit "$COPY_HOST" >/dev/null 2>&1 || true
+  rm -rf "$SOCKET_DIR"
+}
+trap cleanup EXIT
+
+echo "Connecting to ${COPY_HOST}"
+ssh -M -S "$SOCKET" -fN "${SSH_OPTS[@]+"${SSH_OPTS[@]}"}" "$COPY_HOST"
+
+if [ "$BUILD" = 1 ]; then
+  scripts/build-image.sh "${BUILD_ARGS[@]+"${BUILD_ARGS[@]}"}"
 fi
 
 FILE="${IMAGE}-${VERSION}.tar.gz"
@@ -63,7 +121,8 @@ REMOTE_FILE="$(printf '%q' "${COPY_DIR}/${FILE}")"
 echo "Copying ${IMAGE}:${VERSION} to ${COPY_HOST}:${COPY_DIR}/${FILE}"
 docker save "${IMAGE}:${VERSION}" "${IMAGE}:latest" \
   | gzip \
-  | ssh "$COPY_HOST" "mkdir -p ${REMOTE_DIR} && cat > ${REMOTE_FILE}.part && mv ${REMOTE_FILE}.part ${REMOTE_FILE}"
+  | ssh -S "$SOCKET" "${SSH_OPTS[@]+"${SSH_OPTS[@]}"}" "$COPY_HOST" \
+      "mkdir -p ${REMOTE_DIR} && cat > ${REMOTE_FILE}.part && mv ${REMOTE_FILE}.part ${REMOTE_FILE}"
 
 cat <<EOF
 Done: ${COPY_HOST}:${COPY_DIR}/${FILE}
