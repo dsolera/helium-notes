@@ -45,3 +45,20 @@ export function relativeDate(text: string, now: Date): string | null {
   if (!m) return null;
   return localDate(now, DAYS[m[1]!.toLowerCase()]! + (m[2] ? (m[2] === "-" ? -1 : 1) * Number(m[3]) : 0));
 }
+
+/** How soon a due date is (Requirements: 21): past, today, tomorrow, or within a week. */
+export type DueState = "overdue" | "today" | "tomorrow" | "soon";
+
+/**
+ * How soon the due date `value` is, on the local date of `now`; null when it is not a date or
+ * more than a week away. Only the day counts, not a time: due today is today until midnight.
+ */
+export function dueState(value: string, now: Date): DueState | null {
+  const date = parseDate(value)?.slice(0, 10);
+  if (!date) return null;
+  const today = localDate(now);
+  if (date < today) return "overdue";
+  if (date === today) return "today";
+  if (date === localDate(now, 1)) return "tomorrow";
+  return date <= localDate(now, 7) ? "soon" : null;
+}

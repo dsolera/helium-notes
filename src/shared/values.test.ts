@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { localDate, parseDate, parseNumber, relativeDate } from "./values";
+import { dueState, localDate, parseDate, parseNumber, relativeDate } from "./values";
 
 test("dates: real ones only, with an optional time", () => {
   expect(parseDate("2026-12-15")).toBe("2026-12-15");
@@ -30,4 +30,10 @@ test("today, tomorrow, yesterday, ±N days, in local time, across months and yea
   expect(relativeDate("next week", now)).toBeNull();
   expect(relativeDate("todays", now)).toBeNull();
   expect(localDate(new Date(2026, 0, 5))).toBe("2026-01-05");
+});
+
+test("dueState: past, today, tomorrow, within a week, on the local date", () => {
+  const now = new Date(2026, 11, 31, 0, 5);
+  const states = ["2026-12-30", "2026-12-31 23:00", "2027-01-01", "2027-01-07", "2027-01-08", "2027-02-30", "soon"].map((d) => dueState(d, now));
+  expect(states).toEqual(["overdue", "today", "tomorrow", "soon", null, null, null]);
 });

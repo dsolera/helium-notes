@@ -69,6 +69,7 @@ Markling is built for one person. It should be simple to run, simple to understa
     * In view mode an attribute is shown as `name: value` and links to the notes with that value.
 20. Attributes are indexed and can be used in search and queries.
 21. The `due` attribute has a special meaning: it sets a **due date** (`[due: 2026-12-15]`) for a note or a list item, and drives the Todo widget.
+    * Outside the editor, a due date is coloured by how soon it is, on the device's date: overdue, due today, due tomorrow, and due within a week each have their own colour; later dates, and those of tasks done, are not coloured.
 
 ### Search
 

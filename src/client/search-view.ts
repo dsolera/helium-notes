@@ -4,7 +4,7 @@ import { h } from "./dom";
 import { icon, SEARCH_ICON } from "./header";
 import { fileUrl, noteUrl, attachmentUrl } from "../shared/links";
 import { parseSort } from "../shared/query";
-import { localDate } from "../shared/values";
+import { dueState, type DueState } from "../shared/values";
 import type { View, ViewContext } from "./views";
 
 /** Marks around matching words in a snippet from the server (search-index.ts). */
@@ -149,16 +149,22 @@ function taskItem(task: TaskResult): HTMLLIElement {
   );
 }
 
-/** Under a task: its note, its folder and its due date, in the danger colour once past (this device's date). */
+/** What follows a due date, by how soon it is. */
+const DUE_LABEL: Record<DueState, string> = { overdue: " (overdue)", today: " (today)", tomorrow: " (tomorrow)", soon: "" };
+
+/**
+ * Under a task: its note, its folder and its due date, coloured by how soon it is (this
+ * device's date; styles.css), as `[due: …]` is in a note. Not for a task done.
+ */
 export function taskDetails(task: TaskResult): HTMLElement {
-  const overdue = !task.checked && task.due !== null && task.due.slice(0, 10) < localDate(new Date());
+  const due = task.checked || task.due === null ? null : dueState(task.due, new Date());
   return h(
     "span",
     { class: "item-text" },
     task.name,
     task.folder && ` · ${task.folder}`,
     task.due && " · ",
-    task.due && h("span", { class: overdue ? "task-due overdue" : "task-due" }, `due ${task.due}${overdue ? " (overdue)" : ""}`),
+    task.due && h("span", { class: due ? `task-due due-${due}` : "task-due" }, `due ${task.due}${due ? DUE_LABEL[due] : ""}`),
   );
 }
 

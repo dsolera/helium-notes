@@ -40,6 +40,19 @@
   --attr-bg: light-dark(#eceef0, #26282b);
   --attr-name: light-dark(#5e636a, #9b9fa6);
   /*
+   * Due dates by how soon they are (`[due: …]` pills, and the due date under tasks): red when
+   * past, amber today, ochre tomorrow, green within a week. Muted like the rest; text 4.5:1 or
+   * more on its pill, and on --bg under tasks.
+   */
+  --due-overdue-fg: var(--danger);
+  --due-overdue-bg: light-dark(#f9ebe8, #33201e);
+  --due-today-fg: light-dark(#94530f, #e2a66a);
+  --due-today-bg: light-dark(#f8e9d7, #33261a);
+  --due-tomorrow-fg: light-dark(#76630c, #d3c070);
+  --due-tomorrow-bg: light-dark(#f4eed0, #2d2a19);
+  --due-soon-fg: light-dark(#467548, #9fbf93);
+  --due-soon-bg: light-dark(#e5efe2, #1f2a1f);
+  /*
    * Code colours, shared by view mode and the editor. Colour and italic only, never weight.
    * Softened to sit with the palette; each at least 4.5:1 on the code background (--surface).
    */
@@ -562,8 +575,20 @@ button.danger {
   text-decoration: line-through;
 }
 
-.task-due.overdue {
-  color: var(--danger);
+.task-due.due-overdue {
+  color: var(--due-overdue-fg);
+}
+
+.task-due.due-today {
+  color: var(--due-today-fg);
+}
+
+.task-due.due-tomorrow {
+  color: var(--due-tomorrow-fg);
+}
+
+.task-due.due-soon {
+  color: var(--due-soon-fg);
 }
 
 /*
@@ -1321,6 +1346,33 @@ button.danger {
 .cm-content .attribute.attribute-close {
   border-radius: 0 0.35em 0.35em 0;
   box-shadow: 0.2em 0 0 var(--pill);
+}
+
+/* A due date's pill, coloured by how soon it is (markdown.ts); the name stays dimmed. */
+.attribute.due-overdue {
+  --pill: var(--due-overdue-bg);
+  color: var(--due-overdue-fg);
+}
+
+.attribute.due-today {
+  --pill: var(--due-today-bg);
+  color: var(--due-today-fg);
+}
+
+.attribute.due-tomorrow {
+  --pill: var(--due-tomorrow-bg);
+  color: var(--due-tomorrow-fg);
+}
+
+.attribute.due-soon {
+  --pill: var(--due-soon-bg);
+  color: var(--due-soon-fg);
+}
+
+/* A ticked task's due date is no longer pressing: a plain grey pill again, also once ticked here. */
+.task-list-item:has(> .task-checkbox:checked) > :is(.attribute, p > .attribute) {
+  --pill: var(--attr-bg);
+  color: var(--fg);
 }
 
 /* A short value on one line (markdown.ts): a date never breaks after its hyphens. */

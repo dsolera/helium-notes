@@ -124,7 +124,7 @@ describe("rendering", () => {
       '<a href="/search?q=status%3Aactive" class="attribute" data-nav><span class="attribute-name">status:</span> <span class="attribute-value">active</span></a>',
     );
     expect(render("Met [With: Anna B] today", env)).toContain('href="/search?q=with%3A%22Anna%20B%22"');
-    const task = render("- [ ] Buy [due: 2027-02-01]", env);
+    const task = render("- [ ] Buy [due: 2099-02-01]", env);
     expect(task).toContain('class="task-checkbox"');
     expect(task).toContain('class="attribute"');
     expect(render("[a: b](https://x.y) `[c: d]` [e: <b>]", env)).not.toContain('<span class="attribute-name">a');
@@ -132,6 +132,20 @@ describe("rendering", () => {
     expect(render("[note: a value long enough to wrap on a phone]", env)).toContain("<span>a value long enough");
     // A link whose text holds an attribute stays a link, with the attribute as text.
     expect(render("[see [k: l]](https://x.y)", env)).toContain('<a href="https://x.y" target="_blank" rel="noopener noreferrer">see [k: l]</a>');
+  });
+
+  test("a due date is coloured by how soon it is, on the given day", () => {
+    const now = new Date(2026, 10, 30, 23, 59);
+    const cls = (value: string) => /class="([^"]*)"/.exec(render(`[due: ${value}]`, { ...env, now }))![1];
+    expect(["2026-11-29", "2026-11-30 08:00", "2026-12-01", "2026-12-07", "2026-12-08", "someday"].map(cls)).toEqual([
+      "attribute due-overdue",
+      "attribute due-today",
+      "attribute due-tomorrow",
+      "attribute due-soon",
+      "attribute",
+      "attribute",
+    ]);
+    expect(render("[Due: 2026-11-01] [start: 2026-11-01]", { ...env, now })).toMatch(/class="attribute due-overdue".*class="attribute" /);
   });
 
   test("blocks carry the line they start on", () => {
