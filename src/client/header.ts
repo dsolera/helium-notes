@@ -11,9 +11,22 @@ export const SEARCH_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>';
 const NEW_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>';
-/** A calendar page: Today, the journal (Requirements: 25). */
-const TODAY_ICON =
+/** A calendar page: the journal's calendar, Journal in the menu (Requirements: 25). */
+const JOURNAL_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M8 14.5h3"/></svg>';
+
+/**
+ * Today (Requirements: 25): a calendar page showing today's day of the month, as phone calendar
+ * apps do, so it reads as "today" and not as the calendar (JOURNAL_ICON). This device's date,
+ * when the bar is drawn (at every page). The number is in the page's font, at its strong weight.
+ */
+function todayIcon(now = new Date()): string {
+  return (
+    '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 8.5h18"/><path d="M8 2.5v3.5"/><path d="M16 2.5v3.5"/>' +
+    `<text x="12" y="18.7" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor" stroke="none">${now.getDate()}</text></svg>`
+  );
+}
 /** Three lines: the menu (attachments, account, theme, log out). */
 const MENU_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M4 12h16"/><path d="M4 17.5h16"/></svg>';
@@ -100,7 +113,7 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
   const menu = h(
     "div",
     { id: "main-menu", class: "menu", popover: "auto", role: "menu" },
-    menuLink(JOURNAL_PAGE, TODAY_ICON, "Journal", "needs-journal"),
+    menuLink(JOURNAL_PAGE, JOURNAL_ICON, "Journal", "needs-journal"),
     menuLink("/settings/attachments", ATTACH_ICON, "Attachments"),
     h("hr", { role: "separator" }),
     menuLink("/settings/sessions", SESSIONS_ICON, "Sessions"),
@@ -168,7 +181,7 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
             "aria-current": showingToday() && "page",
             onclick: onToday,
           },
-          icon(TODAY_ICON),
+          icon(todayIcon()),
         ),
       h(
         "button",
@@ -261,7 +274,7 @@ export function bottomBar({ onNewNote, onToday }: { onNewNote: () => void; onTod
     h("a", { href: "/", "data-nav": true, "aria-current": location.pathname === "/" && "page", ...named("Home") }, icon(HOME_ICON)),
     h("a", { href: "/search", "data-nav": true, "aria-current": location.pathname === "/search" && "page", ...named("Search") }, icon(SEARCH_ICON)),
     h("button", { type: "button", onclick: onNewNote, ...named("New note") }, icon(NEW_ICON)),
-    h("button", { type: "button", class: "needs-journal", onclick: onToday, "aria-current": showingToday() && "page", ...named("Today") }, icon(TODAY_ICON)),
+    h("button", { type: "button", class: "needs-journal", onclick: onToday, "aria-current": showingToday() && "page", ...named("Today") }, icon(todayIcon())),
     h("button", { type: "button", popovertarget: "main-menu", "aria-haspopup": "menu", ...named("Menu") }, icon(MENU_ICON)),
   );
 }
