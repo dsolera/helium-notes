@@ -1,4 +1,5 @@
 import { api, ApiError, errorMessage } from "./api";
+import { addCopyButtons } from "./code-copy";
 import { field, h } from "./dom";
 import { drafts, type Draft } from "./drafts";
 import type { Editor, Insertion } from "./editor";
@@ -355,6 +356,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     const linked = backlinksSection();
     body.replaceChildren(article, ...(linked ? [linked] : []));
     fillWidgets(article, widgetOptions);
+    addCopyButtons(article);
     if (article.querySelector("pre > code[class*='language-']")) {
       import("./code-highlight").then(
         (m) => m.highlightCodeBlocks(article),

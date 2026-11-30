@@ -1,6 +1,7 @@
 import { showHelpDialog } from "./help";
 import { api, errorMessage } from "./api";
 import { h } from "./dom";
+import { icon, SEARCH_ICON } from "./header";
 import { fileUrl, noteUrl, attachmentUrl } from "../shared/links";
 import { parseSort } from "../shared/query";
 import { localDate } from "../shared/values";
@@ -224,7 +225,9 @@ export function searchView(ctx: ViewContext): View {
   const content = h(
     "section",
     { class: "search" },
-    h("form", { role: "search", class: "search-form", onsubmit: (e: Event) => (e.preventDefault(), submit()) }, input),
+    // The magnifier inside the box, on the left: always there, even with text in it. Taps go
+    // through it to the box (styles.css).
+    h("form", { role: "search", class: "search-form", onsubmit: (e: Event) => (e.preventDefault(), submit()) }, icon(SEARCH_ICON), input),
     status,
     help,
     list,
