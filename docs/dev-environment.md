@@ -159,6 +159,32 @@ GitHub access uses an SSH key that belongs to this VM only, so it needs no extra
 
 Both setups (Compose and plain `docker run`) are kept working for the dev server and for the image; the plain-Docker dev command is in the [README](../README.md#development).
 
+## 8. Copying images to the NAS (Synology)
+
+`scripts/copy-image.sh` builds the image and streams it over SSH to a host as `markling-<version>.tar.gz` (see the [README](../README.md#build-the-image)); loading and running it there is done by hand. Here the host is the NAS, which needs SSH key access from the VM, set up once:
+
+- [ ] On the NAS, in *Control Panel → Terminal & SNMP*, turn on *Enable SSH service*. The SSH user must be in the *administrators* group. Turn on *User Home* in *Control Panel → User & Group → Advanced*, so the user has a home folder for `~/.ssh`.
+- [ ] Copy the VM's key to the NAS (use the NAS port if it is not 22):
+  ```bash
+  ssh-copy-id <user>@<nas-ip>
+  ```
+  DSM ignores keys when the home folder is writable by others; if `ssh <user>@<nas-ip>` still asks for the password, fix the permissions on the NAS:
+  ```bash
+  chmod 755 ~ && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys
+  ```
+- [ ] Add a host alias in `~/.ssh/config` on the VM:
+  ```
+  Host nas
+      HostName <nas-ip>
+      User <user>
+      Port 22
+  ```
+- [ ] Tell the script where to copy, in `.env.copy` at the top of the repository (not committed):
+  ```bash
+  printf 'COPY_HOST=nas\nCOPY_DIR=/volume1/docker/markling/images\n' > .env.copy
+  ```
+- [ ] Copy an image: `scripts/copy-image.sh`, then on the NAS `sudo docker load -i /volume1/docker/markling/images/markling-<version>.tar.gz` (on DSM, docker needs `sudo`).
+
 ## Log
 
 | Date | Step |
@@ -188,3 +214,4 @@ Both setups (Compose and plain `docker run`) are kept working for the dev server
 | 2026-11-27 | Added `@codemirror/autocomplete` 6.20.4 as a direct dependency (tag suggestions); it was already installed through `@codemirror/lang-markdown` |
 | 2026-11-26 | Dev containers follow the VM's time zone: Bun reads only `TZ`, not `/etc/localtime`, so `TZ=Europe/Rome` (from `/etc/timezone`) is in `.env` (not committed), which Compose reads; the plain `docker run` dev command reads `/etc/timezone` itself |
 | 2026-11-30 | Dependencies checked: patch updates (@codemirror/lang-markdown 6.5.3, @lezer/markdown 1.8.3; the lockfile now shares one undici-types 8.9.0, as @types/node pins it); Bun 1.4.5 and Debian trixie-slim are current; next check no earlier than 2026-12-01 |
+| 2026-11-30 | Added `scripts/copy-image.sh`: builds the image and streams it over SSH to a host (here the NAS) as a `.tar.gz` (85 MB for 0.14.0); tested with a local stand-in for `ssh`, then `docker load` of the archive restored both tags. NAS SSH setup (section 8) not done yet |

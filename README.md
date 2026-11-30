@@ -241,10 +241,22 @@ VERSION=0.1.0 scripts/build-image.sh          # explicit version
 scripts/build-image.sh --save markling.tar    # also export to a file
 ```
 
-Copy an image to the NAS without a registry:
+Build and copy the image over SSH to the host that runs it, without a registry, as `markling-<version>.tar.gz`. Set the destination in `.env.copy` at the top of the repository (not committed), or in the environment:
 
 ```sh
-docker save markling:latest | ssh <nas> docker load
+COPY_HOST=me@192.168.1.10           # SSH destination: user@host or a ~/.ssh/config alias
+COPY_DIR=/srv/markling/images       # folder on that host, created if missing
+```
+
+```sh
+scripts/copy-image.sh               # build, then copy
+scripts/copy-image.sh --no-build    # copy the image already built
+```
+
+The host needs SSH key access and Docker, nothing else. There, load the archive (it carries both `markling:<version>` and `markling:latest`) and recreate the container, with Compose or plain Docker as above:
+
+```sh
+docker load -i /srv/markling/images/markling-<version>.tar.gz
 ```
 
 ## Project layout
