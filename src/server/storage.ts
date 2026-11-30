@@ -6,7 +6,7 @@ import { BLANK_TEMPLATE, DEFAULT_NAME, JOURNAL_NAME, JOURNAL_TEMPLATE, TEMPLATES
 /**
  * Folder of the data volume holding the notes, in subfolders of any depth, with their
  * attachments anywhere inside it (Requirements: Storage). The journal is one of its subfolders
- * (`Journal` unless config.yaml says otherwise: settings.ts), created with the first entry.
+ * (set by `journal.folder` in config.yaml, off without it: settings.ts), created with the first entry.
  */
 export const NOTES_DIR = "notes";
 

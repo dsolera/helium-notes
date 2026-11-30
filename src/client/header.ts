@@ -1,6 +1,6 @@
 import { h } from "./dom";
 import { api } from "./api";
-import { knownTodayPath } from "./journal";
+import { JOURNAL_PAGE, knownTodayPath } from "./journal";
 import { noteUrl } from "../shared/links";
 import { savedTheme, setTheme, type Theme } from "./theme";
 import { showHelpDialog } from "./help";
@@ -58,7 +58,8 @@ function showingToday(): boolean {
 
 /**
  * The top bar: the page title on the left, then the page's own buttons (Edit, or Done while
- * editing), then New, Today, Search, Home and the menu. On phones those five move to the bottom
+ * editing), then New, Today, Search, Home and the menu. Today, and Journal in the menu, show only while the
+ * journal is on (`.needs-journal`, journal.ts). On phones those five move to the bottom
  * bar (bottomBar, Requirements: 32) and the top bar keeps the title and the page's buttons. While
  * a note is edited, the shell has the `is-editing` class and only the page's own buttons show.
  *
@@ -78,6 +79,7 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
   const menu = h(
     "div",
     { id: "main-menu", class: "menu", popover: "auto", role: "menu" },
+    menuLink(JOURNAL_PAGE, "Journal", "needs-journal"),
     menuLink("/settings/attachments", "Attachments"),
     h("hr", { role: "separator" }),
     menuLink("/settings/sessions", "Sessions"),
@@ -115,7 +117,7 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
           "button",
           {
             type: "button",
-            class: "icon-button nav-button",
+            class: "icon-button nav-button needs-journal",
             "aria-label": "Today",
             title: "Today's journal",
             "aria-current": showingToday() && "page",
@@ -192,10 +194,10 @@ function themeChoice(): HTMLElement {
   return h("div", { class: "menu-theme", role: "group", "aria-label": "Theme" }, ...buttons);
 }
 
-function menuLink(path: string, label: string): HTMLAnchorElement {
+function menuLink(path: string, label: string, className?: string): HTMLAnchorElement {
   return h(
     "a",
-    { href: path, "data-nav": true, role: "menuitem", "aria-current": location.pathname === path && "page" },
+    { href: path, "data-nav": true, class: className, role: "menuitem", "aria-current": location.pathname === path && "page" },
     label,
   );
 }
@@ -234,7 +236,7 @@ export function bottomBar({ onNewNote, onToday }: { onNewNote: () => void; onTod
     "nav",
     { class: "bottombar", "aria-label": "Main" },
     h("a", { href: "/", "data-nav": true, "aria-current": location.pathname === "/" && "page", ...named("Home") }, icon(HOME_ICON)),
-    h("button", { type: "button", onclick: onToday, "aria-current": showingToday() && "page", ...named("Today") }, icon(TODAY_ICON)),
+    h("button", { type: "button", class: "needs-journal", onclick: onToday, "aria-current": showingToday() && "page", ...named("Today") }, icon(TODAY_ICON)),
     h("a", { href: "/search", "data-nav": true, "aria-current": location.pathname === "/search" && "page", ...named("Search") }, icon(SEARCH_ICON)),
     h("button", { type: "button", onclick: onNewNote, ...named("New note") }, icon(NEW_ICON)),
     h("button", { type: "button", popovertarget: "main-menu", "aria-haspopup": "menu", ...named("Menu") }, icon(MENU_ICON)),

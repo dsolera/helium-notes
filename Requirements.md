@@ -74,10 +74,12 @@ Markling is built for one person. It should be simple to run, simple to understa
 ### Journal
 
 25. A **Today** action opens the journal note for the current day, creating it from a configurable template if it does not exist.
+    * The journal is **off unless its folder is set** (`journal.folder` in `config.yaml`). While it is off, Today and the journal page are not shown, and notes named by a date are ordinary notes.
     * The template is `Journal.md` among the templates (a magic name, like `Default.md`), created on the first start; without it, a built-in one with the same content. Its dates (`{{date}}`, `{{weekday}}`) are the entry's day. It is used for a journal entry however it is opened: Today, a link, or its address.
     * As for any new note, the file is created only once something is written: a day where nothing is written has no entry.
-26. Journal notes are ordinary notes, stored one per day in the `Journal` subfolder of the notes (for example `notes/Journal/2026-11-24.md`). The folder is configurable (`journal.folder` in `config.yaml`).
+26. Journal notes are ordinary notes, stored one per day in the journal folder of the notes (for example `notes/Journal/2026-11-24.md`), set by `journal.folder` in `config.yaml`.
     * Not every day has an entry. An entry links to the previous and the next entries that exist, skipping the days without one.
+    * **Journal** in the menu opens a calendar of the month, the days with an entry highlighted and today marked, with the previous and next months. Any day opens its entry (a day without one starts it, as Today does). With the journal off, the page only says how to turn it on.
 
 ### Widgets
 
@@ -121,7 +123,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 
 ### Help
 
-40. **Help**, at the bottom of the menu, opens a dialog over the current page, which stays as it was. It shows the settings in use (the journal folder, today's date in the server's time zone, the templates) with where each is changed, and short references for writing (links, tags, attributes, tasks), the search syntax, widgets, template placeholders and keyboard shortcuts. The README stays the full reference.
+40. **Help**, at the bottom of the menu, opens a dialog over the current page, which stays as it was. It shows the settings in use (the journal folder, or that the journal is off, today's date in the server's time zone, the templates) with where each is changed, and short references for writing (links, tags, attributes, tasks), the search syntax, widgets, template placeholders and keyboard shortcuts. The README stays the full reference.
     * Every dialog closes when the area around it is tapped, as with Escape.
 
 ## Technical requirements

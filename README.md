@@ -81,14 +81,16 @@ Anything else between `{{ }}` stays as written. `Default.md` is the default temp
 
 ### Journal
 
-Today (the calendar in the top or bottom bar) opens today's journal entry, `/data/notes/Journal/2026-11-27.md`. When there is none yet, it starts from the template `Journal.md`: the day as the heading, the `#journal` tag, the open tasks due by that day, and a Notes section. The file is only created once you write something, so days you skip have no entry. Each entry links to the previous and next entries that exist. A missing `Journal.md` means the built-in one, with the same content; Markling writes `Journal.md` on the first start, like `Default.md`.
-
-The folder can be changed in `/data/config.yaml` (read again at every use, no restart needed); a nested folder works too:
+The journal is off until its folder is set in `/data/config.yaml` (read again at every use, no restart needed); a nested folder works too:
 
 ```yaml
 journal:
-  folder: Diary
+  folder: Journal
 ```
+
+Then Today (the calendar in the top or bottom bar) opens today's journal entry, `/data/notes/Journal/2026-11-27.md`, and Journal in the menu shows a calendar of the month, the days with an entry highlighted; any day opens its entry. When there is none yet, it starts from the template `Journal.md`: the day as the heading, the `#journal` tag, the open tasks due by that day, and a Notes section. The file is only created once you write something, so days you skip have no entry. Each entry links to the previous and next entries that exist. A missing `Journal.md` means the built-in one, with the same content; Markling writes `Journal.md` on the first start, like `Default.md`.
+
+While the journal is off, Today and Journal are hidden, and dated notes are ordinary notes.
 
 ### Search and widgets
 

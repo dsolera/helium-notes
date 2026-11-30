@@ -91,7 +91,9 @@ function settingsSection(): HTMLDetailsElement {
 
   void Promise.all([journalInfo(), api<{ templates: string[] }>("GET", "/api/templates").catch(() => null)]).then(([journal, templates]) => {
     const items = [
-      item("Journal folder", journal.folder, "set by journal.folder in config.yaml, in the data folder"),
+      journal.folder
+        ? item("Journal folder", journal.folder, "set by journal.folder in config.yaml, in the data folder")
+        : item("Journal", "off", "name its folder in journal.folder in config.yaml, in the data folder, to turn it on"),
       item(
         "Today",
         journal.today,

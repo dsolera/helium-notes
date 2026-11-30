@@ -288,28 +288,46 @@ describe("note version", () => {
 });
 
 describe("journal", () => {
-  const journal = async () => (await (await get("/api/journal")).json()) as { folder: string; today: string };
+  const journal = async () => (await (await get("/api/journal")).json()) as { folder: string | null; today: string };
   const content = async (path: string) => {
     const res = await get(`/api/template?path=${q(path)}&title=${q(path.slice(path.lastIndexOf("/") + 1))}`);
     expect(res.status).toBe(200);
     return ((await res.json()) as { content: string }).content;
   };
 
-  test("the folder is Journal unless config.yaml says otherwise; today is the server's", async () => {
-    expect(await journal()).toEqual({ folder: "Journal", today: localDate(new Date()) });
+  /** Runs `body` with config.yaml holding `text`, then puts back what was there. */
+  const withConfig = async (text: string, body: () => Promise<void>) => {
     const config = join(dataDir, "config.yaml");
-    const before = await readFile(config, "utf8");
+    const before = await readFile(config, "utf8").catch(() => null);
     try {
-      await writeFile(config, "journal:\n  folder: /Diary/Daily/\n");
-      expect((await journal()).folder).toBe("Diary/Daily");
-      await writeFile(config, "journal:\n  folder: ../outside\n");
-      expect((await journal()).folder).toBe("Journal");
+      await writeFile(config, text);
+      await body();
     } finally {
-      await writeFile(config, before);
+      if (before === null) await rm(config, { force: true });
+      else await writeFile(config, before);
     }
+  };
+
+  test("the journal is off unless config.yaml names a valid folder; today is the server's", async () => {
+    await withConfig("# nothing\n", async () => {
+      expect(await journal()).toEqual({ folder: null, today: localDate(new Date()) });
+    });
+    await withConfig("journal:\n  folder: /Diary/Daily/\n", async () => {
+      expect((await journal()).folder).toBe("Diary/Daily");
+    });
+    await withConfig("journal:\n  folder: ../outside\n", async () => {
+      expect((await journal()).folder).toBeNull();
+    });
   });
 
-  test("an entry starts as the journal template, with its own day; other notes as the default", async () => {
+  test("with the journal off, a dated note starts as the default template", async () => {
+    await withConfig("# nothing\n", async () => {
+      expect(await content("Journal/2026-11-20")).toBe("# 2026-11-20\n\n");
+    });
+  });
+
+  test("an entry starts as the journal template, with its own day; other notes as the default", () =>
+    withConfig("journal:\n  folder: Journal\n", async () => {
     expect(await content("Journal/2026-11-20")).toBe(
       JOURNAL_TEMPLATE.replaceAll("{{weekday}}", "Friday").replaceAll("{{date}}", "2026-11-20"),
     );
@@ -325,7 +343,7 @@ describe("journal", () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
-  });
+    }));
 });
 
 describe("without a session", () => {

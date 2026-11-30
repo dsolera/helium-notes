@@ -1,11 +1,8 @@
 /**
  * The journal (Requirements: 25–26): one note per day, named by its date (`2026-11-27`), in the
- * journal folder of the notes (`Journal` unless config.yaml says otherwise). Days without an entry
- * simply have no file: nothing is created until something is written.
+ * journal folder of the notes, set by `journal.folder` in config.yaml (without it, the journal is
+ * off). Days without an entry simply have no file: nothing is created until something is written.
  */
-
-/** The journal folder when config.yaml names none. */
-export const DEFAULT_JOURNAL_FOLDER = "Journal";
 
 /** An entry's name: a real date, `YYYY-MM-DD`. */
 const ENTRY_NAME = /^(\d{4})-(\d{2})-(\d{2})$/;

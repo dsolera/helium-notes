@@ -7,16 +7,20 @@
  * journal:
  *   folder: Journal   # inside the notes folder; may be nested (Diary/Daily)
  * ```
+ *
+ * The journal is off unless `journal.folder` names a valid folder.
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { DEFAULT_JOURNAL_FOLDER } from "../shared/journal";
 
 export const CONFIG_FILE = "config.yaml";
 
 export interface Settings {
-  /** The journal folder, inside the notes folder, with `/` and no leading or trailing one. */
-  journalFolder: string;
+  /**
+   * The journal folder, inside the notes folder, with `/` and no leading or trailing one; null
+   * when the journal is off (no valid `journal.folder`).
+   */
+  journalFolder: string | null;
 }
 
 /** A folder inside the notes folder, or null: no hidden, empty, `.` or `..` segments. */
@@ -37,7 +41,7 @@ function warn(message: string, log: (message: string) => void): void {
 }
 
 export async function readSettings(dataDir: string, log: (message: string) => void = console.warn): Promise<Settings> {
-  const settings: Settings = { journalFolder: DEFAULT_JOURNAL_FOLDER };
+  const settings: Settings = { journalFolder: null };
   const text = await readFile(join(dataDir, CONFIG_FILE), "utf8").catch(() => null);
   if (text === null) return settings;
   let parsed: unknown;
@@ -51,7 +55,7 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
   if (journal?.folder !== undefined) {
     const folder = validFolder(journal.folder);
     if (folder) settings.journalFolder = folder;
-    else warn(`${CONFIG_FILE}: journal.folder must be a folder inside the notes folder; using "${DEFAULT_JOURNAL_FOLDER}"`, log);
+    else warn(`${CONFIG_FILE}: journal.folder must be a folder inside the notes folder; the journal is off`, log);
   }
   return settings;
 }

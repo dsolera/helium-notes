@@ -4,7 +4,8 @@ import { registerFonts } from "./fonts";
 import { bottomBar, header } from "./header";
 import { HOME_PATH } from "../shared/home";
 import { notePathFromUrl } from "../shared/links";
-import { openToday } from "./journal";
+import { JOURNAL_PAGE, journalInfo, openToday } from "./journal";
+import { journalView } from "./journal-view";
 import { watchKeyboard } from "./keyboard";
 import { showNewNoteDialog } from "./new-note";
 import { noteView } from "./note-view";
@@ -26,6 +27,7 @@ const routes: Record<string, (ctx: ViewContext) => View> = {
   "/settings/attachments": attachmentsView,
   "/settings/sessions": sessionsView,
   "/settings/password": passwordView,
+  [JOURNAL_PAGE]: journalView,
 };
 
 const ctx: ViewContext = {
@@ -107,6 +109,8 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
       signedIn = true;
       showRoute();
     }
+    // Whether the journal is on (config.yaml may have changed): shows or hides Today and Journal.
+    void journalInfo();
     return;
   }
 

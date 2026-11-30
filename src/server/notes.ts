@@ -215,7 +215,8 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
     const name = c.req.query("name") ?? "";
     const path = c.req.query("path");
     const title = (c.req.query("title") ?? "").slice(0, 1000);
-    const day = !name && path ? entryDate(path, (await readSettings(dataDir)).journalFolder) : null;
+    const journalFolder = !name && path ? (await readSettings(dataDir)).journalFolder : null;
+    const day = journalFolder && path ? entryDate(path, journalFolder) : null;
     const template = c.req.query("blank")
       ? BLANK_TEMPLATE
       : name
@@ -230,9 +231,9 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
   });
 
   /**
-   * `GET /api/journal`: the journal folder and today's date (the server's, as `today` in
-   * searches), for Today and an entry's previous and next links (Requirements: 25–26). Today's
-   * entry is at `folder/today`, whether it exists or not.
+   * `GET /api/journal`: the journal folder (null when the journal is off) and today's date (the
+   * server's, as `today` in searches), for Today, the journal calendar and an entry's previous
+   * and next links (Requirements: 25–26). Today's entry is at `folder/today`, whether it exists or not.
    */
   r.get("/journal", async (c) => {
     const { journalFolder } = await readSettings(dataDir);

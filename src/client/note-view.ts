@@ -217,8 +217,8 @@ export function noteView(path: string, ctx: ViewContext): View {
       note = loaded;
       notes = list.notes.map((n) => n.path);
       backlinks = links?.backlinks ?? null;
-      const date = entryDate(path, journalFolder);
-      if (date) journal.replaceChildren(journalNav(notes, journalFolder, date));
+      const date = journalFolder && entryDate(path, journalFolder);
+      if (journalFolder && date) journal.replaceChildren(journalNav(notes, journalFolder, date));
     } catch (err) {
       body.replaceChildren(h("p", { class: "error" }, errorMessage(err)));
       return;

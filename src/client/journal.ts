@@ -1,41 +1,65 @@
 import { api } from "./api";
-import { DEFAULT_JOURNAL_FOLDER } from "../shared/journal";
 import { noteUrl } from "../shared/links";
 import { localDate } from "../shared/values";
 import type { ViewContext } from "./views";
 
-/** The journal folder and today's date, as the server sees them (`GET /api/journal`). */
+/** The journal calendar page (journal-view.ts), from the menu. */
+export const JOURNAL_PAGE = "/settings/journal";
+
+/**
+ * The journal folder (null when the journal is off: no `journal.folder` in config.yaml) and
+ * today's date, as the server sees them (`GET /api/journal`).
+ */
 export interface JournalInfo {
-  folder: string;
+  folder: string | null;
   today: string;
 }
 
 /** The last answer, for the Today button's highlight, and if the server cannot be asked. */
 let known: JournalInfo | null = null;
 
-/** Today's entry path, as far as already known (no request): null before the first answer. */
+/** Today's entry path, as far as already known (no request): null before the first answer, or when off. */
 export function knownTodayPath(): string | null {
-  return known && `${known.folder}/${known.today}`;
+  return known?.folder ? `${known.folder}/${known.today}` : null;
 }
 
 /**
- * Asks the server for the journal folder and today's date. Offline, the last answer (or the
- * default folder) with this device's date: the note then reports that it cannot be loaded.
+ * Whether the journal is on, as far as already known (no request). Off until the server has
+ * answered once, so Today and Journal never show for a journal that is not there.
+ */
+export function journalKnownOn(): boolean {
+  return Boolean(known?.folder);
+}
+
+/**
+ * Shows or hides what only makes sense with a journal (Today, the menu's Journal: `.needs-journal`),
+ * through a class on the page's root, so the buttons already on screen follow at once.
+ */
+function reflect(): void {
+  document.documentElement.classList.toggle("journal-on", journalKnownOn());
+}
+
+/**
+ * Asks the server for the journal folder and today's date. Offline, the last answer (off when
+ * there was none) with this device's date: the note then reports that it cannot be loaded.
+ * Run at every navigation (main.ts), so a change to config.yaml shows without a reload.
  */
 export async function journalInfo(): Promise<JournalInfo> {
   try {
     known = await api<JournalInfo>("GET", "/api/journal");
   } catch {
-    known = { folder: known?.folder ?? DEFAULT_JOURNAL_FOLDER, today: localDate(new Date()) };
+    known = { folder: known?.folder ?? null, today: localDate(new Date()) };
   }
+  reflect();
   return known;
 }
 
 /**
  * Today (Requirements: 25): opens today's journal entry. When there is none yet, the note view
  * starts it from the journal template, and the file is only created once something is written.
+ * With the journal off, the calendar page, which says how to turn it on.
  */
 export async function openToday(ctx: ViewContext): Promise<void> {
   const { folder, today } = await journalInfo();
-  ctx.navigate(noteUrl(`${folder}/${today}`));
+  ctx.navigate(folder ? noteUrl(`${folder}/${today}`) : JOURNAL_PAGE);
 }
