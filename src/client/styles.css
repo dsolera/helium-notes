@@ -217,7 +217,7 @@ body {
 }
 
 /*
- * The page's own buttons (Edit, Done) act on what is shown; New, Search, Home and the menu move
+ * The page's own buttons (Edit, Done) act on what is shown; Home, Search, New, Today and the menu move
  * around the app. A gap between the two groups, with a short line in its middle, tells them
  * apart. Only on wider screens: on phones the navigation buttons are in the bottom bar.
  */
@@ -1382,7 +1382,7 @@ button.danger {
 }
 
 /*
- * Bottom bar on phones (Requirements: 32; header.ts): Home, Today, Search, New and Menu, each a fifth
+ * Bottom bar on phones (Requirements: 32; header.ts): Home, Search, New, Today and Menu, each a fifth
  * of the width and 52px tall (as the top bar), icons only. On phones the top bar keeps only
  * the title and the page's own buttons (Edit, Done). Hidden while a note is edited (the
  * formatting toolbar sits at the bottom then) and while the on-screen keyboard is open, which

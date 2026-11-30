@@ -213,7 +213,7 @@ Confirmed on the developer's Android phone in Chrome (2026-11-26): the toolbar k
 
 ## Top bar and light/dark theme (2026-11-26)
 
-**Top bar.** Same colours as the page (dark text on white in the light theme), set apart by a soft drop shadow instead of a dark band. Its contents line up with the text column: the title starts at the text's left edge, and the last icon ends at its right edge (the 44px buttons are wider than their icons, so the row of buttons reaches 10px past the column). On wide screens the row is centred like the column, and the menu opens under its button.
+**Top bar.** Same colours as the page (dark text on white in the light theme), set apart by a soft drop shadow instead of a dark band. Its contents line up with the text column: the title starts at the text's left edge, and the last icon ends at its right edge (the 44px buttons are wider than their icons, so the row of buttons reaches 10px past the column). On wide screens the row is centred like the column, and the menu opens under its button. After the page's own buttons and the separator, the navigation buttons go Home, Search, New note, Today (the journal), Menu (2026-11-30): where to go first, then what to create, the menu last. The bottom bar on phones has the same order.
 
 **Theme.** The menu has Theme: Auto, Light, Dark. Auto, the default, follows the system setting.
 

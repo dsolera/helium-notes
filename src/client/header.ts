@@ -58,7 +58,7 @@ function showingToday(): boolean {
 
 /**
  * The top bar: the page title on the left, then the page's own buttons (Edit, or Done while
- * editing), then New, Today, Search, Home and the menu. Today, and Journal in the menu, show only while the
+ * editing), then Home, Search, New, Today and the menu. Today, and Journal in the menu, show only while the
  * journal is on (`.needs-journal`, journal.ts). On phones those five move to the bottom
  * bar (bottomBar, Requirements: 32) and the top bar keeps the title and the page's buttons. While
  * a note is edited, the shell has the `is-editing` class and only the page's own buttons show.
@@ -106,6 +106,30 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
       { class: "topbar-row" },
       heading,
       ...actions,
+      h(
+        "a",
+        {
+          href: "/",
+          "data-nav": true,
+          class: "icon-button nav-button",
+          "aria-label": "Home",
+          title: "Home",
+          "aria-current": location.pathname === "/" && "page",
+        },
+        icon(HOME_ICON),
+      ),
+      h(
+        "a",
+        {
+          href: "/search",
+          "data-nav": true,
+          class: "icon-button nav-button",
+          "aria-label": "Search",
+          title: "Search (/)",
+          "aria-current": location.pathname === "/search" && "page",
+        },
+        icon(SEARCH_ICON),
+      ),
       onNewNote &&
         h(
           "button",
@@ -125,30 +149,6 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
           },
           icon(TODAY_ICON),
         ),
-      h(
-        "a",
-        {
-          href: "/search",
-          "data-nav": true,
-          class: "icon-button nav-button",
-          "aria-label": "Search",
-          title: "Search (/)",
-          "aria-current": location.pathname === "/search" && "page",
-        },
-        icon(SEARCH_ICON),
-      ),
-      h(
-        "a",
-        {
-          href: "/",
-          "data-nav": true,
-          class: "icon-button nav-button",
-          "aria-label": "Home",
-          title: "Home",
-          "aria-current": location.pathname === "/" && "page",
-        },
-        icon(HOME_ICON),
-      ),
       h(
         "button",
         {
@@ -225,7 +225,7 @@ function versionLine(): HTMLParagraphElement {
 }
 
 /**
- * The bottom bar on phones (Requirements: 32): Home, Today, Search, New and the menu, where thumbs
+ * The bottom bar on phones (Requirements: 32): Home, Search, New, Today and the menu, where thumbs
  * reach, each a full-height target: icons only, their names for screen readers and as tooltips. Hidden on wider screens (where
  * the same buttons are in the top bar), while a note is edited (the formatting toolbar takes its
  * place) and while the on-screen keyboard is open (keyboard.ts). Opens the same menu as the top bar's.
@@ -236,9 +236,9 @@ export function bottomBar({ onNewNote, onToday }: { onNewNote: () => void; onTod
     "nav",
     { class: "bottombar", "aria-label": "Main" },
     h("a", { href: "/", "data-nav": true, "aria-current": location.pathname === "/" && "page", ...named("Home") }, icon(HOME_ICON)),
-    h("button", { type: "button", class: "needs-journal", onclick: onToday, "aria-current": showingToday() && "page", ...named("Today") }, icon(TODAY_ICON)),
     h("a", { href: "/search", "data-nav": true, "aria-current": location.pathname === "/search" && "page", ...named("Search") }, icon(SEARCH_ICON)),
     h("button", { type: "button", onclick: onNewNote, ...named("New note") }, icon(NEW_ICON)),
+    h("button", { type: "button", class: "needs-journal", onclick: onToday, "aria-current": showingToday() && "page", ...named("Today") }, icon(TODAY_ICON)),
     h("button", { type: "button", popovertarget: "main-menu", "aria-haspopup": "menu", ...named("Menu") }, icon(MENU_ICON)),
   );
 }
