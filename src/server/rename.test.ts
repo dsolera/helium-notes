@@ -165,21 +165,40 @@ describe("embeds, ![[file]]", () => {
     );
   });
 
-  test("a wikilink is not an embed, nor an embed a wikilink", () => {
-    expect(moveFile("[[seed list.txt]] [seeds](attachments/seed%20list.txt)\n", "projects/Plan", "projects/attachments/seed list.txt", "projects/seeds.txt")).toBe(
-      "[[seed list.txt]] [seeds](seeds.txt)\n",
+  test("wikilinks to files follow too; a wikilink to a note is not touched", () => {
+    expect(
+      moveFile("[[seed list.txt]] [[seed list.txt|the list]] [seeds](attachments/seed%20list.txt) [[Plan]]\n", "projects/Plan", "projects/attachments/seed list.txt", "projects/seeds.txt"),
+    ).toBe("[[seeds.txt]] [[seeds.txt|the list]] [seeds](seeds.txt) [[Plan]]\n");
+    // A new shared name takes nothing over: the link gets a folder to keep its file.
+    expect(moveFile("[[seedlings.png]]\n", "journal/2026-11-25", "photos/hills.jpg", "journal/seedlings.png")).toBe(
+      "[[attachments/seedlings.png]]\n",
     );
+    // A note named like a file: unchanged when the file goes, the link is to the note then.
+    expect(moveFile("[[gone.png]]\n", "Welcome", "photos/hills.jpg", "photos/x.jpg")).toBeNull();
+  });
+
+  test("a note renamed: wikilinks to files are left alone, and its new link never names a file", () => {
+    const lines = (t: string, p: string) => new Set(extractNote(md, t, p).links.map((l) => l.line));
+    const text = "[[seed list.txt]] [[Garden plan]]\n";
+    const rename = { from: "projects/Garden plan", to: "projects/seed list.txt" };
+    const after = NOTES.map((n) => (n === rename.from ? rename.to : n));
+    expect(rewriteLinks(text, "Welcome", lines(text, "Welcome"), rename, NOTES, after, FILES)).toBe(
+      "[[seed list.txt]] [[projects/seed list.txt]]\n",
+    );
+  });
+
+  test("an embed is not a wikilink", () => {
     expect(rewrite("![[Garden plan]] [[Garden plan]]\n", "Welcome", { from: "projects/Garden plan", to: "projects/Beds" }, NOTES)).toBe(
       "![[Garden plan]] [[Beds]]\n",
     );
   });
 
-  test("the moved note: its embeds still reach the same files from the new folder", () => {
+  test("the moved note: its embeds and wikilinks to files still reach the same files from the new folder", () => {
     const lines = (t: string) => new Set(extractNote(md, t, "projects/Plan").links.map((l) => l.line));
-    const text = "![[seedlings.png]] ![[seed list.txt]]\n";
+    const text = "![[seedlings.png]] ![[seed list.txt]] [[seedlings.png|photo]]\n";
     const rename = { from: "projects/Plan", to: "journal/Plan" };
     expect(rewriteLinks(text, "projects/Plan", lines(text), rename, ["projects/Plan"], ["journal/Plan"], FILES)).toBe(
-      "![[projects/attachments/seedlings.png]] ![[seed list.txt]]\n",
+      "![[projects/attachments/seedlings.png]] ![[seed list.txt]] [[projects/attachments/seedlings.png|photo]]\n",
     );
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { attachmentMarkdown, isImageName, resolveEmbed, resolveRelative } from "./links";
+import { attachmentMarkdown, isImageName, resolveEmbed, resolveRelative, resolveWikilinkFile } from "./links";
 
 describe("attachment links", () => {
   test("images are embedded, other files linked", () => {
@@ -50,5 +50,24 @@ describe("embeds, ![[file]]", () => {
     expect(resolveEmbed("gone.png", "projects/Plan", FILES)).toEqual({ path: "gone.png", exists: false });
     expect(resolveEmbed("old/seedlings.png", "projects/Plan", FILES)).toEqual({ path: "old/seedlings.png", exists: false });
     expect(resolveEmbed("seedlings", "projects/Plan", FILES).exists).toBe(false);
+  });
+});
+
+describe("wikilinks to files, [[report.pdf]]", () => {
+  const FILES = ["projects/attachments/seedlings.png", "journal/attachments/seedlings.png", "docs/report.pdf", "README", "v1.2"];
+
+  test("a target with an extension reaches the file of that name, found as an embed finds it", () => {
+    expect(resolveWikilinkFile("report.pdf", "Welcome", FILES)).toBe("docs/report.pdf");
+    expect(resolveWikilinkFile("docs/report.pdf", "Welcome", FILES)).toBe("docs/report.pdf");
+    expect(resolveWikilinkFile("Report.PDF", "Welcome", FILES)).toBe("docs/report.pdf");
+    expect(resolveWikilinkFile("seedlings.png", "journal/2026-11-25", FILES)).toBe("journal/attachments/seedlings.png");
+    expect(resolveWikilinkFile(" report.pdf#page=2 ", "Welcome", FILES)).toBe("docs/report.pdf");
+    expect(resolveWikilinkFile("v1.2", "Welcome", FILES)).toBe("v1.2");
+  });
+
+  test("otherwise null, a link to a note: no extension, no such file, or a note named with .md", () => {
+    for (const t of ["README", "gone.pdf", "Mr. Smith", "report", ".pdf", "report.pdf.md", "Ideas.md"]) {
+      expect(resolveWikilinkFile(t, "Welcome", FILES)).toBeNull();
+    }
   });
 });

@@ -31,6 +31,7 @@ const code = (text: string) => h("code", {}, text);
 const WRITING: Row[] = [
   ["[[Note]]", "a link to a note; [[Note|text]] shows the text"],
   ["![[photo.jpg]]", "a file by name: an image is shown, another file linked; ![[photo.jpg|alt text]]"],
+  ["[[report.pdf]]", "a link to a file by name, never shown in place"],
   ["#tag", "a tag; #garden/veg is under #garden"],
   ["[status: active]", "an attribute: of the note, or of the list item it is in"],
   ["[due: 2026-12-15]", "a due date, for a note or a task"],

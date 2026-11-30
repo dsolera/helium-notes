@@ -151,6 +151,21 @@ export function resolveEmbed(target: string, from: string, files: readonly strin
 }
 
 /**
+ * The attachment a wikilink reaches, `[[report.pdf]]` or `[[docs/report.pdf|the report]]`, as
+ * Obsidian links to files: its target has an extension and a file has that name, found as an
+ * embed finds it (resolveEmbed). The file wins over a note of the same name (`report.pdf.md`),
+ * unless the link names the note with `.md` (`[[report.pdf.md]]`). Null when it reaches no file: it is then a link to a note (resolveWikilink).
+ */
+export function resolveWikilinkFile(target: string, from: string, files: readonly string[]): string | null {
+  // `[[report.pdf.md]]` names the note: wikilinkPath drops the `.md`, so look before it does.
+  if (/\.md$/i.test(target.split("#")[0]!.trim())) return null;
+  const t = wikilinkPath(target);
+  if (!/.\.[^.\s]+$/.test(noteName(t))) return null;
+  const found = resolveEmbed(t, from, files);
+  return found.exists ? found.path : null;
+}
+
+/**
  * Resolves a relative Markdown link or image source against the note's folder. Returns the path
  * inside the notes folder, or null for links that are not relative (other protocols, absolute
  * paths, anchors) or that would leave the notes folder.

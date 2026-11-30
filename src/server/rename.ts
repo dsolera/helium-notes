@@ -4,7 +4,17 @@
  * files. Links resolve with the client's own rules (links.ts), so what is rewritten is exactly
  * what view mode shows as a link to the note.
  */
-import { embedPath, noteFolder, noteName, resolveEmbed, resolveRelative, resolveWikilink, wikilinkPath, type LinkTarget } from "../shared/links";
+import {
+  embedPath,
+  noteFolder,
+  noteName,
+  resolveEmbed,
+  resolveRelative,
+  resolveWikilink,
+  resolveWikilinkFile,
+  wikilinkPath,
+  type LinkTarget,
+} from "../shared/links";
 
 /** A note renamed or moved: paths inside the notes folder, without `.md`. */
 export interface Rename {
@@ -20,6 +30,18 @@ const WIKILINK = /(?<!(?<!\\)!)\[\[([^[\]\n]+)\]\]/g;
 
 /** `![[file|text]]` on one line, as the embed rule reads it (markdown-parse.ts). */
 const EMBED = /(?<!\\)!\[\[([^[\]\n]+)\]\]/g;
+
+/** resolveWikilinkFile as a LinkTarget: the file a wikilink reaches among `files`, if any. */
+function resolveFileLink(target: string, from: string, files: readonly string[]): LinkTarget {
+  const file = resolveWikilinkFile(target, from, files);
+  return file ? { path: file, exists: true } : { path: wikilinkPath(target), exists: false };
+}
+
+/** resolveWikilink, for a wikilink that reaches no file among `files` (a file wins over a note). */
+function noteResolver(files: readonly string[]) {
+  return (target: string, from: string, notes: readonly string[]): LinkTarget =>
+    resolveWikilinkFile(target, from, files) ? { path: wikilinkPath(target), exists: false } : resolveWikilink(target, from, notes);
+}
 
 /**
  * `](href)` or `](href "title")`, the end of a Markdown link or image: the address, written
@@ -82,8 +104,10 @@ export function relativeHref(from: string, target: string): string {
  * - A link that resolved to no note stays as it is, even if the new name now completes it.
  * - A relative Markdown link (or image) to the renamed note is recomputed; in the moved note,
  *   every relative link is recomputed from its new folder, so its images and files are found.
- * - In the moved note, an embed (`![[file]]`) that would now reach another file (they prefer
- *   the note's folder) is rewritten to keep its file; `files` are the attachments.
+ * - In the moved note, an embed (`![[file]]`) or a wikilink to a file (`[[report.pdf]]`) that
+ *   would now reach another file (they prefer the note's folder) is rewritten to keep its file;
+ *   `files` are the attachments. Elsewhere those are left alone: a note's rename never changes
+ *   which file a link reaches.
  */
 export function rewriteLinks(
   content: string,
@@ -97,22 +121,24 @@ export function rewriteLinks(
   const moved = path === rename.from;
   const self = moved ? rename.to : path;
   const fromMd = rename.from + ".md";
+  const resolveNote = noteResolver(files);
   return editLinkLines(content, lines, (line) => {
     line = line.replace(WIKILINK, (whole, inner: string) => {
       const bar = inner.indexOf("|");
       const written = bar < 0 ? inner : inner.slice(0, bar);
       const rest = bar < 0 ? "" : inner.slice(bar);
       if (!written.trim() || !wikilinkPath(written)) return whole; // [[#Heading]]: this note.
+      if (resolveWikilinkFile(written, path, files)) return whole; // A file: below, if moved.
       const was = resolveWikilink(written, path, before);
       if (!was.exists) return whole;
       const wanted = was.path === rename.from ? rename.to : was.path;
-      const now = resolveWikilink(written, self, after);
+      const now = resolveNote(written, self, after);
       if (now.exists && now.path === wanted) return whole;
       const hash = written.indexOf("#");
       const heading = hash < 0 ? "" : written.slice(hash).trimEnd();
-      return `[[${shortestWikilink(wanted, self, after)}${heading}${rest}]]`;
+      return `[[${shortestWikilink(wanted, self, after, resolveNote)}${heading}${rest}]]`;
     });
-    if (moved) line = rewriteEmbeds(line, path, self, files, files, (target) => target);
+    if (moved) line = rewriteByName(line, path, self, files, files, (target) => target);
     return rewriteMarkdownLinks(line, path, self, (target) => (target === fromMd ? rename.to + ".md" : target));
   });
 }
@@ -120,10 +146,10 @@ export function rewriteLinks(
 /**
  * The text of the note at `path` with its links to the attachment `from` (a path inside the
  * notes folder, with its extension) pointing to `to` instead, or null when nothing changes
- * (Requirements: 30, renaming or moving an attachment). Images, links and embeds alike; the same
- * lines are read, and code left alone, as for a note renamed (rewriteLinks). `before` and
- * `after` are the attachments before and after the move: an embed is rewritten when it reached
- * `from`, or when the new name would take it over from the file it reached.
+ * (Requirements: 30, renaming or moving an attachment). Images, links, embeds and wikilinks to
+ * files alike; the same lines are read, and code left alone, as for a note renamed (rewriteLinks).
+ * `before` and `after` are the attachments before and after the move: a link by name is
+ * rewritten when it reached `from`, or when the new name would take it over from the file it reached.
  */
 export function rewriteFileLinks(
   content: string,
@@ -135,16 +161,17 @@ export function rewriteFileLinks(
   after: readonly string[] = [],
 ): string | null {
   const move = (target: string) => (target === from ? to : target);
-  return editLinkLines(content, lines, (line) => rewriteMarkdownLinks(rewriteEmbeds(line, path, path, before, after, move), path, path, move));
+  return editLinkLines(content, lines, (line) => rewriteMarkdownLinks(rewriteByName(line, path, path, before, after, move), path, path, move));
 }
 
 /**
- * Embeds (`![[file|text]]`) on one line of the note at `path`, which is at `self` once renamed:
- * each one that reached a file (among `before`) and would not reach that file, moved by `move`,
- * from `self` among `after`, gets the shortest target that does; `|text` is kept. Embeds of
- * missing files stay as they are.
+ * Links to files by name on one line of the note at `path`, which is at `self` once renamed:
+ * embeds (`![[file|text]]`) and wikilinks to files (`[[report.pdf|text]]`). Each one that reached
+ * a file (among `before`) and would not reach that file, moved by `move`, from `self` among
+ * `after`, gets the shortest target that does; `|text` is kept. Embeds of missing files stay as
+ * they are, and wikilinks that reach no file are links to notes (rewriteLinks).
  */
-function rewriteEmbeds(
+function rewriteByName(
   line: string,
   path: string,
   self: string,
@@ -152,18 +179,21 @@ function rewriteEmbeds(
   after: readonly string[],
   move: (target: string) => string,
 ): string {
-  return line.replace(EMBED, (whole, inner: string) => {
-    const bar = inner.indexOf("|");
-    const written = bar < 0 ? inner : inner.slice(0, bar);
-    const rest = bar < 0 ? "" : inner.slice(bar);
-    if (!embedPath(written)) return whole;
-    const was = resolveEmbed(written, path, before);
-    if (!was.exists) return whole;
-    const wanted = move(was.path);
-    const now = resolveEmbed(written, self, after);
-    if (now.exists && now.path === wanted) return whole;
-    return `![[${shortestWikilink(wanted, self, after, resolveEmbed)}${rest}]]`;
-  });
+  const rewrite = (pattern: RegExp, prefix: string, resolve: typeof resolveEmbed) =>
+    line.replace(pattern, (whole, inner: string) => {
+      const bar = inner.indexOf("|");
+      const written = bar < 0 ? inner : inner.slice(0, bar);
+      const rest = bar < 0 ? "" : inner.slice(bar);
+      if (!embedPath(written)) return whole;
+      const was = resolve(written, path, before);
+      if (!was.exists) return whole;
+      const wanted = move(was.path);
+      const now = resolve(written, self, after);
+      if (now.exists && now.path === wanted) return whole;
+      return `${prefix}[[${shortestWikilink(wanted, self, after, resolve)}${rest}]]`;
+    });
+  line = rewrite(EMBED, "!", resolveEmbed);
+  return rewrite(WIKILINK, "", resolveFileLink);
 }
 
 /**

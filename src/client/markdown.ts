@@ -1,4 +1,4 @@
-import { attributeUrl, fileUrl, isImageName, noteUrl, resolveEmbed, resolveRelative, resolveWikilink, tagUrl } from "../shared/links";
+import { attributeUrl, fileUrl, isImageName, noteUrl, resolveEmbed, resolveRelative, resolveWikilink, resolveWikilinkFile, tagUrl } from "../shared/links";
 import { createParser, type EmbedMeta } from "../shared/markdown-parse";
 import { widgetKind } from "../shared/widgets";
 
@@ -8,7 +8,7 @@ export interface RenderEnv {
   path: string;
   /** Every existing note's path, to resolve wikilinks. */
   notes: readonly string[];
-  /** Every other file in the notes folder, with its extension, to resolve embeds (`![[file]]`). */
+  /** Every other file in the notes folder, with its extension, to resolve embeds (`![[file]]`) and wikilinks to files. */
   files?: readonly string[];
 }
 
@@ -21,9 +21,13 @@ export interface RenderEnv {
  */
 export function createRenderer(): (source: string, env: RenderEnv) => string {
   const md = createParser();
+  // A wikilink to a note, or to an attachment by its name (`[[report.pdf]]`, links.ts): a plain
+  // link to the file, never shown in place, even for an image (that is `![[…]]`).
   md.renderer.rules.wikilink = (tokens, idx, _options, env) => {
-    const { path, notes } = env as unknown as RenderEnv;
+    const { path, notes, files } = env as unknown as RenderEnv;
     const { target, text } = tokens[idx]!.meta as { target: string; text: string };
+    const file = resolveWikilinkFile(target, path, files ?? []);
+    if (file) return `<a href="${md.utils.escapeHtml(fileUrl(file))}" class="file-link">${md.utils.escapeHtml(text)}</a>`;
     const link = resolveWikilink(target, path, notes);
     const cls = link.exists ? "wikilink" : "wikilink missing";
     const title = link.exists ? "" : ` title="${md.utils.escapeHtml(`${link.path} does not exist yet`)}"`;

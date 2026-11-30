@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { existsSync, rmSync, watch, type FSWatcher } from "node:fs";
 import { dirname, join } from "node:path";
-import { noteFolder, noteName, resolveEmbed, resolveWikilink } from "../shared/links";
+import { noteFolder, noteName, resolveEmbed, resolveWikilink, resolveWikilinkFile } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import type { Comparison, Sort, Term } from "../shared/query";
 import { parseDate, parseNumber, relativeDate } from "../shared/values";
@@ -25,7 +25,7 @@ export function deleteIndexFiles(dataDir: string): boolean {
 }
 
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 /** The schema. */
 export const SCHEMA = `
@@ -67,9 +67,10 @@ export const SCHEMA = `
 
   CREATE TABLE links (
     note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL,          -- 'wiki', 'md' (relative link to a note) or 'file' (link, image or embed)
+    kind TEXT NOT NULL,          -- 'wiki', 'md' (relative link to a note) or 'file' (link, image, embed, or wikilink to a file)
     target TEXT NOT NULL,        -- wiki: as written, resolved when asked; md, file: the resolved path
-    embed TEXT,                  -- an embed (![[file]]): its target as written, re-resolved when files come and go
+    embed TEXT,                  -- a file linked by name (![[file]], [[file]]): as written, re-resolved when files come and go
+    wiki INTEGER NOT NULL,       -- 1 for a wikilink: 'wiki' to a note, 'file' while it reaches a file ([[report.pdf]])
     target_key TEXT NOT NULL,    -- the target's last segment, lowercased: what backlinks look up
     line INTEGER NOT NULL,       -- from 0
     context TEXT NOT NULL        -- that line as plain text, shown under backlinks
@@ -482,18 +483,35 @@ export class NoteIndex {
       }
       if (!changed) return;
       this.filePaths = null;
-      const files = this.allFiles();
-      const embeds = this.db
-        .query<{ id: number; path: string; embed: string; target: string }, []>(
-          "SELECT l.rowid AS id, n.path, l.embed, l.target FROM links l JOIN notes n ON n.id = l.note_id WHERE l.embed IS NOT NULL",
+      // Links by name: those to a file, and wikilinks to a note named like a file, which a new
+      // file may take over.
+      type Row = { id: number; path: string; kind: string; target: string; embed: string | null; wiki: number };
+      const byName = this.db
+        .query<Row, []>(
+          `SELECT l.rowid AS id, n.path, l.kind, l.target, l.embed, l.wiki FROM links l JOIN notes n ON n.id = l.note_id
+           WHERE l.embed IS NOT NULL OR (l.kind = 'wiki' AND l.target_key IN (SELECT name_key FROM files))`,
         )
         .all();
-      const retarget = this.db.prepare("UPDATE links SET target = ?, target_key = ? WHERE rowid = ?");
-      for (const e of embeds) {
-        const target = resolveEmbed(e.embed, e.path, files).path;
-        if (target !== e.target) retarget.run(target, noteName(target).toLowerCase(), e.id);
+      const retarget = this.db.prepare("UPDATE links SET kind = ?, target = ?, embed = ?, target_key = ? WHERE rowid = ?");
+      for (const e of byName) {
+        const next = this.byName(e.embed ?? e.target, e.path, e.wiki === 1);
+        if (next.kind !== e.kind || next.target !== e.target) {
+          retarget.run(next.kind, next.target, next.embed, noteName(next.target).toLowerCase(), e.id);
+        }
       }
     })();
+  }
+
+  /**
+   * How a link by name is stored, from the files there are now: an embed (`![[file]]`) is a link
+   * to the file it resolves to, missing or not; a wikilink (`wiki`) is one to the file it reaches
+   * (`[[report.pdf]]`), or else a wikilink to a note, resolved when asked. Both keep the target as
+   * written (`embed`, null for a wikilink to a note) to be resolved again when files come and go.
+   */
+  private byName(written: string, from: string, wiki: boolean): { kind: string; target: string; embed: string | null } {
+    if (!wiki) return { kind: "file", target: resolveEmbed(written, from, this.allFiles()).path, embed: written };
+    const file = resolveWikilinkFile(written, from, this.allFiles());
+    return file ? { kind: "file", target: file, embed: written } : { kind: "wiki", target: written, embed: null };
   }
 
   /** Every attachment's path (every file in the notes folder that is not a note), sorted. */
@@ -562,14 +580,13 @@ export class NoteIndex {
       hidden,
     ]);
     const addLink = this.db.prepare(
-      "INSERT INTO links (note_id, kind, target, embed, target_key, line, context) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO links (note_id, kind, target, embed, wiki, target_key, line, context) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     );
     for (const l of links) {
-      // An embed is a link to the file it resolves to now, kept as written to resolve it again.
-      const embed = l.kind === "embed" ? l.target : null;
-      const target = embed === null ? l.target : resolveEmbed(embed, f.path, this.allFiles()).path;
-      const kind = embed === null ? l.kind : "file";
-      addLink.run(id, kind, target, embed, noteName(target).toLowerCase(), l.line, l.context.slice(0, CONTEXT_CHARS));
+      const r = l.kind === "embed" ? this.byName(l.target, f.path, false) : l.kind === "wiki" ? this.byName(l.target, f.path, true) : null;
+      const { kind, target, embed } = r ?? { kind: l.kind, target: l.target, embed: null };
+      const wiki = l.kind === "wiki" ? 1 : 0;
+      addLink.run(id, kind, target, embed, wiki, noteName(target).toLowerCase(), l.line, l.context.slice(0, CONTEXT_CHARS));
     }
     const addTag = this.db.prepare("INSERT INTO tags (note_id, tag, line, context) VALUES (?, ?, ?, ?)");
     for (const t of tags) addTag.run(id, t.tag, t.line, t.context.slice(0, CONTEXT_CHARS));
@@ -724,8 +741,9 @@ export class NoteIndex {
   }
 
   /**
-   * The notes with an embed (`![[file]]`) by the name of `path` (an attachment's new path): a
-   * file taking that name may take the embed over from the file it reached (rename.ts).
+   * The notes with a link by the name of `path` (an attachment's new path), an embed or a
+   * wikilink to a file: a file taking that name may take the link over from the file it reached
+   * (rename.ts).
    */
   embedCandidates(path: string): string[] {
     return this.db

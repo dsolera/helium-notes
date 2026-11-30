@@ -111,9 +111,10 @@ ignore:
 | `![[seedlings.png]]` | an image (or a link, for any other file) found by its name anywhere in the notes folder |
 | `![[projects/attachments/seedlings.png]]` | the same, with the folder, when several files share the name |
 | `![[seedlings.png\|Spring seedlings]]`, `![[seedlings.png\|300]]` | with alternative text, or a width in pixels (`300x200`: width and height) |
+| `[[report.pdf]]`, `[[seedlings.png\|the photo]]` | a plain link to a file, found by name like an embed; an image is not shown |
 | `![Tray](attachments/seedlings.png)`, `[list](attachments/seed%20list.txt)` | standard Markdown, relative to the note: what attaching a file inserts, and what other editors read |
 
-An embed's name is matched as a wikilink's is: exact case first, then any case. When several files have it, the one in the note's folder wins, then the one in its `attachments/` folder, then the one nearest the top of the notes folder. Renaming or moving a file or a note in Markling updates `![[…]]` embeds as it does the other links. A note cannot be embedded in another (`![[Note]]` shows as a missing file).
+An embed's name is matched as a wikilink's is: exact case first, then any case. When several files have it, the one in the note's folder wins, then the one in its `attachments/` folder, then the one nearest the top of the notes folder. A wikilink whose target has an extension (`[[report.pdf]]`) links to the file of that name when there is one, even over a note named `report.pdf` (`[[report.pdf.md]]` still reaches the note); otherwise it is a link to a note, as before. Renaming or moving a file or a note in Markling updates `![[…]]` embeds and `[[file]]` links as it does the other links. A note cannot be embedded in another (`![[Note]]` shows as a missing file).
 
 ### Search and widgets
 

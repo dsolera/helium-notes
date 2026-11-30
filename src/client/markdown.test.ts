@@ -223,6 +223,27 @@ describe("embeds, ![[file]]", () => {
   });
 });
 
+describe("wikilinks to files, [[file]]", () => {
+  const render = withoutLines();
+  const files = ["projects/attachments/seedlings.png", "docs/report.pdf", "Ideas.png"];
+  const env = { path: "projects/Garden plan", notes: [...NOTES, "Ideas.png"], files };
+
+  test("a plain link to the file, even an image, with its text", () => {
+    expect(render("[[report.pdf]]", env)).toBe('<p><a href="/api/file?path=docs%2Freport.pdf" class="file-link">report.pdf</a></p>\n');
+    expect(render("[[seedlings.png|the <b>photo</b>]]", env)).toBe(
+      '<p><a href="/api/file?path=projects%2Fattachments%2Fseedlings.png" class="file-link">the &lt;b&gt;photo&lt;/b&gt;</a></p>\n',
+    );
+    expect(render("[[seedlings.png]]", env)).not.toContain("<img");
+  });
+
+  test("the file wins over a note of the same name; no file, a note link as before", () => {
+    expect(render("[[Ideas.png]]", env)).toContain('href="/api/file?path=Ideas.png"');
+    expect(render("[[gone.pdf]]", env)).toContain('class="wikilink missing"');
+    expect(render("[[Ideas]]", env)).toContain('href="/projects/Ideas" class="wikilink"');
+    expect(render("[[report.pdf]]", { path: "Welcome", notes: NOTES })).toContain('class="wikilink missing"');
+  });
+});
+
 describe("line breaks", () => {
   const render = withoutLines();
   const env = { path: "Welcome", notes: NOTES };

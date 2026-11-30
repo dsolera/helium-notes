@@ -48,7 +48,7 @@ test("the schema is pinned to its version: change one, change the other", () => 
   // would leave existing indexes without the change (tables or columns missing). When this
   // fails: bump SCHEMA_VERSION, then update both values here.
   const hash = new Bun.CryptoHasher("sha256").update(SCHEMA).digest("hex").slice(0, 16);
-  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 11, hash: "df65fa7eb79cc965" });
+  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 12, hash: "b4f182a04fcb32c4" });
 });
 
 describe("building", () => {
@@ -391,6 +391,37 @@ describe("embeds, ![[file]]", () => {
     }
     expect(index.fileUsers("projects/attachments/seedlings.png")).toContain("embeds-test/Gallery");
     expect(index.missingFiles().map((f) => f.path)).toContain("nowhere.png");
+  });
+});
+
+describe("wikilinks to files, [[file]]", () => {
+  const dir = () => join(notesDir, "wikifiles-test");
+  beforeAll(async () => {
+    await mkdir(dir());
+    await writeFile(join(dir(), "Papers.md"), "# Papers\n[[seedlings.png|photo]]\n[[later.pdf]]\n");
+  });
+  afterAll(() => rm(dir(), { recursive: true, force: true }));
+
+  test("a link to the file it reaches; once the file is gone, a link to a note", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(index.fileUsers("projects/attachments/seedlings.png")).toContain("wikifiles-test/Papers");
+    expect(search(index, "is:unresolved").find((r) => r.path === "wikifiles-test/Papers")!.line).toBe(2);
+    expect(index.missingFiles().flatMap((f) => f.usedIn).map((n) => n.path)).not.toContain("wikifiles-test/Papers");
+    await writeFile(join(dir(), "later.pdf"), "pdf");
+    try {
+      await index.rescan();
+      expect(index.fileUsers("wikifiles-test/later.pdf")).toEqual(["wikifiles-test/Papers"]);
+      expect(paths(index, "is:unresolved")).not.toContain("wikifiles-test/Papers");
+    } finally {
+      await rm(join(dir(), "later.pdf"));
+      await index.rescan();
+    }
+    expect(index.fileUsers("wikifiles-test/later.pdf")).toEqual([]);
+    expect(paths(index, "is:unresolved")).toContain("wikifiles-test/Papers");
+    expect(paths(index, "is:broken")).not.toContain("wikifiles-test/Papers");
+    expect(index.embedCandidates("x/later.pdf")).toEqual([]);
+    expect(index.embedCandidates("x/seedlings.png")).toContain("wikifiles-test/Papers");
   });
 });
 
