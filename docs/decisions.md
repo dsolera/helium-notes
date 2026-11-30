@@ -205,7 +205,7 @@ Later, saving could continue in the background instead (Done always leaves); see
 * So while editing, nothing uses the bottom inset: the column ends at `bottom: 0`, the toolbar's padding has none (53px tall, always), and neither has the note above it.
 * If the page ever did extend behind the navigation bar, the bar would cover the bottom of the toolbar. That needs `viewport-fit=cover` or a scrolled-away chin, and in editing the page neither has the setting nor scrolls.
 
-Confirmed on the developer's Android phone in Chrome (2026-11-26): the toolbar keeps its height after the keyboard is collapsed. Not yet tried in the installed PWA, which does not exist yet: the test is in [later.md](later.md), "Test the phone toolbar in the installed PWA".
+Confirmed on the developer's Android phone in Chrome (2026-11-26): the toolbar keeps its height after the keyboard is collapsed. Confirmed in the installed app too (2026-11-30, 0.16.0, NAS staging), where there is no address bar: the toolbar is fine there as well. The bottom bar in the installed app is still to check: [later.md](later.md), "Test the bottom bar in the installed PWA".
 
 **Focus.** The buttons cancel `pointerdown`/`mousedown` and are not focusable, so tapping them never takes the focus from the editor and the keyboard stays open.
 

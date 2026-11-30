@@ -14,15 +14,13 @@ Ideas agreed on but deliberately not built yet, with enough context to pick them
 
 **Why later.** It needs a small sync queue over all drafts rather than one saver per open editor, and overlaps with the offline and PWA work (Requirements: Mobile, PWA and offline): the service worker, background sync and quick notes written offline (requirement 34) should share it. "Full offline editing and sync of existing notes" stays out of scope; this only finishes saving edits already made.
 
-## Test the phone toolbar in the installed PWA (2026-11-26)
+## Test the bottom bar in the installed PWA (2026-11-26)
 
 **When.** Now: Markling can be installed since 0.16.0 (Requirements: 31). On the NAS staging container, since installing needs HTTPS.
 
-**Test.** On the Android phone, in the installed app: open a note for editing, open the keyboard, then collapse it. The formatting toolbar must stay 53px tall and sit directly on the navigation bar, with nothing below it and nothing covered by the bar. Repeat with the keyboard open: the toolbar sits directly on the keyboard.
+**Test.** On the Android phone, in the installed app, away from the editor: the bottom bar (decisions.md, "Bottom bar on phones") ignores the bottom inset, like the formatting toolbar, so it must sit directly on the navigation bar, with nothing below it and nothing covered.
 
-Check the bottom bar too (decisions.md, "Bottom bar on phones"): like the toolbar, it ignores the bottom inset, so it must sit directly on the navigation bar, with nothing below it and nothing covered.
-
-**Why.** In Chrome the toolbar was too tall after the keyboard closed, because Chrome reported the navigation bar's height as `env(safe-area-inset-bottom)` although the page already ended above that bar. Editing now ignores the bottom inset entirely (decisions.md, "No bottom safe-area inset while editing"). Confirmed in a Chrome tab, not yet in the installed app, where there is no address bar. If the installed app draws the page behind the navigation bar (Android 15+ draws apps edge to edge), the bar would cover the bottom of the toolbar, and the column would need to stop above it.
+**Why.** The formatting toolbar, which handles the inset the same way, was confirmed in the installed app on 2026-11-30 (decisions.md, "Phone formatting toolbar"). If the installed app drew the page behind the navigation bar (Android 15+ draws apps edge to edge), the bar would cover the bottom of the bottom bar, which would then need to stop above it.
 
 ## Embed files by name, and paths from the top of the notes folder (2026-11-26)
 
