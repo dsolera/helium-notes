@@ -34,7 +34,7 @@ const WRITING: Row[] = [
   ["[[report.pdf]]", "a link to a file by name, never shown in place"],
   ["#tag", "a tag; #garden/veg is under #garden"],
   ["[status: active]", "an attribute: of the note, or of the list item it is in"],
-  ["[due: 2026-12-15]", "a due date, for a note or a task"],
+  ["[due: 2026-12-15]", "a due date, for a note or a task; 2026/12/15 works too"],
   ["- [ ] task", "a task, ticked in view mode"],
   ["==text==", "highlighted"],
 ];

@@ -6,7 +6,10 @@ test("dates: real ones only, with an optional time", () => {
   expect(parseDate(" 2026-12-15 14:30 ")).toBe("2026-12-15 14:30");
   expect(parseDate("2026-12-15T09:05")).toBe("2026-12-15 09:05");
   expect(parseDate("2028-02-29")).toBe("2028-02-29");
-  for (const text of ["2026-02-30", "2026-13-01", "2026-12-15 24:00", "2026-12-15 10:60", "15/12/2026", "2026-1-5", "soon"]) {
+  // Year first with slashes: the same date.
+  expect(parseDate("2026/12/15")).toBe("2026-12-15");
+  expect(parseDate("2026/12/15 14:30")).toBe("2026-12-15 14:30");
+  for (const text of ["2026-02-30", "2026-13-01", "2026-12-15 24:00", "2026-12-15 10:60", "15/12/2026", "12/15/2026", "2026/02/30", "2026/12-15", "2026-12/15", "2026/1/5", "2026-1-5", "soon"]) {
     expect(parseDate(text)).toBeNull();
   }
 });

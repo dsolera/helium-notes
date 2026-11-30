@@ -139,6 +139,8 @@ The search box and the query widgets share one syntax. Every term must match; an
 
 Terms combine: `is:open #garden due<today` lists the overdue tasks of the notes tagged `#garden`.
 
+Dates are written year first, `2026-12-15` or `2026/12/15`, optionally with a time (`2026-12-15 14:30`); both forms are the same date everywhere. Day or month first (`15/12/2026`) is plain text, since `03/04/2026` would be a guess.
+
 A widget is a fenced code block in a note, shown in view mode and readable as code in other editors:
 
 ````markdown

@@ -388,7 +388,7 @@ The index's schema version went to 2 with this change, so an existing index is r
 
 **Values have a type** (`values.ts`), decided by their text:
 
-* a date, `2026-12-15` or `2026-12-15 14:30` (a real one: `2026-02-30` is text), stored as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`, strings that sort like the dates;
+* a date, `2026-12-15` or `2026-12-15 14:30` (a real one: `2026-02-30` is text), or the same with slashes, year first (`2026/12/15`; since 0.23: day or month first would be a guess, `03/04/2026`), stored as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`, strings that sort like the dates;
 * a number, `4`, `-2`, `2.5` (`30 min` is text);
 * anything else is text, compared ignoring case.
 

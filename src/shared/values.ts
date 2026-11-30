@@ -4,14 +4,15 @@
  */
 
 /**
- * A date, `2026-12-15`, optionally with a time, `2026-12-15 14:30` (or with `T`), as
- * `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`: strings in this form sort like the dates they are. Null
- * when the text is not a date, or not a real one (`2026-02-30`).
+ * A date, `2026-12-15` or `2026/12/15` (year first, one separator throughout), optionally with a
+ * time, `2026-12-15 14:30` (or with `T`), as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`: strings in this
+ * form sort like the dates they are. Null when the text is not a date, or not a real one
+ * (`2026-02-30`). Day or month first (`15/12/2026`) is not read: `03/04/2026` would be a guess.
  */
 export function parseDate(text: string): string | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?$/.exec(text.trim());
+  const m = /^(\d{4})([-/])(\d{2})\2(\d{2})(?:[ T](\d{2}):(\d{2}))?$/.exec(text.trim());
   if (!m) return null;
-  const [, y, mo, d, h, mi] = m;
+  const [, y, , mo, d, h, mi] = m;
   const date = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d)));
   if (date.getUTCFullYear() !== Number(y) || date.getUTCMonth() !== Number(mo) - 1 || date.getUTCDate() !== Number(d)) {
     return null;
