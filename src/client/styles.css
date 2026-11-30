@@ -603,7 +603,9 @@ button.danger {
 /*
  * A list of notes with a line of text each: search results and backlinks. Every row is one
  * link, a full-width touch target: the name, its folder after it, then the text on three lines
- * at most.
+ * at most. Rows look like buttons, not table cells: no lines between them, and a rounded
+ * background on hover or tap that reaches 0.25rem past the text on each side (the text stays
+ * where it was).
  */
 .item-list {
   list-style: none;
@@ -616,12 +618,13 @@ button.danger {
   flex-direction: column;
   gap: 0.125rem;
   min-height: 44px;
-  padding: 0.5rem 0.25rem;
+  margin: 0 -0.25rem;
+  padding: 0.5rem 0.5rem;
   box-sizing: border-box;
   justify-content: center;
   color: inherit;
   text-decoration: none;
-  border-bottom: 1px solid var(--border);
+  border-radius: 0.5rem;
   overflow-wrap: anywhere;
 }
 
@@ -782,7 +785,6 @@ button.danger {
   gap: 0.75rem;
   min-height: 44px;
   padding: 0.25rem 0.25rem;
-  border-bottom: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
 
@@ -865,14 +867,6 @@ button.danger {
   font-size: 1rem;
   line-height: 1.5;
   color: var(--fg);
-}
-
-.backlinks .item-list {
-  border-top: 1px solid var(--border);
-}
-
-.backlinks .item-list li:last-child > a {
-  border-bottom: 0;
 }
 
 /* The folder a note is in: a small rounded chip above it (note-view.ts). */
@@ -1745,7 +1739,6 @@ button.icon-only {
 .markdown .widget ul.widget-list {
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--border);
 }
 
 .markdown .widget ul.widget-list > li {
@@ -1756,21 +1749,14 @@ button.icon-only {
   content: none;
 }
 
-.markdown .widget .widget-list li:last-child > a,
-.markdown .widget .widget-list li.widget-task:last-child {
-  border-bottom: 0;
-}
-
 .markdown .widget .widget-task {
   display: flex;
   align-items: stretch;
-  border-bottom: 1px solid var(--border);
 }
 
 .markdown .widget .widget-task > a {
   flex: 1;
   min-width: 0;
-  border-bottom: 0;
 }
 
 .markdown .widget .widget-task.done .task-text {
@@ -1834,11 +1820,19 @@ button.icon-only {
   cursor: default;
 }
 
+/*
+ * A list that ends the card stops 0.5rem above its border, as its rows' hover background
+ * stops 0.5rem from the sides (the card's padding less the rows' 0.25rem reach).
+ */
+.markdown .widget > ul.widget-list:last-child,
+.markdown .widget > ul.widget-tags:last-child {
+  margin-bottom: 0.5rem;
+}
+
 .markdown .widget .widget-more {
   display: flex;
   align-items: center;
   min-height: 44px;
-  border-top: 1px solid var(--border);
   color: var(--muted);
   text-decoration: none;
 }
@@ -1851,10 +1845,6 @@ button.icon-only {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.markdown .widget > ul.widget-tags {
-  border-top: 1px solid var(--border);
 }
 
 .markdown .widget ul.widget-tags ul.widget-tags {
@@ -1875,15 +1865,23 @@ button.icon-only {
   justify-content: space-between;
   gap: 0.75rem;
   min-height: 44px;
-  padding: 0 0.25rem 0 0.2em;
+  /* As the other rows: a rounded background on hover, 0.25rem past the pill and the count. */
+  margin: 0 -0.25rem;
+  padding: 0 0.5rem 0 calc(0.2em + 0.25rem);
   color: inherit;
   text-decoration: none;
-  border-bottom: 1px solid var(--border);
+  border-radius: 0.5rem;
   overflow-wrap: anywhere;
 }
 
-.markdown .widget > ul.widget-tags > li:last-child > .widget-tag:last-child {
-  border-bottom: 0;
+.markdown .widget .widget-tag:active {
+  background: var(--surface);
+}
+
+@media (hover: hover) {
+  .markdown .widget .widget-tag:hover {
+    background: var(--surface);
+  }
 }
 
 .markdown .widget .widget-tag:active .hashtag {
@@ -1911,16 +1909,14 @@ button.icon-only {
   text-align: left;
   background: none;
   border: 0;
-  border-top: 1px solid var(--border);
   cursor: pointer;
 }
 
 /*
  * On wider screens the rows of widgets and backlinks fill two columns, left to right then down,
  * so the cards are not mostly empty space. The two rows side by side share their height (the
- * link fills its row), so their lines below meet. A tag with nested tags keeps them in its
- * cell, under it. The last row has no line, whether it holds one item or two: the card's
- * border is there.
+ * link fills its row), so their hover backgrounds line up. A tag with nested tags keeps them in
+ * its cell, under it.
  */
 @media (min-width: 768px) {
   .markdown .widget ul.widget-list,
@@ -1942,13 +1938,6 @@ button.icon-only {
   .backlinks .item-list > li > a {
     flex: 1;
     justify-content: flex-start;
-  }
-
-  .markdown .widget .widget-list > li:nth-last-child(2):nth-child(odd) > a,
-  .markdown .widget .widget-list > li.widget-task:nth-last-child(2):nth-child(odd),
-  .markdown .widget > ul.widget-tags > li:nth-last-child(2):nth-child(odd) > .widget-tag:last-child,
-  .backlinks .item-list > li:nth-last-child(2):nth-child(odd) > a {
-    border-bottom: 0;
   }
 }
 
