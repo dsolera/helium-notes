@@ -13,8 +13,9 @@ const NEW_ICON =
 /** A calendar page: Today, the journal (Requirements: 25). */
 const TODAY_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M8 14.5h3"/></svg>';
-const USER_ICON =
-  '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>';
+/** Three lines: the menu (attachments, account, theme, log out). */
+const MENU_ICON =
+  '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M4 12h16"/><path d="M4 17.5h16"/></svg>';
 
 export const EDIT_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';
@@ -35,7 +36,7 @@ export function icon(svg: string): HTMLSpanElement {
 export interface HeaderOptions {
   /** The current page's title (later: the open note's title). */
   title: string;
-  /** Show Search, Home and the user menu; false on the setup and login screens. */
+  /** Show Search, Home and the menu; false on the setup and login screens. */
   signedIn: boolean;
   onLogout: () => void;
   /** Buttons for the current page (such as Edit), shown before Home. */
@@ -56,7 +57,7 @@ function showingToday(): boolean {
 
 /**
  * The top bar: the page title on the left, then the page's own buttons (Edit, or Done while
- * editing), then New, Today, Search, Home and the user menu. On phones those five move to the bottom
+ * editing), then New, Today, Search, Home and the menu. On phones those five move to the bottom
  * bar (bottomBar, Requirements: 32) and the top bar keeps the title and the page's buttons. While
  * a note is edited, the shell has the `is-editing` class and only the page's own buttons show.
  *
@@ -75,7 +76,7 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
 
   const menu = h(
     "div",
-    { id: "user-menu", class: "menu", popover: "auto", role: "menu" },
+    { id: "main-menu", class: "menu", popover: "auto", role: "menu" },
     menuLink("/settings/attachments", "Attachments"),
     h("hr", { role: "separator" }),
     menuLink("/settings/sessions", "Sessions"),
@@ -148,12 +149,12 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
         {
           type: "button",
           class: "icon-button nav-button",
-          popovertarget: "user-menu",
+          popovertarget: "main-menu",
           "aria-haspopup": "menu",
-          "aria-label": "User menu",
-          title: "User menu",
+          "aria-label": "Menu",
+          title: "Menu",
         },
-        icon(USER_ICON),
+        icon(MENU_ICON),
       ),
       menu,
     ),
@@ -202,7 +203,7 @@ function menuLink(path: string, label: string): HTMLAnchorElement {
  */
 let version: Promise<string | null> | null = null;
 
-/** "Markling 0.1.0" at the bottom of the user menu; empty until known, or if it cannot be. */
+/** "Markling 0.1.0" at the bottom of the menu; empty until known, or if it cannot be. */
 function versionLine(): HTMLParagraphElement {
   const line = h("p", { class: "menu-version", role: "none", hidden: true });
   version ??= api<{ version: string }>("GET", "/api/health").then(
@@ -222,7 +223,7 @@ function versionLine(): HTMLParagraphElement {
  * The bottom bar on phones (Requirements: 32): Home, Today, Search, New and the menu, where thumbs
  * reach, each a full-height target: icons only, their names for screen readers and as tooltips. Hidden on wider screens (where
  * the same buttons are in the top bar), while a note is edited (the formatting toolbar takes its
- * place) and while the on-screen keyboard is open (keyboard.ts). Opens the same user menu as the top bar's.
+ * place) and while the on-screen keyboard is open (keyboard.ts). Opens the same menu as the top bar's.
  */
 export function bottomBar({ onNewNote, onToday }: { onNewNote: () => void; onToday: () => void }): HTMLElement {
   const named = (label: string) => ({ "aria-label": label, title: label });
@@ -233,7 +234,7 @@ export function bottomBar({ onNewNote, onToday }: { onNewNote: () => void; onTod
     h("button", { type: "button", onclick: onToday, "aria-current": showingToday() && "page", ...named("Today") }, icon(TODAY_ICON)),
     h("a", { href: "/search", "data-nav": true, "aria-current": location.pathname === "/search" && "page", ...named("Search") }, icon(SEARCH_ICON)),
     h("button", { type: "button", onclick: onNewNote, ...named("New note") }, icon(NEW_ICON)),
-    h("button", { type: "button", popovertarget: "user-menu", "aria-haspopup": "menu", ...named("User menu") }, icon(USER_ICON)),
+    h("button", { type: "button", popovertarget: "main-menu", "aria-haspopup": "menu", ...named("Menu") }, icon(MENU_ICON)),
   );
 }
 

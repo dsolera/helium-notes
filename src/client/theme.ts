@@ -1,5 +1,5 @@
 /**
- * Light or dark theme, chosen per device in the user menu and kept in a cookie (not localStorage,
+ * Light or dark theme, chosen per device in the menu and kept in a cookie (not localStorage,
  * which is wiped when a session ends: the theme is a device preference, not note data). Without
  * a choice, the system setting applies. index.html applies the cookie before the first paint;
  * the CSS does the rest through color-scheme and light-dark() (styles.css).

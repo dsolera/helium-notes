@@ -65,7 +65,7 @@
   line-height: 1.5;
 }
 
-/* A theme chosen in the user menu, for this device only. */
+/* A theme chosen in the menu, for this device only. */
 :root[data-theme="light"] {
   color-scheme: light;
 }
@@ -118,7 +118,7 @@ body {
 }
 
 /*
- * Top bar: page title, then the page's buttons, Home and the user menu on the right. Same colours
+ * Top bar: page title, then the page's buttons, Home and the menu on the right. Same colours
  * as the page, set apart by a soft shadow. Its contents line up with the text column below:
  * the title with the text's left edge, the last icon with its right edge (the 44px buttons are
  * wider than their icons, so the row reaches 10px further). Every control is at least 44px.
@@ -239,12 +239,12 @@ body {
   display: inline-flex;
 }
 
-/* User menu: a popover under the button, at the right edge of the top bar. */
+/* Menu: a popover under the button, at the right edge of the top bar. */
 .menu {
   position: fixed;
   inset: auto;
   top: calc(env(safe-area-inset-top) + 3.25rem);
-  /* Under the user button, which ends where the text column does. */
+  /* Under the menu button, which ends where the text column does. */
   right: calc(max(0px, (100% - var(--column)) / 2) + env(safe-area-inset-right) + 1rem - 10px);
   margin: 0;
   min-width: 13rem;
@@ -1457,7 +1457,7 @@ button.danger {
     padding-bottom: 1rem;
   }
 
-  /* The user menu opens above the bar, at its right end, from the Menu button. */
+  /* The menu opens above the bar, at its right end, from the Menu button. */
   .menu {
     top: auto;
     bottom: calc(3.25rem + 0.5rem);
@@ -1650,7 +1650,7 @@ button.danger {
   }
 }
 
-/* Theme choice in the user menu: three buttons on one row, unlabelled, the current one marked. */
+/* Theme choice in the menu: three buttons on one row, unlabelled, the current one marked. */
 .menu .menu-theme {
   display: flex;
   align-items: center;

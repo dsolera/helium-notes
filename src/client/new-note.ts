@@ -8,7 +8,8 @@ import type { NoteEntry, ViewContext } from "./views";
 const DEFAULT_TEMPLATE = "Default";
 
 /**
- * The New note dialog (Requirements: 13, 18), from the `+` in the top bar: a name, a folder (the
+ * The New note dialog (Requirements: 13, 18), from the `+` in the top bar: a name (the date and
+ * time at first, selected so typing replaces it), a folder (the
  * open note's, at first) and a template (templates.ts on the server): Default when there is one,
  * then the others, then, last and set apart, Blank (the built-in one: the name as the heading),
  * the default only when there is no Default. A native list cannot be styled on phones, so Blank
@@ -19,7 +20,7 @@ const DEFAULT_TEMPLATE = "Default";
 export function showNewNoteDialog(ctx: ViewContext): void {
   if (document.querySelector(".new-note-dialog")) return;
   const here = notePathFromUrl(location.pathname);
-  const nameInput = h("input", { type: "text", name: "name", required: true, spellcheck: "false", enterkeyhint: "done", autocomplete: "off" });
+  const nameInput = h("input", { type: "text", name: "name", value: defaultNoteName(new Date()), required: true, spellcheck: "false", enterkeyhint: "done", autocomplete: "off" });
   const folderInput = h("input", {
     type: "text",
     name: "folder",
@@ -108,5 +109,13 @@ export function showNewNoteDialog(ctx: ViewContext): void {
 
   document.body.append(dialog);
   dialog.showModal();
+  // The suggested name is selected, so typing replaces it; Create keeps it.
   nameInput.focus();
+  nameInput.select();
+}
+
+/** The name suggested for a new note: the local date and time, as "2026-11-30 14.05". */
+export function defaultNoteName(now: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}.${pad(now.getMinutes())}`;
 }
