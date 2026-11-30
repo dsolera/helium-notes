@@ -87,7 +87,7 @@ Markling is built for one person. It should be simple to run, simple to understa
     * As for any new note, the file is created only once something is written: a day where nothing is written has no entry.
 26. Journal notes are ordinary notes, stored one per day in the journal folder of the notes (for example `notes/Journal/2026-11-24.md`), set by `journal.folder` in `config.yaml`.
     * Not every day has an entry. An entry links to the previous and the next entries that exist, skipping the days without one.
-    * **Journal** in the menu opens a calendar of the month, the days with an entry highlighted and today marked, with the previous and next months. Any day opens its entry (a day without one starts it, as Today does). With the journal off, the page only says how to turn it on.
+    * **Journal** in the menu opens a calendar of the month (`/calendar`, a page of its own), the days with an entry highlighted and today marked, with the previous and next months. Any day opens its entry (a day without one starts it, as Today does). With the journal off, the page only says how to turn it on.
 
 ### Widgets
 

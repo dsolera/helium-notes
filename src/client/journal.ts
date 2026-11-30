@@ -3,8 +3,11 @@ import { noteUrl } from "../shared/links";
 import { localDate } from "../shared/values";
 import type { ViewContext } from "./views";
 
-/** The journal calendar page (journal-view.ts), from the menu. */
-export const JOURNAL_PAGE = "/settings/journal";
+/**
+ * The journal calendar page (journal-view.ts), from the menu: content, not a setting, so a page
+ * of its own (reserved in links.ts). Until 0.22, `/settings/journal`, which still leads here.
+ */
+export const JOURNAL_PAGE = "/calendar";
 
 /**
  * The journal folder (null when the journal is off: no `journal.folder` in config.yaml) and

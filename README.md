@@ -88,7 +88,7 @@ journal:
   folder: Journal
 ```
 
-Then Today (the calendar in the top or bottom bar) opens today's journal entry, `/data/notes/Journal/2026-11-27.md`, and Journal in the menu shows a calendar of the month, the days with an entry highlighted; any day opens its entry. When there is none yet, it starts from the template `Journal.md`: the day as the heading, the `#journal` tag, the open tasks due by that day, and a Notes section. The file is only created once you write something, so days you skip have no entry. Each entry links to the previous and next entries that exist. A missing `Journal.md` means the built-in one, with the same content; Markling writes `Journal.md` on the first start, like `Default.md`.
+Then Today (the calendar in the top or bottom bar) opens today's journal entry, `/data/notes/Journal/2026-11-27.md`, and Journal in the menu shows a calendar of the month (`/calendar`), the days with an entry highlighted; any day opens its entry. When there is none yet, it starts from the template `Journal.md`: the day as the heading, the `#journal` tag, the open tasks due by that day, and a Notes section. The file is only created once you write something, so days you skip have no entry. Each entry links to the previous and next entries that exist. A missing `Journal.md` means the built-in one, with the same content; Markling writes `Journal.md` on the first start, like `Default.md`.
 
 While the journal is off, Today and Journal are hidden, and dated notes are ordinary notes.
 

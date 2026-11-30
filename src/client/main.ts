@@ -75,7 +75,12 @@ function render(view: View, signedIn: boolean): void {
   );
 }
 
+/** Pages that moved: their old address, kept working for bookmarks and the installed app. */
+const MOVED: Record<string, string> = { "/settings/journal": JOURNAL_PAGE };
+
 function showRoute(): void {
+  const moved = MOVED[location.pathname];
+  if (moved) history.replaceState(history.state, "", moved + location.search + location.hash);
   const notePath = notePathFromUrl(location.pathname);
   if (notePath !== null) render(noteView(notePath, ctx), true);
   else render(routes[location.pathname]?.(ctx) ?? noteView(HOME_PATH, ctx), true);
