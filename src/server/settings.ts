@@ -15,6 +15,21 @@ import { join } from "node:path";
 
 export const CONFIG_FILE = "config.yaml";
 
+/**
+ * What `config.yaml` starts as, written at startup when it is missing (storage.ts): every option
+ * commented out, so it behaves as no file at all and only shows what can be set.
+ */
+export const DEFAULT_CONFIG = `# Markling configuration. Read again at every use: changes apply without a restart.
+# Lines starting with # are comments. The port, user and group, time zone and
+# trusted proxies are environment variables of the container, not set here.
+
+# Journal: off until its folder, inside the notes folder, is named here.
+# Remove the # from the two lines below to turn it on. A nested folder works
+# too (Diary/Daily).
+#journal:
+#  folder: Journal
+`;
+
 export interface Settings {
   /**
    * The journal folder, inside the notes folder, with `/` and no leading or trailing one; null

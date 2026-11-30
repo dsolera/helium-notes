@@ -136,7 +136,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 2. Only **AMD64** is supported for now. Nothing in the build may prevent adding ARM64 later.
 3. The container has one data volume (`/data`) and one HTTP port. HTTPS is provided by a reverse proxy in front of it.
     * **All** application data lives in that volume: notes, journal, attachments, the index, configuration, and any state the app creates at runtime (for example login sessions or secrets). Nothing that must survive a restart is written anywhere else in the container, so the volume alone is enough to back up, move or restore an installation.
-4. Configuration comes from environment variables and an optional `/data/config.yaml` (journal folder, etc.).
+4. Configuration comes from environment variables and an optional `/data/config.yaml` (journal folder, etc.). When the file is missing at startup, it is created with every option commented out and explained, so it changes nothing but shows what can be set.
 5. The container runs as a non-root user, with configurable user and group IDs so that files on the host belong to the right user.
 6. The image is built with a multi-stage Dockerfile and kept small.
 
@@ -149,7 +149,7 @@ Markling is built for one person. It should be simple to run, simple to understa
     Journal/      daily notes (folder name configurable)
     …/attachments/  files attached from the editor, next to the note they belong to
   templates/      note templates (Markdown, edited on disk); Default.md and Journal.md created on the first start
-  config.yaml     optional configuration
+  config.yaml     configuration, created at startup if missing (every option commented out)
   icon.svg        optional custom app icon (browser tabs)
   icon.png        optional custom app icon (PNG: home screens, older browsers), square, 512px or more
   .auth/          password hash and login sessions (not rebuildable: deleting it logs out every device)

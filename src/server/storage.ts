@@ -1,6 +1,7 @@
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { HOME_CONTENT, HOME_PATH } from "../shared/home";
+import { CONFIG_FILE, DEFAULT_CONFIG } from "./settings";
 import { BLANK_TEMPLATE, DEFAULT_NAME, JOURNAL_NAME, JOURNAL_TEMPLATE, TEMPLATES_DIR } from "./templates";
 
 /**
@@ -20,6 +21,10 @@ export const NOTES_DIR = "notes";
  *
  * Without a notes folder (a first start too), it is created with the home note, `Home.md`
  * (shared/home.ts). Only then as well: after that, `/` offers to create a missing one.
+ *
+ * Without `config.yaml`, at any start, it is written with every option commented out
+ * (settings.ts): it changes nothing, so writing it again after a deletion is harmless, and it
+ * shows what can be set.
  */
 export async function ensureDataDirs(dataDir: string): Promise<void> {
   const notes = join(dataDir, NOTES_DIR);
@@ -33,4 +38,8 @@ export async function ensureDataDirs(dataDir: string): Promise<void> {
     await writeFile(join(templates, DEFAULT_NAME + ".md"), BLANK_TEMPLATE, { flag: "wx" });
     await writeFile(join(templates, JOURNAL_NAME + ".md"), JOURNAL_TEMPLATE, { flag: "wx" });
   }
+  // "wx": never overwrites, even one created meanwhile by hand.
+  await writeFile(join(dataDir, CONFIG_FILE), DEFAULT_CONFIG, { flag: "wx" }).catch((err: NodeJS.ErrnoException) => {
+    if (err.code !== "EEXIST") throw err;
+  });
 }

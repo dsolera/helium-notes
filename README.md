@@ -6,7 +6,7 @@ A personal, mobile-first note-taking app that stores notes as plain Markdown fil
 
 Both setups below are supported and run the same container. Put a reverse proxy with HTTPS in front of it.
 
-All application data (notes, journal, attachments, the search index, `config.yaml`, the password hash and login sessions) lives in the single `/data` volume. Back up that folder and nothing else; the container itself holds no state.
+All application data (notes, journal, attachments, the search index, `config.yaml`, the password hash and login sessions) lives in the single `/data` volume. Markling creates what is missing on the first start: the notes and templates folders, and `config.yaml` with its options commented out. Back up that folder and nothing else; the container itself holds no state.
 
 With Docker Compose, using [compose.image.yaml](compose.image.yaml) (copy it next to the data folder, or set the variables listed at its top):
 
@@ -81,7 +81,7 @@ Anything else between `{{ }}` stays as written. `Default.md` is the default temp
 
 ### Journal
 
-The journal is off until its folder is set in `/data/config.yaml` (read again at every use, no restart needed); a nested folder works too:
+The journal is off until its folder is set in `/data/config.yaml` (read again at every use, no restart needed); a nested folder works too. Markling creates `config.yaml` at startup when it is missing, with these lines commented out: remove the `#` from them to turn the journal on.
 
 ```yaml
 journal:
