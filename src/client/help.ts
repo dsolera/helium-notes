@@ -89,6 +89,7 @@ const EDITOR_KEYS: Row[] = [
   ["Ctrl+B", "bold"],
   ["Ctrl+I", "italic"],
   ["Ctrl+E", "inline code"],
+  ["Ctrl+Shift+X", "strikethrough"],
   ["Ctrl+K", "link"],
   ["Ctrl+Z, Ctrl+Shift+Z", "undo, redo"],
 ];

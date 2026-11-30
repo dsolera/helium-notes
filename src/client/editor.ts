@@ -71,6 +71,8 @@ function shortcuts(options: EditorOptions): KeyBinding[] {
     { key: "Mod-b", run: command((s) => toggleWrap(s, "**")) },
     { key: "Mod-i", run: command((s) => toggleWrap(s, "*")) },
     { key: "Mod-e", run: command((s) => toggleWrap(s, "`")) },
+    // As in Slack and Teams; Firefox's own Ctrl+Shift+X (switch text direction) gives way.
+    { key: "Mod-Shift-x", run: command((s) => toggleWrap(s, "~~")) },
     { key: "Mod-k", run: command(insertLink) },
   ];
 }

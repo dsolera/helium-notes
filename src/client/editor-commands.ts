@@ -99,18 +99,19 @@ function runs(state: EditorState, char: string, pos: number, end: number): [befo
 }
 
 /**
- * Bold (`**`), italic (`*`) or inline code (`` ` ``), for Mod+B, Mod+I and Mod+E: wraps the
+ * Bold (`**`), italic (`*`), inline code (`` ` ``) or strikethrough (`~~`), for Mod+B, Mod+I,
+ * Mod+E and Mod+Shift+X: wraps the
  * selection in the marker, or, when it is already wrapped (the markers right around it), unwraps
  * it. With no selection, inserts a pair of markers with the cursor between them, or steps out of
  * an empty pair. `*` and `**` are told apart by counting the stars around the selection, so
  * italic inside bold (`***`) works both ways.
  */
-export function toggleWrap(state: EditorState, marker: "**" | "*" | "`"): TransactionSpec {
+export function toggleWrap(state: EditorState, marker: "**" | "*" | "`" | "~~"): TransactionSpec {
   const char = marker[0]!;
   const n = marker.length;
   const wrapped = (before: number, after: number) => {
     const run = Math.min(before, after);
-    if (char !== "*") return run >= 1;
+    if (char !== "*") return run >= n;
     return n === 1 ? run === 1 || run >= 3 : run >= 2;
   };
   return {

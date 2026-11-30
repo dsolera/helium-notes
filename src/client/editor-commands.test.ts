@@ -89,6 +89,14 @@ describe("bold, italic and code", () => {
     expect(run("*^word^*", bold)).toBe("***^word^***");
   });
 
+  test("strikethrough uses two tildes, and one tilde alone is not taken for it", () => {
+    const strike = (s: EditorState) => toggleWrap(s, "~~");
+    expect(run("a ^gone^ b", strike)).toBe("a ~~^gone^~~ b");
+    expect(run("a ~~^gone^~~ b", strike)).toBe("a ^gone^ b");
+    expect(run("~^x^~", strike)).toBe("~~~^x^~~~");
+    expect(run("a |", strike)).toBe("a ~~|~~");
+  });
+
   test("no selection: a pair of markers around the cursor, and out of an empty pair", () => {
     expect(run("a |", bold)).toBe("a **|**");
     expect(run("a **|**", bold)).toBe("a |");
