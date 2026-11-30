@@ -1987,6 +1987,8 @@ button.icon-only {
 .help-rows li {
   display: flex;
   flex-wrap: wrap;
+  /* The syntax and its smaller description share a baseline when on one line, not a top edge. */
+  align-items: baseline;
   column-gap: 0.75rem;
   padding: 0.3rem 0;
 }
