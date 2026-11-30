@@ -18,6 +18,27 @@ const TODAY_ICON =
 const MENU_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M4 12h16"/><path d="M4 17.5h16"/></svg>';
 
+/** A paperclip: attaching files (toolbar.ts), and the attachment manager in the menu. */
+export const ATTACH_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m20 11.5-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg>';
+
+/* Menu icons (header): drawn like the bar's, in the same 24-unit box. */
+/** A laptop and a phone: the devices signed in. */
+const SESSIONS_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="13" height="9.5" rx="1.5"/><path d="M1.5 18h11"/><rect x="16.5" y="9" width="6" height="11" rx="1.5"/></svg>';
+/** A key: Change password. */
+const PASSWORD_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.8-8.8"/><path d="m17 6 2.5 2.5"/><path d="m14.5 8.5 2 2"/></svg>';
+/** A half-filled circle: the theme, light or dark. */
+const THEME_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>';
+/** A door with an arrow leaving it: Log out. */
+const LOGOUT_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5.5v16H10"/><path d="M14 8l4 4-4 4"/><path d="M18 12H9"/></svg>';
+/** A question mark in a circle: Help. */
+const HELP_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6"/><path d="M12 17h.01"/></svg>';
+
 export const EDIT_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';
 /** A bin: Delete, in the Rename dialogs of notes and attachments. */
@@ -79,17 +100,17 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
   const menu = h(
     "div",
     { id: "main-menu", class: "menu", popover: "auto", role: "menu" },
-    menuLink(JOURNAL_PAGE, "Journal", "needs-journal"),
-    menuLink("/settings/attachments", "Attachments"),
+    menuLink(JOURNAL_PAGE, TODAY_ICON, "Journal", "needs-journal"),
+    menuLink("/settings/attachments", ATTACH_ICON, "Attachments"),
     h("hr", { role: "separator" }),
-    menuLink("/settings/sessions", "Sessions"),
-    menuLink("/settings/password", "Change password"),
+    menuLink("/settings/sessions", SESSIONS_ICON, "Sessions"),
+    menuLink("/settings/password", PASSWORD_ICON, "Change password"),
     h("hr", { role: "separator" }),
     themeChoice(),
     h("hr", { role: "separator" }),
-    h("button", { type: "button", role: "menuitem", onclick: onLogout }, "Log out"),
+    h("button", { type: "button", role: "menuitem", onclick: onLogout }, icon(LOGOUT_ICON), "Log out"),
     h("hr", { role: "separator" }),
-    h("button", { type: "button", role: "menuitem", onclick: () => showHelpDialog() }, "Help"),
+    h("button", { type: "button", role: "menuitem", onclick: () => showHelpDialog() }, icon(HELP_ICON), "Help"),
     versionLine(),
   );
   // Close the menu once an item is chosen; it stays open on a theme change, to see the result.
@@ -191,13 +212,15 @@ function themeChoice(): HTMLElement {
       label,
     ),
   );
-  return h("div", { class: "menu-theme", role: "group", "aria-label": "Theme" }, ...buttons);
+  return h("div", { class: "menu-theme", role: "group", "aria-label": "Theme" }, icon(THEME_ICON), ...buttons);
 }
 
-function menuLink(path: string, label: string, className?: string): HTMLAnchorElement {
+/** A menu item leading to a page: its icon, then its name. */
+function menuLink(path: string, svg: string, label: string, className?: string): HTMLAnchorElement {
   return h(
     "a",
     { href: path, "data-nav": true, class: className, role: "menuitem", "aria-current": location.pathname === path && "page" },
+    icon(svg),
     label,
   );
 }

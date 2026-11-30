@@ -1,12 +1,11 @@
 import { h } from "./dom";
 import type { EditorAction } from "./editor";
-import { icon } from "./header";
+import { ATTACH_ICON, icon } from "./header";
+
+export { ATTACH_ICON };
 
 const UNDO_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
-
-export const ATTACH_ICON =
-  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m20 11.5-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg>';
 
 /** Toolbar buttons: an action, its accessible name and its label (Markdown it inserts, or an icon's SVG). */
 const BUTTONS: [EditorAction, string, string | { svg: string }][] = [
