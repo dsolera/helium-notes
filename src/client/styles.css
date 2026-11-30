@@ -54,10 +54,18 @@
   /* The text column on wide screens: see .content. */
   --column: calc(120ch + 2rem);
   /* The same monospace font everywhere: notes, editor, menus and forms. */
-  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-mono: "Monaspace Argon", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   /* Two weights only: 400 for text, 600 for everything bold. No 700 is bundled (docs/decisions.md). */
   --weight-strong: 600;
   font-family: var(--font-mono);
+  /*
+   * Monaspace's OpenType features, the same everywhere (inherited by the editor and every form
+   * control), so a line looks and breaks the same in both modes: texture healing (calt), and
+   * the coding ligatures (liga, and the stylistic sets ss01-ss10). A ligature keeps the width of
+   * the characters it joins, so the monospace grid holds. Never set letter-spacing on text: it
+   * turns ligatures off. See docs/decisions.md.
+   */
+  font-feature-settings: "calt", "liga", "ss01", "ss02", "ss03", "ss04", "ss05", "ss06", "ss07", "ss08", "ss09", "ss10";
   /* Never fake bold or italic: every style shown is a real font file. */
   font-synthesis: none;
   /* 16px minimum avoids iOS zooming into focused inputs. */
@@ -1096,7 +1104,7 @@ button.danger {
  */
 /*
  * Sized and placed in the text's em (form controls default to a smaller font size): 0.875em,
- * centred on the capital letters (0.75em tall in IBM Plex Mono), so 1/16em above them and below
+ * centred on the capital letters (0.73em tall in Monaspace Argon, about 0.75em), so 1/16em above them and below
  * the baseline. With no content in flow (the tick is positioned), the box's baseline is its
  * bottom edge, which makes vertical-align exact.
  */

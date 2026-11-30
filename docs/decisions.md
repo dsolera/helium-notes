@@ -2,7 +2,26 @@
 
 Choices that are not obvious from the code, with the reasons behind them. Add an entry when a decision is made; update it rather than deleting it when the decision changes.
 
+## Font: Monaspace Argon everywhere, with ligatures and texture healing (2026-11-30)
+
+**Decision.** The whole interface uses one monospace font, [Monaspace Argon](https://github.com/githubnext/monaspace) (v1.400): rendered notes, the editor, menus, forms and buttons. It replaces IBM Plex Mono (the entry below, kept for its reasons and for how fonts are bundled, which still apply). Its texture healing and all its coding ligatures are on, in both modes.
+
+**Why Argon.**
+
+* The humanist member of GitHub Next's Monaspace superfamily: warmer than its siblings (Neon, the neo-grotesque one, reads like a coding font, as JetBrains Mono did), closer to Plex in spirit.
+* **Texture healing** (OpenType `calt`): a narrow letter next to a wide one lends it room (`m` widens beside `i`), so text has the even colour of a proportional font while every character keeps its cell. Lines break exactly where they would without it, so the editor and view mode stay identical.
+* Coverage since 1.4: Latin (over 200 languages), Cyrillic (with Bulgarian and Serbian forms, `cv12`/`cv13`, not turned on), Greek, Vietnamese and IPA. The same scripts as Plex, plus Vietnamese and IPA. CJK, Arabic, Hebrew and emoji come from the system's fonts, as before.
+* SIL Open Font License 1.1, with "Monaspace" and its subfamily names reserved.
+
+**Ligatures and features.** `font-feature-settings` on the root (styles.css), inherited everywhere, the editor and form controls included: `calt` (texture healing), `liga` and the stylistic sets `ss01`–`ss10` (all of Monaspace's coding ligatures: `->` →, `>=` ≥, `!=` ≠, `|>` ▷…). A ligature takes the cells of the characters it joins, so the grid and the line breaks hold, and the editor still shows (and the caret still moves through) every character. The same settings in both modes mean a note looks the same while edited and when rendered. `letter-spacing` must stay unset on text: it turns ligatures off.
+
+**Metrics.** A character is 0.62em wide (Plex: 0.6em), so the 120-character column is about 3% wider; capitals are 0.73em tall (Plex: 0.75em).
+
+**How it is bundled.** As Plex was (see below): four static WOFF2 files, Regular, Italic, SemiBold and SemiBoldItalic (about 200 KB each: about 6,000 glyphs per style), unmodified, from `fonts/Web Fonts/Static Web Fonts/Monaspace Argon/` of the repository at tag `v1.400`, each checked against its git hash in that tag; the licence is `OFL.txt`. Only the styles a page uses are downloaded (most pages: Regular). The variable font (one 540 KB file) was not chosen: every page would load all of it, italics come from a slant axis that needs mapping by hand, and any weight or width would be possible, leaving the 400/600 rule and the column to CSS alone. To update, replace the four files with those of a newer tag. Do not subset or modify them: the names are reserved.
+
 ## Font: IBM Plex Mono everywhere (2026-11-25)
+
+*Replaced by Monaspace Argon (above) on 2026-11-30. The bundling and weights below still apply, with the files named `MonaspaceArgon-*.woff2`.*
 
 **Decision.** The whole interface uses one monospace font, [IBM Plex Mono](https://github.com/IBM/plex): rendered notes, the editor, menus, forms and buttons. No second font is used anywhere.
 
@@ -32,7 +51,7 @@ If wanted later, Markling could prefer a locally installed "iA Writer Mono" and 
 
 ## Font weights: Regular and SemiBold only (2026-11-25)
 
-**Decision.** Two weights of IBM Plex Mono, each with its italic: Regular (400) and SemiBold (600). Nothing else is bundled.
+**Decision.** Two weights of the font (IBM Plex Mono at first, Monaspace Argon now), each with its italic: Regular (400) and SemiBold (600). Nothing else is bundled.
 
 | Weight | Used for |
 |---|---|
@@ -154,7 +173,7 @@ Later, saving could continue in the background instead (Done always leaves); see
 
 ## Content width on wide screens (2026-11-26)
 
-**Decision.** From 768px up, the text column (notes in view mode and in the editor, and every other page) is at most 120 characters of IBM Plex Mono wide, about 1150px of text: `max-width: calc(120ch + 2rem)` including the padding. The top bar's background stays full width, but its contents line up with the column (see Top bar).
+**Decision.** From 768px up, the text column (notes in view mode and in the editor, and every other page) is at most 120 characters of the font wide, about 1150px of text (about 1190px with Monaspace Argon): `max-width: calc(120ch + 2rem)` including the padding. The top bar's background stays full width, but its contents line up with the column (see Top bar).
 
 **Why 120 characters.** It is the usual upper limit for lines of code, so code blocks and tables rarely need to scroll, while prose lines stay readable. Expressed in `ch`, it follows the font rather than a pixel size. Phones are unaffected: they are narrower than the column.
 
@@ -339,7 +358,7 @@ The index's schema version went to 2 with this change, so an existing index is r
 
 **The pill: one class, `hashtag`, in view mode and in the editor**, so a tag looks the same in both (changed the same day: view mode's pill first had padding and 0.875em text, the editor only a coloured glow, and they did not match).
 
-* The size of the text around it, and no padding: the text keeps its place on the monospace grid, and lines break at the same place in both modes. The pill's ends are two copies of its background, 0.2em to each side, drawn with `box-shadow`, which takes no room. 0.2em leaves a small gap between two tags separated by a space (0.6em in Plex Mono).
+* The size of the text around it, and no padding: the text keeps its place on the monospace grid, and lines break at the same place in both modes. The pill's ends are two copies of its background, 0.2em to each side, drawn with `box-shadow`, which takes no room. 0.2em leaves a small gap between two tags separated by a space (0.62em in Monaspace Argon).
 * Corners of 0.35em: a fully round end (999px) would cut into the `#` at the start, since the shadows add only 0.2em.
 * A tint of the accent behind accent-coloured text: `#3b68a3` on `#e8eff8` (4.9:1) in the light theme, `#9dbbe0` on `#1f2a37` (7.4:1) in the dark one. In view mode, tapped or hovered, it takes the accent colours of a primary button (the shadows follow, through the `--pill` variable). No underline: the shape says it is a tag.
 * Inline, so a long nested tag wraps; `box-decoration-break: clone` keeps both ends of each piece rounded.

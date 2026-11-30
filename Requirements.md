@@ -161,7 +161,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 8. Index and search: SQLite with FTS5.
 9. Editor: CodeMirror 6, loaded only when entering edit mode.
 10. Markdown rendering: an actively maintained CommonMark/GFM renderer (markdown-it or remark).
-11. Font: one monospace font, IBM Plex Mono, for the whole interface, so a note looks the same in the editor and in view mode. It is bundled and served by Markling, never loaded from a CDN. See [docs/decisions.md](docs/decisions.md).
+11. Font: one monospace font, Monaspace Argon, for the whole interface, so a note looks the same in the editor and in view mode, with its texture healing and coding ligatures on in both. It is bundled and served by Markling, never loaded from a CDN. See [docs/decisions.md](docs/decisions.md).
 
 ### Development
 

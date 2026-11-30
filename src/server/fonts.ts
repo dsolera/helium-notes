@@ -1,16 +1,16 @@
-// IBM Plex Mono, served as separate files rather than inlined into the CSS bundle, so the browser
+// Monaspace Argon, served as separate files rather than inlined into the CSS bundle, so the browser
 // downloads only the styles a page uses and caches each one. `type: "file"` embeds them in the
 // compiled executable. See docs/decisions.md.
-import italic from "../client/fonts/IBMPlexMono-Italic.woff2" with { type: "file" };
-import regular from "../client/fonts/IBMPlexMono-Regular.woff2" with { type: "file" };
-import semiBold from "../client/fonts/IBMPlexMono-SemiBold.woff2" with { type: "file" };
-import semiBoldItalic from "../client/fonts/IBMPlexMono-SemiBoldItalic.woff2" with { type: "file" };
+import italic from "../client/fonts/MonaspaceArgon-Italic.woff2" with { type: "file" };
+import regular from "../client/fonts/MonaspaceArgon-Regular.woff2" with { type: "file" };
+import semiBold from "../client/fonts/MonaspaceArgon-SemiBold.woff2" with { type: "file" };
+import semiBoldItalic from "../client/fonts/MonaspaceArgon-SemiBoldItalic.woff2" with { type: "file" };
 
 const FONTS: Record<string, string> = {
-  "IBMPlexMono-Regular.woff2": regular,
-  "IBMPlexMono-Italic.woff2": italic,
-  "IBMPlexMono-SemiBold.woff2": semiBold,
-  "IBMPlexMono-SemiBoldItalic.woff2": semiBoldItalic,
+  "MonaspaceArgon-Regular.woff2": regular,
+  "MonaspaceArgon-Italic.woff2": italic,
+  "MonaspaceArgon-SemiBold.woff2": semiBold,
+  "MonaspaceArgon-SemiBoldItalic.woff2": semiBoldItalic,
 };
 
 /** Font file names are not versioned, so they are cached for a week rather than forever. */

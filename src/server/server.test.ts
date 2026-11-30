@@ -59,10 +59,10 @@ describe("route table", () => {
       "/*",
       "/api/*",
       "/fonts/*",
-      "/fonts/IBMPlexMono-Italic.woff2",
-      "/fonts/IBMPlexMono-Regular.woff2",
-      "/fonts/IBMPlexMono-SemiBold.woff2",
-      "/fonts/IBMPlexMono-SemiBoldItalic.woff2",
+      "/fonts/MonaspaceArgon-Italic.woff2",
+      "/fonts/MonaspaceArgon-Regular.woff2",
+      "/fonts/MonaspaceArgon-SemiBold.woff2",
+      "/fonts/MonaspaceArgon-SemiBoldItalic.woff2",
     ]);
   });
 });
