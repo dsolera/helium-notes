@@ -36,6 +36,7 @@ Markling is built for one person. It should be simple to run, simple to understa
     * a new line inside a paragraph is shown as a line break, as typed (CommonMark would join the lines); a blank line still starts a new paragraph;
     * `==highlighted text==`, shown as highlighted (marked) text, in view mode and in the editor;
     * syntax colouring inside fenced code blocks that name their language (` ```ts `), in view mode and in the editor, with the same colours in both.
+    * lists separated by a blank line stay separate lists (CommonMark would join them into one, and number the second after the first);
     * a **Copy** button on every code block in view mode, always visible, that copies the block's text as written.
 9. The editor is a well-known, actively maintained open-source editor component.
 10. External links with any protocol (`https://`, `mailto:`, etc.) are clickable.

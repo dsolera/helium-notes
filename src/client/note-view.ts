@@ -854,8 +854,17 @@ export function noteView(path: string, ctx: ViewContext): View {
     }
     note = { content: text, version };
     if (!notes.includes(path)) notes = [...notes, path];
+    forgetTargetLine();
     showView();
     window.scrollTo(0, 0);
+  }
+
+  /**
+   * Drops a link to a line (`#L23`, showTargetLine) from the address when editing ends: the
+   * note is shown from the top, and the line may have moved.
+   */
+  function forgetTargetLine(): void {
+    if (/^#L\d+$/.test(location.hash)) history.replaceState(history.state, "", location.pathname + location.search);
   }
 
   /**
@@ -870,6 +879,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     }
     closeEditor();
     banner.replaceChildren();
+    forgetTargetLine();
     if (note) showView();
     else {
       setAction("edit");

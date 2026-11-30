@@ -18,8 +18,95 @@ export function createParser() {
   md.inline.ruler.before("link", "attribute", attributeRule);
   md.inline.ruler.before("emphasis", "mark", markTokenize);
   md.inline.ruler2.before("emphasis", "mark", markPostProcess);
+  md.core.ruler.after("block", "split_lists", splitListsRule);
   md.core.ruler.after("inline", "task_list", taskListRule);
   return md;
+}
+
+/**
+ * Two lists separated by a blank line stay two lists (Requirements: 8). CommonMark joins them
+ * into one loose list: the items of both spaced apart, and a numbered list after a blank line
+ * counting on from the first (1, 2, then 3, 4). Here a list is split wherever a blank line comes
+ * between two of its items, at any depth; each part keeps its own numbering (`start`) and is
+ * tight unless blank lines separate the blocks inside its items. A line of only `>` counts as
+ * blank, for lists in quotes.
+ */
+function splitListsRule(state: StateCore): void {
+  const lines = state.src.split("\n");
+  const blank = (n: number) => n >= 0 && n < lines.length && /^[ \t>]*$/.test(lines[n]!);
+  state.tokens = splitLists(state.tokens, blank);
+}
+
+function splitLists(tokens: Token[], blank: (line: number) => boolean): Token[] {
+  const out: Token[] = [];
+  /** The index of the token closing the one opened at `i`. */
+  const closing = (i: number, end: number) => {
+    const type = tokens[i]!.type.replace(/_open$/, "_close");
+    let j = i + 1;
+    while (j < end && !(tokens[j]!.type === type && tokens[j]!.level === tokens[i]!.level)) j++;
+    return j;
+  };
+  for (let i = 0; i < tokens.length; i++) {
+    const list = tokens[i]!;
+    if (list.type !== "bullet_list_open" && list.type !== "ordered_list_open") {
+      out.push(list);
+      continue;
+    }
+    const end = closing(i, tokens.length);
+    // Its items, as [open, close] indexes, grouped at each blank line before an item.
+    const groups: [number, number][][] = [[]];
+    for (let k = i + 1; k < end; k++) {
+      if (tokens[k]!.type !== "list_item_open" || tokens[k]!.level !== list.level + 1) continue;
+      const close = closing(k, end);
+      if (groups[0]!.length && blank((tokens[k]!.map?.[0] ?? 0) - 1)) groups.push([]);
+      groups.at(-1)!.push([k, close]);
+      k = close;
+    }
+    if (groups.length === 1) {
+      out.push(list, ...splitLists(tokens.slice(i + 1, end), blank), tokens[end]!);
+      i = end;
+      continue;
+    }
+    for (const group of groups) {
+      const [first] = group[0]!;
+      const [lastOpen, last] = group.at(-1)!;
+      const open = cloneToken(list);
+      open.map = [tokens[first]!.map![0], tokens[lastOpen]!.map![1]];
+      if (list.type === "ordered_list_open") {
+        const start = Number.parseInt(tokens[first]!.info, 10);
+        open.attrs = (list.attrs ?? []).filter(([name]) => name !== "start");
+        if (Number.isFinite(start) && start !== 1) open.attrs.push(["start", String(start)]);
+      }
+      const items = tokens.slice(first, last + 1);
+      // The whole list was loose (a blank line between items); this part may not be.
+      const tight = group.every(([a, b]) => itemTight(tokens, a, b, blank));
+      for (const t of items) {
+        if ((t.type === "paragraph_open" || t.type === "paragraph_close") && t.level === list.level + 2) t.hidden = tight;
+      }
+      out.push(open, ...splitLists(items, blank), cloneToken(tokens[end]!));
+    }
+    i = end;
+  }
+  return out;
+}
+
+/** Whether the item between `open` and `close` has no blank line between the blocks in it. */
+function itemTight(tokens: Token[], open: number, close: number, blank: (line: number) => boolean): boolean {
+  const level = tokens[open]!.level + 1;
+  let seen = false;
+  for (let k = open + 1; k < close; k++) {
+    const t = tokens[k]!;
+    if (t.level !== level || t.nesting === -1 || !t.map) continue;
+    if (seen && blank(t.map[0] - 1)) return false;
+    seen = true;
+  }
+  return true;
+}
+
+function cloneToken(t: Token): Token {
+  const copy = Object.assign(Object.create(Object.getPrototypeOf(t) as object) as Token, t);
+  copy.attrs = t.attrs ? t.attrs.map(([name, value]) => [name, value] as [string, string]) : null;
+  return copy;
 }
 
 /** The configured markdown-it instance. */

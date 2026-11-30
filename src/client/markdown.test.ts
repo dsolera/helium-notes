@@ -244,6 +244,34 @@ describe("wikilinks to files, [[file]]", () => {
   });
 });
 
+describe("lists separated by a blank line", () => {
+  const render = withoutLines();
+  const env = { path: "Welcome", notes: NOTES };
+
+  test("stay two lists, each tight, instead of one loose list", () => {
+    expect(render("- a\n- b\n\n- c\n- d\n", env)).toBe("<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n<ul>\n<li>c</li>\n<li>d</li>\n</ul>\n");
+  });
+
+  test("a numbered list after a blank line keeps its own numbers", () => {
+    expect(render("1. a\n2. b\n\n1. c\n", env)).toBe("<ol>\n<li>a</li>\n<li>b</li>\n</ol>\n<ol>\n<li>c</li>\n</ol>\n");
+    expect(render("3. a\n\n7. b\n", env)).toBe('<ol start="3">\n<li>a</li>\n</ol>\n<ol start="7">\n<li>b</li>\n</ol>\n');
+  });
+
+  test("an item with blank lines inside keeps its paragraphs; nested lists and quotes split too", () => {
+    expect(render("- a\n\n  more\n- b\n\n- c\n", env)).toBe(
+      "<ul>\n<li>\n<p>a</p>\n<p>more</p>\n</li>\n<li>\n<p>b</p>\n</li>\n</ul>\n<ul>\n<li>c</li>\n</ul>\n",
+    );
+    expect(render("- a\n  - x\n\n  - y\n- b\n", env)).toBe("<ul>\n<li>a\n<ul>\n<li>x</li>\n</ul>\n<ul>\n<li>y</li>\n</ul>\n</li>\n<li>b</li>\n</ul>\n");
+    expect(render("> - a\n>\n> - b\n", env)).toBe("<blockquote>\n<ul>\n<li>a</li>\n</ul>\n<ul>\n<li>b</li>\n</ul>\n</blockquote>\n");
+  });
+
+  test("each part knows its source line", () => {
+    expect(createRenderer()("- a\n\n- b\n", env)).toBe(
+      '<ul data-line="0">\n<li data-line="0">a</li>\n</ul>\n<ul data-line="2">\n<li data-line="2">b</li>\n</ul>\n',
+    );
+  });
+});
+
 describe("line breaks", () => {
   const render = withoutLines();
   const env = { path: "Welcome", notes: NOTES };
