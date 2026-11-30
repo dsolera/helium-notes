@@ -5,6 +5,9 @@ import { localDate } from "../shared/values";
 
 type Row = [code: string, meaning: string];
 
+/** The dialog's sections, in order: the one to open is chosen by the caller (Writing by default). */
+export type HelpSection = "writing" | "search" | "widgets" | "templates" | "keyboard" | "settings";
+
 /** A list of syntax examples: the code, then what it does. */
 function rows(items: Row[]): HTMLUListElement {
   return h("ul", { class: "help-rows" }, ...items.map(([code, meaning]) => h("li", {}, h("code", {}, code), h("span", {}, meaning))));
@@ -105,7 +108,7 @@ function example(text: string): HTMLPreElement {
  * Settings in use: what the server says (the journal folder, its today, the templates), with
  * where each is changed. Filled once the answers arrive; offline, what is known.
  */
-function settingsSection(): HTMLDetailsElement {
+function settingsSection(open: boolean): HTMLDetailsElement {
   const list = h("ul", { class: "help-rows" }, h("li", {}, h("span", {}, "Loading…")));
   const item = (label: string, value: string, meaning: string) => h("li", {}, h("span", { class: "help-label" }, label), code(value), h("span", {}, meaning));
 
@@ -134,27 +137,30 @@ function settingsSection(): HTMLDetailsElement {
     }
     list.replaceChildren(...items);
   });
-  return section("Settings in use", false, list);
+  return section("Settings in use", open, list);
 }
 
-/** The Help dialog, from the menu. It opens over the page, which stays as it was. */
-export function showHelpDialog(): void {
+/**
+ * The Help dialog, from the menu, the `?` key or a page's own help link (the search page opens
+ * it at Search). It opens over the page, which stays as it was, with one section open.
+ */
+export function showHelpDialog(open: HelpSection = "writing"): void {
   if (document.querySelector(".help-dialog")) return;
   const dialog = h(
     "dialog",
     { class: "dialog help-dialog", "aria-labelledby": "help-title" },
     h("h2", { id: "help-title" }, "Help"),
-    section("Writing", true, rows(WRITING)),
+    section("Writing", open === "writing", rows(WRITING)),
     section(
       "Search",
-      false,
+      open === "search",
       note("The search box and query widgets share this syntax. Every term must match."),
       rows(SEARCH),
       note("Terms combine: ", code("is:open #garden due<today"), " lists the overdue tasks of the notes tagged #garden."),
     ),
     section(
       "Widgets",
-      false,
+      open === "widgets",
       note("A widget is a fenced code block in a note, shown in view mode."),
       example('```query title="This week" show=tasks limit=5\nis:open due<=today+7\n```'),
       note("A ", code("query"), " widget shows a search's results. Settings on its first line:"),
@@ -167,17 +173,17 @@ export function showHelpDialog(): void {
       ),
       rows(TAGS_SETTINGS),
     ),
-    section("Templates", false, note("Placeholders in a template, filled when the note is created:"), rows(PLACEHOLDERS)),
+    section("Templates", open === "templates", note("Placeholders in a template, filled when the note is created:"), rows(PLACEHOLDERS)),
     section(
       "Keyboard",
-      false,
+      open === "keyboard",
       note("With a keyboard. On a Mac, ⌘ instead of Ctrl."),
       rows(KEYS),
       note("While editing:"),
       rows(EDITOR_KEYS),
       note("g h: press g, then h."),
     ),
-    settingsSection(),
+    settingsSection(open === "settings"),
     h("div", { class: "dialog-actions" }, h("button", { type: "button", class: "primary", onclick: () => dialog.close() }, "Close")),
   );
   dialog.addEventListener("close", () => dialog.remove());

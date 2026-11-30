@@ -89,7 +89,7 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
     h("hr", { role: "separator" }),
     h("button", { type: "button", role: "menuitem", onclick: onLogout }, "Log out"),
     h("hr", { role: "separator" }),
-    h("button", { type: "button", role: "menuitem", onclick: showHelpDialog }, "Help"),
+    h("button", { type: "button", role: "menuitem", onclick: () => showHelpDialog() }, "Help"),
     versionLine(),
   );
   // Close the menu once an item is chosen; it stays open on a theme change, to see the result.

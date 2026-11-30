@@ -94,7 +94,7 @@ While the journal is off, Today and Journal are hidden, and dated notes are ordi
 
 ### Search and widgets
 
-The search box and the query widgets share one syntax. Every term must match; any term can be negated with `-`. While the search box is empty, the search page shows the common terms; this is the full list.
+The search box and the query widgets share one syntax. Every term must match; any term can be negated with `-`. While the search box is empty, the search page links to the Help dialog's Search section, a short version of this list; this is the full one.
 
 | Term | Finds |
 | --- | --- |

@@ -1,3 +1,4 @@
+import { showHelpDialog } from "./help";
 import { api, errorMessage } from "./api";
 import { h } from "./dom";
 import { fileUrl, noteUrl, attachmentUrl } from "../shared/links";
@@ -161,46 +162,6 @@ export function taskDetails(task: TaskResult): HTMLElement {
 }
 
 /**
- * The query syntax (Requirements: 23), shown while the box is empty: the main kinds of term, by
- * example, each with a few words. Short on purpose: a reminder, not a manual.
- */
-const HELP: [string, [string, string][]][] = [
-  [
-    "Words",
-    [
-      ["garden", "words starting with it"],
-      ['"raised beds"', "this exact phrase"],
-      ["-compost", "without it"],
-    ],
-  ],
-  [
-    "Tags and attributes",
-    [
-      ["#garden", "a tag, and tags under it"],
-      ["status:active", "an attribute's value"],
-      ["due<today+7", "compare dates or numbers"],
-      ["has:due", "any value"],
-    ],
-  ],
-  [
-    "Tasks",
-    [
-      ["is:open", "open tasks, by due date"],
-      ["is:done", "completed tasks"],
-    ],
-  ],
-  [
-    "Notes and files",
-    [
-      ["is:note", "every note"],
-      ["-is:note", "every file"],
-      ["is:broken", "links whose target is gone"],
-      ["is:unresolved", "links to notes not written yet"],
-    ],
-  ],
-];
-
-/**
  * Search (Requirements: 22–23): a box at the top, results as you type. The query is kept in the
  * address (`/search?q=…`), so going back from a note shows the same results.
  */
@@ -237,43 +198,23 @@ export function searchView(ctx: ViewContext): View {
     enterkeyhint: "search",
   });
   const status = h("p", { class: "muted search-status", role: "status" });
-  // Shown while the box is empty. Tapping an example searches for it.
-  const example = (text: string, meaning: string) =>
-    h(
-      "li",
-      {},
-      h(
-        "button",
-        {
-          type: "button",
-          class: "search-example",
-          title: `Search ${text}`,
-          onclick: () => {
-            input.value = text;
-            void run(text);
-          },
-        },
-        h("code", {}, text),
-        h("span", {}, meaning),
-      ),
-    );
+  // Shown while the box is empty: one line, and the full syntax in the Help dialog (help.ts),
+  // opened at its Search section, over this page.
   const help = h(
     "div",
     { class: "search-help" },
-    ...HELP.map(([title, rows]) =>
-      h("section", {}, h("h2", { class: "search-group" }, title), h("ul", { class: "search-examples" }, ...rows.map(([t, m]) => example(t, m)))),
-    ),
     h(
       "p",
-      { class: "search-help-note" },
-      "Terms combine: ",
-      h("code", {}, "is:open #garden due<today"),
-      ". In a note, a ",
-      h("code", {}, "```query"),
-      " block shows a search's results, and a ",
-      h("code", {}, "```tags"),
-      " block lists the tags.",
+      { class: "muted" },
+      "Words, ",
+      h("code", {}, "#tags"),
+      ", attributes such as ",
+      h("code", {}, "status:active"),
+      ", tasks with ",
+      h("code", {}, "is:open"),
+      ".",
     ),
+    h("button", { type: "button", class: "search-help-link", onclick: () => showHelpDialog("search") }, "All search terms"),
   );
   const list = h("ul", { class: "item-list search-results" });
   const taskList = h("ul", { class: "item-list search-tasks", "aria-label": "Tasks" });
