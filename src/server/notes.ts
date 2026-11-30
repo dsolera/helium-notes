@@ -170,16 +170,6 @@ export async function walkNotesFolder(notesDir: string): Promise<NotesFolder> {
   return { notes: notes.sort(byPath), files: files.sort(byPath) };
 }
 
-/** Every note file under the notes folder (see walkNotesFolder), sorted by path. */
-export async function walkNotes(notesDir: string): Promise<NoteFile[]> {
-  return (await walkNotesFolder(notesDir)).notes;
-}
-
-/** Every note under the notes folder (see walkNotes), sorted by path. */
-export async function listNotes(notesDir: string): Promise<NoteEntry[]> {
-  return (await walkNotes(notesDir)).map((n) => ({ path: n.path, modified: n.mtime }));
-}
-
 /**
  * Sent with every attachment: the browser must not guess another type, and a file opened on
  * its own (an HTML page or an SVG among the attachments) cannot run scripts or load anything.
@@ -198,7 +188,15 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
   const notesDir = join(dataDir, NOTES_DIR);
   const r = new Hono<AuthEnv>();
 
-  r.get("/notes", async (c) => c.json({ notes: await listNotes(notesDir) }));
+  /**
+   * `GET /api/notes`: every note, with when it changed, and the path of every other file
+   * (attachments), which view mode needs to resolve embeds (`![[file]]`).
+   */
+  r.get("/notes", async (c) => {
+    const { notes, files } = await walkNotesFolder(notesDir);
+    const entries: NoteEntry[] = notes.map((n) => ({ path: n.path, modified: n.mtime }));
+    return c.json({ notes: entries, files: files.map((f) => f.path) });
+  });
 
   /** `GET /api/templates`: the templates' names, for the New note dialog (templates.ts). */
   r.get("/templates", async (c) => c.json({ templates: await listTemplates(dataDir) }));
@@ -343,7 +341,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
         const text = p === path ? content : await Bun.file(file).text();
         // The lines the parser finds links on (rewriteLinks also reads the two after each).
         const lines = new Set(extractNote(md, text, p).links.map((l) => l.line));
-        const next = rewriteLinks(text, p, lines, renamed, before, after);
+        const next = rewriteLinks(text, p, lines, renamed, before, after, index.allFiles());
         if (next !== null) writes.set(p, next);
       }
 
@@ -508,13 +506,15 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
       if (!sameFile && (await stat(target).catch(() => null))) return c.json({ error: "exists" }, 409);
 
       await index.rescan();
+      const filesBefore = index.allFiles().includes(path) ? index.allFiles() : [...index.allFiles(), path];
+      const filesAfter = [...filesBefore.filter((f) => f !== path), to];
       const writes = new Map<string, string>();
-      for (const p of index.fileUsers(path)) {
+      for (const p of new Set([...index.fileUsers(path), ...index.embedCandidates(to)])) {
         const file = await resolveNotePath(notesDir, p + NOTE_EXT);
         if (!file) continue;
         const text = await Bun.file(file).text();
         const lines = new Set(extractNote(md, text, p).links.map((l) => l.line));
-        const next = rewriteFileLinks(text, p, lines, path, to);
+        const next = rewriteFileLinks(text, p, lines, path, to, filesBefore, filesAfter);
         if (next !== null) writes.set(p, next);
       }
 

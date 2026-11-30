@@ -48,7 +48,7 @@ test("the schema is pinned to its version: change one, change the other", () => 
   // would leave existing indexes without the change (tables or columns missing). When this
   // fails: bump SCHEMA_VERSION, then update both values here.
   const hash = new Bun.CryptoHasher("sha256").update(SCHEMA).digest("hex").slice(0, 16);
-  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 10, hash: "6f2c16d495f7ce1e" });
+  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 11, hash: "df65fa7eb79cc965" });
 });
 
 describe("building", () => {
@@ -332,6 +332,65 @@ describe("attachments", () => {
     expect(index.backlinks("seedlings.png")).toEqual([]);
     await rm(join(notesDir, "seedlings.png.md"));
     await index.rescan();
+  });
+});
+
+describe("embeds, ![[file]]", () => {
+  const dir = () => join(notesDir, "embeds-test");
+  beforeAll(async () => {
+    await mkdir(dir());
+    await writeFile(
+      join(dir(), "Gallery.md"),
+      "# Gallery\n![[seedlings.png]]\n![[hills-at-sunset.png|Hills]] and ![[nowhere.png]]\n![[Welcome]]\n",
+    );
+  });
+  afterAll(() => rm(dir(), { recursive: true, force: true }));
+
+  test("users of the file they resolve to, by name", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(index.fileUsers("projects/attachments/seedlings.png")).toContain("embeds-test/Gallery");
+    const hills = index.attachments().find((f) => f.path === "attachments/hills-at-sunset.png")!;
+    expect(hills.usedIn.map((n) => n.path)).toContain("embeds-test/Gallery");
+    expect(index.search(parseQuery("hills")).files[0]!.usedIn.map((n) => n.path)).toContain("embeds-test/Gallery");
+    // Found by the file's name, at its line.
+    expect(search(index, "seedlings").find((r) => r.path === "embeds-test/Gallery")!.line).toBe(1);
+  });
+
+  test("missing files and is:broken; never a backlink, even by a note's name", async () => {
+    const index = openIndex();
+    await index.ready;
+    const missing = index.missingFiles().filter((f) => f.usedIn.some((n) => n.path === "embeds-test/Gallery"));
+    expect(missing.map((f) => [f.path, f.usedIn[0]!.line])).toEqual([
+      ["nowhere.png", 2],
+      ["Welcome", 3],
+    ]);
+    const broken = search(index, "is:broken").find((r) => r.path === "embeds-test/Gallery")!;
+    expect([broken.line, broken.snippet]).toEqual([2, `Hills and nowhere.png → ${MARK_START}nowhere.png${MARK_END}`]);
+    expect(backlinks(index, "Welcome")).not.toContain("embeds-test/Gallery");
+  });
+
+  test("resolved again when files come and go", async () => {
+    const index = openIndex();
+    await index.ready;
+    await writeFile(join(dir(), "nowhere.png"), "png");
+    await mkdir(join(dir(), "attachments"));
+    await writeFile(join(dir(), "attachments", "seedlings.png"), "png");
+    try {
+      await index.rescan();
+      expect(index.missingFiles().map((f) => f.path)).not.toContain("nowhere.png");
+      expect(index.fileUsers("embeds-test/nowhere.png")).toEqual(["embeds-test/Gallery"]);
+      // A file of that name next to the note now: the embed prefers it.
+      expect(index.fileUsers("embeds-test/attachments/seedlings.png")).toEqual(["embeds-test/Gallery"]);
+      expect(index.fileUsers("projects/attachments/seedlings.png")).not.toContain("embeds-test/Gallery");
+      expect(search(index, "is:broken").find((r) => r.path === "embeds-test/Gallery")!.line).toBe(3);
+    } finally {
+      await rm(join(dir(), "nowhere.png"));
+      await rm(join(dir(), "attachments"), { recursive: true });
+      await index.rescan();
+    }
+    expect(index.fileUsers("projects/attachments/seedlings.png")).toContain("embeds-test/Gallery");
+    expect(index.missingFiles().map((f) => f.path)).toContain("nowhere.png");
   });
 });
 

@@ -1205,6 +1205,12 @@ button.danger {
   text-decoration-style: dashed;
 }
 
+/* An embed (`![[file]]`) whose file is not in the notes folder: its name, not a link (markdown.ts). */
+.markdown .embed-missing {
+  color: var(--muted);
+  text-decoration: underline dashed;
+}
+
 /*
  * A #hashtag or a [name: value] attribute, the same in view mode (a link to the search for it,
  * markdown.ts) and in the editor (editor.ts): a pill at the size of the text around it. No

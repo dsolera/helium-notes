@@ -92,6 +92,18 @@ Then Today (the calendar in the top or bottom bar) opens today's journal entry, 
 
 While the journal is off, Today and Journal are hidden, and dated notes are ordinary notes.
 
+### Links and images
+
+| Write | Shows |
+| --- | --- |
+| `[[Note]]`, `[[work/Ideas\|text]]` | a link to a note, by name; with its folder when several notes share the name |
+| `![[seedlings.png]]` | an image (or a link, for any other file) found by its name anywhere in the notes folder |
+| `![[projects/attachments/seedlings.png]]` | the same, with the folder, when several files share the name |
+| `![[seedlings.png\|Spring seedlings]]`, `![[seedlings.png\|300]]` | with alternative text, or a width in pixels (`300x200`: width and height) |
+| `![Tray](attachments/seedlings.png)`, `[list](attachments/seed%20list.txt)` | standard Markdown, relative to the note: what attaching a file inserts, and what other editors read |
+
+An embed's name is matched as a wikilink's is: exact case first, then any case. When several files have it, the one in the note's folder wins, then the one in its `attachments/` folder, then the one nearest the top of the notes folder. Renaming or moving a file or a note in Markling updates `![[…]]` embeds as it does the other links. A note cannot be embedded in another (`![[Note]]` shows as a missing file).
+
 ### Search and widgets
 
 The search box and the query widgets share one syntax. Every term must match; any term can be negated with `-`. While the search box is empty, the search page links to the Help dialog's Search section, a short version of this list; this is the full one.

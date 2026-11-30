@@ -170,6 +170,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   /** What a note that does not exist yet starts as (the blank template, once loaded). */
   let blank = `# ${name}\n\n`;
   let notes: string[] = [];
+  /** Every other file in the notes folder, to resolve embeds (`![[file]]`). */
+  let filePaths: string[] = [];
   /** The notes linking to this one, or null when they could not be loaded. */
   let backlinks: Backlink[] | null = null;
   let editor: Editor | null = null;
@@ -230,7 +232,7 @@ export function noteView(path: string, ctx: ViewContext): View {
           if (err instanceof ApiError && err.status === 404) return null;
           throw err;
         }),
-        api<{ notes: NoteEntry[] }>("GET", "/api/notes"),
+        api<{ notes: NoteEntry[]; files: string[] }>("GET", "/api/notes"),
         // The note is shown without them if they cannot be loaded.
         api<{ backlinks: Backlink[] }>("GET", `/api/backlinks?path=${enc}`).catch(() => null),
         journalInfo(),
@@ -238,6 +240,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       if (closed) return;
       note = loaded;
       notes = list.notes.map((n) => n.path);
+      filePaths = list.files ?? [];
       backlinks = links?.backlinks ?? null;
       const date = journalFolder && entryDate(path, journalFolder);
       if (journalFolder && date) journal.replaceChildren(journalNav(notes, journalFolder, date));
@@ -344,7 +347,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     render ??= createRenderer();
     const article = h("article", { class: "markdown" });
     // Safe: the renderer escapes all text and drops raw HTML from the note (markdown.ts).
-    article.innerHTML = render(note!.content, { path, notes });
+    article.innerHTML = render(note!.content, { path, notes, files: filePaths });
     article.addEventListener("change", (event) => {
       const box = event.target;
       if (box instanceof HTMLInputElement && box.classList.contains("task-checkbox")) void toggleTask(article, box);
@@ -666,6 +669,8 @@ export function noteView(path: string, ctx: ViewContext): View {
         try {
           const query = `note=${encodeURIComponent(path)}&name=${encodeURIComponent(file.name)}`;
           const { name: saved } = await api<{ name: string }>("POST", `/api/attachment?${query}`, file);
+          const attached = (folder ? folder + "/" : "") + "attachments/" + saved;
+          if (!filePaths.includes(attached)) filePaths = [...filePaths, attached];
           at.insert(attachmentMarkdown(saved), isImageName(saved));
         } catch (err) {
           failed.push(`"${file.name}": ${errorMessage(err)}`);

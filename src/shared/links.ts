@@ -99,15 +99,24 @@ export function wikilinkPath(target: string): string {
 export function resolveWikilink(target: string, from: string, notes: readonly string[]): LinkTarget {
   const t = wikilinkPath(target);
   if (!t) return { path: from, exists: true };
+  const found = findByName(t, [noteFolder(from)], notes);
+  return found ? { path: found, exists: true } : { path: t, exists: false };
+}
 
+/**
+ * The path among `paths` that a name or partial path `t` reaches, the way wikilinks resolve
+ * (resolveWikilink): with a folder, the path itself or the only one ending with it; with a name
+ * only, the one with that name. When several match, the one in the first of `preferred` folders
+ * that has one, otherwise the one nearest the top. Exact case first, then ignoring case.
+ */
+function findByName(t: string, preferred: readonly string[], paths: readonly string[]): string | undefined {
   const pick = (match: (path: string, lower: boolean) => boolean): string | undefined => {
     for (const lower of [false, true]) {
-      const found = notes.filter((n) => match(lower ? n.toLowerCase() : n, lower));
+      const found = paths.filter((n) => match(lower ? n.toLowerCase() : n, lower));
       if (found.length === 1) return found[0];
       if (found.length > 1) {
-        const folder = noteFolder(from);
         return (
-          found.find((n) => noteFolder(n) === folder) ??
+          preferred.map((folder) => found.find((n) => noteFolder(n) === folder)).find((n) => n !== undefined) ??
           [...found].sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b))[0]
         );
       }
@@ -116,9 +125,28 @@ export function resolveWikilink(target: string, from: string, notes: readonly st
   };
 
   const key = (lower: boolean) => (lower ? t.toLowerCase() : t);
-  const found = t.includes("/")
+  return t.includes("/")
     ? pick((n, lower) => n === key(lower)) ?? pick((n, lower) => n.endsWith("/" + key(lower)))
     : pick((n, lower) => noteName(n) === key(lower));
+}
+
+/** The file part of an embed target (`![[target]]`), as written: trimmed, without a leading `/`. */
+export function embedPath(target: string): string {
+  return target.trim().replace(/^\/+/, "");
+}
+
+/**
+ * Resolves an embed, `![[seedlings.png]]` or `![[projects/attachments/seedlings.png]]`, among
+ * the files of the notes folder (paths with their extensions), with the rules of wikilinks
+ * (resolveWikilink): the only file with that name; when several have it, the one in the
+ * embedding note's folder, then in its `attachments/` folder (where attaching puts files,
+ * Requirements: 29), otherwise the one nearest the top. With a folder, the file at that path or
+ * the only one ending with it. A missing file keeps the path as written.
+ */
+export function resolveEmbed(target: string, from: string, files: readonly string[]): LinkTarget {
+  const t = embedPath(target);
+  const folder = noteFolder(from);
+  const found = t ? findByName(t, [folder, folder ? folder + "/attachments" : "attachments"], files) : undefined;
   return found ? { path: found, exists: true } : { path: t, exists: false };
 }
 

@@ -188,6 +188,41 @@ describe("rendering", () => {
   });
 });
 
+describe("embeds, ![[file]]", () => {
+  const render = withoutLines();
+  const files = ["projects/attachments/seedlings.png", "projects/attachments/seed list.txt", "journal/attachments/seedlings.png"];
+  const env = { path: "projects/Garden plan", notes: NOTES, files };
+
+  test("an image is shown, through /api/file", () => {
+    expect(render("![[seedlings.png]]", env)).toBe(
+      '<p><img src="/api/file?path=projects%2Fattachments%2Fseedlings.png" alt="seedlings" loading="lazy"></p>\n',
+    );
+    expect(render("![[journal/attachments/seedlings.png|Spring seedlings]]", env)).toContain(
+      'src="/api/file?path=journal%2Fattachments%2Fseedlings.png" alt="Spring seedlings"',
+    );
+    expect(render("![[seedlings.png|300]] ![[seedlings.png|300x200]]", env)).toContain('alt="seedlings" width="300" loading');
+    expect(render("![[seedlings.png|300x200]]", env)).toContain('width="300" height="200"');
+  });
+
+  test("another file is a link, its text the name or the alternative text", () => {
+    expect(render("See ![[seed list.txt]]", env)).toBe('<p>See <a href="/api/file?path=projects%2Fattachments%2Fseed%20list.txt">seed list.txt</a></p>\n');
+    expect(render("![[seed list.txt|the list]]", env)).toContain(">the list</a>");
+  });
+
+  test("a missing file is its name, dimmed, and nothing is fetched", () => {
+    const html = render("![[gone.png|<b>x</b>]]", env);
+    expect(html).toBe('<p><span class="embed-missing" title="gone.png is not in the notes folder">&lt;b&gt;x&lt;/b&gt;</span></p>\n');
+    expect(html).not.toContain("<img");
+  });
+
+  test("not in code, not when escaped, not a wikilink", () => {
+    expect(render("`![[seedlings.png]]`", env)).toContain("<code>![[seedlings.png]]</code>");
+    expect(render("\\![[Ideas]]", env)).toContain('!<a href="/projects/Ideas" class="wikilink"');
+    expect(render("![[Ideas]]", env)).not.toContain("wikilink");
+    expect(render("![[ ]] ![[a\nb]]", env)).not.toContain("embed");
+  });
+});
+
 describe("line breaks", () => {
   const render = withoutLines();
   const env = { path: "Welcome", notes: NOTES };

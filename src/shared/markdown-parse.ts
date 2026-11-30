@@ -1,16 +1,18 @@
 import MarkdownIt, { type Delimiter, type StateCore, type StateInline, type Token } from "markdown-it";
-import { resolveRelative, wikilinkPath } from "./links";
+import { embedPath, resolveRelative, wikilinkPath } from "./links";
 import { parseDate } from "./values";
 import { widgetKind } from "./widgets";
 
 /**
  * The Markdown parser shared by the client (rendering, markdown.ts) and the server (the index):
- * CommonMark plus GFM (tables, strikethrough, autolinks, task lists), with wikilinks, hashtags,
+ * CommonMark plus GFM (tables, strikethrough, autolinks, task lists), with wikilinks, embeds
+ * (`![[file]]`), hashtags,
  * attributes (`[name: value]`) and `==highlights==`. A new line inside a paragraph is a line break (`breaks`). Raw HTML is
  * not parsed as HTML (`html: false`), so it is shown as text.
  */
 export function createParser() {
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
+  md.inline.ruler.before("image", "embed", embedRule);
   md.inline.ruler.before("link", "wikilink", wikilinkRule);
   md.inline.ruler.before("link", "hashtag", hashtagRule);
   md.inline.ruler.before("link", "attribute", attributeRule);
@@ -25,11 +27,15 @@ export type Parser = ReturnType<typeof createParser>;
 
 /** A link from a note to another note, or to a file (an image, an attachment), found in its Markdown. */
 export interface NoteLink {
-  /** `wiki`: a wikilink; `md`: a relative link to a note; `file`: a relative link or image to any other file. */
-  kind: "wiki" | "md" | "file";
+  /**
+   * `wiki`: a wikilink; `md`: a relative link to a note; `file`: a relative link or image to any
+   * other file; `embed`: a file embedded by name (`![[seedlings.png]]`).
+   */
+  kind: "wiki" | "md" | "file" | "embed";
   /**
    * Wikilink: the target as written, without `#heading` or `.md`. Markdown link: the resolved
-   * note path. File: the resolved path inside the notes folder, with its extension.
+   * note path. File: the resolved path inside the notes folder, with its extension. Embed: the
+   * file as written (embedPath), resolved against the files that exist (resolveEmbed).
    */
   target: string;
   /** Line of the note (from 0) holding the link. */
@@ -200,6 +206,19 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
           }
           break;
         }
+        case "embed": {
+          // As an image: its alternative text, or its file name.
+          const meta = token.meta as EmbedMeta;
+          const target = embedPath(meta.target);
+          lines[at] += meta.alt || target.slice(target.lastIndexOf("/") + 1);
+          hidden.push(target);
+          if (target) {
+            const item: NoteLink = { kind: "embed", target, line, context: "" };
+            links.push(item);
+            found.push({ item, at });
+          }
+          break;
+        }
         case "image": {
           // As text, not a picture: its alternative text, or its file name when it has none.
           const src = decoded(String(token.attrGet("src") ?? ""));
@@ -362,6 +381,49 @@ function markDelimiters(state: StateInline, delimiters: Delimiter[]): void {
 function markPostProcess(state: StateInline): boolean {
   markDelimiters(state, state.delimiters);
   for (const meta of state.tokens_meta) if (meta?.delimiters) markDelimiters(state, meta.delimiters);
+  return true;
+}
+
+/** What an embed token carries (embedRule). */
+export type EmbedMeta = {
+  /** The file as written, before `|`. */
+  target: string;
+  /** The text after `|`, or "" (also when it is a size). */
+  alt: string;
+  /** A size after `|` (`|300`, `|300x200`, as in Obsidian), in pixels, or null. */
+  width: number | null;
+  height: number | null;
+};
+
+/**
+ * `![[file]]`, `![[file|alt text]]` and `![[file|300]]` (`|300x200`): a file embedded by name
+ * (Requirements: 12), on one line. What follows `|` is the alternative text, or a size in pixels
+ * when it is a number (or two, with `x`), as Obsidian reads it.
+ */
+function embedRule(state: StateInline, silent: boolean): boolean {
+  const start = state.pos;
+  if (state.src.charCodeAt(start) !== 0x21 || state.src.charCodeAt(start + 1) !== 0x5b || state.src.charCodeAt(start + 2) !== 0x5b) {
+    return false;
+  }
+  const end = state.src.indexOf("]]", start + 3);
+  if (end < 0 || end > state.posMax) return false;
+  const inner = state.src.slice(start + 3, end);
+  if (/[\n[\]]/.test(inner)) return false;
+  const bar = inner.indexOf("|");
+  const target = (bar < 0 ? inner : inner.slice(0, bar)).trim();
+  if (!target) return false;
+  if (!silent) {
+    const after = bar < 0 ? "" : inner.slice(bar + 1).trim();
+    const size = /^(\d{1,5})(?:x(\d{1,5}))?$/.exec(after);
+    const meta: EmbedMeta = {
+      target,
+      alt: size ? "" : after,
+      width: size ? Number(size[1]) : null,
+      height: size?.[2] ? Number(size[2]) : null,
+    };
+    state.push("embed", "", 0).meta = meta;
+  }
+  state.pos = end + 2;
   return true;
 }
 

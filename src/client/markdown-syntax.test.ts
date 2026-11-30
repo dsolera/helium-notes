@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { GFM, parser } from "@lezer/markdown";
 import { createParser, extractNote } from "../shared/markdown-parse";
-import { Attribute, Hashtag, Highlight } from "./markdown-syntax";
+import { Attribute, Embed, Hashtag, Highlight } from "./markdown-syntax";
 
-const md = parser.configure([GFM, Highlight, Hashtag, Attribute]);
+const md = parser.configure([GFM, Highlight, Hashtag, Attribute, Embed]);
 
 /** The text of every Highlight node, as the editor would style it. */
 function highlights(src: string): string[] {
@@ -92,4 +92,41 @@ test("the editor finds the same attributes as view mode", () => {
     "[#label: x] [x: #tag]",
   ];
   for (const src of cases) expect(editorAttributes(src)).toEqual(viewAttributes(src));
+});
+
+/** What the editor marks as a link (`[x]` inside `[[x]]` or `![[x]]`), and its marks. */
+function editorLinks(src: string): string[] {
+  const found: string[] = [];
+  md.parse(src).iterate({
+    enter(node) {
+      if (node.name === "Link" || node.name === "Image") found.push(`${node.name} ${src.slice(node.from, node.to)}`);
+    },
+  });
+  return found;
+}
+
+test("the editor marks embeds the way it marks wikilinks, where view mode finds them", () => {
+  expect(editorLinks("[[Ideas]] ![[seedlings.png]] ![[seed list.txt|the list]]")).toEqual([
+    "Link [Ideas]",
+    "Link [seedlings.png]",
+    "Link [seed list.txt|the list]",
+  ]);
+  const cases = ["![[a.png]] and ![[b c.pdf|x]]", "`![[code.png]]`", "![[|x]] ![[a\nb.png]]", "- [ ] ![[task.png]]", "| ![[cell.png]] |\n| - |"];
+  // An embed: a link right after `![` that is not inside an image (lezer's own reading of `![[…]]`).
+  const embeds = (src: string) => {
+    const found: string[] = [];
+    let image = -1;
+    md.parse(src).iterate({
+      enter(node) {
+        if (node.name === "Image") image = node.to;
+        else if (node.name === "Link" && node.from >= image && src.slice(node.from - 2, node.from) === "![") {
+          found.push(src.slice(node.from + 1, node.to - 1).split("|")[0]!.trim());
+        }
+      },
+    });
+    return found;
+  };
+  const viewEmbeds = (src: string) => extractNote(viewParser, src, "Note").links.filter((l) => l.kind === "embed").map((l) => l.target);
+  for (const src of cases) expect(embeds(src)).toEqual(viewEmbeds(src));
+  expect(editorLinks("![alt](x.png)")).toEqual(["Image ![alt](x.png)"]);
 });

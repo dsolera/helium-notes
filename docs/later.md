@@ -14,17 +14,13 @@ Ideas agreed on but deliberately not built yet, with enough context to pick them
 
 **Why later.** It needs a small sync queue over all drafts rather than one saver per open editor, and overlaps with the offline and PWA work (Requirements: Mobile, PWA and offline): the service worker, background sync and quick notes written offline (requirement 34) should share it. "Full offline editing and sync of existing notes" stays out of scope; this only finishes saving edits already made.
 
-## Embed files by name, and paths from the top of the notes folder (2026-11-26)
+## Paths from the top of the notes folder (2026-11-26)
 
-**Today.** Any image or file in the notes folder can be shown or linked from any note, but only with a path relative to that note: from `journal/2026-11-25`, `![Seedlings](../projects/attachments/seedlings.png)`. A path starting with `/` is not recognised (a broken image), Obsidian's `![[seedlings.png]]` is not supported, and spaces need `<…>` or `%20`.
+**Today.** Any image or file in the notes folder can be shown or linked from any note with a path relative to that note (from `journal/2026-11-25`, `![Seedlings](../projects/attachments/seedlings.png)`), or by name with `![[seedlings.png]]` (built: decisions.md, "Embedding files by name"). A path starting with `/` is not recognised (a broken image), and spaces need `<…>` or `%20`.
 
-**Idea.**
+**Idea.** **Paths from the top of the notes folder**: `![](/projects/attachments/seedlings.png)` and `[seed list](/projects/attachments/seed-list.txt)`, resolved against `notes/` instead of the note's folder, and never outside it. Through `/api/file` as today, behind the session.
 
-* **`![[file name]]` embeds**, resolved by name like `[[Note]]` links (Requirements: Links): the only file with that name, or `![[projects/attachments/seedlings.png]]` when several share it; the same preference for the embedding note's folder. Images are shown; other files become a link. `![[file|alt text]]` sets the alternative text. In the editor they get the same colours as wikilinks.
-* **Paths from the top of the notes folder**: `![](/projects/attachments/seedlings.png)` and `[seed list](/projects/attachments/seed-list.txt)`, resolved against `notes/` instead of the note's folder, and never outside it.
-* Both go through `/api/file` as today, behind the session.
-
-**Why later.** Relative paths already work, and are what attachments will insert (Requirements: 29). These forms fit with the attachment work and with updating links when files move (Requirements: 15), which must then update `![[…]]` embeds and `/…` paths too.
+**Why later.** Relative paths and `![[…]]` already work, and relative paths are what attachments insert (Requirements: 29). Links updated when files move (Requirements: 15) must then update `/…` paths too.
 
 
 ## Delete a note's attachments with it (2026-11-27)

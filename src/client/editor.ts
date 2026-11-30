@@ -24,6 +24,7 @@ import {
   attributeNameTag,
   attributeOpenTag,
   attributeTag,
+  Embed,
   Hashtag,
   hashtagTag,
   Highlight,
@@ -217,7 +218,7 @@ export function createEditor(
         keymap.of([...shortcuts(options), ...defaultKeymap, ...historyKeymap, indentWithTab]),
         // Code blocks are coloured by their language's grammar, loaded when first used, with the
         // same classes and colours as in view mode (code-highlight.ts).
-        markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight, Hashtag, Attribute] }),
+        markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight, Hashtag, Attribute, Embed] }),
         // After #, the tags of every note, most used first (tag-completion.ts).
         autocompletion({
           override: [tagCompletion(() => api<{ tags: TagCount[] }>("GET", "/api/tags").then((r) => r.tags))],

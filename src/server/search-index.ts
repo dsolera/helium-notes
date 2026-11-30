@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { existsSync, rmSync, watch, type FSWatcher } from "node:fs";
 import { dirname, join } from "node:path";
-import { noteFolder, noteName, resolveWikilink } from "../shared/links";
+import { noteFolder, noteName, resolveEmbed, resolveWikilink } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import type { Comparison, Sort, Term } from "../shared/query";
 import { parseDate, parseNumber, relativeDate } from "../shared/values";
@@ -24,7 +24,7 @@ export function deleteIndexFiles(dataDir: string): boolean {
 }
 
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 /** The schema. */
 export const SCHEMA = `
@@ -66,8 +66,9 @@ export const SCHEMA = `
 
   CREATE TABLE links (
     note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL,          -- 'wiki', 'md' (relative link to a note) or 'file' (link or image)
+    kind TEXT NOT NULL,          -- 'wiki', 'md' (relative link to a note) or 'file' (link, image or embed)
     target TEXT NOT NULL,        -- wiki: as written, resolved when asked; md, file: the resolved path
+    embed TEXT,                  -- an embed (![[file]]): its target as written, re-resolved when files come and go
     target_key TEXT NOT NULL,    -- the target's last segment, lowercased: what backlinks look up
     line INTEGER NOT NULL,       -- from 0
     context TEXT NOT NULL        -- that line as plain text, shown under backlinks
@@ -246,6 +247,7 @@ export class NoteIndex {
   private again = false;
   private closed = false;
   private paths: string[] | null = null;
+  private filePaths: string[] | null = null;
   private built = false;
   /** Resolves once the first scan is done. */
   readonly ready: Promise<void>;
@@ -328,6 +330,7 @@ export class NoteIndex {
     this.deleteFiles();
     this.db = this.open();
     this.paths = null;
+    this.filePaths = null;
     this.built = false;
   }
 
@@ -433,7 +436,11 @@ export class NoteIndex {
     }
   }
 
-  /** Brings the attachments up to date: only their names, folders, times and sizes are indexed. */
+  /**
+   * Brings the attachments up to date: only their names, folders, times and sizes are indexed.
+   * When files came or went, embeds (`![[file]]`) are resolved again, since they find their
+   * file by name.
+   */
   private scanFiles(found: NoteFile[]): void {
     const known = new Map(
       this.db
@@ -446,6 +453,7 @@ export class NoteIndex {
     const update = this.db.prepare("UPDATE files SET mtime = ?, size = ? WHERE id = ?");
     const remove = this.db.prepare("DELETE FROM files WHERE id = ?");
     const removeFts = this.db.prepare("DELETE FROM files_fts WHERE rowid = ?");
+    let changed = false;
     this.db.transaction(() => {
       for (const f of found) {
         const row = known.get(f.path);
@@ -458,12 +466,37 @@ export class NoteIndex {
         const folder = noteFolder(f.path);
         const id = Number(insert.run(f.path, name, name.toLowerCase(), folder, f.mtime, f.size).lastInsertRowid);
         insertFts.run(id, name, folder);
+        changed = true;
       }
       for (const row of known.values()) {
         removeFts.run(row.id);
         remove.run(row.id);
+        changed = true;
+      }
+      if (!changed) return;
+      this.filePaths = null;
+      const files = this.allFiles();
+      const embeds = this.db
+        .query<{ id: number; path: string; embed: string; target: string }, []>(
+          "SELECT l.rowid AS id, n.path, l.embed, l.target FROM links l JOIN notes n ON n.id = l.note_id WHERE l.embed IS NOT NULL",
+        )
+        .all();
+      const retarget = this.db.prepare("UPDATE links SET target = ?, target_key = ? WHERE rowid = ?");
+      for (const e of embeds) {
+        const target = resolveEmbed(e.embed, e.path, files).path;
+        if (target !== e.target) retarget.run(target, noteName(target).toLowerCase(), e.id);
       }
     })();
+  }
+
+  /** Every attachment's path (every file in the notes folder that is not a note), sorted. */
+  allFiles(): string[] {
+    this.filePaths ??= this.db
+      .query<{ path: string }, []>("SELECT path FROM files")
+      .all()
+      .map((r) => r.path)
+      .sort((a, b) => a.localeCompare(b));
+    return this.filePaths;
   }
 
   private async read(f: NoteFile): Promise<string | null> {
@@ -521,9 +554,15 @@ export class NoteIndex {
       text,
       hidden,
     ]);
-    const addLink = this.db.prepare("INSERT INTO links (note_id, kind, target, target_key, line, context) VALUES (?, ?, ?, ?, ?, ?)");
+    const addLink = this.db.prepare(
+      "INSERT INTO links (note_id, kind, target, embed, target_key, line, context) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    );
     for (const l of links) {
-      addLink.run(id, l.kind, l.target, noteName(l.target).toLowerCase(), l.line, l.context.slice(0, CONTEXT_CHARS));
+      // An embed is a link to the file it resolves to now, kept as written to resolve it again.
+      const embed = l.kind === "embed" ? l.target : null;
+      const target = embed === null ? l.target : resolveEmbed(embed, f.path, this.allFiles()).path;
+      const kind = embed === null ? l.kind : "file";
+      addLink.run(id, kind, target, embed, noteName(target).toLowerCase(), l.line, l.context.slice(0, CONTEXT_CHARS));
     }
     const addTag = this.db.prepare("INSERT INTO tags (note_id, tag, line, context) VALUES (?, ?, ?, ?)");
     for (const t of tags) addTag.run(id, t.tag, t.line, t.context.slice(0, CONTEXT_CHARS));
@@ -667,13 +706,26 @@ export class NoteIndex {
     return { text: row.context ? `${row.context} → ${target}` : target, line: row.line };
   }
 
-  /** The notes with a link to the file at `path` (an image or a link): those to rewrite when it moves. */
+  /** The notes with a link to the file at `path` (an image, a link or an embed): those to rewrite when it moves. */
   fileUsers(path: string): string[] {
     return this.db
       .query<{ path: string }, [string]>(
         "SELECT DISTINCT n.path FROM links l JOIN notes n ON n.id = l.note_id WHERE l.kind = 'file' AND l.target = ?",
       )
       .all(path)
+      .map((r) => r.path);
+  }
+
+  /**
+   * The notes with an embed (`![[file]]`) by the name of `path` (an attachment's new path): a
+   * file taking that name may take the embed over from the file it reached (rename.ts).
+   */
+  embedCandidates(path: string): string[] {
+    return this.db
+      .query<{ path: string }, [string]>(
+        "SELECT DISTINCT n.path FROM links l JOIN notes n ON n.id = l.note_id WHERE l.embed IS NOT NULL AND l.target_key = ?",
+      )
+      .all(noteName(path).toLowerCase())
       .map((r) => r.path);
   }
 

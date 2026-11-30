@@ -4,7 +4,7 @@
  * files. Links resolve with the client's own rules (links.ts), so what is rewritten is exactly
  * what view mode shows as a link to the note.
  */
-import { noteFolder, noteName, resolveRelative, resolveWikilink, wikilinkPath } from "../shared/links";
+import { embedPath, noteFolder, noteName, resolveEmbed, resolveRelative, resolveWikilink, wikilinkPath, type LinkTarget } from "../shared/links";
 
 /** A note renamed or moved: paths inside the notes folder, without `.md`. */
 export interface Rename {
@@ -12,8 +12,14 @@ export interface Rename {
   to: string;
 }
 
-/** `[[target|text]]` on one line, as the wikilink rule reads it (markdown-parse.ts). */
-const WIKILINK = /\[\[([^[\]\n]+)\]\]/g;
+/**
+ * `[[target|text]]` on one line, as the wikilink rule reads it (markdown-parse.ts); not after a
+ * `!` (unless escaped, `\![[…]]`), which makes it an embed.
+ */
+const WIKILINK = /(?<!(?<!\\)!)\[\[([^[\]\n]+)\]\]/g;
+
+/** `![[file|text]]` on one line, as the embed rule reads it (markdown-parse.ts). */
+const EMBED = /(?<!\\)!\[\[([^[\]\n]+)\]\]/g;
 
 /**
  * `](href)` or `](href "title")`, the end of a Markdown link or image: the address, written
@@ -23,13 +29,19 @@ const MARKDOWN_LINK = /\]\((<[^>\n]*>|[^()\s]+)((?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\
 
 /**
  * The shortest wikilink target that resolves to `target` from the note at `from`: its name, or
- * its name with as many folders as it takes (`work/Ideas`), or its whole path.
+ * its name with as many folders as it takes (`work/Ideas`), or its whole path. With
+ * `resolveEmbed` and the files, the same for an embed (`![[seedlings.png]]`).
  */
-export function shortestWikilink(target: string, from: string, notes: readonly string[]): string {
+export function shortestWikilink(
+  target: string,
+  from: string,
+  notes: readonly string[],
+  resolve: (target: string, from: string, paths: readonly string[]) => LinkTarget = resolveWikilink,
+): string {
   const segments = target.split("/");
   for (let k = 1; k < segments.length; k++) {
     const candidate = segments.slice(-k).join("/");
-    const found = resolveWikilink(candidate, from, notes);
+    const found = resolve(candidate, from, notes);
     if (found.exists && found.path === target) return candidate;
   }
   return target;
@@ -70,6 +82,8 @@ export function relativeHref(from: string, target: string): string {
  * - A link that resolved to no note stays as it is, even if the new name now completes it.
  * - A relative Markdown link (or image) to the renamed note is recomputed; in the moved note,
  *   every relative link is recomputed from its new folder, so its images and files are found.
+ * - In the moved note, an embed (`![[file]]`) that would now reach another file (they prefer
+ *   the note's folder) is rewritten to keep its file; `files` are the attachments.
  */
 export function rewriteLinks(
   content: string,
@@ -78,6 +92,7 @@ export function rewriteLinks(
   rename: Rename,
   before: readonly string[],
   after: readonly string[],
+  files: readonly string[] = [],
 ): string | null {
   const moved = path === rename.from;
   const self = moved ? rename.to : path;
@@ -97,6 +112,7 @@ export function rewriteLinks(
       const heading = hash < 0 ? "" : written.slice(hash).trimEnd();
       return `[[${shortestWikilink(wanted, self, after)}${heading}${rest}]]`;
     });
+    if (moved) line = rewriteEmbeds(line, path, self, files, files, (target) => target);
     return rewriteMarkdownLinks(line, path, self, (target) => (target === fromMd ? rename.to + ".md" : target));
   });
 }
@@ -104,11 +120,50 @@ export function rewriteLinks(
 /**
  * The text of the note at `path` with its links to the attachment `from` (a path inside the
  * notes folder, with its extension) pointing to `to` instead, or null when nothing changes
- * (Requirements: 30, renaming or moving an attachment). Images and links alike; the same lines
- * are read, and code left alone, as for a note renamed (rewriteLinks).
+ * (Requirements: 30, renaming or moving an attachment). Images, links and embeds alike; the same
+ * lines are read, and code left alone, as for a note renamed (rewriteLinks). `before` and
+ * `after` are the attachments before and after the move: an embed is rewritten when it reached
+ * `from`, or when the new name would take it over from the file it reached.
  */
-export function rewriteFileLinks(content: string, path: string, lines: ReadonlySet<number>, from: string, to: string): string | null {
-  return editLinkLines(content, lines, (line) => rewriteMarkdownLinks(line, path, path, (target) => (target === from ? to : target)));
+export function rewriteFileLinks(
+  content: string,
+  path: string,
+  lines: ReadonlySet<number>,
+  from: string,
+  to: string,
+  before: readonly string[] = [],
+  after: readonly string[] = [],
+): string | null {
+  const move = (target: string) => (target === from ? to : target);
+  return editLinkLines(content, lines, (line) => rewriteMarkdownLinks(rewriteEmbeds(line, path, path, before, after, move), path, path, move));
+}
+
+/**
+ * Embeds (`![[file|text]]`) on one line of the note at `path`, which is at `self` once renamed:
+ * each one that reached a file (among `before`) and would not reach that file, moved by `move`,
+ * from `self` among `after`, gets the shortest target that does; `|text` is kept. Embeds of
+ * missing files stay as they are.
+ */
+function rewriteEmbeds(
+  line: string,
+  path: string,
+  self: string,
+  before: readonly string[],
+  after: readonly string[],
+  move: (target: string) => string,
+): string {
+  return line.replace(EMBED, (whole, inner: string) => {
+    const bar = inner.indexOf("|");
+    const written = bar < 0 ? inner : inner.slice(0, bar);
+    const rest = bar < 0 ? "" : inner.slice(bar);
+    if (!embedPath(written)) return whole;
+    const was = resolveEmbed(written, path, before);
+    if (!was.exists) return whole;
+    const wanted = move(was.path);
+    const now = resolveEmbed(written, self, after);
+    if (now.exists && now.path === wanted) return whole;
+    return `![[${shortestWikilink(wanted, self, after, resolveEmbed)}${rest}]]`;
+  });
 }
 
 /**

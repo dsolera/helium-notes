@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { createParser, extractNote } from "../shared/markdown-parse";
-import { codeSpans, relativeHref, rewriteLinks, shortestWikilink, validNotePath, type Rename } from "./rename";
+import { codeSpans, relativeHref, rewriteFileLinks, rewriteLinks, shortestWikilink, validNotePath, type Rename } from "./rename";
 
 const md = createParser();
 
@@ -137,4 +137,49 @@ test("names a note may have", () => {
   for (const bad of ["", "/Plan", "Plan/", "a//b", ".hidden", "a/.git/b", "..", "a/../b", " Plan", "Plan ", "a\\b", "a\0b"]) {
     expect(validNotePath(bad)).toBe(false);
   }
+});
+
+describe("embeds, ![[file]]", () => {
+  const FILES = ["projects/attachments/seedlings.png", "journal/attachments/seedlings.png", "projects/attachments/seed list.txt", "photos/hills.jpg"];
+
+  /** Rewrites `content` (the note at `path`) for an attachment moved from `from` to `to`. */
+  function moveFile(content: string, path: string, from: string, to: string): string | null {
+    const after = [...FILES.filter((f) => f !== from), to];
+    const lines = new Set(extractNote(md, content, path).links.map((l) => l.line));
+    return rewriteFileLinks(content, path, lines, from, to, FILES, after);
+  }
+
+  test("an attachment renamed or moved: its embeds follow, keeping their text", () => {
+    const text = "![[seed list.txt]] ![[attachments/seed list.txt|the list]] ![[seedlings.png]]\n";
+    expect(moveFile(text, "projects/Plan", "projects/attachments/seed list.txt", "projects/attachments/seeds.txt")).toBe(
+      "![[seeds.txt]] ![[seeds.txt|the list]] ![[seedlings.png]]\n",
+    );
+    // To a name another file has: as many folders go in as it takes.
+    expect(moveFile("![[hills.jpg|300]]\n", "Welcome", "photos/hills.jpg", "zoo/x/seed list.txt")).toBe("![[x/seed list.txt|300]]\n");
+  });
+
+  test("a new shared name: embeds of the other file keep it; code and missing files stay", () => {
+    // From journal/, ![[seedlings.png]] meant journal/attachments/; a file of that name in journal/ would take it over.
+    expect(moveFile("![[seedlings.png]] `![[seedlings.png]]` ![[gone.png]]\n", "journal/2026-11-25", "photos/hills.jpg", "journal/seedlings.png")).toBe(
+      "![[attachments/seedlings.png]] `![[seedlings.png]]` ![[gone.png]]\n",
+    );
+  });
+
+  test("a wikilink is not an embed, nor an embed a wikilink", () => {
+    expect(moveFile("[[seed list.txt]] [seeds](attachments/seed%20list.txt)\n", "projects/Plan", "projects/attachments/seed list.txt", "projects/seeds.txt")).toBe(
+      "[[seed list.txt]] [seeds](seeds.txt)\n",
+    );
+    expect(rewrite("![[Garden plan]] [[Garden plan]]\n", "Welcome", { from: "projects/Garden plan", to: "projects/Beds" }, NOTES)).toBe(
+      "![[Garden plan]] [[Beds]]\n",
+    );
+  });
+
+  test("the moved note: its embeds still reach the same files from the new folder", () => {
+    const lines = (t: string) => new Set(extractNote(md, t, "projects/Plan").links.map((l) => l.line));
+    const text = "![[seedlings.png]] ![[seed list.txt]]\n";
+    const rename = { from: "projects/Plan", to: "journal/Plan" };
+    expect(rewriteLinks(text, "projects/Plan", lines(text), rename, ["projects/Plan"], ["journal/Plan"], FILES)).toBe(
+      "![[projects/attachments/seedlings.png]] ![[seed list.txt]]\n",
+    );
+  });
 });

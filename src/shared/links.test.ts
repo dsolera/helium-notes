@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { attachmentMarkdown, isImageName, resolveRelative } from "./links";
+import { attachmentMarkdown, isImageName, resolveEmbed, resolveRelative } from "./links";
 
 describe("attachment links", () => {
   test("images are embedded, other files linked", () => {
@@ -16,5 +16,39 @@ describe("attachment links", () => {
     const href = /\]\((.*)\)$/.exec(md)![1]!;
     expect(resolveRelative(href, "projects/Plan")).toBe("projects/attachments/plan (v2) [final] #3?.pdf");
     expect(attachmentMarkdown("città 100%.jpg")).toBe("![città 100%](attachments/città%20100%25.jpg)");
+  });
+});
+
+describe("embeds, ![[file]]", () => {
+  const FILES = [
+    "projects/attachments/seedlings.png",
+    "journal/attachments/seedlings.png",
+    "projects/attachments/seed list.txt",
+    "photos/Hills.JPG",
+    "photos/2026/Hills.JPG",
+    "projects/plan.pdf",
+    "plan.pdf",
+  ];
+
+  test("the only file with that name, by name or by path", () => {
+    expect(resolveEmbed("seed list.txt", "Welcome", FILES)).toEqual({ path: "projects/attachments/seed list.txt", exists: true });
+    expect(resolveEmbed("journal/attachments/seedlings.png", "projects/Plan", FILES).path).toBe("journal/attachments/seedlings.png");
+    expect(resolveEmbed("/attachments/seed list.txt", "Welcome", FILES).path).toBe("projects/attachments/seed list.txt");
+    expect(resolveEmbed("hills.jpg", "Welcome", FILES).path).toBe("photos/Hills.JPG");
+  });
+
+  test("a shared name prefers the note's folder, then its attachments folder, then the top", () => {
+    expect(resolveEmbed("seedlings.png", "projects/Plan", FILES).path).toBe("projects/attachments/seedlings.png");
+    expect(resolveEmbed("seedlings.png", "journal/2026-11-25", FILES).path).toBe("journal/attachments/seedlings.png");
+    expect(resolveEmbed("plan.pdf", "projects/Plan", FILES).path).toBe("projects/plan.pdf");
+    expect(resolveEmbed("plan.pdf", "Welcome", FILES).path).toBe("plan.pdf");
+    expect(resolveEmbed("Hills.JPG", "photos/2026/Trip", FILES).path).toBe("photos/2026/Hills.JPG");
+    expect(resolveEmbed("Hills.JPG", "Welcome", FILES).path).toBe("photos/Hills.JPG");
+  });
+
+  test("a missing file keeps the path as written; never a note", () => {
+    expect(resolveEmbed("gone.png", "projects/Plan", FILES)).toEqual({ path: "gone.png", exists: false });
+    expect(resolveEmbed("old/seedlings.png", "projects/Plan", FILES)).toEqual({ path: "old/seedlings.png", exists: false });
+    expect(resolveEmbed("seedlings", "projects/Plan", FILES).exists).toBe(false);
   });
 });

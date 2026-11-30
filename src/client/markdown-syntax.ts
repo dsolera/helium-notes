@@ -118,3 +118,30 @@ export const Attribute: MarkdownConfig = {
     },
   ],
 };
+
+/**
+ * `![[file]]` embeds for the editor's Markdown parser, with view mode's rule (embedRule in
+ * markdown-parse.ts): `![[`, a target that is not empty before any `|`, `]]` on the same line,
+ * no bracket in between. Without it the parser reads an image. A wikilink, `[[Note]]`, reads as
+ * a link `[Note]` between two plain brackets; the embed is marked the same way (`![` and `]`
+ * plain, the link `[file]` inside), so both get the same colours.
+ */
+export const Embed: MarkdownConfig = {
+  parseInline: [
+    {
+      name: "Embed",
+      parse(cx, next, pos) {
+        if (next !== 33 || cx.char(pos + 1) !== 91 || cx.char(pos + 2) !== 91) return -1;
+        const rest = cx.slice(pos + 3, cx.end);
+        const close = rest.indexOf("]]");
+        if (close < 0) return -1;
+        const inner = rest.slice(0, close);
+        if (/[\n[\]]/.test(inner) || !inner.split("|")[0]!.trim()) return -1;
+        const end = pos + 3 + close + 2;
+        cx.addElement(cx.elt("Link", pos + 2, end - 1, [cx.elt("LinkMark", pos + 2, pos + 3), cx.elt("LinkMark", end - 2, end - 1)]));
+        return end;
+      },
+      before: "Image",
+    },
+  ],
+};

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseQuery } from "../shared/query";
@@ -170,5 +170,39 @@ describe("refused", () => {
     expect((await post("not json")).status).toBe(400);
     expect((await post(JSON.stringify({ path: "Welcome", to: "X" }))).status).toBe(400);
     expect((await post(JSON.stringify({ path: "Welcome", to: "X", base: "v" }), false)).status).toBe(401);
+  });
+});
+
+describe("embeds, ![[file]]", () => {
+  const moveFile = (path: string, to: string) =>
+    api.fetch(
+      new Request("http://markling.test/api/attachment/rename", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({ path, to }),
+      }),
+      {},
+    );
+
+  test("an attachment renamed: embeds of it follow, in every note", async () => {
+    await writeFile(join(notes, "Gallery.md"), "![[seedlings.png|Tray]] and ![[projects/attachments/seed-list.txt]]\n");
+    await writeFile(join(notes, "projects/Beds.md"), "![[seedlings.png]]\n");
+    await index.rescan();
+    const res = await moveFile("projects/attachments/seedlings.png", "photos/tray.png");
+    expect(((await res.json()) as { updated: string[] }).updated).toEqual(["Gallery", "projects/Beds", "projects/Garden plan"]);
+    expect(await read("Gallery")).toBe("![[tray.png|Tray]] and ![[projects/attachments/seed-list.txt]]\n");
+    expect(await read("projects/Beds")).toBe("![[tray.png]]\n");
+    expect(index.fileUsers("photos/tray.png").sort()).toEqual(["Gallery", "projects/Beds", "projects/Garden plan"]);
+  });
+
+  test("a note moved: its embeds still reach the same files", async () => {
+    await mkdir(join(notes, "journal/attachments"), { recursive: true });
+    await writeFile(join(notes, "journal/attachments/seedlings.png"), "png");
+    await writeFile(join(notes, "projects/Beds.md"), "![[seedlings.png]] ![[seed-list.txt]]\n");
+    await index.rescan();
+    const res = await rename("projects/Beds", "journal/Beds");
+    expect(res.status).toBe(200);
+    expect(await read("journal/Beds")).toBe("![[projects/attachments/seedlings.png]] ![[seed-list.txt]]\n");
+    expect(index.fileUsers("projects/attachments/seedlings.png")).toContain("journal/Beds");
   });
 });

@@ -1,5 +1,5 @@
-import { attributeUrl, fileUrl, noteUrl, resolveRelative, resolveWikilink, tagUrl } from "../shared/links";
-import { createParser } from "../shared/markdown-parse";
+import { attributeUrl, fileUrl, isImageName, noteUrl, resolveEmbed, resolveRelative, resolveWikilink, tagUrl } from "../shared/links";
+import { createParser, type EmbedMeta } from "../shared/markdown-parse";
 import { widgetKind } from "../shared/widgets";
 
 /** What the renderer needs to know about the note being rendered. */
@@ -8,11 +8,13 @@ export interface RenderEnv {
   path: string;
   /** Every existing note's path, to resolve wikilinks. */
   notes: readonly string[];
+  /** Every other file in the notes folder, with its extension, to resolve embeds (`![[file]]`). */
+  files?: readonly string[];
 }
 
 /**
  * Markdown to HTML: CommonMark plus GFM (tables, strikethrough, autolinks, task lists), with
- * wikilinks, hashtags and attributes (both links to their search) and `==highlights==`. A new
+ * wikilinks, embeds (`![[file]]`), hashtags and attributes (both links to their search) and `==highlights==`. A new
  * line inside a paragraph is shown as a line break, as typed (`breaks`), rather than joined into
  * one line as CommonMark does. Raw HTML in notes is shown as text, never inserted into the page,
  * so a note cannot run scripts; markdown-it also refuses `javascript:` and similar link targets.
@@ -26,6 +28,23 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     const cls = link.exists ? "wikilink" : "wikilink missing";
     const title = link.exists ? "" : ` title="${md.utils.escapeHtml(`${link.path} does not exist yet`)}"`;
     return `<a href="${md.utils.escapeHtml(noteUrl(link.path))}" class="${cls}" data-nav${title}>${md.utils.escapeHtml(text)}</a>`;
+  };
+
+  // An embed (`![[file]]`), resolved by name among the files (links.ts): an image is shown, any
+  // other file is a link to it, both through /api/file. A missing file is its name, dimmed, and
+  // nothing is fetched.
+  md.renderer.rules.embed = (tokens, idx, _options, env) => {
+    const { path, files } = env as unknown as RenderEnv;
+    const { target, alt, width, height } = tokens[idx]!.meta as EmbedMeta;
+    const e = md.utils.escapeHtml;
+    const file = resolveEmbed(target, path, files ?? []);
+    const name = file.path.slice(file.path.lastIndexOf("/") + 1);
+    const text = alt || name;
+    if (!file.exists) return `<span class="embed-missing" title="${e(`${file.path} is not in the notes folder`)}">${e(text)}</span>`;
+    const src = e(fileUrl(file.path));
+    if (!isImageName(file.path)) return `<a href="${src}">${e(text)}</a>`;
+    const size = (width ? ` width="${width}"` : "") + (height ? ` height="${height}"` : "");
+    return `<img src="${src}" alt="${e(alt || name.replace(/\.[^.]*$/, ""))}"${size} loading="lazy">`;
   };
 
   // A hashtag is a link to the search for it, shown as a pill (styles.css).

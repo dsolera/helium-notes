@@ -43,6 +43,24 @@ describe("links", () => {
   });
 });
 
+describe("embeds, ![[file]]", () => {
+  test("files embedded by name, as written; read as their alternative text or file name", () => {
+    const { links, text, hidden } = extract("![[seedlings.png]]\n\nSee ![[/attachments/seed list.txt|the list]] and ![[plan.pdf|300]].\n");
+    expect(links).toEqual([
+      { kind: "embed", target: "seedlings.png", line: 0, context: "seedlings.png" },
+      { kind: "embed", target: "attachments/seed list.txt", line: 2, context: "See the list and plan.pdf." },
+      { kind: "embed", target: "plan.pdf", line: 2, context: "See the list and plan.pdf." },
+    ]);
+    expect(text).toBe("seedlings.png\nSee the list and plan.pdf.");
+    expect(hidden).toBe("seedlings.png\nattachments/seed list.txt\nplan.pdf");
+  });
+
+  test("not in code, not escaped (then a wikilink), not empty or across lines", () => {
+    const { links } = extract("`![[a.png]]`\n\n```\n![[b.png]]\n```\n\n\\![[Ideas]] ![[ ]] ![[|x]] ![[c\nd.png]]\n");
+    expect(links.map((l) => [l.kind, l.target])).toEqual([["wiki", "Ideas"]]);
+  });
+});
+
 describe("tags", () => {
   test("anywhere in the text, lowercased, nested", () => {
     const { tags } = extract("# Title\n\nA #Garden note.\n- item #project/Veg, done\n\n#a #b\n");
