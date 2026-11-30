@@ -12,7 +12,7 @@ import { HOME_PATH } from "../shared/home";
 import { noteFolder } from "../shared/links";
 import { ATTACHMENTS_DIR, attachmentName, isNoteName, MAX_ATTACHMENT_BYTES, numberedName, validAttachmentPath } from "./attachments";
 import { BLANK_TEMPLATE, fillTemplate, listTemplates, readDefaultTemplate, readJournalTemplate, readTemplate } from "./templates";
-import { readSettings } from "./settings";
+import { ignoreTest, readIgnoreTest, readSettings, type IgnoreTest } from "./settings";
 import { entryDate } from "../shared/journal";
 import { localDate } from "../shared/values";
 
@@ -32,21 +32,27 @@ export function noteVersion(content: string): string {
   return new Bun.CryptoHasher("sha256").update(content).digest("hex").slice(0, 32);
 }
 
-/** Whether every segment of a client path is acceptable (see resolveNotePath). */
-function validSegments(relative: string): string[] | null {
+/**
+ * Whether every segment of a client path is acceptable (see resolveNotePath): none empty, and
+ * none skipped (a dot name, or one matching `ignore` in config.yaml, read from the data folder
+ * holding `notesDir`), so an ignored file can be neither opened nor created.
+ */
+async function validSegments(notesDir: string, relative: string): Promise<string[] | null> {
   if (!relative || relative.length > 4096 || /[\\\0]/.test(relative)) return null;
   const segments = relative.split("/");
-  return segments.some((s) => s === "" || s.startsWith(".")) ? null : segments;
+  if (segments.some((s) => s === "" || s.startsWith("."))) return null;
+  const ignored = await readIgnoreTest(dirname(notesDir));
+  return segments.some(ignored) ? null : segments;
 }
 
 /**
  * Checks a path sent by the client and returns its absolute location inside the notes folder,
  * or null. Refuses anything that could leave the folder or reach a hidden file: absolute paths,
- * empty, `.` or `..` segments, names starting with a dot, backslashes and NUL. Symbolic links
+ * empty, `.` or `..` segments, names starting with a dot or ignored (config.yaml), backslashes and NUL. Symbolic links
  * are followed only when they stay inside the notes folder.
  */
 export async function resolveNotePath(notesDir: string, relative: string): Promise<string | null> {
-  const segments = validSegments(relative);
+  const segments = await validSegments(notesDir, relative);
   if (!segments) return null;
   try {
     const root = await realpath(notesDir);
@@ -63,7 +69,7 @@ export async function resolveNotePath(notesDir: string, relative: string): Promi
  * or a new path whose nearest existing folder is inside it. Null when the path is refused.
  */
 export async function resolveWritablePath(notesDir: string, relative: string): Promise<string | null> {
-  const segments = validSegments(relative);
+  const segments = await validSegments(notesDir, relative);
   if (!segments) return null;
   try {
     const root = await realpath(notesDir);
@@ -135,11 +141,12 @@ export interface NotesFolder {
 }
 
 /**
- * Every file under the notes folder, skipping dot files and folders and symbolic links: the one
- * walk used by the listing and by the index, so both see the same notes. Notes are the `.md`
+ * Every file under the notes folder, skipping dot files and folders, the names `ignored` skips
+ * (`ignore` in config.yaml) and symbolic links: the one walk used by the listing and by the
+ * index, so both see the same notes. Notes are the `.md`
  * files (`path` without `.md`); every other file is an attachment (Requirements: 2).
  */
-export async function walkNotesFolder(notesDir: string): Promise<NotesFolder> {
+export async function walkNotesFolder(notesDir: string, ignored: IgnoreTest = ignoreTest([])): Promise<NotesFolder> {
   const notes: NoteFile[] = [];
   const files: NoteFile[] = [];
   async function walk(dir: string, prefix: string): Promise<void> {
@@ -153,7 +160,7 @@ export async function walkNotesFolder(notesDir: string): Promise<NotesFolder> {
     // one at a time, a folder of thousands of files took over a second.
     await Promise.all(
       entries.map(async (entry) => {
-        if (entry.name.startsWith(".")) return;
+        if (ignored(entry.name)) return;
         const full = join(dir, entry.name);
         if (entry.isDirectory()) return walk(full, `${prefix}${entry.name}/`);
         if (!entry.isFile()) return;
@@ -193,7 +200,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
    * (attachments), which view mode needs to resolve embeds (`![[file]]`).
    */
   r.get("/notes", async (c) => {
-    const { notes, files } = await walkNotesFolder(notesDir);
+    const { notes, files } = await walkNotesFolder(notesDir, await readIgnoreTest(dataDir));
     const entries: NoteEntry[] = notes.map((n) => ({ path: n.path, modified: n.mtime }));
     return c.json({ notes: entries, files: files.map((f) => f.path) });
   });

@@ -30,6 +30,10 @@ beforeAll(async () => {
   await writeFile(join(notes, ".git", "config"), `${OUTSIDE}\n`);
   await writeFile(join(notes, ".hidden.md"), `${OUTSIDE}\n`);
   await symlink(join(dataDir, "config.yaml"), join(notes, "escape.md"));
+  // Ignored by default (config.yaml has no ignore option): Synology's thumbnail folders.
+  await mkdir(join(notes, "projects", "@eaDir", "Ideas.md"), { recursive: true });
+  await writeFile(join(notes, "projects", "@eaDir", "Ideas.md", "SYNOFILE_THUMB_M.jpg"), `${OUTSIDE}\n`);
+  await writeFile(join(notes, "projects", "@eaDir", "Thumbs.md"), `${OUTSIDE}\n`);
   await symlink(dataDir, join(notes, "escape-dir"));
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
   await index.ready;
@@ -215,6 +219,20 @@ describe("files", () => {
   });
 });
 
+describe("ignored files (ignore in config.yaml, @eaDir by default)", () => {
+  test("are not listed, indexed or found by search", async () => {
+    const { notes, files } = (await (await get("/api/notes")).json()) as { notes: { path: string }[]; files: string[] };
+    expect([...notes.map((n) => n.path), ...files].filter((p) => p.includes("@eaDir"))).toEqual([]);
+    expect(index.allPaths().filter((p) => p.includes("@eaDir"))).toEqual([]);
+  });
+
+  test("a note cannot be created in an ignored folder", async () => {
+    const res = await put("projects/@eaDir/New", { content: "x", base: null });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_path" });
+  });
+});
+
 describe("paths outside the notes folder or hidden", () => {
   const attempts = [
     "../config.yaml",
@@ -226,6 +244,8 @@ describe("paths outside the notes folder or hidden", () => {
     "projects\\..\\..\\config.yaml",
     ".git/config",
     ".hidden.md",
+    "projects/@eaDir/Ideas.md/SYNOFILE_THUMB_M.jpg",
+    "projects/@eaDir/Thumbs.md",
     "escape.md",
     "escape-dir/config.yaml",
     "Welcome.md\0.png",
@@ -239,7 +259,7 @@ describe("paths outside the notes folder or hidden", () => {
     expect(await res.text()).not.toContain(OUTSIDE);
   });
 
-  test.each(["../config", ".hidden", "escape", "escape-dir/config", "../../etc/passwd"])("note %p is refused", async (path) => {
+  test.each(["../config", ".hidden", "projects/@eaDir/Thumbs", "escape", "escape-dir/config", "../../etc/passwd"])("note %p is refused", async (path) => {
     const res = await get(`/api/note?path=${q(path)}`);
     expect(res.status).toBe(404);
     expect(await res.text()).not.toContain(OUTSIDE);

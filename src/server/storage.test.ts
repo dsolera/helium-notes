@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { ensureDataDirs } from "./storage";
 import { HOME_CONTENT } from "../shared/home";
 import { BLANK_TEMPLATE, JOURNAL_TEMPLATE } from "./templates";
-import { DEFAULT_CONFIG, readSettings } from "./settings";
+import { DEFAULT_CONFIG, ignoreTest, readSettings } from "./settings";
 
 let dataDir: string;
 beforeEach(async () => (dataDir = await mkdtemp(join(tmpdir(), "markling-storage-"))));
@@ -41,7 +41,7 @@ test("config.yaml: written again when missing, as the default changes nothing: t
   await ensureDataDirs(dataDir);
   expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe(DEFAULT_CONFIG);
   const warnings: string[] = [];
-  expect(await readSettings(dataDir, (m) => warnings.push(m))).toEqual({ journalFolder: null });
+  expect(await readSettings(dataDir, (m) => warnings.push(m))).toEqual({ journalFolder: null, ignore: ["@eaDir"] });
   expect(warnings).toEqual([]);
 });
 
@@ -49,10 +49,37 @@ test("config.yaml: an existing one is never overwritten", async () => {
   await writeFile(join(dataDir, "config.yaml"), "journal:\n  folder: Diary\n");
   await ensureDataDirs(dataDir);
   expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe("journal:\n  folder: Diary\n");
-  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Diary" });
+  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Diary", ignore: ["@eaDir"] });
 });
 
 test("config.yaml: the commented-out journal lines, uncommented, turn the journal on", async () => {
   await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(journal:|  folder:)/gm, "$1"));
-  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Journal" });
+  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Journal", ignore: ["@eaDir"] });
+});
+
+test("config.yaml: the commented-out ignore lines, uncommented, replace the default list", async () => {
+  await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(ignore:|  - )/gm, "$1"));
+  expect(await readSettings(dataDir)).toEqual({ journalFolder: null, ignore: ["@eaDir", "*.tmp"] });
+});
+
+test("config.yaml: ignore, set empty, skips only dot names; invalid, keeps the default with a warning", async () => {
+  await writeFile(join(dataDir, "config.yaml"), "ignore: []\n");
+  expect((await readSettings(dataDir)).ignore).toEqual([]);
+  await writeFile(join(dataDir, "config.yaml"), "ignore:\n");
+  expect((await readSettings(dataDir)).ignore).toEqual([]);
+  const warnings: string[] = [];
+  for (const bad of ["ignore: \"@eaDir\"\n", "ignore:\n  - a/b\n", "ignore:\n  - \"\"\n"]) {
+    await writeFile(join(dataDir, "config.yaml"), bad);
+    expect((await readSettings(dataDir, (m) => warnings.push(m))).ignore).toEqual(["@eaDir"]);
+  }
+  // Logged once: the same warning is not repeated at every read.
+  expect(warnings).toEqual(["config.yaml: ignore must be a list of file or folder names; using the default (@eaDir)"]);
+});
+
+test("ignore patterns match whole names, with * and ?, and dot names always", () => {
+  const ignored = ignoreTest(["@eaDir", "*.tmp", "Thumbs?.db"]);
+  expect(["@eaDir", "notes.tmp", "Thumbs1.db", ".git", ".x.md"].every(ignored)).toBe(true);
+  expect(["@eaDir2", "my @eaDir", "notes.tmp.md", "Thumbs.db", "Ideas.md"].some(ignored)).toBe(false);
+  expect(ignoreTest([])(".git")).toBe(true);
+  expect(ignoreTest([])("@eaDir")).toBe(false);
 });

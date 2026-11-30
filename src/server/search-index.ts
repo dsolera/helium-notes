@@ -5,6 +5,7 @@ import { noteFolder, noteName, resolveEmbed, resolveWikilink } from "../shared/l
 import { createParser, extractNote } from "../shared/markdown-parse";
 import type { Comparison, Sort, Term } from "../shared/query";
 import { parseDate, parseNumber, relativeDate } from "../shared/values";
+import { DEFAULT_IGNORE, ignoreTest, readIgnoreTest, type IgnoreTest } from "./settings";
 import { MAX_NOTE_BYTES, NOTE_EXT, walkNotesFolder, type NoteFile } from "./notes";
 import { NOTES_DIR } from "./storage";
 
@@ -237,7 +238,10 @@ export interface IndexOptions {
 export class NoteIndex {
   private db: Database;
   private readonly file: string;
+  private readonly dataDir: string;
   private readonly notesDir: string;
+  /** Names skipped in the notes folder, from config.yaml, read again at every scan. */
+  private ignored: IgnoreTest = ignoreTest(DEFAULT_IGNORE);
   private readonly md = createParser();
   private readonly log: (message: string) => void;
   private watcher: FSWatcher | null = null;
@@ -254,6 +258,7 @@ export class NoteIndex {
 
   constructor(dataDir: string, options: IndexOptions = {}) {
     this.file = join(dataDir, INDEX_FILE);
+    this.dataDir = dataDir;
     this.notesDir = join(dataDir, NOTES_DIR);
     this.log = options.log ?? console.log;
     this.db = this.open();
@@ -345,9 +350,10 @@ export class NoteIndex {
   private startWatching(debounceMs: number): void {
     try {
       this.watcher = watch(this.notesDir, { recursive: true }, (_event, filename) => {
-        // Dot files and folders (.git, Markling's own temporary files) are not notes.
+        // Dot files and folders (.git, Markling's own temporary files) and ignored names
+        // (config.yaml, as of the last scan) are not notes.
         const name = filename?.toString();
-        if (name && name.split(/[/\\]/).some((s) => s.startsWith("."))) return;
+        if (name && name.split(/[/\\]/).some(this.ignored)) return;
         if (this.debounce) clearTimeout(this.debounce);
         this.debounce = setTimeout(() => {
           this.debounce = null;
@@ -398,7 +404,8 @@ export class NoteIndex {
       this.log(`Index: ${INDEX_FILE} was deleted, rebuilding it`);
       this.reset();
     }
-    const { notes: files, files: attachments } = await walkNotesFolder(this.notesDir);
+    this.ignored = await readIgnoreTest(this.dataDir);
+    const { notes: files, files: attachments } = await walkNotesFolder(this.notesDir, this.ignored);
     if (this.closed) return;
     this.scanFiles(attachments);
     const known = new Map(

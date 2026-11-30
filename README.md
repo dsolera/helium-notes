@@ -92,6 +92,16 @@ Then Today (the calendar in the top or bottom bar) opens today's journal entry, 
 
 While the journal is off, Today and Journal are hidden, and dated notes are ordinary notes.
 
+### Ignored files
+
+Files and folders whose names start with a dot (`.git`) are always skipped. `ignore` in `/data/config.yaml` lists more names to skip at any depth, with `*` and `?` as wildcards: they are not listed, indexed or opened, and no note can be created among them. Without the option the list is `@eaDir`, the thumbnail folders a Synology NAS adds to every folder it indexes. Setting it replaces that list, so keep `@eaDir` in it if you need it; `ignore: []` skips only dot names. A change is picked up by the index at its next periodic re-scan (every 5 minutes), or at once on a restart; the listing and opening files follow it at once.
+
+```yaml
+ignore:
+  - "@eaDir"
+  - "*.tmp"
+```
+
 ### Links and images
 
 | Write | Shows |
