@@ -6,7 +6,7 @@ describe("query parser", () => {
     expect(parseQuery(`garden "raised beds"  #Project`)).toEqual([
       { kind: "word", text: "garden", negated: false },
       { kind: "phrase", text: "raised beds", negated: false },
-      { kind: "tag", tag: "project", negated: false },
+      { kind: "tag", tags: ["project"], negated: false },
     ]);
   });
 
@@ -14,7 +14,7 @@ describe("query parser", () => {
     expect(parseQuery(`-basil -"olive oil" -#work - x`)).toEqual([
       { kind: "word", text: "basil", negated: true },
       { kind: "phrase", text: "olive oil", negated: true },
-      { kind: "tag", tag: "work", negated: true },
+      { kind: "tag", tags: ["work"], negated: true },
       { kind: "word", text: "-", negated: false },
       { kind: "word", text: "x", negated: false },
     ]);
@@ -27,9 +27,26 @@ describe("query parser", () => {
 
   test("nested tags, trailing punctuation, and # alone or with digits only", () => {
     expect(parseQuery("#project/garden, #1 #")).toEqual([
-      { kind: "tag", tag: "project/garden", negated: false },
+      { kind: "tag", tags: ["project/garden"], negated: false },
       { kind: "word", text: "#1", negated: false },
       { kind: "word", text: "#", negated: false },
+    ]);
+  });
+
+  test("tag alternatives: any of them, with or without # after the comma", () => {
+    expect(parseQuery("#garden,work -#Journal,#diary/old,journal #a,1 #b,")).toEqual([
+      { kind: "tag", tags: ["garden", "work"], negated: false },
+      { kind: "tag", tags: ["journal", "diary/old"], negated: true },
+      // Digits only is not a tag: it ends the list, and is dropped with the rest.
+      { kind: "tag", tags: ["a"], negated: false },
+      { kind: "tag", tags: ["b"], negated: false },
+    ]);
+  });
+
+  test("is:tagged", () => {
+    expect(parseQuery("is:tagged -is:Tagged")).toEqual([
+      { kind: "is", what: "tagged", negated: false },
+      { kind: "is", what: "tagged", negated: true },
     ]);
   });
 

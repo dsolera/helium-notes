@@ -94,3 +94,15 @@ is:note
 ```tags sort=name
 #garden
 ```
+
+## Some tags, leaving one out
+
+```tags sort=name
+#garden #work -#garden/fruit
+```
+
+## Every tag but the journal's
+
+```tags
+-#journal
+```

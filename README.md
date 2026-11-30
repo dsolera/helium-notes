@@ -101,6 +101,7 @@ The search box and the query widgets share one syntax. Every term must match; an
 | `garden` | notes with a word starting with it, and files by name |
 | `"raised beds"` | these words in this order |
 | `#garden` | notes with the tag, or a tag under it (`#garden/veg`) |
+| `#garden,work` | notes with any of these tags (`#garden,#work` too) |
 | `status:active` | notes with the attribute `[status: active]` |
 | `with:"Anna B"` | an attribute value with spaces, in quotes |
 | `servings>2`, `due<=today+7` | compare with `<` `<=` `>` `>=`: as dates (`today`, `tomorrow`, `yesterday`, `today+7`), numbers or text |
@@ -109,6 +110,7 @@ The search box and the query widgets share one syntax. Every term must match; an
 | `is:note` | every note; `-is:note` every file |
 | `is:broken` | notes with a link or image whose target is gone |
 | `is:unresolved` | notes with a `[[link]]` to a note that does not exist yet |
+| `is:tagged` | notes with at least one tag; `-is:tagged` the notes without one |
 | `-compost`, `-#garden`, `-is:done` | without it; alone, everything else (`-is:done` is the same as `is:open`) |
 
 Terms combine: `is:open #garden due<today` lists the overdue tasks of the notes tagged `#garden`.
@@ -121,12 +123,12 @@ is:open due<=today+7
 ```
 
 ```tags sort=name
-#garden
+#garden #work -#garden/archive
 ```
 ````
 
 * `query` shows a search's results. Settings on its first line: `title="…"`, `limit=10` (1 to 100), `show=notes|tasks|files` (one group only), `sort=relevance|name|modified`, `open=top|line` (a row opens its note at the top, the default, or at the line found: the task, the matching words). The note the widget sits in is not listed among its notes.
-* `tags` lists the tags with their number of notes, nested tags under their parent. Settings: `title="…"`, `limit=20`, `sort=count|name`. A tag on its second line shows only that tag and the ones under it.
+* `tags` lists the tags with their number of notes, nested tags under their parent. Settings: `title="…"`, `limit=20`, `sort=count|name`. Inside the block, zero or more tags, separated by spaces or lines: `#garden` shows only that tag and the ones under it (with several, any of them), `-#garden/archive` leaves that tag and the ones under it out, even inside an included one. Empty, every tag. Numbers stay as counted: a parent still counts the notes of a child left out. The title opens the search for the notes with those tags: `#garden,work -#garden/archive`, or `is:tagged` for every tag.
 
 ### Install as an app
 

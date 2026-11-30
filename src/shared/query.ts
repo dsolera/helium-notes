@@ -5,6 +5,7 @@
  * - `word`: notes containing a word that starts with it (`gard` finds "garden");
  * - `"exact phrase"`: notes containing these words in this order (an unclosed quote runs to the end);
  * - `#tag`: notes with this hashtag, or one nested under it (`#project` also finds `#project/x`);
+ *   `#garden,work` (or `#garden,#work`): with any of these tags;
  * - `name:value`: an attribute with this value (`status:waiting`, `with:"Anna B"`);
  * - `name<value`, `<=`, `>`, `>=`: an attribute compared with the value, as a date, a number or
  *   text (`due<2026-12-31`, `due<today+7`, `due:tomorrow`, `servings>2`);
@@ -13,6 +14,7 @@
  * - `is:note`: every note (`is:note sort=modified` in a widget: the latest notes);
  * - `is:broken`: notes with a link or image whose file is gone, or a relative link to a missing
  *   note; `is:unresolved`: notes with a wikilink to a note that does not exist (yet);
+ * - `is:tagged`: notes with at least one tag;
  * - `-` before any of them: without it; alone, everything else (`-#tag`: every note without the
  *   tag, and every file; `-is:done` is `is:open`; `-is:note` lists files);
  *
@@ -21,13 +23,14 @@
 export type Term =
   | { kind: "word"; text: string; negated: boolean }
   | { kind: "phrase"; text: string; negated: boolean }
-  | { kind: "tag"; tag: string; negated: boolean }
+  /** Any of `tags` (one, or the alternatives of `#garden,work`). */
+  | { kind: "tag"; tags: string[]; negated: boolean }
   | { kind: "attribute"; name: string; op: Comparison; value: string; negated: boolean }
   | { kind: "has"; name: string; negated: boolean }
   | { kind: "is"; what: IsWhat; negated: boolean };
 
 /** What `is:` selects. */
-export const IS_VALUES = ["task", "open", "done", "note", "broken", "unresolved"] as const;
+export const IS_VALUES = ["task", "open", "done", "note", "broken", "unresolved", "tagged"] as const;
 export type IsWhat = (typeof IS_VALUES)[number];
 
 export type Comparison = "=" | "<" | "<=" | ">" | ">=";
@@ -91,9 +94,18 @@ export function parseQuery(input: string): Term[] {
     if (input[i] === "#") {
       const tag = TAG_CHARS.exec(input.slice(i + 1))?.[0].replace(/[/-]+$/, "");
       if (tag && /\D/.test(tag)) {
-        terms.push({ kind: "tag", tag: tag.toLowerCase(), negated });
+        const tags = [tag.toLowerCase()];
         i += 1 + tag.length;
-        // Anything glued to the tag (`#tag,`) is dropped with it.
+        // Alternatives: `#garden,work` or `#garden,#work`, any of them.
+        for (;;) {
+          const m = /^,#?([\p{L}\p{N}_/-]+)/u.exec(input.slice(i));
+          const next = m?.[1]!.replace(/[/-]+$/, "");
+          if (!m || !next || !/\D/.test(next)) break;
+          if (!tags.includes(next.toLowerCase())) tags.push(next.toLowerCase());
+          i += m[0].length;
+        }
+        terms.push({ kind: "tag", tags, negated });
+        // Anything else glued to the tag (`#tag,` or `#tag.`) is dropped with it.
         while (i < input.length && !/\s/.test(input[i]!)) i++;
         continue;
       }

@@ -204,6 +204,23 @@ describe("search", () => {
     await index.rescan();
   });
 
+  test("tag alternatives match any of them; is:tagged finds notes with any tag", async () => {
+    const index = openIndex();
+    await index.ready;
+    const garden = paths(index, "#garden");
+    const recipe = paths(index, "#recipe");
+    expect(paths(index, "#garden,recipe").sort()).toEqual([...garden, ...recipe].sort());
+    expect(paths(index, "#garden,#recipe -#project").sort()).toEqual(paths(index, "#garden,recipe -#project").sort());
+    expect(paths(index, "-#garden,recipe")).not.toContain(garden[0]);
+    const all = paths(index, "is:note");
+    const tagged = paths(index, "is:tagged");
+    expect(tagged).toEqual(expect.arrayContaining([...garden, ...recipe]));
+    expect([...tagged, ...paths(index, "is:note -is:tagged")].sort()).toEqual(all.sort());
+    // Alone, a note found by is:tagged shows its first tag's line.
+    const [first] = search(index, "is:tagged #recipe");
+    expect(first!.snippet).toContain(`${MARK_START}#recipe${MARK_END}`);
+  });
+
   test("FTS5 syntax typed in the box is searched as text, never run", async () => {
     const index = openIndex();
     await index.ready;

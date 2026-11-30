@@ -17,7 +17,7 @@ import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
 import { noteUrl, tagUrl } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
-import { parseTagsWidget, parseWidget, rowsShown, tagTree, type QueryWidget, type TagNode, type TagsWidget } from "../shared/widgets";
+import { parseTagsWidget, parseWidget, rowsShown, tagsWidgetQuery, tagTree, type QueryWidget, type TagNode, type TagsWidget } from "../shared/widgets";
 import { fileItem, lineAnchor, markedText, noteItem, taskDetails, type SearchResponse, type TaskResult } from "./search-view";
 import { setTask } from "./tasks";
 
@@ -73,7 +73,13 @@ function showError(el: HTMLElement, title: string, error: string): void {
  */
 async function fillTags(el: HTMLElement, w: TagsWidget, retried = false): Promise<void> {
   if (el.offsetHeight) el.style.minHeight = `${el.offsetHeight}px`;
-  const title = h("p", { class: "widget-title" }, w.title ?? "Tags");
+  // The title opens the search for the notes with these tags (tagsWidgetQuery), as a query
+  // widget's opens its search.
+  const title = h(
+    "p",
+    { class: "widget-title" },
+    h("a", { href: `/search?q=${encodeURIComponent(tagsWidgetQuery(w))}`, "data-nav": true }, w.title ?? "Tags"),
+  );
   let body: { tags: { tag: string; notes: number }[]; indexing: boolean };
   try {
     body = await api("GET", "/api/tags");
@@ -101,7 +107,7 @@ async function fillTags(el: HTMLElement, w: TagsWidget, retried = false): Promis
     );
   el.replaceChildren(
     title,
-    ...(tree.length ? [list] : [h("p", { class: "widget-status muted" }, w.root ? `No notes tagged #${w.root}.` : "No tags yet.")]),
+    ...(tree.length ? [list] : [h("p", { class: "widget-status muted" }, w.include.length ? `No notes tagged ${w.include.map((t) => "#" + t).join(" or ")}.` : body.tags.length ? "No tags left." : "No tags yet.")]),
     ...(more ? [more] : []),
     ...(body.indexing ? [h("p", { class: "widget-status muted" }, "The index is still being built: some tags may be missing.")] : []),
   );

@@ -640,6 +640,7 @@ export class NoteIndex {
   /** The SQL condition that `column` (a note id) has, or lacks, a broken or unresolved link. */
   private linkCondition(t: IsTerm, column: string): { sql: string; params: string[] } {
     const op = t.negated ? "NOT IN" : "IN";
+    if (t.what === "tagged") return { sql: `${column} ${op} (SELECT note_id FROM tags)`, params: [] };
     if (t.what === "broken") return { sql: `${column} ${op} (SELECT l.note_id FROM links l WHERE ${BROKEN_LINK})`, params: [] };
     const ids = [...new Set(this.unresolvedLinks().map((r) => r.note_id))];
     return { sql: `${column} ${op} (SELECT value FROM json_each(?))`, params: [JSON.stringify(ids)] };
@@ -647,6 +648,11 @@ export class NoteIndex {
 
   /** For a note found by `is:broken` or `is:unresolved` alone: the line of its first such link, with its target. */
   private linkSnippet(id: number, what: string): Found {
+    if (what === "tagged") {
+      // `is:tagged` alone: the note's first tag, as `#tag` alone shows.
+      const first = this.db.query<{ tag: string }, [number]>("SELECT tag FROM tags WHERE note_id = ? ORDER BY line LIMIT 1").get(id);
+      return first ? this.tagSnippet(id, first.tag) : { text: "", line: null };
+    }
     const row =
       what === "broken"
         ? this.db
@@ -773,8 +779,9 @@ export class NoteIndex {
       params.push(negative.map(ftsTerm).join(" OR "));
     }
     for (const t of tags) {
-      where.push(`n.id ${t.negated ? "NOT IN" : "IN"} (SELECT note_id FROM tags WHERE ${TAG_MATCH})`);
-      params.push(t.tag, t.tag.length + 1, t.tag + "/");
+      const cond = tagCondition(t);
+      where.push(`n.id ${t.negated ? "NOT IN" : "IN"} (SELECT note_id FROM tags WHERE ${cond.sql})`);
+      params.push(...cond.params);
     }
     // Attributes anywhere in the note: its own, or its list items' (every attribute pill links
     // to its search, so the note it is in must be found).
@@ -864,8 +871,9 @@ export class NoteIndex {
       } else where.push(`t.checked = ${(t.what === "done") !== t.negated ? 1 : 0}`);
     }
     for (const t of q.tags) {
-      where.push(`t.note_id ${t.negated ? "NOT IN" : "IN"} (SELECT note_id FROM tags WHERE ${TAG_MATCH})`);
-      params.push(t.tag, t.tag.length + 1, t.tag + "/");
+      const cond = tagCondition(t);
+      where.push(`t.note_id ${t.negated ? "NOT IN" : "IN"} (SELECT note_id FROM tags WHERE ${cond.sql})`);
+      params.push(...cond.params);
     }
     const own = "SELECT 1 FROM attributes a WHERE a.note_id = t.note_id AND a.item_line = t.line AND a.name = ?";
     const note = "SELECT 1 FROM attributes a WHERE a.note_id = t.note_id AND a.item_line IS NULL AND a.name = ?";
@@ -940,7 +948,7 @@ export class NoteIndex {
   /** For a note found without words: the line with the tag, attribute or link searched, marked. */
   private filterSnippet(id: number, q: Classified, now: Date): Found {
     const tag = q.tags.find((t) => !t.negated);
-    if (tag) return this.tagSnippet(id, tag.tag);
+    if (tag) return this.tagSnippet(id, tag.tags[0]!);
     const t = [...q.attributes, ...q.has].find((a) => !a.negated);
     const link = q.links.find((l) => !l.negated);
     if (!t) return link ? this.linkSnippet(id, link.what) : { text: "", line: null };
@@ -1139,8 +1147,11 @@ function classify(terms: Term[]): Classified {
   };
 }
 
-/** `is:` values that filter notes by their links rather than choosing what is searched. */
-const LINK_FILTERS = new Set<string>(["broken", "unresolved"]);
+/**
+ * `is:` values that filter notes (by their links, or by having a tag) rather than choosing what
+ * is searched.
+ */
+const LINK_FILTERS = new Set<string>(["broken", "unresolved", "tagged"]);
 
 /**
  * Links whose target is gone (`is:broken`): an image or link to a file that is not in the notes
@@ -1151,6 +1162,14 @@ const BROKEN_LINK = `((l.kind = 'file' AND NOT EXISTS (SELECT 1 FROM files f WHE
 
 /** A tag, or one nested under it: parameters tag, its length + 1, tag + "/". */
 const TAG_MATCH = "(tag = ? OR substr(tag, 1, ?) = ?)";
+
+/** A tags row matching any of the term's tags, or a tag nested under one. */
+function tagCondition(t: TagTerm): { sql: string; params: (string | number)[] } {
+  return {
+    sql: `(${t.tags.map(() => TAG_MATCH).join(" OR ")})`,
+    params: t.tags.flatMap((tag) => [tag, tag.length + 1, tag + "/"]),
+  };
+}
 
 /**
  * The SQL condition on an attribute row `a` for `name<op>value`. The value's type decides the

@@ -38,6 +38,7 @@ const SEARCH: Row[] = [
   ["garden", "notes with a word starting with it, and files by name"],
   ['"raised beds"', "these words in this order"],
   ["#garden", "notes with the tag, or a tag under it"],
+  ["#garden,work", "notes with any of these tags"],
   ["status:active", "notes with the attribute [status: active]"],
   ['with:"Anna B"', "an attribute value with spaces"],
   ["due<=today+7", "compare with < <= > >=: dates (today, tomorrow, yesterday, today+7), numbers or text"],
@@ -46,6 +47,7 @@ const SEARCH: Row[] = [
   ["is:note", "every note; -is:note every file"],
   ["is:broken", "notes with a link or image whose target is gone"],
   ["is:unresolved", "notes with a [[link]] to a note that does not exist yet"],
+  ["is:tagged", "notes with at least one tag"],
   ["-compost", "without it; works with any term"],
 ];
 
@@ -157,8 +159,12 @@ export function showHelpDialog(): void {
       example('```query title="This week" show=tasks limit=5\nis:open due<=today+7\n```'),
       note("A ", code("query"), " widget shows a search's results. Settings on its first line:"),
       rows(QUERY_SETTINGS),
-      example("```tags sort=name\n#garden\n```"),
-      note("A ", code("tags"), " widget lists the tags and their notes. A tag on its second line shows only that tag and those under it. Settings:"),
+      example("```tags sort=name\n#garden #work -#garden/archive\n```"),
+      note(
+        "A ",
+        code("tags"),
+        " widget lists the tags and their notes. Inside the block, tags to show (with those under them; any of them) and, with -, tags to leave out. Empty: every tag. Its title opens the search for those notes. Settings:",
+      ),
       rows(TAGS_SETTINGS),
     ),
     section("Templates", false, note("Placeholders in a template, filled when the note is created:"), rows(PLACEHOLDERS)),

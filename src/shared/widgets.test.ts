@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { parseTagsWidget, parseWidget, rowsShown, tagTree, widgetKind } from "./widgets";
+import { parseQuery } from "./query";
+import { parseTagsWidget, parseWidget, rowsShown, tagsWidgetQuery, tagTree, widgetKind } from "./widgets";
 
 describe("query widgets", () => {
   test("only blocks whose language is query or tags", () => {
@@ -34,18 +35,34 @@ describe("query widgets", () => {
 });
 
 describe("tags widgets", () => {
-  test("defaults, settings, and one tag to start from", () => {
-    expect(parseTagsWidget("tags", "")).toEqual({ widget: { title: null, limit: 20, sort: "count", root: null } });
+  test("defaults, settings, and tags to include or leave out", () => {
+    expect(parseTagsWidget("tags", "")).toEqual({ widget: { title: null, limit: 20, sort: "count", include: [], exclude: [] } });
     expect(parseTagsWidget('tags title="Topics" limit=5 sort=name', "  #Garden/Veg/\n")).toEqual({
-      widget: { title: "Topics", limit: 5, sort: "name", root: "garden/veg" },
+      widget: { title: "Topics", limit: 5, sort: "name", include: ["garden/veg"], exclude: [] },
     });
-    expect(parseTagsWidget("tags", "garden")).toMatchObject({ widget: { root: "garden" } });
+    expect(parseTagsWidget("tags", "garden")).toMatchObject({ widget: { include: ["garden"] } });
+    expect(parseTagsWidget("tags", "#garden #Work\n-#garden/archive, -journal #garden")).toMatchObject({
+      widget: { include: ["garden", "work"], exclude: ["garden/archive", "journal"] },
+    });
+    expect(parseTagsWidget("tags", "-#journal")).toMatchObject({ widget: { include: [], exclude: ["journal"] } });
   });
 
   test("mistakes are reported", () => {
     for (const info of ["tags sort=relevance", "tags show=notes", "tags limit=0"]) expect(parseTagsWidget(info, "")).toHaveProperty("error");
-    expect(parseTagsWidget("tags", "#a #b")).toHaveProperty("error");
+    for (const body of ["#a b c d!", "status:active", "-", "#"]) expect(parseTagsWidget("tags", body)).toHaveProperty("error");
   });
+});
+
+test("the search behind a Tags widget's title", () => {
+  expect(tagsWidgetQuery({ include: [], exclude: [] })).toBe("is:tagged");
+  expect(tagsWidgetQuery({ include: ["garden"], exclude: [] })).toBe("#garden");
+  expect(tagsWidgetQuery({ include: ["garden", "work"], exclude: ["garden/archive"] })).toBe("#garden,work -#garden/archive");
+  expect(tagsWidgetQuery({ include: [], exclude: ["journal", "inbox"] })).toBe("is:tagged -#journal -#inbox");
+  // And search reads it back as the same tags.
+  expect(parseQuery("#garden,work -#garden/archive")).toEqual([
+    { kind: "tag", tags: ["garden", "work"], negated: false },
+    { kind: "tag", tags: ["garden/archive"], negated: true },
+  ]);
 });
 
 test("the tag tree: nested under parents, most used first or by name, from a root", () => {
@@ -58,10 +75,20 @@ test("the tag tree: nested under parents, most used first or by name, from a roo
   ];
   const flat = (nodes: ReturnType<typeof tagTree>, depth = 0): string[] =>
     nodes.flatMap((n) => [`${"  ".repeat(depth)}${n.tag} ${n.notes}`, ...flat(n.children, depth + 1)]);
-  expect(flat(tagTree(tags, { sort: "count", root: null }))).toEqual(["journal 5", "garden 3", "  garden/veg 2", "  garden/fruit 1", "work 3"]);
-  expect(flat(tagTree(tags, { sort: "name", root: null }))).toEqual(["garden 3", "  garden/fruit 1", "  garden/veg 2", "journal 5", "work 3"]);
-  expect(flat(tagTree(tags, { sort: "count", root: "garden" }))).toEqual(["garden 3", "  garden/veg 2", "  garden/fruit 1"]);
-  expect(tagTree(tags, { sort: "count", root: "gard" })).toEqual([]);
+  const all = { include: [], exclude: [] };
+  expect(flat(tagTree(tags, { sort: "count", ...all }))).toEqual(["journal 5", "garden 3", "  garden/veg 2", "  garden/fruit 1", "work 3"]);
+  expect(flat(tagTree(tags, { sort: "name", ...all }))).toEqual(["garden 3", "  garden/fruit 1", "  garden/veg 2", "journal 5", "work 3"]);
+  expect(flat(tagTree(tags, { sort: "count", include: ["garden"], exclude: [] }))).toEqual(["garden 3", "  garden/veg 2", "  garden/fruit 1"]);
+  expect(tagTree(tags, { sort: "count", include: ["gard"], exclude: [] })).toEqual([]);
+  // Several: any of them. Left out: with what is under it, even inside an included tag.
+  expect(flat(tagTree(tags, { sort: "count", include: ["garden", "work"], exclude: ["garden/fruit"] }))).toEqual([
+    "garden 3",
+    "  garden/veg 2",
+    "work 3",
+  ]);
+  expect(flat(tagTree(tags, { sort: "count", include: [], exclude: ["garden", "journal"] }))).toEqual(["work 3"]);
+  // A tag whose parent is left out stands at the top.
+  expect(flat(tagTree(tags, { sort: "count", include: ["garden/veg", "work"], exclude: [] }))).toEqual(["work 3", "garden/veg 2"]);
 });
 
 describe("rows shown by a query widget (fetched with one row over its limit)", () => {

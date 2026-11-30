@@ -70,6 +70,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 22. Full-text search covers note contents, note names, hashtags, attributes and attachment names.
 23. A single query syntax is used both in the search box and in widgets, for example: `"exact phrase" #tag status:waiting due<2026-12-31 is:task`.
     * `is:broken` finds the notes with a link or image whose target is gone (a missing file, or a relative link to a missing note); `is:unresolved` the notes with a wikilink to a note that does not exist yet. Each result shows the line of the first such link.
+    * `#garden,work` finds the notes with any of these tags (or a tag under one); `is:tagged` the notes with at least one tag.
 24. Search uses a well-known, actively maintained open-source engine that runs inside the container (SQLite FTS5).
 
 ### Journal
@@ -87,7 +88,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 27. Notes can embed predefined widgets that are rendered in view mode:
     * **Query**: the notes, tasks or files matching any search query, for example all notes tagged `#pinned`. It is written as a fenced code block in the `query` language, so it stays readable in other editors. Settings on its opening line set a title, the number of rows, which group to show, how notes are sorted (best match, name, or most recently changed), and whether a row opens its note at the top (the default) or at the line the search found. Tasks can be ticked from the widget. The note holding the widget is not listed among its notes (its tasks are).
     * **Todo**: a query widget for `is:open`. Open tasks across all notes, sorted by due date, overdue items highlighted.
-    * **Tags**: all tags, sorted by number of notes (or by name), nested tags under their parent. Written as a fenced code block in the `tags` language; it may name one tag to show only that tag and the ones nested under it.
+    * **Tags**: all tags, sorted by number of notes (or by name), nested tags under their parent. Written as a fenced code block in the `tags` language; it may name zero or more tags to include (only those and the ones nested under them) and to exclude (`-#tag`: that tag and the ones nested under it). Its title links to the search for the notes with those tags.
 28. Widgets are fixed, built-in features configured with a few parameters. They are not scripts.
 
 ### Attachments

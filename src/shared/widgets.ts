@@ -9,7 +9,7 @@
  *     ```
  *
  *     ```tags limit=20 sort=name
- *     #garden
+ *     #garden #work -#garden/archive
  *     ```
  */
 import { parseSort, type Sort } from "./query";
@@ -50,8 +50,13 @@ export interface TagsWidget {
   limit: number;
   /** Most used first, or by name. */
   sort: "count" | "name";
-  /** Only this tag and the tags nested under it (lowercased, without `#`); null for all. */
-  root: string | null;
+  /**
+   * Only these tags and the tags nested under them (lowercased, without `#`); empty for every
+   * tag.
+   */
+  include: string[];
+  /** Never these tags, nor the tags nested under them, even inside an included one. */
+  exclude: string[];
 }
 
 export const DEFAULT_LIMIT = 10;
@@ -135,11 +140,13 @@ export function parseWidget(info: string, body: string): { widget: QueryWidget }
 }
 
 /**
- * The Tags widget a fenced block describes (`tags limit=… sort=count|name`). Its body is empty
- * for every tag, or one tag (`#garden`) for that tag and the ones nested under it.
+ * The Tags widget a fenced block describes (`tags limit=… sort=count|name`). Its body lists
+ * zero or more tags, separated by spaces or lines: `#garden` keeps only the tags it names and
+ * those nested under them (any of them, when several), `-#garden/archive` leaves one out with
+ * those under it. Empty: every tag.
  */
 export function parseTagsWidget(info: string, body: string): { widget: TagsWidget } | { error: string } {
-  const widget: TagsWidget = { title: null, limit: DEFAULT_TAGS_LIMIT, sort: "count", root: null };
+  const widget: TagsWidget = { title: null, limit: DEFAULT_TAGS_LIMIT, sort: "count", include: [], exclude: [] };
   const list = settings(info);
   if ("error" in list) return list;
   for (const [name, value] of list) {
@@ -153,13 +160,25 @@ export function parseTagsWidget(info: string, body: string): { widget: TagsWidge
       widget.sort = value;
     } else return { error: `Unknown setting: ${name} (title, limit, sort)` };
   }
-  const text = body.trim();
-  if (text) {
-    const tag = /^#?([\p{L}\p{N}_][\p{L}\p{N}_/-]*)$/u.exec(text)?.[1]?.replace(/[/-]+$/, "");
-    if (!tag) return { error: "Inside the block: nothing, or one tag such as #garden" };
-    widget.root = tag.toLowerCase();
+  for (const word of body.split(/[\s,]+/).filter(Boolean)) {
+    const m = /^(-?)#?([\p{L}\p{N}_][\p{L}\p{N}_/-]*)$/u.exec(word);
+    const tag = m?.[2]?.replace(/[/-]+$/, "").toLowerCase();
+    if (!m || !tag) return { error: `Inside the block: tags such as #garden, or -#garden to leave one out (not "${word}")` };
+    const list = m[1] ? widget.exclude : widget.include;
+    if (!list.includes(tag)) list.push(tag);
   }
   return { widget };
+}
+
+/**
+ * The search for the notes a Tags widget is about, for its title's link: its tags as
+ * alternatives (`#garden,work`: any of them), or any tag (`is:tagged`), without the ones left
+ * out (`-#garden/archive`). A note with an excluded tag is left out even when it also has a shown
+ * one: the search is about notes, the widget about tags.
+ */
+export function tagsWidgetQuery(widget: Pick<TagsWidget, "include" | "exclude">): string {
+  const include = widget.include.length ? "#" + widget.include.join(",") : "is:tagged";
+  return [include, ...widget.exclude.map((t) => "-#" + t)].join(" ");
 }
 
 /** A tag in the Tags widget, with the tags nested directly under it. */
@@ -172,13 +191,15 @@ export interface TagNode {
 /**
  * The tags (from `/api/tags`: every tag and every parent of a nested one, with its number of
  * notes) as a tree: each tag under its parent, each level most used first (then by name), or
- * by name. With a root, only that tag and the ones nested under it.
+ * by name. With tags to include, only those and the ones nested under them; never the excluded
+ * ones nor those under them. A tag whose parent is left out goes to the top level. Numbers stay
+ * as the index counts them: a parent still counts the notes of an excluded child.
  */
-export function tagTree(tags: readonly { tag: string; notes: number }[], widget: Pick<TagsWidget, "sort" | "root">): TagNode[] {
+export function tagTree(tags: readonly { tag: string; notes: number }[], widget: Pick<TagsWidget, "sort" | "include" | "exclude">): TagNode[] {
   const nodes = new Map<string, TagNode>();
   const top: TagNode[] = [];
-  const { root } = widget;
-  const kept = root === null ? tags : tags.filter((t) => t.tag === root || t.tag.startsWith(root + "/"));
+  const within = (tag: string, list: readonly string[]) => list.some((t) => tag === t || tag.startsWith(t + "/"));
+  const kept = tags.filter((t) => (widget.include.length === 0 || within(t.tag, widget.include)) && !within(t.tag, widget.exclude));
   // Parents first: a parent's name is a prefix of its children's, so it is shorter.
   for (const t of [...kept].sort((a, b) => a.tag.length - b.tag.length)) {
     const node: TagNode = { tag: t.tag, notes: t.notes, children: [] };
