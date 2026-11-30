@@ -3,6 +3,17 @@ import { createParser, type EmbedMeta } from "../shared/markdown-parse";
 import { widgetKind } from "../shared/widgets";
 import { dueState } from "../shared/values";
 
+/** Whether text touches a hashtag's or attribute's pill (markdown-parse.ts, `touching`). */
+type Touching = { touchesStart?: boolean; touchesEnd?: boolean };
+
+/**
+ * Classes for a pill with text right against it: its background then keeps within its
+ * characters on that side (styles.css), rather than painting over the character before it.
+ */
+function touchClasses({ touchesStart, touchesEnd }: Touching): string {
+  return (touchesStart ? " touches-start" : "") + (touchesEnd ? " touches-end" : "");
+}
+
 /** What the renderer needs to know about the note being rendered. */
 export interface RenderEnv {
   /** The note's path. */
@@ -56,8 +67,8 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
 
   // A hashtag is a link to the search for it, shown as a pill (styles.css).
   md.renderer.rules.hashtag = (tokens, idx) => {
-    const { tag } = tokens[idx]!.meta as { tag: string };
-    return `<a href="${md.utils.escapeHtml(tagUrl(tag))}" class="hashtag" data-nav>#${md.utils.escapeHtml(tag)}</a>`;
+    const { tag, ...sides } = tokens[idx]!.meta as { tag: string } & Touching;
+    return `<a href="${md.utils.escapeHtml(tagUrl(tag))}" class="hashtag${touchClasses(sides)}" data-nav>#${md.utils.escapeHtml(tag)}</a>`;
   };
 
   // An attribute is a link to the search for its value, shown as a pill (styles.css): the
@@ -65,13 +76,13 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   // A due date is coloured by how soon it is (`due-overdue`, `due-today`, `due-tomorrow`,
   // `due-soon`: within a week), on this device's date; styles.css leaves ticked tasks plain.
   md.renderer.rules.attribute = (tokens, idx, _options, env) => {
-    const { name, value } = tokens[idx]!.meta as { name: string; value: string };
+    const { name, value, ...sides } = tokens[idx]!.meta as { name: string; value: string } & Touching;
     const e = md.utils.escapeHtml;
     const due = name.toLowerCase() === "due" ? dueState(value, (env as unknown as RenderEnv).now ?? new Date()) : null;
     // A short value (a date, a number, a word or two) stays on one line: `2026-12-10` must not
     // break after a hyphen. A long one may wrap, so it never overflows a phone screen.
     const short = value.length <= 24 ? ' class="attribute-value"' : "";
-    return `<a href="${e(attributeUrl(name, value))}" class="attribute${due ? ` due-${due}` : ""}" data-nav><span class="attribute-name">${e(name)}:</span> <span${short}>${e(value)}</span></a>`;
+    return `<a href="${e(attributeUrl(name, value))}" class="attribute${due ? ` due-${due}` : ""}${touchClasses(sides)}" data-nav><span class="attribute-name">${e(name)}:</span> <span${short}>${e(value)}</span></a>`;
   };
 
   const defaultLinkOpen = md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));

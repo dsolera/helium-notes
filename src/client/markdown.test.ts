@@ -102,8 +102,19 @@ describe("rendering", () => {
 
   test("hashtags link to the search for the tag, as written", () => {
     const html = render("Plan #Garden/veg, and **#work**.", env);
-    expect(html).toContain('<a href="/search?q=%23Garden%2Fveg" class="hashtag" data-nav>#Garden/veg</a>,');
+    // The comma touches the tag: its pill keeps within it on that side (styles.css).
+    expect(html).toContain('<a href="/search?q=%23Garden%2Fveg" class="hashtag touches-end" data-nav>#Garden/veg</a>,');
     expect(html).toContain('<strong><a href="/search?q=%23work" class="hashtag" data-nav>#work</a></strong>');
+  });
+
+  test("a pill with text right against it is marked on that side, so it covers none of it", () => {
+    const cls = (src: string) => /class="(attribute|hashtag)([^"]*)"/.exec(render(src, env))![2];
+    expect(cls("ab[k: v]cd")).toBe(" touches-start touches-end");
+    expect(cls("ab[k: v] cd")).toBe(" touches-start");
+    expect(cls("[k: v]cd")).toBe(" touches-end");
+    expect(cls("a [k: v] b")).toBe("");
+    expect(cls("(#tag)")).toBe(" touches-start touches-end");
+    expect(cls("==[k: v]==")).toBe("");
   });
 
   test("not hashtags: headings, numbers, words, URLs, escapes, code and link text", () => {

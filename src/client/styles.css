@@ -1345,9 +1345,27 @@ button.danger {
 }
 
 /*
+ * With text right against a pill in view mode (`ab[due: …]`, `(#tag)`; markdown.ts), the side
+ * it touches is not widened: the widening would paint over the character before it, and behind
+ * the one after.
+ */
+.markdown .touches-start {
+  box-shadow: 0.2em 0 0 var(--pill);
+}
+
+.markdown .touches-end {
+  box-shadow: -0.2em 0 0 var(--pill);
+}
+
+.markdown .touches-start.touches-end {
+  box-shadow: none;
+}
+
+/*
  * In the editor an attribute is several spans side by side (`[`, `name:`, the value, `]`), each
- * with the classes above. Only the brackets get the pill's rounded ends and the shadows that
- * widen it, so no piece is drawn over the text of the one before it.
+ * with the classes above. Only the brackets get the pill's rounded ends, and the pill is not
+ * widened: the brackets' own space pads it, and a widening would paint over the character typed
+ * right before `[` (or behind the one after `]`).
  */
 .cm-content .attribute {
   border-radius: 0;
@@ -1356,12 +1374,10 @@ button.danger {
 
 .cm-content .attribute.attribute-open {
   border-radius: 0.35em 0 0 0.35em;
-  box-shadow: -0.2em 0 0 var(--pill);
 }
 
 .cm-content .attribute.attribute-close {
   border-radius: 0 0.35em 0.35em 0;
-  box-shadow: 0.2em 0 0 var(--pill);
 }
 
 /* A due date's pill, coloured by how soon it is (markdown.ts); the name stays dimmed. */

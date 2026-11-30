@@ -385,9 +385,20 @@ function attributeRule(state: StateInline, silent: boolean): boolean {
   if (!m || !m[2]!.trim()) return false;
   const next = state.src.charCodeAt(start + m[0].length);
   if (next === 0x28 || next === 0x5b) return false;
-  state.push("attribute", "", 0).meta = { name: m[1], value: m[2]!.trim() };
+  state.push("attribute", "", 0).meta = { name: m[1], value: m[2]!.trim(), ...touching(state.src, start, start + m[0].length) };
   state.pos = start + m[0].length;
   return true;
+}
+
+/**
+ * Whether text touches the pill drawn for `src[start, end)` (a hashtag or an attribute) on
+ * either side, with no space between: the pill then keeps within its characters on that side,
+ * or it would paint over the character before it (markdown.ts, styles.css).
+ */
+function touching(src: string, start: number, end: number): { touchesStart: boolean; touchesEnd: boolean } {
+  // Emphasis and highlight marks (`**#tag**`, `==[a: b]==`) are not shown: they touch nothing.
+  const text = (i: number) => i >= 0 && i < src.length && !/[\s*_~=]/.test(src[i]!);
+  return { touchesStart: text(start - 1), touchesEnd: text(end) };
 }
 
 /** What may come right after `#` in a hashtag: letters, digits, `_`, `-` and `/`. */
@@ -409,7 +420,7 @@ function hashtagRule(state: StateInline, silent: boolean): boolean {
   if (start > 0 && BEFORE_TAG.test(state.src[start - 1]!)) return false;
   const tag = TAG_BODY.exec(state.src.slice(start + 1, state.posMax))?.[0].replace(/[/-]+$/, "");
   if (!tag || !/\D/.test(tag)) return false;
-  if (!silent) state.push("hashtag", "", 0).meta = { tag };
+  if (!silent) state.push("hashtag", "", 0).meta = { tag, ...touching(state.src, start, start + 1 + tag.length) };
   state.pos = start + 1 + tag.length;
   return true;
 }
