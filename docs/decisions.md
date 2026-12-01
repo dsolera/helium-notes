@@ -757,7 +757,7 @@ Requirements 34. Tested headless (emulated Pixel 7) with the service worker inst
 ## Show the password at login (2026-12-01)
 
 * **What:** an eye button at the end of the login password field shows the password as text, and hides it again (a crossed-out eye). Typing a long password on a phone is error-prone, and login is the one password typed often.
-* **Login and Change password** (each of its three fields, since 0.28.3). Setup asks for the new password twice, which catches typos, and is done once.
+* **Every password field:** login, Change password (since 0.28.3) and setup (since 0.28.4), each field with its own button.
 * **Details** (views.ts, `revealablePasswordField`): the button never takes the focus (`pointerdown` is cancelled), so the caret and the phone's keyboard stay in the field. Its name and tooltip say what it does ("Show password", "Hide password"), with `aria-pressed`. The password is hidden again on submit, so password managers still see a password field to save. Chrome's tap highlight is turned off on it, as it covered the field's border.
 
 ## Opening offline: the whole app is kept at install (2026-12-01)

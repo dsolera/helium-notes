@@ -142,8 +142,8 @@ export function setupView(ctx: ViewContext): View {
       [
         usernameHint(),
         field("Setup code", code),
-        field("New password", passwordInput("password", "new-password")),
-        field("Repeat password", passwordInput("repeat", "new-password")),
+        revealablePasswordField("New password", passwordInput("password", "new-password")),
+        revealablePasswordField("Repeat password", passwordInput("repeat", "new-password")),
       ],
       async (data) => {
         if (value(data, "password") !== value(data, "repeat")) throw formError("The passwords do not match.");
