@@ -2607,3 +2607,34 @@ button.icon-only {
     min-height: max(16rem, 45vh);
   }
 }
+
+/* A password field with its Show password button inside its end (views.ts, login). */
+.password-input {
+  position: relative;
+  display: flex;
+}
+
+.password-input input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 3rem;
+}
+
+/* Inside the field's border, and without Chrome's tap highlight, which would cover it. */
+.password-toggle {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  min-height: 0;
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-radius: 0 0.5rem 0.5rem 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.password-toggle:hover,
+.password-toggle[aria-pressed="true"] {
+  color: var(--fg);
+}

@@ -1,5 +1,6 @@
 import { api, errorMessage } from "./api";
 import { field, h } from "./dom";
+import { icon } from "./header";
 
 /** A screen: its title, shown in the header, and its content. */
 export interface View {
@@ -40,6 +41,38 @@ function isInstalled(): boolean {
 
 function passwordInput(name: string, autocomplete: string): HTMLInputElement {
   return h("input", { type: "password", name, autocomplete, required: true });
+}
+
+const EYE_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>';
+
+/**
+ * A password field with a button at its end that shows the password as text, and hides it again.
+ * The button never takes the focus, so the caret (and a phone's keyboard) stays in the field.
+ * The password is hidden again on submit, so password managers see a password field.
+ */
+function revealablePasswordField(label: string, input: HTMLInputElement): HTMLElement {
+  const button = h("button", { type: "button", class: "icon-only password-toggle", "aria-label": "Show password", title: "Show password", "aria-pressed": "false" });
+  const show = (visible: boolean) => {
+    input.type = visible ? "text" : "password";
+    const name = visible ? "Hide password" : "Show password";
+    button.setAttribute("aria-label", name);
+    button.title = name;
+    button.setAttribute("aria-pressed", String(visible));
+    button.replaceChildren(icon(visible ? EYE_OFF_ICON : EYE_ICON));
+  };
+  show(false);
+  button.addEventListener("pointerdown", (e) => e.preventDefault());
+  button.addEventListener("click", () => {
+    show(input.type === "password");
+    input.focus();
+  });
+  input.addEventListener("invalid", () => show(false));
+  queueMicrotask(() => input.form?.addEventListener("submit", () => show(false)));
+  const element = h("div", { class: "field" }, h("label", { for: input.id }, label), h("div", { class: "password-input" }, input, button));
+  return element;
 }
 
 /** A form with an error line, which disables itself while submitting. */
@@ -128,11 +161,12 @@ export function setupView(ctx: ViewContext): View {
 
 export function loginView(ctx: ViewContext): View {
   const password = passwordInput("password", "current-password");
+  password.id = "login-password";
   password.autofocus = true;
   const content = h(
     "section",
     { class: "card narrow" },
-    form("Log in", [usernameHint(), field("Password", password)], async (data) => {
+    form("Log in", [usernameHint(), revealablePasswordField("Password", password)], async (data) => {
       await api("POST", "/api/auth/login", { password: value(data, "password"), installed: isInstalled() });
       ctx.restart();
     }),
