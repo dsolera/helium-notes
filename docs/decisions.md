@@ -776,6 +776,7 @@ Requirements 34. Tested headless (emulated Pixel 7) with the service worker inst
 
 Requirements 35. Tested on the production image (arm64) in a headless phone browser, posting the form Android posts; not yet from a real Android share sheet.
 
+* **Browsers:** only Chromium browsers on Android (Chrome, Edge, Samsung Internet) support share targets; an app installed from Firefox never appears in the share sheet (found on the user's phone). README says so.
 * **Manifest:** `share_target` posts `title`, `text`, `url` and `files` (any type) as `multipart/form-data` to `/share`. Android lists the installed app in its share sheet once the manifest has it.
 * **The service worker takes the post** (sw.ts), not the server: it keeps what was shared in a `share-inbox` cache (replacing an earlier share) and answers with a redirect to `/share`, so it works offline and needs nothing new on the server. Without a worker (logged out, wiped) the server answers the shell as for any address, and the page says nothing was shared. `/share` joins the reserved first segments (`RESERVED_SEGMENTS`): a top-level note called "share" is `/~/share`.
 * **Always a new note** (the user's choice over a screen asking each time, or the journal): named by the date and time as New note names one (`createNumberedNote`, shared with quick notes: "… 2" when taken), at the top of the notes folder, opened in the editor. The page is replaced in the history by the note, so Back does not share again.

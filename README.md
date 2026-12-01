@@ -164,7 +164,7 @@ Over HTTPS, Markling can be installed as an app once you are logged in: in Chrom
 
 It keeps a copy of the app itself (not your notes) on the device, so it starts even when the server cannot be reached. It always uses the server's latest version when it can. Logging out removes that copy. Browsers allow installing only over HTTPS: the development server, opened over plain HTTP, cannot be installed.
 
-Installed on Android, Markling appears in the share sheet of other apps. Whatever you share (text, a web page, photos or other files) becomes a new note named by the date and time, with the files attached, and opens for editing. Without a connection, shared text becomes a quick note, saved once the server is back; files need a connection.
+Installed on Android from Chrome (or another Chromium browser: Edge, Samsung Internet), Markling appears in the share sheet of other apps; Firefox does not support this, so install it from Chrome to share into it. Whatever you share (text, a web page, photos or other files) becomes a new note named by the date and time, with the files attached, and opens for editing. Without a connection, shared text becomes a quick note, saved once the server is back; files need a connection.
 
 ### Custom icon
 
