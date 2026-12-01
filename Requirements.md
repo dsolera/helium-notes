@@ -27,6 +27,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 4. Notes open in **view mode**, showing rendered Markdown.
     * **Home** (`/`) is a note too, `Home.md` at the top of the `notes` folder, edited like any other note. It cannot be renamed, moved or deleted from Markling. A new instance starts with one listing the recently changed notes and the tags; when it is missing, Home offers to create it with that content.
 5. Editing is **explicit**: an Edit action switches the note to the editor.
+    * The place in the note is kept both ways: the editor opens with the cursor at the line that was at the top of the screen, and Done shows the note from the line that was at the top of the editor (to the block holding it, so roughly).
 6. While editing, changes are **saved automatically** after a short pause and when the app is hidden or closed. Saving never silently overwrites a newer version of the file; a conflict is reported instead.
     * A note changed elsewhere (on another device, or by another tool) while it is open is noticed without waiting for a save: when the app returns to the foreground, and from time to time while the note is open.
     * Reloading is always **explicit**: Markling says the note was changed and offers to show the latest version, and never replaces what is on screen by itself. While editing with unsaved changes, the choice is the same as for a conflict (keep mine, or use the other version).

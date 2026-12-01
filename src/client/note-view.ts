@@ -551,21 +551,8 @@ export function noteView(path: string, ctx: ViewContext): View {
    */
   function showTargetLine(): void {
     const m = /^#L(\d+)$/.exec(location.hash);
-    const article = body.querySelector("article");
-    if (!m || !article) return;
-    const line = Number(m[1]) - 1;
-    let target: HTMLElement | null = null;
-    let targetLine = -1;
-    for (const el of article.querySelectorAll<HTMLElement>("[data-line]")) {
-      if (el.matches("input, ul, ol, table, thead, tbody")) continue;
-      const at = Number(el.dataset.line);
-      if (at <= line && at > targetLine) {
-        target = el;
-        targetLine = at;
-      }
-    }
-    if (!target) return;
-    const block = target.closest("pre") ?? target;
+    const block = m && blockAt(Number(m[1]) - 1);
+    if (!block) return;
     block.scrollIntoView({ block: "center" });
     block.classList.add("line-target");
     block.addEventListener("animationend", () => block.classList.remove("line-target"), { once: true });
@@ -700,6 +687,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   /** `fresh`: a new note, which Discard deletes (a note that does not exist yet is always one). */
   async function edit(text: string, base: string | null, saved: string | null, fresh = base === null): Promise<void> {
     if (editor) return;
+    // Where the reader was, to open the editor there (before the note is replaced).
+    const line = fresh ? null : lineInView();
     body.replaceChildren(h("p", { class: "muted" }, "Loading the editor…"));
     let createEditor: typeof import("./editor").createEditor;
     try {
@@ -735,7 +724,10 @@ export function noteView(path: string, ctx: ViewContext): View {
     // A restored draft, or edits whose base is unknown: save them now (or find the conflict).
     if (saved !== text) saver.change(text);
     // A new note: write after what its template put there (the heading), not before it.
-    editor.focus(fresh);
+    // Otherwise the cursor goes to the line that was at the top in view mode. On touch screens the
+    // note scrolls in its own box under the top bar; elsewhere the page scrolls under it.
+    if (line === null) editor.focus(fresh);
+    else editor.focusLine(line, (matchMedia("(pointer: coarse)").matches ? 0 : topBarBottom()) + 8);
   }
 
   /** The dialog shown when Done cannot save; closed by itself if a retry saves meanwhile. */
@@ -845,6 +837,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     }
     const version = saver.version;
     const text = editor.content();
+    const line = editor.lineAt(topBarBottom() + 8);
     closeEditor();
     if (version === null) {
       // A new note left without typing anything: it was never created.
@@ -856,12 +849,57 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (!notes.includes(path)) notes = [...notes, path];
     forgetTargetLine();
     showView();
-    window.scrollTo(0, 0);
+    scrollToLine(line);
+  }
+
+  /** Where the top bar ends on screen: the page scrolls under it. */
+  function topBarBottom(): number {
+    return Math.max(0, content.closest(".shell")?.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0);
+  }
+
+  /** The blocks of the note in view mode with the source line they start on (see showTargetLine). */
+  function viewBlocks(): [HTMLElement, number][] {
+    const article = body.querySelector("article");
+    if (!article) return [];
+    return [...article.querySelectorAll<HTMLElement>("[data-line]")]
+      .filter((el) => !el.matches("input, ul, ol, table, thead, tbody"))
+      .map((el) => [el, Number(el.dataset.line)]);
+  }
+
+  /**
+   * In view mode, the source line of the first block not hidden under the top bar, so editing
+   * starts where the reader was (Requirements: 5). Null at the top of the page or with no note shown.
+   */
+  function lineInView(): number | null {
+    if (window.scrollY < 1) return null;
+    const top = topBarBottom();
+    for (const [el, line] of viewBlocks()) if (el.getBoundingClientRect().bottom > top) return line;
+    return null;
+  }
+
+  /** In view mode, the block holding a source line (from 0): see showTargetLine. */
+  function blockAt(line: number): HTMLElement | null {
+    let target: HTMLElement | null = null;
+    let best = -1;
+    for (const [el, at] of viewBlocks()) {
+      if (at <= line && at > best) {
+        target = el;
+        best = at;
+      }
+    }
+    return target && (target.closest("pre") ?? target);
+  }
+
+  /** After editing: the block holding a source line just under the top bar, so reading goes on there. */
+  function scrollToLine(line: number): void {
+    const block = line > 0 ? blockAt(line) : null;
+    if (!block) return window.scrollTo(0, 0);
+    window.scrollTo(0, block.getBoundingClientRect().top + window.scrollY - topBarBottom() - 8);
   }
 
   /**
    * Drops a link to a line (`#L23`, showTargetLine) from the address when editing ends: the
-   * note is shown from the top, and the line may have moved.
+   * line may have moved, and reading goes on where editing ended.
    */
   function forgetTargetLine(): void {
     if (/^#L\d+$/.test(location.hash)) history.replaceState(history.state, "", location.pathname + location.search);

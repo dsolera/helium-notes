@@ -85,6 +85,10 @@ export interface Editor {
   setContent(content: string): void;
   /** Focuses the editor; with `atEnd`, the cursor goes after the last character (scrolled into view). */
   focus(atEnd?: boolean): void;
+  /** Puts the cursor at the start of a line (from 0), scrolled to `margin` px below the top, and focuses. */
+  focusLine(line: number, margin: number): void;
+  /** The line (from 0) shown at `y` px from the top of the window, or the nearest one. */
+  lineAt(y: number): number;
   /** Runs a toolbar action on the selection. */
   run(action: EditorAction): void;
   destroy(): void;
@@ -265,6 +269,16 @@ export function createEditor(
         view.dispatch({ selection: { anchor: end }, scrollIntoView: true });
       }
       view.focus();
+    },
+    focusLine(line, margin) {
+      const { from } = view.state.doc.line(Math.min(Math.max(line + 1, 1), view.state.doc.lines));
+      view.dispatch({ selection: { anchor: from }, effects: EditorView.scrollIntoView(from, { y: "start", yMargin: margin }) });
+      view.focus();
+    },
+    lineAt(y) {
+      const box = view.contentDOM.getBoundingClientRect();
+      const pos = view.posAtCoords({ x: box.left + 1, y: Math.min(Math.max(y, box.top), box.bottom - 1) }, false);
+      return view.state.doc.lineAt(pos).number - 1;
     },
     run(action) {
       if (action === "undo") undo(view);
