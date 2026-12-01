@@ -125,3 +125,7 @@ Ideas after the query and Tags widgets, agreed for later.
 **Idea.** The same check also does a quick web search for known vulnerabilities (CVEs, security advisories) in the components used: Bun, Hono, markdown-it, CodeMirror and Lezer, SQLite as Bun bundles it, and the Debian base image. Anything found is fixed by updating, or written down with why it does not apply to Markling. The result goes into the log in dev-environment.md, as the version checks do. `bun audit`, which checks the installed packages against the npm advisory database, could cover the npm side.
 
 **Then.** Add the step to CLAUDE.md's dependency rule.
+
+## Table of contents while editing (2026-12-01)
+
+* The table of contents (decisions.md, "Table of contents") is in view mode only. The editor could show the same dashes and list, from the headings in its syntax tree, jumping to their lines and following the cursor's section.

@@ -1,7 +1,8 @@
-import { attributeUrl, fileUrl, isImageName, noteUrl, resolveEmbed, resolveRelative, resolveWikilink, resolveWikilinkFile, tagUrl } from "../shared/links";
+import { attributeUrl, fileUrl, headingSlug, isImageName, noteUrl, resolveEmbed, resolveRelative, resolveWikilink, resolveWikilinkFile, tagUrl, wikilinkHeading, wikilinkPath } from "../shared/links";
 import { createParser, type EmbedMeta } from "../shared/markdown-parse";
 import { widgetKind } from "../shared/widgets";
 import { dueState } from "../shared/values";
+import type { Token } from "markdown-it";
 
 /** Whether text touches a hashtag's or attribute's pill (markdown-parse.ts, `touching`). */
 type Touching = { touchesStart?: boolean; touchesEnd?: boolean };
@@ -42,10 +43,17 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     const { target, text } = tokens[idx]!.meta as { target: string; text: string };
     const file = resolveWikilinkFile(target, path, files ?? []);
     if (file) return `<a href="${md.utils.escapeHtml(fileUrl(file))}" class="file-link">${md.utils.escapeHtml(text)}</a>`;
+    // With a heading (`[[Note#Heading]]`), the note opens at that section (note-view.ts). A link
+    // to a heading of this very note (`[[#Heading]]`) is an in-page link: no navigation.
+    const heading = wikilinkHeading(target);
+    const hash = heading ? `#${encodeURIComponent(headingSlug(heading))}` : "";
+    if (!wikilinkPath(target)) {
+      return `<a href="${md.utils.escapeHtml(hash || "#")}" class="wikilink">${md.utils.escapeHtml(text)}</a>`;
+    }
     const link = resolveWikilink(target, path, notes);
     const cls = link.exists ? "wikilink" : "wikilink missing";
     const title = link.exists ? "" : ` title="${md.utils.escapeHtml(`${link.path} does not exist yet`)}"`;
-    return `<a href="${md.utils.escapeHtml(noteUrl(link.path))}" class="${cls}" data-nav${title}>${md.utils.escapeHtml(text)}</a>`;
+    return `<a href="${md.utils.escapeHtml(noteUrl(link.path) + hash)}" class="${cls}" data-nav${title}>${md.utils.escapeHtml(text)}</a>`;
   };
 
   // An embed (`![[file]]`), resolved by name among the files (links.ts): an image is shown, any
@@ -135,5 +143,38 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     }
   });
 
+  // Every heading carries its anchor (headingSlug), so the table of contents (toc.ts) and links
+  // to a section (`#raised-beds`, `[[Note#Raised beds]]`) can scroll to it. An attribute of its
+  // own, not `id`: a heading could otherwise take the id of one of the app's elements.
+  md.core.ruler.push("heading_anchors", (state) => {
+    const used = new Set<string>();
+    state.tokens.forEach((token, i) => {
+      if (token.type !== "heading_open") return;
+      token.attrSet("data-anchor", uniqueAnchor(headingSlug(inlineText(state.tokens[i + 1]?.children ?? [])), used));
+    });
+  });
+
   return (source, env) => md.render(source, { ...env });
+}
+
+/** `slug`, or the first of `slug-1`, `slug-2`… not in `used` (which it joins), as GitHub numbers them. */
+export function uniqueAnchor(slug: string, used: Set<string>): string {
+  let anchor = slug;
+  for (let n = 1; used.has(anchor); n++) anchor = `${slug}-${n}`;
+  used.add(anchor);
+  return anchor;
+}
+
+/** A heading's text as shown: what its tokens display, without Markdown marks. */
+function inlineText(tokens: readonly Token[]): string {
+  let text = "";
+  for (const t of tokens) {
+    if (t.type === "text" || t.type === "code_inline" || t.type === "html_inline") text += t.content;
+    else if (t.type === "softbreak" || t.type === "hardbreak") text += " ";
+    else if (t.type === "wikilink") text += (t.meta as { text: string }).text;
+    else if (t.type === "hashtag") text += `#${(t.meta as { tag: string }).tag}`;
+    else if (t.type === "attribute") text += (t.meta as { value: string }).value;
+    else if (t.type === "image") text += inlineText(t.children ?? []);
+  }
+  return text;
 }

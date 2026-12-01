@@ -30,6 +30,7 @@ const code = (text: string) => h("code", {}, text);
 
 const WRITING: Row[] = [
   ["[[Note]]", "a link to a note; [[Note|text]] shows the text"],
+  ["[[Note#Heading]]", "a link to a section of a note; [[#Heading]] in the same note"],
   ["![[photo.jpg]]", "a file by name: an image is shown, another file linked; ![[photo.jpg|alt text]]"],
   ["[[report.pdf]]", "a link to a file by name, never shown in place"],
   ["#tag", "a tag; #garden/veg is under #garden"],

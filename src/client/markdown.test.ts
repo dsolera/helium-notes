@@ -163,7 +163,7 @@ describe("rendering", () => {
 
   test("blocks carry the line they start on", () => {
     const html = withLines("# Title\n\nText\nmore\n\n- one\n- [ ] two\n\n```ts\nx\n```\n\n| a |\n| - |\n| 1 |\n", env);
-    expect(html).toContain('<h1 data-line="0">');
+    expect(html).toContain('<h1 data-line="0" data-anchor="title">');
     expect(html).toContain('<p data-line="2">Text<br>');
     expect(html).toContain('<li data-line="5">one</li>');
     expect(html).toContain('<li class="task-list-item" data-line="6"><input type="checkbox" class="task-checkbox" data-line="6">');
@@ -318,3 +318,35 @@ describe("line breaks", () => {
   });
 });
 
+
+describe("heading anchors", () => {
+  const render = withoutLines();
+  const env = { path: "projects/Garden plan", notes: NOTES };
+
+  test("each heading gets its text as an anchor, numbered when repeated", () => {
+    const html = render("# Garden plan\n\n## Raised beds\n\n## Raised beds\n\n### Soil *and* `pH`, 2026!\n\n## Raised beds-1\n", env);
+    expect(html).toContain('<h1 data-anchor="garden-plan">');
+    expect(html).toContain('<h2 data-anchor="raised-beds">');
+    expect(html).toContain('<h2 data-anchor="raised-beds-1">');
+    expect(html).toContain('<h3 data-anchor="soil-and-ph-2026">');
+    expect(html).toContain('<h2 data-anchor="raised-beds-1-1">');
+  });
+
+  test("links, tags and other scripts read as their text", () => {
+    const html = render("## See [[Garden plan|the plan]] #todo\n\n## Café über ñ\n\n## !!!\n", env);
+    expect(html).toContain('data-anchor="see-the-plan-todo"');
+    expect(html).toContain('data-anchor="café-über-ñ"');
+    expect(html).toContain('data-anchor="section"');
+  });
+
+  test("a wikilink to a heading opens the note at that section", () => {
+    expect(render("[[Ideas#Next steps]]", env)).toContain('href="/projects/Ideas#next-steps"');
+    expect(render("[[Garden plan#Café]]", env)).toContain('href="/projects/Garden%20plan#caf%C3%A9"');
+  });
+
+  test("a wikilink to a heading of the same note is an in-page link", () => {
+    const html = render("[[#Raised beds|the beds]]", env);
+    expect(html).toContain('<a href="#raised-beds" class="wikilink">the beds</a>');
+    expect(html).not.toContain("data-nav");
+  });
+});

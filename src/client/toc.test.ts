@@ -1,0 +1,61 @@
+import { describe, expect, test } from "bun:test";
+import { currentIndex, tocEntries, type TocHeading } from "./toc";
+
+const heading = (level: number, text: string): TocHeading => ({ level, text, anchor: text.toLowerCase() });
+
+describe("table of contents entries", () => {
+  test("leave out the note's title and indent by level", () => {
+    const entries = tocEntries([heading(1, "Plan"), heading(2, "Layout"), heading(3, "Beds"), heading(2, "Soil")]);
+    expect(entries.map((e) => [e.text, e.depth])).toEqual([
+      ["Layout", 0],
+      ["Beds", 1],
+      ["Soil", 0],
+    ]);
+  });
+
+  test("the title at the top goes even with other # headings", () => {
+    const entries = tocEntries([{ ...heading(1, "Plan"), top: true }, heading(2, "A"), heading(1, "B"), heading(2, "C")]);
+    expect(entries.map((e) => [e.text, e.depth])).toEqual([
+      ["A", 1],
+      ["B", 0],
+      ["C", 1],
+    ]);
+  });
+
+  test("keep every # heading when there are several and none at the top", () => {
+    const entries = tocEntries([heading(1, "One"), heading(1, "Two"), heading(2, "Two a")]);
+    expect(entries.map((e) => [e.text, e.depth])).toEqual([
+      ["One", 0],
+      ["Two", 0],
+      ["Two a", 1],
+    ]);
+  });
+
+  test("indent by rank, not level, and keep three levels", () => {
+    const entries = tocEntries([heading(2, "A"), heading(4, "B"), heading(5, "C"), heading(6, "D"), heading(2, "E")]);
+    expect(entries.map((e) => [e.text, e.depth])).toEqual([
+      ["A", 0],
+      ["B", 1],
+      ["C", 2],
+      ["E", 0],
+    ]);
+  });
+
+  test("none for fewer than three headings", () => {
+    expect(tocEntries([heading(1, "Plan"), heading(2, "A"), heading(2, "B")])).toEqual([]);
+    expect(tocEntries([])).toEqual([]);
+  });
+});
+
+describe("the section being read", () => {
+  test("the last heading past the line, none above the first", () => {
+    expect(currentIndex([100, 400, 900], 60, false, 800)).toBe(-1);
+    expect(currentIndex([-300, 50, 900], 60, false, 800)).toBe(1);
+    expect(currentIndex([-900, -400, -10], 60, false, 800)).toBe(2);
+  });
+
+  test("at the end of the page, the last heading on screen", () => {
+    expect(currentIndex([-300, 300, 700], 60, true, 800)).toBe(2);
+    expect(currentIndex([-300, 300, 900], 60, true, 800)).toBe(1);
+  });
+});

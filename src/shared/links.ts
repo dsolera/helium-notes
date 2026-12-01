@@ -87,6 +87,27 @@ export function wikilinkPath(target: string): string {
   return t;
 }
 
+/** The heading part of a wikilink target (`Ideas#Next steps` → `Next steps`), "" without one. */
+export function wikilinkHeading(target: string): string {
+  const i = target.indexOf("#");
+  return i < 0 ? "" : target.slice(i + 1).trim();
+}
+
+/**
+ * A heading's anchor, the address of its section (`/Garden plan#raised-beds`): its text in
+ * lowercase, spaces as `-`, only letters, digits, `-` and `_` kept (any script), as GitHub does.
+ * "section" when nothing is left. Two headings with the same text get `-1`, `-2`… after the
+ * first (markdown.ts).
+ */
+export function headingSlug(text: string): string {
+  const slug = text
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, "")
+    .replace(/\s+/g, "-");
+  return slug || "section";
+}
+
 /**
  * Resolves a wikilink target (`Ideas`, `work/Ideas`, `Ideas.md`, `Ideas#Heading`) the way
  * Obsidian does (Requirements: Links):

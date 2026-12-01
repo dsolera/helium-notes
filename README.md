@@ -111,6 +111,7 @@ ignore:
 | `![[seedlings.png]]` | an image (or a link, for any other file) found by its name anywhere in the notes folder |
 | `![[projects/attachments/seedlings.png]]` | the same, with the folder, when several files share the name |
 | `![[seedlings.png\|Spring seedlings]]`, `![[seedlings.png\|300]]` | with alternative text, or a width in pixels (`300x200`: width and height) |
+| `[[Note#Heading]]`, `[[#Heading]]` | a link to a section: opens the note at that heading (`[[#Heading]]`: in the same note) |
 | `[[report.pdf]]`, `[[seedlings.png\|the photo]]` | a plain link to a file, found by name like an embed; an image is not shown |
 | `![Tray](attachments/seedlings.png)`, `[list](attachments/seed%20list.txt)` | standard Markdown, relative to the note: what attaching a file inserts, and what other editors read |
 

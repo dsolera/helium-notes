@@ -12,6 +12,7 @@ import { createRenderer } from "./markdown";
 import { noteItem } from "./search-view";
 import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, type SaveState } from "./saver";
 import { setTask } from "./tasks";
+import { createToc, headingAt, scrollToHeading, type Toc } from "./toc";
 import { fillWidgets } from "./widget-view";
 import { ATTACH_ICON, formattingToolbar, type Toolbar } from "./toolbar";
 import { noticeOnHome, takeHomeNotice, type NoteEntry, type View, type ViewContext } from "./views";
@@ -178,6 +179,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   let editor: Editor | null = null;
   let saver: NoteSaver | null = null;
   let toolbar: Toolbar | null = null;
+  /** The table of contents, in view mode only (toc.ts). */
+  let toc: Toc | null = null;
   let closed = false;
   /** The text the editor opened with, to know whether discarding loses anything. */
   let startText = "";
@@ -246,7 +249,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       const date = journalFolder && entryDate(path, journalFolder);
       if (journalFolder && date) journal.replaceChildren(journalNav(notes, journalFolder, date));
     } catch (err) {
-      body.replaceChildren(h("p", { class: "error" }, errorMessage(err)));
+      setBody(h("p", { class: "error" }, errorMessage(err)));
       return;
     }
 
@@ -262,7 +265,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     }
     if (note) {
       showView();
-      showTargetLine();
+      showTarget();
       if (flash?.path === path) message(flash.text);
       else if (homeNotice) message(homeNotice);
       flash = null;
@@ -280,7 +283,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     );
     if (closed) return;
     setAction("edit");
-    if (draft) body.replaceChildren(h("p", { class: "muted" }, "This note does not exist yet."));
+    if (draft) setBody(h("p", { class: "muted" }, "This note does not exist yet."));
     else void edit(blank, null, blank);
   }
 
@@ -306,7 +309,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         error.textContent = errorMessage(err);
       }
     });
-    body.replaceChildren(
+    setBody(
       h(
         "section",
         { class: "card narrow" },
@@ -354,8 +357,18 @@ export function noteView(path: string, ctx: ViewContext): View {
       if (box instanceof HTMLInputElement && box.classList.contains("task-checkbox")) void toggleTask(article, box);
     });
     const linked = backlinksSection();
-    body.replaceChildren(article, ...(linked ? [linked] : []));
+    setBody(article, ...(linked ? [linked] : []));
+    // Links to a section of this note (`#raised-beds`, `[[#Raised beds]]`) scroll to it in place.
+    article.addEventListener("click", (event) => {
+      const link = (event.target as Element | null)?.closest?.("a");
+      const hash = link?.getAttribute("href");
+      if (!hash?.startsWith("#") || event.defaultPrevented || event.button !== 0) return;
+      event.preventDefault();
+      history.replaceState(history.state, "", location.pathname + location.search + hash);
+      showTarget(true);
+    });
     fillWidgets(article, widgetOptions);
+    toc = createToc(article, content, topBarBottom);
     addCopyButtons(article);
     if (article.querySelector("pre > code[class*='language-']")) {
       import("./code-highlight").then(
@@ -544,12 +557,27 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   /**
-   * A link to a line of this note (`#L23`, from a task in the search results or a backlink):
-   * scrolls to the block holding it and highlights it for a moment. The block is the last one
+   * A link to a section or a line of this note. A section (`#raised-beds`, a heading's anchor:
+   * from the table of contents or a link to it) scrolls to just under the top bar. A line (`#L23`,
+   * from a task in the search results or a backlink) scrolls to the block holding it and
+   * highlights it for a moment. The block is the last one
    * starting at or before that line; of several starting on the same line, the outermost that is
    * not just a container (a list item, not its list; a table row, not its table).
    */
-  function showTargetLine(): void {
+  function showTarget(smooth = false): void {
+    const article = body.querySelector("article");
+    if (article && location.hash.length > 1 && !/^#L\d+$/.test(location.hash)) {
+      // A section (a heading's anchor): it starts under the top bar.
+      let anchor = location.hash.slice(1);
+      try {
+        anchor = decodeURIComponent(anchor);
+      } catch {
+        // Not encoded after all: as written.
+      }
+      const heading = headingAt(article, anchor);
+      if (heading) scrollToHeading(heading, topBarBottom(), smooth);
+      return;
+    }
     const m = /^#L(\d+)$/.exec(location.hash);
     const block = m && blockAt(Number(m[1]) - 1);
     if (!block) return;
@@ -689,12 +717,12 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (editor) return;
     // Where the reader was, to open the editor there (before the note is replaced).
     const line = fresh ? null : lineInView();
-    body.replaceChildren(h("p", { class: "muted" }, "Loading the editor…"));
+    setBody(h("p", { class: "muted" }, "Loading the editor…"));
     let createEditor: typeof import("./editor").createEditor;
     try {
       ({ createEditor } = await import("./editor"));
     } catch (err) {
-      body.replaceChildren(h("p", { class: "error" }, errorMessage(err)));
+      setBody(h("p", { class: "error" }, errorMessage(err)));
       return;
     }
     if (closed) return;
@@ -704,7 +732,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     discardButton.hidden = !fresh;
     startText = text;
     const host = h("div", { class: "note-editor" });
-    body.replaceChildren(host);
+    setBody(host);
     saver = new NoteSaver({
       path,
       base,
@@ -843,7 +871,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (version === null) {
       // A new note left without typing anything: it was never created.
       setAction("edit");
-      body.replaceChildren(h("p", { class: "muted" }, "This note does not exist yet."));
+      setBody(h("p", { class: "muted" }, "This note does not exist yet."));
       return;
     }
     note = { content: text, version };
@@ -853,12 +881,19 @@ export function noteView(path: string, ctx: ViewContext): View {
     scrollToLine(line);
   }
 
+  /** Replaces what is shown under the banner; the table of contents goes with the note it listed. */
+  function setBody(...nodes: Node[]): void {
+    toc?.destroy();
+    toc = null;
+    body.replaceChildren(...nodes);
+  }
+
   /** Where the top bar ends on screen: the page scrolls under it. */
   function topBarBottom(): number {
     return Math.max(0, content.closest(".shell")?.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0);
   }
 
-  /** The blocks of the note in view mode with the source line they start on (see showTargetLine). */
+  /** The blocks of the note in view mode with the source line they start on (see showTarget). */
   function viewBlocks(): [HTMLElement, number][] {
     const article = body.querySelector("article");
     if (!article) return [];
@@ -878,7 +913,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     return null;
   }
 
-  /** In view mode, the block holding a source line (from 0): see showTargetLine. */
+  /** In view mode, the block holding a source line (from 0): see showTarget. */
   function blockAt(line: number): HTMLElement | null {
     let target: HTMLElement | null = null;
     let best = -1;
@@ -899,7 +934,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   /**
-   * Drops a link to a line (`#L23`, showTargetLine) from the address when editing ends: the
+   * Drops a link to a line (`#L23`, showTarget) from the address when editing ends: the
    * line may have moved, and reading goes on where editing ended.
    */
   function forgetTargetLine(): void {
@@ -922,7 +957,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (note) showView();
     else {
       setAction("edit");
-      body.replaceChildren(h("p", { class: "muted" }, "This note does not exist yet."));
+      setBody(h("p", { class: "muted" }, "This note does not exist yet."));
     }
     const draft = drafts.get(path);
     if (draft) offerDraft(draft);
@@ -1114,6 +1149,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       window.removeEventListener("online", onOnline);
       editor?.destroy();
       toolbar?.destroy();
+      toc?.destroy();
     },
   };
 }
