@@ -57,7 +57,7 @@ const SEARCH: Row[] = [
 ];
 
 const QUERY_SETTINGS: Row[] = [
-  ['title="This week"', "the widget's title"],
+  ['title="This week"', "a title: a heading one level below the one above the widget"],
   ["limit=10", "rows shown, 1 to 100"],
   ["show=notes|tasks|files", "one group only"],
   ["sort=relevance|name|modified", "how notes are sorted"],
@@ -65,7 +65,7 @@ const QUERY_SETTINGS: Row[] = [
 ];
 
 const TAGS_SETTINGS: Row[] = [
-  ['title="Tags"', "the widget's title"],
+  ['title="Tags"', "a title, as for query"],
   ["limit=20", "tags shown"],
   ["sort=count|name", "most used first, or by name"],
 ];
@@ -171,7 +171,7 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
       note(
         "A ",
         code("tags"),
-        " widget lists the tags and their notes. Inside the block, tags to show (with those under them; any of them) and, with -, tags to leave out. Empty: every tag. Its title opens the search for those notes. Settings:",
+        " widget lists the tags and their notes. Inside the block, tags to show (with those under them; any of them) and, with -, tags to leave out. Empty: every tag. Its title, when set, opens the search for those notes. Settings:",
       ),
       rows(TAGS_SETTINGS),
     ),

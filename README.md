@@ -154,7 +154,8 @@ is:open due<=today+7
 ````
 
 * `query` shows a search's results. Settings on its first line: `title="…"`, `limit=10` (1 to 100), `show=notes|tasks|files` (one group only), `sort=relevance|name|modified`, `open=top|line` (a row opens its note at the top, the default, or at the line found: the task, the matching words). The note the widget sits in is not listed among its notes.
-* `tags` lists the tags with their number of notes, nested tags under their parent. Settings: `title="…"`, `limit=20`, `sort=count|name`. Inside the block, zero or more tags, separated by spaces or lines: `#garden` shows only that tag and the ones under it (with several, any of them), `-#garden/archive` leaves that tag and the ones under it out, even inside an included one. Empty, every tag. Numbers stay as counted: a parent still counts the notes of a child left out. The title opens the search for the notes with those tags: `#garden,work -#garden/archive`, or `is:tagged` for every tag.
+* Widgets look like the rest of the note, without a frame. A widget has a title only when `title="…"` is set: a heading one level below the heading the widget sits under (`h2` under the note's `#` title or with no heading above), linking to the widget's search. For another level, leave out `title` and write a heading above the block.
+* `tags` lists the tags with their number of notes, nested tags under their parent. Settings: `title="…"`, `limit=20`, `sort=count|name`. Inside the block, zero or more tags, separated by spaces or lines: `#garden` shows only that tag and the ones under it (with several, any of them), `-#garden/archive` leaves that tag and the ones under it out, even inside an included one. Empty, every tag. Numbers stay as counted: a parent still counts the notes of a child left out. The title, when set, opens the search for the notes with those tags: `#garden,work -#garden/archive`, or `is:tagged` for every tag.
 
 ### Install as an app
 

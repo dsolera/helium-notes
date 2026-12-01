@@ -37,13 +37,32 @@ const RETRY_MS = 3000;
  * A widget's results could not be loaded. The first time, the error takes their place; when it
  * already shows results, they stay, and `retry` runs once more after a pause.
  */
-function failed(el: HTMLElement, title: HTMLElement, err: unknown, retry: (() => void) | null): void {
+function failed(el: HTMLElement, title: HTMLElement | null, kind: string, err: unknown, retry: (() => void) | null): void {
   el.style.minHeight = "";
   if (el.dataset.filled === "true") {
     if (retry) setTimeout(() => el.isConnected && retry(), RETRY_MS);
     return;
   }
-  el.replaceChildren(title, h("p", { class: "widget-status error" }, errorMessage(err)));
+  el.replaceChildren(...(title ? [title] : []), h("p", { class: "widget-status error" }, `${title ? "" : kind + ": "}${errorMessage(err)}`));
+}
+
+/**
+ * A widget's title (only when its block sets `title=`): a heading, one level below the heading
+ * the widget sits under (h2 with none above it, the level after a note's title; h6 at most), so
+ * it fits the note's outline. Its text links to `href`, the widget's search.
+ */
+function widgetTitle(el: HTMLElement, text: string | null, href: string): HTMLElement | null {
+  if (text === null) return null;
+  const root = el.closest(".markdown") ?? el.parentElement;
+  let above = 1;
+  for (const heading of root?.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6") ?? []) {
+    // Other widgets' titles do not count: only the note's own headings.
+    if (heading.closest(".widget")) continue;
+    if (!(heading.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) break;
+    above = Number(heading.tagName[1]);
+  }
+  const level = Math.min(6, above + 1) as 2 | 3 | 4 | 5 | 6;
+  return h(`h${level}` as const, { class: "widget-title" }, h("a", { href, "data-nav": true }, text));
 }
 
 /** Fills every widget placeholder in `root`, each on its own. */
@@ -63,8 +82,8 @@ export function fillWidgets(root: HTMLElement, options: WidgetOptions): void {
   }
 }
 
-function showError(el: HTMLElement, title: string, error: string): void {
-  el.replaceChildren(h("p", { class: "widget-title" }, title), h("p", { class: "widget-status error" }, error));
+function showError(el: HTMLElement, kind: string, error: string): void {
+  el.replaceChildren(h("p", { class: "widget-status error" }, `${kind}: ${error}`));
 }
 
 /**
@@ -75,16 +94,12 @@ async function fillTags(el: HTMLElement, w: TagsWidget, retried = false): Promis
   if (el.offsetHeight) el.style.minHeight = `${el.offsetHeight}px`;
   // The title opens the search for the notes with these tags (tagsWidgetQuery), as a query
   // widget's opens its search.
-  const title = h(
-    "p",
-    { class: "widget-title" },
-    h("a", { href: `/search?q=${encodeURIComponent(tagsWidgetQuery(w))}`, "data-nav": true }, w.title ?? "Tags"),
-  );
+  const title = widgetTitle(el, w.title, `/search?q=${encodeURIComponent(tagsWidgetQuery(w))}`);
   let body: { tags: { tag: string; notes: number }[]; indexing: boolean };
   try {
     body = await api("GET", "/api/tags");
   } catch (err) {
-    return failed(el, title, err, retried ? null : () => void fillTags(el, w, true));
+    return failed(el, title, "Tags widget", err, retried ? null : () => void fillTags(el, w, true));
   }
   if (!el.isConnected) return;
   const tree = tagTree(body.tags, w);
@@ -106,7 +121,7 @@ async function fillTags(el: HTMLElement, w: TagsWidget, retried = false): Promis
       `Show all ${tree.length}`,
     );
   el.replaceChildren(
-    title,
+    ...(title ? [title] : []),
     ...(tree.length ? [list] : [h("p", { class: "widget-status muted" }, w.include.length ? `No notes tagged ${w.include.map((t) => "#" + t).join(" or ")}.` : body.tags.length ? "No tags left." : "No tags yet.")]),
     ...(more ? [more] : []),
     ...(body.indexing ? [h("p", { class: "widget-status muted" }, "The index is still being built: some tags may be missing.")] : []),
@@ -148,14 +163,14 @@ export function changedWhen(ms: number, now = new Date()): string {
 async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, retried = false): Promise<void> {
   // Keeps its height while loading again, so the page does not jump.
   if (el.offsetHeight) el.style.minHeight = `${el.offsetHeight}px`;
-  const title = h("p", { class: "widget-title" }, h("a", { href: searchUrl(w), "data-nav": true }, w.title ?? w.query));
+  const title = widgetTitle(el, w.title, searchUrl(w));
   let body: SearchResponse;
   try {
     const sort = w.sort ? `&sort=${w.sort}` : "";
     // One more than shown: room to leave out the note the widget sits in.
     body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(w.query)}&limit=${w.limit + 1}${sort}`);
   } catch (err) {
-    return failed(el, title, err, retried ? null : () => void fill(el, w, options, true));
+    return failed(el, title, "Query widget", err, retried ? null : () => void fill(el, w, options, true));
   }
   if (!el.isConnected) return;
 
@@ -177,12 +192,13 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, ret
   const shown = groups.filter(([, rows]) => rows.length > 0);
   const more = groups.some(([, , m]) => m);
   el.replaceChildren(
-    title,
+    ...(title ? [title] : []),
     ...shown.flatMap(([name, rows]) => [
       ...(shown.length > 1 ? [h("p", { class: "widget-group" }, name)] : []),
       h("ul", { class: "item-list widget-list", "aria-label": name }, ...rows),
     ]),
-    ...(shown.length === 0 ? [h("p", { class: "widget-status muted" }, "Nothing matches.")] : []),
+    // Without a title, the query says what found nothing.
+    ...(shown.length === 0 ? [h("p", { class: "widget-status muted" }, ...(title ? ["Nothing matches."] : ["Nothing matches ", h("code", {}, w.query), "."]))] : []),
     ...(body.indexing ? [h("p", { class: "widget-status muted" }, "The index is still being built: some notes may be missing.")] : []),
     ...(more ? [h("a", { class: "widget-more", href: searchUrl(w), "data-nav": true }, "More in search")] : []),
   );
@@ -263,9 +279,11 @@ async function tick(task: TaskResult, box: HTMLInputElement, el: HTMLElement, w:
   }
 }
 
-/** A message at the top of the widget, under its title, until it is filled again. */
+/** A message at the top of the widget (under its title, if any), until it is filled again. */
 function showNotice(el: HTMLElement, text: string): void {
   el.querySelector(".widget-notice")?.remove();
   const notice = h("p", { class: "widget-status widget-notice", role: "status" }, text);
-  el.querySelector(".widget-title")?.after(notice);
+  const title = el.querySelector(".widget-title");
+  if (title) title.after(notice);
+  else el.prepend(notice);
 }

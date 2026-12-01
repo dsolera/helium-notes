@@ -97,6 +97,7 @@ Markling is built for one person. It should be simple to run, simple to understa
     * **Query**: the notes, tasks or files matching any search query, for example all notes tagged `#pinned`. It is written as a fenced code block in the `query` language, so it stays readable in other editors. Settings on its opening line set a title, the number of rows, which group to show, how notes are sorted (best match, name, or most recently changed), and whether a row opens its note at the top (the default) or at the line the search found. Tasks can be ticked from the widget. The note holding the widget is not listed among its notes (its tasks are).
     * **Todo**: a query widget for `is:open`. Open tasks across all notes, sorted by due date, overdue items highlighted.
     * **Tags**: all tags, sorted by number of notes (or by name), nested tags under their parent. Written as a fenced code block in the `tags` language; it may name zero or more tags to include (only those and the ones nested under them) and to exclude (`-#tag`: that tag and the ones nested under it). Its title links to the search for the notes with those tags.
+    * Widgets look like the rest of the note, not like boxes: no frame, their rows in line with the text. A widget's title is shown only when its settings give one, as a heading one level below the heading the widget sits under.
 28. Widgets are fixed, built-in features configured with a few parameters. They are not scripts.
 
 ### Attachments
