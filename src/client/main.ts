@@ -13,6 +13,7 @@ import { showNewNoteDialog } from "./new-note";
 import { noteView } from "./note-view";
 import { offlineView, quickNotesSentNotice } from "./quick-note-view";
 import { keepQuickDraft, markSignedIn, sendQuickNotes } from "./quick-notes";
+import { keepSharedOffline, SHARE_PAGE, shareView } from "./share";
 import { searchView } from "./search-view";
 import { applyTheme } from "./theme";
 import { attachmentsView } from "./attachments-view";
@@ -38,6 +39,7 @@ const routes: Record<string, (ctx: ViewContext) => View> = {
   "/settings/sessions": sessionsView,
   "/settings/password": passwordView,
   [JOURNAL_PAGE]: journalView,
+  [SHARE_PAGE]: shareView,
 };
 
 const ctx: ViewContext = {
@@ -140,7 +142,13 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
     // A quick note can be written meanwhile (Requirements: 34).
     if (options.onlyIfEnded) return;
     signedIn = false;
-    render(offlineView(err, () => start({ onlyIfEnded: true })), false);
+    // Shared from another app while offline (Requirements: 35): the text becomes a quick note.
+    let notice: string | null = null;
+    if (location.pathname === SHARE_PAGE) {
+      notice = await keepSharedOffline();
+      history.replaceState(null, "", "/");
+    }
+    render(offlineView(err, () => start({ onlyIfEnded: true }), notice), false);
     return;
   }
 

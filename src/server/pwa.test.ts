@@ -57,6 +57,16 @@ describe("manifest", () => {
     ]);
   });
 
+  test("a share target for text, links and files, posted to /share", async () => {
+    const m = (await (await routes["/manifest.webmanifest"]()).json()) as { share_target: Record<string, unknown> };
+    expect(m.share_target).toEqual({
+      action: "/share",
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: { title: "title", text: "text", url: "url", files: [{ name: "files", accept: ["*/*"] }] },
+    });
+  });
+
   test("a custom icon.png is the only icon, at its real size", async () => {
     await writeFile(join(dataDir, "icon.png"), pngHeader(1024, 1024));
     await writeFile(join(dataDir, "icon.svg"), "<svg/>");
@@ -211,6 +221,30 @@ describe("service worker", () => {
     worker.setOnline(false);
     const offline = await worker.dispatch("fetch", { request: request("/fonts/a.woff2") });
     expect(await offline!.text()).toBe("body of /fonts/a.woff2");
+  });
+
+  test("a share is kept for the page and answered with a redirect to /share, online or not", async () => {
+    const worker = fakeWorker();
+    run(worker);
+    worker.setOnline(false);
+    const form = new FormData();
+    form.set("title", "Seeds");
+    form.set("text", "https://x.test/seeds");
+    form.append("files", new File(["png bytes"], "image.png", { type: "image/png" }));
+    form.append("files", new File([], ""));
+    const req = new Request("https://m.test/share", { method: "POST", body: form });
+    const res = await worker.dispatch("fetch", { request: req });
+    expect(res?.status).toBe(303);
+    expect(res?.headers.get("location")).toBe("https://m.test/share");
+    const inbox = worker.store.get("share-inbox")!;
+    expect(await inbox.get("/share-inbox/meta")!.clone().json()).toEqual({
+      title: "Seeds",
+      text: "https://x.test/seeds",
+      url: "",
+      files: [{ name: "image.png", type: "image/png", key: "/share-inbox/0" }],
+    });
+    expect(await inbox.get("/share-inbox/0")!.clone().text()).toBe("png bytes");
+    expect(worker.fetched).toEqual([]);
   });
 
   test("offline, any page opens the kept shell", async () => {

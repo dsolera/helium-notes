@@ -16,7 +16,7 @@ export function noteFolder(path: string): string {
  * (settings, search, the journal calendar).
  * Lowercase and exact, so a note called "Settings" still gets `/Settings`.
  */
-export const RESERVED_SEGMENTS = new Set(["api", "fonts", "settings", "search", "calendar", "_bun", "~"]);
+export const RESERVED_SEGMENTS = new Set(["api", "fonts", "settings", "search", "calendar", "share", "_bun", "~"]);
 
 /** Prefix that always means "a note": used for notes whose first segment is reserved. */
 const EXPLICIT = "/~/";

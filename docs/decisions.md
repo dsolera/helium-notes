@@ -771,3 +771,19 @@ Requirements 34. Tested headless (emulated Pixel 7) with the service worker inst
 * **The problem:** each row put the tag at its left and its number of notes at its right edge. On desktop, in two columns about 575px wide, the number sat over 500px from its tag, and the rows were mostly empty.
 * **Now:** the number comes right after the tag (0.6rem apart, muted, as before), and on wider screens the tags fill as many columns as fit, at least 15rem each (four in the full text column, three on a tablet), instead of two. Phones keep one column. The row is still the 44px touch target, with its background across the whole cell.
 * **Considered:** dotted leaders between tag and number (kept the numbers lined up, but added noise and kept the empty rows) and the number in a small box of its own (two boxes per row looked busy next to the tag's pill). The right-aligned column of numbers is lost; with counts mostly small, reading them in place is enough.
+
+## Sharing to Markling (2026-12-01)
+
+Requirements 35. Tested on the production image (arm64) in a headless phone browser, posting the form Android posts; not yet from a real Android share sheet.
+
+* **Manifest:** `share_target` posts `title`, `text`, `url` and `files` (any type) as `multipart/form-data` to `/share`. Android lists the installed app in its share sheet once the manifest has it.
+* **The service worker takes the post** (sw.ts), not the server: it keeps what was shared in a `share-inbox` cache (replacing an earlier share) and answers with a redirect to `/share`, so it works offline and needs nothing new on the server. Without a worker (logged out, wiped) the server answers the shell as for any address, and the page says nothing was shared. `/share` joins the reserved first segments (`RESERVED_SEGMENTS`): a top-level note called "share" is `/~/share`.
+* **Always a new note** (the user's choice over a screen asking each time, or the journal): named by the date and time as New note names one (`createNumberedNote`, shared with quick notes: "… 2" when taken), at the top of the notes folder, opened in the editor. The page is replaced in the history by the note, so Back does not share again.
+* **Content** (`sharedMarkdown`): a web page (an address alone in `text`, as Chrome sends it, or in `url`) becomes `[title](address)`, followed by any other text; text with a title of its own gets it as its heading; the files' links follow, as attaching writes them. Files are uploaded first (only the note's folder is needed), so the note is written once. A file that fails is listed, with a link to the note made from the rest.
+* **Offline:** the text becomes a quick note at once, before the "Cannot connect" screen, which says so; files are not kept (the user's choice: keeping photos on the device would need IndexedDB and much storage). The inbox is a cache, so the session wipe clears it.
+
+## Short names for nameless files (2026-12-01)
+
+* A file without a name of its own gets `img-YYYYMMDD-HHMM.ext` (images) or `file-YYYYMMDD-HHMM.ext`: shorter than the Obsidian-style `Pasted image 20261127143015.png` it replaces, and without spaces, so its link needs no `%20`. To the minute: the server's number takes care of two in the same minute.
+* **Nameless** means no name, or a generic word with at most an extension (`image.png`, `file`, `blob`, `photo.jpg`…). Real names are kept, camera names (`PXL_…`, `IMG_…`) too: the user chose not to rename those.
+* Applied wherever files are attached: paste, drop, the picker and sharing (attachment-names.ts, used by `attachFiles` and share.ts).

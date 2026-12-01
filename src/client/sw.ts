@@ -82,12 +82,51 @@ export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string, ext
     );
   });
 
+  /** Where a share waits for the page (share.ts): the wipe clears it with every other cache. */
+  const SHARE_CACHE = "share-inbox";
+
+  /**
+   * Something shared from another app (Requirements: 35; the manifest's share_target): its title,
+   * text, link and files are kept in SHARE_CACHE, replacing an earlier share, and the page at
+   * /share makes a note of them. Handled here rather than by the server so that it works offline
+   * (the text becomes a quick note) and needs nothing new on the server.
+   */
+  async function receiveShare(req: Request): Promise<Response> {
+    try {
+      const form = await req.formData();
+      await caches.delete(SHARE_CACHE);
+      const cache = await caches.open(SHARE_CACHE);
+      const files = form.getAll("files").filter((f): f is File => typeof f !== "string" && (f.size > 0 || Boolean(f.name)));
+      const field = (name: string) => {
+        const value = form.get(name);
+        return typeof value === "string" ? value : "";
+      };
+      const meta = {
+        title: field("title"),
+        text: field("text"),
+        url: field("url"),
+        files: files.map((f, i) => ({ name: f.name, type: f.type, key: `/share-inbox/${i}` })),
+      };
+      for (const [i, file] of files.entries()) {
+        await cache.put(`/share-inbox/${i}`, new Response(file, { headers: { "Content-Type": file.type || "application/octet-stream" } }));
+      }
+      await cache.put("/share-inbox/meta", new Response(JSON.stringify(meta), { headers: { "Content-Type": "application/json" } }));
+    } catch {
+      // Nothing kept: the page says nothing was received.
+    }
+    return Response.redirect(new URL("/share", sw.location.origin).href, 303);
+  }
+
   // Network first, so a device online always runs the latest version; the kept copy when the
   // server cannot be reached or does not answer in time.
   sw.addEventListener("fetch", (event) => {
     const req = event.request;
-    if (req.method !== "GET") return;
     const url = new URL(req.url);
+    if (req.method === "POST" && url.origin === sw.location.origin && url.pathname === "/share") {
+      event.respondWith(receiveShare(req));
+      return;
+    }
+    if (req.method !== "GET") return;
     if (!isAppFile(url)) return;
     const key = req.mode === "navigate" ? SHELL : req;
 

@@ -137,14 +137,21 @@ const MAX_NAMES = 50;
  * earlier try whose answer was lost (timed out after the server wrote it). Answers the path.
  */
 export async function sendQuickNote(note: QuickNote, create: CreateNote = createNote): Promise<string> {
-  const base = defaultNoteName(new Date(note.written));
-  const content = quickNoteContent(note.text);
+  return createNumberedNote(defaultNoteName(new Date(note.written)), quickNoteContent(note.text), create);
+}
+
+/**
+ * Creates a new note at `base`, or "base 2", "base 3"… when the name is taken. A name already
+ * holding exactly this content is taken as this note (an earlier try whose answer was lost).
+ * Answers the path. Used for quick notes and shared items (share.ts).
+ */
+export async function createNumberedNote(base: string, content: string, create: CreateNote = createNote): Promise<string> {
   for (let n = 1; n <= MAX_NAMES; n++) {
     const path = n === 1 ? base : `${base} ${n}`;
     const answer = await create(path, content);
     if (!answer || answer.taken === content) return path;
   }
-  throw new Error(`No free name for the quick note "${base}"`);
+  throw new Error(`No free name for the note "${base}"`);
 }
 
 let sending: Promise<string[]> | null = null;

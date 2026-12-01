@@ -32,6 +32,14 @@ export async function manifest(dataDir: string) {
     // The light theme's top bar; the page's theme-color tags take over once it has loaded.
     theme_color: "#ffffff",
     icons: await manifestIcons(dataDir),
+    // Android's share sheet (Requirements: 35): text, links and files, posted to /share, where
+    // the service worker takes them (src/client/sw.ts) and the page makes a note (share.ts).
+    share_target: {
+      action: "/share",
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: { title: "title", text: "text", url: "url", files: [{ name: "files", accept: ["*/*"] }] },
+    },
   };
 }
 

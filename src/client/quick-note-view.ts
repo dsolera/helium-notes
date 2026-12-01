@@ -91,7 +91,7 @@ function firstLine(text: string): string {
  * session on this device, it offers a quick note. Try again checks once more; `retry` answers
  * once the check is done, and the screen says so if it is still shown.
  */
-export function offlineView(err: unknown, retry: () => Promise<void>): View {
+export function offlineView(err: unknown, retry: () => Promise<void>, notice: string | null = null): View {
   const box = wasSignedIn() ? quickNoteBox() : null;
   const message = h("p", {}, errorMessage(err));
   const again = h("button", { type: "button" }, "Try again");
@@ -106,6 +106,7 @@ export function offlineView(err: unknown, retry: () => Promise<void>): View {
     content: h(
       "div",
       { class: "narrow offline" },
+      notice && h("div", { class: "banner", role: "status" }, h("p", {}, notice)),
       h("section", { class: "card" }, message, h("div", { class: "dialog-actions" }, again)),
       box &&
         h(

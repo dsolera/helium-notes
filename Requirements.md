@@ -106,7 +106,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 
 29. Files can be attached by pasting or dropping them into the editor, or by picking them (including from the phone camera). A link is inserted into the note.
     * An attached file is saved in an `attachments` subfolder next to the note: a file attached to `notes/projects/Plan.md` goes to `notes/projects/attachments/`, and the inserted link is relative (`attachments/photo.jpg`). If a file with that name already exists, a number is added to the new one. One folder per note folder, shared by its notes: not one global folder, and not one per note.
-    * Images are inserted as images (`![photo](attachments/photo.jpg)`) on a line of their own, other files as links. A pasted image without a name of its own gets the date and time (`Pasted image 20261127143015.png`). Markdown files are not attached: they would become notes.
+    * Images are inserted as images (`![photo](attachments/photo.jpg)`) on a line of their own, other files as links. A file without a name of its own (a pasted image, or one called `image.jpg`, `file`…) gets a short one with the date and time (`img-20261127-1430.png`, `file-20261127-1430.pdf`); files with a real name keep it, camera names included. Markdown files are not attached: they would become notes.
 30. An attachment manager lists all attachments (every file in the notes folder that is not a note, wherever it is), shows which notes use each one, finds unused attachments, and renames, moves or deletes them. It also lists the missing files: those notes link to or show that are not there, each with the notes linking to it, opening at the line of the link. It is reached from the menu, and from the files in search results and widgets.
 
 ### Mobile, PWA and offline
@@ -117,6 +117,8 @@ Markling is built for one person. It should be simple to run, simple to understa
 34. **Minimal offline support**: when the server cannot be reached, a quick note can still be written. It is kept on the device and sent to the server automatically once the connection is back. Editing existing notes offline is not supported.
     * A quick note is written on the "Cannot connect" screen, or in its place when New note cannot reach the server. Each one becomes a new note at the top of the notes folder, named by when it was written, as New note names one ("2026-12-01 14.05", with a number added when the name is taken), and the app says so with a link to it.
 35. On Android, Markling can receive text, links and files shared from other apps (Web Share Target).
+    * Whatever is shared becomes a new note at the top of the notes folder, named by the date and time as New note names one, with the files attached next to it, and opens for editing. A web page becomes a link with its title.
+    * Offline, shared text and links become a quick note (requirement 34); files need a connection and are not kept.
 
 ### Authentication
 

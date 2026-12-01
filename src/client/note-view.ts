@@ -7,6 +7,7 @@ import { BIN_ICON, DONE_ICON, EDIT_ICON, icon } from "./header";
 import { HOME_CONTENT, HOME_PATH } from "../shared/home";
 import { entryDate, neighbourEntries } from "../shared/journal";
 import { journalInfo } from "./journal";
+import { withName } from "./attachment-names";
 import { attachmentMarkdown, isImageName, noteFolder, noteName, noteUrl } from "../shared/links";
 import { createRenderer } from "./markdown";
 import { noteItem } from "./search-view";
@@ -675,8 +676,11 @@ export function noteView(path: string, ctx: ViewContext): View {
    * file inline (editor.ts, Insertion). Progress and failures show
    * in a banner of their own; a failed file inserts nothing.
    */
-  function attachFiles(files: File[], at: Insertion): void {
+  function attachFiles(picked: File[], at: Insertion): void {
     const failed: string[] = [];
+    // A file without a name of its own (a pasted image, "image.jpg") gets a short one.
+    const now = new Date();
+    const files = picked.map((file) => withName(file, now));
     const job = (async () => {
       for (const [i, file] of files.entries()) {
         const count = files.length > 1 ? ` (${i + 1} of ${files.length})` : "";

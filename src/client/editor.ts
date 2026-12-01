@@ -154,19 +154,11 @@ const theme = EditorView.theme({
 /**
  * Files from a paste, or null to let the editor paste text: when the clipboard also has text,
  * the text wins (an office app puts a picture of the copied text next to the text itself).
- * A pasted image has no name of its own ("image.png"): it gets the date and time, as in Obsidian.
+ * A pasted image has no name of its own ("image.png"): attaching names it (attachment-names.ts).
  */
 function pastedFiles(data: DataTransfer | null): File[] | null {
   if (!data?.files.length || data.getData("text/plain").trim()) return null;
-  const d = new Date();
-  const two = (n: number) => String(n).padStart(2, "0");
-  // Local time, as Obsidian names them: Pasted image 20261127143015.png.
-  const stamp = `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
-  return [...data.files].map((file) => {
-    if (file.name && !/^image\.\w+$/i.test(file.name)) return file;
-    const ext = /\/(\w+)/.exec(file.type)?.[1]?.replace("jpeg", "jpg") ?? "bin";
-    return new File([file], `Pasted image ${stamp}.${ext}`, { type: file.type });
-  });
+  return [...data.files];
 }
 
 export function createEditor(
