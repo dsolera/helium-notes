@@ -18,6 +18,8 @@ is:open
 is:note
 ```
 
+## Tags
+
 ```tags limit=10
 ```
 

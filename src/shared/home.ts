@@ -16,6 +16,6 @@ export const HOME_CONTENT = `# Home
 is:note
 \`\`\`
 
-\`\`\`tags
+\`\`\`tags title="Tags"
 \`\`\`
 `;

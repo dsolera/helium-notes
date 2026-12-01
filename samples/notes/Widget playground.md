@@ -2,7 +2,7 @@
 
 A place to try query widgets. Each ```query block shows the results of its search. Change the settings with Edit, then press Done to see the result.
 
-Settings on the opening line: `title="…"`, `limit=` (1–100), `show=notes|tasks|files`, `sort=relevance|name|modified`, `open=top|line` (where a row opens its note: at the top, or at the line found).
+Settings on the opening line: `title="…"` (a heading for the widget, one level below the heading above it; without it, no title), `limit=` (1–100), `show=notes|tasks|files`, `sort=relevance|name|modified`, `open=top|line` (where a row opens its note: at the top, or at the line found).
 
 ## Some tasks to tick
 
@@ -14,19 +14,19 @@ Settings on the opening line: `title="…"`, `limit=` (1–100), `show=notes|tas
 
 ## Todo
 
-```query title="Todo"
+```query
 is:open
 ```
 
 ## Due within a week
 
-```query title="Due soon" show=tasks
+```query show=tasks
 is:open due<=today+7
 ```
 
 ## This note's tasks, done ones too
 
-```query title="Playground tasks" limit=20
+```query limit=20
 is:task #playground
 ```
 
@@ -50,13 +50,13 @@ Two tags: notes that have both. A `-` leaves a tag out.
 
 ## Journal, latest first
 
-```query title="Journal" sort=modified limit=5
+```query sort=modified limit=5
 #journal
 ```
 
 ## Words: notes and files
 
-```query title="Anything about gardens" limit=5
+```query limit=5
 garden
 ```
 
@@ -80,13 +80,13 @@ seedlings
 
 ## Latest notes, any kind
 
-```query title="Latest notes" sort=modified limit=10
+```query sort=modified limit=10
 is:note
 ```
 
 ## Tags
 
-```tags title="All tags" limit=10
+```tags limit=10
 ```
 
 ## One tag and the ones nested under it, by name

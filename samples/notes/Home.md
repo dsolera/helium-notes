@@ -4,5 +4,5 @@
 is:note
 ```
 
-```tags
+```tags title="Tags"
 ```
