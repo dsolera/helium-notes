@@ -40,3 +40,10 @@ test("days up to 6, then the date", () => {
   expect(changedWhen(at(1 - 6, 12, 0), now)).toBe("6 days ago");
   expect(changedWhen(at(1 - 7, 12, 0), now)).toBe(new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(at(1 - 7, 12, 0)));
 });
+
+test("a note's last change, under it: weekday, date and 24-hour time with seconds", async () => {
+  const { lastChangedText } = await import("./note-view");
+  const weekday = new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(new Date(2026, 11, 1));
+  expect(lastChangedText(new Date(2026, 11, 1, 8, 5, 9))).toBe(`${weekday} 2026-12-01 08:05:09`);
+  expect(lastChangedText(new Date(2026, 0, 4, 18, 31, 50))).toMatch(/ 2026-01-04 18:31:50$/);
+});

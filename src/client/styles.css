@@ -923,6 +923,25 @@ button.danger {
  * Under a note in view mode: the notes linking to it (note-view.ts). A card, set well apart from
  * the note so it does not read as part of it (widgets, which are, have no card).
  */
+/*
+ * When the note last changed (note-view.ts): set apart from the note by space and a thin rule,
+ * small and muted, as information about the note rather than part of it. Backlinks follow at a
+ * smaller distance, as one footer.
+ */
+.note-changed {
+  margin: 3.5rem 0 0;
+  padding-top: 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--muted);
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.note-changed + .backlinks {
+  margin-top: 1.5rem;
+}
+
 .backlinks {
   margin-top: 3.5rem;
   padding: 0 0.75rem;

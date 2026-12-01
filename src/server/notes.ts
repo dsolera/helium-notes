@@ -250,8 +250,9 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
     const path = c.req.query("path") ?? "";
     const file = await resolveNotePath(notesDir, path + NOTE_EXT);
     if (!file) return c.json({ error: "not_found" }, 404);
-    const content = await Bun.file(file).text();
-    return c.json({ path, content, version: noteVersion(content) }, 200, { "Cache-Control": "no-store" });
+    const [content, info] = await Promise.all([Bun.file(file).text(), stat(file)]);
+    // `modified`: when the file last changed, in ms (shown under the note).
+    return c.json({ path, content, version: noteVersion(content), modified: info.mtimeMs }, 200, { "Cache-Control": "no-store" });
   });
 
   /**
@@ -292,7 +293,8 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
       }
       await writeAtomically(file, content);
       await index.update(path, content).catch(() => {}); // The next re-scan catches up.
-      return c.json({ path, version: noteVersion(content) });
+      const modified = (await stat(file).catch(() => null))?.mtimeMs ?? Date.now();
+      return c.json({ path, version: noteVersion(content), modified });
     });
     writing = result.then(
       () => {},

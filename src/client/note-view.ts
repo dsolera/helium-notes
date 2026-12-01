@@ -89,9 +89,22 @@ function journalNav(paths: string[], folder: string, date: string): HTMLElement 
   return h("nav", { class: "journal-nav", "aria-label": "Journal" }, link(previous, "previous"), link(next, "next"));
 }
 
+/**
+ * A note's last change, as the user asked for it: the weekday (in the device's language), then the
+ * local date and time, 24-hour, with seconds: "Tuesday 2026-12-01 18:31:50".
+ */
+export function lastChangedText(when: Date): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  const weekday = new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(when);
+  const date = `${when.getFullYear()}-${two(when.getMonth() + 1)}-${two(when.getDate())}`;
+  return `${weekday} ${date} ${two(when.getHours())}:${two(when.getMinutes())}:${two(when.getSeconds())}`;
+}
+
 interface Note {
   content: string;
   version: string;
+  /** When the file last changed, in ms, as the server says (shown under the note). */
+  modified?: number;
 }
 
 interface Backlink {
@@ -177,6 +190,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   let filePaths: string[] = [];
   /** The notes linking to this one, or null when they could not be loaded. */
   let backlinks: Backlink[] | null = null;
+  /** When the last save from this editor was written (the server's time), for "Last changed". */
+  let lastSaved: number | null = null;
   let editor: Editor | null = null;
   let saver: NoteSaver | null = null;
   let toolbar: Toolbar | null = null;
@@ -300,9 +315,9 @@ export function noteView(path: string, ctx: ViewContext): View {
       create.disabled = true;
       error.textContent = "";
       try {
-        const { version } = await api<{ version: string }>("PUT", `/api/note?path=${enc}`, { content: HOME_CONTENT, base: null });
+        const { version, modified } = await api<{ version: string; modified?: number }>("PUT", `/api/note?path=${enc}`, { content: HOME_CONTENT, base: null });
         if (closed) return;
-        note = { content: HOME_CONTENT, version };
+        note = { content: HOME_CONTENT, version, modified };
         if (!notes.includes(path)) notes = [...notes, path];
         showView();
       } catch (err) {
@@ -358,7 +373,8 @@ export function noteView(path: string, ctx: ViewContext): View {
       if (box instanceof HTMLInputElement && box.classList.contains("task-checkbox")) void toggleTask(article, box);
     });
     const linked = backlinksSection();
-    setBody(article, ...(linked ? [linked] : []));
+    const changed = lastChanged(note!.modified);
+    setBody(article, ...(changed ? [changed] : []), ...(linked ? [linked] : []));
     // Links to a section of this note (`#raised-beds`, `[[#Raised beds]]`) scroll to it in place.
     article.addEventListener("click", (event) => {
       const link = (event.target as Element | null)?.closest?.("a");
@@ -588,6 +604,17 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   /** Under the note in view mode: the notes that link to it (Requirements: 14), if any. */
+  /**
+   * When the note last changed, under it and above its backlinks, as "Tuesday 2026-12-01
+   * 18:31:50" (lastChangedText). From the file's modification time, so edits made elsewhere
+   * count too.
+   */
+  function lastChanged(ms: number | undefined): HTMLElement | null {
+    if (!ms) return null;
+    const when = new Date(ms);
+    return h("p", { class: "note-changed" }, "Last changed ", h("time", { datetime: when.toISOString() }, lastChangedText(when)));
+  }
+
   function backlinksSection(): HTMLElement | null {
     if (!backlinks?.length) return null;
     return h(
@@ -634,8 +661,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     const boxes = [...article.querySelectorAll<HTMLInputElement>(".task-checkbox")];
     boxes.forEach((b) => (b.disabled = true));
     try {
-      const { version } = await api<{ version: string }>("PUT", `/api/note?path=${enc}`, { content: next, base: note.version });
-      note = { content: next, version };
+      const { version, modified } = await api<{ version: string; modified?: number }>("PUT", `/api/note?path=${enc}`, { content: next, base: note.version });
+      note = { content: next, version, modified };
       // The note's own widgets may list this task: show them as saved (the index already is).
       fillWidgets(article, widgetOptions);
       boxes.forEach((b) => (b.disabled = false));
@@ -653,7 +680,9 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   const save: SaveFn = async (text, base, keepalive) => {
     try {
-      return await api<{ version: string }>("PUT", `/api/note?path=${enc}`, { content: text, base }, { keepalive });
+      const saved = await api<{ version: string; modified?: number }>("PUT", `/api/note?path=${enc}`, { content: text, base }, { keepalive });
+      lastSaved = saved.modified ?? Date.now();
+      return saved;
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         const data = err.data as { version?: string | null; content?: string | null };
@@ -735,6 +764,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     attachButton.hidden = false;
     discardButton.hidden = !fresh;
     startText = text;
+    lastSaved = null;
     const host = h("div", { class: "note-editor" });
     setBody(host);
     saver = new NoteSaver({
@@ -878,7 +908,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       setBody(h("p", { class: "muted" }, "This note does not exist yet."));
       return;
     }
-    note = { content: text, version };
+    note = { content: text, version, modified: lastSaved ?? note?.modified };
     if (!notes.includes(path)) notes = [...notes, path];
     forgetTargetLine();
     showView();
@@ -952,7 +982,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   function leave(): void {
     if (saver && saver.version !== null && saver.savedContent !== null) {
       // Saved at least once while editing: that is the server's version now.
-      note = { content: saver.savedContent, version: saver.version };
+      note = { content: saver.savedContent, version: saver.version, modified: lastSaved ?? note?.modified };
       if (!notes.includes(path)) notes = [...notes, path];
     }
     closeEditor();

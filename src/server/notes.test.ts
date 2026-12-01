@@ -103,9 +103,11 @@ describe("notes", () => {
     const res = await get(`/api/note?path=${q("projects/Garden plan")}`);
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    const note = (await res.json()) as { path: string; content: string };
+    const note = (await res.json()) as { path: string; content: string; modified: number };
     expect(note.path).toBe("projects/Garden plan");
     expect(note.content).toStartWith("# Garden plan\n");
+    // When the file last changed, for "Last changed" under the note.
+    expect(note.modified).toBe((await stat(join(dataDir, "notes", "projects", "Garden plan.md"))).mtimeMs);
   });
 
   test("a missing note is 404", async () => {
@@ -121,8 +123,10 @@ describe("saving", () => {
     const content = before.content + "- Compost bin\n";
     const res = await put("projects/Ideas", { content, base: before.version });
     expect(res.status).toBe(200);
-    expect(((await res.json()) as { version: string }).version).toBe(noteVersion(content));
+    const saved = (await res.json()) as { version: string; modified: number };
+    expect(saved.version).toBe(noteVersion(content));
     expect(await readFile(join(dataDir, "notes", "projects", "Ideas.md"), "utf8")).toBe(content);
+    expect(saved.modified).toBe((await stat(join(dataDir, "notes", "projects", "Ideas.md"))).mtimeMs);
   });
 
   test("refuses to overwrite a note changed elsewhere, and returns the current version", async () => {
