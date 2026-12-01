@@ -21,16 +21,16 @@ Ubuntu VM (Claude Desktop, git, Docker) ── docker compose ──▶ http://<
 
 Hyper-V was tried first but works poorly with Ubuntu 26.04 LTS, so VirtualBox is used instead.
 
-- [x] Create the VM in VirtualBox with Ubuntu 26.04 LTS.
-- [ ] Size it for a desktop session plus containers: at least 2 vCPU (4 is better), 8 GB RAM, 40 GB disk, and 128 MB video memory (*Settings → Display*).
-- [x] Set up two network adapters in *Settings → Network*:
+- Create the VM in VirtualBox with Ubuntu 26.04 LTS.
+- Size it for a desktop session plus containers: at least 2 vCPU (4 is better), 8 GB RAM, 40 GB disk, and 128 MB video memory (*Settings → Display*).
+- Set up two network adapters in *Settings → Network*:
   - **Adapter 1: NAT**, for internet access. Bridging over Wi-Fi made downloads very slow.
   - **Adapter 2: Bridged Adapter**, on the host's active network card (Wi-Fi or Ethernet), so devices on the home network reach the VM.
   - On both adapters, *Advanced → Adapter Type: Paravirtualized Network (virtio-net)*, which is faster than the emulated Intel cards. Change it with the VM shut down.
-- [x] Check that internet traffic uses the NAT adapter: in `ip route`, the `default via 10.0.2.2` route must have a lower `metric` than any default route through the bridged adapter. If it doesn't, open the bridged connection in Ubuntu's network settings and, under *IPv4* (and *IPv6*), turn on *Use this connection only for resources on its network*.
-- [ ] Give the bridged adapter a fixed address (a DHCP reservation in the router is easiest), so the dev URL and the SSH connection don't change. That address is the `<vm-ip>` used below; find it with `ip -br addr` (the interface that is not `10.0.2.x`).
+- Check that internet traffic uses the NAT adapter: in `ip route`, the `default via 10.0.2.2` route must have a lower `metric` than any default route through the bridged adapter. If it doesn't, open the bridged connection in Ubuntu's network settings and, under *IPv4* (and *IPv6*), turn on *Use this connection only for resources on its network*.
+- Give the bridged adapter a fixed address (a DHCP reservation in the router is easiest), so the dev URL and the SSH connection don't change. That address is the `<vm-ip>` used below; find it with `ip -br addr` (the interface that is not `10.0.2.x`).
 
-- [ ] Turn off the Windows hypervisor, so VirtualBox uses the CPU's virtualization directly instead of running on top of Hyper-V (a green turtle icon in the VM's status bar means it is running on top of Hyper-V):
+- Turn off the Windows hypervisor, so VirtualBox uses the CPU's virtualization directly instead of running on top of Hyper-V (a green turtle icon in the VM's status bar means it is running on top of Hyper-V):
   1. In *Windows Features*, uncheck *Hyper-V*, *Virtual Machine Platform* and *Windows Hypervisor Platform*.
   2. In an administrator PowerShell: `bcdedit /set hypervisorlaunchtype off`
   3. Reboot, then check that the VM's status bar shows a blue "V" instead of the turtle.
@@ -39,12 +39,12 @@ Hyper-V was tried first but works poorly with Ubuntu 26.04 LTS, so VirtualBox is
 
 ## 2. Base packages
 
-- [x] git and tmux:
+- git and tmux:
   ```bash
   sudo apt update
   sudo apt install -y git tmux
   ```
-- [x] SSH server:
+- SSH server:
   ```bash
   sudo apt install -y openssh-server
   ```
@@ -53,7 +53,7 @@ Hyper-V was tried first but works poorly with Ubuntu 26.04 LTS, so VirtualBox is
 
 Docker Engine is installed from Docker's official apt repository, so it is upgraded with the rest of the system (`sudo apt update && sudo apt upgrade`). See Docker's [Install Docker Engine on Ubuntu](https://docs.docker.com/engine/install/ubuntu/) page for the current steps.
 
-- [x] Add Docker's apt repository:
+- Add Docker's apt repository:
   ```bash
   sudo apt update
   sudo apt install -y ca-certificates curl
@@ -69,7 +69,7 @@ Docker Engine is installed from Docker's official apt repository, so it is upgra
   EOF
   sudo apt update
   ```
-- [x] Install Docker Engine, Buildx and the Compose plugin:
+- Install Docker Engine, Buildx and the Compose plugin:
   ```bash
   sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   ```
@@ -78,11 +78,11 @@ If `sudo apt update` reports that the Docker repository has no release for this 
 ```bash
 sudo apt install -y docker.io docker-compose-v2 docker-buildx
 ```
-- [x] Allow the user to run Docker without `sudo`, then log out and back in:
+- Allow the user to run Docker without `sudo`, then log out and back in:
   ```bash
   sudo usermod -aG docker $USER
   ```
-- [x] Check:
+- Check:
   ```bash
   docker run --rm hello-world
   docker compose version
@@ -92,28 +92,28 @@ sudo apt install -y docker.io docker-compose-v2 docker-buildx
 
 Not needed for daily work, which happens inside the VM. Useful for copying files or running commands from Windows. Windows includes an SSH client, so nothing needs installing there.
 
-- [ ] Create a key on Windows (PowerShell), if there isn't one already:
+- Create a key on Windows (PowerShell), if there isn't one already:
   ```powershell
   ssh-keygen -t ed25519
   ```
-- [ ] Copy the public key to the VM:
+- Copy the public key to the VM:
   ```powershell
   type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh <user>@<vm-ip> "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
   ```
-- [ ] Check that `ssh <user>@<vm-ip>` logs in without a password.
+- Check that `ssh <user>@<vm-ip>` logs in without a password.
 
 ## 5. Claude Desktop
 
 Claude Desktop for Linux (beta) includes Claude Code in its Code tab, so the CLI and Node are not needed. See Anthropic's [Claude Desktop on Linux](https://code.claude.com/docs/en/desktop-linux) page for the current steps.
 
-- [x] Add Anthropic's apt repository and install the app:
+- Add Anthropic's apt repository and install the app:
   ```bash
   sudo curl -fsSLo /usr/share/keyrings/claude-desktop-archive-keyring.asc https://downloads.claude.ai/claude-desktop/key.asc
   echo "deb [signed-by=/usr/share/keyrings/claude-desktop-archive-keyring.asc] https://downloads.claude.ai/claude-desktop/apt/stable stable main" | sudo tee /etc/apt/sources.list.d/claude-desktop.list
   sudo apt update && sudo apt install claude-desktop
   ```
-- [x] Launch Claude from the applications menu (or `claude-desktop`) and sign in.
-- [ ] Open the **Code** tab and start a session on the repository folder.
+- Launch Claude from the applications menu (or `claude-desktop`) and sign in.
+- Open the **Code** tab and start a session on the repository folder.
 
 The app doesn't update itself on Linux: updates arrive with `sudo apt update && sudo apt upgrade`.
 
@@ -123,22 +123,22 @@ The clone lives at `~/code/markling-notes`, on the VM's own disk. Never put it i
 
 GitHub access uses an SSH key that belongs to this VM only, so it needs no extra tools and can be revoked on its own.
 
-- [x] Create the VM's SSH key:
+- Create the VM's SSH key:
   ```bash
   ssh-keygen -t ed25519 -C "markling-dev-vm"
   cat ~/.ssh/id_ed25519.pub
   ```
-- [x] Add the public key on GitHub: *Settings → SSH and GPG keys → New SSH key*, title "markling-dev-vm".
-- [x] Check the connection (accept GitHub's host key on first use):
+- Add the public key on GitHub: *Settings → SSH and GPG keys → New SSH key*, title "markling-dev-vm".
+- Check the connection (accept GitHub's host key on first use):
   ```bash
   ssh -T git@github.com
   ```
-- [x] Set the commit identity:
+- Set the commit identity:
   ```bash
   git config --global user.name "<name>"
   git config --global user.email "<email>"
   ```
-- [x] Clone the repository:
+- Clone the repository:
   ```bash
   mkdir -p ~/code && cd ~/code
   git clone git@github.com:dsolera/markling-notes.git
@@ -146,10 +146,10 @@ GitHub access uses an SSH key that belongs to this VM only, so it needs no extra
 
 ## 7. First run
 
-- [x] Start the dev server: `docker compose up`. The first run creates `bun.lock`; commit it so image builds are reproducible.
-- [x] Open `http://<vm-ip>:3000` from a computer and from the phone. The page should show "Server status: ok (version dev)".
-- [x] Build the image: `scripts/build-image.sh`.
-- [x] Run the image once locally:
+- Start the dev server: `docker compose up`. The first run creates `bun.lock`; commit it so image builds are reproducible.
+- Open `http://<vm-ip>:3000` from a computer and from the phone. The page should show "Server status: ok (version dev)".
+- Build the image: `scripts/build-image.sh`.
+- Run the image once locally:
   ```bash
   docker run --rm -p 3001:3000 -v "$PWD/data:/data" -e PUID=$(id -u) -e PGID=$(id -g) markling:latest
   ```
@@ -164,28 +164,30 @@ Both setups (Compose and plain `docker run`) are kept working for the dev server
 
 `scripts/copy-image.sh` builds the image and streams it over SSH to a host as `markling-<version>.tar.gz`, with the symlink `markling-latest.tar.gz` pointing at the newest (see the [README](../README.md#build-the-image)); loading and running it there is done by hand. Here the host is the NAS. The script asks for the user name and, unless an SSH key is accepted, the password, both once at the start. Set up once:
 
-- [ ] On the NAS, in *Control Panel → Terminal & SNMP*, turn on *Enable SSH service* (the NAS uses a port other than 22). The SSH user must be in the *administrators* group.
-- [ ] Tell the script where to copy, in `.env.copy` at the top of the repository (not committed), with the NAS port after the address:
+- On the NAS, in *Control Panel → Terminal & SNMP*, turn on *Enable SSH service* (the NAS uses a port other than 22). The SSH user must be in the *administrators* group.
+- Tell the script where to copy, in `.env.copy` at the top of the repository (not committed), with the NAS port after the address:
   ```bash
   printf 'COPY_HOST=<nas-ip>:<port>\nCOPY_DIR=/volume1/docker/markling/images\n' > .env.copy
   ```
-- [ ] Copy an image: `scripts/copy-image.sh`. The first connection asks to confirm the NAS's host key. Then on the NAS: `sudo docker load -i /volume1/docker/markling/images/markling-latest.tar.gz` (on DSM, docker needs `sudo`).
-- [ ] Optional, to skip the password: turn on *User Home* in *Control Panel → User & Group → Advanced*, then copy the VM's key with `ssh-copy-id -p <port> <user>@<nas-ip>`. DSM ignores keys when the home folder is writable by others; if SSH still asks for the password, run `chmod 755 ~ && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys` on the NAS.
+- Copy an image: `scripts/copy-image.sh`. The first connection asks to confirm the NAS's host key. Then on the NAS: `sudo docker load -i /volume1/docker/markling/images/markling-latest.tar.gz` (on DSM, docker needs `sudo`).
+- Optional, to skip the password: turn on *User Home* in *Control Panel → User & Group → Advanced*, then copy the VM's key with `ssh-copy-id -p <port> <user>@<nas-ip>`. DSM ignores keys when the home folder is writable by others; if SSH still asks for the password, run `chmod 755 ~ && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys` on the NAS.
 
 ## 9. Raspberry Pi 4 (headless, alternative to the VM)
 
 The VM can be replaced, or joined, by a Raspberry Pi 4 with no desktop. It runs everything the VM does: the dev server, typecheck, tests and the amd64 image build. The image builds without emulation: the Dockerfile's build stage runs on the Pi's own platform (arm64) and `bun build --target` cross-compiles the amd64 executable, and the amd64 runtime stage runs no commands. `scripts/build-image.sh --platform arm64` (and the same for `scripts/copy-image.sh`) builds an ARM image instead, on the Pi or on the VM. Expect builds and typecheck to be slower than on the VM.
 
-- [ ] Hardware: a Pi 4 with 4 GB of RAM at least (8 GB is better), and a USB SSD for the system or at least for `~/code` and Docker's data; an SD card is slow for `bun install` and builds and wears out.
-- [ ] Flash **Raspberry Pi OS Lite (64-bit)** with Raspberry Pi Imager; in its settings, set the host name, the user, Wi-Fi if needed, and turn on SSH with a public key. 64-bit is required: the `oven/bun` image has no 32-bit ARM build.
-- [ ] Give the Pi a fixed address (a DHCP reservation in the router); it is the `<pi-ip>` below, used like `<vm-ip>`.
-- [ ] Update, and install git and tmux (SSH is already on):
+- Hardware: a Pi 4 with 4 GB of RAM at least (8 GB is better), and a USB SSD for the system or at least for `~/code` and Docker's data; an SD card is slow for `bun install` and builds and wears out.
+- Flash **Raspberry Pi OS Lite (64-bit)** with Raspberry Pi Imager; in its settings, set the host name, the user, Wi-Fi if needed, and turn on SSH with a public key. 64-bit is required: the `oven/bun` image has no 32-bit ARM build.
+- Give the Pi a fixed address (a DHCP reservation in the router); it is the `<pi-ip>` below, used like `<vm-ip>`.
+- Update, and install git and tmux (SSH is already on):
   ```bash
   sudo apt update && sudo apt full-upgrade -y
   sudo apt install -y git tmux
   ```
-- [ ] Docker: as in [step 3](#3-docker), but with Docker's **Debian** repository (Raspberry Pi OS 64-bit is Debian): in the commands there, replace `linux/ubuntu` with `linux/debian` in both URLs, and use `VERSION_CODENAME` for the suite:
+- Docker: as in [step 3](#3-docker), but with Docker's **Debian** repository (Raspberry Pi OS 64-bit is Debian): in the commands there, replace `linux/ubuntu` with `linux/debian` in both URLs, and use `VERSION_CODENAME` for the suite:
   ```bash
+  sudo apt install -y ca-certificates curl
+  sudo install -m 0755 -d /etc/apt/keyrings
   sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
   sudo chmod a+r /etc/apt/keyrings/docker.asc
   sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
@@ -200,12 +202,72 @@ The VM can be replaced, or joined, by a Raspberry Pi 4 with no desktop. It runs 
   sudo usermod -aG docker $USER
   ```
   Then log out and back in, and check with `docker run --rm hello-world`.
-- [ ] Repository: as in [step 6](#6-repository), with a key of its own (`ssh-keygen -t ed25519 -C "markling-dev-pi"`, added on GitHub as "markling-dev-pi").
-- [ ] Claude: with no desktop on the Pi, either
-  - open a Code session in Claude Desktop on another computer that connects to the Pi over SSH (the files, Docker and the dev server stay on the Pi), or
-  - install the Claude Code CLI on the Pi with Anthropic's native installer (it does not need Node) and run it in tmux over SSH.
-  See Anthropic's Claude Code documentation for the current steps.
-- [ ] Check: `docker compose up` and open `http://<pi-ip>:3000`; `scripts/build-image.sh` builds `markling:<version>` for linux/amd64, and `scripts/copy-image.sh` copies it to the NAS as from the VM (put `.env.copy` on the Pi too).
+- Repository: as in [step 6](#6-repository), with a key of its own (`ssh-keygen -t ed25519 -C "markling-dev-pi"`, added on GitHub as "markling-dev-pi").
+- Check: `docker compose up` and open `http://<pi-ip>:3000`; `scripts/build-image.sh` builds `markling:<version>` for linux/amd64, and `scripts/copy-image.sh` copies it to the NAS as from the VM (put `.env.copy` on the Pi too).
+
+### Claude Code CLI on the Pi
+
+With no desktop, Claude Code runs as the CLI on the Pi, inside tmux so it keeps working when the SSH connection drops. One `ssh markling-pi` from Windows then lands straight in the Claude session for the repository, resuming it if it is already running. (Claude Desktop on another computer can also open a Code session on the Pi over SSH instead.) See Anthropic's [Claude Code setup](https://code.claude.com/docs/en/setup) page for the current steps.
+
+- Install with the native installer, under the home folder (no `sudo`, no Node). It updates itself in the background:
+  ```bash
+  curl -fsSL https://claude.ai/install.sh | bash
+  ```
+  Open a new shell (or log in again), then check with `claude --version`; `claude doctor` checks the installation.
+- Sign in: run `claude` in `~/code/markling-notes` and choose the Claude subscription. With no browser on the Pi, press `c` to copy the sign-in link, open it on Windows, and paste the code it shows back into the terminal. The first start also asks to trust the folder.
+- tmux settings that suit Claude Code (mouse scrolling, long history, no delay on Esc):
+  ```bash
+  cat >> ~/.tmux.conf <<'EOF'
+  set -g mouse on
+  set -g history-limit 50000
+  set -sg escape-time 10
+  set -g default-terminal "tmux-256color"
+  EOF
+  ```
+- Fewer permission prompts: let Claude run the project's usual read-only and check commands without asking, in `~/.claude/settings.json` on the Pi (pushing still asks):
+  ```bash
+  mkdir -p ~/.claude
+  cat > ~/.claude/settings.json <<'EOF'
+  {
+    "permissions": {
+      "allow": [
+        "Bash(docker compose run --rm markling bun run typecheck)",
+        "Bash(docker compose run --rm markling bun test *)",
+        "Bash(docker compose run --rm markling bun test)",
+        "Bash(docker compose run --rm markling bun outdated)",
+        "Bash(docker compose ps *)",
+        "Bash(docker compose logs *)",
+        "Bash(git status *)",
+        "Bash(git diff *)",
+        "Bash(git log *)",
+        "Bash(git show *)",
+        "Bash(scripts/build-image.sh *)"
+      ],
+      "ask": [
+        "Bash(git push *)"
+      ]
+    }
+  }
+  EOF
+  ```
+  `/permissions` in Claude shows the rules and adds more; `Shift+Tab` switches the permission mode during a session.
+- Bring Claude's memory for this project from the VM, so the Pi knows the same preferences (pushing, parallel chats). It lives under `~/.claude/projects/`, in a folder named after the repository's path. Run `claude` in the repository on the Pi once first, then on the VM:
+  ```bash
+  scp -r ~/.claude/projects/-home-dario-code-markling-notes/memory <pi-user>@<pi-ip>:.claude/projects/-home-<pi-user>-code-markling-notes/
+  ```
+- On Windows, add to `%USERPROFILE%\.ssh\config` one host that opens (or reattaches to) the tmux session running Claude in the repository, and one for a plain shell:
+  ```
+  Host markling-pi
+    HostName <pi-ip>
+    User <pi-user>
+    RequestTTY yes
+    RemoteCommand tmux new -A -s markling -c ~/code/markling-notes "claude --continue || claude; exec bash"
+
+  Host markling-pi-shell
+    HostName <pi-ip>
+    User <pi-user>
+  ```
+  `ssh markling-pi` attaches to the session if it exists, or starts it with the last conversation (`--continue`, or a new one if there is none). Leaving Claude drops to a shell in the same window. `Ctrl+b` then `d` detaches and leaves Claude running; closing the terminal does the same. A second tmux window (`Ctrl+b` then `c`) is handy for `docker compose up`.
 
 ## Log
 
@@ -244,3 +306,4 @@ The VM can be replaced, or joined, by a Raspberry Pi 4 with no desktop. It runs 
 | 2026-12-01 | The image build cross-compiles: the Dockerfile's build stage runs on the build machine's platform and the runtime stage runs no commands, so an arm64 host builds the amd64 image without emulation. Added the Raspberry Pi 4 setup (step 9) |
 | 2026-12-01 | `scripts/build-image.sh` and `scripts/copy-image.sh` take `--platform amd64` or `arm64` (or `PLATFORM`, also in `.env.copy`; default amd64); the Bun compile target follows the image platform, and `copy-image.sh` refuses to copy an image built for another platform |
 | 2026-12-01 | On the Pi, `docker compose up` in the fresh clone failed: Docker created the missing `./data` as root and the server (UID 1000) could not write to it, so nothing listened on port 3000. The repository now keeps an empty `data/.gitkeep`, and the server says how to fix an unwritable data folder instead of only EACCES |
+| 2026-12-01 | On the Pi: the dev server runs and answers on port 3000. Documented the Claude Code CLI setup (native installer, tmux, permission rules, memory from the VM, a Windows SSH host that opens the Claude session). Steps in this file are now plain bullets instead of checkboxes |
