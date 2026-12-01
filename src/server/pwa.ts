@@ -2,6 +2,7 @@
 // the top of the site. See docs/decisions.md, "Installable app (PWA)".
 import { serviceWorker } from "../client/sw";
 import type { Config } from "./config";
+import { FONT_PATHS } from "./fonts";
 import { manifestIcons } from "./icon";
 
 /** Checked on each use: a new version, or a changed custom icon, is picked up at once. */
@@ -9,11 +10,11 @@ const HEADERS = { "Cache-Control": "no-cache", "X-Content-Type-Options": "nosnif
 
 /**
  * The service worker script: the source of `serviceWorker` (src/client/sw.ts), called with the
- * worker's scope and the version. The version is in the script, so each release changes its bytes
- * and browsers install the new worker, which starts a new cache.
+ * worker's scope, the version and the fonts to keep. The version is in the script, so each release
+ * changes its bytes and browsers install the new worker, which starts a new cache.
  */
 export function serviceWorkerScript(version: string): string {
-  return `"use strict";\n(${serviceWorker.toString()})(self, ${JSON.stringify(version)});\n`;
+  return `"use strict";\n(${serviceWorker.toString()})(self, ${JSON.stringify(version)}, ${JSON.stringify(FONT_PATHS)});\n`;
 }
 
 /** The web app manifest. Public: browsers fetch it without the session cookie. */

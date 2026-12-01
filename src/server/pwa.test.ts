@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Config } from "./config";
 import { pwaRoutes, serviceWorkerScript } from "./pwa";
+import { FONT_PATHS } from "./fonts";
 
 /** A PNG header (signature and IHDR) for an image of that size: enough to read the size. */
 function pngHeader(width: number, height: number): Buffer {
@@ -100,7 +101,11 @@ function fakeWorker() {
     const body =
       path === "/"
         ? '<script type="module" src="/app-1.js"></script><link href="./app-1.css"><a href="https://x.test/y">'
-        : `body of ${path}`;
+        : path === "/app-1.js"
+          ? 'import{a,b}from"/chunk-1.js";import"./side-1.js";import{c}from"https://x.test/z.js";const e=()=>import("/editor-1.js");'
+          : path === "/chunk-1.js"
+            ? 'import{d}from"/app-1.js";export const a=1'
+            : `body of ${path}`;
     // Same-origin responses are "basic" in a browser; constructed ones are "default".
     return Object.defineProperty(new Response(body), "type", { value: "basic" });
   }
@@ -159,11 +164,16 @@ describe("service worker", () => {
     expect([...worker.listeners.keys()].sort()).toEqual(["activate", "fetch", "install"]);
   });
 
-  test("install keeps the shell and the files it loads, not other sites", async () => {
+  test("install keeps the shell, the files it loads, the scripts they import and the fonts, not other sites", async () => {
     const worker = fakeWorker();
     run(worker);
     await worker.dispatch("install");
-    expect([...worker.store.get("markling-9.8.7")!.keys()].sort()).toEqual(["/", "/app-1.css", "/app-1.js"]);
+    expect([...worker.store.get("markling-9.8.7")!.keys()].sort()).toEqual(
+      ["/", "/app-1.css", "/app-1.js", "/chunk-1.js", "/side-1.js", ...FONT_PATHS].sort(),
+    );
+    // Each once, though chunk-1 imports app-1 back; the editor, loaded on use, is not fetched.
+    expect(worker.fetched.filter((p) => p === "/app-1.js")).toHaveLength(1);
+    expect(worker.fetched).not.toContain("/editor-1.js");
   });
 
   test("activate deletes the caches of other versions", async () => {

@@ -13,6 +13,9 @@ const FONTS: Record<string, string> = {
   "MonaspaceArgon-SemiBoldItalic.woff2": semiBoldItalic,
 };
 
+/** The fonts' addresses, kept by the service worker so the app opens offline in its own font. */
+export const FONT_PATHS = Object.keys(FONTS).map((name) => `/fonts/${name}`);
+
 /** Font file names are not versioned, so they are cached for a week rather than forever. */
 const CACHE_CONTROL = "public, max-age=604800";
 

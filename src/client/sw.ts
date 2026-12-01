@@ -8,10 +8,11 @@
  * attachments and everything else from the data folder stay behind the session check.
  *
  * Served by the server as `/sw.js` (src/server/pwa.ts), which writes this function's source into
- * the script and calls it with the service worker's global scope and Markling's version. So it
- * must stay self-contained: no imports, and nothing from outside the function body.
+ * the script and calls it with the service worker's global scope, Markling's version and the
+ * files to keep that the page does not name (the fonts, loaded by the code). So it must stay
+ * self-contained: no imports, and nothing from outside the function body.
  */
-export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string): void {
+export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string, extraFiles: string[] = []): void {
   /** One cache per version: a new version starts afresh and the old cache is deleted. */
   const CACHE = `markling-${version}`;
   /** Every page address serves the same shell; it is kept under this key. */
@@ -26,8 +27,17 @@ export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string): vo
     url.pathname !== "/sw.js" &&
     url.pathname !== "/manifest.webmanifest";
 
-  // Keep the shell, and the scripts and styles it loads, so the app opens offline even right
-  // after an update. Files loaded later (the editor, code grammars) are kept when first used.
+  /**
+   * The scripts a script imports before it runs (`import … from "/chunk-1.js"`, `import "./x.js"`):
+   * the production build splits the code into chunks, and the page's script does not run
+   * without them. Not `import("…")`, loaded later when used (the editor, code grammars).
+   */
+  const staticImports = (code: string, from: URL) =>
+    [...code.matchAll(/(?:\bfrom|\bimport)\s*["']((?:\.{0,2}\/)[^"']+\.m?js)["']/g)].map((m) => new URL(m[1]!, from));
+
+  // Keep the shell, the scripts and styles it loads with the scripts they import, and the fonts,
+  // so the app opens offline even right after an update. Files loaded later (the editor, code
+  // grammars) are kept when first used.
   sw.addEventListener("install", (event) => {
     event.waitUntil(
       (async () => {
@@ -36,12 +46,26 @@ export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string): vo
         if (!res.ok) throw new Error(`The app shell answered ${res.status}`);
         const html = await res.clone().text();
         await cache.put(SHELL, res);
-        const files = new Set<string>();
-        for (const match of html.matchAll(/\s(?:src|href)="([^"]+)"/g)) {
-          const url = new URL(match[1]!, sw.location.href);
-          if (isAppFile(url) && url.pathname !== SHELL) files.add(url.pathname + url.search);
+        const queue: URL[] = [
+          ...[...html.matchAll(/\s(?:src|href)="([^"]+)"/g)].map((m) => new URL(m[1]!, sw.location.href)),
+          ...extraFiles.map((file) => new URL(file, sw.location.href)),
+        ];
+        const seen = new Set<string>([SHELL]);
+        // One file at a time: a handful, and each script may name more.
+        while (queue.length) {
+          const url = queue.shift()!;
+          const file = url.pathname + url.search;
+          if (!isAppFile(url) || seen.has(file)) continue;
+          seen.add(file);
+          try {
+            const res = await fetch(file, { cache: "no-cache" });
+            if (!res.ok) continue;
+            if (/\.m?js$/.test(url.pathname)) queue.push(...staticImports(await res.clone().text(), url));
+            await cache.put(file, res);
+          } catch {
+            // Kept when first used instead.
+          }
         }
-        await Promise.allSettled([...files].map((file) => cache.add(file)));
         await sw.skipWaiting();
       })(),
     );
