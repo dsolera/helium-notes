@@ -54,6 +54,7 @@ const EYE_OFF_ICON =
  * The password is hidden again on submit, so password managers see a password field.
  */
 function revealablePasswordField(label: string, input: HTMLInputElement): HTMLElement {
+  input.id ||= `password-${input.name}`;
   const button = h("button", { type: "button", class: "icon-only password-toggle", "aria-label": "Show password", title: "Show password", "aria-pressed": "false" });
   const show = (visible: boolean) => {
     input.type = visible ? "text" : "password";
@@ -71,8 +72,7 @@ function revealablePasswordField(label: string, input: HTMLInputElement): HTMLEl
   });
   input.addEventListener("invalid", () => show(false));
   queueMicrotask(() => input.form?.addEventListener("submit", () => show(false)));
-  const element = h("div", { class: "field" }, h("label", { for: input.id }, label), h("div", { class: "password-input" }, input, button));
-  return element;
+  return h("div", { class: "field" }, h("label", { for: input.id }, label), h("div", { class: "password-input" }, input, button));
 }
 
 /** A form with an error line, which disables itself while submitting. */
@@ -278,9 +278,9 @@ export function passwordView(): View {
       "Change password",
       [
         usernameHint(),
-        field("Current password", passwordInput("current", "current-password")),
-        field("New password", passwordInput("password", "new-password")),
-        field("Repeat new password", passwordInput("repeat", "new-password")),
+        revealablePasswordField("Current password", passwordInput("current", "current-password")),
+        revealablePasswordField("New password", passwordInput("password", "new-password")),
+        revealablePasswordField("Repeat new password", passwordInput("repeat", "new-password")),
       ],
       async (data) => {
         if (value(data, "password") !== value(data, "repeat")) throw formError("The new passwords do not match.");
