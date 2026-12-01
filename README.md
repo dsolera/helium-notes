@@ -184,7 +184,7 @@ Only list addresses you control: a listed address can claim to be any client. Wi
 
 ## Development
 
-Only Docker is required. The development VM (or a headless Raspberry Pi 4) is set up as described in [docs/dev-environment.md](docs/dev-environment.md). On it:
+Only Docker is required. The development host (a headless Raspberry Pi 4, or the earlier Ubuntu VM) is set up as described in [docs/dev-environment.md](docs/dev-environment.md). On it:
 
 ```sh
 docker compose up
@@ -207,7 +207,7 @@ docker run --rm -it --init --name markling-dev \
   oven/bun:1.4 sh -c "bun install && bun run dev"
 ```
 
-Open `http://<vm-ip>:3000` from a computer or phone on the local network. Changes to the server reload automatically and the client uses hot module replacement. Development data is stored in `./data`, mounted at `/data` as in production, and is not committed.
+Open `http://<host-ip>:3000` (the Pi's or the VM's address) from a computer or phone on the local network. Changes to the server reload automatically and the client uses hot module replacement. Development data is stored in `./data`, mounted at `/data` as in production, and is not committed.
 
 Time zone: Bun follows the `TZ` variable only, not the time zone set in the VM (`timedatectl`), so development would otherwise run on UTC and `today` in searches would change at midnight UTC. The plain `docker run` command above reads the VM's setting from `/etc/timezone`. For Docker Compose, write it once into `.env` next to `compose.yaml` (not committed), which Compose reads by itself:
 

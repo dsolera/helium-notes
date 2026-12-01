@@ -4,7 +4,7 @@
 #
 #   docker compose up
 #
-# Then open http://<vm-ip>:3000 from any device on the local network.
+# Then open http://<host-ip>:3000 (the Pi or the VM) from any device on the local network.
 # All application data for development is kept in ./data (not committed),
 # mounted at /data as in the production image.
 

@@ -4,17 +4,17 @@ How the Markling development environment is set up. Steps are recorded as they a
 
 ## Overview
 
-- **Host:** Windows 11 Pro. Nothing is installed on it for development.
-- **Dev VM:** Ubuntu 26.04 LTS (desktop) in VirtualBox. All development happens inside it: the clone of the repository, GitHub access, Docker, the dev server, image builds and the Claude desktop app.
-- **Raspberry Pi 4 (alternative):** a headless Pi 4 can do everything the VM does, the amd64 image build included (see [step 9](#9-raspberry-pi-4-headless-alternative-to-the-vm)).
-- **Network:** the VM has two adapters. NAT carries internet traffic (bridging over Wi-Fi was too slow for downloads), and a bridged adapter puts the VM on the home network so a phone on the same Wi-Fi can open the dev server. The dev environment is never exposed to the internet.
+- **Windows 11 Pro (the interface):** only Claude Desktop is installed, used in its Code tab with SSH sessions to the Pi, and its browser pane opens the dev server. No code, tools or commands run on Windows.
+- **Raspberry Pi 4 (the development host):** headless, Raspberry Pi OS Lite 64-bit. Everything runs there: the clone of the repository, GitHub access, Docker, the dev server, typecheck, tests, image builds and copies to the NAS, and Claude Code itself, which Claude Desktop installs and drives over SSH (see [step 9](#9-raspberry-pi-4-headless-development-host)).
+- **Dev VM (earlier setup, kept as an alternative):** Ubuntu 26.04 LTS (desktop) in VirtualBox, with Claude Desktop for Linux inside it. Steps 1 to 8 describe it; they apply to the Pi too where step 9 says so.
+- **Network:** the Pi is on the home network with a fixed address; a phone on the same Wi-Fi opens the dev server. The VM has two adapters. NAT carries internet traffic (bridging over Wi-Fi was too slow for downloads), and a bridged adapter puts the VM on the home network so a phone on the same Wi-Fi can open the dev server. The dev environment is never exposed to the internet.
 - **Staging:** HTTPS features (PWA, service worker, offline) are tested on a staging container on the NAS.
 
 ```
-Ubuntu VM (Claude Desktop, git, Docker) ── docker compose ──▶ http://<vm-ip>:3000
-        │                                                          ▲
-        │                                                phone on home Wi-Fi
-        └── scripts/build-image.sh ──▶ image ──▶ NAS staging (HTTPS)
+Windows: Claude Desktop ── SSH session ──▶ Raspberry Pi 4: Claude Code, git, Docker
+         browser pane ───────┐                  │
+                             ▼                  ├── docker compose ──▶ http://<pi-ip>:3000 ◀── phone on home Wi-Fi
+                  http://<pi-ip>:3000           └── scripts/copy-image.sh ──▶ image ──▶ NAS staging (HTTPS)
 ```
 
 ## 1. Virtual machine
@@ -172,9 +172,9 @@ Both setups (Compose and plain `docker run`) are kept working for the dev server
 - Copy an image: `scripts/copy-image.sh`. The first connection asks to confirm the NAS's host key. Then on the NAS: `sudo docker load -i /volume1/docker/markling/images/markling-latest.tar.gz` (on DSM, docker needs `sudo`).
 - Optional, to skip the password: turn on *User Home* in *Control Panel → User & Group → Advanced*, then copy the VM's key with `ssh-copy-id -p <port> <user>@<nas-ip>`. DSM ignores keys when the home folder is writable by others; if SSH still asks for the password, run `chmod 755 ~ && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys` on the NAS.
 
-## 9. Raspberry Pi 4 (headless, alternative to the VM)
+## 9. Raspberry Pi 4 (headless development host)
 
-The VM can be replaced, or joined, by a Raspberry Pi 4 with no desktop. It runs everything the VM does: the dev server, typecheck, tests and the amd64 image build. The image builds without emulation: the Dockerfile's build stage runs on the Pi's own platform (arm64) and `bun build --target` cross-compiles the amd64 executable, and the amd64 runtime stage runs no commands. `scripts/build-image.sh --platform arm64` (and the same for `scripts/copy-image.sh`) builds an ARM image instead, on the Pi or on the VM. Expect builds and typecheck to be slower than on the VM.
+A Raspberry Pi 4 with no desktop, driven from Claude Desktop on Windows. It runs everything the VM did: the dev server, typecheck, tests and the amd64 image build. The image builds without emulation: the Dockerfile's build stage runs on the Pi's own platform (arm64) and `bun build --target` cross-compiles the amd64 executable, and the amd64 runtime stage runs no commands. `scripts/build-image.sh --platform arm64` (and the same for `scripts/copy-image.sh`) builds an ARM image instead, on the Pi or on the VM. Expect builds and typecheck to be slower than on the VM.
 
 - Hardware: a Pi 4 with 4 GB of RAM at least (8 GB is better), and a USB SSD for the system or at least for `~/code` and Docker's data; an SD card is slow for `bun install` and builds and wears out.
 - Flash **Raspberry Pi OS Lite (64-bit)** with Raspberry Pi Imager; in its settings, set the host name, the user, Wi-Fi if needed, and turn on SSH with a public key. 64-bit is required: the `oven/bun` image has no 32-bit ARM build.
@@ -205,26 +205,21 @@ The VM can be replaced, or joined, by a Raspberry Pi 4 with no desktop. It runs 
 - Repository: as in [step 6](#6-repository), with a key of its own (`ssh-keygen -t ed25519 -C "markling-dev-pi"`, added on GitHub as "markling-dev-pi").
 - Check: `docker compose up` and open `http://<pi-ip>:3000`; `scripts/build-image.sh` builds `markling:<version>` for linux/amd64, and `scripts/copy-image.sh` copies it to the NAS as from the VM (put `.env.copy` on the Pi too).
 
-### Claude Code CLI on the Pi
+### Claude Desktop on Windows, Claude Code on the Pi
 
-With no desktop, Claude Code runs as the CLI on the Pi, inside tmux so it keeps working when the SSH connection drops. One `ssh markling-pi` from Windows then lands straight in the Claude session for the repository, resuming it if it is already running. (Claude Desktop on another computer can also open a Code session on the Pi over SSH instead.) See Anthropic's [Claude Code setup](https://code.claude.com/docs/en/setup) page for the current steps.
+Claude Desktop on Windows is only the interface: in its Code tab, an SSH session runs Claude Code on the Pi, so every file read and edit, shell command, git operation and Docker build happens there, in the repository on the Pi. Desktop installs Claude Code on the Pi by itself, under `~/.claude/remote/`, and keeps it up to date; there is nothing to install on the Pi for it. See Anthropic's [Claude Desktop](https://code.claude.com/docs/en/desktop#ssh-sessions) page for the current steps.
 
-- Install with the native installer, under the home folder (no `sudo`, no Node). It updates itself in the background:
-  ```bash
-  curl -fsSL https://claude.ai/install.sh | bash
+- Install Claude Desktop on Windows from claude.ai and sign in. The Pi uses this sign-in: no separate login there.
+- An SSH key on Windows that the Pi accepts (the one given to Raspberry Pi Imager, or one copied as in [step 4](#4-ssh-access-from-windows-optional)), and a host for the Pi in `%USERPROFILE%\.ssh\config`, so the app and a terminal use the same name:
   ```
-  Open a new shell (or log in again), then check with `claude --version`; `claude doctor` checks the installation.
-- Sign in: run `claude` in `~/code/markling-notes` and choose the Claude subscription. With no browser on the Pi, press `c` to copy the sign-in link, open it on Windows, and paste the code it shows back into the terminal. The first start also asks to trust the folder.
-- tmux settings that suit Claude Code (mouse scrolling, long history, no delay on Esc):
-  ```bash
-  cat >> ~/.tmux.conf <<'EOF'
-  set -g mouse on
-  set -g history-limit 50000
-  set -sg escape-time 10
-  set -g default-terminal "tmux-256color"
-  EOF
+  Host markling-pi
+    HostName <pi-ip>
+    User <pi-user>
   ```
-- Fewer permission prompts: let Claude run the project's usual read-only and check commands without asking, in `~/.claude/settings.json` on the Pi (pushing still asks):
+  Check from PowerShell: `ssh markling-pi "uname -m"` prints `aarch64` without asking for a password.
+- What the Pi needs for it, all there by default on Raspberry Pi OS: an SSH server with SFTP, a home folder that can run programs (not mounted `noexec`), and about 1 GB free in it.
+- In the Code tab, open the environment selector under the prompt box → **New environment** → **SSH** → **Add SSH connection…**: SSH host `markling-pi`, the rest empty. Then choose the folder `~/code/markling-notes` on the Pi and **Create environment**. The first connection installs Claude Code on the Pi; later sessions pick this environment from the selector. Always start sessions on it: a **Local** session would run on Windows, which has no clone and no tools.
+- Permission rules live on the Pi, in `~/.claude/settings.json` (skills and memory are on the Pi too). To be asked less for the project's usual commands, create it there (pushing still asks):
   ```bash
   mkdir -p ~/.claude
   cat > ~/.claude/settings.json <<'EOF'
@@ -250,24 +245,13 @@ With no desktop, Claude Code runs as the CLI on the Pi, inside tmux so it keeps 
   }
   EOF
   ```
-  `/permissions` in Claude shows the rules and adds more; `Shift+Tab` switches the permission mode during a session.
-- Bring Claude's memory for this project from the VM, so the Pi knows the same preferences (pushing, parallel chats). It lives under `~/.claude/projects/`, in a folder named after the repository's path. Run `claude` in the repository on the Pi once first, then on the VM:
+- Bring Claude's memory for this project from the VM, so the sessions on the Pi know the same preferences (pushing, parallel chats). It lives under `~/.claude/projects/`, in a folder named after the repository's path. Start one session on the Pi first, then on the VM:
   ```bash
   scp -r ~/.claude/projects/-home-dario-code-markling-notes/memory <pi-user>@<pi-ip>:.claude/projects/-home-<pi-user>-code-markling-notes/
   ```
-- On Windows, add to `%USERPROFILE%\.ssh\config` one host that opens (or reattaches to) the tmux session running Claude in the repository, and one for a plain shell:
-  ```
-  Host markling-pi
-    HostName <pi-ip>
-    User <pi-user>
-    RequestTTY yes
-    RemoteCommand tmux new -A -s markling -c ~/code/markling-notes "claude --continue || claude; exec bash"
-
-  Host markling-pi-shell
-    HostName <pi-ip>
-    User <pi-user>
-  ```
-  `ssh markling-pi` attaches to the session if it exists, or starts it with the last conversation (`--continue`, or a new one if there is none). Leaving Claude drops to a shell in the same window. `Ctrl+b` then `d` detaches and leaves Claude running; closing the terminal does the same. A second tmux window (`Ctrl+b` then `c`) is handy for `docker compose up`.
+- Dev server and browser: the server runs on the Pi, started by Claude or in a terminal tab of the session (`docker compose up -d`, logs with `docker compose logs -f`); the browser pane, on Windows, opens `http://<pi-ip>:3000` like the phone does. In an SSH session the app cannot start a preview server from `.claude/launch.json`: open the address instead.
+- A task keeps running on the Pi when Windows sleeps or the app is closed, but the sign-in is only renewed while the app is connected, so a long task can stop some time after disconnecting.
+- Without the app (from a phone, say), a plain `ssh markling-pi` with tmux still works for the dev server and git; the Claude Code CLI could be installed for that too (`curl -fsSL https://claude.ai/install.sh | bash`), but it is not part of this setup.
 
 ## Log
 
@@ -307,3 +291,4 @@ With no desktop, Claude Code runs as the CLI on the Pi, inside tmux so it keeps 
 | 2026-12-01 | `scripts/build-image.sh` and `scripts/copy-image.sh` take `--platform amd64` or `arm64` (or `PLATFORM`, also in `.env.copy`; default amd64); the Bun compile target follows the image platform, and `copy-image.sh` refuses to copy an image built for another platform |
 | 2026-12-01 | On the Pi, `docker compose up` in the fresh clone failed: Docker created the missing `./data` as root and the server (UID 1000) could not write to it, so nothing listened on port 3000. The repository now keeps an empty `data/.gitkeep`, and the server says how to fix an unwritable data folder instead of only EACCES |
 | 2026-12-01 | On the Pi: the dev server runs and answers on port 3000. Documented the Claude Code CLI setup (native installer, tmux, permission rules, memory from the VM, a Windows SSH host that opens the Claude session). Steps in this file are now plain bullets instead of checkboxes |
+| 2026-12-01 | Development moves to the Pi, driven from Claude Desktop on Windows (the only thing installed there) through an SSH session: Claude Code runs on the Pi, installed by Desktop; the browser pane on Windows opens the dev server on the Pi. Replaced the CLI-in-tmux setup in step 9; the VM stays documented as an alternative |
