@@ -91,7 +91,7 @@ const KEYS: Row[] = [
 
 /** While editing (editor.ts). */
 const EDITOR_KEYS: Row[] = [
-  ["Ctrl+Enter, Esc", "done (Esc first closes the tag suggestions)"],
+  ["Ctrl+Enter, Esc", "done (Esc first closes the suggestions)"],
   ["Ctrl+S", "save now (it saves as you type anyway)"],
   ["Ctrl+B", "bold"],
   ["Ctrl+I", "italic"],

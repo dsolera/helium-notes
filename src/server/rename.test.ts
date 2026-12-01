@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createParser, extractNote } from "../shared/markdown-parse";
-import { codeSpans, relativeHref, rewriteFileLinks, rewriteLinks, shortestWikilink, validNotePath, type Rename } from "./rename";
+import { shortestWikilink } from "../shared/links";
+import { codeSpans, relativeHref, rewriteFileLinks, rewriteLinks, validNotePath, type Rename } from "./rename";
 
 const md = createParser();
 

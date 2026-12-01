@@ -166,6 +166,26 @@ export function resolveWikilinkFile(target: string, from: string, files: readonl
 }
 
 /**
+ * The shortest wikilink target that resolves to `target` from the note at `from`: its name, or
+ * its name with as many folders as it takes (`work/Ideas`), or its whole path. With
+ * `resolveEmbed` and the files, the same for an embed (`![[seedlings.png]]`).
+ */
+export function shortestWikilink(
+  target: string,
+  from: string,
+  notes: readonly string[],
+  resolve: (target: string, from: string, paths: readonly string[]) => LinkTarget = resolveWikilink,
+): string {
+  const segments = target.split("/");
+  for (let k = 1; k < segments.length; k++) {
+    const candidate = segments.slice(-k).join("/");
+    const found = resolve(candidate, from, notes);
+    if (found.exists && found.path === target) return candidate;
+  }
+  return target;
+}
+
+/**
  * Resolves a relative Markdown link or image source against the note's folder. Returns the path
  * inside the notes folder, or null for links that are not relative (other protocols, absolute
  * paths, anchors) or that would leave the notes folder.

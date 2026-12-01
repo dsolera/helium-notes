@@ -711,3 +711,10 @@ Requirements 31. Tested on the staging container on the NAS, over HTTPS.
 * **A page, not a modal:** the month is in the address (`?month=`), Back from an entry returns to it (Android's main navigation), and it can be bookmarked or linked; on a phone a month fills the screen anyway.
 * **`/calendar`, not `/journal`:** a reserved first segment sends a top-level folder of exactly that name to the explicit form (`/~/journal/2026-11-30`), and a lowercase `journal` folder is likely (the samples have one). A top-level `calendar` folder is much less likely. The menu still says Journal.
 * **Old address:** `/settings/journal` (with its `?month=`) is replaced by `/calendar` in the client (main.ts, `MOVED`), for bookmarks and installed apps. The server needs nothing: every path that is not `/api` or a font gets the app shell.
+
+## Link suggestions in the editor (2026-12-01)
+
+* **The same autocompletion as tags** (link-completion.ts, beside tag-completion.ts in the editor's `override`).
+* **When:** right after `[[` or `![[`, and while the cursor is in the target of one, up to its `|` or `#` (the text or heading after it is not suggested). Not after `\[[` or in code. The toolbar's wikilink button, which inserts `[[]]`, opens the list too.
+* **What:** the notes (not the one being edited) and the files from `/api/notes`, fetched once when the editor opens, each written as its shortest link from this note, as renaming writes links (`shortestWikilink`, moved to shared/links.ts): its name, with folders only when it takes them to reach it. The folder is shown beside it. `![[` offers files only, since notes cannot be embedded. Offline, no suggestions.
+* **Choosing:** replaces the whole target (also the part after the cursor, in a closed link), adds `]]` when the link is not closed yet, and puts the cursor after the link (or after the target, before `|text`).

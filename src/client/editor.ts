@@ -17,6 +17,7 @@ import { classHighlighter, tags as t } from "@lezer/highlight";
 import { api } from "./api";
 import { h } from "./dom";
 import { insertDue, insertLink, insertTag, insertWikilink, toggleTask, toggleWrap } from "./editor-commands";
+import { linkCompletion } from "./link-completion";
 import { tagCompletion, type TagCount } from "./tag-completion";
 import {
   Attribute,
@@ -55,11 +56,13 @@ export interface EditorOptions {
   onDone?: () => void;
   /** Mod+S: save now (the note is saved as it is typed anyway); never the browser's "Save page". */
   onSave?: () => void;
+  /** The note being edited (its path, without `.md`): links are suggested as written from it. */
+  path?: string;
 }
 
 /**
  * The editor's own shortcuts, ahead of CodeMirror's defaults (whose Mod+I and Mod+Enter they
- * replace). Mod is Ctrl, or ⌘ on a Mac. Escape reaches Done only when the tag suggestions are
+ * replace). Mod is Ctrl, or ⌘ on a Mac. Escape reaches Done only when the suggestions (tags, links) are
  * closed: their keymap comes first and closes them.
  */
 function shortcuts(options: EditorOptions): KeyBinding[] {
@@ -223,9 +226,18 @@ export function createEditor(
         // Code blocks are coloured by their language's grammar, loaded when first used, with the
         // same classes and colours as in view mode (code-highlight.ts).
         markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight, Hashtag, Attribute, Embed] }),
-        // After #, the tags of every note, most used first (tag-completion.ts).
+        // After #, the tags of every note, most used first (tag-completion.ts). After [[ or ![[,
+        // the notes and files (link-completion.ts).
         autocompletion({
-          override: [tagCompletion(() => api<{ tags: TagCount[] }>("GET", "/api/tags").then((r) => r.tags))],
+          override: [
+            tagCompletion(() => api<{ tags: TagCount[] }>("GET", "/api/tags").then((r) => r.tags)),
+            linkCompletion(options.path ?? "", () =>
+              api<{ notes: { path: string }[]; files?: string[] }>("GET", "/api/notes").then((r) => ({
+                notes: r.notes.map((n) => n.path),
+                files: r.files ?? [],
+              })),
+            ),
+          ],
           icons: false,
         }),
         syntaxHighlighting(highlight),
@@ -286,8 +298,8 @@ export function createEditor(
       else {
         const command = { task: toggleTask, wikilink: insertWikilink, tag: insertTag, due: insertDue }[action];
         view.dispatch(command(view.state));
-        // The toolbar's # is not typing: ask for the suggestions.
-        if (action === "tag") startCompletion(view);
+        // The toolbar's # and [[ ]] are not typing: ask for the suggestions.
+        if (action === "tag" || action === "wikilink") startCompletion(view);
       }
       view.focus();
     },

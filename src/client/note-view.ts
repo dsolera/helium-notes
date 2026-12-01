@@ -718,6 +718,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       onFiles: attachFiles,
       onDone: () => void done(),
       onSave: () => void saver?.flush(),
+      path,
     });
     toolbar = formattingToolbar(content.closest(".shell") ?? document.body, (action) => editor?.run(action));
     window.addEventListener("online", onOnline);
