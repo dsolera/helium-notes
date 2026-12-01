@@ -1014,6 +1014,11 @@ button.danger {
   margin-top: 0;
 }
 
+/* A widget's title is inside it: at the top of the note, no space above it either. */
+.markdown > .widget:first-child > .widget-title:first-child {
+  margin-top: 0;
+}
+
 .markdown h1,
 .markdown h2,
 .markdown h3,
