@@ -443,6 +443,9 @@ button.danger {
 .error,
 .notice {
   margin: 0;
+  /* Long note and file names break anywhere, so they never widen the page (on phones the fixed
+     bottom bar would then move with the page). */
+  overflow-wrap: anywhere;
 }
 
 .error {
@@ -1480,6 +1483,8 @@ button.danger {
   border: 1px solid var(--border);
   border-left: 4px solid var(--accent);
   border-radius: 0.5rem;
+  /* As in notices: a long name wraps instead of widening the page. */
+  overflow-wrap: anywhere;
 }
 
 .banner.error {
@@ -1815,6 +1820,8 @@ button.danger {
   border: 1px solid var(--border);
   border-radius: 0.75rem;
   box-shadow: 0 8px 32px rgb(0 0 0 / 0.25);
+  /* Questions name notes and files: long names wrap inside the dialog. */
+  overflow-wrap: anywhere;
 }
 
 .dialog::backdrop {
