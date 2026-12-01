@@ -3,8 +3,11 @@ node_modules/
 dist/
 .cache/
 
-# Development notes and data: never commit
-data/
+# Development notes and data: never commit. Only the empty folder is kept
+# (data/.gitkeep), so a fresh clone has it owned by its user: otherwise Docker
+# creates it as root on the first `docker compose up`, and the server cannot write to it.
+data/*
+!data/.gitkeep
 
 # Exported images
 *.tar

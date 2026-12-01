@@ -34,7 +34,18 @@ async function resetPassword(): Promise<never> {
 }
 
 async function main(): Promise<void> {
-  await ensureDataDirs(config.dataDir);
+  await ensureDataDirs(config.dataDir).catch((err: NodeJS.ErrnoException) => {
+    if (err.code !== "EACCES" && err.code !== "EPERM") throw err;
+    // Usually a folder Docker created as root for the bind mount: say how to fix it, not just EACCES.
+    const uid = process.getuid?.();
+    console.error(
+      `Cannot write to the data folder ${config.dataDir} (${err.code}: ${err.path ?? err.message}).\n` +
+        `It must be writable by the user the server runs as${uid === undefined ? "" : ` (UID ${uid})`}. ` +
+        `In development, Docker creates a missing ./data as root: in the repository folder, run\n` +
+        `  sudo chown -R "$(id -u):$(id -g)" data`,
+    );
+    process.exit(1);
+  });
 
   const auth = await Auth.open({ dataDir: config.dataDir });
   setInterval(() => auth.sessions.prune(), 60 * 60 * 1000).unref();
