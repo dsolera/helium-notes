@@ -115,6 +115,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 32. The mobile layout is designed first: bottom navigation, touch targets of at least 44px, no interactions that depend on hover, correct handling of the on-screen keyboard and screen safe areas.
 33. While editing on a phone, a formatting toolbar sits above the on-screen keyboard (wikilink, tag, task, due date, attachment, undo).
 34. **Minimal offline support**: when the server cannot be reached, a quick note can still be written. It is kept on the device and sent to the server automatically once the connection is back. Editing existing notes offline is not supported.
+    * A quick note is written on the "Cannot connect" screen, or in its place when New note cannot reach the server. Each one becomes a new note at the top of the notes folder, named by when it was written, as New note names one ("2026-12-01 14.05", with a number added when the name is taken), and the app says so with a link to it.
 35. On Android, Markling can receive text, links and files shared from other apps (Web Share Target).
 
 ### Authentication

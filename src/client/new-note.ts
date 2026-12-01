@@ -1,7 +1,8 @@
-import { api, ApiError, errorMessage } from "./api";
+import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { field, h } from "./dom";
 import { noteFolder, notePathFromUrl, noteUrl } from "../shared/links";
 import { editWhenOpened } from "./note-view";
+import { showQuickNoteDialog } from "./quick-note-view";
 import type { NoteEntry, ViewContext } from "./views";
 
 /** The default template's name: `Default.md` in the templates folder, chosen at first when it exists. */
@@ -95,6 +96,12 @@ export function showNewNoteDialog(ctx: ViewContext): void {
       ctx.navigate(noteUrl(path));
     } catch (err) {
       submit.disabled = false;
+      // Offline: a quick note instead, saved once the server is back (Requirements: 34).
+      if (err instanceof NetworkError) {
+        dialog.close();
+        showQuickNoteDialog();
+        return;
+      }
       const code = err instanceof ApiError ? err.code : null;
       error.textContent =
         code === "conflict"

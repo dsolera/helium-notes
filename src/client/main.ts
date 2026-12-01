@@ -1,4 +1,4 @@
-import { api, errorMessage, setSessionEndedHandler } from "./api";
+import { api, setSessionEndedHandler } from "./api";
 import { closeDialogsOnTapOutside, h } from "./dom";
 import { registerFonts } from "./fonts";
 import { bottomBar, header } from "./header";
@@ -11,6 +11,8 @@ import { journalView } from "./journal-view";
 import { watchKeyboard } from "./keyboard";
 import { showNewNoteDialog } from "./new-note";
 import { noteView } from "./note-view";
+import { offlineView, quickNotesSentNotice } from "./quick-note-view";
+import { keepQuickDraft, markSignedIn, sendQuickNotes } from "./quick-notes";
 import { searchView } from "./search-view";
 import { applyTheme } from "./theme";
 import { attachmentsView } from "./attachments-view";
@@ -23,6 +25,12 @@ watchKeyboard();
 closeDialogsOnTapOutside();
 
 const app = document.getElementById("app")!;
+
+/** Notices from the app itself, above any screen (quick notes saved); cleared on the next screen. */
+const appNotices = h("div", { class: "banners" });
+
+// A quick note being typed when the app was closed or killed: kept, to be sent with the others.
+keepQuickDraft();
 
 const routes: Record<string, (ctx: ViewContext) => View> = {
   "/search": searchView,
@@ -55,6 +63,7 @@ let current: View | null = null;
 function render(view: View, signedIn: boolean): void {
   current?.dispose?.();
   current = view;
+  appNotices.replaceChildren();
   document.title = view.title;
   app.replaceChildren(
     h(
@@ -69,7 +78,7 @@ function render(view: View, signedIn: boolean): void {
         onNewNote: () => showNewNoteDialog(ctx),
         onToday: () => void openToday(ctx),
       }),
-      h("main", { class: "content" }, view.content),
+      h("main", { class: "content" }, appNotices, view.content),
       signedIn && bottomBar({ onNewNote: () => showNewNoteDialog(ctx), onToday: () => void openToday(ctx) }),
     ),
   );
@@ -128,17 +137,23 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
     ({ state } = await api<{ state: string }>("GET", "/api/auth/status"));
   } catch (err) {
     // Offline: keep what is on screen (and on the device); it is checked again once back online.
+    // A quick note can be written meanwhile (Requirements: 34).
     if (options.onlyIfEnded) return;
-    render({ title: "Cannot connect", content: h("section", { class: "card narrow" }, h("p", {}, errorMessage(err))) }, false);
+    signedIn = false;
+    render(offlineView(err, () => start({ onlyIfEnded: true })), false);
     return;
   }
 
   if (state === "authenticated") {
+    markSignedIn();
     registerServiceWorker();
     if (!options.onlyIfEnded || !signedIn) {
       signedIn = true;
       showRoute();
     }
+    void sendQuickNotes().then((paths) => {
+      if (paths.length) appNotices.replaceChildren(quickNotesSentNotice(paths, () => appNotices.replaceChildren()));
+    });
     // Whether the journal is on (config.yaml may have changed): shows or hides Today and Journal.
     void journalInfo();
     return;

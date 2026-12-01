@@ -2532,3 +2532,78 @@ button.icon-only {
     transition: none;
   }
 }
+
+/*
+ * Quick notes written offline (quick-note-view.ts, Requirements: 34): on the "Cannot connect"
+ * screen and in a dialog. The box is 16px text or more, so iOS does not zoom in on it.
+ */
+.offline {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.offline h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+}
+
+.offline .card > p {
+  margin: 0 0 0.75rem;
+}
+
+.offline .dialog-actions,
+.quick-note .dialog-actions {
+  margin-top: 0;
+}
+
+.quick-note {
+  gap: 0.75rem;
+}
+
+.quick-note-text {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 10rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  font-size: max(1rem, 16px);
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  resize: vertical;
+}
+
+.quick-note-waiting p {
+  margin: 0;
+}
+
+.quick-note-waiting ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.quick-note-name {
+  font-weight: var(--weight-strong);
+}
+
+/*
+ * On wider screens the quick note gets room to write: a column of 80 characters (the narrow
+ * cards of the phone layout would leave most of the screen empty) and a taller box, in the
+ * dialog too.
+ */
+@media (min-width: 768px) {
+  .offline.narrow {
+    max-width: 80ch;
+  }
+
+  .quick-note-dialog {
+    width: min(80ch, calc(100% - 2rem));
+  }
+
+  .quick-note-text {
+    min-height: max(16rem, 45vh);
+  }
+}
