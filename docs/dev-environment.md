@@ -6,6 +6,7 @@ How the Markling development environment is set up. Steps are recorded as they a
 
 - **Host:** Windows 11 Pro. Nothing is installed on it for development.
 - **Dev VM:** Ubuntu 26.04 LTS (desktop) in VirtualBox. All development happens inside it: the clone of the repository, GitHub access, Docker, the dev server, image builds and the Claude desktop app.
+- **Raspberry Pi 4 (alternative):** a headless Pi 4 can do everything the VM does, the amd64 image build included (see [step 9](#9-raspberry-pi-4-headless-alternative-to-the-vm)).
 - **Network:** the VM has two adapters. NAT carries internet traffic (bridging over Wi-Fi was too slow for downloads), and a bridged adapter puts the VM on the home network so a phone on the same Wi-Fi can open the dev server. The dev environment is never exposed to the internet.
 - **Staging:** HTTPS features (PWA, service worker, offline) are tested on a staging container on the NAS.
 
@@ -171,6 +172,41 @@ Both setups (Compose and plain `docker run`) are kept working for the dev server
 - [ ] Copy an image: `scripts/copy-image.sh`. The first connection asks to confirm the NAS's host key. Then on the NAS: `sudo docker load -i /volume1/docker/markling/images/markling-latest.tar.gz` (on DSM, docker needs `sudo`).
 - [ ] Optional, to skip the password: turn on *User Home* in *Control Panel → User & Group → Advanced*, then copy the VM's key with `ssh-copy-id -p <port> <user>@<nas-ip>`. DSM ignores keys when the home folder is writable by others; if SSH still asks for the password, run `chmod 755 ~ && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys` on the NAS.
 
+## 9. Raspberry Pi 4 (headless, alternative to the VM)
+
+The VM can be replaced, or joined, by a Raspberry Pi 4 with no desktop. It runs everything the VM does: the dev server, typecheck, tests and the amd64 image build. The image builds without emulation: the Dockerfile's build stage runs on the Pi's own platform (arm64) and `bun build --target` cross-compiles the amd64 executable, and the amd64 runtime stage runs no commands. `scripts/build-image.sh --platform arm64` (and the same for `scripts/copy-image.sh`) builds an ARM image instead, on the Pi or on the VM. Expect builds and typecheck to be slower than on the VM.
+
+- [ ] Hardware: a Pi 4 with 4 GB of RAM at least (8 GB is better), and a USB SSD for the system or at least for `~/code` and Docker's data; an SD card is slow for `bun install` and builds and wears out.
+- [ ] Flash **Raspberry Pi OS Lite (64-bit)** with Raspberry Pi Imager; in its settings, set the host name, the user, Wi-Fi if needed, and turn on SSH with a public key. 64-bit is required: the `oven/bun` image has no 32-bit ARM build.
+- [ ] Give the Pi a fixed address (a DHCP reservation in the router); it is the `<pi-ip>` below, used like `<vm-ip>`.
+- [ ] Update, and install git and tmux (SSH is already on):
+  ```bash
+  sudo apt update && sudo apt full-upgrade -y
+  sudo apt install -y git tmux
+  ```
+- [ ] Docker: as in [step 3](#3-docker), but with Docker's **Debian** repository (Raspberry Pi OS 64-bit is Debian): in the commands there, replace `linux/ubuntu` with `linux/debian` in both URLs, and use `VERSION_CODENAME` for the suite:
+  ```bash
+  sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+  Types: deb
+  URIs: https://download.docker.com/linux/debian
+  Suites: $(. /etc/os-release && echo "$VERSION_CODENAME")
+  Components: stable
+  Signed-By: /etc/apt/keyrings/docker.asc
+  EOF
+  sudo apt update
+  sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  sudo usermod -aG docker $USER
+  ```
+  Then log out and back in, and check with `docker run --rm hello-world`.
+- [ ] Repository: as in [step 6](#6-repository), with a key of its own (`ssh-keygen -t ed25519 -C "markling-dev-pi"`, added on GitHub as "markling-dev-pi").
+- [ ] Claude: with no desktop on the Pi, either
+  - open a Code session in Claude Desktop on another computer that connects to the Pi over SSH (the files, Docker and the dev server stay on the Pi), or
+  - install the Claude Code CLI on the Pi with Anthropic's native installer (it does not need Node) and run it in tmux over SSH.
+  See Anthropic's Claude Code documentation for the current steps.
+- [ ] Check: `docker compose up` and open `http://<pi-ip>:3000`; `scripts/build-image.sh` builds `markling:<version>` for linux/amd64, and `scripts/copy-image.sh` copies it to the NAS as from the VM (put `.env.copy` on the Pi too).
+
 ## Log
 
 | Date | Step |
@@ -205,3 +241,5 @@ Both setups (Compose and plain `docker run`) are kept working for the dev server
 | 2026-11-30 | `scripts/copy-image.sh` also points the symlink `markling-latest.tar.gz` at the archive it copied, so scripts on the NAS load a fixed name. Fixed copying an older version with `--no-build`: the archive also held the image tagged `latest` (two images, and the wrong `latest` once loaded); now that version is tagged `latest` first. Tested against a throwaway SSH server |
 | 2026-11-30 | The staging container on the NAS runs over HTTPS (set up by the user), so HTTPS features (PWA, service worker, offline) can be tested there |
 | 2026-11-30 | Made `icon-512.png` and `icon-maskable-512.png` (from `icon-maskable.svg`) with `rsvg-convert` in a throwaway Debian container, as decisions.md (App icon) records |
+| 2026-12-01 | The image build cross-compiles: the Dockerfile's build stage runs on the build machine's platform and the runtime stage runs no commands, so an arm64 host builds the amd64 image without emulation. Added the Raspberry Pi 4 setup (step 9) |
+| 2026-12-01 | `scripts/build-image.sh` and `scripts/copy-image.sh` take `--platform amd64` or `arm64` (or `PLATFORM`, also in `.env.copy`; default amd64); the Bun compile target follows the image platform, and `copy-image.sh` refuses to copy an image built for another platform |

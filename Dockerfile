@@ -6,8 +6,13 @@ ARG BUN_VERSION=1.4
 # ---------------------------------------------------------------------------
 # Build stage: install dependencies, type-check, compile a single executable
 # that embeds the server and the bundled client.
+# It runs on the build machine's own platform ($BUILDPLATFORM), not emulated:
+# `bun build --target` cross-compiles for the image's platform ($TARGETARCH,
+# set by `docker build --platform`), so an arm64 host (such as a Raspberry Pi)
+# builds the amd64 image natively, and the other way round.
 # ---------------------------------------------------------------------------
-FROM oven/bun:${BUN_VERSION} AS build
+FROM --platform=$BUILDPLATFORM oven/bun:${BUN_VERSION} AS build
+ARG TARGETARCH
 WORKDIR /src
 
 COPY package.json bun.lock* ./
@@ -15,15 +20,23 @@ RUN if [ -f bun.lock ]; then bun install --frozen-lockfile; else bun install; fi
 
 COPY tsconfig.json ./
 COPY src ./src
-RUN bun run typecheck && bun run build
+RUN case "$TARGETARCH" in \
+      amd64) target=bun-linux-x64-baseline ;; \
+      arm64) target=bun-linux-arm64 ;; \
+      *) echo "Unsupported platform: $TARGETARCH" >&2; exit 1 ;; \
+    esac \
+    && bun run typecheck && bun run build --target="$target"
 
 # ---------------------------------------------------------------------------
 # Runtime stage: only the executable and the entrypoint.
 # ---------------------------------------------------------------------------
-FROM debian:trixie-slim AS runtime
+FROM debian:trixie-slim AS runtime-base
+FROM runtime-base AS runtime
 
 # The entrypoint needs setpriv (util-linux) to drop privileges: fail the build early if it is missing.
-RUN command -v setpriv
+# Checked by copying it onto itself rather than with RUN: nothing runs in the target platform,
+# so an arm64 host builds this amd64 stage without emulation.
+COPY --from=runtime-base /usr/bin/setpriv /usr/bin/setpriv
 
 # The version from package.json (scripts/build-image.sh); only labels the image.
 ARG VERSION=dev

@@ -1,13 +1,13 @@
 {
   "name": "markling",
-  "version": "0.23.3",
+  "version": "0.23.4",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "bun --hot src/server/index.ts",
     "start": "bun src/server/index.ts",
     "typecheck": "tsc --noEmit",
-    "build": "bun build --compile --minify --splitting --sourcemap --target=bun-linux-x64-baseline src/server/index.ts --outfile dist/markling",
+    "build": "bun build --compile --minify --splitting --sourcemap src/server/index.ts --outfile dist/markling",
     "test": "bun test",
     "reset-password": "bun src/server/index.ts reset-password",
     "reindex": "bun src/server/index.ts reindex"

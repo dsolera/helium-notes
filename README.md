@@ -184,7 +184,7 @@ Only list addresses you control: a listed address can claim to be any client. Wi
 
 ## Development
 
-Only Docker is required. The development VM is set up as described in [docs/dev-environment.md](docs/dev-environment.md). On the VM:
+Only Docker is required. The development VM (or a headless Raspberry Pi 4) is set up as described in [docs/dev-environment.md](docs/dev-environment.md). On it:
 
 ```sh
 docker compose up
@@ -273,13 +273,17 @@ docker run --rm -v "$PWD:/app" -w /app --user "$(id -u):$(id -g)" -e HOME=/tmp o
 scripts/build-image.sh                        # markling:<git version> and markling:latest
 VERSION=0.1.0 scripts/build-image.sh          # explicit version
 scripts/build-image.sh --save markling.tar    # also export to a file
+scripts/build-image.sh --platform arm64       # for an ARM host (default: amd64)
 ```
+
+The image is linux/amd64 unless `--platform arm64` (or `PLATFORM=arm64`) asks for ARM. Either one builds on an amd64 or an arm64 machine, such as a Raspberry Pi, with no emulation: Bun cross-compiles the executable. Both use the same tags, so building one replaces the other.
 
 Build and copy the image over SSH to the host that runs it, without a registry, as `markling-<version>.tar.gz`, and point the symlink `markling-latest.tar.gz` there at it: scripts on that host can always load the same name, and earlier versions stay for a rollback (delete them by hand). Set the destination in `.env.copy` at the top of the repository (not committed), or in the environment:
 
 ```sh
 COPY_HOST=192.168.1.10:2222         # host, optionally user@ and :port, or a ~/.ssh/config alias
 COPY_DIR=/srv/markling/images       # folder on that host, created if missing
+PLATFORM=amd64                      # that host's CPU: amd64 (default) or arm64
 ```
 
 The script connects first: without a user in `COPY_HOST` (or `COPY_USER`) it asks for one, and SSH asks for the password unless the host accepts an SSH key. Both are asked once, before the build.
@@ -287,6 +291,7 @@ The script connects first: without a user in `COPY_HOST` (or `COPY_USER`) it ask
 ```sh
 scripts/copy-image.sh               # build, then copy
 scripts/copy-image.sh --no-build    # copy the image already built
+scripts/copy-image.sh --platform arm64   # build and copy for an ARM host
 ```
 
 The host needs SSH and Docker, nothing else. There, load the archive (it carries both `markling:<version>` and `markling:latest`) and recreate the container, with Compose or plain Docker as above:
