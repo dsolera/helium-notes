@@ -13,6 +13,7 @@
  * once more a little later: on Android, coming back to the foreground often happens before the
  * network is back, and the reader should not see an error for a moment.
  */
+import { changedLabel } from "./changed-when";
 import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
 import { noteUrl, tagUrl } from "../shared/links";
@@ -150,16 +151,6 @@ function searchUrl(w: QueryWidget): string {
   return `/search?q=${encodeURIComponent(w.query)}${w.sort ? `&sort=${w.sort}` : ""}`;
 }
 
-/** When a note changed, for widgets sorted by it: today, yesterday, 3 days ago, or the date. */
-export function changedWhen(ms: number, now = new Date()): string {
-  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-  const days = Math.round((day(now) - day(new Date(ms))) / 86_400_000);
-  if (days <= 0) return "today";
-  if (days === 1) return "yesterday";
-  if (days < 7) return `${days} days ago`;
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(ms);
-}
-
 async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, retried = false): Promise<void> {
   // Keeps its height while loading again, so the page does not jump.
   if (el.offsetHeight) el.style.minHeight = `${el.offsetHeight}px`;
@@ -177,7 +168,7 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, ret
   const groups: [string, HTMLLIElement[], boolean][] = [];
   if (w.show === null || w.show === "notes") {
     const notes = rowsShown(body.results, body.more, w.limit, options.path);
-    const rows = notes.rows.map((r) => noteItem(r, w.sort === "modified" ? [document.createTextNode(changedWhen(r.modified))] : [], w.open === "line" ? (r.line ?? undefined) : undefined));
+    const rows = notes.rows.map((r) => noteItem(r, w.sort === "modified" ? [changedLabel(r.modified)] : [], w.open === "line" ? (r.line ?? undefined) : undefined));
     groups.push(["Notes", rows, notes.more]);
   }
   if (w.show === null || w.show === "tasks") {
