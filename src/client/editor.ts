@@ -17,6 +17,7 @@ import { classHighlighter, tags as t } from "@lezer/highlight";
 import { api } from "./api";
 import { h } from "./dom";
 import { insertDue, insertLink, insertTag, insertWikilink, toggleTask, toggleWrap } from "./editor-commands";
+import { noteSpacingPlugin } from "./editor-spacing";
 import { linkCompletion } from "./link-completion";
 import { tagCompletion, type TagCount } from "./tag-completion";
 import {
@@ -240,6 +241,8 @@ export function createEditor(
           ],
           icons: false,
         }),
+        // Blank lines and headings spaced as in view mode (editor-spacing.ts).
+        noteSpacingPlugin,
         syntaxHighlighting(highlight),
         syntaxHighlighting(classHighlighter),
         EditorView.lineWrapping,
