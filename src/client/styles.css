@@ -2061,8 +2061,9 @@ button.icon-only {
 }
 
 /*
- * The Tags widget: one row per tag (its pill, then its number of notes at the right edge), a
- * 44px touch target linking to the tag's search. Nested tags are indented under their parent.
+ * The Tags widget: one row per tag (its pill, then its number of notes right after it, so the
+ * two read together), a 44px touch target linking to the tag's search. Nested tags are indented
+ * under their parent.
  */
 .markdown .widget ul.widget-tags {
   margin: 0;
@@ -2085,8 +2086,7 @@ button.icon-only {
 .markdown .widget .widget-tag {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.6rem;
   min-height: 44px;
   /* As the other rows: a rounded background on hover, 0.5rem past the pill and the count. */
   margin: 0 -0.5rem;
@@ -2148,6 +2148,11 @@ button.icon-only {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 1.5rem;
+  }
+
+  /* Tags are short: as many columns as fit, at least 15rem each (four in the full column). */
+  .markdown .widget > ul.widget-tags {
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
   }
 
   .markdown .widget ul.widget-list > li:not(.widget-task),
