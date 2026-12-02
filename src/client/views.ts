@@ -31,6 +31,8 @@ interface SessionInfo {
   device: string;
   createdAt: number;
   lastUsedAt: number;
+  /** The address of its latest request, as the server saw it; null when not known yet. */
+  lastIp: string | null;
   current: boolean;
 }
 
@@ -239,7 +241,7 @@ export function accountView(ctx: ViewContext): View {
         h("strong", {}, s.device),
         s.current && h("span", { class: "badge" }, "This device"),
         h("small", {}, `Logged in ${formatDate(s.createdAt)}`),
-        h("small", {}, s.current ? "In use now" : `Last used ${formatDate(s.lastUsedAt)}`),
+        h("small", {}, s.current ? "In use now" : `Last used ${formatDate(s.lastUsedAt)}`, s.lastIp ? ` from ${s.lastIp}` : ""),
       ),
       end,
     );

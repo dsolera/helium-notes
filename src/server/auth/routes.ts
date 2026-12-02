@@ -168,6 +168,7 @@ export function authRoutes(auth: Auth) {
       device: describeDevice(s.userAgent, s.installed),
       createdAt: s.createdAt,
       lastUsedAt: s.lastUsedAt,
+      lastIp: s.lastIp,
       current: s.id === current.id,
     }));
     return c.json({ sessions });
@@ -198,7 +199,7 @@ type Resolved =
 async function resolveSession(c: Context<AuthEnv>, auth: Auth): Promise<Resolved> {
   const token = getCookie(c, SESSION_COOKIE);
   if (!(await auth.passwordIsSet())) return { state: "setup", token };
-  const result = token ? auth.sessions.validate(token) : null;
+  const result = token ? auth.sessions.validate(token, c.env?.ip) : null;
   if (!result) return { state: "login", token };
   if (result.renewed) setSessionCookie(c, token!);
   return { state: "authenticated", session: result.session };
@@ -206,7 +207,7 @@ async function resolveSession(c: Context<AuthEnv>, auth: Auth): Promise<Resolved
 
 function startSession(c: Context<AuthEnv>, auth: Auth, body: unknown): void {
   const installed = typeof body === "object" && body !== null && (body as Record<string, unknown>).installed === true;
-  const { token } = auth.sessions.create(c.req.header("user-agent") ?? "", installed);
+  const { token } = auth.sessions.create(c.req.header("user-agent") ?? "", installed, c.env?.ip);
   setSessionCookie(c, token);
 }
 

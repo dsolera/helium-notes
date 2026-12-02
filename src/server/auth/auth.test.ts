@@ -9,7 +9,8 @@ import { Auth } from "./auth";
 import { PasswordStore } from "./password";
 import { passwordFile } from "./auth";
 import { describeDevice } from "./device";
-import { SESSION_IDLE_TIMEOUT_MS } from "./sessions";
+import { Database } from "bun:sqlite";
+import { SESSION_IDLE_TIMEOUT_MS, SessionStore } from "./sessions";
 import { LoginThrottle } from "./throttle";
 
 const PHONE_UA =
@@ -157,6 +158,22 @@ describe("login and sessions", () => {
 
     const plain = await login("correct horse");
     expect(plain.headers.get("set-cookie")).not.toContain("Secure");
+  });
+
+  test("each session's last address: from its login, then from its latest request", async () => {
+    const phone = await setUp();
+    const laptop = (await call("POST", "/api/auth/login", { body: { password: "correct horse" }, ip: "198.51.100.7" })).cookie!;
+    const lastIps = async () =>
+      Object.fromEntries(
+        ((await call("GET", "/api/sessions", { cookie: phone })).body.sessions as { current: boolean; lastIp: string | null }[]).map((s) => [
+          s.current ? "phone" : "laptop",
+          s.lastIp,
+        ]),
+      );
+    expect(await lastIps()).toEqual({ phone: "192.0.2.1", laptop: "198.51.100.7" });
+    // A new address is recorded at once, without waiting for the once-a-minute renewal.
+    await call("GET", "/api/sessions", { cookie: laptop, ip: "203.0.113.9" });
+    expect(await lastIps()).toEqual({ phone: "192.0.2.1", laptop: "203.0.113.9" });
   });
 
   test("keeps one session per device and lists them with the current one marked", async () => {
@@ -367,3 +384,26 @@ describe("device names", () => {
     expect(describeDevice(ua, installed)).toBe(expected);
   });
 });
+
+test("sessions from before last addresses were kept are upgraded, with none until their next request", async () => {
+  const file = join(dataDir, "old-sessions.db");
+  const old = new Database(file, { create: true });
+  old.exec(`
+    CREATE TABLE sessions (id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL,
+      last_used_at INTEGER NOT NULL, user_agent TEXT NOT NULL, installed INTEGER NOT NULL DEFAULT 0);
+    PRAGMA user_version = 1;
+  `);
+  old.close();
+  const store = new SessionStore(file);
+  const { token } = store.create("UA", false);
+  store.close();
+  const db = new Database(file);
+  db.exec("UPDATE sessions SET last_ip = NULL");
+  db.close();
+  const again = new SessionStore(file);
+  expect(again.list()[0]!.lastIp).toBeNull();
+  expect(again.validate(token, "192.0.2.44")!.session.lastIp).toBe("192.0.2.44");
+  expect(again.validate(token)!.session.lastIp).toBe("192.0.2.44");
+  again.close();
+});
+

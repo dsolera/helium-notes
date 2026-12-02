@@ -13,6 +13,8 @@ const TOUCH_INTERVAL_MS = 60 * 1000;
 
 const MAX_TOKEN_LENGTH = 128;
 const MAX_USER_AGENT_LENGTH = 512;
+/** An IPv6 address written in full is 39 characters; anything longer is not an address. */
+const MAX_IP_LENGTH = 64;
 
 export interface Session {
   /** Public identifier, shown on the sessions page and used to end the session. */
@@ -22,6 +24,8 @@ export interface Session {
   userAgent: string;
   /** Logged in from the installed PWA rather than a browser tab. */
   installed: boolean;
+  /** The client address of its latest request (net.ts, `clientAddress`); null when not known. */
+  lastIp: string | null;
 }
 
 interface Row {
@@ -30,9 +34,10 @@ interface Row {
   last_used_at: number;
   user_agent: string;
   installed: number;
+  last_ip: string | null;
 }
 
-const COLUMNS = "id, created_at, last_used_at, user_agent, installed";
+const COLUMNS = "id, created_at, last_used_at, user_agent, installed, last_ip";
 
 /**
  * Login sessions, one per device and browser, in a SQLite database in the data volume.
@@ -69,10 +74,17 @@ export class SessionStore {
         PRAGMA user_version = 1;
       `);
     }
+    if (version < 2) {
+      // The address of each session's latest request, shown on the Account page (null until its next one).
+      this.db.exec(`
+        ALTER TABLE sessions ADD COLUMN last_ip TEXT;
+        PRAGMA user_version = 2;
+      `);
+    }
   }
 
   /** Creates a session and returns it with its secret token (to be put in the cookie). */
-  create(userAgent: string, installed: boolean): { session: Session; token: string } {
+  create(userAgent: string, installed: boolean, ip?: string): { session: Session; token: string } {
     const now = this.now();
     const session: Session = {
       id: randomToken(16),
@@ -80,12 +92,13 @@ export class SessionStore {
       lastUsedAt: now,
       userAgent: userAgent.slice(0, MAX_USER_AGENT_LENGTH),
       installed,
+      lastIp: cleanIp(ip),
     };
     const token = randomToken(32);
     this.db
       .query(
-        `INSERT INTO sessions (id, token_hash, created_at, last_used_at, user_agent, installed)
-         VALUES ($id, $tokenHash, $createdAt, $lastUsedAt, $userAgent, $installed)`,
+        `INSERT INTO sessions (id, token_hash, created_at, last_used_at, user_agent, installed, last_ip)
+         VALUES ($id, $tokenHash, $createdAt, $lastUsedAt, $userAgent, $installed, $lastIp)`,
       )
       .run({
         id: session.id,
@@ -94,6 +107,7 @@ export class SessionStore {
         lastUsedAt: session.lastUsedAt,
         userAgent: session.userAgent,
         installed: installed ? 1 : 0,
+        lastIp: session.lastIp,
       });
     return { session, token };
   }
@@ -101,8 +115,10 @@ export class SessionStore {
   /**
    * Returns the session for a token, or null when it does not exist or has expired. Records the
    * use; `renewed` tells that it was recorded now, so the cookie's expiry should be renewed too.
+   * The client address `ip` is recorded at once when it changed (a phone moving from Wi-Fi to
+   * mobile data), not only once a minute like the time.
    */
-  validate(token: string): { session: Session; renewed: boolean } | null {
+  validate(token: string, ip?: string): { session: Session; renewed: boolean } | null {
     if (!token || token.length > MAX_TOKEN_LENGTH) return null;
     const tokenHash = hashToken(token);
     const row = this.db
@@ -116,9 +132,11 @@ export class SessionStore {
       return null;
     }
     const renewed = now - row.last_used_at > TOUCH_INTERVAL_MS;
-    if (renewed) {
-      this.db.query("UPDATE sessions SET last_used_at = $now WHERE id = $id").run({ now, id: row.id });
+    const address = cleanIp(ip) ?? row.last_ip;
+    if (renewed || address !== row.last_ip) {
+      this.db.query("UPDATE sessions SET last_used_at = $now, last_ip = $ip WHERE id = $id").run({ now, ip: address, id: row.id });
       row.last_used_at = now;
+      row.last_ip = address;
     }
     return { session: toSession(row), renewed };
   }
@@ -169,7 +187,12 @@ function toSession(row: Row): Session {
     lastUsedAt: row.last_used_at,
     userAgent: row.user_agent,
     installed: row.installed === 1,
+    lastIp: row.last_ip,
   };
+}
+
+function cleanIp(ip: string | undefined): string | null {
+  return ip && ip.length <= MAX_IP_LENGTH ? ip : null;
 }
 
 function randomToken(bytes: number): string {
