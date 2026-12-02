@@ -1665,6 +1665,35 @@ button.danger {
   margin: 0;
 }
 
+/*
+ * Above a note read offline (offline-note-view.ts): one small line, its buttons plain text but
+ * still 44px tall to tap.
+ */
+.offline-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0 0 1.25rem;
+  padding: 0 0.25rem 0 0.75rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+  background: var(--surface);
+  border-left: 4px solid var(--accent);
+  border-radius: 0.5rem;
+}
+
+.offline-strip p {
+  flex: 1;
+  margin: 0;
+}
+
+.offline-strip button {
+  padding: 0 0.5rem;
+  color: var(--accent);
+  background: none;
+  border: none;
+}
+
 .banner-actions {
   display: flex;
   flex-wrap: wrap;

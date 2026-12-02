@@ -39,16 +39,13 @@ export async function keptNoteBody(path: string, retry: () => void): Promise<HTM
   const body = h(
     "div",
     { class: "note offline-note" },
+    // One short line, so the note starts high on a phone: no Edit button says the rest.
     h(
       "div",
-      { class: "banner", role: "status" },
-      h("p", {}, `Offline. This is the copy kept on this device, from ${changedWhen(note.kept)}. Editing needs the server.`),
-      h(
-        "div",
-        { class: "banner-actions" },
-        h("button", { type: "button", onclick: retry }, "Try again"),
-        h("button", { type: "button", onclick: () => void showKeptNotesDialog(path) }, "Other notes"),
-      ),
+      { class: "offline-strip", role: "status", title: "The copy kept on this device, and when. Editing needs the server." },
+      h("p", {}, `Offline · ${changedWhen(note.kept)}`),
+      h("button", { type: "button", onclick: retry }, "Retry"),
+      h("button", { type: "button", onclick: () => void showKeptNotesDialog(path) }, "Others"),
     ),
     h("div", { class: "note-body" }, article),
   );
