@@ -1492,6 +1492,21 @@ button.danger {
 }
 
 /*
+ * In view mode the pills are taller: their background covers only the font's height (1.145em
+ * for Monaspace), where a tag in the Tags widget fills its 1.5em line. Padding above and below
+ * moves no text (it adds nothing to an inline box's height) and stops short of the next line's
+ * pills. Not in the editor, whose lines keep the plain pill; nor in the Tags widget, where the
+ * pill is already a whole line.
+ */
+.markdown :is(.hashtag, .attribute) {
+  padding-block: 0.15em;
+}
+
+.markdown .widget-tag .hashtag {
+  padding-block: 0;
+}
+
+/*
  * Spacing in the editor as in view mode (editor-spacing.ts): a gap between two blocks is as tall
  * as view mode's there, the larger of the margins meeting there (margins collapse): the bottom
  * one of the block above and the top one of the block below. A blank line is only a line break,
