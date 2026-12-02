@@ -121,8 +121,7 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
     menuLink("/settings/account", ACCOUNT_ICON, "Account"),
     h("button", { type: "button", role: "menuitem", onclick: onLogout }, icon(LOGOUT_ICON), "Log out"),
     h("hr", { role: "separator" }),
-    h("button", { type: "button", role: "menuitem", onclick: () => showHelpDialog() }, icon(HELP_ICON), "Help"),
-    versionLine(),
+    helpItem(),
   );
   // Close the menu once an item is chosen; it stays open on a theme change, to see the result.
   menu.addEventListener("click", (event) => {
@@ -242,20 +241,22 @@ function menuLink(path: string, svg: string, label: string, className?: string):
  */
 let version: Promise<string | null> | null = null;
 
-/** "Markling 0.1.0" at the bottom of the menu; empty until known, or if it cannot be. */
-function versionLine(): HTMLParagraphElement {
-  const line = h("p", { class: "menu-version", role: "none", hidden: true });
+/**
+ * Help, the last item of the menu, with Markling's version at the end of its row (small and
+ * muted, as Due's counts), once known: none offline.
+ */
+function helpItem(): HTMLButtonElement {
+  const tag = h("span", { class: "menu-version", hidden: true });
   version ??= api<{ version: string }>("GET", "/api/health").then(
     (r) => r.version,
     () => ((version = null), null), // Offline: ask again next time.
   );
   void version.then((v) => {
-    if (v) {
-      line.textContent = `Markling ${v}`;
-      line.hidden = false;
-    }
+    if (!v) return;
+    tag.replaceChildren(h("span", { class: "visually-hidden" }, "Markling version "), v);
+    tag.hidden = false;
   });
-  return line;
+  return h("button", { type: "button", role: "menuitem", onclick: () => showHelpDialog() }, icon(HELP_ICON), "Help", tag);
 }
 
 /**

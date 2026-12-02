@@ -519,7 +519,7 @@ One generic widget covers Todo and Query (Requirements: 27). Todo is `is:open`. 
 ## Versioning (2026-11-27)
 
 * **Semantic versioning, raised by hand.** The version lives in `package.json`. Each commit that changes the app raises it: the patch for a small change, the minor for each step of the initial development (with the patch back to 0). 1.0.0 marks the end of the initial development. Docs-only commits keep it. Started at 0.1.0. Nothing raises it automatically: no build step or git hook writes to the repository.
-* **Where it shows.** The server reads it from package.json (shared/version.ts, built into the executable) and reports it in `/api/health`, which is public. The menu shows "Markling 0.1.0" at the bottom, asking `/api/health` once per page load, so the client bundle carries nothing from package.json (importing it there put the whole file, dependencies included, into the page's script). `scripts/build-image.sh` tags the image with it by default. `MARKLING_VERSION` is gone: the version is the code's, not the environment's.
+* **Where it shows.** The server reads it from package.json (shared/version.ts, built into the executable) and reports it in `/api/health`, which is public. The menu shows it at the end of Help's row, its last (until 0.35 "Markling 0.1.0" on a line of its own under Help; one row for both since 2026-12-02, small and muted like Due's counts, read out as "Markling version 0.35.1"), asking `/api/health` once per page load, so the client bundle carries nothing from package.json (importing it there put the whole file, dependencies included, into the page's script). `scripts/build-image.sh` tags the image with it by default. `MARKLING_VERSION` is gone: the version is the code's, not the environment's.
 
 ## New notes and templates (2026-11-27)
 
@@ -642,7 +642,7 @@ Requirements 6: a note open here and changed on another device, or by another to
 
 ## Help dialog (2026-11-30)
 
-* **Where:** "Help" at the bottom of the menu, above the version. A dialog, not a page: no address changes, so the page under it (a note being read, a search) stays as it was, and closing it (Close or Escape) returns there.
+* **Where:** "Help" at the bottom of the menu, with the version at the end of its row. A dialog, not a page: no address changes, so the page under it (a note being read, a search) stays as it was, and closing it (Close or Escape) returns there.
 * **Mobile first:** one section per topic, closed except the first (Writing), so the list of topics fits a phone screen; the dialog scrolls inside the screen. Only one is open at a time (`<details name>`): opening one closes the other, so the dialog never grows into a long page. Rows wrap, the syntax over its meaning on phones.
 * **Settings in use** come from what the client already asks for (`/api/journal`, `/api/templates`): no new API path. Today is the server's (its `TZ`); when it differs from the device's date, the dialog says so, since it decides `today` in searches and the journal.
 * **Kept in sync by hand** with the README (search syntax, widget settings, placeholders): the README is the full reference, the dialog a short one (`src/client/help.ts`).
