@@ -1365,9 +1365,14 @@ button.danger {
   border-radius: 0.25rem;
 }
 
+/*
+ * Code blocks wrap their long lines, as the editor does, instead of scrolling sideways: on a
+ * phone most lines are wider than the screen. Long words (addresses, paths) break anywhere.
+ */
 .markdown pre {
   padding: 0.75rem 1rem;
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   background: var(--code-bg);
   border-radius: 0.5rem;
 }
@@ -1378,8 +1383,8 @@ button.danger {
 }
 
 /*
- * A code block with its Copy button (code-copy.ts) in the top-right corner, on the wrapper so it
- * stays put while the code scrolls sideways. Its background hides the code passing under it.
+ * A code block with its Copy button (code-copy.ts) in the top-right corner, on the wrapper. The
+ * code wraps around it (below), so no text is hidden under it.
  */
 .markdown .code-block {
   position: relative;
@@ -1388,6 +1393,15 @@ button.danger {
 
 .markdown .code-block > pre {
   margin: 0;
+}
+
+/* Room for the Copy button in the corner: the first lines wrap around it, the others use the full width. */
+.markdown .code-block > pre::before {
+  content: "";
+  float: right;
+  /* The button is 2.75rem square in the corner; the padding (1rem, 0.75rem) covers the rest. */
+  width: 1.75rem;
+  height: 2rem;
 }
 
 .code-copy {
