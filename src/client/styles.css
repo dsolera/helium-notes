@@ -1011,10 +1011,6 @@ button.danger {
 }
 
 /*
- * Under a note in view mode: the notes linking to it (note-view.ts). A card, set well apart from
- * the note so it does not read as part of it (widgets, which are, have no card).
- */
-/*
  * Under a note in view mode (note-view.ts): when it last changed on the left, its folder on the
  * right, set apart from the note by space and a thin rule, small and muted, as information about
  * the note rather than part of it. When both do not fit on one line (phones, long paths), the
@@ -1043,11 +1039,20 @@ button.danger {
   margin-top: 1.5rem;
 }
 
+/*
+ * Under a note in view mode, after its footer: the notes linking to it (note-view.ts). No card,
+ * only a thin rule above, as the footer has, so it reads as information about the note, quietly;
+ * set well apart from the note when there is no footer.
+ */
 .backlinks {
   margin-top: 3.5rem;
-  padding: 0 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--border);
+}
+
+/* Rows reach 0.5rem past the column, so their text lines up with the note's, as in widgets. */
+.backlinks .item-list li a {
+  margin: 0 -0.5rem;
 }
 
 .backlinks h2 {
