@@ -6,6 +6,7 @@ import { createParser, extractNote } from "../shared/markdown-parse";
 import type { Comparison, Sort, Term } from "../shared/query";
 import { parseDate, parseNumber, relativeDate } from "../shared/values";
 import { DEFAULT_IGNORE, ignoreTest, readIgnoreTest, type IgnoreTest } from "./settings";
+import { HOME_PATH } from "../shared/home";
 import { MAX_NOTE_BYTES, NOTE_EXT, walkNotesFolder, type NoteFile } from "./notes";
 import { NOTES_DIR } from "./storage";
 
@@ -206,6 +207,18 @@ export interface MissingFile {
 export interface TagCount {
   tag: string;
   notes: number;
+}
+
+/**
+ * Searches to try on the empty search page, taken from the notes themselves (null where there is
+ * nothing to take yet): a word common in note names, the most used tag, the most common
+ * attribute value, the folder with the most notes. Each as it is typed in the search box.
+ */
+export interface SearchExamples {
+  word: string | null;
+  tag: string | null;
+  attribute: string | null;
+  folder: string | null;
 }
 
 /** Open tasks due by a day (Requirements: 21, the due dot): before it, and on it. */
@@ -795,6 +808,57 @@ export class NoteIndex {
       }
     }
     return [...notes].map(([tag, set]) => ({ tag, notes: set.size })).sort((a, b) => (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
+  }
+
+  /**
+   * Searches to try, from what the notes hold (SearchExamples). Home and date-named notes give
+   * no word; a folder of mostly date-named notes (the journal) is not offered; attributes with
+   * a meaning of their own (`due`, `done`, `repeat`) or a date or number for a value are left to
+   * the fixed examples about tasks. Ties go to the first by name, so the page stays the same.
+   */
+  searchExamples(): SearchExamples {
+    this.noticeDeleted();
+    const notes = this.db.query<{ path: string; name: string; folder: string }, []>("SELECT path, name, folder FROM notes").all();
+    const quote = (text: string) => (/[\s"]/.test(text) ? `"${text.replaceAll('"', "")}"` : text);
+    const top = (counts: Map<string, number>) =>
+      [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
+    const dated = (name: string) => /^\d{4}[-/]\d{2}[-/]\d{2}/.test(name);
+
+    const words = new Map<string, number>();
+    for (const n of notes) {
+      if (n.path === HOME_PATH || dated(n.name)) continue;
+      for (const w of new Set(n.name.toLowerCase().match(/\p{L}{4,}/gu) ?? [])) words.set(w, (words.get(w) ?? 0) + 1);
+    }
+
+    const tags = new Map(this.tagCounts().map((t) => [t.tag, t.notes]));
+
+    const row = this.db
+      .query<{ name: string; value: string }, []>(
+        `SELECT name, value FROM attributes
+         WHERE name NOT IN ('due', 'done', 'repeat') AND value_date IS NULL AND value_num IS NULL AND value_key != ''
+         GROUP BY name, value_key ORDER BY count(DISTINCT note_id) DESC, name, value_key LIMIT 1`,
+      )
+      .get();
+    const attribute = row && /^\p{L}[\p{L}\p{N}_-]*$/u.test(row.name) ? `${row.name}:${quote(row.value)}` : null;
+
+    const folders = new Map<string, { all: number; dated: number }>();
+    for (const n of notes) {
+      if (!n.folder) continue;
+      const first = n.folder.split("/")[0]!;
+      const f = folders.get(first) ?? { all: 0, dated: 0 };
+      f.all++;
+      if (dated(n.name)) f.dated++;
+      folders.set(first, f);
+    }
+    const folder = top(new Map([...folders].filter(([, f]) => f.dated * 2 < f.all).map(([name, f]) => [name, f.all])));
+
+    const tag = top(tags);
+    return {
+      word: top(words),
+      tag: tag === null ? null : `#${tag}`,
+      attribute,
+      folder: folder === null ? null : `folder:${quote(folder)}`,
+    };
   }
 
   /**

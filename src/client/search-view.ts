@@ -56,6 +56,8 @@ export interface TaskResult {
 }
 
 export interface SearchResponse {
+  /** With an empty query only. */
+  examples?: SearchExamples;
   results: SearchResult[];
   more: boolean;
   files: FileResult[];
@@ -152,18 +154,33 @@ function taskItem(task: TaskResult): HTMLLIElement {
   );
 }
 
+/** Searches taken from the notes (`examples` of an empty `/api/search`), null where there are none yet. */
+export interface SearchExamples {
+  word: string | null;
+  tag: string | null;
+  attribute: string | null;
+  folder: string | null;
+}
+
 /**
- * Searches offered while the box is empty, one of each kind of term: what they find is said
- * beside them, and a tap runs them. The Help dialog has the rest.
+ * Searches offered while the box is empty, one of each kind of term, with what they find; a tap
+ * runs them, and the Help dialog has the rest. A word, a tag, an attribute and a folder come
+ * from the notes themselves, so they find something; until the notes have one, a made-up
+ * example stands in. The two about tasks work in any notes.
  */
-const SEARCH_EXAMPLES: [query: string, meaning: string][] = [
-  ["garden", "words, and files by name"],
-  ["#garden", "a tag, and the tags under it"],
-  ["status:active", "an attribute's value"],
-  ["is:open due<today", "overdue tasks"],
-  ["is:done done>=today-7", "tasks done this week"],
-  ["folder:projects", "in a folder"],
-];
+export function searchExamples(found: SearchExamples | null): [query: string, meaning: string][] {
+  return [
+    [found?.word ?? "garden", "words, and files by name"],
+    [found?.tag ?? "#garden", "a tag, and the tags under it"],
+    [found?.attribute ?? "status:active", "an attribute's value"],
+    ["is:open due<today", "overdue tasks"],
+    ["is:done done>=today-7", "tasks done this week"],
+    [found?.folder ?? "folder:projects", "in a folder"],
+  ];
+}
+
+/** The last examples the server gave, so the page shows them at once when opened again. */
+let lastExamples: SearchExamples | null = null;
 
 /** What follows a due date, by how soon it is. */
 const DUE_LABEL: Record<DueState, string> = { overdue: " (overdue)", today: " (today)", tomorrow: " (tomorrow)", soon: "" };
@@ -234,17 +251,18 @@ export function searchView(ctx: ViewContext): View {
     shown = PAGE;
     void run(q);
   };
+  const examples = h("ul", { class: "search-examples", "aria-labelledby": "search-help-title" });
+  const showExamples = (found: SearchExamples | null) =>
+    examples.replaceChildren(
+      ...searchExamples(found).map(([q, meaning]) =>
+        h("li", {}, h("button", { type: "button", onclick: () => tryExample(q) }, h("code", {}, q), h("span", { class: "muted" }, meaning))),
+      ),
+    );
   const help = h(
     "div",
     { class: "search-help" },
     h("h2", { class: "search-help-title", id: "search-help-title" }, "Try"),
-    h(
-      "ul",
-      { class: "search-examples", "aria-labelledby": "search-help-title" },
-      ...SEARCH_EXAMPLES.map(([q, meaning]) =>
-        h("li", {}, h("button", { type: "button", onclick: () => tryExample(q) }, h("code", {}, q), h("span", { class: "muted" }, meaning))),
-      ),
-    ),
+    examples,
     h(
       "button",
       { type: "button", class: "search-help-link", onclick: () => showHelpDialog("search") },
@@ -292,6 +310,16 @@ export function searchView(ctx: ViewContext): View {
       showMore.hidden = true;
       status.textContent = "";
       help.hidden = false;
+      // The examples of the last visit at once (none the first time), then today's.
+      if (lastExamples) showExamples(lastExamples);
+      try {
+        const body = await api<SearchResponse>("GET", "/api/search?q=");
+        if (id !== latest) return;
+        lastExamples = body.examples ?? null;
+      } catch {
+        // Offline: the last ones, or the made-up ones.
+      }
+      if (id === latest) showExamples(lastExamples);
       return;
     }
     help.hidden = true;

@@ -502,6 +502,34 @@ describe("is:note", () => {
   });
 });
 
+describe("search examples", () => {
+  test("taken from the notes: a word of their names, the top tag, attribute value and folder", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(index.searchExamples()).toEqual({ word: "ideas", tag: "#garden", attribute: "status:active", folder: "folder:projects" });
+  });
+
+  test("none from an empty notes folder; quoted when they have spaces; no journal folder", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "markling-examples-"));
+    try {
+      await mkdir(join(dir, "notes", "Journal"), { recursive: true });
+      const empty = new NoteIndex(dir, { watch: false, rescanMs: 0, log: () => {} });
+      await empty.ready;
+      expect(empty.searchExamples()).toEqual({ word: null, tag: null, attribute: null, folder: null });
+      empty.close();
+      await mkdir(join(dir, "notes", "My stuff"));
+      await writeFile(join(dir, "notes", "My stuff", "Trip planning.md"), "[with: Anna B] [due: 2026-12-01] [servings: 4]\n");
+      for (const day of ["2026-12-01", "2026-12-02", "2026-12-03"]) await writeFile(join(dir, "notes", "Journal", `${day}.md`), "#journal\n");
+      const index = new NoteIndex(dir, { watch: false, rescanMs: 0, log: () => {} });
+      await index.ready;
+      expect(index.searchExamples()).toEqual({ word: "planning", tag: "#journal", attribute: 'with:"Anna B"', folder: 'folder:"My stuff"' });
+      index.close();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("attributes and tasks", () => {
   test("a task's own repeat comes with it, as written", async () => {
     await writeFile(

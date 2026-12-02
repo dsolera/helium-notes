@@ -19,12 +19,15 @@ export function searchRoutes(index: NoteIndex) {
    * (or by `name`, or the most recently `modified` first), then the attachments whose names
    * match (`files`).
    * `indexing` is true while the index is still being built after start-up.
+   * With an empty query, nothing is found, and `examples` gives the searches the empty search
+   * page offers, from the notes themselves (search-index.ts `searchExamples`).
    */
   r.get("/search", (c) => {
     const q = (c.req.query("q") ?? "").slice(0, MAX_QUERY_CHARS);
     const limit = Math.min(Math.max(Number.parseInt(c.req.query("limit") ?? "", 10) || DEFAULT_LIMIT, 1), MAX_LIMIT);
     const sort = parseSort(c.req.query("sort")) ?? "relevance";
-    return c.json({ ...index.search(parseQuery(q), limit, new Date(), sort), indexing: index.indexing }, 200, noStore);
+    const examples = q.trim() ? undefined : index.searchExamples();
+    return c.json({ ...index.search(parseQuery(q), limit, new Date(), sort), examples, indexing: index.indexing }, 200, noStore);
   });
 
   /** `GET /api/tags`: every tag with its number of notes (search-index.ts `tagCounts`), for the Tags widget. */
