@@ -63,6 +63,17 @@ describe("search", () => {
     expect((await get("/api/search?q=basil", false)).status).toBe(401);
     expect((await get("/api/backlinks?path=Welcome", false)).status).toBe(401);
     expect((await get("/api/tags", false)).status).toBe(401);
+    expect((await get("/api/due?today=2026-12-02", false)).status).toBe(401);
+  });
+
+  test("due counts for the day the device gives; anything but a YYYY-MM-DD date is refused", async () => {
+    const res = await get("/api/due?today=2026-12-02");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({ ...index.dueCounts("2026-12-02"), indexing: false });
+    for (const bad of ["", "today", "2026/12/02", "2026-12-02 10:00", "2026-02-30"]) {
+      expect((await get(`/api/due?today=${encodeURIComponent(bad)}`)).status).toBe(400);
+    }
   });
 
   test("returns name, folder and a snippet, best match first", async () => {

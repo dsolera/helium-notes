@@ -747,6 +747,35 @@ describe("sorting notes", () => {
   });
 });
 
+test("due counts: open tasks overdue and due today, by the day given, notes' own due dates left out", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "markling-due-"));
+  try {
+    await mkdir(join(dir, "notes"));
+    await writeFile(
+      join(dir, "notes", "A.md"),
+      [
+        "[due: 2026-11-01]",
+        "- [ ] late [due: 2026-11-30]",
+        "- [ ] later today [due: 2026/12/02 23:30]",
+        "- [ ] today [due: 2026-12-02]",
+        "- [x] done late [due: 2026-11-01]",
+        "- [ ] tomorrow [due: 2026-12-03]",
+        "- [ ] no date",
+        "",
+      ].join("\n"),
+    );
+    await writeFile(join(dir, "notes", "B.md"), "- [ ] also late [due: 2025-01-01]\n");
+    const index = new NoteIndex(dir, { watch: false, rescanMs: 0, log: () => {} });
+    open.push(index);
+    await index.ready;
+    expect(index.dueCounts("2026-12-02")).toEqual({ overdue: 2, today: 2 });
+    expect(index.dueCounts("2026-12-03")).toEqual({ overdue: 4, today: 1 });
+    expect(index.dueCounts("2024-01-01")).toEqual({ overdue: 0, today: 0 });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("tag counts: notes per tag, nested tags counted for their parents once per note", async () => {
   const dir = await mkdtemp(join(tmpdir(), "markling-tags-"));
   try {

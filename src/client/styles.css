@@ -349,6 +349,56 @@ body {
   font-weight: var(--weight-strong);
 }
 
+/*
+ * The due dot (due.ts, Requirements: 21): on the menu button, in both bars, while open tasks are
+ * overdue (red) or due today (amber), in the due dates' own colours; ringed with the bar's colour
+ * so it stands apart from the icon's lines.
+ */
+.menu-button .icon {
+  position: relative;
+}
+
+:root[data-due] .menu-button .icon::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--due-today-fg);
+  box-shadow: 0 0 0 2px var(--bar-bg);
+}
+
+:root[data-due="overdue"] .menu-button .icon::after {
+  background: var(--due-overdue-fg);
+}
+
+/* Due, at the top of the menu: its counts at the end of the row, as the due dates' pills. */
+.menu-due-counts {
+  display: flex;
+  gap: 0.375rem;
+  margin-left: auto;
+  padding-left: 0.75rem;
+}
+
+.due-count {
+  padding: 0 0.4em;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  border-radius: 0.35em;
+}
+
+.due-count.due-overdue {
+  color: var(--due-overdue-fg);
+  background: var(--due-overdue-bg);
+}
+
+.due-count.due-today {
+  color: var(--due-today-fg);
+  background: var(--due-today-bg);
+}
+
 .menu hr {
   margin: 0.25rem 0;
   border: 0;

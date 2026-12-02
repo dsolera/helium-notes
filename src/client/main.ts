@@ -16,6 +16,7 @@ import { keepQuickDraft, markSignedIn, sendQuickNotes } from "./quick-notes";
 import { keepSharedOffline, SHARE_PAGE, shareView } from "./share";
 import { searchView } from "./search-view";
 import { applyTheme } from "./theme";
+import { clearDue, reflectDue, refreshDue, setPageTitle, watchDue } from "./due";
 import { attachmentsView } from "./attachments-view";
 import { loginView, passwordView, sessionsView, setupView, type View, type ViewContext } from "./views";
 import { wipeLocalData } from "./wipe";
@@ -23,6 +24,7 @@ import { wipeLocalData } from "./wipe";
 registerFonts();
 applyTheme();
 watchKeyboard();
+watchDue();
 closeDialogsOnTapOutside();
 
 const app = document.getElementById("app")!;
@@ -66,7 +68,7 @@ function render(view: View, signedIn: boolean): void {
   current?.dispose?.();
   current = view;
   appNotices.replaceChildren();
-  document.title = view.title;
+  setPageTitle(view.title);
   app.replaceChildren(
     h(
       "div",
@@ -84,6 +86,7 @@ function render(view: View, signedIn: boolean): void {
       signedIn && bottomBar({ onNewNote: () => showNewNoteDialog(ctx), onToday: () => void openToday(ctx) }),
     ),
   );
+  reflectDue();
 }
 
 /** Pages that moved: their old address, kept working for bookmarks and the installed app. */
@@ -164,12 +167,15 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
     });
     // Whether the journal is on (config.yaml may have changed): shows or hides Today and Journal.
     void journalInfo();
+    // Tasks overdue or due today: the menu's dot, the app icon's count (due.ts).
+    void refreshDue();
     return;
   }
 
   // No valid session on this device: make sure nothing from an ended session stays on it.
   signedIn = false;
   await wipeLocalData();
+  clearDue();
   render(state === "setup" ? setupView(ctx) : loginView(ctx), false);
 }
 

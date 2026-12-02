@@ -1,0 +1,186 @@
+import { api, onNoteWrite } from "./api";
+import { h } from "./dom";
+import { localDate } from "../shared/values";
+
+/**
+ * The due dot (Requirements: 21): open tasks overdue or due today, counted by the server on this
+ * device's date (`GET /api/due`), shown as a dot on the menu button, a Due item at the top of the
+ * menu that opens them in search, a count on the installed app's icon where the browser has one
+ * (Badging API), and a count before the page title.
+ */
+
+export interface DueCounts {
+  overdue: number;
+  today: number;
+}
+
+/** What the dot shows: red with anything overdue, amber with only tasks due today, else nothing. */
+export type DueLevel = "overdue" | "today" | null;
+
+export function dueLevel(c: DueCounts | null): DueLevel {
+  if (!c) return null;
+  return c.overdue > 0 ? "overdue" : c.today > 0 ? "today" : null;
+}
+
+/** How many tasks need doing by today: the number on the app icon and before the title. */
+export function dueTotal(c: DueCounts | null): number {
+  return c ? c.overdue + c.today : 0;
+}
+
+/** The search the Due item opens: open tasks due by `today`, the device's date (not the server's `today`). */
+export function dueSearchUrl(today: string): string {
+  return `/search?q=${encodeURIComponent(`is:open due<=${today}`)}`;
+}
+
+/** The menu button's name for screen readers, with what is due. */
+export function menuLabel(c: DueCounts | null): string {
+  const parts: string[] = [];
+  if (c?.overdue) parts.push(`${c.overdue} overdue`);
+  if (c?.today) parts.push(`${c.today} due today`);
+  return parts.length ? `Menu (tasks: ${parts.join(", ")})` : "Menu";
+}
+
+/** The page title with the number due before it, as mail and chat apps do: "(3) Home". */
+export function titleWithCount(title: string, c: DueCounts | null): string {
+  const n = dueTotal(c);
+  return n ? `(${n}) ${title}` : title;
+}
+
+/** The last counts, kept for this tab so the dot does not flicker between pages; wiped with the rest (wipe.ts). */
+const KEY = "markling.due";
+
+let counts: DueCounts | null = null;
+/** The device's date the counts are for: on another day, they are stale. */
+let countedOn: string | null = null;
+let pageTitle = "Markling";
+
+try {
+  const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as { date: string; overdue: number; today: number } | null;
+  if (saved && saved.date === localDate(new Date())) {
+    counts = { overdue: saved.overdue, today: saved.today };
+    countedOn = saved.date;
+  }
+} catch {
+  // No storage, or something else in it: counted again soon.
+}
+
+/** Sets the page title (main.ts), with the number due before it. */
+export function setPageTitle(title: string): void {
+  pageTitle = title;
+  document.title = titleWithCount(title, counts);
+}
+
+/**
+ * Shows the counts known now on everything on screen: the dot (through `data-due` on the page's
+ * root, so a bar drawn later follows at once), the menu buttons' names, the Due items, the title
+ * and the app icon. Run after every page is drawn (main.ts) and when the counts change.
+ */
+export function reflectDue(): void {
+  const level = countedOn === localDate(new Date()) ? dueLevel(counts) : null;
+  const shown = level ? counts : null;
+  const root = document.documentElement;
+  if (level) root.dataset.due = level;
+  else delete root.dataset.due;
+  for (const b of document.querySelectorAll<HTMLElement>(".menu-button")) {
+    b.setAttribute("aria-label", menuLabel(shown));
+  }
+  for (const item of document.querySelectorAll<HTMLElement>(".menu-due")) fillDueItem(item, shown);
+  document.title = titleWithCount(pageTitle, shown);
+  setBadge(dueTotal(shown));
+}
+
+/** The installed app's icon badge, where the browser has one (desktop Chrome and Edge, iOS); nothing elsewhere. */
+function setBadge(n: number): void {
+  const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+  const done = n > 0 ? nav.setAppBadge?.(n) : nav.clearAppBadge?.();
+  done?.catch(() => {
+    // Not allowed here (not installed, or no permission): the dot and the title still show it.
+  });
+}
+
+/** The Due item's counts and link, for the day it is now on this device. */
+function fillDueItem(item: HTMLElement, c: DueCounts | null): void {
+  item.setAttribute("href", dueSearchUrl(localDate(new Date())));
+  const counts = item.querySelector(".menu-due-counts")!;
+  counts.replaceChildren(
+    ...(c?.overdue ? [h("span", { class: "due-count due-overdue" }, `${c.overdue} overdue`)] : []),
+    ...(c?.today ? [h("span", { class: "due-count due-today" }, `${c.today} today`)] : []),
+    ...(c?.overdue || c?.today ? [] : [h("span", { class: "due-count" }, "none")]),
+  );
+}
+
+/** A box with a tick: Due in the menu. */
+const DUE_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="m8 12.5 3 3 5-6.5"/></svg>';
+
+/** Due, at the top of the menu (header.ts): opens the open tasks due by today, with their counts. */
+export function dueMenuItem(icon: (svg: string) => HTMLElement): HTMLAnchorElement {
+  const item = h(
+    "a",
+    { href: dueSearchUrl(localDate(new Date())), "data-nav": true, class: "menu-due", role: "menuitem" },
+    icon(DUE_ICON),
+    "Due",
+    h("span", { class: "menu-due-counts" }),
+  );
+  fillDueItem(item, countedOn === localDate(new Date()) ? counts : null);
+  return item;
+}
+
+let asking: Promise<void> | null = null;
+
+/**
+ * Asks the server for the counts on this device's date, then shows them. Offline, the last ones
+ * stay (for the same day). Run at every start and navigation (main.ts), after a note changes,
+ * and at midnight.
+ */
+export function refreshDue(): Promise<void> {
+  asking ??= (async () => {
+    const today = localDate(new Date());
+    try {
+      const r = await api<DueCounts>("GET", `/api/due?today=${today}`);
+      counts = { overdue: r.overdue, today: r.today };
+      countedOn = today;
+      try {
+        sessionStorage.setItem(KEY, JSON.stringify({ date: today, ...counts }));
+      } catch {
+        // No storage: counted again on the next page.
+      }
+    } catch {
+      // Offline or signed out: keep what is known.
+    }
+    reflectDue();
+  })().finally(() => (asking = null));
+  return asking;
+}
+
+/** Forgets the counts (signed out): no dot, no badge. */
+export function clearDue(): void {
+  counts = null;
+  countedOn = null;
+  reflectDue();
+}
+
+let midnight: ReturnType<typeof setTimeout> | undefined;
+let afterWrite: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Keeps the counts current: again after a note is saved, renamed or deleted (once the edits
+ * pause: saving while typing would ask at every pause otherwise), and at the device's midnight,
+ * when today's tasks become overdue.
+ */
+export function watchDue(): void {
+  onNoteWrite(() => {
+    clearTimeout(afterWrite);
+    afterWrite = setTimeout(() => void refreshDue(), 1500);
+  });
+  const arm = () => {
+    clearTimeout(midnight);
+    const now = new Date();
+    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5);
+    midnight = setTimeout(() => {
+      void refreshDue();
+      arm();
+    }, next.getTime() - now.getTime());
+  };
+  arm();
+}

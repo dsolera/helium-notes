@@ -17,6 +17,16 @@ export function setSessionEndedHandler(handler: () => void): void {
   onSessionEnded = handler;
 }
 
+let noteWritten: () => void = () => {};
+
+/**
+ * Called after the server accepts a change to the notes or attachments (a save, a ticked task,
+ * a rename, a delete): what depends on them all, such as the due dot (due.ts), is asked again.
+ */
+export function onNoteWrite(handler: () => void): void {
+  noteWritten = handler;
+}
+
 /**
  * How long a request may take before it counts as failed, as if offline. Without a limit, a
  * server whose machine does not answer at all (rather than refusing the connection) keeps a
@@ -73,6 +83,7 @@ export async function api<T>(method: string, path: string, body?: unknown, optio
     }
     throw new ApiError(res.status, code, data);
   }
+  if (method !== "GET" && /^\/api\/(note|attachment)\b/.test(path)) noteWritten();
   return data as T;
 }
 

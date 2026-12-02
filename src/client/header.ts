@@ -4,6 +4,7 @@ import { JOURNAL_PAGE, knownTodayPath } from "./journal";
 import { noteUrl } from "../shared/links";
 import { savedTheme, setTheme, type Theme } from "./theme";
 import { showHelpDialog } from "./help";
+import { dueMenuItem } from "./due";
 
 const HOME_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>';
@@ -27,7 +28,7 @@ function todayIcon(now = new Date()): string {
     `<text x="12" y="18.7" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor" stroke="none">${now.getDate()}</text></svg>`
   );
 }
-/** Three lines: the menu (attachments, account, theme, log out). */
+/** Three lines: the menu (due tasks, attachments, account, theme, log out). With a dot while tasks are due (due.ts, styles.css). */
 const MENU_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M4 12h16"/><path d="M4 17.5h16"/></svg>';
 
@@ -113,6 +114,8 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
   const menu = h(
     "div",
     { id: "main-menu", class: "menu", popover: "auto", role: "menu" },
+    dueMenuItem(icon),
+    h("hr", { role: "separator" }),
     menuLink(JOURNAL_PAGE, JOURNAL_ICON, "Journal", "needs-journal"),
     menuLink("/settings/attachments", ATTACH_ICON, "Attachments"),
     h("hr", { role: "separator" }),
@@ -187,7 +190,7 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
         "button",
         {
           type: "button",
-          class: "icon-button nav-button",
+          class: "icon-button nav-button menu-button",
           popovertarget: "main-menu",
           "aria-haspopup": "menu",
           "aria-label": "Menu",
@@ -275,7 +278,7 @@ export function bottomBar({ onNewNote, onToday }: { onNewNote: () => void; onTod
     h("a", { href: "/search", "data-nav": true, "aria-current": location.pathname === "/search" && "page", ...named("Search") }, icon(SEARCH_ICON)),
     h("button", { type: "button", onclick: onNewNote, ...named("New note") }, icon(NEW_ICON)),
     h("button", { type: "button", class: "needs-journal", onclick: onToday, "aria-current": showingToday() && "page", ...named("Today") }, icon(todayIcon())),
-    h("button", { type: "button", popovertarget: "main-menu", "aria-haspopup": "menu", ...named("Menu") }, icon(MENU_ICON)),
+    h("button", { type: "button", class: "menu-button", popovertarget: "main-menu", "aria-haspopup": "menu", ...named("Menu") }, icon(MENU_ICON)),
   );
 }
 

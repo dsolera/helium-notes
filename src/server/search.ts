@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { parseQuery, parseSort } from "../shared/query";
+import { parseDate } from "../shared/values";
 import type { AuthEnv } from "./auth/routes";
 import type { NoteIndex } from "./search-index";
 
@@ -28,6 +29,16 @@ export function searchRoutes(index: NoteIndex) {
 
   /** `GET /api/tags`: every tag with its number of notes (search-index.ts `tagCounts`), for the Tags widget. */
   r.get("/tags", (c) => c.json({ tags: index.tagCounts(), indexing: index.indexing }, 200, noStore));
+
+  /**
+   * `GET /api/due?today=YYYY-MM-DD`: how many open tasks are overdue and due today (the due dot,
+   * Requirements: 21). `today` is the device's date, as due dates are coloured by it.
+   */
+  r.get("/due", (c) => {
+    const today = c.req.query("today") ?? "";
+    if (parseDate(today) !== today || today.length !== 10) return c.json({ error: "invalid_request" }, 400);
+    return c.json({ ...index.dueCounts(today), indexing: index.indexing }, 200, noStore);
+  });
 
   /** `GET /api/backlinks?path=…`: the notes linking to this one. */
   r.get("/backlinks", (c) => {

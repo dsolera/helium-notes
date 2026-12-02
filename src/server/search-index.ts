@@ -206,6 +206,12 @@ export interface TagCount {
   notes: number;
 }
 
+/** Open tasks due by a day (Requirements: 21, the due dot): before it, and on it. */
+export interface DueCounts {
+  overdue: number;
+  today: number;
+}
+
 export interface Backlink {
   path: string;
   name: string;
@@ -787,6 +793,22 @@ export class NoteIndex {
       }
     }
     return [...notes].map(([tag, set]) => ({ tag, notes: set.size })).sort((a, b) => (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
+  }
+
+  /**
+   * How many open tasks are overdue and due on `today` (`YYYY-MM-DD`, the device's date, which
+   * the client sends: Requirements: 21 colours due dates by it). Only the day counts, not a time,
+   * as for the colours (values.ts `dueState`). Tasks only: a note's own due date is not counted.
+   */
+  dueCounts(today: string): DueCounts {
+    this.noticeDeleted();
+    const row = this.db
+      .query<{ overdue: number | null; today: number | null }, [string, string, string]>(
+        `SELECT SUM(substr(due, 1, 10) < ?) AS overdue, SUM(substr(due, 1, 10) = ?) AS today
+         FROM tasks WHERE checked = 0 AND due IS NOT NULL AND substr(due, 1, 10) <= ?`,
+      )
+      .get(today, today, today);
+    return { overdue: row?.overdue ?? 0, today: row?.today ?? 0 };
   }
 
   /**
