@@ -42,10 +42,11 @@ const FOLDER_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
 
 /**
- * The folder a note is in, as a small chip above it: every level, separated by slashes. A long
- * path wraps between levels (and within a very long folder name) rather than overflowing.
+ * The folder a note is in, at the right of the footer under it: every level, separated by
+ * slashes. A long path wraps between levels (and within a very long folder name) rather than
+ * overflowing.
  */
-function folderChip(folder: string): HTMLElement {
+function folderLabel(folder: string): HTMLElement {
   const parts = folder.split("/");
   return h(
     "p",
@@ -163,7 +164,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   const body = h("div", { class: "note-body" }, h("p", { class: "muted" }, "Loading…"));
   /** The previous and next journal entries, when this note is one (once loaded). */
   const journal = h("div", { class: "journal-slot" });
-  const content = h("div", { class: "note" }, folder && folderChip(folder), journal, banner, uploadsBanner, body);
+  const content = h("div", { class: "note" }, journal, banner, uploadsBanner, body);
 
   const action = h("button", { type: "button", class: "icon-button", hidden: true });
   /**
@@ -374,8 +375,8 @@ export function noteView(path: string, ctx: ViewContext): View {
       if (box instanceof HTMLInputElement && box.classList.contains("task-checkbox")) void toggleTask(article, box);
     });
     const linked = backlinksSection();
-    const changed = lastChanged(note!.modified);
-    setBody(article, ...(changed ? [changed] : []), ...(linked ? [linked] : []));
+    const footer = noteFooter(note!.modified);
+    setBody(article, ...(footer ? [footer] : []), ...(linked ? [linked] : []));
     // Links to a section of this note (`#raised-beds`, `[[#Raised beds]]`) scroll to it in place.
     article.addEventListener("click", (event) => {
       const link = (event.target as Element | null)?.closest?.("a");
@@ -610,10 +611,16 @@ export function noteView(path: string, ctx: ViewContext): View {
    * 18:31:50" (lastChangedText). From the file's modification time, so edits made elsewhere
    * count too.
    */
-  function lastChanged(ms: number | undefined): HTMLElement | null {
-    if (!ms) return null;
-    const when = new Date(ms);
-    return h("p", { class: "note-changed" }, "Last changed ", h("time", { datetime: when.toISOString() }, lastChangedText(when)));
+  /**
+   * Under the note in view mode: when it last changed on the left, its folder on the right (on a
+   * phone the folder goes to the next line when both do not fit). None for a note at the top of
+   * the notes folder that the server gave no date for.
+   */
+  function noteFooter(ms: number | undefined): HTMLElement | null {
+    const when = ms ? new Date(ms) : null;
+    const changed = when && h("p", { class: "note-changed" }, "Last changed ", h("time", { datetime: when.toISOString() }, lastChangedText(when)));
+    if (!changed && !folder) return null;
+    return h("footer", { class: "note-footer" }, ...(changed ? [changed] : []), ...(folder ? [folderLabel(folder)] : []));
   }
 
   function backlinksSection(): HTMLElement | null {

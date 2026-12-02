@@ -974,21 +974,31 @@ button.danger {
  * the note so it does not read as part of it (widgets, which are, have no card).
  */
 /*
- * When the note last changed (note-view.ts): set apart from the note by space and a thin rule,
- * small and muted, as information about the note rather than part of it. Backlinks follow at a
- * smaller distance, as one footer.
+ * Under a note in view mode (note-view.ts): when it last changed on the left, its folder on the
+ * right, set apart from the note by space and a thin rule, small and muted, as information about
+ * the note rather than part of it. When both do not fit on one line (phones, long paths), the
+ * folder goes to the next one, still at the right. Backlinks follow at a smaller distance.
  */
-.note-changed {
+.note-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: 1.5rem;
+  row-gap: 0.25rem;
   margin: 3.5rem 0 0;
   padding-top: 0.75rem;
   font-size: 0.875rem;
   line-height: 1.5;
   color: var(--muted);
   border-top: 1px solid var(--border);
+}
+
+.note-changed {
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
-.note-changed + .backlinks {
+.note-footer + .backlinks {
   margin-top: 1.5rem;
 }
 
@@ -1007,20 +1017,14 @@ button.danger {
   color: var(--fg);
 }
 
-/* The folder a note is in: a small rounded chip above it (note-view.ts). */
+/* The folder a note is in, at the right of the footer (note-view.ts): its icon, then the path. */
 .note-folder {
   display: inline-flex;
   align-items: flex-start;
   gap: 0.375rem;
+  min-width: 0;
   max-width: 100%;
-  margin: 0 0 0.75rem;
-  padding: 0.125rem 0.625rem;
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  color: var(--muted);
-  background: var(--surface);
-  /* A full pill on one line; still neat when a long path wraps. */
-  border-radius: 0.75rem;
+  margin: 0 0 0 auto;
 }
 
 .note-folder .icon {
@@ -1043,8 +1047,8 @@ button.danger {
 }
 
 /*
- * A journal entry's previous and next entries (note-view.ts), under the folder chip: one at each
- * end of the row, each a full touch target. Hidden while editing, like the bars.
+ * A journal entry's previous and next entries (note-view.ts), above the note: on phones one
+ * at each end of the row, each a full touch target. Hidden while editing, like the bars.
  */
 .journal-nav {
   display: flex;
@@ -1079,6 +1083,26 @@ button.danger {
 
 .is-editing .journal-nav {
   display: none;
+}
+
+/*
+ * On wide screens the two links sit side by side in the middle of the column instead, each half
+ * ending at the centre, so one stays put when the other side has no entry.
+ */
+@media (min-width: 768px) {
+  .journal-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+
+  .journal-previous {
+    justify-self: end;
+  }
+
+  .journal-next {
+    justify-self: start;
+  }
 }
 
 /*
