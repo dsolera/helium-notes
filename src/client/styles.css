@@ -154,13 +154,15 @@ body {
  * While a modal dialog is open (every dialog of the app, the outline sheet too), the page under
  * it does not scroll: a swipe or the wheel past the dialog's own end would otherwise move the
  * page behind the backdrop. The scrollbar's room stays reserved on desktop, so hiding it moves
- * nothing sideways.
+ * nothing sideways. The same while the menu is open (a popover): it would otherwise scroll off
+ * with the page under it.
  */
 html {
   scrollbar-gutter: stable;
 }
 
-html:has(dialog:modal) {
+html:has(dialog:modal),
+html:has(.menu:popover-open) {
   overflow: hidden;
 }
 
@@ -301,6 +303,16 @@ html:has(dialog:modal) {
   border: 1px solid var(--border);
   border-radius: 0.75rem;
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+  /* With the page locked under it, a menu taller than the screen (a phone held sideways) scrolls itself. */
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Due, and the line under it, only while tasks are overdue or due today (due.ts sets data-due). */
+:root:not([data-due]) .menu-due,
+:root:not([data-due]) .menu-due + hr {
+  display: none;
 }
 
 .menu a,

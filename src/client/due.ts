@@ -107,7 +107,6 @@ function fillDueItem(item: HTMLElement, c: DueCounts | null): void {
   counts.replaceChildren(
     ...(c?.overdue ? [h("span", { class: "due-count due-overdue" }, `${c.overdue} overdue`)] : []),
     ...(c?.today ? [h("span", { class: "due-count due-today" }, `${c.today} today`)] : []),
-    ...(c?.overdue || c?.today ? [] : [h("span", { class: "due-count" }, "none")]),
   );
 }
 

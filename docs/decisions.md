@@ -812,7 +812,7 @@ Requirements 35. Tested on the production image (arm64) in a headless phone brow
 
 ## The due dot: tasks only (2026-12-02)
 
-* **What:** open tasks overdue or due today, on the device's date, put a dot on the menu button (red with anything overdue, amber with only tasks due today), a **Due** item at the top of the menu with both counts (opening `is:open due<=` the device's date), the number before the page title, and on the installed app's icon through the Badging API (due.ts, `GET /api/due`). Chosen over a dot on Today, which disappears with the journal off and opens the journal rather than the tasks.
+* **What:** open tasks overdue or due today, on the device's date, put a dot on the menu button (red with anything overdue, amber with only tasks due today), a **Due** item at the top of the menu with both counts (opening `is:open due<=` the device's date; since 0.36.2 only while something is due, instead of saying "none"), the number before the page title, and on the installed app's icon through the Badging API (due.ts, `GET /api/due`). Chosen over a dot on Today, which disappears with the journal off and opens the journal rather than the tasks.
 * **Tasks only, never notes:** what is due is a task, not a note (the user's decision). A note's own `[due: …]` is not counted: a note has no done state, so a past date would keep the dot red until the date is edited, and the search could not list such notes apart from those whose tasks have a date.
 * **On the tab's icon too:** the dot is drawn over the app icon (the user's own or the default, `/api/icon`) on a canvas, cut out of the icon by a thin ring, and set as the page's icon (favicon.ts), so a pinned tab shows it. Fixed red and amber there, not the page's colours, since the tab strip follows the browser's theme. An SVG icon without a width and height is given one first: Firefox draws nothing on a canvas from an SVG without a size.
 * **No badge on Android:** Chrome on Android and Firefox have no Badging API, so there the dot and the title are the signal. Only a real notification (Web Push, which goes through the browser maker's push servers) would mark the icon there; not done.
@@ -846,5 +846,6 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 ## No page scrolling under a dialog (2026-12-02)
 
 * While a modal dialog is open, the page behind it is locked: `html:has(dialog:modal) { overflow: hidden }`, in CSS only, so every dialog (New note, Rename, Help, the outline sheet, …) gets it without code, and the page is back where it was once the dialog closes. Dialogs that scroll (Help) have `overscroll-behavior: contain`, so a swipe past their end does not move the page either.
+* The menu locks the page too (0.36.2, `html:has(.menu:popover-open)`): it is fixed to the screen, so the page would scroll away under it. A menu taller than the screen (a phone held sideways) scrolls inside itself.
 * `scrollbar-gutter: stable` on the page keeps the scrollbar's room on desktop, so hiding the scrollbar does not shift the page sideways; phones draw scrollbars over the page, so nothing changes there.
 
