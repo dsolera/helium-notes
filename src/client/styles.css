@@ -2679,12 +2679,36 @@ button.icon-only {
   border-top: 1px solid var(--border);
 }
 
+/* A section's title, with a chevron at the right that turns down while it is open. */
 .help-section summary {
   min-height: 44px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   font-weight: var(--weight-strong);
   cursor: pointer;
+  list-style: none;
+}
+
+.help-section summary::-webkit-details-marker {
+  display: none;
+}
+
+.help-section summary .icon {
+  display: inline-flex;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.help-section[open] summary .icon {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help-section summary .icon {
+    transition: none;
+  }
 }
 
 .help-section[open] {
@@ -2725,10 +2749,12 @@ button.icon-only {
   font-size: 0.875rem;
 }
 
+/* Wrapped, as code blocks in notes are, so the whole example shows on a phone. */
 .help-example {
   margin: 0.5rem 0;
   padding: 0.5rem 0.75rem;
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   background: var(--surface);
   border-radius: 0.5rem;
   font-size: 0.875rem;

@@ -180,7 +180,7 @@ Later, saving could continue in the background instead (Done always leaves); see
 
 ## Phone formatting toolbar (2026-11-26)
 
-**Decision.** While editing on a touch screen, a toolbar sits at the bottom of the visible area, just above the on-screen keyboard (Requirements: 33). It is minimal for now: Undo, Task, Link to a note, Tag and Due date. The attachment button comes with attachments.
+**Decision.** While editing on a touch screen, a toolbar sits at the bottom of the visible area, just above the on-screen keyboard (Requirements: 33). It was minimal at first: Undo, Task, Link to a note, Tag and Due date. The attachment button (a paperclip, at the end) came with attachments (see "Attaching files").
 
 * **Task** turns the selected lines into tasks (`text` and `- text` become `- [ ] text`), or a task back into a list item.
 * **Link** inserts `[[]]` with the cursor inside, or wraps the selection.
@@ -376,7 +376,7 @@ The index's schema version went to 2 with this change, so an existing index is r
 
 ## Attributes and tasks (2026-11-26)
 
-**Decision.** `[name: value]` attributes (Requirements: 19–21) and GFM tasks are parsed, shown and indexed, and the query syntax (Requirements: 23) gains attribute terms and task searches. The widgets (Todo, Query, Tags) come later, on top of this.
+**Decision.** `[name: value]` attributes (Requirements: 19–21) and GFM tasks are parsed, shown and indexed, and the query syntax (Requirements: 23) gains attribute terms and task searches. The widgets (Todo, Query, Tags) came after, on top of this ("Query widget", "Tags widget and is:note").
 
 **Syntax: one inline rule, shared** (`attributeRule` in `markdown-parse.ts`, and `Attribute` in `markdown-syntax.ts` for the editor, with a test that both find the same attributes, as for tags).
 
@@ -498,7 +498,7 @@ The index's schema version went to 2 with this change, so an existing index is r
 
 **Empty folders** (2026-11-27): a move removes the folder the note leaves, and its parents, when they are left empty (`removeEmptyFolders`, as for deleting: see "Deleting notes"). A folder that still holds anything stays, its `attachments/` folder or hidden files included.
 
-**Not yet**: renaming folders, moving attachments (the attachment manager), undo (git covers it for now).
+**Not yet**: renaming folders, undo (git covers it for now). Moving attachments came with the attachment manager, and moving a note's own attachments with it in 0.39.0 ("Deleting or moving a note's attachments with it").
 
 ## Query widget (2026-11-27)
 

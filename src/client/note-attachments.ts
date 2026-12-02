@@ -5,12 +5,8 @@
  */
 import { api } from "./api";
 import { h } from "./dom";
-import { icon } from "./header";
+import { CHEVRON_ICON, icon } from "./header";
 import { noteFolder, noteName } from "../shared/links";
-
-/** A chevron pointing right, turned down while the list is open. */
-const CHEVRON_ICON =
-  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>';
 
 /** A file in the list, as `GET /api/attachments` answers it (the part used here). */
 export interface NoteFile {

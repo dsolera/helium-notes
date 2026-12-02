@@ -1,5 +1,6 @@
 import { api } from "./api";
 import { h } from "./dom";
+import { CHEVRON_ICON, icon } from "./header";
 import { journalInfo } from "./journal";
 import { localDate } from "../shared/values";
 
@@ -19,7 +20,7 @@ function rows(items: Row[]): HTMLUListElement {
  * stay open, which still works).
  */
 function section(title: string, open: boolean, ...children: Node[]): HTMLDetailsElement {
-  return h("details", { class: "help-section", name: "help-section", open }, h("summary", {}, title), ...children);
+  return h("details", { class: "help-section", name: "help-section", open }, h("summary", {}, h("span", {}, title), icon(CHEVRON_ICON)), ...children);
 }
 
 function note(...children: (Node | string)[]): HTMLParagraphElement {
@@ -31,14 +32,15 @@ const code = (text: string) => h("code", {}, text);
 const WRITING: Row[] = [
   ["[[Note]]", "a link to a note; [[Note|text]] shows the text"],
   ["[[Note#Heading]]", "a link to a section of a note; [[#Heading]] in the same note"],
-  ["![[photo.jpg]]", "a file by name: an image is shown, another file linked; ![[photo.jpg|alt text]]"],
+  ["![[photo.jpg]]", "a file by name: an image is shown, another file linked. Add |alt text for an image's text"],
   ["[[report.pdf]]", "a link to a file by name, never shown in place"],
   ["#tag", "a tag; #garden/veg is under #garden"],
   ["[status: active]", "an attribute: of the note, or of the list item it is in"],
-  ["[due: 2026-12-15]", "a due date, for a note or a task; 2026/12/15 works too. Open tasks overdue or due today put a dot on the menu"],
+  ["[due: 2026-12-15]", "a due date, for a note or a task (2026/12/15 works too). Open tasks overdue or due today put a dot on the menu"],
   ["- [ ] task", "a task, ticked in view mode; ticking one with a due date adds [done: today's date]"],
-  ["[repeat: monthly]", "beside a due date: ticking the task adds the next one under it. daily, weekly, monthly, yearly, every 3 days, weekdays, monday, thursday"],
+  ["[repeat: monthly]", "with a due date: ticking the task adds the next one under it. Also daily, weekly, yearly, every 3 days, weekdays, or days of the week (monday, thursday)"],
   ["==text==", "highlighted"],
+  ["attachments", "while editing, paste, drop or pick files: they go to the attachments folder next to the note"],
 ];
 
 const SEARCH: Row[] = [
@@ -126,8 +128,8 @@ function settingsSection(open: boolean): HTMLDetailsElement {
         "Today",
         journal.today,
         journal.today === localDate(new Date())
-          ? "in the server's time zone (TZ): it decides today in searches and the journal"
-          : "in the server's time zone (TZ), which is not this device's: set TZ to change it",
+          ? "in the server's time zone (TZ): today in searches, templates and the journal. Due colours, the due dot and [done: …] use this device's date"
+          : "in the server's time zone (TZ), which is not this device's: set TZ to change it. Due colours, the due dot and [done: …] use this device's date",
       ),
     ];
     if (templates) {
@@ -174,7 +176,7 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
       note(
         "A ",
         code("tags"),
-        " widget lists the tags and their notes. Inside the block, tags to show (with those under them; any of them) and, with -, tags to leave out. Empty: every tag. Its title, when set, opens the search for those notes. Settings:",
+        " widget lists tags with their number of notes. Inside the block: the tags to show, with the tags under them, and with - the tags to leave out; empty, every tag. A title, when set, opens the search for those notes. Settings:",
       ),
       rows(TAGS_SETTINGS),
     ),

@@ -1,6 +1,15 @@
 # Markling
 
-A personal, mobile-first note-taking app that stores notes as plain Markdown files. See [Requirements.md](Requirements.md).
+A personal, mobile-first note-taking app that stores notes as plain Markdown files: one person, one container, one data folder. The notes stay ordinary files that any other editor can open; Markling adds, on top of them:
+
+* view mode by default, and an editor that saves as you type, with a formatting toolbar above a phone's keyboard;
+* links between notes (`[[Note]]`) that follow renames and moves, backlinks, and files by name (`![[photo.jpg]]`);
+* tags, attributes (`[status: active]`), tasks with due dates that can repeat;
+* full-text search, and widgets that put a search's results or the tags inside a note;
+* a daily journal, templates, an attachment manager;
+* an installable app that opens offline, takes quick notes without a connection and receives what other apps share on Android.
+
+The full specification is [Requirements.md](Requirements.md); why things are the way they are is in [docs/decisions.md](docs/decisions.md).
 
 ## Run the image
 
@@ -60,7 +69,137 @@ docker compose -f compose.image.yaml exec markling /app/markling reindex
 | `MARKLING_DATA_DIR` | `/data` | Folder holding all application data |
 | `PUID` / `PGID` | `1000` | User and group that own the files in the data folder |
 | `MARKLING_TRUSTED_PROXIES` | none | Reverse proxies allowed to set the client address with `X-Forwarded-For`, as addresses or CIDR ranges separated by commas, e.g. `172.16.0.0/12`, or `127.0.0.1,172.16.0.0/12` for a proxy on the host and one in Docker |
-| `TZ` | `UTC` | Time zone, e.g. `Europe/Rome` ([list](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)). Decides what `today`, `tomorrow` and `yesterday` mean in searches (`due<today`), and so which tasks are overdue. Without it, the day changes at midnight UTC. |
+| `TZ` | `UTC` | Time zone, e.g. `Europe/Rome` ([list](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)). Decides what `today`, `tomorrow` and `yesterday` mean in searches (`due<today`), templates and the journal. Without it, the day changes at midnight UTC. Due date colours, the due dot and `[done: …]` follow each device's own date instead. |
+
+### Behind a reverse proxy
+
+Failed logins are rate-limited per client address. Behind a reverse proxy every request seems to come from the proxy, so all devices would share one limit. List the proxy's address in `MARKLING_TRUSTED_PROXIES` and make sure it sets `X-Forwarded-For` (Caddy and Traefik do by default; with nginx add `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`).
+
+Which address to list depends on how the proxy reaches the container:
+
+* Proxy in a container on the same Docker network: its address on that network. Docker networks use `172.16.0.0/12` by default, which covers it even when the address changes.
+* Proxy on the host or on another machine, through the published port: the Docker gateway (often `172.17.0.1` or `172.18.0.1`) or that machine's LAN address.
+
+Only list addresses you control: a listed address can claim to be any client. With nothing listed, `X-Forwarded-For` is ignored.
+
+### Custom icon
+
+To replace Markling's icon in browser tabs and on phone home screens, put your own in the data folder:
+
+* `icon.svg`, used by browsers for tabs;
+* `icon.png`, square, at least 512×512 and without transparency, used for home screens (the installed app on Android and computers, iPhone home screens) and by browsers without SVG icons. On its own it is used everywhere. With only `icon.svg`, some phones cannot install the app: add an `icon.png` too.
+
+Reload the page to see it. An icon already added to a home screen keeps its old image until the app is removed and added again. Files that are not usable (a PNG that is not a PNG, larger than 1 MB, a symlink) are ignored and the default icon is shown. The icon is visible without logging in.
+
+### Ignored files
+
+Files and folders whose names start with a dot (`.git`) are always skipped. `ignore` in `/data/config.yaml` lists more names to skip at any depth, with `*` and `?` as wildcards: they are not listed, indexed or opened, and no note can be created among them. Without the option the list is `@eaDir` and `#recycle`: the thumbnail folders a Synology NAS adds to every folder it indexes, and its recycle bin. Setting it replaces that list, so keep them in it if you need them (quoted: YAML reads an unquoted `#` as a comment); `ignore: []` skips only dot names. A change is picked up by the index at its next periodic re-scan (every 5 minutes), or at once on a restart; the listing and opening files follow it at once.
+
+```yaml
+ignore:
+  - "@eaDir"
+  - "#recycle"
+  - "*.tmp"
+```
+
+## Using Markling
+
+### Notes and editing
+
+A note opens in view mode. The pencil in the top bar (or `e`) opens the editor; **Done** (the check mark, or Ctrl+Enter, or Escape) goes back. While editing, everything is saved a second after you stop typing and when the app is hidden or closed; Done waits for the save. A small dot on Done means a save is on its way, and "Offline" or "Not saved" says when it cannot be done: your changes are also kept on the device, and offered back the next time the note is opened. Markling never writes over a change made elsewhere: if the note changed on another device or in another editor, it shows a banner and lets you keep your version or take the other one.
+
+On a phone, a toolbar above the keyboard adds a task, a link (`[[ ]]`), a tag, a due date or an attachment, and undoes. Typing `[[` or `#` suggests notes, files and tags. Pasting from a web page or an office app keeps its formatting as Markdown (headings, bold, lists, links, tables); Ctrl+Shift+V pastes plain text.
+
+`+` in the top bar (or `n`) creates a note: a name, a folder (the current note's at first) and a template. Opening a link to a note that does not exist yet opens it in the editor, empty but for its title; it is created when you write something.
+
+Tapping a note's name in the top bar renames it, moves it to another folder or deletes it. Links to it in other notes follow a rename or a move. When the folder changes, the attachments only that note uses move with it (ticked; untick to leave them). Deleting asks first, says how many notes link to it, and can also delete the attachments only it uses (unticked).
+
+Under each note: when it last changed and its folder, then the notes that link to it, each with its line. A note with three headings or more shows a table of contents as short dashes at the right edge: hover or tap them for the list. Code blocks have a Copy button.
+
+### Tags and attributes
+
+A `#tag` anywhere in a note tags it (`#project`, `#myTag`); `#garden/veg` is nested under `#garden`, and searching for `#garden` finds both. Text in code is not a tag. In view mode a tag links to its search.
+
+An attribute is `[name: value]` (`[status: active]`, `[servings: 4]`). Written in a list item, it belongs to that item, otherwise to the note. Values are compared as dates, numbers or text in searches (`status:active`, `servings>2`). `due`, `repeat` and `done` have a meaning of their own: see Tasks and due dates.
+
+### Links and images
+
+| Write | Shows |
+| --- | --- |
+| `[[Note]]`, `[[work/Ideas\|text]]` | a link to a note, by name; with its folder when several notes share the name |
+| `![[seedlings.png]]` | an image (or a link, for any other file) found by its name anywhere in the notes folder |
+| `![[projects/attachments/seedlings.png]]` | the same, with the folder, when several files share the name |
+| `![[seedlings.png\|Spring seedlings]]`, `![[seedlings.png\|300]]` | with alternative text, or a width in pixels (`300x200`: width and height) |
+| `[[Note#Heading]]`, `[[#Heading]]` | a link to a section: opens the note at that heading (`[[#Heading]]`: in the same note) |
+| `[[report.pdf]]`, `[[seedlings.png\|the photo]]` | a plain link to a file, found by name like an embed; an image is not shown |
+| `![Tray](attachments/seedlings.png)`, `[list](attachments/seed%20list.txt)` | standard Markdown, relative to the note: what attaching a file inserts, and what other editors read |
+
+An embed's name is matched as a wikilink's is: exact case first, then any case. When several files have it, the one in the note's folder wins, then the one in its `attachments/` folder, then the one nearest the top of the notes folder. A wikilink whose target has an extension (`[[report.pdf]]`) links to the file of that name when there is one, even over a note named `report.pdf` (`[[report.pdf.md]]` still reaches the note); otherwise it is a link to a note. Renaming or moving a file or a note in Markling updates `![[…]]` embeds and `[[file]]` links as it does the other links. A note cannot be embedded in another (`![[Note]]` shows as a missing file).
+
+### Tasks and due dates
+
+A list item starting with `[ ]` is a task (`- [ ] Order seeds`, also in numbered lists). Tick it in view mode or in a widget, without opening the editor. `[due: 2026-12-15]` on its line gives it a due date, shown in colour outside the editor by how soon it is: overdue, today, tomorrow, within a week. A note can have a due date of its own too.
+
+Dates are written year first, `2026-12-15` or `2026/12/15`, optionally with a time (`2026-12-15 14:30`); both forms are the same date everywhere. Day or month first (`15/12/2026`) is plain text, since `03/04/2026` would be a guess.
+
+Ticking a task that has a due date on its line adds the day it was done: `- [x] Pay the bill [due: 2026-11-28] [done: 2026-12-02]`. Unticking it removes `[done: …]` again. It is an ordinary attribute, so `done:today` or `done>=today-7` finds what was done lately. Typing `[x]` in the editor adds nothing.
+
+A task that comes back has a `repeat` beside its due date. Ticking it adds the next one under it, open and due on the next date, and the ticked one stays as a record:
+
+```markdown
+- [x] Pay the rent [due: 2026-12-01] [repeat: monthly] [done: 2026-12-02]
+- [ ] Pay the rent [due: 2027-01-01] [repeat: monthly]
+```
+
+The values: `daily`, `weekly`, `monthly`, `yearly`; `every 3 days` (or weeks, months, years); `weekdays` (Monday to Friday); a day of the week, or several (`monday, thursday`). The next date counts from the due date, not from the day it was ticked, and a time (`16:00`) is kept. Monthly on the 31st falls on the last day of shorter months. A task ticked late gets its next date after today, not a row of overdue ones. A value Markling does not understand is a plain attribute. The next one goes after the task's own sub-items, which it does not copy. Typing `[x]` in the editor adds nothing, as for the done date. In task lists (the search page and widgets), an open repeating task shows how it repeats after its due date: `due 2026-12-01 · monthly`.
+
+Open tasks that are overdue or due today put a dot on the menu button: red when any is overdue, amber when they are only due today. **Due**, at the top of the menu, shows both counts and opens those tasks (`is:open due<=` today's date). The same dot is drawn on the tab's icon, so it shows in pinned tabs too. Their number also shows before the page title, `(3) Home`, and on the installed app's icon in browsers that support it (Chrome and Edge on a computer, Safari on iPhone; Chrome on Android and Firefox do not). "Today" is the device's date, as for the colours of due dates; a note's own `[due: …]` is not counted.
+
+### Search and widgets
+
+Search is the magnifier in the top or bottom bar (or `/`). The search box and the query widgets share one syntax. Every term must match; any term can be negated with `-`. While the search box is empty, the search page links to the Help dialog's Search section, a short version of this list; this is the full one.
+
+| Term | Finds |
+| --- | --- |
+| `garden` | notes with a word starting with it, and files by name |
+| `"raised beds"` | these words in this order |
+| `#garden` | notes with the tag, or a tag under it (`#garden/veg`) |
+| `#garden,work` | notes with any of these tags (`#garden,#work` too) |
+| `status:active` | notes with the attribute `[status: active]` |
+| `with:"Anna B"` | an attribute value with spaces, in quotes |
+| `servings>2`, `due<=today+7` | compare with `<` `<=` `>` `>=`: as dates (`today`, `tomorrow`, `yesterday`, `today+7`), numbers or text |
+| `has:due` | notes with the attribute, whatever its value |
+| `is:task`, `is:open`, `is:done` | tasks instead of notes: all, open (by due date) or completed |
+| `is:note` | every note; `-is:note` every file |
+| `is:broken` | notes with a link or image whose target is gone |
+| `is:unresolved` | notes with a `[[link]]` to a note that does not exist yet |
+| `is:tagged` | notes with at least one tag; `-is:tagged` the notes without one |
+| `folder:projects`, `folder:"My stuff"` | notes, files and tasks in the folder or a folder under it (`folder:projects` also finds `projects/garden`); `folder:/` those at the top of the notes folder |
+| `-compost`, `-#garden`, `-is:done` | without it; alone, everything else (`-is:done` is the same as `is:open`) |
+
+Terms combine: `is:open #garden due<today` lists the overdue tasks of the notes tagged `#garden`.
+
+A widget is a fenced code block in a note, shown in view mode and readable as code in other editors:
+
+````markdown
+```query title="This week" show=tasks limit=5
+is:open due<=today+7
+```
+
+```tags sort=name
+#garden #work -#garden/archive
+```
+````
+
+* `query` shows a search's results. Settings on its first line: `title="…"`, `limit=10` (1 to 100), `show=notes|tasks|files` (one group only), `sort=relevance|name|modified`, `open=top|line` (a row opens its note at the top, the default, or at the line found: the task, the matching words). The note the widget sits in is not listed among its notes.
+* Widgets look like the rest of the note, without a frame. A widget has a title only when `title="…"` is set: a heading one level below the heading the widget sits under (`h2` under the note's `#` title or with no heading above), linking to the widget's search. For another level, leave out `title` and write a heading above the block.
+* `tags` lists the tags with their number of notes, nested tags under their parent. Settings: `title="…"`, `limit=20`, `sort=count|name`. Inside the block, zero or more tags, separated by spaces or lines: `#garden` shows only that tag and the ones under it (with several, any of them), `-#garden/archive` leaves that tag and the ones under it out, even inside an included one. Empty, every tag. Numbers stay as counted: a parent still counts the notes of a child left out. The title, when set, opens the search for the notes with those tags: `#garden,work -#garden/archive`, or `is:tagged` for every tag.
+
+### Attachments
+
+While editing, paste or drop a file into the note, or pick one (the paperclip: on a phone, at the end of the toolbar, with the camera; on a computer, beside Done). It is saved in the `attachments` folder next to the note, under its own name (`photo 2.jpg` when the name is taken, never overwriting), and a link is inserted where the cursor was: an image is shown, any other file is linked. 100 MB per file at most.
+
+**Attachments** in the menu lists every file in the notes folder that is not a note, with the notes using each one: filter by name, show only the unused ones, sort by folder, size or date. A file opens a dialog to open, rename, move or delete it; renaming or moving updates the links to it in every note. The same list shows the missing files: those notes link to that are not there.
 
 ### Home page
 
@@ -92,113 +231,28 @@ Then Today (the calendar page showing today's day of the month, in the top or bo
 
 While the journal is off, Today and Journal are hidden, and dated notes are ordinary notes.
 
-### Ignored files
-
-Files and folders whose names start with a dot (`.git`) are always skipped. `ignore` in `/data/config.yaml` lists more names to skip at any depth, with `*` and `?` as wildcards: they are not listed, indexed or opened, and no note can be created among them. Without the option the list is `@eaDir` and `#recycle`: the thumbnail folders a Synology NAS adds to every folder it indexes, and its recycle bin. Setting it replaces that list, so keep them in it if you need them (quoted: YAML reads an unquoted `#` as a comment); `ignore: []` skips only dot names. A change is picked up by the index at its next periodic re-scan (every 5 minutes), or at once on a restart; the listing and opening files follow it at once.
-
-```yaml
-ignore:
-  - "@eaDir"
-  - "#recycle"
-  - "*.tmp"
-```
-
-### Links and images
-
-| Write | Shows |
-| --- | --- |
-| `[[Note]]`, `[[work/Ideas\|text]]` | a link to a note, by name; with its folder when several notes share the name |
-| `![[seedlings.png]]` | an image (or a link, for any other file) found by its name anywhere in the notes folder |
-| `![[projects/attachments/seedlings.png]]` | the same, with the folder, when several files share the name |
-| `![[seedlings.png\|Spring seedlings]]`, `![[seedlings.png\|300]]` | with alternative text, or a width in pixels (`300x200`: width and height) |
-| `[[Note#Heading]]`, `[[#Heading]]` | a link to a section: opens the note at that heading (`[[#Heading]]`: in the same note) |
-| `[[report.pdf]]`, `[[seedlings.png\|the photo]]` | a plain link to a file, found by name like an embed; an image is not shown |
-| `![Tray](attachments/seedlings.png)`, `[list](attachments/seed%20list.txt)` | standard Markdown, relative to the note: what attaching a file inserts, and what other editors read |
-
-An embed's name is matched as a wikilink's is: exact case first, then any case. When several files have it, the one in the note's folder wins, then the one in its `attachments/` folder, then the one nearest the top of the notes folder. A wikilink whose target has an extension (`[[report.pdf]]`) links to the file of that name when there is one, even over a note named `report.pdf` (`[[report.pdf.md]]` still reaches the note); otherwise it is a link to a note, as before. Renaming or moving a file or a note in Markling updates `![[…]]` embeds and `[[file]]` links as it does the other links. A note cannot be embedded in another (`![[Note]]` shows as a missing file).
-
-### Search and widgets
-
-The search box and the query widgets share one syntax. Every term must match; any term can be negated with `-`. While the search box is empty, the search page links to the Help dialog's Search section, a short version of this list; this is the full one.
-
-| Term | Finds |
-| --- | --- |
-| `garden` | notes with a word starting with it, and files by name |
-| `"raised beds"` | these words in this order |
-| `#garden` | notes with the tag, or a tag under it (`#garden/veg`) |
-| `#garden,work` | notes with any of these tags (`#garden,#work` too) |
-| `status:active` | notes with the attribute `[status: active]` |
-| `with:"Anna B"` | an attribute value with spaces, in quotes |
-| `servings>2`, `due<=today+7` | compare with `<` `<=` `>` `>=`: as dates (`today`, `tomorrow`, `yesterday`, `today+7`), numbers or text |
-| `has:due` | notes with the attribute, whatever its value |
-| `is:task`, `is:open`, `is:done` | tasks instead of notes: all, open (by due date) or completed |
-| `is:note` | every note; `-is:note` every file |
-| `is:broken` | notes with a link or image whose target is gone |
-| `is:unresolved` | notes with a `[[link]]` to a note that does not exist yet |
-| `is:tagged` | notes with at least one tag; `-is:tagged` the notes without one |
-| `folder:projects`, `folder:"My stuff"` | notes, files and tasks in the folder or a folder under it (`folder:projects` also finds `projects/garden`); `folder:/` those at the top of the notes folder |
-| `-compost`, `-#garden`, `-is:done` | without it; alone, everything else (`-is:done` is the same as `is:open`) |
-
-Terms combine: `is:open #garden due<today` lists the overdue tasks of the notes tagged `#garden`.
-
-Ticking a task that has a due date on its line, in view mode or in a widget, adds the day it was done: `- [x] Pay the bill [due: 2026-11-28] [done: 2026-12-02]`. Unticking it removes `[done: …]` again. It is an ordinary attribute, so `done:today` or `done>=today-7` finds what was done lately. Typing `[x]` in the editor adds nothing.
-
-A task that comes back has a `repeat` beside its due date. Ticking it, in view mode or in a widget, adds the next one under it, open and due on the next date, and the ticked one stays as a record:
-
-```markdown
-- [x] Pay the rent [due: 2026-12-01] [repeat: monthly] [done: 2026-12-02]
-- [ ] Pay the rent [due: 2027-01-01] [repeat: monthly]
-```
-
-The values: `daily`, `weekly`, `monthly`, `yearly`; `every 3 days` (or weeks, months, years); `weekdays` (Monday to Friday); a day of the week, or several (`monday, thursday`). The next date counts from the due date, not from the day it was ticked, and a time (`16:00`) is kept. Monthly on the 31st falls on the last day of shorter months. A task ticked late gets its next date after today, not a row of overdue ones. A value Markling does not understand is a plain attribute. The next one goes after the task's own sub-items, which it does not copy. Typing `[x]` in the editor adds nothing, as for the done date. In task lists (the search page and widgets), an open repeating task shows how it repeats after its due date: `due 2026-12-01 · monthly`.
-
-Open tasks that are overdue or due today put a dot on the menu button: red when any is overdue, amber when they are only due today. **Due**, at the top of the menu, shows both counts and opens those tasks (`is:open due<=` today's date). The same dot is drawn on the tab's icon, so it shows in pinned tabs too. Their number also shows before the page title, `(3) Home`, and on the installed app's icon in browsers that support it (Chrome and Edge on a computer, Safari on iPhone; Chrome on Android and Firefox do not). "Today" is the device's date, as for the colours of due dates; a note's own `[due: …]` is not counted.
-
-Dates are written year first, `2026-12-15` or `2026/12/15`, optionally with a time (`2026-12-15 14:30`); both forms are the same date everywhere. Day or month first (`15/12/2026`) is plain text, since `03/04/2026` would be a guess.
-
-A widget is a fenced code block in a note, shown in view mode and readable as code in other editors:
-
-````markdown
-```query title="This week" show=tasks limit=5
-is:open due<=today+7
-```
-
-```tags sort=name
-#garden #work -#garden/archive
-```
-````
-
-* `query` shows a search's results. Settings on its first line: `title="…"`, `limit=10` (1 to 100), `show=notes|tasks|files` (one group only), `sort=relevance|name|modified`, `open=top|line` (a row opens its note at the top, the default, or at the line found: the task, the matching words). The note the widget sits in is not listed among its notes.
-* Widgets look like the rest of the note, without a frame. A widget has a title only when `title="…"` is set: a heading one level below the heading the widget sits under (`h2` under the note's `#` title or with no heading above), linking to the widget's search. For another level, leave out `title` and write a heading above the block.
-* `tags` lists the tags with their number of notes, nested tags under their parent. Settings: `title="…"`, `limit=20`, `sort=count|name`. Inside the block, zero or more tags, separated by spaces or lines: `#garden` shows only that tag and the ones under it (with several, any of them), `-#garden/archive` leaves that tag and the ones under it out, even inside an included one. Empty, every tag. Numbers stay as counted: a parent still counts the notes of a child left out. The title, when set, opens the search for the notes with those tags: `#garden,work -#garden/archive`, or `is:tagged` for every tag.
-
-### Install as an app
+### Installing, offline and sharing
 
 Over HTTPS, Markling can be installed as an app once you are logged in: in Chrome on Android, menu ⋮ → **Add to home screen** → **Install**; in Safari on iPhone, Share → **Add to Home Screen**; in Chrome or Edge on a computer, the install icon in the address bar. The installed app opens in its own window, without the browser's bars.
 
-It keeps a copy of the app itself (not your notes) on the device, so it starts even when the server cannot be reached. It always uses the server's latest version when it can. Logging out removes that copy. Browsers allow installing only over HTTPS: the development server, opened over plain HTTP, cannot be installed.
+It keeps a copy of the app itself on the device, so it starts even when the server cannot be reached. It always uses the server's latest version when it can. Browsers allow installing only over HTTPS: the development server, opened over plain HTTP, cannot be installed.
+
+When the server cannot be reached (installed or not):
+
+* **Quick notes:** the "Cannot connect" screen, and `+`, offer a box to write a note. It is kept on the device and sent once the server is back, as a note of its own at the top of the notes folder named by the date and time.
+* **Recent notes:** the 50 notes opened last on this device can be read, without their images. They cannot be edited offline.
+
+Logging out removes everything Markling kept on the device: the app's copy, recent notes, quick notes not sent yet and unsaved changes.
 
 Installed on Android from Chrome (or another Chromium browser: Edge, Samsung Internet), Markling appears in the share sheet of other apps; Firefox does not support this, so install it from Chrome to share into it. Whatever you share (text, a web page, photos or other files) becomes a new note named by the date and time, with the files attached, and opens for editing. Without a connection, shared text becomes a quick note, saved once the server is back; files need a connection.
 
-### Custom icon
+### Account and devices
 
-To replace Markling's icon in browser tabs and on phone home screens, put your own in the data folder:
+**Account** in the menu lists the devices logged in (each phone, computer and installed app has its own session): when each logged in, was last used and from which address. End any one of them, or all but this one, for example after losing a phone. The password is changed there too, which logs out the other devices. Failed logins are rate-limited.
 
-* `icon.svg`, used by browsers for tabs;
-* `icon.png`, square, at least 512×512 and without transparency, used for home screens (the installed app on Android and computers, iPhone home screens) and by browsers without SVG icons. On its own it is used everywhere. With only `icon.svg`, some phones cannot install the app: add an `icon.png` too.
+### Keyboard shortcuts
 
-Reload the page to see it. An icon already added to a home screen keeps its old image until the app is removed and added again. Files that are not usable (a PNG that is not a PNG, larger than 1 MB, a symlink) are ignored and the default icon is shown. The icon is visible without logging in.
-
-### Behind a reverse proxy
-
-Failed logins are rate-limited per client address. Behind a reverse proxy every request seems to come from the proxy, so all devices would share one limit. List the proxy's address in `MARKLING_TRUSTED_PROXIES` and make sure it sets `X-Forwarded-For` (Caddy and Traefik do by default; with nginx add `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`).
-
-Which address to list depends on how the proxy reaches the container:
-
-* Proxy in a container on the same Docker network: its address on that network. Docker networks use `172.16.0.0/12` by default, which covers it even when the address changes.
-* Proxy on the host or on another machine, through the published port: the Docker gateway (often `172.17.0.1` or `172.18.0.1`) or that machine's LAN address.
-
-Only list addresses you control: a listed address can claim to be any client. With nothing listed, `X-Forwarded-For` is ignored.
+With a keyboard: `/` search, `n` new note, `e` edit, `t` today's journal entry, `g h`, `g j`, `g s` go to Home, the journal and search, `?` Help. While editing: Ctrl+Enter or Escape for Done, Ctrl+S to save now, Ctrl+B, Ctrl+I, Ctrl+E and Ctrl+Shift+X for bold, italic, code and strikethrough, Ctrl+K for a link (⌘ on a Mac). The **Help** dialog, at the bottom of the menu, lists them with a summary of the syntax and the settings in use.
 
 ## Development
 
@@ -227,7 +281,7 @@ docker run --rm -it --init --name markling-dev \
 
 Open `http://<host-ip>:3000` (the Pi's or the VM's address) from a computer or phone on the local network. Changes to the server reload automatically and the client uses hot module replacement. Development data is stored in `./data`, mounted at `/data` as in production, and is not committed.
 
-Time zone: Bun follows the `TZ` variable only, not the time zone set in the VM (`timedatectl`), so development would otherwise run on UTC and `today` in searches would change at midnight UTC. The plain `docker run` command above reads the VM's setting from `/etc/timezone`. For Docker Compose, write it once into `.env` next to `compose.yaml` (not committed), which Compose reads by itself:
+Time zone: Bun follows the `TZ` variable only, not the host's time zone (`timedatectl`), so development would otherwise run on UTC and `today` in searches would change at midnight UTC. The plain `docker run` command above reads the host's setting from `/etc/timezone`. For Docker Compose, write it once into `.env` next to `compose.yaml` (not committed), which Compose reads by itself:
 
 ```sh
 echo "TZ=$(cat /etc/timezone)" >> .env
