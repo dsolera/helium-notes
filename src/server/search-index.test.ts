@@ -204,6 +204,29 @@ describe("search", () => {
     await index.rescan();
   });
 
+  test("in: a folder and the ones under it, ignoring case; in:/ the top; -in: the others", async () => {
+    const index = openIndex();
+    await index.ready;
+    const all = index.search(parseQuery("is:note"), 1000).results;
+    const inProjects = all.filter((r) => r.folder === "projects" || r.folder.startsWith("projects/")).map((r) => r.path);
+    expect(inProjects.length).toBeGreaterThan(0);
+    expect(paths(index, "in:projects").sort()).toEqual(inProjects.sort());
+    expect(paths(index, "in:Projects/").sort()).toEqual(inProjects.sort());
+    expect(paths(index, "in:proj")).toEqual([]);
+    expect(paths(index, "#garden in:projects").sort()).toEqual(["projects/Garden plan", "projects/Ideas"]);
+    expect(paths(index, "in:/").sort()).toEqual(all.filter((r) => r.folder === "").map((r) => r.path).sort());
+    expect(paths(index, "is:note -in:projects").sort()).toEqual(all.filter((r) => !inProjects.includes(r.path)).map((r) => r.path).sort());
+    // Files in it too, and the tasks of its notes.
+    const found = index.search(parseQuery("in:projects/attachments"));
+    expect(found.results).toEqual([]);
+    expect(found.files.length).toBeGreaterThan(0);
+    expect(found.files.every((f) => f.folder === "projects/attachments")).toBe(true);
+    const tasks = index.search(parseQuery("is:task in:projects"), 1000).tasks;
+    expect(tasks.length).toBeGreaterThan(0);
+    expect(tasks.every((t) => t.folder.startsWith("projects"))).toBe(true);
+    expect(index.search(parseQuery("is:task -in:projects"), 1000).tasks.some((t) => t.folder.startsWith("projects"))).toBe(false);
+  });
+
   test("tag alternatives match any of them; is:tagged finds notes with any tag", async () => {
     const index = openIndex();
     await index.ready;

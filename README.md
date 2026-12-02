@@ -136,6 +136,7 @@ The search box and the query widgets share one syntax. Every term must match; an
 | `is:broken` | notes with a link or image whose target is gone |
 | `is:unresolved` | notes with a `[[link]]` to a note that does not exist yet |
 | `is:tagged` | notes with at least one tag; `-is:tagged` the notes without one |
+| `in:projects`, `in:"My stuff"` | notes, files and tasks in the folder or a folder under it (`in:projects` also finds `projects/garden`); `in:/` those at the top of the notes folder |
 | `-compost`, `-#garden`, `-is:done` | without it; alone, everything else (`-is:done` is the same as `is:open`) |
 
 Terms combine: `is:open #garden due<today` lists the overdue tasks of the notes tagged `#garden`.

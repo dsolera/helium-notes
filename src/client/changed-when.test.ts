@@ -47,3 +47,9 @@ test("a note's last change, under it: weekday, date and 24-hour time with second
   expect(lastChangedText(new Date(2026, 11, 1, 8, 5, 9))).toBe(`${weekday} 2026-12-01 08:05:09`);
   expect(lastChangedText(new Date(2026, 0, 4, 18, 31, 50))).toMatch(/ 2026-01-04 18:31:50$/);
 });
+
+test("a folder's search: in:, quoted when the folder has spaces", async () => {
+  const { folderSearchUrl } = await import("./note-view");
+  expect(decodeURIComponent(folderSearchUrl("work/clients"))).toBe("/search?q=in:work/clients");
+  expect(decodeURIComponent(folderSearchUrl("My stuff/old"))).toBe('/search?q=in:"My stuff/old"');
+});

@@ -862,10 +862,10 @@ export class NoteIndex {
     if (notes.some((t) => t.negated)) {
       // Files only. They have no tags or attributes: none has one, every one lacks it.
       if (notes.some((t) => !t.negated) || filtered) return none;
-      return { ...none, ...this.filesResult(this.searchFiles(positive, negative, limit, sort)) };
+      return { ...none, ...this.filesResult(this.searchFiles(positive, negative, limit, sort, q.folders)) };
     }
     // Nothing to search for: an empty query finds nothing.
-    if (!positive.length && !negative.length && !filters.length && !notes.length && !q.is.length) return none;
+    if (!positive.length && !negative.length && !filters.length && !notes.length && !q.is.length && !q.folders.length) return none;
 
     const where: string[] = [];
     const params: (string | number)[] = [];
@@ -895,6 +895,11 @@ export class NoteIndex {
     }
     for (const t of q.links) {
       const cond = this.linkCondition(t, "n.id");
+      where.push(cond.sql);
+      params.push(...cond.params);
+    }
+    for (const t of q.folders) {
+      const cond = folderCondition(t, "n.folder");
       where.push(cond.sql);
       params.push(...cond.params);
     }
@@ -945,8 +950,8 @@ export class NoteIndex {
       return { path: r.path, name: r.name, folder: r.folder, snippet: tidy(found.text), line: found.line, modified: Math.round(r.mtime) };
     });
     // Files have only names: a search for a tag or attribute finds notes only, while every file
-    // lacks one (`-#garden`). `is:note`: notes only.
-    const files = filtered || notes.length ? null : this.searchFiles(positive, negative, limit, sort);
+    // lacks one (`-#garden`). `is:note`: notes only. `in:` narrows files as it does notes.
+    const files = filtered || notes.length ? null : this.searchFiles(positive, negative, limit, sort, q.folders);
     return { ...none, results, more, ...this.filesResult(files) };
   }
 
@@ -997,6 +1002,11 @@ export class NoteIndex {
     // `is:broken`, `is:unresolved`: the tasks of the notes with (or without) such links.
     for (const t of q.links) {
       const cond = this.linkCondition(t, "t.note_id");
+      where.push(cond.sql);
+      params.push(...cond.params);
+    }
+    for (const t of q.folders) {
+      const cond = folderCondition(t, "n.folder");
       where.push(cond.sql);
       params.push(...cond.params);
     }
@@ -1072,9 +1082,20 @@ export class NoteIndex {
    * Attachments whose name or folder has every word (Requirements: 22). A file whose name is
    * exactly the query, with or without its extension, comes first, then names before folders.
    */
-  private searchFiles(positive: TextTerm[], negative: TextTerm[], limit: number, sort: Sort = "relevance"): { files: FileResult[]; more: boolean } {
+  private searchFiles(
+    positive: TextTerm[],
+    negative: TextTerm[],
+    limit: number,
+    sort: Sort = "relevance",
+    folders: FolderTerm[] = [],
+  ): { files: FileResult[]; more: boolean } {
     const where: string[] = [];
     const params: (string | number)[] = [];
+    for (const t of folders) {
+      const cond = folderCondition(t, "f.folder");
+      where.push(cond.sql);
+      params.push(...cond.params);
+    }
     if (positive.length) {
       where.push("files_fts MATCH ?");
       params.push(positive.map(ftsTerm).join(" AND "));
@@ -1219,6 +1240,7 @@ type TagTerm = Extract<Term, { kind: "tag" }>;
 type AttributeTerm = Extract<Term, { kind: "attribute" }>;
 type HasTerm = Extract<Term, { kind: "has" }>;
 type IsTerm = Extract<Term, { kind: "is" }>;
+type FolderTerm = Extract<Term, { kind: "folder" }>;
 
 /** A query's terms by kind; words and phrases without letters or digits are dropped (FTS5 would find nothing). */
 interface Classified {
@@ -1231,6 +1253,8 @@ interface Classified {
   is: IsTerm[];
   /** `is:broken`, `is:unresolved`: filters on the notes' links. */
   links: IsTerm[];
+  /** `in:folder`: notes, files and tasks by where they are. */
+  folders: FolderTerm[];
 }
 
 function classify(terms: Term[]): Classified {
@@ -1243,6 +1267,7 @@ function classify(terms: Term[]): Classified {
     has: terms.filter((t): t is HasTerm => t.kind === "has"),
     is: terms.filter((t): t is IsTerm => t.kind === "is" && !LINK_FILTERS.has(t.what)),
     links: terms.filter((t): t is IsTerm => t.kind === "is" && LINK_FILTERS.has(t.what)),
+    folders: terms.filter((t): t is FolderTerm => t.kind === "folder"),
   };
 }
 
@@ -1261,6 +1286,17 @@ const BROKEN_LINK = `((l.kind = 'file' AND NOT EXISTS (SELECT 1 FROM files f WHE
 
 /** A tag, or one nested under it: parameters tag, its length + 1, tag + "/". */
 const TAG_MATCH = "(tag = ? OR substr(tag, 1, ?) = ?)";
+
+/**
+ * `in:folder` on a `column` holding a folder: that folder or one under it, ignoring case (as
+ * SQLite does, for ASCII letters); `in:/` only the top of the notes folder. `-in:` the others.
+ */
+function folderCondition(t: FolderTerm, column: string): { sql: string; params: (string | number)[] } {
+  const cond = t.folder
+    ? { sql: `(${column} = ? COLLATE NOCASE OR substr(${column}, 1, ?) = ? COLLATE NOCASE)`, params: [t.folder, t.folder.length + 1, t.folder + "/"] }
+    : { sql: `${column} = ''`, params: [] };
+  return t.negated ? { sql: `NOT ${cond.sql}`, params: cond.params } : cond;
+}
 
 /** A tags row matching any of the term's tags, or a tag nested under one. */
 function tagCondition(t: TagTerm): { sql: string; params: (string | number)[] } {

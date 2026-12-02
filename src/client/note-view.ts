@@ -41,10 +41,15 @@ export function editWhenOpened(path: string): void {
 const FOLDER_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
 
+/** The search for the notes, files and tasks in `folder` and the folders under it (`in:`). */
+export function folderSearchUrl(folder: string): string {
+  return `/search?q=${encodeURIComponent(`in:${/\s/.test(folder) ? `"${folder}"` : folder}`)}`;
+}
+
 /**
  * The folder a note is in, at the right of the footer under it: every level, separated by
- * slashes. A long path wraps between levels (and within a very long folder name) rather than
- * overflowing.
+ * slashes, each a link to the search for what is in it. A long path wraps between levels (and
+ * within a very long folder name) rather than overflowing.
  */
 function folderLabel(folder: string): HTMLElement {
   const parts = folder.split("/");
@@ -57,7 +62,7 @@ function folderLabel(folder: string): HTMLElement {
       { class: "note-folder-path" },
       ...parts.flatMap((part, i) => [
         ...(i > 0 ? [h("span", { class: "note-folder-sep", "aria-hidden": "true" }, "/")] : []),
-        h("span", {}, part),
+        h("a", { href: folderSearchUrl(parts.slice(0, i + 1).join("/")), "data-nav": true, "aria-label": `Search in ${parts.slice(0, i + 1).join("/")}` }, part),
       ]),
     ),
   );
