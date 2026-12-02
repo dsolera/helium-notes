@@ -168,6 +168,7 @@ Later, saving could continue in the background instead (Done always leaves); see
 * Each grammar is loaded the first time a block uses it (a separate chunk in the production build). View mode renders the note at once with plain code blocks, then colours them in place, so opening a note never waits for a grammar; offline, blocks stay plain.
 * Colours: a small palette of CSS variables (`--code-*`) with light and dark values. Only colour and italic (comments): weights stay 400 and 600.
 * The colour rules are scoped to code blocks in view mode and to the editor, and limited to code tokens, so Markdown text in the editor keeps its own styles.
+* Code has its own background, `--code-bg` (2026-12-02): in the light theme `#f8f9fa`, a lighter grey than the other surfaces (`#f4f5f6`, which looked heavy behind long blocks); the same as `--surface` in the dark theme. Every code colour stays at least 4.7:1 on it.
 * Blocks without a language, or with an unknown one, stay plain.
 * Known difference: the editor wraps long code lines (the whole note wraps), view mode scrolls them sideways.
 

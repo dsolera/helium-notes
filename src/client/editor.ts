@@ -116,7 +116,7 @@ const highlight = HighlightStyle.define([
   { tag: t.emphasis, fontStyle: "italic" },
   { tag: t.strikethrough, textDecoration: "line-through" },
   { tag: [t.link, t.url], color: "var(--accent)" },
-  { tag: t.monospace, backgroundColor: "var(--surface)", borderRadius: "0.25rem" },
+  { tag: t.monospace, backgroundColor: "var(--code-bg)", borderRadius: "0.25rem" },
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: "var(--muted)" },
   { tag: t.quote, color: "var(--muted)" },
 ]);

@@ -27,6 +27,8 @@
   /* A muted red, 5.4:1 / 6.6:1. */
   --danger: light-dark(#b04a3e, #dc8577);
   --surface: light-dark(#f4f5f6, #1d1f21);
+  /* Code, inline and in blocks (and the editor's): in the light theme a lighter grey than --surface. */
+  --code-bg: light-dark(#f8f9fa, #1d1f21);
   /* Table header rows: a grey band, a darker line under it. */
   --table-head-bg: light-dark(#eceef0, #26282b);
   --table-head-line: light-dark(#a3a7ad, #55595e);
@@ -54,7 +56,7 @@
   --due-soon-bg: light-dark(#e5efe2, #1f2a1f);
   /*
    * Code colours, shared by view mode and the editor. Colour and italic only, never weight.
-   * Softened to sit with the palette; each at least 4.5:1 on the code background (--surface).
+   * Softened to sit with the palette; each at least 4.5:1 on the code background (--code-bg).
    */
   --code-keyword: light-dark(#7d5a8c, #c0a3cf);
   --code-string: light-dark(#4a7a4e, #9fbf93);
@@ -1342,14 +1344,14 @@ button.danger {
 
 .markdown code {
   padding: 0.1em 0.3em;
-  background: var(--surface);
+  background: var(--code-bg);
   border-radius: 0.25rem;
 }
 
 .markdown pre {
   padding: 0.75rem 1rem;
   overflow-x: auto;
-  background: var(--surface);
+  background: var(--code-bg);
   border-radius: 0.5rem;
 }
 
@@ -1382,7 +1384,7 @@ button.danger {
   height: 2.75rem;
   padding: 0;
   color: var(--muted);
-  background: var(--surface);
+  background: var(--code-bg);
   border: 0;
   /* Flush with the block's corner, so no code shows between it and the edge. */
   border-radius: 0 0.5rem 0 0.5rem;
