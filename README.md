@@ -59,7 +59,7 @@ docker compose -f compose.image.yaml exec markling /app/markling reindex
 | `MARKLING_PORT` | `3000` | HTTP port inside the container |
 | `MARKLING_DATA_DIR` | `/data` | Folder holding all application data |
 | `PUID` / `PGID` | `1000` | User and group that own the files in the data folder |
-| `MARKLING_TRUSTED_PROXIES` | none | Reverse proxies allowed to set the client address with `X-Forwarded-For`, as addresses or CIDR ranges separated by commas, e.g. `172.16.0.0/12` |
+| `MARKLING_TRUSTED_PROXIES` | none | Reverse proxies allowed to set the client address with `X-Forwarded-For`, as addresses or CIDR ranges separated by commas, e.g. `172.16.0.0/12`, or `127.0.0.1,172.16.0.0/12` for a proxy on the host and one in Docker |
 | `TZ` | `UTC` | Time zone, e.g. `Europe/Rome` ([list](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)). Decides what `today`, `tomorrow` and `yesterday` mean in searches (`due<today`), and so which tasks are overdue. Without it, the day changes at midnight UTC. |
 
 ### Home page
