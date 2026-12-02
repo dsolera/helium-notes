@@ -84,7 +84,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 23. A single query syntax is used both in the search box and in widgets, for example: `"exact phrase" #tag status:waiting due<2026-12-31 is:task`.
     * `is:broken` finds the notes with a link or image whose target is gone (a missing file, or a relative link to a missing note); `is:unresolved` the notes with a wikilink to a note that does not exist yet. Each result shows the line of the first such link.
     * `#garden,work` finds the notes with any of these tags (or a tag under one); `is:tagged` the notes with at least one tag.
-    * `in:folder` finds the notes, files and tasks in that folder or a folder under it (`in:"My stuff"` with spaces, `in:/` the top of the notes folder only). Each level of the folder shown under a note links to its search.
+    * `folder:path` finds the notes, files and tasks in that folder or a folder under it (`folder:"My stuff"` with spaces, `folder:/` the top of the notes folder only). Each level of the folder shown under a note links to its search.
 24. Search uses a well-known, actively maintained open-source engine that runs inside the container (SQLite FTS5).
 
 ### Journal

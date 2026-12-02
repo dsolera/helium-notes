@@ -15,8 +15,8 @@
  * - `is:broken`: notes with a link or image whose file is gone, or a relative link to a missing
  *   note; `is:unresolved`: notes with a wikilink to a note that does not exist (yet);
  * - `is:tagged`: notes with at least one tag;
- * - `in:folder`: notes, files and tasks in this folder or one under it (`in:work` also finds
- *   `work/clients`; `in:"My stuff"` with spaces); `in:/`: those at the top of the notes folder;
+ * - `folder:path`: notes, files and tasks in this folder or one under it (`folder:work` also finds
+ *   `work/clients`; `folder:"My stuff"` with spaces); `folder:/`: those at the top of the notes folder;
  * - `-` before any of them: without it; alone, everything else (`-#tag`: every note without the
  *   tag, and every file; `-is:done` is `is:open`; `-is:note` lists files);
  *
@@ -30,7 +30,7 @@ export type Term =
   | { kind: "attribute"; name: string; op: Comparison; value: string; negated: boolean }
   | { kind: "has"; name: string; negated: boolean }
   | { kind: "is"; what: IsWhat; negated: boolean }
-  /** Inside the notes folder, without slashes at the ends; "" for its top (`in:/`). */
+  /** Inside the notes folder, without slashes at the ends; "" for its top (`folder:/`). */
   | { kind: "folder"; folder: string; negated: boolean };
 
 /** What `is:` selects. */
@@ -69,7 +69,7 @@ function attributeTerm(text: string, negated: boolean): { term: Term; length: nu
   if (op === "=" && name === "is" && (IS_VALUES as readonly string[]).includes(value.toLowerCase())) {
     return { term: { kind: "is", what: value.toLowerCase() as IsWhat, negated }, length };
   }
-  if (op === "=" && name === "in") {
+  if (op === "=" && name === "folder") {
     return { term: { kind: "folder", folder: value.replace(/^\/+|\/+$/g, ""), negated }, length };
   }
   return { term: { kind: "attribute", name, op, value, negated }, length };

@@ -1046,7 +1046,7 @@ button.danger {
   opacity: 0.6;
 }
 
-/* Each level opens the search for what is in it (`in:`): muted like the rest, underlined on hover. */
+/* Each level opens the search for what is in it (`folder:`): muted like the rest, underlined on hover. */
 .note-folder-path a {
   color: inherit;
   text-decoration: none;

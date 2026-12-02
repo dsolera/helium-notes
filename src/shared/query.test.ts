@@ -73,8 +73,8 @@ describe("query parser", () => {
     expect(parseQuery("is:later")).toEqual([{ kind: "attribute", name: "is", op: "=", value: "later", negated: false }]);
   });
 
-  test("in: a folder, without slashes at the ends; quoted with spaces; in:/ the top", () => {
-    expect(parseQuery('in:projects/ -In:"My stuff" in:/')).toEqual([
+  test("folder: a folder, without slashes at the ends; quoted with spaces; folder:/ the top", () => {
+    expect(parseQuery('folder:projects/ -Folder:"My stuff" folder:/')).toEqual([
       { kind: "folder", folder: "projects", negated: false },
       { kind: "folder", folder: "My stuff", negated: true },
       { kind: "folder", folder: "", negated: false },

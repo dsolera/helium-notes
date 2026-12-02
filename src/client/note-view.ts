@@ -41,9 +41,9 @@ export function editWhenOpened(path: string): void {
 const FOLDER_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
 
-/** The search for the notes, files and tasks in `folder` and the folders under it (`in:`). */
+/** The search for the notes, files and tasks in `folder` and the folders under it (`folder:`). */
 export function folderSearchUrl(folder: string): string {
-  return `/search?q=${encodeURIComponent(`in:${/\s/.test(folder) ? `"${folder}"` : folder}`)}`;
+  return `/search?q=${encodeURIComponent(`folder:${/\s/.test(folder) ? `"${folder}"` : folder}`)}`;
 }
 
 /**

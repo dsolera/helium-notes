@@ -950,7 +950,7 @@ export class NoteIndex {
       return { path: r.path, name: r.name, folder: r.folder, snippet: tidy(found.text), line: found.line, modified: Math.round(r.mtime) };
     });
     // Files have only names: a search for a tag or attribute finds notes only, while every file
-    // lacks one (`-#garden`). `is:note`: notes only. `in:` narrows files as it does notes.
+    // lacks one (`-#garden`). `is:note`: notes only. `folder:` narrows files as it does notes.
     const files = filtered || notes.length ? null : this.searchFiles(positive, negative, limit, sort, q.folders);
     return { ...none, results, more, ...this.filesResult(files) };
   }
@@ -1253,7 +1253,7 @@ interface Classified {
   is: IsTerm[];
   /** `is:broken`, `is:unresolved`: filters on the notes' links. */
   links: IsTerm[];
-  /** `in:folder`: notes, files and tasks by where they are. */
+  /** `folder:path`: notes, files and tasks by where they are. */
   folders: FolderTerm[];
 }
 
@@ -1288,8 +1288,8 @@ const BROKEN_LINK = `((l.kind = 'file' AND NOT EXISTS (SELECT 1 FROM files f WHE
 const TAG_MATCH = "(tag = ? OR substr(tag, 1, ?) = ?)";
 
 /**
- * `in:folder` on a `column` holding a folder: that folder or one under it, ignoring case (as
- * SQLite does, for ASCII letters); `in:/` only the top of the notes folder. `-in:` the others.
+ * `folder:path` on a `column` holding a folder: that folder or one under it, ignoring case (as
+ * SQLite does, for ASCII letters); `folder:/` only the top of the notes folder. `-folder:` the others.
  */
 function folderCondition(t: FolderTerm, column: string): { sql: string; params: (string | number)[] } {
   const cond = t.folder

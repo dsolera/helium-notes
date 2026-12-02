@@ -54,7 +54,7 @@ const SEARCH: Row[] = [
   ["is:broken", "notes with a link or image whose target is gone"],
   ["is:unresolved", "notes with a [[link]] to a note that does not exist yet"],
   ["is:tagged", "notes with at least one tag"],
-  ["in:projects", "notes, files and tasks in the folder or one under it; in:/ the top"],
+  ["folder:projects", "notes, files and tasks in the folder or one under it; folder:/ the top"],
   ["-compost", "without it; works with any term"],
 ];
 
