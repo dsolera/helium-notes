@@ -2359,14 +2359,44 @@ button.icon-only {
   accent-color: var(--accent);
 }
 
+/*
+ * "Which ones": a link-coloured toggle with a chevron that turns down while open, so it reads as
+ * something to tap. Its text lines up with the checkbox's label, the chevron in the gap before it.
+ */
 .dialog-files summary {
   display: flex;
   align-items: center;
+  gap: 0.25rem;
+  width: fit-content;
   min-height: 44px;
-  /* In line with the checkbox's label. */
-  padding-left: 2rem;
-  color: var(--muted);
+  padding-left: calc(2rem - 18px - 0.25rem);
+  color: var(--accent);
   cursor: pointer;
+  list-style: none;
+}
+
+.dialog-files summary::-webkit-details-marker {
+  display: none;
+}
+
+.dialog-files summary span:last-child {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.dialog-files summary .icon {
+  display: inline-flex;
+  transition: transform 0.15s;
+}
+
+.dialog-files details[open] summary .icon {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog-files summary .icon {
+    transition: none;
+  }
 }
 
 .dialog-files ul {

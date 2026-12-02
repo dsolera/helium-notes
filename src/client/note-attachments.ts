@@ -5,7 +5,12 @@
  */
 import { api } from "./api";
 import { h } from "./dom";
+import { icon } from "./header";
 import { noteFolder, noteName } from "../shared/links";
+
+/** A chevron pointing right, turned down while the list is open. */
+const CHEVRON_ICON =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>';
 
 /** A file in the list, as `GET /api/attachments` answers it (the part used here). */
 export interface NoteFile {
@@ -67,7 +72,7 @@ export function attachmentsOption(
     "div",
     { class: "dialog-files" },
     h("label", { class: "dialog-check" }, box, h("span", {}, `Also ${verb} ${theAttachments(own.length)} only this note uses`)),
-    h("details", {}, h("summary", {}, own.length === 1 ? "Which one" : "Which ones"), h("ul", {}, ...items)),
+    h("details", {}, h("summary", {}, icon(CHEVRON_ICON), h("span", {}, own.length === 1 ? "Which one" : "Which ones")), h("ul", {}, ...items)),
     shared > 0 &&
       h(
         "p",
