@@ -11,7 +11,7 @@ import { journalView } from "./journal-view";
 import { watchKeyboard } from "./keyboard";
 import { showNewNoteDialog } from "./new-note";
 import { noteView } from "./note-view";
-import { offlineView, quickNotesSentNotice } from "./quick-note-view";
+import { offlineView, quickNotesSentToast } from "./quick-note-view";
 import { offlineNoteView } from "./offline-note-view";
 import { keepQuickDraft, markSignedIn, sendQuickNotes, wasSignedIn } from "./quick-notes";
 import { keepSharedOffline, SHARE_PAGE, shareView } from "./share";
@@ -30,8 +30,6 @@ closeDialogsOnTapOutside();
 
 const app = document.getElementById("app")!;
 
-/** Notices from the app itself, above any screen (quick notes saved); cleared on the next screen. */
-const appNotices = h("div", { class: "banners" });
 
 // A quick note being typed when the app was closed or killed: kept, to be sent with the others.
 keepQuickDraft();
@@ -67,7 +65,6 @@ let current: View | null = null;
 function render(view: View, signedIn: boolean): void {
   current?.dispose?.();
   current = view;
-  appNotices.replaceChildren();
   setPageTitle(view.title);
   app.replaceChildren(
     h(
@@ -82,7 +79,7 @@ function render(view: View, signedIn: boolean): void {
         onNewNote: () => showNewNoteDialog(ctx),
         onToday: () => void openToday(ctx),
       }),
-      h("main", { class: "content" }, appNotices, view.content),
+      h("main", { class: "content" }, view.content),
       signedIn && bottomBar({ onNewNote: () => showNewNoteDialog(ctx), onToday: () => void openToday(ctx) }),
     ),
   );
@@ -181,7 +178,7 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
       showRoute();
     }
     void sendQuickNotes().then((paths) => {
-      if (paths.length) appNotices.replaceChildren(quickNotesSentNotice(paths, () => appNotices.replaceChildren()));
+      if (paths.length) quickNotesSentToast(paths);
     });
     // Whether the journal is on (config.yaml may have changed): shows or hides Today and Journal.
     void journalInfo();

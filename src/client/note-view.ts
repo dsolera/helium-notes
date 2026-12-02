@@ -20,15 +20,14 @@ import { localDate } from "../shared/values";
 import { createToc, headingAt, scrollToHeading, type Toc } from "./toc";
 import { fillWidgets } from "./widget-view";
 import { ATTACH_ICON, formattingToolbar, type Toolbar } from "./toolbar";
-import { noticeOnHome, takeHomeNotice, type NoteEntry, type View, type ViewContext } from "./views";
+import { showToast, type Toast } from "./toast";
+import type { NoteEntry, View, ViewContext } from "./views";
 
 let render: ReturnType<typeof createRenderer> | null = null;
 
 /** How often an open note, while on screen, asks whether it was changed elsewhere (Requirements: 6). */
 const CHECK_MS = 60_000;
 
-/** A message for the note opened next (after a rename, which opens the note at its new path). */
-let flash: { path: string; text: string } | null = null;
 
 /**
  * A note to open in the editor rather than in view mode: one just created (new-note.ts), so it
@@ -161,8 +160,6 @@ export function noteView(path: string, ctx: ViewContext): View {
   const folder = noteFolder(path);
   const name = noteName(path);
   const isHome = path === HOME_PATH;
-  /** A notice for Home (after a note was deleted, which opens Home). */
-  const homeNotice = isHome ? takeHomeNotice() : null;
 
   const banner = h("div", { class: "banners" });
   /** Files being attached, and the ones that failed: apart from the note's own messages. */
@@ -301,9 +298,6 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (note) {
       showView();
       showTarget();
-      if (flash?.path === path) message(flash.text);
-      else if (homeNotice) message(homeNotice);
-      flash = null;
       return;
     }
     if (isHome) {
@@ -355,7 +349,6 @@ export function noteView(path: string, ctx: ViewContext): View {
         create,
       ),
     );
-    if (homeNotice) message(homeNotice);
   }
 
   /** Unsaved edits from an earlier visit (the app was closed before they were saved). */
@@ -497,10 +490,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         await moveNote(path, result.path);
         const n = result.updated.length;
         const what = noteFolder(result.path) === folder ? "Renamed" : noteName(result.path) === name ? "Moved" : "Renamed and moved";
-        flash = {
-          path: result.path,
-          text: n ? `${what}. Links updated in ${n} ${n === 1 ? "note" : "notes"}.` : `${what}. No other note linked to it.`,
-        };
+        showToast(n ? `${what}. Links updated in ${n} ${n === 1 ? "note" : "notes"}.` : `${what}. No other note linked to it.`);
         dialog.close();
         // The old address no longer exists: replace it rather than adding a step to go back to.
         history.replaceState(null, "", noteUrl(result.path));
@@ -575,7 +565,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         drafts.remove(path);
         void forgetNote(path);
         dialog.close();
-        noticeOnHome(`Deleted "${name}"${where}.`);
+        showToast(`Deleted "${name}"${where}.`);
         history.replaceState(null, "", "/");
         ctx.restart();
       } catch (err) {
@@ -740,20 +730,20 @@ export function noteView(path: string, ctx: ViewContext): View {
    * Attaches files to the note (Requirements: 29), one after the other: each is uploaded to the
    * `attachments` folder next to the note (the server picks a free name), then its link is
    * inserted where it was pasted, dropped or picked: an image on a line of its own, another
-   * file inline (editor.ts, Insertion). Progress and failures show
-   * in a banner of their own; a failed file inserts nothing.
+   * file inline (editor.ts, Insertion). Progress shows in a toast, failures in a banner of their
+   * own (they need reading); a failed file inserts nothing.
    */
   function attachFiles(picked: File[], at: Insertion): void {
     const failed: string[] = [];
     // A file without a name of its own (a pasted image, "image.jpg") gets a short one.
     const now = new Date();
     const files = picked.map((file) => withName(file, now));
+    let progress: Toast | null = null;
     const job = (async () => {
       for (const [i, file] of files.entries()) {
         const count = files.length > 1 ? ` (${i + 1} of ${files.length})` : "";
-        uploadsBanner.replaceChildren(
-          h("div", { class: "banner notice", role: "status" }, h("p", {}, `Attaching "${file.name}"${count}…`)),
-        );
+        uploadsBanner.replaceChildren();
+        progress = showToast(`Attaching "${file.name}"${count}…`, { duration: null });
         try {
           const query = `note=${encodeURIComponent(path)}&name=${encodeURIComponent(file.name)}`;
           const { name: saved } = await api<{ name: string }>("POST", `/api/attachment?${query}`, file);
@@ -765,6 +755,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         }
       }
       at.release();
+      progress?.dismiss();
       uploadsBanner.replaceChildren(
         ...(failed.length
           ? [

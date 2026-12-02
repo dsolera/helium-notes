@@ -9,6 +9,7 @@
 import { api, ApiError, errorMessage } from "./api";
 import { field, h } from "./dom";
 import { count, suggestFolders, type FolderOption } from "./folder-suggest";
+import { showToast } from "./toast";
 import { BIN_ICON, icon } from "./header";
 import { attachmentUrl, fileUrl, isImageName, noteFolder, noteUrl } from "../shared/links";
 import type { NoteEntry, View } from "./views";
@@ -112,8 +113,14 @@ export function attachmentsView(): View {
     show();
   });
 
-  function notice(text: string, kind = "notice"): void {
-    banner.replaceChildren(h("div", { class: `banner ${kind}`, role: kind === "error" ? "alert" : "status" }, h("p", {}, text)));
+  /** A confirmation in a toast; an error in a banner above the list, until the next message. */
+  function notice(text: string, kind: "notice" | "error" = "notice"): void {
+    if (kind === "notice") {
+      banner.replaceChildren();
+      showToast(text);
+      return;
+    }
+    banner.replaceChildren(h("div", { class: "banner error", role: "alert" }, h("p", {}, text)));
   }
 
   async function load(): Promise<void> {

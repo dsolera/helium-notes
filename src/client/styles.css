@@ -1778,6 +1778,132 @@ button.danger {
   margin-top: 0.75rem;
 }
 
+/*
+ * Toasts (toast.ts): a short confirmation at the bottom of the screen, centred, above the bottom
+ * bar on phones; at the top, under the top bar, while the keyboard or the formatting toolbar
+ * takes the bottom. Inverted colours (dark on the light theme, light on the dark one), so it
+ * does not read as part of the note.
+ */
+.toasts {
+  position: fixed;
+  right: 0;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  left: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  padding: 0 1rem;
+  pointer-events: none;
+}
+
+@media (max-width: 767px) {
+  .toasts {
+    bottom: calc(3.25rem + 0.75rem);
+  }
+}
+
+html.editing .toasts,
+html.keyboard-open .toasts {
+  top: calc(var(--app-top, 0px) + env(safe-area-inset-top) + 3.25rem + 0.75rem);
+  bottom: auto;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: max-content;
+  max-width: min(28rem, 100%);
+  min-height: 44px;
+  padding: 0.25rem 0.25rem 0.25rem 1rem;
+  color: var(--bg);
+  background: var(--fg);
+  border-radius: 0.75rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  pointer-events: auto;
+  touch-action: pan-y;
+  transition:
+    transform 150ms,
+    opacity 150ms;
+  animation: toast-in 180ms ease-out;
+}
+
+.toast.leaving {
+  animation: toast-out 160ms ease-in forwards;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toast.leaving {
+    animation: none;
+    transition: none;
+  }
+}
+
+.toast-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem 0;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.toast a,
+.toast button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+/* The action in the accent colour that reads on the toast: the dark theme's on the light one, and the other way round. */
+.toast .toast-action {
+  color: light-dark(#a3bbd2, #405f7c);
+  font-weight: var(--weight-strong);
+}
+
+.toast .toast-close {
+  padding: 0;
+  opacity: 0.75;
+}
+
+.toast a:active,
+.toast button:active {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+@media (hover: hover) {
+  .toast a:hover,
+  .toast button:hover {
+    background: color-mix(in srgb, currentColor 15%, transparent);
+  }
+}
+
 /* While a note is edited, the top bar keeps only the note's own buttons (Done). */
 .is-editing .topbar .nav-button {
   display: none;

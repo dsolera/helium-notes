@@ -137,3 +137,12 @@ Ideas after the query and Tags widgets, agreed for later.
 * Possibly, in the service worker, cache first for the hashed chunks (network first only for the page), for the same gain where it is installed.
 
 **Why later.** The gain is small on the LAN (304s with no body), larger on a slow mobile connection. Bun serves the bundled files itself from the HTML import, without a way to add headers, so the `/chunk-*` paths need a wrapper around its handler: a change to the route table pinned in `src/server/server.test.ts`, to be decided deliberately (CLAUDE.md). It must work the same in development (where the server does not split chunks) and with both Compose and `docker run`.
+
+## Undo in toasts (2026-12-02)
+
+**Today.** Renaming, moving and deleting notes and attachments are confirmed in a toast (decisions.md, "Toasts for confirmations"), without a way back.
+
+**Idea.** An Undo button in the toast, as Gmail and Drive have. For a rename or a move it is another rename, back to the old path (the links updated go back too). For a delete it needs the server to keep the file for a while: a trash folder in the data volume, emptied after some days, and a restore route.
+
+**Why later.** A trash is a feature of its own (where it lives, which files the index ignores, how long they stay, how it is emptied), and a new API path. Undo for renames alone would be uneven.
+

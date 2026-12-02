@@ -1,5 +1,6 @@
 import { api, errorMessage } from "./api";
 import { field, h } from "./dom";
+import { showToast } from "./toast";
 import { icon } from "./header";
 
 /** A screen: its title, shown in the header, and its content. */
@@ -181,21 +182,6 @@ export interface NoteEntry {
   modified: number;
 }
 
-/** A notice for Home when it is next shown (after a note is deleted, which opens Home). */
-let homeNotice: string | null = null;
-
-/** Shows `text` in a banner the next time Home opens. */
-export function noticeOnHome(text: string): void {
-  homeNotice = text;
-}
-
-/** The notice for Home, once: Home shows it and it is gone. */
-export function takeHomeNotice(): string | null {
-  const text = homeNotice;
-  homeNotice = null;
-  return text;
-}
-
 /**
  * The Account page (Requirements: 39, 40), from Account in the menu, next to Log out: the devices
  * logged in, each of which can be ended (a lost phone), then the password, changed in a dialog.
@@ -252,7 +238,8 @@ export function accountView(ctx: ViewContext): View {
     endOthers.disabled = true;
     try {
       const { ended } = await api<{ ended: number }>("POST", "/api/sessions/end-others");
-      message.textContent = `${ended} ${ended === 1 ? "device" : "devices"} logged out.`;
+      message.textContent = "";
+      showToast(`${ended} ${ended === 1 ? "device" : "devices"} logged out.`);
       await load();
     } catch (err) {
       message.textContent = errorMessage(err);
@@ -261,11 +248,10 @@ export function accountView(ctx: ViewContext): View {
     }
   });
 
-  const passwordNotice = h("p", { class: "notice", role: "status" });
   const changePassword = h("button", { type: "button" }, "Change password…");
   changePassword.addEventListener("click", () =>
     showPasswordDialog((ended) => {
-      passwordNotice.textContent = `Password changed. ${ended} other ${ended === 1 ? "device" : "devices"} logged out.`;
+      showToast(`Password changed. ${ended} other ${ended === 1 ? "device" : "devices"} logged out.`);
       void load();
     }),
   );
@@ -288,7 +274,6 @@ export function accountView(ctx: ViewContext): View {
       { "aria-labelledby": "account-password" },
       h("h2", { id: "account-password" }, "Password"),
       h("p", {}, "Changing it logs out every other device and wipes its Markling data."),
-      passwordNotice,
       changePassword,
     ),
   );

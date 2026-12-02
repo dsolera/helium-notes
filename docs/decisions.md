@@ -861,3 +861,11 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 
 * Dimmer than the text around it, in view mode and in the editor: `--strike`, a quarter of the way from `--muted` to the text colour (`#575c62` on white, 6.7:1; `#adb0b6` on the dark background, 8.3:1; halfway at first, which was too close to the text), the line in the same colour. Still easy to read, but it no longer looks current. Ticked tasks in search results and widgets stay fully muted, as before.
 
+## Toasts for confirmations (2026-12-02)
+
+* **Toasts** (toast.ts) for what just happened and needs nothing more: renamed or moved (with the links updated), note deleted, attachment renamed, moved or deleted, password changed, devices logged out, quick notes written offline saved (with Open, or Show for several in one folder), and "Attaching…" while a file uploads. Before, each was a banner at the top of the page, pushing the note down; the delete's banner had to be carried to Home (`noticeOnHome`, gone).
+* **Banners stay** for what must be read or decided: unsaved edits to restore, conflicts, "Cannot save", and every error. A toast goes by itself, so an error in one could be missed.
+* **Look and place:** bottom centre, at most 28rem wide, above the bottom bar on phones, under the top bar while the keyboard or the formatting toolbar takes the bottom. Inverted colours (the text colour as background), so it never reads as part of the note; a × to dismiss, 44px targets. It slides up and fades in, and appears without motion with reduced motion.
+* **Behaviour:** gone after 4 seconds (6 with a button), paused while the pointer or the focus is on it; swiped sideways on a touch screen to dismiss. One at a time: a new one replaces the one shown. It lives outside the page, so it stays while the app moves on (a rename opens the note at its new address, a delete opens Home). Announced by screen readers through a polite live region that is always in the page.
+* **No Undo yet:** see later.md.
+

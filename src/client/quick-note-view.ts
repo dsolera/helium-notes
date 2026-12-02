@@ -4,7 +4,9 @@
  */
 import { errorMessage } from "./api";
 import { h } from "./dom";
-import { noteUrl } from "../shared/links";
+import { noteFolder, noteUrl } from "../shared/links";
+import { folderSearchUrl } from "./note-view";
+import { showToast } from "./toast";
 import { keptNotesSection } from "./offline-note-view";
 import { defaultNoteName } from "./new-note";
 import { keepQuickDraft, pendingQuickNotes, quickDraft, setQuickDraft, wasSignedIn } from "./quick-notes";
@@ -146,16 +148,19 @@ export function showQuickNoteDialog(): void {
   box.focus();
 }
 
-/** The notice once quick notes written offline were saved, with a link to each. */
-export function quickNotesSentNotice(paths: string[], dismiss: () => void): HTMLElement {
-  const link = (path: string) => h("a", { href: noteUrl(path), "data-nav": true }, path);
-  return h(
-    "div",
-    { class: "banner", role: "status" },
-    paths.length === 1
-      ? h("p", {}, "The quick note written offline is saved as ", link(paths[0]!), ".")
-      : h("p", {}, `The ${paths.length} quick notes written offline are saved:`),
-    paths.length > 1 && h("ul", {}, ...paths.map((p) => h("li", {}, link(p)))),
-    h("div", { class: "banner-actions" }, h("button", { type: "button", onclick: dismiss }, "OK")),
+/**
+ * The toast once quick notes written offline were saved: Open goes to the note; with several,
+ * Show lists them when they are in one folder (the top of the notes folder, usually).
+ */
+export function quickNotesSentToast(paths: string[]): void {
+  if (paths.length === 1) {
+    showToast("The quick note written offline is saved.", { action: { label: "Open", href: noteUrl(paths[0]!) } });
+    return;
+  }
+  const folders = new Set(paths.map(noteFolder));
+  const [folder] = folders;
+  showToast(
+    `The ${paths.length} quick notes written offline are saved.`,
+    folders.size === 1 ? { action: { label: "Show", href: `${folderSearchUrl(folder || "/")}&sort=modified` } } : {},
   );
 }
