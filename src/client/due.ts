@@ -1,12 +1,13 @@
 import { api, onNoteWrite } from "./api";
 import { h } from "./dom";
 import { localDate } from "../shared/values";
+import { setFaviconDot } from "./favicon";
 
 /**
  * The due dot (Requirements: 21): open tasks overdue or due today, counted by the server on this
  * device's date (`GET /api/due`), shown as a dot on the menu button, a Due item at the top of the
  * menu that opens them in search, a count on the installed app's icon where the browser has one
- * (Badging API), and a count before the page title.
+ * (Badging API), a count before the page title, and the dot on the tab's icon (favicon.ts).
  */
 
 export interface DueCounts {
@@ -87,6 +88,7 @@ export function reflectDue(): void {
   for (const item of document.querySelectorAll<HTMLElement>(".menu-due")) fillDueItem(item, shown);
   document.title = titleWithCount(pageTitle, shown);
   setBadge(dueTotal(shown));
+  void setFaviconDot(level);
 }
 
 /** The installed app's icon badge, where the browser has one (desktop Chrome and Edge, iOS); nothing elsewhere (Chrome on Android, Firefox). */
