@@ -154,7 +154,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 ### Packaging and deployment
 
 1. Markling ships as a **single container image** that anyone can run, either with Docker Compose or with plain `docker run`. Both setups are supported and documented at all times.
-2. Only **AMD64** is supported for now. Nothing in the build may prevent adding ARM64 later.
+2. The image is built for **AMD64** by default, or for **ARM64** on request. Either builds on either kind of host without emulation (the build cross-compiles, and the runtime stage runs no commands).
 3. The container has one data volume (`/data`) and one HTTP port. HTTPS is provided by a reverse proxy in front of it.
     * **All** application data lives in that volume: notes, journal, attachments, the index, configuration, and any state the app creates at runtime (for example login sessions or secrets). Nothing that must survive a restart is written anywhere else in the container, so the volume alone is enough to back up, move or restore an installation.
 4. Configuration comes from environment variables and an optional `/data/config.yaml` (journal folder, ignored names, etc.). When the file is missing at startup, it is created with every option commented out and explained, so it changes nothing but shows what can be set.
@@ -187,7 +187,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 
 ### Development
 
-12. No development tools are installed on the developer's Windows machine. Development happens in a Linux virtual machine, and builds and tests run in containers.
+12. No development tools are installed on the developer's Windows machine. Development happens on a Linux host on the local network (a Raspberry Pi 4, reached over SSH; a Linux virtual machine also works), with only Docker, git, tmux and SSH installed, and builds and tests run in containers.
 13. Daily development is tested over plain HTTP on the local network, including from a phone.
 14. Features that need HTTPS (PWA install, service worker, offline support) are tested on a staging container on the NAS, with its own test data.
 15. The development environment is never exposed to the internet.
