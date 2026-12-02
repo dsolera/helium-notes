@@ -140,7 +140,7 @@ The search box and the query widgets share one syntax. Every term must match; an
 
 Terms combine: `is:open #garden due<today` lists the overdue tasks of the notes tagged `#garden`.
 
-Open tasks that are overdue or due today put a dot on the menu button: red when any is overdue, amber when they are only due today. **Due**, at the top of the menu, shows both counts and opens those tasks (`is:open due<=` today's date). Their number also shows before the page title, `(3) Home`, and on the installed app's icon in browsers that support it (Chrome and Edge on a computer, Safari on iPhone; Chrome on Android does not). "Today" is the device's date, as for the colours of due dates; a note's own `[due: …]` is not counted.
+Open tasks that are overdue or due today put a dot on the menu button: red when any is overdue, amber when they are only due today. **Due**, at the top of the menu, shows both counts and opens those tasks (`is:open due<=` today's date). Their number also shows before the page title, `(3) Home`, and on the installed app's icon in browsers that support it (Chrome and Edge on a computer, Safari on iPhone; Chrome on Android and Firefox do not). "Today" is the device's date, as for the colours of due dates; a note's own `[due: …]` is not counted.
 
 Dates are written year first, `2026-12-15` or `2026/12/15`, optionally with a time (`2026-12-15 14:30`); both forms are the same date everywhere. Day or month first (`15/12/2026`) is plain text, since `03/04/2026` would be a guess.
 

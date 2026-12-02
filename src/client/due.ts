@@ -89,7 +89,7 @@ export function reflectDue(): void {
   setBadge(dueTotal(shown));
 }
 
-/** The installed app's icon badge, where the browser has one (desktop Chrome and Edge, iOS); nothing elsewhere. */
+/** The installed app's icon badge, where the browser has one (desktop Chrome and Edge, iOS); nothing elsewhere (Chrome on Android, Firefox). */
 function setBadge(n: number): void {
   const nav = navigator as Navigator & { setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
   const done = n > 0 ? nav.setAppBadge?.(n) : nav.clearAppBadge?.();
