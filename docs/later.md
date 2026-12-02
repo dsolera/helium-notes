@@ -126,3 +126,14 @@ Ideas after the query and Tags widgets, agreed for later.
 ## Table of contents while editing (2026-12-01)
 
 * The table of contents (decisions.md, "Table of contents") is in view mode only. The editor could show the same dashes and list, from the headings in its syntax tree, jumping to their lines and following the cursor's section.
+
+## Long caching for the app's hashed files (2026-12-02)
+
+**Today.** Checked on the production image (0.37.0): the page and the bundled JS and CSS (`/chunk-<hash>.js`, `/chunk-<hash>.css`) are served by Bun with an `ETag` and no `Cache-Control`, so the browser keeps them but asks again on every load (`304 Not Modified`): about 4 to 6 small requests per page. Fonts have `max-age=604800` (7 days), `sw.js` and the manifest `no-cache`. The chunks are versioned by their names: each build changes the hash, and the page links to the current ones. The service worker (sw.ts) is network first for every app file, with its cache only when the network fails or is slow, so it does not save these requests either.
+
+**Idea.**
+
+* `Cache-Control: public, max-age=31536000, immutable` on `/chunk-*` files: their content never changes under the same name, so the browser skips the checks. The page stays `no-cache` (with its ETag), so a new release shows on the next load.
+* Possibly, in the service worker, cache first for the hashed chunks (network first only for the page), for the same gain where it is installed.
+
+**Why later.** The gain is small on the LAN (304s with no body), larger on a slow mobile connection. Bun serves the bundled files itself from the HTML import, without a way to add headers, so the `/chunk-*` paths need a wrapper around its handler: a change to the route table pinned in `src/server/server.test.ts`, to be decided deliberately (CLAUDE.md). It must work the same in development (where the server does not split chunks) and with both Compose and `docker run`.
