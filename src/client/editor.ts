@@ -115,7 +115,7 @@ const highlight = HighlightStyle.define([
   { tag: [t.heading4, t.heading5, t.heading6], fontSize: "1.125rem", fontWeight: "var(--weight-strong)", color: "var(--heading)" },
   { tag: t.strong, fontWeight: "var(--weight-strong)" },
   { tag: t.emphasis, fontStyle: "italic" },
-  { tag: t.strikethrough, textDecoration: "line-through" },
+  { tag: t.strikethrough, textDecoration: "line-through", color: "var(--strike)" },
   { tag: [t.link, t.url], color: "var(--accent)" },
   { tag: t.monospace, backgroundColor: "var(--code-bg)", borderRadius: "0.25rem" },
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: "var(--muted)" },

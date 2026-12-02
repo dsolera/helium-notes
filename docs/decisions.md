@@ -857,3 +857,7 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **Escaping:** Turndown escapes Markdown characters in the text so the result reads as the original. Not `[` and `]` (attributes such as `[due: …]` are text in notes) nor `_` inside a word (`snake_case`), which Markdown does not read as emphasis anyway.
 * **Safe:** the result is Markdown text, rendered without raw HTML (see "Raw HTML in notes is not rendered"); nothing from the pasted HTML runs.
 
+## Struck-through text (2026-12-02)
+
+* Dimmer than the text around it, in view mode and in the editor: `--strike`, a quarter of the way from `--muted` to the text colour (`#575c62` on white, 6.7:1; `#adb0b6` on the dark background, 8.3:1; halfway at first, which was too close to the text), the line in the same colour. Still easy to read, but it no longer looks current. Ticked tasks in search results and widgets stay fully muted, as before.
+
