@@ -146,3 +146,17 @@ Ideas after the query and Tags widgets, agreed for later.
 
 **Why later.** A trash is a feature of its own (where it lives, which files the index ignores, how long they stay, how it is emptied), and a new API path. Undo for renames alone would be uneven.
 
+
+## Rendered HTML blocks (2026-12-02)
+
+**Today.** Raw HTML in notes is shown as text, never rendered (decisions.md, "Raw HTML in notes is not rendered"): a note can come from anywhere, and its markup could run scripts next to the session.
+
+**Idea.** A fenced block whose HTML is rendered, for the little Markdown cannot do: `details`/`summary`, `kbd`, `sub`/`sup`, `u`, `abbr`, tables with `colspan`/`rowspan`.
+
+* **Syntax:** ```` ```html render ```` rather than a language of its own (`render-html`): the language stays `html`, so the editor, GitHub and other editors still colour it as HTML, and the setting sits on the opening line as the widgets' do. A plain ```` ```html ```` block stays code.
+* **Two ways to contain it:**
+  * **Sanitized, in the page** (preferred for basic HTML): DOMPurify (a new dependency) with a short allowlist of tags; no scripts, event handlers, `iframe`, `form`, `object`, `svg` or `<style>`. The `style` attribute is dropped, or limited to a few properties (`color`, `background`, `text-align`): `position: fixed` could cover the app's controls, and fixed colours break the dark theme. It gets the app's font, theme and column for free. Relative `img src` and `a href` resolve to attachments and notes as Markdown links do.
+  * **A sandboxed iframe** (`srcdoc`, `sandbox` without `allow-same-origin`): full HTML and CSS, even scripts, isolated from the session. But the frame must size itself through `postMessage`, the bundled font and the theme do not reach inside, and attachment images do not load (no session cookie from its opaque origin). More a mini-app block than basic HTML.
+* **Around it:** search indexes the block's visible text, not its markup; `#words` inside are not tags, as in code; the editor shows the source, as for widgets; the offline view (offline-note-view.ts) renders it the same way.
+
+**Why later.** Not needed now. It reverses a recorded decision, so Requirements and decisions.md need an entry saying what is allowed and why when it is built.
