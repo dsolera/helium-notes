@@ -211,14 +211,14 @@ export interface TagCount {
 
 /**
  * Searches to try on the empty search page, taken from the notes themselves (null where there is
- * nothing to take yet): a word common in note names, the most used tag, the most common
- * attribute value, the folder with the most notes. Each as it is typed in the search box.
+ * nothing to take yet): a word and a two-word phrase common in note names, the most used tag,
+ * the most common attribute value. Each as it is typed in the search box.
  */
 export interface SearchExamples {
   word: string | null;
+  phrase: string | null;
   tag: string | null;
   attribute: string | null;
-  folder: string | null;
 }
 
 /** Open tasks due by a day (Requirements: 21, the due dot): before it, and on it. */
@@ -812,9 +812,10 @@ export class NoteIndex {
 
   /**
    * Searches to try, from what the notes hold (SearchExamples). Home and date-named notes give
-   * no word; a folder of mostly date-named notes (the journal) is not offered; attributes with
-   * a meaning of their own (`due`, `done`, `repeat`) or a date or number for a value are left to
-   * the fixed examples about tasks. Ties go to the first by name, so the page stays the same.
+   * no word or phrase; a phrase is two words in a row of a note's name, of three letters or more
+   * each; attributes with a meaning of their own (`due`, `done`, `repeat`) or a date or number
+   * for a value are left to the fixed examples about tasks. Ties go to the first by name, so the
+   * page stays the same.
    */
   searchExamples(): SearchExamples {
     this.noticeDeleted();
@@ -825,10 +826,17 @@ export class NoteIndex {
     const dated = (name: string) => /^\d{4}[-/]\d{2}[-/]\d{2}/.test(name);
 
     const words = new Map<string, number>();
+    const phrases = new Map<string, number>();
+    const add = (counts: Map<string, number>, items: Iterable<string>) => {
+      for (const item of new Set(items)) counts.set(item, (counts.get(item) ?? 0) + 1);
+    };
     for (const n of notes) {
       if (n.path === HOME_PATH || dated(n.name)) continue;
-      for (const w of new Set(n.name.toLowerCase().match(/\p{L}{4,}/gu) ?? [])) words.set(w, (words.get(w) ?? 0) + 1);
+      const tokens = n.name.toLowerCase().match(/\p{L}+/gu) ?? [];
+      add(words, tokens.filter((w) => w.length >= 4));
+      add(phrases, tokens.slice(1).flatMap((w, i) => (w.length >= 3 && tokens[i]!.length >= 3 ? [`${tokens[i]} ${w}`] : [])));
     }
+    const phrase = top(phrases);
 
     const tags = new Map(this.tagCounts().map((t) => [t.tag, t.notes]));
 
@@ -841,23 +849,12 @@ export class NoteIndex {
       .get();
     const attribute = row && /^\p{L}[\p{L}\p{N}_-]*$/u.test(row.name) ? `${row.name}:${quote(row.value)}` : null;
 
-    const folders = new Map<string, { all: number; dated: number }>();
-    for (const n of notes) {
-      if (!n.folder) continue;
-      const first = n.folder.split("/")[0]!;
-      const f = folders.get(first) ?? { all: 0, dated: 0 };
-      f.all++;
-      if (dated(n.name)) f.dated++;
-      folders.set(first, f);
-    }
-    const folder = top(new Map([...folders].filter(([, f]) => f.dated * 2 < f.all).map(([name, f]) => [name, f.all])));
-
     const tag = top(tags);
     return {
       word: top(words),
+      phrase: phrase === null ? null : `"${phrase}"`,
       tag: tag === null ? null : `#${tag}`,
       attribute,
-      folder: folder === null ? null : `folder:${quote(folder)}`,
     };
   }
 
