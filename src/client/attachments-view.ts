@@ -8,6 +8,7 @@
  */
 import { api, ApiError, errorMessage } from "./api";
 import { field, h } from "./dom";
+import { count, suggestFolders, type FolderOption } from "./folder-suggest";
 import { BIN_ICON, icon } from "./header";
 import { attachmentUrl, fileUrl, isImageName, noteFolder, noteUrl } from "../shared/links";
 import type { NoteEntry, View } from "./views";
@@ -236,15 +237,17 @@ export function attachmentsView(): View {
       type: "text",
       name: "folder",
       value: file.folder,
-      list: "attachment-folders",
       placeholder: "top of the notes folder",
       autocapitalize: "off",
       spellcheck: "false",
       enterkeyhint: "done",
     });
-    const folders = [...new Set([...files.map((f) => f.folder), ...noteFolders.map((f) => `${f}/attachments`), "attachments"])]
-      .filter(Boolean)
-      .sort((a, b) => a.localeCompare(b));
+    // The folders holding files, with how many, and `attachments/` of every note folder.
+    const inFolder = new Map<string, number>();
+    for (const f of files) if (f.folder) inFolder.set(f.folder, (inFolder.get(f.folder) ?? 0) + 1);
+    const folders: FolderOption[] = [...new Set([...inFolder.keys(), ...noteFolders.map((f) => `${f}/attachments`), "attachments"])]
+      .sort((a, b) => a.localeCompare(b))
+      .map((f) => ({ folder: f, ...(inFolder.has(f) ? { detail: count(inFolder.get(f)!, "file") } : {}) }));
     const error = h("p", { class: "error", role: "alert" });
     const submit = h("button", { type: "submit", class: "primary" }, "Rename");
     const used = file.usedIn.length;
@@ -283,7 +286,6 @@ export function attachmentsView(): View {
           : h("p", { class: "attachment-unused-note" }, "No note uses it."),
         field("Name", name),
         field("Folder", folder),
-        h("datalist", { id: "attachment-folders" }, ...folders.map((f) => h("option", { value: f }))),
         error,
         h(
           "div",
@@ -340,6 +342,7 @@ export function attachmentsView(): View {
       }
     }
 
+    suggestFolders(folder, folders);
     content.append(dialog);
     dialog.showModal();
   }

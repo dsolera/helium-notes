@@ -2025,6 +2025,70 @@ button.danger {
   background: var(--accent);
 }
 
+/*
+ * Folder suggestions under a Folder field (folder-suggest.ts), drawn like the editor's tag and
+ * link suggestions (editor.ts): fixed to the screen at the field, rows tall enough to tap, the
+ * one chosen with the keys in the accent colour, the typed part in bold.
+ */
+.suggest-list {
+  position: fixed;
+  z-index: 10;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+  overscroll-behavior: contain;
+}
+
+.suggest-list[hidden] {
+  display: none;
+}
+
+.suggest-list li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  color: var(--tag-fg);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .suggest-list li:hover {
+    background: var(--surface);
+  }
+}
+
+.suggest-list li[aria-selected="true"] {
+  color: var(--accent-fg);
+  background: var(--accent);
+}
+
+.suggest-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.suggest-label b {
+  font-weight: var(--weight-strong);
+}
+
+.suggest-detail {
+  flex: none;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.suggest-list li[aria-selected="true"] .suggest-detail {
+  color: inherit;
+}
+
 /* A modal question: centred, the page dimmed behind it. */
 .dialog {
   width: min(24rem, calc(100% - 2rem));

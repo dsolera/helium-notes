@@ -1,6 +1,7 @@
 import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { field, h } from "./dom";
 import { noteFolder, notePathFromUrl, noteUrl } from "../shared/links";
+import { folderOptions, suggestFolders } from "./folder-suggest";
 import { editWhenOpened } from "./note-view";
 import { showQuickNoteDialog } from "./quick-note-view";
 import type { NoteEntry, ViewContext } from "./views";
@@ -26,7 +27,6 @@ export function showNewNoteDialog(ctx: ViewContext): void {
     type: "text",
     name: "folder",
     value: here ? noteFolder(here) : "",
-    list: "new-note-folders",
     placeholder: "top of the notes folder",
     autocapitalize: "off",
     spellcheck: "false",
@@ -35,7 +35,6 @@ export function showNewNoteDialog(ctx: ViewContext): void {
   });
   const blankOption = h("option", { value: "", class: "template-blank" }, "Blank (no template)");
   const templateSelect = h("select", { name: "template" }, blankOption);
-  const folders = h("datalist", { id: "new-note-folders" });
   const error = h("p", { class: "error", role: "alert" });
   const submit = h("button", { type: "submit", class: "primary" }, "Create");
   const dialog = h(
@@ -47,7 +46,6 @@ export function showNewNoteDialog(ctx: ViewContext): void {
       h("h2", { id: "new-note-title" }, "New note"),
       field("Name", nameInput),
       field("Folder", folderInput),
-      folders,
       h("label", { class: "field" }, h("span", {}, "Template"), templateSelect),
       error,
       h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), submit),
@@ -56,12 +54,9 @@ export function showNewNoteDialog(ctx: ViewContext): void {
   dialog.addEventListener("close", () => dialog.remove());
 
   // The folders and templates arrive while the name is typed; without them, the dialog still works.
-  void api<{ notes: NoteEntry[] }>("GET", "/api/notes").then(
-    ({ notes }) => {
-      const names = [...new Set(notes.map((n) => noteFolder(n.path)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-      folders.replaceChildren(...names.map((f) => h("option", { value: f })));
-    },
-    () => {},
+  suggestFolders(
+    folderInput,
+    api<{ notes: NoteEntry[] }>("GET", "/api/notes").then(({ notes }) => folderOptions(notes.map((n) => n.path))),
   );
   void api<{ templates: string[] }>("GET", "/api/templates").then(
     ({ templates }) => {

@@ -1,6 +1,7 @@
 import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { addCopyButtons } from "./code-copy";
 import { field, h } from "./dom";
+import { folderOptions, suggestFolders } from "./folder-suggest";
 import { drafts, type Draft } from "./drafts";
 import type { Editor, Insertion } from "./editor";
 import { BIN_ICON, DONE_ICON, EDIT_ICON, icon } from "./header";
@@ -416,7 +417,7 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   /**
    * Renames or moves the note (Requirements: 15), from its name in the top bar. A dialog with
-   * its name and folder (the existing folders offered); the server renames the file and updates
+   * its name and folder (the existing folders suggested: folder-suggest.ts); the server renames the file and updates
    * the links to it (rename.ts). Then the note opens at its new address, which replaces the old
    * one in the history, saying how many notes changed. Only in view mode: editing ends with Done
    * first, so nothing unsaved is left behind.
@@ -424,13 +425,11 @@ export function noteView(path: string, ctx: ViewContext): View {
   function showRenameDialog(): void {
     if (editor || !note || document.querySelector(".rename-dialog")) return;
     const current = note;
-    const folders = [...new Set(notes.map(noteFolder).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const nameInput = h("input", { type: "text", name: "name", value: name, required: true, spellcheck: "false", enterkeyhint: "done" });
     const folderInput = h("input", {
       type: "text",
       name: "folder",
       value: folder,
-      list: "rename-folders",
       placeholder: "top of the notes folder",
       autocapitalize: "off",
       spellcheck: "false",
@@ -447,7 +446,6 @@ export function noteView(path: string, ctx: ViewContext): View {
         h("h2", { id: "rename-title" }, "Rename, move or delete"),
         field("Name", nameInput),
         field("Folder", folderInput),
-        h("datalist", { id: "rename-folders" }, ...folders.map((f) => h("option", { value: f }))),
         error,
         h(
           "div",
@@ -521,6 +519,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       }
     }
 
+    suggestFolders(folderInput, folderOptions(notes));
     content.append(dialog);
     dialog.showModal();
     nameInput.focus();
