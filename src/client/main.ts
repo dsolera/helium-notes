@@ -19,7 +19,7 @@ import { searchView } from "./search-view";
 import { applyTheme } from "./theme";
 import { clearDue, reflectDue, refreshDue, setPageTitle, watchDue } from "./due";
 import { attachmentsView } from "./attachments-view";
-import { loginView, passwordView, sessionsView, setupView, type View, type ViewContext } from "./views";
+import { accountView, loginView, setupView, type View, type ViewContext } from "./views";
 import { wipeLocalData } from "./wipe";
 
 registerFonts();
@@ -39,8 +39,7 @@ keepQuickDraft();
 const routes: Record<string, (ctx: ViewContext) => View> = {
   "/search": searchView,
   "/settings/attachments": attachmentsView,
-  "/settings/sessions": sessionsView,
-  "/settings/password": passwordView,
+  "/settings/account": accountView,
   [JOURNAL_PAGE]: journalView,
   [SHARE_PAGE]: shareView,
 };

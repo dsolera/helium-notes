@@ -34,7 +34,7 @@ interface SessionInfo {
   current: boolean;
 }
 
-/** Whether Markling runs as the installed PWA, shown on the sessions page. */
+/** Whether Markling runs as the installed PWA, shown on the Account page. */
 function isInstalled(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches;
 }
@@ -194,10 +194,14 @@ export function takeHomeNotice(): string | null {
   return text;
 }
 
-export function sessionsView(ctx: ViewContext): View {
+/**
+ * The Account page (Requirements: 39, 40), from Account in the menu, next to Log out: the devices
+ * logged in, each of which can be ended (a lost phone), then the password, changed in a dialog.
+ */
+export function accountView(ctx: ViewContext): View {
   const list = h("ul", { class: "sessions" });
   const message = h("p", { class: "notice", role: "status" });
-  const endOthers = h("button", { type: "button", class: "danger" }, "End all other sessions");
+  const endOthers = h("button", { type: "button", class: "danger" }, "Log out all other devices");
 
   async function load(): Promise<void> {
     try {
@@ -242,13 +246,11 @@ export function sessionsView(ctx: ViewContext): View {
   }
 
   endOthers.addEventListener("click", async () => {
-    if (!confirm("End every session except this one? Those devices are logged out and their Markling data is wiped.")) {
-      return;
-    }
+    if (!confirm("Log out every device except this one? Their Markling data is wiped.")) return;
     endOthers.disabled = true;
     try {
       const { ended } = await api<{ ended: number }>("POST", "/api/sessions/end-others");
-      message.textContent = `${ended} ${ended === 1 ? "session" : "sessions"} ended.`;
+      message.textContent = `${ended} ${ended === 1 ? "device" : "devices"} logged out.`;
       await load();
     } catch (err) {
       message.textContent = errorMessage(err);
@@ -257,42 +259,77 @@ export function sessionsView(ctx: ViewContext): View {
     }
   });
 
+  const passwordNotice = h("p", { class: "notice", role: "status" });
+  const changePassword = h("button", { type: "button" }, "Change password…");
+  changePassword.addEventListener("click", () =>
+    showPasswordDialog((ended) => {
+      passwordNotice.textContent = `Password changed. ${ended} other ${ended === 1 ? "device" : "devices"} logged out.`;
+      void load();
+    }),
+  );
+
   void load();
   const content = h(
-    "section",
-    {},
-    h("p", {}, "Devices and browsers logged in to Markling. End a session you do not recognize, or one on a lost device."),
-    list,
-    message,
-    endOthers,
-  );
-  return { title: "Sessions", content };
-}
-
-export function passwordView(): View {
-  const content = h(
-    "section",
-    { class: "narrow" },
-    h("p", {}, "Every other device is logged out and its Markling data is wiped."),
-    form(
-      "Change password",
-      [
-        usernameHint(),
-        revealablePasswordField("Current password", passwordInput("current", "current-password")),
-        revealablePasswordField("New password", passwordInput("password", "new-password")),
-        revealablePasswordField("Repeat new password", passwordInput("repeat", "new-password")),
-      ],
-      async (data) => {
-        if (value(data, "password") !== value(data, "repeat")) throw formError("The new passwords do not match.");
-        const { ended } = await api<{ ended: number }>("POST", "/api/auth/password", {
-          current: value(data, "current"),
-          password: value(data, "password"),
-        });
-        return `Password changed. ${ended} other ${ended === 1 ? "session" : "sessions"} ended.`;
-      },
+    "div",
+    { class: "account" },
+    h(
+      "section",
+      { "aria-labelledby": "account-devices" },
+      h("h2", { id: "account-devices" }, "Devices"),
+      h("p", {}, "Devices and browsers logged in to Markling. End a session you do not recognize, or one on a lost device."),
+      list,
+      message,
+      endOthers,
+    ),
+    h(
+      "section",
+      { "aria-labelledby": "account-password" },
+      h("h2", { id: "account-password" }, "Password"),
+      h("p", {}, "Changing it logs out every other device and wipes its Markling data."),
+      passwordNotice,
+      changePassword,
     ),
   );
-  return { title: "Change password", content };
+  return { title: "Account", content };
+}
+
+/** Change password, in a dialog over the Account page; `done` gets how many other devices were logged out. */
+function showPasswordDialog(done: (ended: number) => void): void {
+  if (document.querySelector(".password-dialog")) return;
+  const current = passwordInput("current", "current-password");
+  const error = h("p", { class: "error", role: "alert" });
+  const submit = h("button", { type: "submit", class: "primary" }, "Change");
+  const form = h(
+    "form",
+    { class: "form" },
+    h("h2", { id: "password-title" }, "Change password"),
+    usernameHint(),
+    revealablePasswordField("Current password", current),
+    revealablePasswordField("New password", passwordInput("password", "new-password")),
+    revealablePasswordField("Repeat new password", passwordInput("repeat", "new-password")),
+    error,
+    h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), submit),
+  );
+  const dialog = h("dialog", { class: "dialog password-dialog", "aria-labelledby": "password-title" }, form);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+    error.textContent = "";
+    if (value(data, "password") !== value(data, "repeat")) return void (error.textContent = "The new passwords do not match.");
+    submit.disabled = true;
+    try {
+      const { ended } = await api<{ ended: number }>("POST", "/api/auth/password", { current: value(data, "current"), password: value(data, "password") });
+      dialog.close();
+      done(ended);
+    } catch (err) {
+      error.textContent = errorMessage(err);
+      submit.disabled = false;
+    }
+  });
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+  current.focus();
 }
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });

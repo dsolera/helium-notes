@@ -58,7 +58,7 @@ test("reserved first segments use the explicit form, and app pages are not notes
   expect(noteUrl("Search")).toBe("/Search");
   expect(noteUrl("calendar/Trip")).toBe("/~/calendar/Trip");
   expect(noteUrl("Calendar")).toBe("/Calendar");
-  for (const page of ["/", "/search", "/calendar", "/share", "/settings/sessions", "/settings/password", "/api/notes", "/fonts/x.woff2", "/_bun/client"]) {
+  for (const page of ["/", "/search", "/calendar", "/share", "/settings/account", "/api/notes", "/fonts/x.woff2", "/_bun/client"]) {
     expect(notePathFromUrl(page)).toBeNull();
   }
 });

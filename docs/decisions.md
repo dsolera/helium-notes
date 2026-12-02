@@ -110,7 +110,7 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 
 **URLs (changed 2026-11-26).** A note is shown at the root, at its path inside `notes/` without `.md`, each segment URL-encoded: `/projects/Garden%20plan`. The address is readable, matches the file, and can be bookmarked.
 
-* A few lowercase first segments are reserved and never mean a note: `api` and `fonts` (served by the server), `settings` and `search` (the app's own pages, such as `/settings/sessions`), `_bun` (the development bundle) and `~`. Matching is exact and case-sensitive, so a note called "Settings" is still `/Settings`.
+* A few lowercase first segments are reserved and never mean a note: `api` and `fonts` (served by the server), `settings` and `search` (the app's own pages, such as `/settings/account`), `_bun` (the development bundle) and `~`. Matching is exact and case-sensitive, so a note called "Settings" is still `/Settings`.
 * A note whose path starts with a reserved name (a top-level folder called `api`, say) is shown at `/~/api/…`; `/~/` followed by a path always means a note. The links Markling generates use this form automatically.
 * Dot-prefixed paths (`/.settings`) were considered for the app's pages, since they can never be notes, but many reverse proxy configurations block paths starting with a dot.
 
@@ -765,7 +765,7 @@ Requirements 34. Tested headless (emulated Pixel 7) with the service worker inst
 ## Show the password at login (2026-12-01)
 
 * **What:** an eye button at the end of the login password field shows the password as text, and hides it again (a crossed-out eye). Typing a long password on a phone is error-prone, and login is the one password typed often.
-* **Every password field:** login, Change password (since 0.28.3) and setup (since 0.28.4), each field with its own button.
+* **Every password field:** login, Change password (since 0.28.3; a dialog on the Account page since 0.35.0) and setup (since 0.28.4), each field with its own button.
 * **Details** (views.ts, `revealablePasswordField`): the button never takes the focus (`pointerdown` is cancelled), so the caret and the phone's keyboard stay in the field. Its name and tooltip say what it does ("Show password", "Hide password"), with `aria-pressed`. The password is hidden again on submit, so password managers still see a password field to save. Chrome's tap highlight is turned off on it, as it covered the field's border.
 
 ## Opening offline: the whole app is kept at install (2026-12-01)
@@ -834,3 +834,9 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **Shown offline:** when `start()` cannot reach the server and the address is a note this device keeps (Home at `/`), that note, read only (offline-note-view.ts): one small line, "Offline · today 14:05" (when the copy was kept; the tooltip says so), with Retry and Others (a dialog listing the kept notes) as plain text buttons; the missing Edit button says the rest (since 0.34.1: the first version, a full banner with a sentence on editing, took a third of a phone's screen). Tasks cannot be ticked, widgets say "Not available offline", code is coloured only if its grammar was loaded before. Any other address shows the "Cannot connect" screen, now with the kept notes under the quick note, the most recently opened first. A note whose own load fails after the session check passed (the server lost in between) shows its kept copy in place too. Online nothing changes: notes always come from the server.
 * **Not kept:** attachments (images show as missing), backlinks, the search index. Keeping small images may come later.
 * **Towards full offline reading:** the store and the policy are apart. The store holds whatever it is given; `RECENT` decides how much stays (`toDrop`, with `null` for no limit). Reading every note offline would keep them all through the same store with no limit, and add a sync that compares each kept `version` with the server's list (it would need versions in `/api/notes`) and fetches what changed. The offline screens already read from the store and need no change.
+
+## Account page (2026-12-02)
+
+* **One menu entry, Account**, instead of Sessions and Change password, in the last section of the menu with Log out (Due; Journal, Attachments; Theme; Account, Log out; Help): both are about being logged in, so they sit together, and the menu is one row shorter. A head-and-shoulders icon.
+* **One page, `/settings/account`**: Devices (the sessions list, as before: each device can be ended, "Log out all other devices" under it), then Password, whose **Change password…** opens a dialog (current, new, repeat). A dialog keeps the page short on a phone; afterwards the page says how many other devices were logged out and the list is shown again. The page says "devices" where it said "sessions": what the user sees ends is a device being logged out.
+* `/settings/sessions` and `/settings/password` are gone, without redirects (no bookmarks to keep). The `/api` paths are unchanged.

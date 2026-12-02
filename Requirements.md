@@ -133,14 +133,14 @@ Markling is built for one person. It should be simple to run, simple to understa
     * On first run no password is set. Markling prints a one-time **setup code** to its log, and the password is chosen in the app by entering that code, so reaching the server first is not enough to claim it.
     * A forgotten password is reset with `markling reset-password` run inside the container. It ends every session and a new setup code is printed.
     * Notes, journal entries, attachments, the index, configuration and anything else from the data folder are only ever sent to a client with a valid session. Without one, the server serves nothing but the login and setup screens, the app shell, the bundled fonts, the app icon and a health check. No file from the data folder is served directly; content goes through the API, behind the session check. The one exception is the custom app icon (`icon.svg`, `icon.png`), which browsers fetch before logging in.
-    * A session ends after 30 days without use. A session in use has no time limit: it lasts until logout or until it is ended from the sessions page.
+    * A session ends after 30 days without use. A session in use has no time limit: it lasts until logout or until it is ended from the Account page.
     * Rate limiting counts per client address. Behind a reverse proxy, the client address is taken from `X-Forwarded-For` only when the request comes from a proxy listed in `MARKLING_TRUSTED_PROXIES`.
 38. The user can be logged in on several devices and browsers at the same time (for example a phone, a laptop and the installed PWA). Each login creates its own session; logging in or out on one device never ends the sessions on the others. Sessions are stored in the data volume, so they survive a container restart or update.
-39. **Remote session wiping**: a sessions page lists every active session (device and browser, when it logged in, when it was last used, and which one is the current device). From it the user can end any single session, or all sessions except the current one, for example after losing a phone.
+39. **Remote session wiping**: the **Account** page (Account in the menu, next to Log out) lists every active session (device and browser, when it logged in, when it was last used, and which one is the current device). From it the user can end any single session, or all sessions except the current one, for example after losing a phone.
     * An ended session stops working at once: its next request is refused and the device returns to the login page.
     * At that moment the device also wipes everything Markling keeps on it: cached pages and notes, unsaved edits kept for recovery (requirement 7), and quick notes written offline that were not sent yet (requirement 34).
     * A device that is offline is wiped the next time it reaches the server.
-    * Changing the password ends every session except the current one.
+    * Changing the password, on the same page (in a dialog), ends every session except the current one.
 
 ### Help
 

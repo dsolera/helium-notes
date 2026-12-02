@@ -28,7 +28,7 @@ function todayIcon(now = new Date()): string {
     `<text x="12" y="18.7" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor" stroke="none">${now.getDate()}</text></svg>`
   );
 }
-/** Three lines: the menu (due tasks, attachments, account, theme, log out). With a dot while tasks are due (due.ts, styles.css). */
+/** Three lines: the menu (due tasks, attachments, theme, account and log out). With a dot while tasks are due (due.ts, styles.css). */
 const MENU_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M4 12h16"/><path d="M4 17.5h16"/></svg>';
 
@@ -37,12 +37,9 @@ export const ATTACH_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m20 11.5-8.1 8.1a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg>';
 
 /* Menu icons (header): drawn like the bar's, in the same 24-unit box. */
-/** A laptop and a phone: the devices signed in. */
-const SESSIONS_ICON =
-  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="13" height="9.5" rx="1.5"/><path d="M1.5 18h11"/><rect x="16.5" y="9" width="6" height="11" rx="1.5"/></svg>';
-/** A key: Change password. */
-const PASSWORD_ICON =
-  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.8-8.8"/><path d="m17 6 2.5 2.5"/><path d="m14.5 8.5 2 2"/></svg>';
+/** A head and shoulders: Account (the devices logged in, the password). */
+const ACCOUNT_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg>';
 /** A half-filled circle: the theme, light or dark. */
 const THEME_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>';
@@ -119,11 +116,9 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
     menuLink(JOURNAL_PAGE, JOURNAL_ICON, "Journal", "needs-journal"),
     menuLink("/settings/attachments", ATTACH_ICON, "Attachments"),
     h("hr", { role: "separator" }),
-    menuLink("/settings/sessions", SESSIONS_ICON, "Sessions"),
-    menuLink("/settings/password", PASSWORD_ICON, "Change password"),
-    h("hr", { role: "separator" }),
     themeChoice(),
     h("hr", { role: "separator" }),
+    menuLink("/settings/account", ACCOUNT_ICON, "Account"),
     h("button", { type: "button", role: "menuitem", onclick: onLogout }, icon(LOGOUT_ICON), "Log out"),
     h("hr", { role: "separator" }),
     h("button", { type: "button", role: "menuitem", onclick: () => showHelpDialog() }, icon(HELP_ICON), "Help"),
