@@ -1,0 +1,205 @@
+/**
+ * Notes kept on this device for reading offline (Requirements: 34). Each note opened (or saved)
+ * online is kept with its version; when the server cannot be reached, the kept copy is shown,
+ * read only (offline-note-view.ts). The last list of notes and files is kept too, so links in a
+ * kept note resolve as they did online.
+ *
+ * Two parts, apart on purpose: the store (IndexedDB here, in memory in tests) holds whatever it
+ * is given; the policy (`RECENT`) decides how much stays, the most recently opened notes up to a
+ * limit. Full offline reading later would keep every note through the same store, with a sync
+ * comparing versions against the notes list, and no limit (decisions.md, Reading offline).
+ *
+ * Written by the page, never by the service worker, which keeps no `/api` answer (decisions.md,
+ * Installable app). IndexedDB is cleared by the session wipe (wipe.ts, Requirements: 39).
+ */
+
+export interface KeptNote {
+  path: string;
+  content: string;
+  version: string;
+  /** When the file last changed, in ms, as the server said. */
+  modified?: number;
+  /** When this copy was last known to match the server (loaded or saved), in ms. */
+  kept: number;
+  /** When the note was last opened on this device, in ms: the most recent ones stay. */
+  opened: number;
+}
+
+/** The notes and files in the notes folder when last listed online, to resolve links offline. */
+export interface KeptIndex {
+  notes: string[];
+  files: string[];
+  kept: number;
+}
+
+export interface NoteStore {
+  get(path: string): Promise<KeptNote | null>;
+  all(): Promise<KeptNote[]>;
+  put(note: KeptNote): Promise<void>;
+  remove(paths: string[]): Promise<void>;
+  getIndex(): Promise<KeptIndex | null>;
+  putIndex(index: KeptIndex): Promise<void>;
+}
+
+/** How much is kept: at most this many notes and this much text; null for no limit. */
+export interface KeepLimits {
+  maxNotes: number | null;
+  /** In UTF-16 code units, about bytes for most text. */
+  maxSize: number | null;
+}
+
+/** Minimal offline reading: the 50 notes opened last, 5 MB of text at most. */
+export const RECENT: KeepLimits = { maxNotes: 50, maxSize: 5_000_000 };
+
+/**
+ * The notes to drop so the rest fit `limits`: the least recently opened first. `keep` (the note
+ * just kept) is never dropped, even if it alone is over the limit.
+ */
+export function toDrop(notes: readonly Pick<KeptNote, "path" | "content" | "opened">[], limits: KeepLimits, keep?: string): string[] {
+  const newest = [...notes].sort((a, b) => b.opened - a.opened);
+  let count = 0;
+  let size = 0;
+  const drop: string[] = [];
+  for (const n of newest) {
+    const fits =
+      n.path === keep ||
+      ((limits.maxNotes === null || count < limits.maxNotes) && (limits.maxSize === null || size + n.content.length <= limits.maxSize));
+    if (fits) {
+      count++;
+      size += n.content.length;
+    } else drop.push(n.path);
+  }
+  return drop;
+}
+
+/**
+ * Keeps `note` (just loaded or saved). `opened` marks it as opened now, which puts it first;
+ * a save keeps when it was opened. Then drops what is over the limits.
+ */
+export async function keepNote(
+  path: string,
+  note: { content: string; version: string; modified?: number },
+  opened: boolean,
+  store: NoteStore = defaultStore(),
+  limits: KeepLimits = RECENT,
+  now = Date.now(),
+): Promise<void> {
+  const before = opened ? null : await store.get(path);
+  await store.put({ path, content: note.content, version: note.version, modified: note.modified, kept: now, opened: opened ? now : (before?.opened ?? now) });
+  const drop = toDrop(await store.all(), limits, path);
+  if (drop.length) await store.remove(drop);
+}
+
+/** Forgets a note: deleted, discarded, or no longer on the server. */
+export async function forgetNote(path: string, store: NoteStore = defaultStore()): Promise<void> {
+  await store.remove([path]);
+}
+
+/** Moves a kept note to its new path after a rename. */
+export async function moveNote(from: string, to: string, store: NoteStore = defaultStore()): Promise<void> {
+  const note = await store.get(from);
+  if (!note) return;
+  await store.put({ ...note, path: to });
+  await store.remove([from]);
+}
+
+export async function keepIndex(notes: string[], files: string[], store: NoteStore = defaultStore(), now = Date.now()): Promise<void> {
+  await store.putIndex({ notes, files, kept: now });
+}
+
+export function keptNote(path: string, store: NoteStore = defaultStore()): Promise<KeptNote | null> {
+  return store.get(path);
+}
+
+/** The kept notes, the most recently opened first. */
+export async function keptNotes(store: NoteStore = defaultStore()): Promise<KeptNote[]> {
+  return (await store.all()).sort((a, b) => b.opened - a.opened);
+}
+
+/** The kept list of notes and files; without one, the kept notes alone. */
+export async function keptIndex(store: NoteStore = defaultStore()): Promise<KeptIndex> {
+  const index = await store.getIndex();
+  if (index) return index;
+  return { notes: (await store.all()).map((n) => n.path), files: [], kept: 0 };
+}
+
+/** An in-memory store, for tests. */
+export function memoryStore(): NoteStore {
+  const notes = new Map<string, KeptNote>();
+  let index: KeptIndex | null = null;
+  return {
+    get: async (path) => notes.get(path) ?? null,
+    all: async () => [...notes.values()],
+    put: async (note) => void notes.set(note.path, note),
+    remove: async (paths) => paths.forEach((p) => notes.delete(p)),
+    getIndex: async () => index,
+    putIndex: async (i) => void (index = i),
+  };
+}
+
+// --- IndexedDB ---
+
+export const OFFLINE_DB = "markling-offline";
+const NOTES = "notes";
+const META = "meta";
+const INDEX_KEY = "index";
+
+let connection: Promise<IDBDatabase> | null = null;
+
+function open(): Promise<IDBDatabase> {
+  connection ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open(OFFLINE_DB, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(NOTES)) db.createObjectStore(NOTES, { keyPath: "path" });
+      if (!db.objectStoreNames.contains(META)) db.createObjectStore(META);
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      // The wipe deletes the database: let it, rather than block it.
+      db.onversionchange = () => closeOfflineStore();
+      resolve(db);
+    };
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error("blocked"));
+  });
+  connection.catch(() => (connection = null));
+  return connection;
+}
+
+/** Closes the connection, so the session wipe can delete the database (wipe.ts). */
+export function closeOfflineStore(): void {
+  const current = connection;
+  connection = null;
+  void current?.then((db) => db.close(), () => {});
+}
+
+async function run<T>(store: string, mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest | void): Promise<T> {
+  const db = await open();
+  return new Promise<T>((resolve, reject) => {
+    const tx = db.transaction(store, mode);
+    const req = work(tx.objectStore(store));
+    tx.oncomplete = () => resolve((req ? req.result : undefined) as T);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+/**
+ * The device's store. Every failure (no IndexedDB, private mode, storage full) reads as nothing
+ * kept and writes as nothing done: offline reading is a convenience, never in the way online.
+ */
+const idbStore: NoteStore = {
+  get: (path) => run<KeptNote | undefined>(NOTES, "readonly", (s) => s.get(path)).then((n) => n ?? null, () => null),
+  all: () => run<KeptNote[]>(NOTES, "readonly", (s) => s.getAll()).catch(() => []),
+  put: (note) => run<void>(NOTES, "readwrite", (s) => void s.put(note)).catch(() => {}),
+  remove: (paths) => run<void>(NOTES, "readwrite", (s) => paths.forEach((p) => s.delete(p))).catch(() => {}),
+  getIndex: () => run<KeptIndex | undefined>(META, "readonly", (s) => s.get(INDEX_KEY)).then((i) => i ?? null, () => null),
+  putIndex: (index) => run<void>(META, "readwrite", (s) => void s.put(index, INDEX_KEY)).catch(() => {}),
+};
+
+const noStore = memoryStore();
+
+function defaultStore(): NoteStore {
+  return typeof indexedDB === "undefined" ? noStore : idbStore;
+}

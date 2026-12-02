@@ -1,4 +1,4 @@
-import { api, ApiError, errorMessage } from "./api";
+import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { addCopyButtons } from "./code-copy";
 import { field, h } from "./dom";
 import { drafts, type Draft } from "./drafts";
@@ -10,6 +10,8 @@ import { journalInfo } from "./journal";
 import { withName } from "./attachment-names";
 import { attachmentMarkdown, isImageName, noteFolder, noteName, noteUrl } from "../shared/links";
 import { createRenderer } from "./markdown";
+import { forgetNote, keepIndex, keepNote, moveNote } from "./offline-notes";
+import { keptNoteBody } from "./offline-note-view";
 import { noteItem } from "./search-view";
 import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, type SaveState } from "./saver";
 import { setTask } from "./tasks";
@@ -268,11 +270,20 @@ export function noteView(path: string, ctx: ViewContext): View {
       note = loaded;
       notes = list.notes.map((n) => n.path);
       filePaths = list.files ?? [];
+      // Kept on this device for reading offline (offline-notes.ts), with the list to resolve links.
+      void (loaded ? keepNote(path, loaded, true) : forgetNote(path));
+      void keepIndex(notes, filePaths);
       backlinks = links?.backlinks ?? null;
       const date = journalFolder && entryDate(path, journalFolder);
       if (journalFolder && date) journal.replaceChildren(journalNav(notes, journalFolder, date));
     } catch (err) {
-      setBody(h("p", { class: "error" }, errorMessage(err)));
+      // Lost the server since the app checked it: the copy kept on this device, if any.
+      const kept = err instanceof NetworkError ? await keptNoteBody(path, () => ctx.restart()) : null;
+      if (closed) return;
+      if (kept) {
+        action.hidden = true;
+        setBody(kept);
+      } else setBody(h("p", { class: "error" }, errorMessage(err)));
       return;
     }
 
@@ -325,6 +336,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         const { version, modified } = await api<{ version: string; modified?: number }>("PUT", `/api/note?path=${enc}`, { content: HOME_CONTENT, base: null });
         if (closed) return;
         note = { content: HOME_CONTENT, version, modified };
+        void keepNote(path, note, true);
         if (!notes.includes(path)) notes = [...notes, path];
         showView();
       } catch (err) {
@@ -483,6 +495,8 @@ export function noteView(path: string, ctx: ViewContext): View {
           drafts.set(result.path, draft);
           drafts.remove(path);
         }
+        // So does its copy kept for reading offline.
+        await moveNote(path, result.path);
         const n = result.updated.length;
         const what = noteFolder(result.path) === folder ? "Renamed" : noteName(result.path) === name ? "Moved" : "Renamed and moved";
         flash = {
@@ -560,6 +574,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       try {
         await api("DELETE", `/api/note?path=${enc}`, { base: current.version });
         drafts.remove(path);
+        void forgetNote(path);
         dialog.close();
         noticeOnHome(`Deleted "${name}"${where}.`);
         history.replaceState(null, "", "/");
@@ -654,6 +669,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (editor || closed) return;
     try {
       const latest = await api<Note>("GET", `/api/note?path=${enc}`);
+      void keepNote(path, latest, false);
       if (editor || closed) return;
       const y = window.scrollY;
       note = latest;
@@ -677,6 +693,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       const { version, modified } = await api<{ version: string; modified?: number }>("PUT", `/api/note?path=${enc}`, { content: next, base: note.version });
       const boxOnly = next === setTask(note.content, Number(box.dataset.line), box.checked);
       note = { content: next, version, modified };
+      void keepNote(path, note, false);
       if (boxOnly) {
         // The note's own widgets may list this task: show them as saved (the index already is).
         fillWidgets(article, widgetOptions);
@@ -703,6 +720,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     try {
       const saved = await api<{ version: string; modified?: number }>("PUT", `/api/note?path=${enc}`, { content: text, base }, { keepalive });
       lastSaved = saved.modified ?? Date.now();
+      void keepNote(path, { content: text, version: saved.version, modified: saved.modified }, false);
       return saved;
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -1071,6 +1089,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       }
     }
     drafts.remove(path);
+    void forgetNote(path);
     closeEditor();
     ctx.back();
   }

@@ -118,8 +118,9 @@ Markling is built for one person. It should be simple to run, simple to understa
 31. Markling is an installable Progressive Web App.
 32. The mobile layout is designed first: bottom navigation, touch targets of at least 44px, no interactions that depend on hover, correct handling of the on-screen keyboard and screen safe areas.
 33. While editing on a phone, a formatting toolbar sits above the on-screen keyboard (wikilink, tag, task, due date, attachment, undo).
-34. **Minimal offline support**: when the server cannot be reached, a quick note can still be written. It is kept on the device and sent to the server automatically once the connection is back. Editing existing notes offline is not supported.
+34. **Minimal offline support**: when the server cannot be reached, a quick note can still be written. It is kept on the device and sent to the server automatically once the connection is back. The notes opened most recently can be read, but editing existing notes offline is not supported.
     * A quick note is written on the "Cannot connect" screen, or in its place when New note cannot reach the server. Each one becomes a new note at the top of the notes folder, named by when it was written, as New note names one ("2026-12-01 14.05", with a number added when the name is taken), and the app says so with a link to it.
+    * Each note opened or saved online is kept on the device (the 50 opened last, 5 MB of text at most). Offline, opening one of them shows the kept copy, read only, saying when it was kept; the "Cannot connect" screen lists them. Links to other kept notes work; attachments, backlinks, widgets and search need the server.
 35. On Android, Markling can receive text, links and files shared from other apps (Web Share Target).
     * Whatever is shared becomes a new note at the top of the notes folder, named by the date and time as New note names one, with the files attached next to it, and opens for editing. A web page becomes a link with its title.
     * Offline, shared text and links become a quick note (requirement 34); files need a connection and are not kept.
@@ -197,5 +198,5 @@ Markling is built for one person. It should be simple to run, simple to understa
 * A public, documented REST API
 * Custom CSS or themes (beyond the built-in light and dark themes)
 * Plugins or scripting inside notes
-* Full offline editing and sync of existing notes
+* Full offline editing and sync of existing notes (reading every note offline, not only the recent ones, may come later: decisions.md, Reading recent notes offline)
 * Real-time collaboration

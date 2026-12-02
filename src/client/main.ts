@@ -12,7 +12,8 @@ import { watchKeyboard } from "./keyboard";
 import { showNewNoteDialog } from "./new-note";
 import { noteView } from "./note-view";
 import { offlineView, quickNotesSentNotice } from "./quick-note-view";
-import { keepQuickDraft, markSignedIn, sendQuickNotes } from "./quick-notes";
+import { offlineNoteView } from "./offline-note-view";
+import { keepQuickDraft, markSignedIn, sendQuickNotes, wasSignedIn } from "./quick-notes";
 import { keepSharedOffline, SHARE_PAGE, shareView } from "./share";
 import { searchView } from "./search-view";
 import { applyTheme } from "./theme";
@@ -127,6 +128,16 @@ function registerServiceWorker(): void {
   });
 }
 
+/** Counts the calls to start(), so an offline one that waited does not cover a later one. */
+let starts = 0;
+
+/** The note the current address shows (Home at `/`), or null for another page. */
+function routeNotePath(): string | null {
+  const notePath = notePathFromUrl(location.pathname);
+  if (notePath !== null) return notePath;
+  return location.pathname in routes || location.pathname in MOVED ? null : HOME_PATH;
+}
+
 /** Whether an app screen (not setup or login) is shown. */
 let signedIn = false;
 
@@ -137,6 +148,7 @@ let signedIn = false;
  * (and this device wiped) even on screens that make no other request.
  */
 async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
+  const startedAt = options.onlyIfEnded ? starts : ++starts;
   let state: string;
   try {
     ({ state } = await api<{ state: string }>("GET", "/api/auth/status"));
@@ -151,7 +163,14 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
       notice = await keepSharedOffline();
       history.replaceState(null, "", "/");
     }
-    render(offlineView(err, () => start({ onlyIfEnded: true }), notice), false);
+    // A note this device kept is shown read only; anything else is the "Cannot connect" screen.
+    const retry = () => start({ onlyIfEnded: true });
+    const notePath = notice === null && wasSignedIn() ? routeNotePath() : null;
+    const kept = notePath === null ? null : await offlineNoteView(notePath, () => void retry());
+    // Moved on meanwhile (a link tapped while the check was waiting): that navigation renders.
+    if (startedAt !== starts) return;
+    render(kept ?? offlineView(err, retry, notice), false);
+    if (kept) window.scrollTo(0, 0);
     return;
   }
 

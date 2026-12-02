@@ -1,0 +1,124 @@
+/**
+ * Reading notes offline (Requirements: 34): a note kept on this device (offline-notes.ts),
+ * shown read only when the server cannot be reached, and the list of the notes kept.
+ */
+import { addCopyButtons } from "./code-copy";
+import { changedWhen } from "./changed-when";
+import { h } from "./dom";
+import { noteFolder, noteName } from "../shared/links";
+import { createRenderer } from "./markdown";
+import { keptIndex, keptNote, keptNotes, type KeptNote } from "./offline-notes";
+import { noteItem } from "./search-view";
+import { headingAt } from "./toc";
+import type { View } from "./views";
+
+let render: ReturnType<typeof createRenderer> | null = null;
+
+/**
+ * The kept copy of the note at `path`, read only, under a banner saying it is offline; null when
+ * this device has none. `retry` checks the server again (and shows the note itself if it answers).
+ */
+export async function keptNoteBody(path: string, retry: () => void): Promise<HTMLElement | null> {
+  const [note, index] = await Promise.all([keptNote(path), keptIndex()]);
+  if (!note) return null;
+  render ??= createRenderer();
+  const article = h("article", { class: "markdown" });
+  // Safe: the renderer escapes all text and drops raw HTML from the note (markdown.ts).
+  article.innerHTML = render(note.content, { path, notes: index.notes, files: index.files });
+  // Read only: ticking a task needs the server.
+  for (const box of article.querySelectorAll<HTMLInputElement>(".task-checkbox")) box.disabled = true;
+  // Widgets are answered by the server's index.
+  for (const status of article.querySelectorAll(".widget .widget-status")) status.textContent = "Not available offline.";
+  addCopyButtons(article);
+  if (article.querySelector("pre > code[class*='language-']")) {
+    import("./code-highlight").then(
+      (m) => m.highlightCodeBlocks(article),
+      () => {}, // Not kept by the service worker: code stays plain.
+    );
+  }
+  const body = h(
+    "div",
+    { class: "note offline-note" },
+    h(
+      "div",
+      { class: "banner", role: "status" },
+      h("p", {}, `Offline. This is the copy kept on this device, from ${changedWhen(note.kept)}. Editing needs the server.`),
+      h(
+        "div",
+        { class: "banner-actions" },
+        h("button", { type: "button", onclick: retry }, "Try again"),
+        h("button", { type: "button", onclick: () => void showKeptNotesDialog(path) }, "Other notes"),
+      ),
+    ),
+    h("div", { class: "note-body" }, article),
+  );
+  // A link to a section (`#raised-beds`): opened there, as online.
+  if (location.hash.length > 1 && !/^#L\d+$/.test(location.hash)) {
+    requestAnimationFrame(() => headingAt(article, safeDecode(location.hash.slice(1)))?.scrollIntoView());
+  }
+  return body;
+}
+
+function safeDecode(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
+/** The screen for a kept note, when the app cannot reach the server; null when none is kept. */
+export async function offlineNoteView(path: string, retry: () => void): Promise<View | null> {
+  const content = await keptNoteBody(path, retry);
+  return content && { title: noteName(path), content };
+}
+
+/** The notes kept on this device, the most recently opened first, each a link to it. */
+export function keptNotesList(notes: readonly KeptNote[], except?: string): HTMLElement {
+  return h(
+    "ul",
+    { class: "item-list" },
+    ...notes
+      .filter((n) => n.path !== except)
+      .map((n) => noteItem({ path: n.path, name: noteName(n.path), folder: noteFolder(n.path) }, [document.createTextNode(`Kept ${changedWhen(n.kept)}`)])),
+  );
+}
+
+/**
+ * The section of the "Cannot connect" screen listing the notes this device can show offline;
+ * filled once read, and left out when there are none.
+ */
+export function keptNotesSection(): HTMLElement {
+  const section = h("section", { class: "card kept-notes", hidden: true });
+  void keptNotes().then((notes) => {
+    if (!notes.length) return;
+    section.replaceChildren(
+      h("h2", {}, "Notes on this device"),
+      h("p", { class: "muted" }, "The notes opened last can be read offline."),
+      keptNotesList(notes),
+    );
+    section.hidden = false;
+  });
+  return section;
+}
+
+/** The other notes kept on this device, in a dialog, from an offline note. */
+async function showKeptNotesDialog(current: string): Promise<void> {
+  if (document.querySelector(".kept-notes-dialog")) return;
+  const notes = await keptNotes();
+  const others = notes.filter((n) => n.path !== current);
+  const dialog = h(
+    "dialog",
+    { class: "dialog kept-notes-dialog", "aria-labelledby": "kept-notes-title" },
+    h("h2", { id: "kept-notes-title" }, "Notes on this device"),
+    others.length ? keptNotesList(others) : h("p", { class: "muted" }, "No other note is kept on this device."),
+    h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Close")),
+  );
+  // A note opened from the list replaces this screen.
+  dialog.addEventListener("click", (e) => {
+    if ((e.target as Element | null)?.closest?.("a[data-nav]")) dialog.close();
+  });
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}

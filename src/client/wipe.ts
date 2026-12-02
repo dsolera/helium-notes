@@ -1,5 +1,8 @@
+import { closeOfflineStore, OFFLINE_DB } from "./offline-notes";
+
 /**
  * Wipes everything Markling keeps on this device: storage (unsaved edits, offline quick notes),
+ * notes kept for reading offline (offline-notes.ts),
  * IndexedDB, caches and service workers. Called whenever the server says this device has no
  * valid session. Over HTTPS the server's Clear-Site-Data header does the same; this covers
  * plain HTTP and browsers that ignore the header.
@@ -15,6 +18,16 @@ export async function wipeLocalData(): Promise<void> {
   const tasks: Promise<unknown>[] = [];
   if ("caches" in window) {
     tasks.push(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))));
+  }
+  if ("indexedDB" in window) {
+    // By name too: not every browser lists its databases.
+    closeOfflineStore();
+    tasks.push(
+      new Promise((resolve) => {
+        const req = indexedDB.deleteDatabase(OFFLINE_DB);
+        req.onsuccess = req.onerror = () => resolve(undefined);
+      }),
+    );
   }
   if ("indexedDB" in window && typeof indexedDB.databases === "function") {
     tasks.push(

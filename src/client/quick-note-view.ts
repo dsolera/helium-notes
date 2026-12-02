@@ -5,6 +5,7 @@
 import { errorMessage } from "./api";
 import { h } from "./dom";
 import { noteUrl } from "../shared/links";
+import { keptNotesSection } from "./offline-note-view";
 import { defaultNoteName } from "./new-note";
 import { keepQuickDraft, pendingQuickNotes, quickDraft, setQuickDraft, wasSignedIn } from "./quick-notes";
 import type { View } from "./views";
@@ -87,8 +88,9 @@ function firstLine(text: string): string {
 }
 
 /**
- * The screen shown when the server cannot be reached at start (or on a navigation). With a
- * session on this device, it offers a quick note. Try again checks once more; `retry` answers
+ * The screen shown when the server cannot be reached at start (or on a navigation) and the
+ * address is not a note kept on this device. With a session on this device, it offers a quick
+ * note and lists the notes kept for reading offline. Try again checks once more; `retry` answers
  * once the check is done, and the screen says so if it is still shown.
  */
 export function offlineView(err: unknown, retry: () => Promise<void>, notice: string | null = null): View {
@@ -116,6 +118,8 @@ export function offlineView(err: unknown, retry: () => Promise<void>, notice: st
           h("p", { class: "muted" }, "Write it now: it is kept on this device and saved as a new note once the server is back."),
           box.element,
         ),
+      // Notes kept for reading offline (offline-notes.ts), when there are any.
+      box && keptNotesSection(),
     ),
     dispose: box?.dispose,
   };
