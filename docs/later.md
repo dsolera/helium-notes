@@ -14,15 +14,6 @@ Ideas agreed on but deliberately not built yet, with enough context to pick them
 
 **Why later.** It needs a small sync queue over all drafts rather than one saver per open editor, and overlaps with the offline and PWA work (Requirements: Mobile, PWA and offline): the service worker, background sync and quick notes written offline (requirement 34) should share it. "Full offline editing and sync of existing notes" stays out of scope; this only finishes saving edits already made.
 
-## Paths from the top of the notes folder (2026-11-26)
-
-**Today.** Any image or file in the notes folder can be shown or linked from any note with a path relative to that note (from `journal/2026-11-25`, `![Seedlings](../projects/attachments/seedlings.png)`), or by name with `![[seedlings.png]]` (built: decisions.md, "Embedding files by name"). A path starting with `/` is not recognised (a broken image), and spaces need `<…>` or `%20`.
-
-**Idea.** **Paths from the top of the notes folder**: `![](/projects/attachments/seedlings.png)` and `[seed list](/projects/attachments/seed-list.txt)`, resolved against `notes/` instead of the note's folder, and never outside it. Through `/api/file` as today, behind the session.
-
-**Why later.** Relative paths and `![[…]]` already work, and relative paths are what attachments insert (Requirements: 29). Links updated when files move (Requirements: 15) must then update `/…` paths too.
-
-
 ## Delete a note's attachments with it (2026-11-27)
 
 **Today.** Deleting a note deletes only its `.md` file (decisions.md, "Deleting notes"). The images and files it links to stay where they are, even when no other note uses them, and the attachment manager (Requirements: 30) lists them as unused, to delete by hand.
