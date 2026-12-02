@@ -43,15 +43,12 @@ Ideas agreed on but deliberately not built yet, with enough context to pick them
 
 ## Notifications for tasks due today (2026-11-26)
 
-**Today.** Due tasks only show up when you look: in the search page (`is:open due<=today`) or, once built, in a Todo widget. Nothing reminds you.
+**Today.** The in-app part is built (0.31.0; decisions.md, "The due dot: tasks only"). Open tasks overdue or due today put a dot on the menu button, a Due item in the menu that opens `is:open due<=` today, the count before the page title, a dot on the tab's icon, and a badge on the installed app's icon where the Badging API exists (not on Android). All of it shows only while Markling is open, or on the app's icon after it last ran: nothing reminds you when it is closed.
 
-**Idea.** Two levels, the first one useful on its own:
+**Idea.** **Phone notifications (Web Push)**, which would also be the only way to mark the app's icon on Android:
 
-* **Inside the app:** a badge on the Search (or Today) navigation item with the number of open tasks due today or overdue. Tapping it opens `is:open due<=today`. It's refreshed when the app opens or comes back to the foreground. It needs no new permission and works over plain HTTP in development.
-* **Phone notifications (Web Push):**
-  * Once a day, at a time set in Settings (for example 08:00 in `TZ`), one notification: "3 tasks due today, 1 overdue", which opens that search.
-  * A task with a time (`[due: 2026-12-10 15:00]`) also gets its own notification at that time, or a set number of minutes before it.
-  * Then also: the app icon badge (Badging API) on the installed PWA.
+* Once a day, at a set time (for example 08:00 in `TZ`), one notification: "3 tasks due today, 1 overdue", which opens that search.
+* A task with a time (`[due: 2026-12-10 15:00]`) also gets its own notification at that time, or a set number of minutes before it.
 * **How:**
   * The server already knows the tasks (the `tasks` table, indexed by `checked, due`). A timer in the server process checks it at the set time and each minute for timed tasks, and sends Web Push messages.
   * The VAPID keys and the browser subscriptions are kept under `/data`, like sessions.
@@ -59,7 +56,7 @@ Ideas agreed on but deliberately not built yet, with enough context to pick them
   * A task is notified once: what was sent is remembered by note path, line and due value, so a restart or a re-scan doesn't send it again.
   * Times follow `TZ` (README).
 
-**Why later.** Web Push needs HTTPS, a service worker and the installed PWA (Requirements: 31), so it belongs with the offline and PWA work, tested on the NAS staging container. The in-app badge could come earlier, right after the query widget. Requirements should get a new item when this is agreed in detail.
+**Why later.** Web Push needs HTTPS, a service worker and the installed PWA (Requirements: 31), so it belongs with the offline and PWA work, tested on the NAS staging container. Requirements should get a new item when this is agreed in detail.
 
 ## Recurring due dates (2026-11-27)
 
