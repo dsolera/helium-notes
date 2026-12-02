@@ -42,6 +42,7 @@ Markling is built for one person. It should be simple to run, simple to understa
     * lists separated by a blank line stay separate lists (CommonMark would join them into one, and number the second after the first);
     * a **Copy** button on every code block in view mode, always visible, that copies the block's text as written.
 9. The editor is a well-known, actively maintained open-source editor component.
+    * Rich text pasted from another app (a web page, Word, Google Docs) becomes Markdown: bold, italics, strikethrough, links, headings, lists, task lists, quotes, code and tables are kept; fonts, colours and sizes are dropped. Inside code, and with Ctrl+Shift+V (paste as plain text), the plain text is pasted.
 10. External links with any protocol (`https://`, `mailto:`, etc.) are clickable.
 11. Task list items (`- [ ]`, `* [ ]`, `1. [ ]`) can be checked and unchecked in view mode, without entering edit mode.
     * Checking a task with a due date on its line (requirement 21), in a note or a widget, adds `[done: …]` with the device's date at the end of that line, unless it has one already; unchecking a task removes its `[done: …]`. Only the task's own line counts, not the lines or sub-items under it. Typing `[x]` in the editor, or ticking in another app, adds nothing.

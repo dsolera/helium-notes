@@ -10,7 +10,7 @@ import { autocompletion, startCompletion } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab, undo } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { EditorState, type TransactionSpec } from "@codemirror/state";
 import { EditorView, keymap, type KeyBinding } from "@codemirror/view";
 import { classHighlighter, tags as t } from "@lezer/highlight";
@@ -18,6 +18,7 @@ import { api } from "./api";
 import { h } from "./dom";
 import { insertDue, insertLink, insertTag, insertWikilink, toggleTask, toggleWrap } from "./editor-commands";
 import { noteSpacingPlugin } from "./editor-spacing";
+import { htmlToMarkdown } from "./paste-html";
 import { linkCompletion } from "./link-completion";
 import { tagCompletion, type TagCount } from "./tag-completion";
 import {
@@ -161,6 +162,27 @@ function pastedFiles(data: DataTransfer | null): File[] | null {
   return [...data.files];
 }
 
+/** Where pasted text is code: it goes in as it is, never converted from HTML. */
+const CODE_NODES = new Set(["FencedCode", "CodeBlock", "CodeText", "InlineCode", "CodeInfo"]);
+
+function inCode(state: EditorState, pos: number): boolean {
+  for (let node: ReturnType<ReturnType<typeof syntaxTree>["resolveInner"]> | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
+    if (CODE_NODES.has(node.name)) return true;
+  }
+  return false;
+}
+
+/**
+ * Rich text pasted from another app, as Markdown (paste-html.ts), or null to let the editor paste
+ * the plain text: inside code, and when the HTML carries no formatting. Ctrl+Shift+V (paste as
+ * plain text) brings no HTML, so it always pastes plain text.
+ */
+function pastedMarkdown(data: DataTransfer | null, state: EditorState): string | null {
+  const html = data?.getData("text/html");
+  if (!html || inCode(state, state.selection.main.head)) return null;
+  return htmlToMarkdown(html);
+}
+
 export function createEditor(
   parent: HTMLElement,
   content: string,
@@ -249,9 +271,15 @@ export function createEditor(
         EditorView.domEventHandlers({
           paste(event, view) {
             const files = options.onFiles && pastedFiles(event.clipboardData);
-            if (!files) return false;
+            if (files) {
+              event.preventDefault();
+              attach(files, view.state.selection.main.head);
+              return true;
+            }
+            const markdown = pastedMarkdown(event.clipboardData, view.state);
+            if (markdown === null) return false;
             event.preventDefault();
-            attach(files, view.state.selection.main.head);
+            view.dispatch({ ...view.state.replaceSelection(markdown), scrollIntoView: true, userEvent: "input.paste" });
             return true;
           },
           drop(event, view) {
