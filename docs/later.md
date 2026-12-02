@@ -31,35 +31,16 @@ Ideas agreed on but deliberately not built yet, with enough context to pick them
 
 **Why later.** Web Push needs HTTPS, a service worker and the installed PWA (Requirements: 31), so it belongs with the offline and PWA work, tested on the NAS staging container. Requirements should get a new item when this is agreed in detail.
 
-## Recurring due dates (2026-11-27)
+## More for recurring due dates (2026-12-02)
 
-**Today.** A task has one due date (`[due: 2026-12-10]`). A task that repeats, like paying rent or watering the plants, has to be written again by hand each time.
+**Today.** Built in 0.40.0 (decisions.md, "Recurring due dates"): ticking a task with `[due: …]` and `[repeat: …]` in view mode or a widget adds its next occurrence on a new line under it.
 
-**Idea.** A `repeat` attribute beside `due`:
+**Still open:**
 
-```markdown
-- [ ] Pay the rent [due: 2026-12-01] [repeat: monthly]
-- [ ] Water the plants [due: 2026-11-28] [repeat: every 3 days]
-- [ ] Team report [due: 2026-11-27 16:00] [repeat: weekdays]
-```
-
-* **Values:**
-  * `daily`, `weekly`, `monthly`, `yearly`;
-  * `every N days|weeks|months|years`;
-  * `weekdays`;
-  * a day of the week (`monday`), or several (`monday, thursday`).
-  * English only, matching `today` / `tomorrow` in searches. A value Markling doesn't understand is a plain attribute, shown as is.
-* **When ticked** in Markling (view mode, a widget, the editor's task action), the task gets a next occurrence. Two ways, to choose when this is built:
-  * **A new line:** the done task stays ticked as a record, and a copy with the next due date goes under it. The history stays in the note.
-  * **In place:** the same line moves to the next date and stays open, and a `[done: 2026-11-27]` may be added to keep the last date. The note stays short.
-* **Next date:** from the due date, not from the day it was ticked: monthly on the 31st falls on the last day of shorter months. Overdue repeats skip to the first date after today, so ticking a task three weeks late doesn't create three tasks. Any time (`16:00`) is kept. Possibly later: a "from completion" variant (`[repeat: every 2 weeks after done]`).
-* **Search:**
-  * `has:repeat` and `repeat:weekly` already work as attributes.
-  * The task list could mark repeating tasks with a small sign.
-  * The Todo widget and the due-today notifications (above) only see the next occurrence, the one written in the note.
-* **Ticked elsewhere** (another editor, or the file changed on disk): the index notices a ticked repeating task with no next occurrence. Markling never rewrites files on its own while scanning, so it shows "Create the next one" on that task in the Tasks list and the widget, rather than writing silently.
-
-**Why later.** It builds on ticking from the query widget, which comes first, and on the shared date code (values.ts). Choosing between the two "when ticked" styles needs a decision. Requirements 21 should mention `repeat` when it is built.
+* **Ticked elsewhere** (in the editor, in another app, or on disk): no next occurrence is written, since Markling never rewrites files on its own while scanning. The index could notice a ticked repeating task with no open copy after it and offer "Create the next one" on that task in the search page and the widgets.
+* **From completion:** `[repeat: every 2 weeks after done]`, counted from the day it was ticked rather than from the due date.
+* **A small sign** for repeating tasks in task lists, besides the `repeat` attribute already shown.
+* **Months after a short one:** a monthly task due on the 31st steps to the 28th in February, and from that line on to the 28th of each month: the written due date is all Markling knows. Ticking one late skips from the original date and keeps the 31st. An anchor (`[repeat: monthly on 31]`) could keep it, if missed.
 
 ## More for widgets (2026-11-27)
 

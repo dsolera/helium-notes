@@ -1,3 +1,4 @@
+import { nextDue, parseRepeat, writeDate } from "../shared/repeat";
 import { parseDate } from "../shared/values";
 
 /** A task list item's marker: optional blockquote prefixes, a list marker, then `[ ]` or `[x]`. */
@@ -5,6 +6,8 @@ const TASK = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\])/;
 
 /** A `[due: …]` attribute, its value captured. */
 const DUE = /\[due:\s*([^\]]*?)\s*\]/i;
+/** A `[repeat: …]` attribute, its value captured. */
+const REPEAT = /\[repeat:\s*([^\]]*?)\s*\]/i;
 /** A `[done: …]` attribute, with the space before it, so removing it leaves the line as it was. */
 const DONE = /[ \t]*\[done:[^\]]*\]/gi;
 
@@ -20,6 +23,11 @@ const CODE = /(`+)[^`]*?\1/g;
  * adds `[done: doneDate]` at the end of that line, unless it has one already; unchecking any task
  * removes the `[done: …]` from its line. Only the task's own line counts (its first), not the
  * lines or sub-items under it.
+ *
+ * A task that also repeats (`[repeat: monthly]`, repeat.ts) gets its next occurrence when checked
+ * this way: a copy of its line, open, without `[done: …]`, due on the next date (nextDue, from
+ * `doneDate`), right after the item and its sub-items. Not when that copy is already there (ticked,
+ * unticked and ticked again). Unchecking leaves the copy: it may have been changed since.
  */
 export function setTask(source: string, line: number, checked: boolean, doneDate?: string): string | null {
   let start = 0;
@@ -37,13 +45,52 @@ export function setTask(source: string, line: number, checked: boolean, doneDate
   if (!match) return null;
   const at = match[1]!.length;
   let next = text.slice(0, at) + (checked ? "x" : " ") + text.slice(at + 1);
+  let copy: string | null = null;
   if (doneDate !== undefined) {
     const outside = next.slice(match[0].length).replace(CODE, (code) => " ".repeat(code.length));
     const due = DUE.exec(outside);
     if (!checked) next = removeOutsideCode(next, match[0].length);
     else if (due && parseDate(due[1]!) && !/\[done:/i.test(outside)) next = `${next.trimEnd()} [done: ${doneDate}]`;
+    const repeat = checked && due ? REPEAT.exec(outside) : null;
+    const rule = repeat ? parseRepeat(repeat[1]!) : null;
+    const date = rule && due ? nextDue(due[1]!, rule, doneDate) : null;
+    if (due && date) {
+      // The due value's place in the line: in `[due: value]`, after the task's marker.
+      const valueAt = match[0].length + due.index + due[0].indexOf(due[1]!, 4);
+      let open = text.slice(0, valueAt) + writeDate(date, due[1]!) + text.slice(valueAt + due[1]!.length);
+      open = open.slice(0, at) + " " + open.slice(at + 1);
+      copy = removeOutsideCode(open, match[0].length).trimEnd();
+    }
   }
-  return source.slice(0, start) + next + source.slice(end);
+  const updated = source.slice(0, start) + next + source.slice(end);
+  return copy === null ? updated : insertAfterItem(updated, line, text, copy);
+}
+
+/**
+ * `source` with `copy` on a line of its own after the list item starting on `line` (whose text is
+ * `text`): after its continuation lines and sub-items, those indented more than its marker. A
+ * task in a blockquote gets it on the very next line. Nothing changes when that line is the copy
+ * already. The line ending is the note's own (LF or CRLF).
+ */
+function insertAfterItem(source: string, line: number, text: string, copy: string): string {
+  const lines = source.split("\n");
+  const crlf = lines[line]!.endsWith("\r");
+  const bare = (l: string | undefined) => (l ?? "").replace(/\r$/, "");
+  const indent = /^\s*/.exec(text)![0].length;
+  const nested = (l: string) => l.trim() !== "" && /^\s*/.exec(l)![0].length > indent;
+  let last = line;
+  if (!/^\s*>/.test(text)) {
+    for (let j = line + 1; j < lines.length; j++) {
+      const l = bare(lines[j]);
+      if (nested(l)) last = j;
+      else if (l.trim() !== "") break;
+      // A blank line: part of the item only if what follows it is still nested.
+    }
+  }
+  if (bare(lines[last + 1]).trimEnd() === copy) return source;
+  lines.splice(last + 1, 0, copy + (crlf ? "\r" : ""));
+  // The last line of a file without a final newline: the copy becomes the last line, after one.
+  return lines.join("\n");
 }
 
 /** The line without its `[done: …]` attributes, those in inline code left alone. */

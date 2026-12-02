@@ -143,6 +143,15 @@ Terms combine: `is:open #garden due<today` lists the overdue tasks of the notes 
 
 Ticking a task that has a due date on its line, in view mode or in a widget, adds the day it was done: `- [x] Pay the bill [due: 2026-11-28] [done: 2026-12-02]`. Unticking it removes `[done: …]` again. It is an ordinary attribute, so `done:today` or `done>=today-7` finds what was done lately. Typing `[x]` in the editor adds nothing.
 
+A task that comes back has a `repeat` beside its due date. Ticking it, in view mode or in a widget, adds the next one under it, open and due on the next date, and the ticked one stays as a record:
+
+```markdown
+- [x] Pay the rent [due: 2026-12-01] [repeat: monthly] [done: 2026-12-02]
+- [ ] Pay the rent [due: 2027-01-01] [repeat: monthly]
+```
+
+The values: `daily`, `weekly`, `monthly`, `yearly`; `every 3 days` (or weeks, months, years); `weekdays` (Monday to Friday); a day of the week, or several (`monday, thursday`). The next date counts from the due date, not from the day it was ticked, and a time (`16:00`) is kept. Monthly on the 31st falls on the last day of shorter months. A task ticked late gets its next date after today, not a row of overdue ones. A value Markling does not understand is a plain attribute. The next one goes after the task's own sub-items, which it does not copy. Typing `[x]` in the editor adds nothing, as for the done date.
+
 Open tasks that are overdue or due today put a dot on the menu button: red when any is overdue, amber when they are only due today. **Due**, at the top of the menu, shows both counts and opens those tasks (`is:open due<=` today's date). The same dot is drawn on the tab's icon, so it shows in pinned tabs too. Their number also shows before the page title, `(3) Home`, and on the installed app's icon in browsers that support it (Chrome and Edge on a computer, Safari on iPhone; Chrome on Android and Firefox do not). "Today" is the device's date, as for the colours of due dates; a note's own `[due: …]` is not counted.
 
 Dates are written year first, `2026-12-15` or `2026/12/15`, optionally with a time (`2026-12-15 14:30`); both forms are the same date everywhere. Day or month first (`15/12/2026`) is plain text, since `03/04/2026` would be a guess.

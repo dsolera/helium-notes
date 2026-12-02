@@ -58,6 +58,56 @@ describe("tasks", () => {
       expect(setTask("- [x] pay [done: 2026-12-02]", 0, false)).toBe("- [ ] pay [done: 2026-12-02]");
     });
   });
+
+  describe("repeating tasks", () => {
+    const day = "2026-12-02";
+
+    test("ticked: done, and the next one, open, right under it", () => {
+      expect(setTask("- [ ] Pay the rent [due: 2026-12-01] [repeat: monthly]\n", 0, true, day)).toBe(
+        "- [x] Pay the rent [due: 2026-12-01] [repeat: monthly] [done: 2026-12-02]\n- [ ] Pay the rent [due: 2027-01-01] [repeat: monthly]\n",
+      );
+      // The attributes where they were written, the date in the style it was.
+      expect(setTask("- [ ] Report [repeat: weekdays] [due: 2026/12/04 16:00] #work", 0, true, "2026-12-04")).toBe(
+        "- [x] Report [repeat: weekdays] [due: 2026/12/04 16:00] #work [done: 2026-12-04]\n- [ ] Report [repeat: weekdays] [due: 2026/12/07 16:00] #work",
+      );
+    });
+
+    test("ticked late: due after today, not overdue again", () => {
+      expect(setTask("- [ ] Water [due: 2026-11-20] [repeat: every 3 days]", 0, true, day)).toBe(
+        "- [x] Water [due: 2026-11-20] [repeat: every 3 days] [done: 2026-12-02]\n- [ ] Water [due: 2026-12-05] [repeat: every 3 days]",
+      );
+    });
+
+    test("after its sub-items and continuation lines, at its own indentation", () => {
+      const note = "- [ ] Rent [due: 2026-12-01] [repeat: monthly]\n  transfer from savings\n\n  - [ ] check the receipt\n- [ ] other\n";
+      expect(setTask(note, 0, true, day)).toBe(
+        "- [x] Rent [due: 2026-12-01] [repeat: monthly] [done: 2026-12-02]\n  transfer from savings\n\n  - [ ] check the receipt\n- [ ] Rent [due: 2027-01-01] [repeat: monthly]\n- [ ] other\n",
+      );
+      expect(setTask("- parent\n  - [ ] child [due: 2026-12-01] [repeat: daily]\n- next\n", 1, true, day)).toBe(
+        "- parent\n  - [x] child [due: 2026-12-01] [repeat: daily] [done: 2026-12-02]\n  - [ ] child [due: 2026-12-03] [repeat: daily]\n- next\n",
+      );
+    });
+
+    test("ticked again after unticking: no second copy; unticking keeps the copy", () => {
+      const once = setTask("- [ ] Rent [due: 2026-12-01] [repeat: monthly]\n", 0, true, day)!;
+      const unticked = setTask(once, 0, false, day)!;
+      expect(unticked).toBe("- [ ] Rent [due: 2026-12-01] [repeat: monthly]\n- [ ] Rent [due: 2027-01-01] [repeat: monthly]\n");
+      expect(setTask(unticked, 0, true, day)).toBe(once);
+    });
+
+    test("CRLF notes, and attributes in code left alone", () => {
+      expect(setTask("- [ ] a [due: 2026-12-01] [repeat: yearly]\r\nb\r\n", 0, true, day)).toBe(
+        "- [x] a [due: 2026-12-01] [repeat: yearly] [done: 2026-12-02]\r\n- [ ] a [due: 2027-12-01] [repeat: yearly]\r\nb\r\n",
+      );
+      expect(setTask("- [ ] a [due: 2026-12-01] `[repeat: daily]`", 0, true, day)).toBe("- [x] a [due: 2026-12-01] `[repeat: daily]` [done: 2026-12-02]");
+    });
+
+    test("no next one without a due date, with a repeat not understood, or from the editor's plain tick", () => {
+      expect(setTask("- [ ] a [repeat: daily]", 0, true, day)).toBe("- [x] a [repeat: daily]");
+      expect(setTask("- [ ] a [due: 2026-12-01] [repeat: now and then]", 0, true, day)).toBe("- [x] a [due: 2026-12-01] [repeat: now and then] [done: 2026-12-02]");
+      expect(setTask("- [ ] a [due: 2026-12-01] [repeat: daily]", 0, true)).toBe("- [x] a [due: 2026-12-01] [repeat: daily]");
+    });
+  });
 });
 
 function memoryDrafts(): DraftStore & { map: Map<string, Draft> } {
