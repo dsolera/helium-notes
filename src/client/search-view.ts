@@ -4,6 +4,7 @@ import { h } from "./dom";
 import { icon, SEARCH_ICON } from "./header";
 import { fileUrl, noteUrl, attachmentUrl } from "../shared/links";
 import { parseSort } from "../shared/query";
+import { parseRepeat } from "../shared/repeat";
 import { dueState, type DueState } from "../shared/values";
 import type { View, ViewContext } from "./views";
 
@@ -50,6 +51,8 @@ export interface TaskResult {
   text: string;
   checked: boolean;
   due: string | null;
+  /** Its `[repeat: …]` as written (missing from an older server). */
+  repeat?: string | null;
 }
 
 export interface SearchResponse {
@@ -154,10 +157,13 @@ const DUE_LABEL: Record<DueState, string> = { overdue: " (overdue)", today: " (t
 
 /**
  * Under a task: its note, its folder and its due date, coloured by how soon it is (this
- * device's date; styles.css), as `[due: …]` is in a note. Not for a task done.
+ * device's date; styles.css), as `[due: …]` is in a note. Not for a task done. Then, for an open
+ * task that repeats (a due date and a `repeat` Markling reads: shared/repeat.ts), how it repeats,
+ * as written: ticking it adds the next one.
  */
 export function taskDetails(task: TaskResult): HTMLElement {
   const due = task.checked || task.due === null ? null : dueState(task.due, new Date());
+  const repeats = !task.checked && task.due && task.repeat && parseRepeat(task.repeat) ? task.repeat : null;
   return h(
     "span",
     { class: "item-text" },
@@ -165,6 +171,8 @@ export function taskDetails(task: TaskResult): HTMLElement {
     task.folder && ` · ${task.folder}`,
     task.due && " · ",
     task.due && h("span", { class: due ? `task-due due-${due}` : "task-due" }, `due ${task.due}${due ? DUE_LABEL[due] : ""}`),
+    repeats && " · ",
+    repeats && h("span", { class: "task-repeat" }, `repeats ${repeats}`),
   );
 }
 

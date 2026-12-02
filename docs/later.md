@@ -39,7 +39,6 @@ Ideas agreed on but deliberately not built yet, with enough context to pick them
 
 * **Ticked elsewhere** (in the editor, in another app, or on disk): no next occurrence is written, since Markling never rewrites files on its own while scanning. The index could notice a ticked repeating task with no open copy after it and offer "Create the next one" on that task in the search page and the widgets.
 * **From completion:** `[repeat: every 2 weeks after done]`, counted from the day it was ticked rather than from the due date.
-* **A small sign** for repeating tasks in task lists, besides the `repeat` attribute already shown.
 * **Months after a short one:** a monthly task due on the 31st steps to the 28th in February, and from that line on to the 28th of each month: the written due date is all Markling knows. Ticking one late skips from the original date and keeps the 31st. An anchor (`[repeat: monthly on 31]`) could keep it, if missed.
 
 ## More for widgets (2026-11-27)

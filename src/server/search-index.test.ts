@@ -503,6 +503,25 @@ describe("is:note", () => {
 });
 
 describe("attributes and tasks", () => {
+  test("a task's own repeat comes with it, as written", async () => {
+    await writeFile(
+      join(notesDir, "Bills.md"),
+      "- [ ] Rent [due: 2026-12-01] [repeat: Monthly]\n  - [ ] Receipt [due: 2026-12-02]\n- [ ] Plants [repeat: every 3 days]\n",
+    );
+    try {
+      const index = openIndex();
+      await index.ready;
+      const found = index.search(parseQuery("is:open"), 1000).tasks.filter((t) => t.path === "Bills");
+      expect(found.map((t) => [t.text, t.repeat])).toEqual([
+        ["Rent", "Monthly"],
+        ["Receipt", null], // A sub-item does not take its parent's.
+        ["Plants", "every 3 days"],
+      ]);
+    } finally {
+      await rm(join(notesDir, "Bills.md")); // The other tests share the folder.
+    }
+  });
+
   /** 26 November 2026, local time: `today` in queries. */
   const NOW = new Date(2026, 10, 26, 12, 0);
   const find = (index: NoteIndex, q: string) => index.search(parseQuery(q), 30, NOW);

@@ -162,6 +162,8 @@ export interface TaskResult {
   checked: boolean;
   /** Its own due date (YYYY-MM-DD, or with a time), or null. */
   due: string | null;
+  /** Its own `[repeat: …]` as written, or null (shared/repeat.ts reads it). */
+  repeat: string | null;
 }
 
 /**
@@ -1016,7 +1018,16 @@ export class NoteIndex {
       where.push("t.note_id IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)");
       params.push(q.positive.map(ftsTerm).join(" AND "));
     }
-    type Row = { line: number; text: string; checked: number; due: string | null; path: string; name: string; folder: string };
+    type Row = {
+      line: number;
+      text: string;
+      checked: number;
+      due: string | null;
+      repeat: string | null;
+      path: string;
+      name: string;
+      folder: string;
+    };
     const found = (text: string, t: TextTerm) => markTerms(text, [t]) !== null;
     const exact = (r: Row) =>
       q.positive.every((t) => found(r.text, t) || found(r.name, t) || found(r.folder, t)) && !q.negative.some((t) => found(r.text, t));
@@ -1026,7 +1037,9 @@ export class NoteIndex {
     const matching: Row[] = [];
     try {
       const query = this.db.query<Row, (string | number)[]>(
-        `SELECT t.line, t.text, t.checked, t.due, n.path, n.name, n.folder
+        `SELECT t.line, t.text, t.checked, t.due, n.path, n.name, n.folder,
+           (SELECT a.value FROM attributes a WHERE a.note_id = t.note_id AND a.item_line = t.line AND a.name = 'repeat'
+            ORDER BY a.line LIMIT 1) AS repeat
          FROM tasks t JOIN notes n ON n.id = t.note_id
          ${where.length ? "WHERE " + where.join(" AND ") : ""}
          ORDER BY t.checked, t.due IS NULL, t.due, n.path COLLATE NOCASE, t.line
@@ -1049,6 +1062,7 @@ export class NoteIndex {
         text: markTerms(r.text, q.positive.filter((t) => found(r.text, t))) ?? r.text,
         checked: r.checked === 1,
         due: r.due,
+        repeat: r.repeat,
       })),
       moreTasks: matching.length > limit,
     };

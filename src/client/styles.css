@@ -713,6 +713,11 @@ button.danger {
   color: var(--due-soon-fg);
 }
 
+/* "repeats every 3 days" in one piece: the row wraps before it rather than inside it. */
+.task-repeat {
+  white-space: nowrap;
+}
+
 /*
  * While the box is empty (search-view.ts): one quiet line, and a link to the Help dialog's
  * Search section for the full syntax.
