@@ -22,6 +22,42 @@ describe("tasks", () => {
     expect(setTask(note, 6, true)).toBeNull();
     expect(setTask(note, 99, true)).toBeNull();
   });
+
+  describe("the done date", () => {
+    const day = "2026-12-02";
+    const tick = (line: string, checked = true) => setTask(line, 0, checked, day);
+
+    test("ticking a task with a due date adds [done: …] at the end of its line", () => {
+      expect(tick("- [ ] pay [due: 2026-11-28]")).toBe("- [x] pay [due: 2026-11-28] [done: 2026-12-02]");
+      expect(tick("- [ ] pay [due: 2026/11/28] #bills  ")).toBe("- [x] pay [due: 2026/11/28] #bills [done: 2026-12-02]");
+      expect(tick("1. [ ] pay [Due: 2026-11-28 14:30]")).toBe("1. [x] pay [Due: 2026-11-28 14:30] [done: 2026-12-02]");
+    });
+
+    test("only for a real due date on the task's own line, and never twice", () => {
+      expect(tick("- [ ] no date")).toBe("- [x] no date");
+      expect(tick("- [ ] someday [due: later]")).toBe("- [x] someday [due: later]");
+      expect(tick("- [ ] code `[due: 2026-11-28]`")).toBe("- [x] code `[due: 2026-11-28]`");
+      expect(tick("- [ ] pay [due: 2026-11-28] [done: 2026-11-30]")).toBe("- [x] pay [due: 2026-11-28] [done: 2026-11-30]");
+      expect(setTask("- [ ] parent\n  - [ ] child [due: 2026-11-28]\n", 0, true, day)).toBe("- [x] parent\n  - [ ] child [due: 2026-11-28]\n");
+    });
+
+    test("unticking removes it, wherever it is on the line, and leaves the rest", () => {
+      expect(tick("- [x] pay [due: 2026-11-28] [done: 2026-12-02]", false)).toBe("- [ ] pay [due: 2026-11-28]");
+      expect(tick("- [x] pay [done: 2026-12-01] [due: 2026-11-28] #bills", false)).toBe("- [ ] pay [due: 2026-11-28] #bills");
+      expect(tick("- [x] no due [done: 2026-12-01]", false)).toBe("- [ ] no due");
+      expect(tick("- [x] code `[done: x]`", false)).toBe("- [ ] code `[done: x]`");
+    });
+
+    test("keeps the other lines and CRLF line endings", () => {
+      expect(setTask("a\r\n- [ ] b [due: 2026-11-28]\r\nc\r\n", 1, true, day)).toBe("a\r\n- [x] b [due: 2026-11-28] [done: 2026-12-02]\r\nc\r\n");
+      expect(setTask("a\r\n- [x] b [done: 2026-12-02]\r\n", 1, false, day)).toBe("a\r\n- [ ] b\r\n");
+    });
+
+    test("without a date, only the box changes", () => {
+      expect(setTask("- [ ] pay [due: 2026-11-28]", 0, true)).toBe("- [x] pay [due: 2026-11-28]");
+      expect(setTask("- [x] pay [done: 2026-12-02]", 0, false)).toBe("- [ ] pay [done: 2026-12-02]");
+    });
+  });
 });
 
 function memoryDrafts(): DraftStore & { map: Map<string, Draft> } {

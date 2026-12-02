@@ -13,6 +13,7 @@ import { createRenderer } from "./markdown";
 import { noteItem } from "./search-view";
 import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, type SaveState } from "./saver";
 import { setTask } from "./tasks";
+import { localDate } from "../shared/values";
 import { createToc, headingAt, scrollToHeading, type Toc } from "./toc";
 import { fillWidgets } from "./widget-view";
 import { ATTACH_ICON, formattingToolbar, type Toolbar } from "./toolbar";
@@ -653,7 +654,7 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   /** Checks or unchecks a task in view mode and saves the note (Requirements: 11). */
   async function toggleTask(article: HTMLElement, box: HTMLInputElement): Promise<void> {
-    const next = note && setTask(note.content, Number(box.dataset.line), box.checked);
+    const next = note && setTask(note.content, Number(box.dataset.line), box.checked, localDate(new Date()));
     if (!note || next === null) {
       box.checked = !box.checked;
       return;
@@ -662,10 +663,18 @@ export function noteView(path: string, ctx: ViewContext): View {
     boxes.forEach((b) => (b.disabled = true));
     try {
       const { version, modified } = await api<{ version: string; modified?: number }>("PUT", `/api/note?path=${enc}`, { content: next, base: note.version });
+      const boxOnly = next === setTask(note.content, Number(box.dataset.line), box.checked);
       note = { content: next, version, modified };
-      // The note's own widgets may list this task: show them as saved (the index already is).
-      fillWidgets(article, widgetOptions);
-      boxes.forEach((b) => (b.disabled = false));
+      if (boxOnly) {
+        // The note's own widgets may list this task: show them as saved (the index already is).
+        fillWidgets(article, widgetOptions);
+        boxes.forEach((b) => (b.disabled = false));
+      } else {
+        // A done date was added or removed: draw the note again, where it was, to show it.
+        const y = window.scrollY;
+        showView();
+        window.scrollTo(0, y);
+      }
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         message("This note was changed somewhere else. Here is the latest version; check the task again if needed.");

@@ -36,7 +36,7 @@ const WRITING: Row[] = [
   ["#tag", "a tag; #garden/veg is under #garden"],
   ["[status: active]", "an attribute: of the note, or of the list item it is in"],
   ["[due: 2026-12-15]", "a due date, for a note or a task; 2026/12/15 works too. Open tasks overdue or due today put a dot on the menu"],
-  ["- [ ] task", "a task, ticked in view mode"],
+  ["- [ ] task", "a task, ticked in view mode; ticking one with a due date adds [done: today's date]"],
   ["==text==", "highlighted"],
 ];
 

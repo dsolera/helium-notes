@@ -44,6 +44,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 9. The editor is a well-known, actively maintained open-source editor component.
 10. External links with any protocol (`https://`, `mailto:`, etc.) are clickable.
 11. Task list items (`- [ ]`, `* [ ]`, `1. [ ]`) can be checked and unchecked in view mode, without entering edit mode.
+    * Checking a task with a due date on its line (requirement 21), in a note or a widget, adds `[done: …]` with the device's date at the end of that line, unless it has one already; unchecking a task removes its `[done: …]`. Only the task's own line counts, not the lines or sub-items under it. Typing `[x]` in the editor, or ticking in another app, adds nothing.
 
 ### Links
 

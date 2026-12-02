@@ -21,6 +21,7 @@ import { createParser, extractNote } from "../shared/markdown-parse";
 import { parseTagsWidget, parseWidget, rowsShown, tagsWidgetQuery, tagTree, type QueryWidget, type TagNode, type TagsWidget } from "../shared/widgets";
 import { fileItem, lineAnchor, markedText, noteItem, taskDetails, type SearchResponse, type TaskResult } from "./search-view";
 import { setTask } from "./tasks";
+import { localDate } from "../shared/values";
 
 let parser: ReturnType<typeof createParser> | null = null;
 
@@ -246,7 +247,7 @@ async function tick(task: TaskResult, box: HTMLInputElement, el: HTMLElement, w:
     const note = await api<{ content: string; version: string }>("GET", `/api/note?path=${enc}`);
     parser ??= createParser();
     const now = extractNote(parser, note.content, task.path).tasks.find((t) => t.line === task.line);
-    const next = now && now.text === plain(task.text) ? setTask(note.content, task.line, box.checked) : null;
+    const next = now && now.text === plain(task.text) ? setTask(note.content, task.line, box.checked, localDate(new Date())) : null;
     if (next === null) {
       await fill(el, w, options);
       showNotice(el, `${task.name} changed: here are the latest results. Tick the task again if needed.`);
