@@ -713,7 +713,7 @@ button.danger {
   color: var(--due-soon-fg);
 }
 
-/* "repeats every 3 days" in one piece: the row wraps before it rather than inside it. */
+/* "every 3 days" in one piece: the row wraps before it rather than inside it. */
 .task-repeat {
   white-space: nowrap;
 }

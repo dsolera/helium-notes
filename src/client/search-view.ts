@@ -172,7 +172,7 @@ export function taskDetails(task: TaskResult): HTMLElement {
     task.due && " · ",
     task.due && h("span", { class: due ? `task-due due-${due}` : "task-due" }, `due ${task.due}${due ? DUE_LABEL[due] : ""}`),
     repeats && " · ",
-    repeats && h("span", { class: "task-repeat" }, `repeats ${repeats}`),
+    repeats && h("span", { class: "task-repeat" }, repeats),
   );
 }
 
