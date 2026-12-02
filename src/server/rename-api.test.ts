@@ -42,12 +42,12 @@ afterEach(async () => {
 const read = (path: string) => readFile(join(notes, path + ".md"), "utf8");
 const exists = (path: string) => stat(join(notes, path)).then(() => true, () => false);
 
-async function rename(path: string, to: string, base?: string): Promise<Response> {
+async function rename(path: string, to: string, base?: string, attachments?: unknown): Promise<Response> {
   return api.fetch(
     new Request("http://markling.test/api/note/rename", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: cookie },
-      body: JSON.stringify({ path, to, base: base ?? noteVersion(await read(path).catch(() => "")) }),
+      body: JSON.stringify({ path, to, base: base ?? noteVersion(await read(path).catch(() => "")), attachments }),
     }),
     {},
   );
@@ -170,6 +170,64 @@ describe("refused", () => {
     expect((await post("not json")).status).toBe(400);
     expect((await post(JSON.stringify({ path: "Welcome", to: "X" }))).status).toBe(400);
     expect((await post(JSON.stringify({ path: "Welcome", to: "X", base: "v" }), false)).status).toBe(401);
+  });
+});
+
+describe("with its attachments", () => {
+  const OWN = ["projects/attachments/garden-layout.svg", "projects/attachments/seedlings.png"];
+  type Moved = { path: string; version: string; updated: string[]; moved: { from: string; to: string }[] };
+
+  test("they go to the attachments folder of its new folder, and its links follow", async () => {
+    const res = await rename("projects/Garden plan", "archive/2026/Garden plan", undefined, OWN);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Moved;
+    expect(body.moved).toEqual([
+      { from: "projects/attachments/garden-layout.svg", to: "archive/2026/attachments/garden-layout.svg" },
+      { from: "projects/attachments/seedlings.png", to: "archive/2026/attachments/seedlings.png" },
+    ]);
+    expect(body.updated).toEqual(["Markdown showcase"]);
+    const moved = await read("archive/2026/Garden plan");
+    expect(body.version).toBe(noteVersion(moved));
+    expect(moved).toContain("![Layout of the beds](attachments/garden-layout.svg)");
+    expect(moved).toContain("![Seedlings in the tray](attachments/seedlings.png)");
+    // Not asked for (Markdown showcase uses it too): it stays, and the link reaches it.
+    expect(moved).toContain("[seed-list.txt](../../projects/attachments/seed-list.txt)");
+    expect(await exists("projects/attachments/seedlings.png")).toBe(false);
+    expect(await exists("archive/2026/attachments/seedlings.png")).toBe(true);
+    expect(index.fileUsers("archive/2026/attachments/seedlings.png")).toEqual(["archive/2026/Garden plan"]);
+  });
+
+  test("a file other notes use is moved when asked, and their links follow", async () => {
+    const res = await rename("projects/Garden plan", "archive/Garden plan", undefined, ["projects/attachments/seed-list.txt"]);
+    const body = (await res.json()) as Moved;
+    expect(body.moved).toEqual([{ from: "projects/attachments/seed-list.txt", to: "archive/attachments/seed-list.txt" }]);
+    expect(body.updated).toEqual(["Markdown showcase"]);
+    expect(await read("Markdown showcase")).toContain("[seed list](archive/attachments/seed-list.txt)");
+  });
+
+  test("a name taken there gets a number; files it does not use are not moved", async () => {
+    await mkdir(join(notes, "archive/attachments"), { recursive: true });
+    await writeFile(join(notes, "archive/attachments/seedlings.png"), "other");
+    const res = await rename("projects/Garden plan", "archive/Garden plan", undefined, [
+      "projects/attachments/seedlings.png",
+      "attachments/hills-at-sunset.png",
+    ]);
+    const body = (await res.json()) as Moved;
+    expect(body.moved).toEqual([{ from: "projects/attachments/seedlings.png", to: "archive/attachments/seedlings 2.png" }]);
+    expect(await read("archive/Garden plan")).toContain("![Seedlings in the tray](attachments/seedlings%202.png)");
+    expect(await readFile(join(notes, "archive/attachments/seedlings.png"), "utf8")).toBe("other");
+    expect(await exists("attachments/hills-at-sunset.png")).toBe(true);
+  });
+
+  test("a rename within its folder moves nothing", async () => {
+    const res = await rename("projects/Garden plan", "projects/Vegetable garden", undefined, OWN);
+    expect(((await res.json()) as Moved).moved).toEqual([]);
+    expect(await exists("projects/attachments/seedlings.png")).toBe(true);
+  });
+
+  test("a list that is not one is refused, and nothing moves", async () => {
+    expect((await rename("projects/Garden plan", "archive/Garden plan", undefined, "seedlings.png")).status).toBe(400);
+    expect(await exists("projects/Garden plan.md")).toBe(true);
   });
 });
 

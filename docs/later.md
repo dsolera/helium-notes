@@ -14,24 +14,6 @@ Ideas agreed on but deliberately not built yet, with enough context to pick them
 
 **Why later.** It needs a small sync queue over all drafts rather than one saver per open editor, and overlaps with the offline and PWA work (Requirements: Mobile, PWA and offline): the service worker, background sync and quick notes written offline (requirement 34) should share it. "Full offline editing and sync of existing notes" stays out of scope; this only finishes saving edits already made.
 
-## Delete a note's attachments with it (2026-11-27)
-
-**Today.** Deleting a note deletes only its `.md` file (decisions.md, "Deleting notes"). The images and files it links to stay where they are, even when no other note uses them, and the attachment manager (Requirements: 30) lists them as unused, to delete by hand.
-
-**Idea.** When the note being deleted links to attachments, the confirmation modal **may** also offer to delete them, never by default:
-
-* Only the attachments no other note uses. The index knows which notes link to each file (`fileUsers`, as the attachment manager uses). Files still used elsewhere are not offered. The modal may say how many of those there are.
-* An unticked checkbox, "Also delete 3 attachments only this note uses", which lists them (name, and folder if not `attachments/` next to the note) and can be expanded. Nothing extra is deleted unless it is ticked.
-* The server checks again when deleting, in the same queue, so a note that started using the file meanwhile keeps it. It then deletes the note and those files together, and removes the folders left empty (`removeEmptyFolders`, as for notes): an `attachments/` folder emptied this way goes too.
-
-**Why later.** The attachment manager covers it by hand (its Unused filter). Doing it from the delete dialog is a convenience, built when missed.
-
-## Move a note's attachments with it (2026-11-27)
-
-**Today.** Attachments are kept in one `attachments/` folder per note folder (decided: decisions.md, "Attaching files"). When a note is moved to another folder, its attachments stay where they are, and its links are rewritten to point back to them (decisions.md, "Renaming and moving notes"). After a few moves, a note's images can live far from it. The attachment manager (Requirements: 30) can move them by hand.
-
-**Idea.** The note's Rename dialog offers, when the folder changes, to move along the attachments only that note uses (the index knows: `fileUsers`), unticked or ticked by default (to decide). Files used by other notes stay, and their links keep working.
-
 ## Notifications for tasks due today (2026-11-26)
 
 **Today.** The in-app part is built (0.31.0; decisions.md, "The due dot: tasks only"). Open tasks overdue or due today put a dot on the menu button, a Due item in the menu that opens `is:open due<=` today, the count before the page title, a dot on the tab's icon, and a badge on the installed app's icon where the Badging API exists (not on Android). All of it shows only while Markling is open, or on the app's icon after it last ran: nothing reminds you when it is closed.

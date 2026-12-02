@@ -14,6 +14,7 @@ import { createRenderer } from "./markdown";
 import { forgetNote, keepIndex, keepNote, moveNote } from "./offline-notes";
 import { keptNoteBody } from "./offline-note-view";
 import { noteItem } from "./search-view";
+import { attachmentsOption, loadAttachments } from "./note-attachments";
 import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, type SaveState } from "./saver";
 import { setTask } from "./tasks";
 import { localDate } from "../shared/values";
@@ -429,6 +430,21 @@ export function noteView(path: string, ctx: ViewContext): View {
       enterkeyhint: "done",
     });
     const error = h("p", { class: "error", role: "alert" });
+    // The attachments only this note uses, offered (ticked) once its folder changes.
+    const along = h("div", { hidden: true });
+    let alongBox: HTMLInputElement | null = null;
+    let own: string[] = [];
+    const typedFolder = () => folderInput.value.trim().replace(/^\/+|\/+$/g, "");
+    const showAlong = () => (along.hidden = !alongBox || typedFolder() === folder);
+    folderInput.addEventListener("input", showAlong);
+    void loadAttachments(path).then((found) => {
+      const option = found && attachmentsOption("move", found, path, true);
+      if (!option || !found) return;
+      own = found.own;
+      alongBox = option.box;
+      along.append(option.element);
+      showAlong();
+    });
     const submit = h("button", { type: "submit", class: "primary" }, "Rename");
     const dialog = h(
       "dialog",
@@ -439,6 +455,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         h("h2", { id: "rename-title" }, "Rename, move or delete"),
         field("Name", nameInput),
         field("Folder", folderInput),
+        along,
         error,
         h(
           "div",
@@ -464,7 +481,7 @@ export function noteView(path: string, ctx: ViewContext): View {
 
     async function rename(): Promise<void> {
       const newName = nameInput.value.trim();
-      const newFolder = folderInput.value.trim().replace(/^\/+|\/+$/g, "");
+      const newFolder = typedFolder();
       if (!newName) return void (error.textContent = "The name cannot be empty.");
       if (newName.includes("/")) return void (error.textContent = "A name cannot contain /: to move the note, change its folder.");
       if (newName.startsWith(".") || newFolder.split("/").some((s) => s.startsWith("."))) {
@@ -475,10 +492,11 @@ export function noteView(path: string, ctx: ViewContext): View {
       submit.disabled = true;
       error.textContent = "";
       try {
-        const result = await api<{ path: string; updated: string[] }>("POST", "/api/note/rename", {
+        const result = await api<{ path: string; updated: string[]; moved?: { from: string; to: string }[] }>("POST", "/api/note/rename", {
           path,
           to,
           base: current.version,
+          attachments: newFolder !== folder && alongBox?.checked ? own : [],
         });
         // Unsaved edits kept on this device follow the note.
         const draft = drafts.get(path);
@@ -489,7 +507,10 @@ export function noteView(path: string, ctx: ViewContext): View {
         // So does its copy kept for reading offline.
         await moveNote(path, result.path);
         const n = result.updated.length;
-        const what = noteFolder(result.path) === folder ? "Renamed" : noteName(result.path) === name ? "Moved" : "Renamed and moved";
+        const m = result.moved?.length ?? 0;
+        const what =
+          (noteFolder(result.path) === folder ? "Renamed" : noteName(result.path) === name ? "Moved" : "Renamed and moved") +
+          (m ? ` with ${m} ${m === 1 ? "attachment" : "attachments"}` : "");
         showToast(n ? `${what}. Links updated in ${n} ${n === 1 ? "note" : "notes"}.` : `${what}. No other note linked to it.`);
         dialog.close();
         // The old address no longer exists: replace it rather than adding a step to go back to.
@@ -531,6 +552,17 @@ export function noteView(path: string, ctx: ViewContext): View {
     const error = h("p", { class: "error", role: "alert" });
     const submit = h("button", { type: "button", class: "danger", onclick: () => void remove() }, "Delete");
     const where = folder ? ` in ${folder}` : "";
+    // The attachments only this note uses, offered unticked once listed.
+    const extra = h("div", {});
+    let extraBox: HTMLInputElement | null = null;
+    let own: string[] = [];
+    void loadAttachments(path).then((found) => {
+      const option = found && attachmentsOption("delete", found, path, false);
+      if (!option || !found) return;
+      own = found.own;
+      extraBox = option.box;
+      extra.append(option.element);
+    });
     const dialog = h(
       "dialog",
       { class: "dialog delete-dialog", "aria-labelledby": "delete-title", "aria-describedby": "delete-text" },
@@ -547,6 +579,7 @@ export function noteView(path: string, ctx: ViewContext): View {
           ),
         drafts.get(path) && h("p", {}, "The unsaved changes this device kept for it are deleted too."),
       ),
+      extra,
       error,
       h(
         "div",
@@ -561,11 +594,19 @@ export function noteView(path: string, ctx: ViewContext): View {
       submit.disabled = true;
       error.textContent = "";
       try {
-        await api("DELETE", `/api/note?path=${enc}`, { base: current.version });
+        const result = await api<{ deleted?: string[]; kept?: string[] }>("DELETE", `/api/note?path=${enc}`, {
+          base: current.version,
+          attachments: extraBox?.checked ? own : [],
+        });
         drafts.remove(path);
         void forgetNote(path);
         dialog.close();
-        showToast(`Deleted "${name}"${where}.`);
+        const d = result.deleted?.length ?? 0;
+        const k = result.kept?.length ?? 0;
+        showToast(
+          `Deleted "${name}"${where}${d ? ` and ${d} ${d === 1 ? "attachment" : "attachments"}` : ""}.` +
+            (k ? ` ${k} ${k === 1 ? "attachment was" : "attachments were"} kept: another note uses ${k === 1 ? "it" : "them"} now.` : ""),
+        );
         history.replaceState(null, "", "/");
         ctx.restart();
       } catch (err) {

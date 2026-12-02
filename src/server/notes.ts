@@ -125,6 +125,25 @@ export async function removeEmptyFolders(notesDir: string, file: string): Promis
   }
 }
 
+/** A list of paths sent by the client: missing is none, anything but strings is refused (null). */
+function stringList(value: unknown): string[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 1000 || !value.every((v) => typeof v === "string")) return null;
+  return [...new Set(value as string[])];
+}
+
+/**
+ * Where an attachment of a note moved from `oldFolder` to `newFolder` goes with it: the
+ * `attachments` folder of the new folder (decisions.md, "Attaching files"), keeping any subfolder
+ * it had inside the old one's (`attachments/2026/x.png`); a file anywhere else goes there by its
+ * name alone.
+ */
+export function moveTarget(file: string, oldFolder: string, newFolder: string): string {
+  const from = oldFolder ? `${oldFolder}/${ATTACHMENTS_DIR}/` : `${ATTACHMENTS_DIR}/`;
+  const rest = file.startsWith(from) ? file.slice(from.length) : file.slice(file.lastIndexOf("/") + 1);
+  return newFolder ? `${newFolder}/${ATTACHMENTS_DIR}/${rest}` : `${ATTACHMENTS_DIR}/${rest}`;
+}
+
 /** A note file found in the notes folder, with what the index compares to notice changes. */
 export interface NoteFile {
   path: string;
@@ -312,12 +331,99 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
    * whose links were updated.
    */
   const md = createParser();
+
+  /**
+   * Moves the attachment at `path` to `to` (paths in the notes folder, with their extensions) and
+   * rewrites the links to it in every note (rename.ts, rewriteFileLinks), removing the folder it
+   * leaves when left empty. Called inside the write queue. The notes whose links changed, sorted,
+   * or why nothing was done.
+   */
+  async function moveAttachment(
+    path: string,
+    to: string,
+  ): Promise<{ updated: string[] } | { error: string; status: 400 | 404 | 409 }> {
+    const source = isNoteName(path) ? null : await resolveNotePath(notesDir, path);
+    if (!source) return { error: "not_found", status: 404 };
+    if (to === path) return { updated: [] };
+    const target = await resolveWritablePath(notesDir, to);
+    if (!target) return { error: "invalid_name", status: 400 };
+    const sameFile = (await realpath(target).catch(() => null)) === source;
+    if (!sameFile && (await stat(target).catch(() => null))) return { error: "exists", status: 409 };
+
+    await index.rescan();
+    const filesBefore = index.allFiles().includes(path) ? index.allFiles() : [...index.allFiles(), path];
+    const filesAfter = [...filesBefore.filter((f) => f !== path), to];
+    const writes = new Map<string, string>();
+    for (const p of new Set([...index.fileUsers(path), ...index.embedCandidates(to)])) {
+      const file = await resolveNotePath(notesDir, p + NOTE_EXT);
+      if (!file) continue;
+      const text = await Bun.file(file).text();
+      const lines = new Set(extractNote(md, text, p).links.map((l) => l.line));
+      const next = rewriteFileLinks(text, p, lines, path, to, filesBefore, filesAfter);
+      if (next !== null) writes.set(p, next);
+    }
+
+    await mkdir(dirname(target), { recursive: true });
+    if (sameFile) {
+      const tmp = join(dirname(source), `.markling-${randomBytes(6).toString("hex")}.tmp`);
+      await rename(source, tmp);
+      await rename(tmp, target);
+    } else {
+      await rename(source, target);
+      await removeEmptyFolders(notesDir, source);
+    }
+    const updated: string[] = [];
+    for (const [p, text] of writes) {
+      const file = await resolveNotePath(notesDir, p + NOTE_EXT);
+      if (!file) continue;
+      await writeAtomically(file, text);
+      updated.push(p);
+    }
+    await index.rescan();
+    return { updated: updated.sort((a, b) => a.localeCompare(b)) };
+  }
+
+  /**
+   * Moves the attachments in `files` that the note now at `note` uses (the others are skipped)
+   * to the `attachments` folder of its new folder (moveTarget), each with the links to it in
+   * every note rewritten, those of other notes too. A name taken there gets a number, as when
+   * attaching. Called inside the write queue, after the note moved. What moved, and the other
+   * notes whose links changed.
+   */
+  async function moveAttachmentsAlong(
+    files: string[],
+    note: string,
+    oldFolder: string,
+  ): Promise<{ moved: { from: string; to: string }[]; updated: string[] }> {
+    const moved: { from: string; to: string }[] = [];
+    const updated = new Set<string>();
+    for (const file of files) {
+      if (!index.fileUsers(file).includes(note)) continue; // Not this note's: never moved here.
+      const wanted = moveTarget(file, oldFolder, noteFolder(note));
+      const slash = wanted.lastIndexOf("/");
+      let result: Awaited<ReturnType<typeof moveAttachment>> | null = null;
+      let to = wanted;
+      for (let n = 1; n < 1000; n++) {
+        to = wanted.slice(0, slash + 1) + numberedName(wanted.slice(slash + 1), n);
+        if (to === file) break;
+        result = await moveAttachment(file, to);
+        if (!("error" in result) || result.error !== "exists") break;
+      }
+      if (to === file || !result || "error" in result) continue;
+      moved.push({ from: file, to });
+      for (const p of result.updated) if (p !== note) updated.add(p);
+    }
+    return { moved, updated: [...updated].sort((a, b) => a.localeCompare(b)) };
+  }
+
   r.post("/note/rename", async (c) => {
-    const body = (await c.req.json().catch(() => null)) as { path?: unknown; to?: unknown; base?: unknown } | null;
+    const body = (await c.req.json().catch(() => null)) as { path?: unknown; to?: unknown; base?: unknown; attachments?: unknown } | null;
     if (!body || typeof body.path !== "string" || typeof body.to !== "string" || typeof body.base !== "string") {
       return c.json({ error: "invalid_request" }, 400);
     }
     const { path, to, base } = body as { path: string; to: string; base: string };
+    const along = stringList(body.attachments);
+    if (!along) return c.json({ error: "invalid_request" }, 400);
     // Home is shown at `/` and stays where it is (shared/home.ts).
     if (path === HOME_PATH) return c.json({ error: "home" }, 403);
     if (!validNotePath(to)) return c.json({ error: "invalid_name" }, 400);
@@ -329,7 +435,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
       if (noteVersion(content) !== base) {
         return c.json({ error: "conflict", version: noteVersion(content), content }, 409);
       }
-      if (to === path) return c.json({ path, version: base, updated: [] });
+      if (to === path) return c.json({ path, version: base, updated: [], moved: [] });
       const target = await resolveWritablePath(notesDir, to + NOTE_EXT);
       if (!target) return c.json({ error: "invalid_name" }, 400);
       // Another note there; but a change of case only, on a file system that ignores case, finds
@@ -364,18 +470,28 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
         await rename(source, target);
         await removeEmptyFolders(notesDir, source); // The folder it leaves, if left empty.
       }
-      const moved = writes.get(path);
-      if (moved !== undefined) await writeAtomically(target, moved);
-      const updated: string[] = [];
+      const rewritten = writes.get(path);
+      if (rewritten !== undefined) await writeAtomically(target, rewritten);
+      const updated = new Set<string>();
       for (const [p, text] of writes) {
         if (p === path) continue;
         const file = await resolveNotePath(notesDir, p + NOTE_EXT);
         if (!file) continue;
         await writeAtomically(file, text);
-        updated.push(p);
+        updated.add(p);
       }
       await index.rescan();
-      return c.json({ path: to, version: noteVersion(moved ?? content), updated: updated.sort((a, b) => a.localeCompare(b)) });
+      // Its attachments, when asked and its folder changed; its links to them change too.
+      const carried =
+        along.length && noteFolder(path) !== noteFolder(to) ? await moveAttachmentsAlong(along, to, noteFolder(path)) : { moved: [], updated: [] };
+      for (const p of carried.updated) updated.add(p);
+      const final = carried.moved.length ? await Bun.file(target).text() : (rewritten ?? content);
+      return c.json({
+        path: to,
+        version: noteVersion(final),
+        updated: [...updated].sort((a, b) => a.localeCompare(b)),
+        moved: carried.moved,
+      });
     });
     writing = result.then(
       () => {},
@@ -387,16 +503,20 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
   /**
    * Deletes a note: `DELETE /api/note?path=…` with `{base}`, the version the client has. When the
    * note changed since, nothing is deleted and 409 returns the current version, as for a save, so
-   * changes made elsewhere are never lost unseen. Only the note's file goes, and the folders that
-   * leaves empty; its attachments and the links to it in other notes (shown as missing from then
-   * on) stay.
+   * changes made elsewhere are never lost unseen. The note's file goes, and the folders that
+   * leaves empty; the links to it in other notes stay (shown as missing from then on). Its
+   * attachments stay too, except those listed in `attachments` (paths in the notes folder) that
+   * it uses and that no other note uses once it is gone: checked here, in the queue, so a file
+   * another note started using meanwhile is kept (`kept`). Answers what was deleted.
    * Home cannot be deleted (403). In the same queue as saves and renames.
    */
   r.delete("/note", async (c) => {
     const path = c.req.query("path") ?? "";
-    const body = (await c.req.json().catch(() => null)) as { base?: unknown } | null;
+    const body = (await c.req.json().catch(() => null)) as { base?: unknown; attachments?: unknown } | null;
     if (!body || typeof body.base !== "string") return c.json({ error: "invalid_request" }, 400);
     const base = body.base;
+    const asked = stringList(body.attachments);
+    if (!asked) return c.json({ error: "invalid_request" }, 400);
     if (path === HOME_PATH) return c.json({ error: "home" }, 403);
 
     const result = writing.then(async () => {
@@ -406,10 +526,26 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
       if (noteVersion(content) !== base) {
         return c.json({ error: "conflict", version: noteVersion(content), content }, 409);
       }
+      // Only files this note uses, as the index has them now.
+      if (asked.length) await index.rescan();
+      const own = asked.filter((f) => !isNoteName(f) && index.fileUsers(f).includes(path));
       await rm(file);
       await removeEmptyFolders(notesDir, file);
       await index.rescan().catch(() => {}); // The next re-scan catches up.
-      return c.json({ path });
+      const deleted: string[] = [];
+      const kept: string[] = [];
+      for (const f of own) {
+        const target = index.fileUsers(f).length ? null : await resolveNotePath(notesDir, f);
+        if (!target) {
+          kept.push(f);
+          continue;
+        }
+        await rm(target);
+        await removeEmptyFolders(notesDir, target);
+        deleted.push(f);
+      }
+      if (deleted.length) await index.rescan().catch(() => {});
+      return c.json({ path, deleted, kept });
     });
     writing = result.then(
       () => {},
@@ -484,9 +620,16 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
    * notes folder that is not a note, with its size and the notes using it, and (`missing`) the
    * files notes link to that are not there, with those notes. The index is brought
    * up to date first, so a file just added or removed by another tool is listed as it is.
+   * With `?note=…` (a note's path), only the files that note uses, and no missing ones: what the
+   * Delete and Rename dialogs offer to delete or move with it (`usedIn` tells which only it uses).
    */
   r.get("/attachments", async (c) => {
     await index.rescan().catch(() => {});
+    const note = c.req.query("note");
+    if (note !== undefined) {
+      const files = index.attachments().filter((f) => f.usedIn.some((u) => u.path === note));
+      return c.json({ files }, 200, { "Cache-Control": "no-store" });
+    }
     return c.json({ files: index.attachments(), missing: index.missingFiles() }, 200, { "Cache-Control": "no-store" });
   });
 
@@ -506,45 +649,9 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
     if (!validAttachmentPath(to)) return c.json({ error: "invalid_name" }, 400);
 
     const result = writing.then(async () => {
-      const source = isNoteName(path) ? null : await resolveNotePath(notesDir, path);
-      if (!source) return c.json({ error: "not_found" }, 404);
-      if (to === path) return c.json({ path, updated: [] });
-      const target = await resolveWritablePath(notesDir, to);
-      if (!target) return c.json({ error: "invalid_name" }, 400);
-      const sameFile = (await realpath(target).catch(() => null)) === source;
-      if (!sameFile && (await stat(target).catch(() => null))) return c.json({ error: "exists" }, 409);
-
-      await index.rescan();
-      const filesBefore = index.allFiles().includes(path) ? index.allFiles() : [...index.allFiles(), path];
-      const filesAfter = [...filesBefore.filter((f) => f !== path), to];
-      const writes = new Map<string, string>();
-      for (const p of new Set([...index.fileUsers(path), ...index.embedCandidates(to)])) {
-        const file = await resolveNotePath(notesDir, p + NOTE_EXT);
-        if (!file) continue;
-        const text = await Bun.file(file).text();
-        const lines = new Set(extractNote(md, text, p).links.map((l) => l.line));
-        const next = rewriteFileLinks(text, p, lines, path, to, filesBefore, filesAfter);
-        if (next !== null) writes.set(p, next);
-      }
-
-      await mkdir(dirname(target), { recursive: true });
-      if (sameFile) {
-        const tmp = join(dirname(source), `.markling-${randomBytes(6).toString("hex")}.tmp`);
-        await rename(source, tmp);
-        await rename(tmp, target);
-      } else {
-        await rename(source, target);
-        await removeEmptyFolders(notesDir, source);
-      }
-      const updated: string[] = [];
-      for (const [p, text] of writes) {
-        const file = await resolveNotePath(notesDir, p + NOTE_EXT);
-        if (!file) continue;
-        await writeAtomically(file, text);
-        updated.push(p);
-      }
-      await index.rescan();
-      return c.json({ path: to, updated: updated.sort((a, b) => a.localeCompare(b)) });
+      const moved = await moveAttachment(path, to);
+      if ("error" in moved) return c.json({ error: moved.error }, moved.status);
+      return c.json({ path: to, updated: moved.updated });
     });
     writing = result.then(
       () => {},
