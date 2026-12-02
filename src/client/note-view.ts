@@ -97,12 +97,12 @@ function journalNav(paths: string[], folder: string, date: string): HTMLElement 
 }
 
 /**
- * A note's last change, as the user asked for it: the weekday (in the device's language), then the
- * local date and time, 24-hour, with seconds: "Tuesday 2026-12-01 18:31:50".
+ * A note's last change, as the user asked for it: the short weekday (in the device's language), then the
+ * local date and time, 24-hour, with seconds: "Tue 2026-12-01 18:31:50".
  */
 export function lastChangedText(when: Date): string {
   const two = (n: number) => String(n).padStart(2, "0");
-  const weekday = new Intl.DateTimeFormat(undefined, { weekday: "long" }).format(when);
+  const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(when);
   const date = `${when.getFullYear()}-${two(when.getMonth() + 1)}-${two(when.getDate())}`;
   return `${weekday} ${date} ${two(when.getHours())}:${two(when.getMinutes())}:${two(when.getSeconds())}`;
 }
