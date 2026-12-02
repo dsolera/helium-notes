@@ -840,3 +840,9 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **One menu entry, Account**, instead of Sessions and Change password, in the last section of the menu with Log out (Due; Journal, Attachments; Theme; Account, Log out; Help): both are about being logged in, so they sit together, and the menu is one row shorter. A head-and-shoulders icon.
 * **One page, `/settings/account`**: Devices (the sessions list, as before: each device can be ended, "Log out all other devices" under it), then Password, whose **Change password…** opens a dialog (current, new, repeat). A dialog keeps the page short on a phone; afterwards the page says how many other devices were logged out and the list is shown again. The page says "devices" where it said "sessions": what the user sees ends is a device being logged out.
 * `/settings/sessions` and `/settings/password` are gone, without redirects (no bookmarks to keep). The `/api` paths are unchanged.
+
+## No page scrolling under a dialog (2026-12-02)
+
+* While a modal dialog is open, the page behind it is locked: `html:has(dialog:modal) { overflow: hidden }`, in CSS only, so every dialog (New note, Rename, Help, the outline sheet, …) gets it without code, and the page is back where it was once the dialog closes. Dialogs that scroll (Help) have `overscroll-behavior: contain`, so a swipe past their end does not move the page either.
+* `scrollbar-gutter: stable` on the page keeps the scrollbar's room on desktop, so hiding the scrollbar does not shift the page sideways; phones draw scrollbars over the page, so nothing changes there.
+

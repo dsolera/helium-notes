@@ -149,6 +149,20 @@ body {
 }
 
 /*
+ * While a modal dialog is open (every dialog of the app, the outline sheet too), the page under
+ * it does not scroll: a swipe or the wheel past the dialog's own end would otherwise move the
+ * page behind the backdrop. The scrollbar's room stays reserved on desktop, so hiding it moves
+ * nothing sideways.
+ */
+html {
+  scrollbar-gutter: stable;
+}
+
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
+/*
  * Top bar: page title, then the page's buttons, Home and the menu on the right. Same colours
  * as the page, set apart by a soft shadow. Its contents line up with the text column below:
  * the title with the text's left edge, the last icon with its right edge (the 44px buttons are
@@ -2104,6 +2118,8 @@ button.danger {
 
 /* A modal question: centred, the page dimmed behind it. */
 .dialog {
+  /* A dialog that scrolls (Help) does not hand the rest of a swipe to the page. */
+  overscroll-behavior: contain;
   width: min(24rem, calc(100% - 2rem));
   padding: 1.25rem;
   color: var(--fg);
