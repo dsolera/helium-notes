@@ -157,7 +157,7 @@ Open tasks that are overdue or due today put a dot on the menu button: red when 
 
 ### Search and widgets
 
-Search is the magnifier in the top or bottom bar (or `/`). The search box and the query widgets share one syntax. Every term must match; any term can be negated with `-`. While the search box is empty, the search page links to the Help dialog's Search section, a short version of this list; this is the full one.
+Search is the magnifier in the top or bottom bar (or `/`). The search box and the query widgets share one syntax. Every term must match; any term can be negated with `-`. While the search box is empty, the search page offers a few searches to try with a tap, and links to the Help dialog's Search section, a short version of this list; this is the full one.
 
 | Term | Finds |
 | --- | --- |

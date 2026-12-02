@@ -719,22 +719,77 @@ button.danger {
 }
 
 /*
- * While the box is empty (search-view.ts): one quiet line, and a link to the Help dialog's
- * Search section for the full syntax.
+ * While the box is empty (search-view.ts): searches to try, as rows like the results (the
+ * search in a pill, what it finds under it), two columns where there is room, then a link to
+ * the Help dialog's Search section for the full syntax.
  */
-.search-help p {
-  margin: 0.75rem 0 0;
+.search-help {
+  margin-top: 1rem;
+}
+
+.search-help-title {
+  margin: 0 0 0.25rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.search-examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  column-gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-examples button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  width: calc(100% + 1rem);
+  min-height: 44px;
+  margin: 0 -0.5rem;
+  padding: 0.5rem;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.search-examples button:active {
+  background: var(--surface);
+}
+
+@media (hover: hover) {
+  .search-examples button:hover {
+    background: var(--surface);
+  }
+}
+
+/* The search as typed, in a pill like the tags and attributes in notes. */
+.search-examples code {
+  padding: 0.0625rem 0.375rem;
+  color: var(--fg);
+  background: var(--attr-bg);
+  border-radius: 0.375rem;
+  overflow-wrap: anywhere;
+}
+
+.search-examples .muted {
   font-size: 0.875rem;
 }
 
-.search-help code {
-  color: var(--fg);
-}
-
-/* A link to the dialog, a full 44px target, its text lined up with the line above. */
+/* A link to the dialog, a full 44px target, its text lined up with the rows above. */
 .search-help-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   min-height: 44px;
-  margin-left: -0.25rem;
+  margin: 0.25rem 0 0 -0.25rem;
   padding: 0 0.25rem;
   font: inherit;
   font-size: 0.875rem;
@@ -743,6 +798,10 @@ button.danger {
   border: 0;
   border-radius: 0.375rem;
   cursor: pointer;
+}
+
+.search-help-link .icon {
+  display: inline-flex;
 }
 
 .search-help-link:active {

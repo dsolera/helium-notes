@@ -1,7 +1,7 @@
 import { showHelpDialog } from "./help";
 import { api, errorMessage } from "./api";
 import { h } from "./dom";
-import { icon, SEARCH_ICON } from "./header";
+import { CHEVRON_ICON, icon, SEARCH_ICON } from "./header";
 import { fileUrl, noteUrl, attachmentUrl } from "../shared/links";
 import { parseSort } from "../shared/query";
 import { parseRepeat } from "../shared/repeat";
@@ -152,6 +152,19 @@ function taskItem(task: TaskResult): HTMLLIElement {
   );
 }
 
+/**
+ * Searches offered while the box is empty, one of each kind of term: what they find is said
+ * beside them, and a tap runs them. The Help dialog has the rest.
+ */
+const SEARCH_EXAMPLES: [query: string, meaning: string][] = [
+  ["garden", "words, and files by name"],
+  ["#garden", "a tag, and the tags under it"],
+  ["status:active", "an attribute's value"],
+  ["is:open due<today", "overdue tasks"],
+  ["is:done done>=today-7", "tasks done this week"],
+  ["folder:projects", "in a folder"],
+];
+
 /** What follows a due date, by how soon it is. */
 const DUE_LABEL: Record<DueState, string> = { overdue: " (overdue)", today: " (today)", tomorrow: " (tomorrow)", soon: "" };
 
@@ -213,23 +226,31 @@ export function searchView(ctx: ViewContext): View {
     enterkeyhint: "search",
   });
   const status = h("p", { class: "muted search-status", role: "status" });
-  // Shown while the box is empty: one line, and the full syntax in the Help dialog (help.ts),
-  // opened at its Search section, over this page.
+  // Shown while the box is empty: a few searches to try, each one a tap away, and the full
+  // syntax in the Help dialog (help.ts), opened at its Search section, over this page.
+  const tryExample = (q: string) => {
+    if (timer) clearTimeout(timer);
+    input.value = q;
+    shown = PAGE;
+    void run(q);
+  };
   const help = h(
     "div",
     { class: "search-help" },
+    h("h2", { class: "search-help-title", id: "search-help-title" }, "Try"),
     h(
-      "p",
-      { class: "muted" },
-      "Words, ",
-      h("code", {}, "#tags"),
-      ", attributes such as ",
-      h("code", {}, "status:active"),
-      ", tasks with ",
-      h("code", {}, "is:open"),
-      ".",
+      "ul",
+      { class: "search-examples", "aria-labelledby": "search-help-title" },
+      ...SEARCH_EXAMPLES.map(([q, meaning]) =>
+        h("li", {}, h("button", { type: "button", onclick: () => tryExample(q) }, h("code", {}, q), h("span", { class: "muted" }, meaning))),
+      ),
     ),
-    h("button", { type: "button", class: "search-help-link", onclick: () => showHelpDialog("search") }, "All search terms"),
+    h(
+      "button",
+      { type: "button", class: "search-help-link", onclick: () => showHelpDialog("search") },
+      h("span", {}, "All search terms"),
+      icon(CHEVRON_ICON),
+    ),
   );
   const list = h("ul", { class: "item-list search-results" });
   const taskList = h("ul", { class: "item-list search-tasks", "aria-label": "Tasks" });
