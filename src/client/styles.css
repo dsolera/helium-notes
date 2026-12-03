@@ -2426,6 +2426,9 @@ html.keyboard-open .toasts {
   /* A dialog that scrolls (Help) does not hand the rest of a swipe to the page. */
   overscroll-behavior: contain;
   width: min(24rem, calc(100% - 2rem));
+  /* Never taller than the screen: a long one (a delete with attachments to take along) scrolls. */
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
   padding: 1.25rem;
   color: var(--fg);
   background: var(--bg);
@@ -2464,6 +2467,38 @@ button.icon-only {
   justify-content: center;
   min-width: 44px;
   padding: 0;
+}
+
+/*
+ * On phones, the buttons of every dialog share the row in equal parts, large targets for a
+ * thumb; an icon-only one (the bin) keeps its square.
+ */
+@media (max-width: 767px) {
+  .dialog-actions button:not(.icon-only) {
+    flex: 1;
+  }
+}
+
+/*
+ * Confirmations (Delete, Discard, Can't save), on phones: a sheet along the bottom of the screen,
+ * the width of it, so the question and its buttons are under the thumb rather than in the middle
+ * of the screen. They have no text field, so no keyboard to cover them.
+ */
+@media (max-width: 767px) {
+  .dialog.confirm-dialog {
+    width: 100%;
+    max-width: 100%;
+    max-height: 85dvh;
+    margin: auto 0 0;
+    padding: 1.25rem calc(env(safe-area-inset-right) + 1rem) calc(env(safe-area-inset-bottom) + 1rem)
+      calc(env(safe-area-inset-left) + 1rem);
+    border-width: 1px 0 0;
+    border-radius: 0.75rem 0.75rem 0 0;
+  }
+
+  .confirm-dialog .dialog-actions {
+    margin-top: 1rem;
+  }
 }
 
 /* A secondary action set apart at the left of the row (the bin, in the Rename dialog). */
@@ -2798,12 +2833,10 @@ button.icon-only {
 
 /*
  * Help dialog, from the menu: wider than the other dialogs (two columns of rows where there is
- * room), scrolling inside the screen, one section open at a time.
+ * room), scrolling inside the screen as every dialog does, one section open at a time.
  */
 .help-dialog {
   width: min(48rem, calc(100% - 2rem));
-  max-height: calc(100dvh - 2rem);
-  overflow-y: auto;
 }
 
 .help-section {

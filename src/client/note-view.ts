@@ -562,7 +562,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     });
     const dialog = h(
       "dialog",
-      { class: "dialog delete-dialog", "aria-labelledby": "delete-title", "aria-describedby": "delete-text" },
+      { class: "dialog confirm-dialog delete-dialog", "aria-labelledby": "delete-title", "aria-describedby": "delete-text" },
       h("h2", { id: "delete-title" }, "Delete this note?"),
       h(
         "div",
@@ -940,7 +940,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     const offline = state !== "error";
     const dialog = h(
       "dialog",
-      { class: "dialog", "aria-labelledby": "unsaved-title", "aria-describedby": "unsaved-text" },
+      { class: "dialog confirm-dialog", "aria-labelledby": "unsaved-title", "aria-describedby": "unsaved-text" },
       h("h2", { id: "unsaved-title" }, offline ? "Can't reach the server" : "Can't save this note"),
       h(
         "p",
@@ -1124,7 +1124,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (editor.content() === startText && uploads.size === 0) return void discard();
     const dialog = h(
       "dialog",
-      { class: "dialog discard-dialog", "aria-labelledby": "discard-title", "aria-describedby": "discard-text" },
+      { class: "dialog confirm-dialog discard-dialog", "aria-labelledby": "discard-title", "aria-describedby": "discard-text" },
       h("h2", { id: "discard-title" }, "Discard this note?"),
       h("p", { id: "discard-text" }, `"${name}" and what you wrote in it are deleted. This cannot be undone.`),
       h(

@@ -361,7 +361,7 @@ export function attachmentsView(): View {
     const remove = h("button", { type: "button", class: "danger" }, "Delete");
     const dialog = h(
       "dialog",
-      { class: "dialog", "aria-labelledby": "delete-file-title", "aria-describedby": "delete-file-text" },
+      { class: "dialog confirm-dialog", "aria-labelledby": "delete-file-title", "aria-describedby": "delete-file-text" },
       h("h2", { id: "delete-file-title" }, "Delete this file?"),
       h(
         "div",
