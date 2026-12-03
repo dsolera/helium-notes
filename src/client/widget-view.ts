@@ -19,7 +19,8 @@ import { h } from "./dom";
 import { noteUrl, tagUrl } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import { parseTagsWidget, parseWidget, rowsShown, tagsWidgetQuery, tagTree, type QueryWidget, type TagNode, type TagsWidget } from "../shared/widgets";
-import { fileItem, lineAnchor, markedText, noteItem, taskDetails, type SearchResponse, type TaskResult } from "./search-view";
+import { fileItem, lineAnchor, markedText, noteItem, taskDetails, taskResultClass, type SearchResponse, type TaskResult } from "./search-view";
+import { isOpen } from "../shared/task-state";
 import { setTask } from "./tasks";
 import { localDate } from "../shared/values";
 
@@ -203,20 +204,22 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, ret
  * task's line with `open=line`), with its note and due date under it.
  */
 function taskRow(task: TaskResult, el: HTMLElement, w: QueryWidget, options: WidgetOptions): HTMLLIElement {
+  // Checked once closed (done or cancelled): ticking closes it as done, unticking opens it again.
+  const closed = !isOpen(task.state);
   const box = h("input", {
     type: "checkbox",
-    class: "widget-checkbox",
-    checked: task.checked,
-    "aria-label": task.checked ? "Mark as not done" : "Mark as done",
+    class: `widget-checkbox ${task.state}`,
+    checked: closed,
+    "aria-label": closed ? (task.state === "cancelled" ? "Cancelled, mark as open" : "Mark as not done") : "Mark as done",
   });
   box.addEventListener("change", () => void tick(task, box, el, w, options));
   return h(
     "li",
-    { class: task.checked ? "widget-task done" : "widget-task" },
+    { class: closed ? "widget-task done" : "widget-task" },
     h("label", { class: "widget-box" }, box),
     h(
       "a",
-      { href: noteUrl(task.path) + lineAnchor(w.open === "line" ? task.line : undefined), "data-nav": true, class: task.checked ? "task-result done" : "task-result" },
+      { href: noteUrl(task.path) + lineAnchor(w.open === "line" ? task.line : undefined), "data-nav": true, class: taskResultClass(task.state) },
       h("span", { class: "item-head" }, h("span", { class: "task-text" }, ...markedText(task.text))),
       taskDetails(task),
     ),

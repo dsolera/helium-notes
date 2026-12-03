@@ -5,8 +5,8 @@
  */
 import { EditorSelection, type EditorState, type TransactionSpec } from "@codemirror/state";
 
-/** A task item: optional indent and blockquote, a list marker, `[ ]` or `[x]`. */
-const TASK = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+)\[[ xX]\] ?/;
+/** A task item: optional indent and blockquote, a list marker, `[ ]`, `[x]`, `[/]` or `[-]`. */
+const TASK = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+)\[[ xX/-]\] ?/;
 /** A list item that is not a task. */
 const LIST_ITEM = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+)/;
 /** Leading indent and blockquote markers. */

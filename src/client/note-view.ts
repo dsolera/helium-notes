@@ -713,7 +713,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     boxes.forEach((b) => (b.disabled = true));
     try {
       const { version, modified } = await api<{ version: string; modified?: number }>("PUT", `/api/note?path=${enc}`, { content: next, base: note.version });
-      const boxOnly = next === setTask(note.content, Number(box.dataset.line), box.checked);
+      // In progress or cancelled before: drawn differently, so drawn again (as for a done date).
+      const boxOnly = !box.dataset.state && next === setTask(note.content, Number(box.dataset.line), box.checked);
       note = { content: next, version, modified };
       void keepNote(path, note, false);
       if (boxOnly) {
@@ -721,7 +722,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         fillWidgets(article, widgetOptions);
         boxes.forEach((b) => (b.disabled = false));
       } else {
-        // A done date was added or removed: draw the note again, where it was, to show it.
+        // A done date was added or removed, or the state was drawn differently: draw the note again, where it was.
         const y = window.scrollY;
         showView();
         window.scrollTo(0, y);

@@ -36,6 +36,8 @@ describe("task", () => {
   test("a task becomes a plain list item again, checked or not", () => {
     expect(run("- [ ] Buy milk|", toggleTask)).toBe("- Buy milk|");
     expect(run("* [x] Done|", toggleTask)).toBe("* Done|");
+    expect(run("- [/] Half|", toggleTask)).toBe("- Half|");
+    expect(run("- [-] Gone|", toggleTask)).toBe("- Gone|");
   });
 
   test("every selected line, only once", () => {

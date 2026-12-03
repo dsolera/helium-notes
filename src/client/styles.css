@@ -1764,10 +1764,17 @@ button.danger {
   color: var(--due-soon-fg);
 }
 
-/* A ticked task's due date is no longer pressing: a plain grey pill again, also once ticked here. */
+/* A ticked or cancelled task's due date is no longer pressing: a plain grey pill again, also once ticked here. */
 .task-list-item:has(> .task-checkbox:checked) > :is(.attribute, p > .attribute) {
   --pill: var(--attr-bg);
   color: var(--fg);
+}
+
+/* A cancelled task's: grey all through, as its text. */
+.markdown .task-cancelled-text .attribute,
+.markdown .task-cancelled-text .attribute * {
+  --pill: var(--attr-bg);
+  color: var(--muted);
 }
 
 /* A short value on one line (markdown.ts): a date never breaks after its hyphens. */
@@ -3270,4 +3277,42 @@ button.icon-only {
 .password-toggle:hover,
 .password-toggle[aria-pressed="true"] {
   color: var(--fg);
+}
+
+/*
+ * A task in progress (`[/]`): its box half filled, open still. Cancelled (`[-]`): a grey box with
+ * a dash, and its text struck through and grey (in a note, without its sub-items). The same in
+ * notes, widgets and search results.
+ */
+.markdown .task-list-item .task-checkbox[data-state="doing"],
+.markdown .widget .widget-checkbox.doing,
+.task-box.doing {
+  border-color: var(--accent);
+  background: linear-gradient(90deg, var(--accent) 50%, var(--bg) 50%);
+}
+
+.markdown .task-list-item .task-checkbox[data-state="cancelled"],
+.markdown .widget .widget-checkbox.cancelled,
+.task-box.cancelled {
+  background: var(--muted);
+  border-color: var(--muted);
+}
+
+.markdown .task-list-item .task-checkbox[data-state="cancelled"]::before,
+.markdown .widget .widget-checkbox.cancelled::before,
+.task-box.cancelled::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 0.6em;
+  height: 0.6em;
+  background: var(--bg);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E") center / contain no-repeat;
+  visibility: visible;
+}
+
+.markdown .task-cancelled-text {
+  color: var(--muted);
+  text-decoration: line-through;
 }

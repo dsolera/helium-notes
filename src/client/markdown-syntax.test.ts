@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { GFM, parser } from "@lezer/markdown";
 import { createParser, extractNote } from "../shared/markdown-parse";
-import { Attribute, Embed, Hashtag, Highlight } from "./markdown-syntax";
+import { Attribute, Embed, Hashtag, Highlight, TaskStates } from "./markdown-syntax";
 
-const md = parser.configure([GFM, Highlight, Hashtag, Attribute, Embed]);
+const md = parser.configure([GFM, Highlight, Hashtag, Attribute, Embed, TaskStates]);
 
 /** The text of every Highlight node, as the editor would style it. */
 function highlights(src: string): string[] {
@@ -129,4 +129,15 @@ test("the editor marks embeds the way it marks wikilinks, where view mode finds 
   const viewEmbeds = (src: string) => extractNote(viewParser, src, "Note").links.filter((l) => l.kind === "embed").map((l) => l.target);
   for (const src of cases) expect(embeds(src)).toEqual(viewEmbeds(src));
   expect(editorLinks("![alt](x.png)")).toEqual(["Image ![alt](x.png)"]);
+});
+
+test("tasks in progress and cancelled have task markers, like [ ] and [x]", () => {
+  const markers: string[] = [];
+  const doc = "- [/] half\n- [-] gone\n- [x] done\n- [?] not\n";
+  md.parse(doc).iterate({
+    enter(node) {
+      if (node.name === "TaskMarker") markers.push(doc.slice(node.from, node.to));
+    },
+  });
+  expect(markers).toEqual(["[/]", "[-]", "[x]"]);
 });

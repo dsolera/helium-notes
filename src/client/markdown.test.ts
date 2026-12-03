@@ -180,6 +180,15 @@ describe("rendering", () => {
     expect(html).toContain('<ol class="contains-task-list">');
   });
 
+  test("tasks in progress and cancelled", () => {
+    const html = render("- [/] half\n- [-] dropped [due: 2026-12-01]\n  - [ ] sub\n- [?] not a task", env);
+    expect(html).toContain('<li class="task-list-item task-doing"><input type="checkbox" class="task-checkbox" data-line="0" data-state="doing"> half</li>');
+    expect(html).toContain('<input type="checkbox" class="task-checkbox" data-line="1" data-state="cancelled" checked> <span class="task-cancelled-text">dropped');
+    // The sub-item is not struck through.
+    expect(html).toMatch(/<\/span>\n?<ul class="contains-task-list">/);
+    expect(html).toContain("<li>[?] not a task</li>");
+  });
+
   test("GFM tables, strikethrough and bare URLs", () => {
     const html = render("| a |\n| - |\n| 1 |\n\n~~gone~~ https://commonmark.org", env);
     expect(html).toContain("<table>");

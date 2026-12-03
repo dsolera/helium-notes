@@ -5,6 +5,7 @@ import { CHEVRON_ICON, icon, SEARCH_ICON } from "./header";
 import { fileUrl, noteUrl, attachmentUrl } from "../shared/links";
 import { parseSort } from "../shared/query";
 import { parseRepeat } from "../shared/repeat";
+import { isOpen, type TaskState } from "../shared/task-state";
 import { dueState, type DueState } from "../shared/values";
 import type { View, ViewContext } from "./views";
 
@@ -41,7 +42,7 @@ export interface FileResult {
   usedIn: { path: string; name: string }[];
 }
 
-/** A task found by `is:task`, `is:open` or `is:done` (search-index.ts). */
+/** A task found by `is:task`, `is:open`, `is:done` and the like (search-index.ts). */
 export interface TaskResult {
   path: string;
   name: string;
@@ -49,7 +50,7 @@ export interface TaskResult {
   line: number;
   /** Matching words between MARK_START and MARK_END. */
   text: string;
-  checked: boolean;
+  state: TaskState;
   due: string | null;
   /** Its `[repeat: …]` as written (missing from an older server). */
   repeat?: string | null;
@@ -132,6 +133,14 @@ export function fileItem(file: FileResult): HTMLLIElement {
   );
 }
 
+/** How a task's state is read out. */
+export const STATE_LABELS: Record<TaskState, string> = { open: "Open", doing: "In progress", done: "Done", cancelled: "Cancelled" };
+
+/** A task in a list: struck through once done or cancelled (styles.css); its box tells which. */
+export function taskResultClass(state: TaskState): string {
+  return isOpen(state) ? "task-result" : "task-result done";
+}
+
 /**
  * A task in the search results: its checkbox state (shown, not a control: a tap opens the note),
  * its text, its note and its due date, in the danger colour once past (this device's date).
@@ -142,11 +151,11 @@ function taskItem(task: TaskResult): HTMLLIElement {
     {},
     h(
       "a",
-      { href: noteUrl(task.path) + lineAnchor(task.line), "data-nav": true, class: task.checked ? "task-result done" : "task-result" },
+      { href: noteUrl(task.path) + lineAnchor(task.line), "data-nav": true, class: taskResultClass(task.state) },
       h(
         "span",
         { class: "item-head" },
-        h("span", { class: task.checked ? "task-box checked" : "task-box", role: "img", "aria-label": task.checked ? "Done" : "Open" }),
+        h("span", { class: `task-box ${task.state}`, role: "img", "aria-label": STATE_LABELS[task.state] }),
         h("span", { class: "task-text" }, ...markedText(task.text)),
       ),
       taskDetails(task),
@@ -192,8 +201,8 @@ const DUE_LABEL: Record<DueState, string> = { overdue: " (overdue)", today: " (t
  * as written: ticking it adds the next one.
  */
 export function taskDetails(task: TaskResult): HTMLElement {
-  const due = task.checked || task.due === null ? null : dueState(task.due, new Date());
-  const repeats = !task.checked && task.due && task.repeat && parseRepeat(task.repeat) ? task.repeat : null;
+  const due = !isOpen(task.state) || task.due === null ? null : dueState(task.due, new Date());
+  const repeats = isOpen(task.state) && task.due && task.repeat && parseRepeat(task.repeat) ? task.repeat : null;
   return h(
     "span",
     { class: "item-text" },

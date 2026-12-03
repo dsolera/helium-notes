@@ -7,6 +7,7 @@
  * they behave best with the Android and iOS on-screen keyboards.
  */
 import { autocompletion, startCompletion } from "@codemirror/autocomplete";
+import { taskCompletion } from "./task-completion";
 import { defaultKeymap, history, historyKeymap, indentWithTab, undo } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
@@ -32,6 +33,7 @@ import {
   hashtagTag,
   Highlight,
   highlightTag,
+  TaskStates,
 } from "./markdown-syntax";
 
 /** The actions of the phone formatting toolbar. */
@@ -240,11 +242,13 @@ export function createEditor(
         keymap.of([...shortcuts(options), ...defaultKeymap, ...historyKeymap, indentWithTab]),
         // Code blocks are coloured by their language's grammar, loaded when first used, with the
         // same classes and colours as in view mode (code-highlight.ts).
-        markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight, Hashtag, Attribute, Embed] }),
+        markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight, Hashtag, Attribute, Embed, TaskStates] }),
         // After #, the tags of every note, most used first (tag-completion.ts). After [[ or ![[,
-        // the notes and files (link-completion.ts).
+        // the notes and files (link-completion.ts). After a list marker and [, the task boxes
+        // (task-completion.ts).
         autocompletion({
           override: [
+            taskCompletion,
             tagCompletion(() => api<{ tags: TagCount[] }>("GET", "/api/tags").then((r) => r.tags)),
             linkCompletion(options.path ?? "", () =>
               api<{ notes: { path: string }[]; files?: string[] }>("GET", "/api/notes").then((r) => ({

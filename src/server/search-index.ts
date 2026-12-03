@@ -9,6 +9,7 @@ import { DEFAULT_IGNORE, ignoreTest, readIgnoreTest, type IgnoreTest } from "./s
 import { HOME_PATH } from "../shared/home";
 import { MAX_NOTE_BYTES, NOTE_EXT, walkNotesFolder, type NoteFile } from "./notes";
 import { NOTES_DIR } from "./storage";
+import type { TaskState } from "../shared/task-state";
 
 /** The index file in the data volume. Deletable at any time: it is rebuilt from the notes. */
 export const INDEX_FILE = ".index.db";
@@ -26,7 +27,7 @@ export function deleteIndexFiles(dataDir: string): boolean {
 }
 
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 /** The schema. */
 export const SCHEMA = `
@@ -112,12 +113,20 @@ export const SCHEMA = `
     line INTEGER NOT NULL,       -- the item's first line
     parent_line INTEGER,         -- the task it is nested in
     text TEXT NOT NULL,          -- plain text, without its attributes
-    checked INTEGER NOT NULL,
+    state TEXT NOT NULL,         -- open, doing, done or cancelled (shared/task-state.ts)
     due TEXT                     -- its own [due: …] as a date, or NULL
   );
   CREATE INDEX tasks_note ON tasks(note_id);
-  CREATE INDEX tasks_due ON tasks(checked, due);
+  CREATE INDEX tasks_due ON tasks(state, due);
 `;
+
+/** The task states each `is:` value selects (SQL). `is:open` includes those in progress. */
+const STATES_OF = {
+  open: "'open', 'doing'",
+  doing: "'doing'",
+  done: "'done'",
+  cancelled: "'cancelled'",
+} as const;
 
 /** Marks around the matching words in a snippet (private-use characters, never in notes in practice). */
 export const MARK_START = "";
@@ -150,7 +159,7 @@ export interface FileResult {
   usedIn: { path: string; name: string }[];
 }
 
-/** A task found by `is:task`, `is:open` or `is:done`. */
+/** A task found by `is:task`, `is:open`, `is:done` and the like. */
 export interface TaskResult {
   /** Its note. */
   path: string;
@@ -160,7 +169,7 @@ export interface TaskResult {
   line: number;
   /** Its text, without attributes, matching words between MARK_START and MARK_END. */
   text: string;
-  checked: boolean;
+  state: TaskState;
   /** Its own due date (YYYY-MM-DD, or with a time), or null. */
   due: string | null;
   /** Its own `[repeat: …]` as written, or null (shared/repeat.ts reads it). */
@@ -628,8 +637,8 @@ export class NoteIndex {
         a.context.slice(0, CONTEXT_CHARS),
       );
     }
-    const addTask = this.db.prepare("INSERT INTO tasks (note_id, line, parent_line, text, checked, due) VALUES (?, ?, ?, ?, ?, ?)");
-    for (const t of tasks) addTask.run(id, t.line, t.parentLine, t.text, t.checked ? 1 : 0, t.due);
+    const addTask = this.db.prepare("INSERT INTO tasks (note_id, line, parent_line, text, state, due) VALUES (?, ?, ?, ?, ?, ?)");
+    for (const t of tasks) addTask.run(id, t.line, t.parentLine, t.text, t.state, t.due);
   }
 
   // --- Reading --------------------------------------------------------------------------------
@@ -868,7 +877,7 @@ export class NoteIndex {
     const row = this.db
       .query<{ overdue: number | null; today: number | null }, [string, string, string]>(
         `SELECT SUM(substr(due, 1, 10) < ?) AS overdue, SUM(substr(due, 1, 10) = ?) AS today
-         FROM tasks WHERE checked = 0 AND due IS NOT NULL AND substr(due, 1, 10) <= ?`,
+         FROM tasks WHERE state IN ('open', 'doing') AND due IS NOT NULL AND substr(due, 1, 10) <= ?`,
       )
       .get(today, today, today);
     return { overdue: row?.overdue ?? 0, today: row?.today ?? 0 };
@@ -915,7 +924,7 @@ export class NoteIndex {
     // A search finds notes and files, or tasks. `is:note` is every note; with `is:task` and the
     // like, tasks are searched and it is ignored. A `-` term leaves out what matches it, so
     // finds the rest: `-#garden` alone is every note without the tag and every file, `-is:done`
-    // is `is:open`, `-is:note` every file, `-is:task` every note and file.
+    // is every task not done (open, in progress, cancelled), `-is:note` every file, `-is:task` every note and file.
     const notes = q.is.filter((t) => t.what === "note");
     q.is = q.is.filter((t) => t.what !== "note");
     if (q.is.some((t) => !t.negated || t.what !== "task")) return { ...none, ...this.searchTasks(q, limit, now) };
@@ -1023,11 +1032,11 @@ export class NoteIndex {
   }
 
   /**
-   * Tasks (`is:task`, `is:open`, `is:done`). Attribute terms match the task's own attributes
+   * Tasks (`is:task`, `is:open`, `is:done`, `is:doing`, `is:cancelled`). Attribute terms match the task's own attributes
    * first; when the task has no attribute of that name, its note's: `is:task status:active`
    * finds the tasks of active notes. Except `due`: a task without its own due date has none.
    * Tags are the note's. Words match the task's text or its note's name or folder. Open tasks
-   * first, then by due date (none last), note and line.
+   * (in progress too) first, then done, then cancelled, each by due date (none last), note and line.
    */
   private searchTasks(q: Classified, limit: number, now: Date): { tasks: TaskResult[]; moreTasks: boolean } {
     const where: string[] = [];
@@ -1035,7 +1044,7 @@ export class NoteIndex {
     for (const t of q.is) {
       if (t.what === "task") {
         if (t.negated) where.push("0");
-      } else where.push(`t.checked = ${(t.what === "done") !== t.negated ? 1 : 0}`);
+      } else where.push(`${t.negated ? "NOT " : ""}t.state IN (${STATES_OF[t.what as keyof typeof STATES_OF]})`);
     }
     for (const t of q.tags) {
       const cond = tagCondition(t);
@@ -1082,7 +1091,7 @@ export class NoteIndex {
     type Row = {
       line: number;
       text: string;
-      checked: number;
+      state: TaskState;
       due: string | null;
       repeat: string | null;
       path: string;
@@ -1092,18 +1101,18 @@ export class NoteIndex {
     const found = (text: string, t: TextTerm) => markTerms(text, [t]) !== null;
     const exact = (r: Row) =>
       q.positive.every((t) => found(r.text, t) || found(r.name, t) || found(r.folder, t)) && !q.negative.some((t) => found(r.text, t));
-    // Open first, by due date (none last), then by note and line. Without words, SQLite stops
+    // Open first (in progress too), then done, then cancelled, by due date (none last), then by note and line. Without words, SQLite stops
     // after one more than `limit`; with words, rows are checked in that order until enough match.
     const words = q.positive.length > 0 || q.negative.length > 0;
     const matching: Row[] = [];
     try {
       const query = this.db.query<Row, (string | number)[]>(
-        `SELECT t.line, t.text, t.checked, t.due, n.path, n.name, n.folder,
+        `SELECT t.line, t.text, t.state, t.due, n.path, n.name, n.folder,
            (SELECT a.value FROM attributes a WHERE a.note_id = t.note_id AND a.item_line = t.line AND a.name = 'repeat'
             ORDER BY a.line LIMIT 1) AS repeat
          FROM tasks t JOIN notes n ON n.id = t.note_id
          ${where.length ? "WHERE " + where.join(" AND ") : ""}
-         ORDER BY t.checked, t.due IS NULL, t.due, n.path COLLATE NOCASE, t.line
+         ORDER BY t.state IN ('done', 'cancelled'), t.state = 'cancelled', t.due IS NULL, t.due, n.path COLLATE NOCASE, t.line
          ${words ? "" : `LIMIT ${limit + 1}`}`,
       );
       for (const row of query.iterate(...params)) {
@@ -1121,7 +1130,7 @@ export class NoteIndex {
         folder: r.folder,
         line: r.line,
         text: markTerms(r.text, q.positive.filter((t) => found(r.text, t))) ?? r.text,
-        checked: r.checked === 1,
+        state: r.state,
         due: r.due,
         repeat: r.repeat,
       })),

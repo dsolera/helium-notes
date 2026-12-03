@@ -48,7 +48,7 @@ test("the schema is pinned to its version: change one, change the other", () => 
   // would leave existing indexes without the change (tables or columns missing). When this
   // fails: bump SCHEMA_VERSION, then update both values here.
   const hash = new Bun.CryptoHasher("sha256").update(SCHEMA).digest("hex").slice(0, 16);
-  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 13, hash: "b4f182a04fcb32c4" });
+  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 14, hash: "7ac1d5d7445589d1" });
 });
 
 describe("building", () => {
@@ -492,12 +492,13 @@ describe("is:note", () => {
     expect(files("seed -#garden")).toEqual(files("seed"));
     expect(files("#garden")).toEqual([]);
     expect(index.search(parseQuery("-#garden")).tasks).toEqual([]);
-    // -is:done is is:open, -is:open is:done.
+    // -is:done is every task not done (open, in progress, cancelled), -is:open the closed ones.
     const tasks = (q: string) => index.search(parseQuery(q), 100).tasks.map((t) => `${t.path}:${t.line}`);
-    expect(tasks("-is:done")).toEqual(tasks("is:open"));
-    expect(tasks("-is:open")).toEqual(tasks("is:done"));
+    expect(tasks("-is:done").sort()).toEqual([...tasks("is:open"), ...tasks("is:cancelled")].sort());
+    expect(tasks("-is:open").sort()).toEqual([...tasks("is:done"), ...tasks("is:cancelled")].sort());
     expect(tasks("-is:done #garden")).toEqual(tasks("is:open #garden"));
-    expect(tasks("-is:open -is:done")).toEqual([]);
+    expect(tasks("-is:open -is:done")).toEqual(tasks("is:cancelled"));
+    expect(tasks("is:cancelled").length).toBe(1);
     expect(tasks("is:task -is:task")).toEqual([]);
   });
 });
@@ -596,13 +597,16 @@ describe("attributes and tasks", () => {
       ["Build the second bed", "2026-12-10", "projects/Garden plan"],
       ["Buy compost", "2027-02-01", "projects/Garden plan"],
     ]);
-    expect(open.every((t) => !t.checked)).toBe(true);
-    expect(open.length).toBe(10);
+    expect(open.every((t) => t.state === "open" || t.state === "doing")).toBe(true);
+    expect(open.length).toBe(11);
     expect(tasks(index, "is:done").sort()).toEqual(["Done task", "Order seeds (list in seed-list.txt)", "Ordered the seeds", "Something done"]);
-    expect(find(index, "is:task").tasks.length).toBe(14);
+    expect(tasks(index, "is:doing")).toEqual(["Something in progress"]);
+    expect(tasks(index, "is:cancelled")).toEqual(["Something cancelled"]);
+    expect(find(index, "is:task").tasks.length).toBe(16);
     // Without a due date: by note, as the note listing sorts, then by line.
     expect(open.slice(4).map((t) => t.path)).toEqual([
       "Journal/2026-11-25",
+      "Markdown showcase",
       "Markdown showcase",
       "Markdown showcase",
       "Markdown showcase",
@@ -624,7 +628,7 @@ describe("attributes and tasks", () => {
     expect(tasks(index, "is:open has:due").length).toBe(4);
     // Garden plan's own due date (2027-03-15) is not its tasks'.
     expect(tasks(index, "is:open due:2027-03-15")).toEqual([]);
-    expect(tasks(index, "is:open -has:due").length).toBe(6);
+    expect(tasks(index, "is:open -has:due").length).toBe(7);
   });
 
   test("tasks by their note's attributes, tags and words", async () => {
@@ -831,6 +835,8 @@ test("due counts: open tasks overdue and due today, by the day given, notes' own
         "- [x] done late [due: 2026-11-01]",
         "- [ ] tomorrow [due: 2026-12-03]",
         "- [ ] no date",
+        "- [/] in progress, late [due: 2026-12-01]",
+        "- [-] cancelled, late [due: 2026-11-01]",
         "",
       ].join("\n"),
     );
@@ -838,9 +844,33 @@ test("due counts: open tasks overdue and due today, by the day given, notes' own
     const index = new NoteIndex(dir, { watch: false, rescanMs: 0, log: () => {} });
     open.push(index);
     await index.ready;
-    expect(index.dueCounts("2026-12-02")).toEqual({ overdue: 2, today: 2 });
-    expect(index.dueCounts("2026-12-03")).toEqual({ overdue: 4, today: 1 });
+    expect(index.dueCounts("2026-12-02")).toEqual({ overdue: 3, today: 2 });
+    expect(index.dueCounts("2026-12-03")).toEqual({ overdue: 5, today: 1 });
     expect(index.dueCounts("2024-01-01")).toEqual({ overdue: 0, today: 0 });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("tasks in progress are open, cancelled ones neither open nor done", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "markling-states-"));
+  try {
+    await mkdir(join(dir, "notes"));
+    await writeFile(
+      join(dir, "notes", "A.md"),
+      ["- [x] done [due: 2026-11-01]", "- [-] cancelled [due: 2026-11-01]", "- [ ] open [due: 2026-12-05]", "- [/] doing [due: 2026-12-01]", ""].join("\n"),
+    );
+    const index = new NoteIndex(dir, { watch: false, rescanMs: 0, log: () => {} });
+    open.push(index);
+    await index.ready;
+    const tasks = (q: string) => index.search(parseQuery(q), 30).tasks.map((t) => `${t.text}:${t.state}`);
+    expect(tasks("is:open")).toEqual(["doing:doing", "open:open"]);
+    expect(tasks("is:doing")).toEqual(["doing:doing"]);
+    expect(tasks("is:done")).toEqual(["done:done"]);
+    expect(tasks("is:cancelled")).toEqual(["cancelled:cancelled"]);
+    expect(tasks("-is:done")).toEqual(["doing:doing", "open:open", "cancelled:cancelled"]);
+    // Open first, then done, then cancelled.
+    expect(tasks("is:task")).toEqual(["doing:doing", "open:open", "done:done", "cancelled:cancelled"]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

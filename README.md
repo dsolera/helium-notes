@@ -138,7 +138,9 @@ An embed's name is matched as a wikilink's is: exact case first, then any case. 
 
 ### Tasks and due dates
 
-A list item starting with `[ ]` is a task (`- [ ] Order seeds`, also in numbered lists). Tick it in view mode or in a widget, without opening the editor. `[due: 2026-12-15]` on its line gives it a due date, shown in colour outside the editor by how soon it is: overdue, today, tomorrow, within a week. A note can have a due date of its own too.
+A list item starting with `[ ]` is a task (`- [ ] Order seeds`, also in numbered lists). Tick it in view mode or in a widget, without opening the editor.
+
+Two more states are written in the editor, the same as in Obsidian: `[/]` in progress (partly done), drawn half filled, still an open task in searches, the Todo widget and the Due counts; and `[-]` cancelled, drawn grey and struck through, neither open nor done. Typing `[` after a list marker offers the four boxes. Ticking a task in progress makes it done; unticking a cancelled one opens it again. `is:doing` and `is:cancelled` find them. `[due: 2026-12-15]` on its line gives it a due date, shown in colour outside the editor by how soon it is: overdue, today, tomorrow, within a week. A note can have a due date of its own too.
 
 Dates are written year first, `2026-12-15` or `2026/12/15`, optionally with a time (`2026-12-15 14:30`); both forms are the same date everywhere. Day or month first (`15/12/2026`) is plain text, since `03/04/2026` would be a guess.
 
@@ -169,13 +171,14 @@ Search is the magnifier in the top or bottom bar (or `/`). The search box and th
 | `with:"Anna B"` | an attribute value with spaces, in quotes |
 | `servings>2`, `due<=today+7` | compare with `<` `<=` `>` `>=`: as dates (`today`, `tomorrow`, `yesterday`, `today+7`), numbers or text |
 | `has:due` | notes with the attribute, whatever its value |
-| `is:task`, `is:open`, `is:done` | tasks instead of notes: all, open (by due date) or completed |
+| `is:task`, `is:open`, `is:done` | tasks instead of notes: all, open (by due date, in progress too) or completed |
+| `is:doing`, `is:cancelled` | tasks in progress (`[/]`) or cancelled (`[-]`) |
 | `is:note` | every note; `-is:note` every file |
 | `is:broken` | notes with a link or image whose target is gone |
 | `is:unresolved` | notes with a `[[link]]` to a note that does not exist yet |
 | `is:tagged` | notes with at least one tag; `-is:tagged` the notes without one |
 | `folder:projects`, `folder:"My stuff"` | notes, files and tasks in the folder or a folder under it (`folder:projects` also finds `projects/garden`); `folder:/` those at the top of the notes folder |
-| `-compost`, `-#garden`, `-is:done` | without it; alone, everything else (`-is:done` is the same as `is:open`) |
+| `-compost`, `-#garden`, `-is:done` | without it; alone, everything else (`-is:done` is every task not done: open, in progress or cancelled) |
 
 Terms combine: `is:open #garden due<today` lists the overdue tasks of the notes tagged `#garden`.
 

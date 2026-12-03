@@ -10,7 +10,8 @@
  * - `name<value`, `<=`, `>`, `>=`: an attribute compared with the value, as a date, a number or
  *   text (`due<2026-12-31`, `due<today+7`, `due:tomorrow`, `servings>2`);
  * - `has:name`: an attribute with any value;
- * - `is:task`, `is:open`, `is:done`: tasks instead of notes (open or done ones);
+ * - `is:task`, `is:open`, `is:done`: tasks instead of notes (open or done ones); `is:doing`: in
+ *   progress (`[/]`, also open), `is:cancelled` (`[-]`);
  * - `is:note`: every note (`is:note sort=modified` in a widget: the latest notes);
  * - `is:broken`: notes with a link or image whose file is gone, or a relative link to a missing
  *   note; `is:unresolved`: notes with a wikilink to a note that does not exist (yet);
@@ -18,7 +19,7 @@
  * - `folder:path`: notes, files and tasks in this folder or one under it (`folder:work` also finds
  *   `work/clients`; `folder:"My stuff"` with spaces); `folder:/`: those at the top of the notes folder;
  * - `-` before any of them: without it; alone, everything else (`-#tag`: every note without the
- *   tag, and every file; `-is:done` is `is:open`; `-is:note` lists files);
+ *   tag, and every file; `-is:done`: every task not done; `-is:note` lists files);
  *
  * Every term must match. A value starting with `//` is not an attribute: `https://…` is a word.
  */
@@ -34,7 +35,7 @@ export type Term =
   | { kind: "folder"; folder: string; negated: boolean };
 
 /** What `is:` selects. */
-export const IS_VALUES = ["task", "open", "done", "note", "broken", "unresolved", "tagged"] as const;
+export const IS_VALUES = ["task", "open", "done", "doing", "cancelled", "note", "broken", "unresolved", "tagged"] as const;
 export type IsWhat = (typeof IS_VALUES)[number];
 
 export type Comparison = "=" | "<" | "<=" | ">" | ">=";

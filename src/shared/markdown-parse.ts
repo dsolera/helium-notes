@@ -2,6 +2,7 @@ import MarkdownIt, { type Delimiter, type StateCore, type StateInline, type Toke
 import { embedPath, resolveRelative, wikilinkPath } from "./links";
 import { parseDate } from "./values";
 import { widgetKind } from "./widgets";
+import { taskState, type TaskState } from "./task-state";
 
 /**
  * The Markdown parser shared by the client (rendering, markdown.ts) and the server (the index):
@@ -160,7 +161,7 @@ export interface NoteTask {
   parentLine: number | null;
   /** Its text (first paragraph) as plain text, without its attributes. */
   text: string;
-  checked: boolean;
+  state: TaskState;
   /** Its own `[due: …]` as a date (values.ts), or null. */
   due: string | null;
 }
@@ -245,7 +246,7 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
     const box = block.children[0];
     if (item && !item.task && box?.type === "html_inline" && box.content.includes("task-checkbox")) {
       const parent = items.slice(0, -1).findLast((i) => i.task);
-      item.task = { line: item.line, parentLine: parent?.line ?? null, text: "", checked: box.content.includes(" checked"), due: null };
+      item.task = { line: item.line, parentLine: parent?.line ?? null, text: "", state: boxState(box.content), due: null };
       tasks.push(item.task);
     }
     const startsTask = item?.task?.text === "" && box?.type === "html_inline";
@@ -545,7 +546,8 @@ function wikilinkRule(state: StateInline, silent: boolean): boolean {
 }
 
 /**
- * GFM task list items: `- [ ]`, `* [x]`, `1. [ ]`. The checkbox carries the item's source line
+ * GFM task list items: `- [ ]`, `* [x]`, `1. [ ]`, and `[/]` (in progress) and `[-]` (cancelled),
+ * shared/task-state.ts. The checkbox carries the item's source line
  * (`data-line`), so checking it in view mode changes that line of the note (tasks.ts).
  */
 function taskListRule(state: StateCore): void {
@@ -556,14 +558,28 @@ function taskListRule(state: StateCore): void {
       continue;
     }
     const first = inline.children?.[0];
-    const match = first?.type === "text" ? /^\[([ xX])\](?: |$)/.exec(first.content) : null;
+    const match = first?.type === "text" ? /^\[([ xX/-])\](?: |$)/.exec(first.content) : null;
     if (!first || !match) continue;
     first.content = first.content.slice(match[0].length);
     const box = new state.Token("html_inline", "", 0);
     const line = tokens[i - 2]!.map?.[0] ?? -1;
-    box.content = `<input type="checkbox" class="task-checkbox" data-line="${line}"${match[1] === " " ? "" : " checked"}> `;
+    const task = taskState(match[1]!);
+    // Checked: closed (done or cancelled). In progress and cancelled are told apart by `data-state`.
+    const closed = task === "done" || task === "cancelled";
+    const marked = task === "doing" || task === "cancelled" ? ` data-state="${task}"` : "";
+    box.content = `<input type="checkbox" class="task-checkbox" data-line="${line}"${marked}${closed ? " checked" : ""}> `;
     inline.children!.unshift(box);
+    if (task === "cancelled") {
+      // Its text, without its sub-items, struck through (styles.css).
+      const open = new state.Token("html_inline", "", 0);
+      open.content = '<span class="task-cancelled-text">';
+      const close = new state.Token("html_inline", "", 0);
+      close.content = "</span>";
+      inline.children!.splice(1, 0, open);
+      inline.children!.push(close);
+    }
     addClass(tokens[i - 2]!, "task-list-item");
+    if (marked) addClass(tokens[i - 2]!, `task-${task}`);
     for (let j = i - 3; j >= 0; j--) {
       const t = tokens[j]!;
       if ((t.type === "bullet_list_open" || t.type === "ordered_list_open") && t.level === tokens[i - 2]!.level - 1) {
@@ -572,6 +588,13 @@ function taskListRule(state: StateCore): void {
       }
     }
   }
+}
+
+/** A task's state from the checkbox taskListRule made for it. */
+function boxState(html: string): TaskState {
+  const marked = /data-state="(doing|cancelled)"/.exec(html);
+  if (marked) return marked[1] as TaskState;
+  return html.includes(" checked") ? "done" : "open";
 }
 
 function addClass(token: Token, cls: string): void {

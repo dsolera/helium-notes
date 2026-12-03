@@ -13,6 +13,12 @@ describe("tasks", () => {
     expect(setTask(note, 5, true)).toBe(note.replace("> - [ ] quoted", "> - [x] quoted"));
   });
 
+  test("ticking an in progress task makes it done; unticking a cancelled one opens it", () => {
+    const states = "- [/] half [due: 2026-12-01]\n- [-] dropped\n";
+    expect(setTask(states, 0, true, "2026-12-03")).toBe("- [x] half [due: 2026-12-01] [done: 2026-12-03]\n- [-] dropped\n");
+    expect(setTask(states, 1, false, "2026-12-03")).toBe("- [/] half [due: 2026-12-01]\n- [ ] dropped\n");
+  });
+
   test("keeps CRLF line endings", () => {
     expect(setTask("a\r\n- [ ] b\r\n", 1, true)).toBe("a\r\n- [x] b\r\n");
   });

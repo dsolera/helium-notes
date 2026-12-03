@@ -118,9 +118,9 @@ describe("search", () => {
     const body = await search("is:open #journal");
     expect(body.results).toEqual([]);
     expect(body.files).toEqual([]);
-    expect(body.tasks.map((t) => [t.path, t.line, t.text.replace(/[\uE000\uE001]/g, ""), t.checked])).toEqual([
-      ["Journal/2026-11-24", 4, "Call the hardware shop about timber", false],
-      ["Journal/2026-11-25", 5, "Write the seed list into Garden plan", false],
+    expect(body.tasks.map((t) => [t.path, t.line, t.text.replace(/[\uE000\uE001]/g, ""), t.state])).toEqual([
+      ["Journal/2026-11-24", 4, "Call the hardware shop about timber", "open"],
+      ["Journal/2026-11-25", 5, "Write the seed list into Garden plan", "open"],
     ]);
     expect(body.tasks[0]!.due).toBe("2026-11-26");
     expect(body.moreTasks).toBe(false);
@@ -137,7 +137,7 @@ describe("search", () => {
     expect(body.more).toBe(true);
     expect((await search("the", "&limit=-5")).results.length).toBeGreaterThan(0);
     // Up to 1,000 of each kind, for "Show more".
-    expect((await search("is:task", "&limit=1000")).tasks.length).toBe(14);
+    expect((await search("is:task", "&limit=1000")).tasks.length).toBe(16);
     expect((await search("is:task", "&limit=5000")).moreTasks).toBe(false);
   });
 

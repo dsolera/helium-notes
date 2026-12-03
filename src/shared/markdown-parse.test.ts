@@ -163,10 +163,19 @@ describe("tasks", () => {
       "# T\n\n- [ ] Buy compost [due: 2027-02-01] #garden\n- [x] Order seeds\n  - [ ] Pick [due: 2026-02-30] varieties\n- not a task [due: 2026-01-01]\n1. [ ] Numbered\n",
     );
     expect(tasks).toEqual([
-      { line: 2, parentLine: null, text: "Buy compost #garden", checked: false, due: "2027-02-01" },
-      { line: 3, parentLine: null, text: "Order seeds", checked: true, due: null },
-      { line: 4, parentLine: 3, text: "Pick varieties", checked: false, due: null }, // Not a real date.
-      { line: 6, parentLine: null, text: "Numbered", checked: false, due: null },
+      { line: 2, parentLine: null, text: "Buy compost #garden", state: "open", due: "2027-02-01" },
+      { line: 3, parentLine: null, text: "Order seeds", state: "done", due: null },
+      { line: 4, parentLine: 3, text: "Pick varieties", state: "open", due: null }, // Not a real date.
+      { line: 6, parentLine: null, text: "Numbered", state: "open", due: null },
+    ]);
+  });
+
+  test("in progress and cancelled", () => {
+    const { tasks } = extract("- [/] Half done\n- [-] Dropped [due: 2027-01-01]\n- [X] Done too\n- [?] not a task\n");
+    expect(tasks).toEqual([
+      { line: 0, parentLine: null, text: "Half done", state: "doing", due: null },
+      { line: 1, parentLine: null, text: "Dropped", state: "cancelled", due: "2027-01-01" },
+      { line: 2, parentLine: null, text: "Done too", state: "done", due: null },
     ]);
   });
 

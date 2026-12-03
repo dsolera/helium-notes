@@ -31,6 +31,8 @@ is shown as a line break, as typed.
 
 - [ ] Something to do [due: 2026-12-01]
 - [x] Something done
+- [/] Something in progress
+- [-] Something cancelled
 * [ ] A task with an asterisk
 1. [ ] A numbered task
 

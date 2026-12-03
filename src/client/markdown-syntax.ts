@@ -145,3 +145,33 @@ export const Embed: MarkdownConfig = {
     },
   ],
 };
+
+/**
+ * Tasks in progress (`[/]`) and cancelled (`[-]`) (shared/task-state.ts): the same Task and
+ * TaskMarker nodes as GFM's `[ ]` and `[x]`, so their boxes are coloured alike. GFM's TaskList
+ * parser takes the rest.
+ */
+export const TaskStates: MarkdownConfig = {
+  parseBlock: [
+    {
+      name: "TaskStates",
+      before: "TaskList",
+      leaf(cx, leaf) {
+        if (!/^\[[/-]\][ \t]/.test(leaf.content) || cx.parentType().name !== "ListItem") return null;
+        return {
+          nextLine: () => false,
+          finish(cx, leaf) {
+            cx.addLeafElement(
+              leaf,
+              cx.elt("Task", leaf.start, leaf.start + leaf.content.length, [
+                cx.elt("TaskMarker", leaf.start, leaf.start + 3),
+                ...cx.parser.parseInline(leaf.content.slice(3), leaf.start + 3),
+              ]),
+            );
+            return true;
+          },
+        };
+      },
+    },
+  ],
+};

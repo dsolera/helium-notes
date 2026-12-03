@@ -1,8 +1,11 @@
 import { nextDue, parseRepeat, writeDate } from "../shared/repeat";
 import { parseDate } from "../shared/values";
 
-/** A task list item's marker: optional blockquote prefixes, a list marker, then `[ ]` or `[x]`. */
-const TASK = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\])/;
+/**
+ * A task list item's marker: optional blockquote prefixes, a list marker, then `[ ]`, `[x]`, or
+ * `[/]` (in progress) or `[-]` (cancelled) (shared/task-state.ts).
+ */
+const TASK = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[)([ xX/-])(\])/;
 
 /** A `[due: …]` attribute, its value captured. */
 const DUE = /\[due:\s*([^\]]*?)\s*\]/i;
@@ -16,8 +19,9 @@ const CODE = /(`+)[^`]*?\1/g;
 
 /**
  * Checks or unchecks the task on a line of a note (Requirements: 11), changing only that line so
- * the rest of the file stays exactly as it was. Returns null when the line is not a task, for
- * example because the note changed meanwhile.
+ * the rest of the file stays exactly as it was: checking makes it done (`[x]`, also from in
+ * progress), unchecking makes it open (`[ ]`, also from done or cancelled). Returns null when
+ * the line is not a task, for example because the note changed meanwhile.
  *
  * With `doneDate` (`YYYY-MM-DD`, the device's date): checking a task whose line has a due date
  * adds `[done: doneDate]` at the end of that line, unless it has one already; unchecking any task
