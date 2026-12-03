@@ -2880,6 +2880,16 @@ button.icon-only {
   font-size: 0.875rem;
 }
 
+/*
+ * Syntax inside a sentence, drawn as inline code in notes: in one monospace font for everything,
+ * only the background tells it from the words around it.
+ */
+.help-dialog .help-note code {
+  padding: 0.1em 0.3em;
+  background: var(--code-bg);
+  border-radius: 0.25rem;
+}
+
 /* Wrapped, as code blocks in notes are, so the whole example shows on a phone. */
 .help-example {
   margin: 0.5rem 0;
