@@ -3,7 +3,6 @@ import { api } from "./api";
 import { JOURNAL_PAGE, knownTodayPath } from "./journal";
 import { noteUrl } from "../shared/links";
 import { savedTheme, setTheme, type Theme } from "./theme";
-import { MAPS_LABELS, mapsChoices, savedMaps, setMaps } from "./maps";
 import { showHelpDialog } from "./help";
 import { dueMenuItem } from "./due";
 
@@ -122,17 +121,16 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
     menuLink("/settings/attachments", ATTACH_ICON, "Attachments"),
     h("hr", { role: "separator" }),
     themeChoice(),
-    mapsChoice(),
     h("hr", { role: "separator" }),
     menuLink("/settings/account", ACCOUNT_ICON, "Account"),
     h("button", { type: "button", role: "menuitem", onclick: onLogout }, icon(LOGOUT_ICON), "Log out"),
     h("hr", { role: "separator" }),
     helpItem(),
   );
-  // Close the menu once an item is chosen; it stays open on a theme or maps change, to see the result.
+  // Close the menu once an item is chosen; it stays open on a theme change, to see the result.
   menu.addEventListener("click", (event) => {
     const item = (event.target as Element).closest("a, button");
-    if (item && !item.closest(".menu-choice")) menu.hidePopover();
+    if (item && !item.closest(".menu-theme")) menu.hidePopover();
   });
 
   return h(
@@ -228,34 +226,12 @@ function themeChoice(): HTMLElement {
       label,
     ),
   );
-  return h("div", { class: "menu-theme menu-choice", role: "group", "aria-label": "Theme" }, icon(THEME_ICON), ...buttons);
+  return h("div", { class: "menu-theme", role: "group", "aria-label": "Theme" }, icon(THEME_ICON), ...buttons);
 }
 
-/** A map pin: the editor's location button, and the maps choice in the menu. */
+/** A map pin: the editor's location button. */
 export const LOCATION_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
-
-/** The maps app a `[location: …]` opens in, on this device (maps.ts); its default first. */
-function mapsChoice(): HTMLElement {
-  const current = savedMaps();
-  const buttons = mapsChoices().map((app) =>
-    h(
-      "button",
-      {
-        type: "button",
-        role: "menuitemradio",
-        "aria-checked": String(app === current),
-        title: app === "device" ? "Locations open in the map app set on this device" : `Locations open in ${MAPS_LABELS[app]} Maps`,
-        onclick: (event: MouseEvent) => {
-          setMaps(app);
-          for (const b of buttons) b.setAttribute("aria-checked", String(b === event.currentTarget));
-        },
-      },
-      MAPS_LABELS[app],
-    ),
-  );
-  return h("div", { class: "menu-theme menu-choice", role: "group", "aria-label": "Maps for locations" }, icon(LOCATION_ICON), ...buttons);
-}
 
 /** A menu item leading to a page: its icon, then its name. */
 function menuLink(path: string, svg: string, label: string, className?: string): HTMLAnchorElement {

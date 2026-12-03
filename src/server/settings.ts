@@ -9,13 +9,16 @@
  * ignore:             # file and folder names skipped in the notes folder; * and ? match any text
  *   - "@eaDir"
  *   - "#recycle"
+ * maps: "https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=17/{lat}/{lon}"
  * ```
  *
  * The journal is off unless `journal.folder` names a valid folder. Without `ignore`, the default
- * list applies (DEFAULT_IGNORE); `ignore: []` turns it off.
+ * list applies (DEFAULT_IGNORE); `ignore: []` turns it off. Without `maps`, locations open in
+ * Google Maps (DEFAULT_MAPS_URL).
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { DEFAULT_MAPS_URL } from "../shared/location";
 
 export const CONFIG_FILE = "config.yaml";
 
@@ -43,6 +46,13 @@ export const DEFAULT_CONFIG = `# Markling configuration. Read again at every use
 #  - "@eaDir"
 #  - "#recycle"
 #  - "*.tmp"
+
+# The map a [location: …] opens in, in view mode: an address where {lat} and
+# {lon} stand for the place's latitude and longitude. Without this option,
+# Google Maps (the first line). Remove the # from one of these lines to use it.
+#maps: "https://www.google.com/maps/search/?api=1&query={lat},{lon}"
+#maps: "https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=17/{lat}/{lon}"
+#maps: "https://maps.apple.com/?ll={lat},{lon}&q={lat},{lon}"
 `;
 
 /**
@@ -59,6 +69,8 @@ export interface Settings {
   journalFolder: string | null;
   /** Patterns of file and folder names skipped in the notes folder (`ignore`). */
   ignore: string[];
+  /** Where a location opens (`maps`): an http(s) address with `{lat}` and `{lon}` in it. */
+  mapsUrl: string;
 }
 
 /** A test of one file or folder name: whether it is skipped. */
@@ -86,6 +98,18 @@ function validPatterns(value: unknown): string[] | null {
   return patterns.every((p) => p && p.length <= 255 && !/[/\\\0]/.test(p)) ? patterns : null;
 }
 
+/** A map's address with `{lat}` and `{lon}`, or null: http or https only (no `javascript:`). */
+function validMapsUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const url = value.trim();
+  if (url.length > 2000 || !url.includes("{lat}") || !url.includes("{lon}")) return null;
+  try {
+    return ["https:", "http:"].includes(new URL(url).protocol) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A folder inside the notes folder, or null: no hidden, empty, `.` or `..` segments. */
 function validFolder(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -104,7 +128,7 @@ function warn(message: string, log: (message: string) => void): void {
 }
 
 export async function readSettings(dataDir: string, log: (message: string) => void = console.warn): Promise<Settings> {
-  const settings: Settings = { journalFolder: null, ignore: [...DEFAULT_IGNORE] };
+  const settings: Settings = { journalFolder: null, ignore: [...DEFAULT_IGNORE], mapsUrl: DEFAULT_MAPS_URL };
   const text = await readFile(join(dataDir, CONFIG_FILE), "utf8").catch(() => null);
   if (text === null) return settings;
   let parsed: unknown;
@@ -114,7 +138,7 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
     warn(`${CONFIG_FILE} is not valid YAML, using the defaults: ${err instanceof Error ? err.message : err}`, log);
     return settings;
   }
-  const config = parsed as { journal?: { folder?: unknown }; ignore?: unknown } | null;
+  const config = parsed as { journal?: { folder?: unknown }; ignore?: unknown; maps?: unknown } | null;
   const journal = config?.journal;
   if (journal?.folder !== undefined) {
     const folder = validFolder(journal.folder);
@@ -125,6 +149,11 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
     const patterns = validPatterns(config.ignore);
     if (patterns) settings.ignore = patterns;
     else warn(`${CONFIG_FILE}: ignore must be a list of file or folder names; using the default (${DEFAULT_IGNORE.join(", ")})`, log);
+  }
+  if (config?.maps !== undefined && config.maps !== null) {
+    const url = validMapsUrl(config.maps);
+    if (url) settings.mapsUrl = url;
+    else warn(`${CONFIG_FILE}: maps must be an http or https address with {lat} and {lon} in it; using Google Maps`, log);
   }
   return settings;
 }

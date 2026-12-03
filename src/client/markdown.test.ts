@@ -148,13 +148,13 @@ describe("rendering", () => {
     expect(render("[see [k: l]](https://x.y)", env)).toContain('<a href="https://x.y" target="_blank" rel="noopener noreferrer">see [k: l]</a>');
   });
 
-  test("a location opens this device's maps app; one it cannot read is an ordinary attribute", () => {
-    expect(render("Here [location: 45.46421, 9.19003]", { ...env, maps: "apple" })).toContain(
-      '<a href="https://maps.apple.com/?ll=45.46421,9.19003&amp;q=45.46421,9.19003" target="_blank" rel="noopener noreferrer" class="attribute attribute-location" title="Open in a map">',
+  test("a location opens the map of config.yaml, Google Maps by default; one it cannot read is an ordinary attribute", () => {
+    expect(render("Here [location: 45.46421, 9.19003]", env)).toContain(
+      '<a href="https://www.google.com/maps/search/?api=1&amp;query=45.46421,9.19003" target="_blank" rel="noopener noreferrer" class="attribute attribute-location" title="Open in a map">',
     );
-    const geo = render("- [ ] Bench [Location: -33.8568,151.2153]", { ...env, maps: "device" });
-    expect(geo).toContain('<a href="geo:-33.85680,151.21530?q=-33.85680,151.21530" class="attribute attribute-location" title="Open in a map">');
-    expect(geo).toContain('<span class="attribute-value">-33.8568,151.2153</span>');
+    const apple = render("- [ ] Bench [Location: -33.8568,151.2153]", { ...env, maps: "https://maps.apple.com/?ll={lat},{lon}&q={lat},{lon}" });
+    expect(apple).toContain('href="https://maps.apple.com/?ll=-33.85680,151.21530&amp;q=-33.85680,151.21530"');
+    expect(apple).toContain('<span class="attribute-value">-33.8568,151.2153</span>');
     expect(render("[location: the garden]", env)).toContain('href="/search?q=location%3A%22the%20garden%22"');
   });
 

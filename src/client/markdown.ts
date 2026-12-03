@@ -1,5 +1,5 @@
-import { mapUrl, parseLocation, type MapsApp } from "../shared/location";
-import { savedMaps } from "./maps";
+import { mapUrl, parseLocation } from "../shared/location";
+import { knownMapsUrl } from "./maps";
 import { attributeUrl, fileUrl, headingSlug, isImageName, noteUrl, resolveEmbed, resolveRelative, resolveWikilink, resolveWikilinkFile, tagUrl, wikilinkHeading, wikilinkPath } from "../shared/links";
 import { createParser, type EmbedMeta } from "../shared/markdown-parse";
 import { widgetKind } from "../shared/widgets";
@@ -27,8 +27,8 @@ export interface RenderEnv {
   files?: readonly string[];
   /** The time due dates are coloured against (`[due: …]`); now by default. */
   now?: Date;
-  /** The map `[location: …]` opens in; this device's choice by default (maps.ts). */
-  maps?: MapsApp;
+  /** The address `[location: …]` opens, with `{lat}` and `{lon}`; config.yaml's by default (maps.ts). */
+  maps?: string;
 }
 
 /**
@@ -87,17 +87,15 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   // name, dimmed, then the value, without the brackets.
   // A due date is coloured by how soon it is (`due-overdue`, `due-today`, `due-tomorrow`,
   // `due-soon`: within a week), on this device's date; styles.css leaves ticked tasks plain.
-  // A location opens a map instead (this device's maps app): a search for the same
-  // coordinates would find nothing more.
+  // A location opens a map instead (`maps` in config.yaml): a search for the same coordinates
+  // would find nothing more.
   md.renderer.rules.attribute = (tokens, idx, _options, env) => {
     const { name, value, ...sides } = tokens[idx]!.meta as { name: string; value: string } & Touching;
     const e = md.utils.escapeHtml;
     const place = name.toLowerCase() === "location" ? parseLocation(value) : null;
     if (place) {
-      const url = mapUrl(place, (env as unknown as RenderEnv).maps ?? savedMaps());
-      // A web map in a new tab; `geo:` is handed to an app by the system, with no tab to open.
-      const target = url.startsWith("https:") ? ' target="_blank" rel="noopener noreferrer"' : "";
-      return `<a href="${e(url)}"${target} class="attribute attribute-location${touchClasses(sides)}" title="Open in a map"><span class="attribute-name">${e(name)}:</span> <span class="attribute-value">${e(value)}</span></a>`;
+      const url = mapUrl(place, (env as unknown as RenderEnv).maps ?? knownMapsUrl());
+      return `<a href="${e(url)}" target="_blank" rel="noopener noreferrer" class="attribute attribute-location${touchClasses(sides)}" title="Open in a map"><span class="attribute-name">${e(name)}:</span> <span class="attribute-value">${e(value)}</span></a>`;
     }
     const due = name.toLowerCase() === "due" ? dueState(value, (env as unknown as RenderEnv).now ?? new Date()) : null;
     // A short value (a date, a number, a word or two) stays on one line: `2026-12-10` must not

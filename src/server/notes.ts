@@ -258,10 +258,12 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
    * `GET /api/journal`: the journal folder (null when the journal is off) and today's date (the
    * server's, as `today` in searches), for Today, the journal calendar and an entry's previous
    * and next links (Requirements: 25–26). Today's entry is at `folder/today`, whether it exists or not.
+   * Also `maps`, the address locations open in (config.yaml), which the app asks for at every
+   * page with this: a setting the client needs, without a route of its own.
    */
   r.get("/journal", async (c) => {
-    const { journalFolder } = await readSettings(dataDir);
-    return c.json({ folder: journalFolder, today: localDate(new Date()) }, 200, { "Cache-Control": "no-store" });
+    const { journalFolder, mapsUrl } = await readSettings(dataDir);
+    return c.json({ folder: journalFolder, today: localDate(new Date()), maps: mapsUrl }, 200, { "Cache-Control": "no-store" });
   });
 
   /** One note, by path without `.md`: `GET /api/note?path=projects/Garden plan`. */

@@ -31,21 +31,14 @@ export function formatLocation({ lat, lon }: Location): string {
   return `${fixed(lat)}, ${fixed(lon)}`;
 }
 
-/** The map a location opens in, chosen per device (client/maps.ts). */
-export type MapsApp = "apple" | "google" | "device";
-
 /**
- * Where a place opens: Apple Maps or Google Maps (their apps on a phone that has them, their
- * websites elsewhere), or a `geo:` link, which Android hands to the map app set on the device.
+ * Where a location opens without `maps` in config.yaml: Google Maps, its app on a phone that has
+ * it, its website elsewhere. `{lat}` and `{lon}` stand for the place.
  */
-export function mapUrl(place: Location, app: MapsApp): string {
-  const at = formatLocation(place).replace(" ", "");
-  switch (app) {
-    case "apple":
-      return `https://maps.apple.com/?ll=${at}&q=${at}`;
-    case "google":
-      return `https://www.google.com/maps/search/?api=1&query=${at}`;
-    case "device":
-      return `geo:${at}?q=${at}`;
-  }
+export const DEFAULT_MAPS_URL = "https://www.google.com/maps/search/?api=1&query={lat},{lon}";
+
+/** A place's address on the map of `template` (`maps` in config.yaml), five decimals each. */
+export function mapUrl(place: Location, template: string): string {
+  const [lat, lon] = formatLocation(place).split(", ");
+  return template.replaceAll("{lat}", lat!).replaceAll("{lon}", lon!);
 }

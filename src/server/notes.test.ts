@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { DEFAULT_MAPS_URL } from "../shared/location";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -315,7 +316,7 @@ describe("note version", () => {
 });
 
 describe("journal", () => {
-  const journal = async () => (await (await get("/api/journal")).json()) as { folder: string | null; today: string };
+  const journal = async () => (await (await get("/api/journal")).json()) as { folder: string | null; today: string; maps: string };
   const content = async (path: string) => {
     const res = await get(`/api/template?path=${q(path)}&title=${q(path.slice(path.lastIndexOf("/") + 1))}`);
     expect(res.status).toBe(200);
@@ -337,7 +338,11 @@ describe("journal", () => {
 
   test("the journal is off unless config.yaml names a valid folder; today is the server's", async () => {
     await withConfig("# nothing\n", async () => {
-      expect(await journal()).toEqual({ folder: null, today: localDate(new Date()) });
+      expect(await journal()).toEqual({ folder: null, today: localDate(new Date()), maps: DEFAULT_MAPS_URL });
+    });
+    // The address locations open in comes with it (config.yaml's maps).
+    await withConfig('maps: "https://maps.apple.com/?ll={lat},{lon}"\n', async () => {
+      expect((await journal()).maps).toBe("https://maps.apple.com/?ll={lat},{lon}");
     });
     await withConfig("journal:\n  folder: /Diary/Daily/\n", async () => {
       expect((await journal()).folder).toBe("Diary/Daily");

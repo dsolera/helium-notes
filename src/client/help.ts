@@ -2,6 +2,7 @@ import { api } from "./api";
 import { h } from "./dom";
 import { CHEVRON_ICON, icon } from "./header";
 import { journalInfo } from "./journal";
+import { knownMapsUrl } from "./maps";
 import { localDate } from "../shared/values";
 
 type Row = [code: string, meaning: string];
@@ -40,7 +41,7 @@ const WRITING: Row[] = [
   ["- [ ] task", "a task, ticked in view mode; ticking one with a due date adds [done: today's date]. Typing [ after a list marker offers the four boxes"],
   ["- [/] task", "in progress (partly done): still open, in the Todo widget and the menu's dot. Ticking it makes it done"],
   ["- [-] task", "cancelled: closed but not done, grey and struck through. Unticking it opens it again"],
-  ["[location: 45.46421, 9.19003]", "a place, latitude then longitude: the pin in the phone toolbar writes where you are (over HTTPS only). It opens the map chosen under Maps in the menu"],
+  ["[location: 45.46421, 9.19003]", "a place, latitude then longitude: the pin in the phone toolbar writes where you are (over HTTPS only). It opens the map set by maps in config.yaml"],
   ["[repeat: monthly]", "with a due date: ticking the task adds the next one under it. Also daily, weekly, yearly, every 3 days, weekdays, or days of the week (monday, thursday)"],
   ["==text==", "highlighted"],
   ["attachments", "while editing, paste, drop or pick files: they go to the attachments folder next to the note"],
@@ -117,7 +118,7 @@ function example(text: string): HTMLPreElement {
 }
 
 /**
- * Settings in use: what the server says (the journal folder, its today, the templates), with
+ * Settings in use: what the server says (the journal folder, its today, the map, the templates), with
  * where each is changed. Filled once the answers arrive; offline, what is known.
  */
 function settingsSection(open: boolean): HTMLDetailsElement {
@@ -136,6 +137,7 @@ function settingsSection(open: boolean): HTMLDetailsElement {
           ? "in the server's time zone (TZ): today in searches, templates and the journal. Due colours, the due dot and [done: …] use this device's date"
           : "in the server's time zone (TZ), which is not this device's: set TZ to change it. Due colours, the due dot and [done: …] use this device's date",
       ),
+      item("Maps", knownMapsUrl(), "where a [location: …] opens: set by maps in config.yaml, in the data folder; {lat} and {lon} stand for the place"),
     ];
     if (templates) {
       const names = templates.templates;

@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { setMapsUrl } from "./maps";
 import { noteUrl } from "../shared/links";
 import { editWhenOpened } from "./edit-next";
 import { localDate } from "../shared/values";
@@ -17,6 +18,8 @@ export const JOURNAL_PAGE = "/calendar";
 export interface JournalInfo {
   folder: string | null;
   today: string;
+  /** Where locations open (`maps` in config.yaml), kept by maps.ts. */
+  maps?: string;
 }
 
 /** The last answer, for the Today button's highlight, and if the server cannot be asked. */
@@ -51,6 +54,7 @@ function reflect(): void {
 export async function journalInfo(): Promise<JournalInfo> {
   try {
     known = await api<JournalInfo>("GET", "/api/journal");
+    setMapsUrl(known.maps);
   } catch {
     known = { folder: known?.folder ?? null, today: localDate(new Date()) };
   }

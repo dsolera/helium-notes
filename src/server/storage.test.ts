@@ -6,6 +6,7 @@ import { ensureDataDirs } from "./storage";
 import { HOME_CONTENT } from "../shared/home";
 import { BLANK_TEMPLATE, JOURNAL_TEMPLATE } from "./templates";
 import { DEFAULT_CONFIG, ignoreTest, readSettings } from "./settings";
+import { DEFAULT_MAPS_URL } from "../shared/location";
 
 let dataDir: string;
 beforeEach(async () => (dataDir = await mkdtemp(join(tmpdir(), "markling-storage-"))));
@@ -41,7 +42,7 @@ test("config.yaml: written again when missing, as the default changes nothing: t
   await ensureDataDirs(dataDir);
   expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe(DEFAULT_CONFIG);
   const warnings: string[] = [];
-  expect(await readSettings(dataDir, (m) => warnings.push(m))).toEqual({ journalFolder: null, ignore: ["@eaDir", "#recycle"] });
+  expect(await readSettings(dataDir, (m) => warnings.push(m))).toEqual({ journalFolder: null, ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL });
   expect(warnings).toEqual([]);
 });
 
@@ -49,17 +50,17 @@ test("config.yaml: an existing one is never overwritten", async () => {
   await writeFile(join(dataDir, "config.yaml"), "journal:\n  folder: Diary\n");
   await ensureDataDirs(dataDir);
   expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe("journal:\n  folder: Diary\n");
-  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Diary", ignore: ["@eaDir", "#recycle"] });
+  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Diary", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL });
 });
 
 test("config.yaml: the commented-out journal lines, uncommented, turn the journal on", async () => {
   await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(journal:|  folder:)/gm, "$1"));
-  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Journal", ignore: ["@eaDir", "#recycle"] });
+  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Journal", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL });
 });
 
 test("config.yaml: the commented-out ignore lines, uncommented, replace the default list", async () => {
   await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(ignore:|  - )/gm, "$1"));
-  expect(await readSettings(dataDir)).toEqual({ journalFolder: null, ignore: ["@eaDir", "#recycle", "*.tmp"] });
+  expect(await readSettings(dataDir)).toEqual({ journalFolder: null, ignore: ["@eaDir", "#recycle", "*.tmp"], mapsUrl: DEFAULT_MAPS_URL });
 });
 
 test("config.yaml: ignore, set empty, skips only dot names; invalid, keeps the default with a warning", async () => {
@@ -74,6 +75,22 @@ test("config.yaml: ignore, set empty, skips only dot names; invalid, keeps the d
   }
   // Logged once: the same warning is not repeated at every read.
   expect(warnings).toEqual(["config.yaml: ignore must be a list of file or folder names; using the default (@eaDir, #recycle)"]);
+});
+
+test("config.yaml: maps, each commented-out example works; anything but an address with {lat} and {lon} is Google Maps, with a warning", async () => {
+  const examples = DEFAULT_CONFIG.split("\n").filter((l) => l.startsWith("#maps: "));
+  expect(examples).toHaveLength(3);
+  for (const line of examples) {
+    await writeFile(join(dataDir, "config.yaml"), line.slice(1) + "\n");
+    expect((await readSettings(dataDir)).mapsUrl).toBe(JSON.parse(line.slice("#maps: ".length)));
+  }
+  expect(examples[0]).toBe(`#maps: "${DEFAULT_MAPS_URL}"`);
+  const warnings: string[] = [];
+  for (const bad of ["maps: https://example.com/map\n", 'maps: "javascript:alert({lat},{lon})"\n', "maps: 3\n", 'maps: "not a url {lat} {lon}"\n']) {
+    await writeFile(join(dataDir, "config.yaml"), bad);
+    expect((await readSettings(dataDir, (m) => warnings.push(m))).mapsUrl).toBe(DEFAULT_MAPS_URL);
+  }
+  expect(warnings).toEqual(["config.yaml: maps must be an http or https address with {lat} and {lon} in it; using Google Maps"]);
 });
 
 test("ignore patterns match whole names, with * and ?, and dot names always", () => {

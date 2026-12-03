@@ -61,8 +61,3 @@ export function isIOS(): boolean {
   const ua = navigator.userAgent;
   return /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
 }
-
-/** An Android phone or tablet. */
-export function isAndroid(): boolean {
-  return /Android/.test(navigator.userAgent);
-}
