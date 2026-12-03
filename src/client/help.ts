@@ -170,7 +170,8 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
       open === "search",
       note("The search box and query widgets share this syntax. Every term must match."),
       rows(SEARCH),
-      note("Terms combine: ", code("is:open #garden due<today"), " lists the overdue tasks of the notes tagged ", code("#garden"), "."),
+      note("Terms combine, each one narrowing the results:"),
+      rows([["is:open #garden due<today", "overdue tasks in notes tagged #garden"]]),
     ),
     section(
       "Widgets",

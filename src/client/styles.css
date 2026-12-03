@@ -2797,11 +2797,11 @@ button.icon-only {
 }
 
 /*
- * Help dialog, from the menu: wider than the other dialogs, scrolling inside the screen, its
- * sections closed except the settings. Each row: the syntax, then what it does, wrapping on phones.
+ * Help dialog, from the menu: wider than the other dialogs (two columns of rows where there is
+ * room), scrolling inside the screen, one section open at a time.
  */
 .help-dialog {
-  width: min(36rem, calc(100% - 2rem));
+  width: min(48rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
   overflow-y: auto;
 }
@@ -2847,21 +2847,31 @@ button.icon-only {
 }
 
 .help-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  column-gap: 1rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/*
+ * Each row as the search page's examples are drawn (search-view.ts): the syntax in a pill, like
+ * the tags and attributes in notes, and what it does under it, small and muted.
+ */
 .help-rows li {
   display: flex;
-  flex-wrap: wrap;
-  /* The syntax and its smaller description share a baseline when on one line, not a top edge. */
-  align-items: baseline;
-  column-gap: 0.75rem;
-  padding: 0.3rem 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding: 0.5rem 0;
 }
 
 .help-rows code {
+  padding: 0.0625rem 0.375rem;
+  color: var(--fg);
+  background: var(--attr-bg);
+  border-radius: 0.375rem;
   overflow-wrap: anywhere;
 }
 
@@ -2871,7 +2881,6 @@ button.icon-only {
 }
 
 .help-label {
-  flex-basis: 100%;
   font-weight: var(--weight-strong);
 }
 
