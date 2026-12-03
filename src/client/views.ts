@@ -2,6 +2,7 @@ import { api, errorMessage } from "./api";
 import { field, h } from "./dom";
 import { showToast } from "./toast";
 import { icon } from "./header";
+import { formatSize } from "./attachments-view";
 
 /** A screen: its title, shown in the header, and its content. */
 export interface View {
@@ -25,6 +26,50 @@ export interface ViewContext {
   navigate: (path: string) => void;
   /** Goes back to the page before, when the app opened this one; to Home otherwise. */
   back: () => void;
+}
+
+interface StoragePart {
+  bytes: number;
+  files: number;
+}
+
+/** `GET /api/storage` (server/usage.ts). */
+interface StorageUsage {
+  notes: StoragePart;
+  attachments: StoragePart;
+  other: StoragePart;
+}
+
+/**
+ * The Storage section of the Account page: the space used in the data folder, split between
+ * notes, attachments and the rest. Measured after the page shows (a walk of the whole folder).
+ */
+function storageSection(): HTMLElement {
+  const body = h("div", { "aria-live": "polite" }, h("p", { class: "muted" }, "Measuring…"));
+  const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  const line = (label: string, bytes: number, detail: string, cls = "") =>
+    h("div", { class: cls }, h("dt", {}, label, detail && h("small", {}, detail)), h("dd", {}, formatSize(bytes)));
+  void api<StorageUsage>("GET", "/api/storage").then(
+    ({ notes, attachments, other }) =>
+      body.replaceChildren(
+        h(
+          "dl",
+          { class: "storage" },
+          line("Notes", notes.bytes, plural(notes.files, "note", "notes")),
+          line("Attachments", attachments.bytes, plural(attachments.files, "file", "files")),
+          line("Other", other.bytes, "Index, templates, settings, sessions"),
+          line("Total", notes.bytes + attachments.bytes + other.bytes, "", "storage-total"),
+        ),
+      ),
+    (err) => body.replaceChildren(h("p", { class: "error" }, errorMessage(err))),
+  );
+  return h(
+    "section",
+    { "aria-labelledby": "account-storage" },
+    h("h2", { id: "account-storage" }, "Storage"),
+    h("p", {}, "Space used in the data folder on the server."),
+    body,
+  );
 }
 
 interface SessionInfo {
@@ -184,7 +229,8 @@ export interface NoteEntry {
 
 /**
  * The Account page (Requirements: 39, 40), from Account in the menu, next to Log out: the devices
- * logged in, each of which can be ended (a lost phone), then the password, changed in a dialog.
+ * logged in, each of which can be ended (a lost phone), then the password, changed in a dialog,
+ * then the space used in the data folder.
  */
 export function accountView(ctx: ViewContext): View {
   const list = h("ul", { class: "sessions" });
@@ -276,6 +322,7 @@ export function accountView(ctx: ViewContext): View {
       h("p", {}, "Changing it logs out every other device and wipes its Markling data."),
       changePassword,
     ),
+    storageSection(),
   );
   return { title: "Account", content };
 }

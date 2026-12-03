@@ -248,7 +248,7 @@ Installed on Android from Chrome (or another Chromium browser: Edge, Samsung Int
 
 ### Account and devices
 
-**Account** in the menu lists the devices logged in (each phone, computer and installed app has its own session): when each logged in, was last used and from which address. End any one of them, or all but this one, for example after losing a phone. The password is changed there too, which logs out the other devices. Failed logins are rate-limited.
+**Account** in the menu lists the devices logged in (each phone, computer and installed app has its own session): when each logged in, was last used and from which address. End any one of them, or all but this one, for example after losing a phone. The password is changed there too, which logs out the other devices. At the bottom, it shows the space used in the data folder: notes, attachments, everything else (index, templates, settings, sessions) and the total. Failed logins are rate-limited.
 
 ### Keyboard shortcuts
 

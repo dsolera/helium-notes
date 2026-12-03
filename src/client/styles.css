@@ -550,7 +550,7 @@ button.danger {
   display: none;
 }
 
-/* The Account page (views.ts): Devices, then Password, each with its heading. */
+/* The Account page (views.ts): Devices, Password, then Storage, each with its heading. */
 .account h2 {
   margin: 0 0 0.5rem;
   font-size: 1.125rem;
@@ -597,6 +597,41 @@ button.danger {
 
 .muted {
   color: var(--muted);
+}
+
+/* The Storage section of the Account page (views.ts): one row per part, the size at the end. */
+.storage {
+  margin: 0;
+}
+
+.storage > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.storage dt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.storage dt small {
+  color: var(--muted);
+}
+
+.storage dd {
+  margin: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.storage .storage-total {
+  border-bottom: none;
+  font-weight: var(--weight-strong);
 }
 
 /*

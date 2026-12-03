@@ -143,6 +143,7 @@ Markling is built for one person. It should be simple to run, simple to understa
     * At that moment the device also wipes everything Markling keeps on it: cached pages and notes, unsaved edits kept for recovery (requirement 7), and quick notes written offline that were not sent yet (requirement 34).
     * A device that is offline is wiped the next time it reaches the server.
     * Changing the password, on the same page (in a dialog), ends every session except the current one.
+    * At the bottom, the same page shows the space used in the data folder on the server: the notes (with how many), the attachments (with how many), everything else (the index, templates, configuration, sessions, and files Markling skips) and the total. It is measured after the page opens, so a large folder does not hold the page up.
 
 ### Help
 

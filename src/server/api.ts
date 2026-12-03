@@ -6,6 +6,7 @@ import { iconRoutes } from "./icon";
 import { notesRoutes } from "./notes";
 import { searchRoutes } from "./search";
 import type { NoteIndex } from "./search-index";
+import { storageRoutes } from "./usage";
 
 /** Internal API used by Markling's own frontend. Not a public, stable interface. */
 export function createApi(config: Config, auth: Auth, index: NoteIndex) {
@@ -19,6 +20,7 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex) {
   api.route("/", notesRoutes(config.dataDir, index));
   api.route("/", searchRoutes(index));
   api.route("/", iconRoutes(config.dataDir));
+  api.route("/", storageRoutes(config.dataDir));
 
   api.notFound((c) => c.json({ error: "Not found" }, 404));
 
