@@ -902,3 +902,94 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **In progress is open**: in `is:open`, the Todo widget, the Due counts and the due-date colours; `is:doing` finds those alone. **Cancelled is closed, not done**: out of `is:open`, the counts and `is:done`; `is:cancelled` finds them. Lists put open tasks first (in progress among them, by due date), then done, then cancelled. The index keeps a state column instead of a checked flag (schema version 14, rebuilt once).
 * **The checkbox stays two-way**: checked means closed. Ticking an open or in-progress task makes it done (with its done date and next repeat, as before); unticking a done or cancelled one opens it. The other states are set in the editor, where typing `[` right after a list marker offers the four boxes (task-completion.ts); a tap cycling through four states would be easy to get wrong. Like typing `[x]`, typing `[-]` adds no next occurrence to a repeating task: change its due date instead.
 * **Drawn**: in progress, a half-filled box in the accent colour; cancelled, a grey box with a dash and its text grey and struck through, in a note without its sub-items (a span around the item's first paragraph). Done tasks in notes stay unstruck, as before.
+
+## Agent access through MCP (2026-12-03)
+
+*Agreed, not built yet (Requirements: 42).*
+
+* **Why MCP, not the notes folder or a REST API.** The user wants an AI agent to work with the notes without pointing it at the notes folder: through Markling, the agent gets what only the server knows (the index's search with the full query syntax, tasks and due dates, renames that rewrite links, saves that never overwrite a newer version), and the server decides what it may do. MCP alone is enough for an agent. A REST API, for scripts and shortcuts, is a requirement too (43), built afterwards on the same layers ("REST API" below).
+* **Opt-in, in `config.yaml`:** `mcp.enabled: true` turns it on; anything else, or no option, leaves it off. A config option rather than an environment variable, so it is read again at every use like the journal (no restart), and the Compose and `docker run` setups need no change. While off, `/api/mcp` answers 404 as an unknown path, so does everything that serves it (the OAuth routes, once built), and every token is refused; the tokens stay stored, so turning it on again restores them. The Account page then says agent access is off and how to turn it on, still lists the tokens so they can be revoked, and creates none. `DEFAULT_CONFIG` gets the option, commented out and explained, like the journal.
+* **Layers**, so MCP is only the first front end on a core that knows nothing about HTTP or MCP:
+  * **`src/server/note-store.ts`**: all note and file logic, moved out of the route handlers: read, create, save with the version check, append, rename with link rewriting, delete, the attachment operations, search, tags, backlinks. It returns plain results (`{ok: true, note}` or `{ok: false, error: "conflict", version}`), never HTTP responses; each front end turns them into its own form. **The write queue** (today `writing` in notes.ts, local to the app's routes) moves here, so the app, MCP and a later REST API cannot both pass the version check on one note. The app's own routes (notes.ts, search.ts) move onto it first, so its existing tests cover it before MCP uses it.
+  * **`src/server/public-types.ts`**: the shapes outsiders see (`NoteSummary`, `Note`, `SearchResult` with plain-text snippets, `FileInfo`, `Tag`), mapped from the index's results in one place. The internal `/api` keeps changing with the frontend without breaking them; MCP returns them now and REST later.
+  * **`/api/mcp`**: MCP's Streamable HTTP transport, stateless, with the official TypeScript SDK (a new dependency, to be checked under Bun and Hono first). Under the existing `/api/*` mount, so the pinned route table and `PUBLIC_PATHS` in server.test.ts are unchanged.
+* **Tools**, few and high level (agents use those better), named after the REST resources they would become:
+
+  | Tool | Scope | |
+  |---|---|---|
+  | `search` | read | the full query syntax; notes, tasks and files with paths and plain-text snippets |
+  | `read_note` | read | content and version, optionally the backlinks |
+  | `list_notes` | read | paths and modification times, optionally of one folder |
+  | `list_tags` | read | tags with their number of notes |
+  | `create_note` | write | refuses a note that exists |
+  | `edit_note` | write | replace the whole note (with the version read: a stale one is refused) or append |
+  | `append_to_journal` | write | adds to today's entry, creating it from the journal template |
+  | `rename_note` | write | moves or renames, rewriting links, as in the app |
+
+  **Left out on purpose:** deleting notes and changing attachments, so an agent that goes wrong leaves nothing an edit cannot repair. Reading attachments may come later. Paths are written as everywhere else: without `.md`, from the top of the notes folder. A note's version is the same value a REST API would send as its `ETag`.
+* **Tokens**, the same for both ways of getting one: the client always sends `Authorization: Bearer …`, and `/api/mcp` checks the hash, the scope, the interfaces and the expiry, whatever issued it.
+  * **One table** in `.auth/` (beside the sessions), only SHA-256 hashes, with: a name, the scope (`read` or `write`), the interfaces it works on (`["mcp"]` now; a REST API adds `"rest"`, no new table), an optional expiry, when and from which address it was last used (as for sessions, Account page), and how it was issued (`manual` or `oauth`). Prefixes tell them apart in logs and config files: `mk_` made by hand, `mko_` from OAuth. 256 random bits each.
+  * **Made by hand** on the Account page: a name, read (the default) or read-write, an expiry or none; shown once. For Claude Code and scripts using the Claude API's MCP connector, which can send a fixed header.
+  * **From OAuth** (a later phase): for connectors added on claude.ai or in Claude Desktop, which only offer OAuth or nothing. Markling becomes the authorization server for its one user: client registration, a consent page in the app reached once logged in with the password ("Allow Claude to read your notes?", the scope confirmed or narrowed there), and a token endpoint with PKCE. It issues short-lived access tokens (about an hour) and a refresh token; revoking the grant ends all of them. MCP's `401` carries `WWW-Authenticate` pointing to Markling's OAuth metadata, which clients with a fixed token never see. **It needs routes under `/.well-known/`**, a place fixed by the standard: the first new top-level routes, so server.test.ts changes, deliberately, in that phase. They serve public settings only, never data.
+  * **Kept apart from sessions:** tokens work only on `/api/mcp`, and a session's cookie does not work there, so a token never reaches the app's own API and a web page cannot use the browser's login on the agent's endpoint (no CSRF; no CORS needed). Failed token attempts are rate-limited by client address, like logins.
+  * **Revoked** one at a time on the Account page, and all at once by `markling reset-password` (a forgotten password may mean a lost device). Changing the password and "Log out all other devices" leave them: they are a separate list. The ZIP download of the data folder leaves them out, like the sessions: a restored copy needs new tokens.
+* **On the internet.** The production instance is already reachable through a reverse proxy, so `/api/mcp` adds one route behind the same HTTPS and rate limiting. `MARKLING_TRUSTED_PROXIES` must name the proxy, or every request looks like the proxy's (one rate limit for all, and its address shown as the token's last). Whatever an agent in the cloud reads passes through its provider.
+* **Prompt injection.** Notes hold text the user did not write (shared web pages, pastes) that can try to steer the agent. Read only by default, the version check on edits and no delete tool limit what that can do.
+* **Tests:** every tool refuses a missing, revoked, expired or read-only token as it should; `/api/mcp` refuses a cookie and the app's API refuses a token; everything answers 404 while `mcp.enabled` is off; no path leaves the notes folder (`..`, encoded or not); an edit with an old version is refused; the server.test.ts marker check runs against `/api/mcp` without a token.
+* **Phases:** 0.45.0 the core (the app's routes moved onto it), hand-made tokens, the config option, the read tools and `docs/mcp.md`; 0.46.0 the write tools; then OAuth, only if a cloud connector is wanted. Which client the user will connect first is still open: it decides whether OAuth is needed.
+
+## REST API (2026-12-03)
+
+*Agreed, not built yet (Requirements: 43). It comes after agent access through MCP (Requirements: 42; "Agent access through MCP" above), on what that builds.*
+
+* **Why.** Scripts, phone shortcuts (quick capture) and devices that cannot speak MCP need the notes too. The app's own `/api` is not for them: it takes only the login cookie and changes with the frontend.
+* **A thin front end** at `/api/v1` on what MCP is built on, so it adds routes and nothing else:
+  * **The same core and types:** `note-store.ts` (with the shared write queue, so the app, MCP and REST never race on a note) and `public-types.ts` (the same JSON shapes the MCP tools return).
+  * **The same tokens:** a token gets `"rest"` among its interfaces (a checkbox beside MCP on the Account page, when making it); no new table. `Authorization: Bearer …` only: a login cookie does not work on `/api/v1` (no CSRF, no CORS headers needed), and a token does not work on the internal `/api`. Scope `read` allows `GET` only; `write` allows everything, deleting included (unlike MCP, which has no delete tool). OAuth tokens get `"rest"` only if the consent page asked for it.
+  * **Opt-in, like MCP:** `rest.enabled: true` in `config.yaml`, separate from `mcp.enabled`, read again at every use; off, every `/api/v1` path answers 404 and `DEFAULT_CONFIG` shows the option commented out.
+  * **Under the existing `/api/*` mount:** the pinned route table and `PUBLIC_PATHS` in server.test.ts are unchanged.
+
+**Paths.** A note's path, without `.md`, or a file's path, from the top of the notes folder, as URL-encoded segments: `/api/v1/notes/projects/Garden%20plan`, `/api/v1/files/projects/attachments/seedlings.png`. Each segment is decoded alone; a segment that holds `/` or `\` once decoded, or is `.`, `..`, empty, or a name starting with a dot or matching `ignore`, is refused (`400 invalid_path`), and the usual checks apply (no symbolic links out of the notes folder). Routes that are not the note or the file itself have their own top-level name (`/backlinks/{path}`, `/append/{path}`), since a suffix such as `…/backlinks` could be a note's name.
+
+**Endpoints** (all under `/api/v1`):
+
+| Method | Path | Scope | What it does |
+|---|---|---|---|
+| GET | `/notes?folder=` | read | Every note (or those in a folder and below): `path`, `name`, `folder`, `modified` |
+| GET | `/notes/{path}` | read | One note: JSON `{path, name, folder, content, version, modified, tags}`, or the Markdown alone with `Accept: text/markdown`. `ETag` is the version |
+| PUT | `/notes/{path}` | write | Creates (`If-None-Match: *`: `201`, `Location`) or replaces (`If-Match: <version>`: `200`). Body JSON `{content}` or raw `text/markdown`. Answers `{path, version, modified}` |
+| POST | `/notes` | write | Quick capture: `{content?, folder?, name?, template?}`. Named by date and time as New note names one (a number added when taken), filled from the template (Default.md when none is given). `201` with `Location` |
+| POST | `/append/{path}` | write | Appends the body (`text/markdown` or `{content}`) on a new line at the end, creating the note when missing. No `If-Match`: an append cannot lose anything, and it runs in the write queue |
+| POST | `/journal/today` | write | Appends to today's journal entry (the server's date), creating it from the journal template. `409 journal_off` while the journal is off |
+| PATCH | `/notes/{path}` | write | Renames or moves: `{path: "new/path", moveAttachments?: true}` with `If-Match`; links rewritten as in the app. Answers the new path and version, `Location`, and how many notes were rewritten |
+| DELETE | `/notes/{path}` | write | With `If-Match`; `?attachments=delete-unused` also deletes the files only it used. `204` |
+| GET | `/backlinks/{path}` | read | The notes linking to it, each with the line of its first link |
+| GET | `/files?folder=&unused=1` | read | Attachments: `path`, `name`, `folder`, `size`, `modified`, `usedIn` |
+| GET | `/files/{path}` | read | The bytes, with the same `nosniff` and sandboxing `Content-Security-Policy` as `/api/file` |
+| PUT | `/files/{path}` | write | Uploads the raw body, streamed to disk, up to the attachment limit (100 MB). A taken name is refused (`409 exists`), never overwritten or renumbered; `.md` is refused (`400 note_file`). `201` |
+| PATCH | `/files/{path}` | write | Renames or moves: `{path: "new/path"}`; links to it rewritten in every note |
+| DELETE | `/files/{path}` | write | Deletes it and the folders left empty. `?ifUnused=1` refuses (`409 in_use`, with `usedIn`) when a note uses it. `204` |
+| GET | `/search?q=&limit=&sort=&kind=` | read | The full query syntax (Requirements: 23). `sort` `relevance` (default), `name` or `modified`; `kind` any of `notes,tasks,files`; `limit` up to 1000 per kind. Plain-text snippets with the line, no markup. `indexing: true` while the index is being built |
+| GET | `/tags` | read | Every tag with its number of notes |
+| GET | `/journal` | read | The journal folder (null when off) and today's date |
+
+**Versions and conflicts**, so the API never silently overwrites (Requirements: 6), with standard HTTP:
+
+* A note's version (the same value as in the app and in MCP) is its `ETag`. `PUT` to replace, `PATCH` and `DELETE` need `If-Match`: without it `428 precondition_required`; with an old version `409 conflict` with the current `version` (and `content`, as the app's save does). Creating needs `If-None-Match: *`; a note already there answers `409 exists`.
+* Home can be edited but not renamed, moved or deleted (`403 home`), as in the app.
+
+**Errors and limits.**
+
+* `{"error": "<code>", …}` as the app's API: `invalid_request`, `invalid_path`, `not_found`, `exists`, `conflict`, `precondition_required`, `too_large` (`413`: notes 5 MB, files 100 MB), `note_file`, `in_use`, `home`, `journal_off`, `forbidden_scope` (`403`, a read token writing), `unauthenticated` (`401`, with `WWW-Authenticate: Bearer`).
+* Failed token attempts are rate-limited by client address, like logins (`429`).
+* No pagination: a personal notes folder lists quickly in one answer, and search has `limit`.
+
+**Stability.** `v1` only grows: new fields, routes and parameters may be added; anything that would break a client (removing or renaming a field, changing a meaning) waits for `/api/v2`, kept beside it for a while. `/api/health` already reports the app's version.
+
+**Tests and docs.**
+
+* Every `/api/v1` route refuses a missing, revoked, expired or MCP-only token, and a cookie; the internal `/api` refuses a token; a read token cannot write; everything answers 404 while `rest.enabled` is off; the server.test.ts marker check runs against `/api/v1` without a token.
+* Paths: `..`, `%2e%2e`, `%2F` inside a segment, dot names and ignored names are refused; symbolic links out of the notes folder are not followed.
+* Versions: `428` without `If-Match`, `409` with an old one, `If-None-Match: *` on an existing note; concurrent writes through the app and `/api/v1` on one note are serialised.
+* `docs/api.md`: every route with curl examples (a quick capture, an append to the journal, a search, an upload). README: how to turn it on and make a token, for both Compose and `docker run` (only `config.yaml` changes, no environment variable).
+* Its own minor version, after the MCP phases.

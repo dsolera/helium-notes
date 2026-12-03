@@ -153,6 +153,26 @@ Markling is built for one person. It should be simple to run, simple to understa
     * Every dialog closes when the area around it is tapped, as with Escape.
 41. **Keyboard shortcuts**, for hardware keyboards, listed in the Help dialog. Away from the editor, single keys that work only while not typing in a field: `/` search, `?` help, `n` new note, `e` edit, `t` today, and `g h`, `g j`, `g s` to go to Home, the journal and search; Ctrl+K (⌘K) also opens search. While editing: Ctrl+Enter or Escape for Done, Ctrl+S to save now, Ctrl+B, Ctrl+I, Ctrl+E and Ctrl+Shift+X for bold, italic, inline code and strikethrough, Ctrl+K for a link. None replaces a shortcut of the browser or the system.
 
+### Agent access
+
+*Agreed, not built yet: the design and its phases are in [docs/decisions.md](docs/decisions.md), "Agent access through MCP".*
+
+42. An AI agent can work with the notes through an **MCP server built into Markling** (`/api/mcp`, MCP's Streamable HTTP transport), never by reading or writing the notes folder directly. Through it the agent searches (the full query syntax of requirement 23), reads and lists notes and tags, creates notes, edits them (replacing a note needs the version it read, so an edit never overwrites a newer one, as in requirement 6), appends to today's journal entry and renames or moves notes (with their links updated, as in requirement 15). It cannot delete notes or change attachments.
+    * **Off unless turned on** in `config.yaml` (`mcp.enabled: true`), read again at every use like the other options. While it is off, `/api/mcp` and everything that serves it answers as if it did not exist, and no token works.
+    * **Tokens**: the agent sends `Authorization: Bearer …`. A token is either made by hand on the Account page (a name, read or read-write, an optional expiry; shown once) or issued through OAuth, for clients that only support that (a later phase). Both kinds are kept in the same place, only as hashes, are listed on the Account page with when and from where they were last used, and can be revoked at once. Read only is the default.
+    * A token works only where it was made for: `/api/mcp`, the REST API (requirement 43), or both. A login session's cookie works on neither, and a token gives no access to the app's own API.
+    * `markling reset-password` revokes every token. Changing the password, or logging out other devices, does not.
+
+### REST API
+
+*Agreed, not built yet: the design is in [docs/decisions.md](docs/decisions.md), "REST API". It comes after agent access (42), on what that builds.*
+
+43. A public, documented, versioned **REST API** at `/api/v1`, for scripts, phone shortcuts and anything that cannot speak MCP: create, read, update, rename or move, and delete notes and attachments; search (the full query syntax of requirement 23), tags, backlinks; quick capture into a new note, appending to a note and to today's journal entry.
+    * **Off unless turned on** in `config.yaml` (`rest.enabled: true`), separately from MCP, read again at every use. While it is off, every `/api/v1` path answers as if it did not exist.
+    * The same tokens as agent access (42), made for the REST API; a read token can only read. A login session's cookie does not work on it.
+    * Changes never silently overwrite a newer version (requirement 6): changing, moving or deleting a note needs the version it was read at (`If-Match`), and creating one never replaces a note that exists. Renaming or moving a note or a file updates the links to it (requirement 15). Home cannot be renamed, moved or deleted (requirement 4).
+    * Documented in `docs/api.md`, with examples. `v1` only grows; anything that would break a client waits for `v2`.
+
 ## Technical requirements
 
 ### Packaging and deployment
@@ -200,7 +220,6 @@ Markling is built for one person. It should be simple to run, simple to understa
 ## Out of scope
 
 * Multiple users
-* A public, documented REST API
 * Custom CSS or themes (beyond the built-in light and dark themes)
 * Plugins or scripting inside notes
 * Full offline editing and sync of existing notes (reading every note offline, not only the recent ones, may come later: decisions.md, Reading recent notes offline)
