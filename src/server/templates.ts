@@ -39,16 +39,13 @@ export const JOURNAL_NAME = "Journal";
 
 /**
  * The journal template Markling starts with (written as `Journal.md` on the first start), and
- * uses when there is no `Journal.md`: the day as the heading, the `#journal` tag, the tasks due
- * by that day, and room to write.
+ * uses when there is no `Journal.md`: the day as the heading, the `#journal` tag, and room to
+ * write. No widget of tasks due: a query shows what is due when the entry is read, not on its
+ * day, so an old entry would list today's tasks; the menu's Due item shows them instead.
  */
 export const JOURNAL_TEMPLATE = `# {{weekday}} {{date}}
 
 #journal
-
-\`\`\`query title="Due" show=tasks
-is:open due<={{date}}
-\`\`\`
 
 ## Notes
 

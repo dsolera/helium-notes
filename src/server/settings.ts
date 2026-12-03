@@ -32,7 +32,7 @@ export const DEFAULT_CONFIG = `# Markling configuration. Read again at every use
 
 # Journal: off until its folder, inside the notes folder, is named here.
 # Remove the # from the two lines below to turn it on. A nested folder works
-# too (Diary/Daily).
+# too (Diary/Daily). New entries start from templates/Journal.md.
 #journal:
 #  folder: Journal
 
