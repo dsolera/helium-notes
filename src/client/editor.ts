@@ -18,6 +18,7 @@ import { classHighlighter, tags as t } from "@lezer/highlight";
 import { api } from "./api";
 import { h } from "./dom";
 import { insertDue, insertLink, insertTag, insertWikilink, toggleTask, toggleWrap } from "./editor-commands";
+import { hangingIndentPlugin } from "./editor-indent";
 import { noteSpacingPlugin } from "./editor-spacing";
 import { htmlToMarkdown } from "./paste-html";
 import { linkCompletion } from "./link-completion";
@@ -267,6 +268,8 @@ export function createEditor(
         }),
         // Blank lines and headings spaced as in view mode (editor-spacing.ts).
         noteSpacingPlugin,
+        // List items wrap under their text, past the marker and task box (editor-indent.ts).
+        hangingIndentPlugin,
         syntaxHighlighting(highlight),
         syntaxHighlighting(classHighlighter),
         EditorView.lineWrapping,

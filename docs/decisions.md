@@ -760,6 +760,11 @@ Requirements 31. Tested on the staging container on the NAS, over HTTPS.
 * **One set of sizes:** the margins are CSS variables (`--space-block`, `--space-heading-above`, `--space-heading-below`, `--space-rule`, `--heading-line-height`), used by view mode and by the editor's gap classes; the editor code only says which kinds of blocks a gap is between (heading, rule or any other). Measured on the Markdown showcase sample in a headless browser: every paragraph, heading, list item and quote starts at the same height in both modes.
 * **Left as they are:** code blocks are 24px taller in the editor (two fence lines, 48px, where view mode has 24px of padding) and tables 16px shorter (the editor shows the `|---|` line, view mode pads each row). Both show their Markdown while editing, so they look different anyway; squeezing the fence lines would make them hard to tap.
 
+## Hanging indent in the editor (2026-12-03)
+
+* **The difference:** in view mode a list item's wrapped lines start under its text; in the editor they started at the left edge, under the marker, so long items and tasks were hard to scan while editing.
+* **The fix** (editor-indent.ts): each line of a list item that has text gets a hanging indent as wide as its prefix: quote marks, indentation, the marker (`-`, `*`, `+`, `1.`, `1)`) and, for tasks, the box in any of its four states (`[ ]`, `[x]`, `[/]`, `[-]`). An item's indented continuation lines hang under their own indentation. Code blocks inside lists are left alone. The font is monospaced, so the indent is the prefix's length in `ch` (tabs to the next multiple of 4, CodeMirror's tab size), set on the line as `--hang` and applied as padding with a negative `text-indent` (styles.css: `.cm-hang`). No measuring of the rendered text is needed.
+
 ## Quick notes offline (2026-12-01)
 
 Requirements 34. Tested headless (emulated Pixel 7) with the service worker installed: an offline reload, keeping notes, a closed app, reconnecting, the New note fallback and logging out.

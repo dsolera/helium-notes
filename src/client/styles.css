@@ -1724,6 +1724,15 @@ button.danger {
   --gap-inset: calc((1.5rem - 1px) / 2);
 }
 
+/*
+ * A list item's wrapped lines start under its text, past the marker and task box, as in view
+ * mode (editor-indent.ts sets --hang, in characters: the font is monospaced).
+ */
+.cm-content .cm-line.cm-hang {
+  padding-left: var(--hang);
+  text-indent: calc(-1 * var(--hang));
+}
+
 .cm-line.cm-heading-line {
   line-height: var(--heading-line-height);
 }
