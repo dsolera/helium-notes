@@ -416,13 +416,13 @@ export function noteView(path: string, ctx: ViewContext): View {
   function showRenameDialog(): void {
     if (editor || !note || document.querySelector(".rename-dialog")) return;
     const current = note;
-    const nameInput = h("input", { type: "text", name: "name", value: name, required: true, spellcheck: "false", enterkeyhint: "done" });
+    const nameInput = h("input", { type: "text", name: "name", value: name, required: true, spellcheck: "false", autocapitalize: "sentences", enterkeyhint: "done" });
     const folderInput = h("input", {
       type: "text",
       name: "folder",
       value: folder,
       placeholder: "top of the notes folder",
-      autocapitalize: "off",
+      autocapitalize: "sentences",
       spellcheck: "false",
       enterkeyhint: "done",
     });

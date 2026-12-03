@@ -19,8 +19,8 @@
  * - `near:45.464,9.19`: notes and tasks with a `[location: …]` within a kilometre of that place;
  *   `near:45.464,9.19,500m` (or `,2km`, or `,300` in metres) within that distance;
  *   `near:here` (`near:here,2km`): around this device, which the client puts in before asking;
- * - `folder:path`: notes, files and tasks in this folder or one under it (`folder:work` also finds
- *   `work/clients`; `folder:"My stuff"` with spaces); `folder:/`: those at the top of the notes folder;
+ * - `folder:path`: notes, files and tasks in this folder or one under it (`folder:Work` also finds
+ *   `Work/Clients`; `folder:"My stuff"` with spaces); `folder:/`: those at the top of the notes folder;
  * - `-` before any of them: without it; alone, everything else (`-#tag`: every note without the
  *   tag, and every file; `-is:done`: every task not done; `-is:note` lists files);
  *

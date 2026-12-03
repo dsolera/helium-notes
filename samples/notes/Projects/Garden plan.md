@@ -3,7 +3,7 @@
 [status: active]
 [due: 2027-03-15]
 
-Plan for the vegetable garden next spring. Ideas are collected in [[projects/Ideas]].
+Plan for the vegetable garden next spring. Ideas are collected in [[Projects/Ideas]].
 
 ## Layout
 

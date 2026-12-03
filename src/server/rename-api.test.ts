@@ -56,39 +56,39 @@ async function rename(path: string, to: string, base?: string, attachments?: unk
 
 describe("renaming", () => {
   test("in its folder: the file moves, links to it change everywhere", async () => {
-    const res = await rename("projects/Garden plan", "projects/Vegetable garden");
+    const res = await rename("Projects/Garden plan", "Projects/Vegetable garden");
     expect(res.status).toBe(200);
     const body = (await res.json()) as { path: string; version: string; updated: string[] };
-    expect(body.path).toBe("projects/Vegetable garden");
+    expect(body.path).toBe("Projects/Vegetable garden");
     expect(body.updated).toEqual([
       "Journal/2026-11-24",
       "Journal/2026-11-25",
       "Markdown showcase",
-      "projects/Ideas",
-      "recipes/Pasta al pomodoro",
+      "Projects/Ideas",
+      "Recipes/Pasta al pomodoro",
       "Welcome",
     ]);
-    expect(await exists("projects/Garden plan.md")).toBe(false);
-    const moved = await read("projects/Vegetable garden");
+    expect(await exists("Projects/Garden plan.md")).toBe(false);
+    const moved = await read("Projects/Vegetable garden");
     expect(body.version).toBe(noteVersion(moved));
     expect(moved).toStartWith("# Garden plan\n"); // The heading is the user's text: unchanged.
     expect(moved).toContain("![Layout of the beds](attachments/garden-layout.svg)"); // Same folder: as written.
     expect(await read("Welcome")).toContain("- [[Vegetable garden]]: a project note");
-    expect(await read("projects/Ideas")).toContain("Back to the [[Vegetable garden]].");
-    expect(await read("Markdown showcase")).toContain("[Garden plan](projects/Vegetable%20garden.md)");
+    expect(await read("Projects/Ideas")).toContain("Back to the [[Vegetable garden]].");
+    expect(await read("Markdown showcase")).toContain("[Garden plan](Projects/Vegetable%20garden.md)");
     // The index follows at once.
-    expect(index.backlinks("projects/Vegetable garden").length).toBe(6);
-    expect(index.backlinks("projects/Garden plan")).toEqual([]);
-    expect(index.search(parseQuery("vegetable")).results[0]!.path).toBe("projects/Vegetable garden");
+    expect(index.backlinks("Projects/Vegetable garden").length).toBe(6);
+    expect(index.backlinks("Projects/Garden plan")).toEqual([]);
+    expect(index.search(parseQuery("vegetable")).results[0]!.path).toBe("Projects/Vegetable garden");
   });
 
   test("to another folder: its own links still reach its images and notes", async () => {
-    const res = await rename("projects/Garden plan", "archive/2026/Garden plan");
+    const res = await rename("Projects/Garden plan", "archive/2026/Garden plan");
     expect(res.status).toBe(200);
     const moved = await read("archive/2026/Garden plan");
-    expect(moved).toContain("![Layout of the beds](../../projects/attachments/garden-layout.svg)");
-    expect(moved).toContain("[seed-list.txt](../../projects/attachments/seed-list.txt)");
-    expect(moved).toContain("[[projects/Ideas]]"); // Was already explicit: unchanged.
+    expect(moved).toContain("![Layout of the beds](../../Projects/attachments/garden-layout.svg)");
+    expect(moved).toContain("[seed-list.txt](../../Projects/attachments/seed-list.txt)");
+    expect(moved).toContain("[[Projects/Ideas]]"); // Was already explicit: unchanged.
     // The name is still unique, so [[Garden plan]] elsewhere still reaches it: not rewritten.
     const { updated } = (await res.json()) as { updated: string[] };
     expect(updated).toEqual(["Markdown showcase"]); // Only its relative link.
@@ -97,15 +97,15 @@ describe("renaming", () => {
   });
 
   test("out of a folder: the folders it leaves empty go, the others stay", async () => {
-    expect((await rename("recipes/Pasta al pomodoro", "Pasta al pomodoro")).status).toBe(200);
-    expect(await exists("recipes")).toBe(false);
+    expect((await rename("Recipes/Pasta al pomodoro", "Pasta al pomodoro")).status).toBe(200);
+    expect(await exists("Recipes")).toBe(false);
     expect((await rename("Pasta al pomodoro", "archive/2026/Pasta al pomodoro")).status).toBe(200);
     expect((await rename("archive/2026/Pasta al pomodoro", "Pasta al pomodoro")).status).toBe(200);
     expect(await exists("archive")).toBe(false);
     // Its attachments keep its old folder.
-    expect((await rename("projects/Garden plan", "Garden plan")).status).toBe(200);
-    expect((await rename("projects/Ideas", "Ideas 2")).status).toBe(200);
-    expect(await exists("projects/attachments/seed-list.txt")).toBe(true);
+    expect((await rename("Projects/Garden plan", "Garden plan")).status).toBe(200);
+    expect((await rename("Projects/Ideas", "Ideas 2")).status).toBe(200);
+    expect(await exists("Projects/attachments/seed-list.txt")).toBe(true);
   });
 
   test("a change of case only", async () => {
@@ -124,7 +124,7 @@ describe("renaming", () => {
 
 describe("refused", () => {
   test("a note already there, or a changed note", async () => {
-    expect((await rename("projects/Ideas", "work/Ideas")).status).toBe(409);
+    expect((await rename("Projects/Ideas", "Work/Ideas")).status).toBe(409);
     const res = await rename("Welcome", "Hello", "an old version");
     expect(res.status).toBe(409);
     expect(((await res.json()) as { error: string; content: string }).content).toStartWith("# Welcome");
@@ -175,16 +175,16 @@ describe("refused", () => {
 });
 
 describe("with its attachments", () => {
-  const OWN = ["projects/attachments/garden-layout.svg", "projects/attachments/seedlings.png"];
+  const OWN = ["Projects/attachments/garden-layout.svg", "Projects/attachments/seedlings.png"];
   type Moved = { path: string; version: string; updated: string[]; moved: { from: string; to: string }[] };
 
   test("they go to the attachments folder of its new folder, and its links follow", async () => {
-    const res = await rename("projects/Garden plan", "archive/2026/Garden plan", undefined, OWN);
+    const res = await rename("Projects/Garden plan", "archive/2026/Garden plan", undefined, OWN);
     expect(res.status).toBe(200);
     const body = (await res.json()) as Moved;
     expect(body.moved).toEqual([
-      { from: "projects/attachments/garden-layout.svg", to: "archive/2026/attachments/garden-layout.svg" },
-      { from: "projects/attachments/seedlings.png", to: "archive/2026/attachments/seedlings.png" },
+      { from: "Projects/attachments/garden-layout.svg", to: "archive/2026/attachments/garden-layout.svg" },
+      { from: "Projects/attachments/seedlings.png", to: "archive/2026/attachments/seedlings.png" },
     ]);
     expect(body.updated).toEqual(["Markdown showcase"]);
     const moved = await read("archive/2026/Garden plan");
@@ -192,16 +192,16 @@ describe("with its attachments", () => {
     expect(moved).toContain("![Layout of the beds](attachments/garden-layout.svg)");
     expect(moved).toContain("![Seedlings in the tray](attachments/seedlings.png)");
     // Not asked for (Markdown showcase uses it too): it stays, and the link reaches it.
-    expect(moved).toContain("[seed-list.txt](../../projects/attachments/seed-list.txt)");
-    expect(await exists("projects/attachments/seedlings.png")).toBe(false);
+    expect(moved).toContain("[seed-list.txt](../../Projects/attachments/seed-list.txt)");
+    expect(await exists("Projects/attachments/seedlings.png")).toBe(false);
     expect(await exists("archive/2026/attachments/seedlings.png")).toBe(true);
     expect(index.fileUsers("archive/2026/attachments/seedlings.png")).toEqual(["archive/2026/Garden plan"]);
   });
 
   test("a file other notes use is moved when asked, and their links follow", async () => {
-    const res = await rename("projects/Garden plan", "archive/Garden plan", undefined, ["projects/attachments/seed-list.txt"]);
+    const res = await rename("Projects/Garden plan", "archive/Garden plan", undefined, ["Projects/attachments/seed-list.txt"]);
     const body = (await res.json()) as Moved;
-    expect(body.moved).toEqual([{ from: "projects/attachments/seed-list.txt", to: "archive/attachments/seed-list.txt" }]);
+    expect(body.moved).toEqual([{ from: "Projects/attachments/seed-list.txt", to: "archive/attachments/seed-list.txt" }]);
     expect(body.updated).toEqual(["Markdown showcase"]);
     expect(await read("Markdown showcase")).toContain("[seed list](archive/attachments/seed-list.txt)");
   });
@@ -209,26 +209,26 @@ describe("with its attachments", () => {
   test("a name taken there gets a number; files it does not use are not moved", async () => {
     await mkdir(join(notes, "archive/attachments"), { recursive: true });
     await writeFile(join(notes, "archive/attachments/seedlings.png"), "other");
-    const res = await rename("projects/Garden plan", "archive/Garden plan", undefined, [
-      "projects/attachments/seedlings.png",
+    const res = await rename("Projects/Garden plan", "archive/Garden plan", undefined, [
+      "Projects/attachments/seedlings.png",
       "attachments/hills-at-sunset.png",
     ]);
     const body = (await res.json()) as Moved;
-    expect(body.moved).toEqual([{ from: "projects/attachments/seedlings.png", to: "archive/attachments/seedlings 2.png" }]);
+    expect(body.moved).toEqual([{ from: "Projects/attachments/seedlings.png", to: "archive/attachments/seedlings 2.png" }]);
     expect(await read("archive/Garden plan")).toContain("![Seedlings in the tray](attachments/seedlings%202.png)");
     expect(await readFile(join(notes, "archive/attachments/seedlings.png"), "utf8")).toBe("other");
     expect(await exists("attachments/hills-at-sunset.png")).toBe(true);
   });
 
   test("a rename within its folder moves nothing", async () => {
-    const res = await rename("projects/Garden plan", "projects/Vegetable garden", undefined, OWN);
+    const res = await rename("Projects/Garden plan", "Projects/Vegetable garden", undefined, OWN);
     expect(((await res.json()) as Moved).moved).toEqual([]);
-    expect(await exists("projects/attachments/seedlings.png")).toBe(true);
+    expect(await exists("Projects/attachments/seedlings.png")).toBe(true);
   });
 
   test("a list that is not one is refused, and nothing moves", async () => {
-    expect((await rename("projects/Garden plan", "archive/Garden plan", undefined, "seedlings.png")).status).toBe(400);
-    expect(await exists("projects/Garden plan.md")).toBe(true);
+    expect((await rename("Projects/Garden plan", "archive/Garden plan", undefined, "seedlings.png")).status).toBe(400);
+    expect(await exists("Projects/Garden plan.md")).toBe(true);
   });
 });
 
@@ -244,24 +244,24 @@ describe("embeds, ![[file]]", () => {
     );
 
   test("an attachment renamed: embeds of it follow, in every note", async () => {
-    await writeFile(join(notes, "Gallery.md"), "![[seedlings.png|Tray]] and ![[projects/attachments/seed-list.txt]]\n");
-    await writeFile(join(notes, "projects/Beds.md"), "![[seedlings.png]]\n");
+    await writeFile(join(notes, "Gallery.md"), "![[seedlings.png|Tray]] and ![[Projects/attachments/seed-list.txt]]\n");
+    await writeFile(join(notes, "Projects/Beds.md"), "![[seedlings.png]]\n");
     await index.rescan();
-    const res = await moveFile("projects/attachments/seedlings.png", "photos/tray.png");
-    expect(((await res.json()) as { updated: string[] }).updated).toEqual(["Gallery", "projects/Beds", "projects/Garden plan"]);
-    expect(await read("Gallery")).toBe("![[tray.png|Tray]] and ![[projects/attachments/seed-list.txt]]\n");
-    expect(await read("projects/Beds")).toBe("![[tray.png]]\n");
-    expect(index.fileUsers("photos/tray.png").sort()).toEqual(["Gallery", "projects/Beds", "projects/Garden plan"]);
+    const res = await moveFile("Projects/attachments/seedlings.png", "photos/tray.png");
+    expect(((await res.json()) as { updated: string[] }).updated).toEqual(["Gallery", "Projects/Beds", "Projects/Garden plan"]);
+    expect(await read("Gallery")).toBe("![[tray.png|Tray]] and ![[Projects/attachments/seed-list.txt]]\n");
+    expect(await read("Projects/Beds")).toBe("![[tray.png]]\n");
+    expect(index.fileUsers("photos/tray.png").sort()).toEqual(["Gallery", "Projects/Beds", "Projects/Garden plan"]);
   });
 
   test("a note moved: its embeds still reach the same files", async () => {
     await mkdir(join(notes, "journal/attachments"), { recursive: true });
     await writeFile(join(notes, "journal/attachments/seedlings.png"), "png");
-    await writeFile(join(notes, "projects/Beds.md"), "![[seedlings.png]] ![[seed-list.txt]]\n");
+    await writeFile(join(notes, "Projects/Beds.md"), "![[seedlings.png]] ![[seed-list.txt]]\n");
     await index.rescan();
-    const res = await rename("projects/Beds", "journal/Beds");
+    const res = await rename("Projects/Beds", "journal/Beds");
     expect(res.status).toBe(200);
-    expect(await read("journal/Beds")).toBe("![[projects/attachments/seedlings.png]] ![[seed-list.txt]]\n");
-    expect(index.fileUsers("projects/attachments/seedlings.png")).toContain("journal/Beds");
+    expect(await read("journal/Beds")).toBe("![[Projects/attachments/seedlings.png]] ![[seed-list.txt]]\n");
+    expect(index.fileUsers("Projects/attachments/seedlings.png")).toContain("journal/Beds");
   });
 });

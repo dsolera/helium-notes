@@ -55,26 +55,26 @@ async function remove(path: string, base?: string, withCookie = true, attachment
 
 describe("deleting", () => {
   test("the file goes, and the index forgets it at once", async () => {
-    expect(index.allPaths()).toContain("projects/Garden plan");
-    const res = await remove("projects/Garden plan");
+    expect(index.allPaths()).toContain("Projects/Garden plan");
+    const res = await remove("Projects/Garden plan");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ path: "projects/Garden plan", deleted: [], kept: [] });
-    expect(await exists("projects/Garden plan.md")).toBe(false);
-    expect(index.allPaths()).not.toContain("projects/Garden plan");
+    expect(await res.json()).toEqual({ path: "Projects/Garden plan", deleted: [], kept: [] });
+    expect(await exists("Projects/Garden plan.md")).toBe(false);
+    expect(index.allPaths()).not.toContain("Projects/Garden plan");
     expect(index.search(parseQuery("wheelbarrow")).results).toEqual([]);
   });
 
   test("its attachments and the links to it stay", async () => {
     const welcome = await read("Welcome");
-    expect((await remove("projects/Garden plan")).status).toBe(200);
-    expect(await exists("projects/Ideas.md")).toBe(true);
-    expect(await exists("projects/attachments/garden-layout.svg")).toBe(true);
+    expect((await remove("Projects/Garden plan")).status).toBe(200);
+    expect(await exists("Projects/Ideas.md")).toBe(true);
+    expect(await exists("Projects/attachments/garden-layout.svg")).toBe(true);
     expect(await read("Welcome")).toBe(welcome);
   });
 
   test("the last note of a folder: the folder goes, and its parents left empty", async () => {
-    expect((await remove("recipes/Pasta al pomodoro")).status).toBe(200);
-    expect(await exists("recipes")).toBe(false);
+    expect((await remove("Recipes/Pasta al pomodoro")).status).toBe(200);
+    expect(await exists("Recipes")).toBe(false);
     await mkdir(join(notes, "archive/2026/q4"), { recursive: true });
     await writeFile(join(notes, "archive/2026/q4/Old.md"), "old\n");
     await writeFile(join(notes, "archive/Keep.md"), "keep\n");
@@ -84,9 +84,9 @@ describe("deleting", () => {
   });
 
   test("folders that still hold something stay: attachments, hidden files", async () => {
-    expect((await remove("projects/Garden plan")).status).toBe(200);
-    expect((await remove("projects/Ideas")).status).toBe(200);
-    expect(await exists("projects/attachments/seed-list.txt")).toBe(true);
+    expect((await remove("Projects/Garden plan")).status).toBe(200);
+    expect((await remove("Projects/Ideas")).status).toBe(200);
+    expect(await exists("Projects/attachments/seed-list.txt")).toBe(true);
     await mkdir(join(notes, "hidden"));
     await writeFile(join(notes, "hidden/.DS_Store"), "");
     await writeFile(join(notes, "hidden/Note.md"), "note\n");
@@ -105,59 +105,59 @@ describe("deleting", () => {
 });
 
 describe("with its attachments", () => {
-  const GARDEN = ["projects/attachments/garden-layout.svg", "projects/attachments/seed-list.txt", "projects/attachments/seedlings.png"];
+  const GARDEN = ["Projects/attachments/garden-layout.svg", "Projects/attachments/seed-list.txt", "Projects/attachments/seedlings.png"];
 
   test("the attachment list for one note says which other notes use each file", async () => {
     const res = await api.fetch(
-      new Request(`http://markling.test/api/attachments?note=${encodeURIComponent("projects/Garden plan")}`, { headers: { Cookie: cookie } }),
+      new Request(`http://markling.test/api/attachments?note=${encodeURIComponent("Projects/Garden plan")}`, { headers: { Cookie: cookie } }),
       {},
     );
     const body = (await res.json()) as { files: { path: string; usedIn: { path: string }[] }[]; missing?: unknown };
     expect(body.missing).toBeUndefined();
     expect(body.files.map((f) => f.path)).toEqual(GARDEN);
     expect(body.files.map((f) => f.usedIn.map((u) => u.path))).toEqual([
-      ["projects/Garden plan"],
-      ["Markdown showcase", "projects/Garden plan"],
-      ["projects/Garden plan"],
+      ["Projects/Garden plan"],
+      ["Markdown showcase", "Projects/Garden plan"],
+      ["Projects/Garden plan"],
     ]);
   });
 
   test("those only it uses go; one another note uses stays, as do files it does not use", async () => {
-    const res = await remove("projects/Garden plan", undefined, true, [...GARDEN, "attachments/hills-at-sunset.png"]);
+    const res = await remove("Projects/Garden plan", undefined, true, [...GARDEN, "attachments/hills-at-sunset.png"]);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      path: "projects/Garden plan",
-      deleted: ["projects/attachments/garden-layout.svg", "projects/attachments/seedlings.png"],
-      kept: ["projects/attachments/seed-list.txt"],
+      path: "Projects/Garden plan",
+      deleted: ["Projects/attachments/garden-layout.svg", "Projects/attachments/seedlings.png"],
+      kept: ["Projects/attachments/seed-list.txt"],
     });
-    expect(await exists("projects/attachments/garden-layout.svg")).toBe(false);
-    expect(await exists("projects/attachments/seedlings.png")).toBe(false);
-    expect(await exists("projects/attachments/seed-list.txt")).toBe(true);
+    expect(await exists("Projects/attachments/garden-layout.svg")).toBe(false);
+    expect(await exists("Projects/attachments/seedlings.png")).toBe(false);
+    expect(await exists("Projects/attachments/seed-list.txt")).toBe(true);
     expect(await exists("attachments/hills-at-sunset.png")).toBe(true);
-    expect(index.allFiles()).not.toContain("projects/attachments/seedlings.png");
+    expect(index.allFiles()).not.toContain("Projects/attachments/seedlings.png");
   });
 
   test("a file another note started using meanwhile is kept", async () => {
-    await writeFile(join(notes, "Later.md"), "![Tray](projects/attachments/seedlings.png)\n");
+    await writeFile(join(notes, "Later.md"), "![Tray](Projects/attachments/seedlings.png)\n");
     await index.rescan();
-    const res = await remove("projects/Garden plan", undefined, true, GARDEN);
-    expect(((await res.json()) as { deleted: string[] }).deleted).toEqual(["projects/attachments/garden-layout.svg"]);
-    expect(await exists("projects/attachments/seedlings.png")).toBe(true);
+    const res = await remove("Projects/Garden plan", undefined, true, GARDEN);
+    expect(((await res.json()) as { deleted: string[] }).deleted).toEqual(["Projects/attachments/garden-layout.svg"]);
+    expect(await exists("Projects/attachments/seedlings.png")).toBe(true);
   });
 
   test("the attachments folder left empty goes too", async () => {
     expect((await remove("Markdown showcase")).status).toBe(200);
-    expect((await remove("projects/Ideas")).status).toBe(200);
-    expect((await remove("projects/Garden plan", undefined, true, GARDEN)).status).toBe(200);
-    expect(await exists("projects")).toBe(false);
+    expect((await remove("Projects/Ideas")).status).toBe(200);
+    expect((await remove("Projects/Garden plan", undefined, true, GARDEN)).status).toBe(200);
+    expect(await exists("Projects")).toBe(false);
   });
 
   test("nothing else when the note changed, and a list that is not one is refused", async () => {
-    expect((await remove("projects/Garden plan", "an old version", true, GARDEN)).status).toBe(409);
-    expect(await exists("projects/attachments/seedlings.png")).toBe(true);
-    expect((await remove("projects/Garden plan", undefined, true, "projects/attachments/seedlings.png")).status).toBe(400);
-    expect((await remove("projects/Garden plan", undefined, true, [1])).status).toBe(400);
-    expect(await exists("projects/Garden plan.md")).toBe(true);
+    expect((await remove("Projects/Garden plan", "an old version", true, GARDEN)).status).toBe(409);
+    expect(await exists("Projects/attachments/seedlings.png")).toBe(true);
+    expect((await remove("Projects/Garden plan", undefined, true, "Projects/attachments/seedlings.png")).status).toBe(400);
+    expect((await remove("Projects/Garden plan", undefined, true, [1])).status).toBe(400);
+    expect(await exists("Projects/Garden plan.md")).toBe(true);
   });
 });
 
@@ -183,8 +183,8 @@ describe("refused", () => {
     expect((await remove("../config", "x")).status).toBe(404);
     expect((await remove(".hidden", "x")).status).toBe(404);
     // An attachment is not a note: the path gets `.md` added.
-    expect((await remove("projects/attachments/seed-list.txt", "x")).status).toBe(404);
-    expect(await exists("projects/attachments/seed-list.txt")).toBe(true);
+    expect((await remove("Projects/attachments/seed-list.txt", "x")).status).toBe(404);
+    expect(await exists("Projects/attachments/seed-list.txt")).toBe(true);
   });
 
   test("never out of the notes folder, through a symbolic link", async () => {

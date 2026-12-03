@@ -1,7 +1,7 @@
 /**
  * Attaching files to notes (Requirements: 29): what a file attached from the editor is called.
- * It goes to the `attachments` folder next to the note (`notes/projects/attachments/` for
- * `projects/Plan`), under its own name, with a number added when that name is taken.
+ * It goes to the `attachments` folder next to the note (`notes/Projects/attachments/` for
+ * `Projects/Plan`), under its own name, with a number added when that name is taken.
  */
 
 /** Largest attachment accepted: phone videos are big, but anything larger is a mistake. */

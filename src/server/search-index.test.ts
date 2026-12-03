@@ -63,11 +63,11 @@ describe("building", () => {
       "Journal/2026-11-24",
       "Journal/2026-11-25",
       "Markdown showcase",
-      "projects/Garden plan",
-      "projects/Ideas",
-      "recipes/Pasta al pomodoro",
+      "Projects/Garden plan",
+      "Projects/Ideas",
+      "Recipes/Pasta al pomodoro",
       "Welcome",
-      "work/Ideas",
+      "Work/Ideas",
     ]);
     expect(search(index, "zebracorn")).toEqual([]);
   });
@@ -81,12 +81,12 @@ describe("building", () => {
     await rm(join(dataDir, INDEX_FILE + "-wal"), { force: true });
     index = openIndex();
     await index.ready;
-    expect(paths(index, "basil")).toContain("recipes/Pasta al pomodoro");
+    expect(paths(index, "basil")).toContain("Recipes/Pasta al pomodoro");
 
     // Deleted while running: the next re-scan notices and rebuilds.
     await rm(join(dataDir, INDEX_FILE));
     await index.rescan();
-    expect(paths(index, "basil")).toContain("recipes/Pasta al pomodoro");
+    expect(paths(index, "basil")).toContain("Recipes/Pasta al pomodoro");
   });
 
   test("markling reindex: deleted while running, rebuilt at the next request", async () => {
@@ -100,8 +100,8 @@ describe("building", () => {
     expect(await Bun.file(join(dataDir, INDEX_FILE)).exists()).toBe(true);
     await index.rescan();
     expect(index.indexing).toBe(false);
-    expect(paths(index, "basil")).toContain("recipes/Pasta al pomodoro");
-    expect(index.backlinks("work/Ideas").map((b) => b.path)).toEqual(["Welcome"]);
+    expect(paths(index, "basil")).toContain("Recipes/Pasta al pomodoro");
+    expect(index.backlinks("Work/Ideas").map((b) => b.path)).toEqual(["Welcome"]);
     // Nothing to delete is not an error.
     index.close();
     open.pop();
@@ -114,8 +114,8 @@ describe("search", () => {
   test("words match as prefixes, anywhere in the text, ignoring case and accents", async () => {
     const index = openIndex();
     await index.ready;
-    expect(paths(index, "wheelbar")).toEqual(["projects/Garden plan"]);
-    expect(paths(index, "MARIGOLDS")).toEqual(["projects/Ideas"]);
+    expect(paths(index, "wheelbar")).toEqual(["Projects/Garden plan"]);
+    expect(paths(index, "MARIGOLDS")).toEqual(["Projects/Ideas"]);
     await writeFile(join(notesDir, "Café.md"), "# Café\n\nCrème brûlée\n");
     await index.rescan();
     expect(paths(index, "creme brulee")).toEqual(["Café"]);
@@ -127,7 +127,7 @@ describe("search", () => {
     const index = openIndex();
     await index.ready;
     expect(paths(index, "basil seedlings")).toEqual(["Journal/2026-11-24"]);
-    expect(paths(index, `"raised beds"`).sort()).toEqual(["Journal/2026-11-24", "projects/Garden plan"]);
+    expect(paths(index, `"raised beds"`).sort()).toEqual(["Journal/2026-11-24", "Projects/Garden plan"]);
     expect(paths(index, `"beds raised"`)).toEqual([]);
     expect(paths(index, "basil -pasta").sort()).toEqual(["Journal/2026-11-24"]);
     // Exclusions alone find the rest.
@@ -139,8 +139,8 @@ describe("search", () => {
     const index = openIndex();
     await index.ready;
     const ideas = paths(index, "ideas");
-    expect(ideas.slice(0, 2).sort()).toEqual(["projects/Ideas", "work/Ideas"]);
-    expect(paths(index, "garden")[0]).toBe("projects/Garden plan");
+    expect(ideas.slice(0, 2).sort()).toEqual(["Projects/Ideas", "Work/Ideas"]);
+    expect(paths(index, "garden")[0]).toBe("Projects/Garden plan");
     expect(paths(index, "journal").slice(0, 2).sort()).toEqual(["Journal/2026-11-24", "Journal/2026-11-25"]);
   });
 
@@ -148,7 +148,7 @@ describe("search", () => {
     const index = openIndex();
     await index.ready;
     const [result] = search(index, "wheelbarrow");
-    expect(result).toMatchObject({ path: "projects/Garden plan", name: "Garden plan", folder: "projects" });
+    expect(result).toMatchObject({ path: "Projects/Garden plan", name: "Garden plan", folder: "Projects" });
     expect(result!.snippet).toContain(`${MARK_START}wheelbarrow${MARK_END}`);
     expect(result!.snippet).not.toContain("\n");
     const [ideas] = search(index, "marigolds");
@@ -162,7 +162,7 @@ describe("search", () => {
     expect(hills!.path).toBe("Welcome");
     expect(hills!.snippet).toContain(`${MARK_START}Hills${MARK_END} at sunset`);
     expect(paths(index, "hills-at-sunset.png")).toEqual(["Welcome"]);
-    expect(paths(index, "seed-list.txt").sort()).toEqual(["Markdown showcase", "projects/Garden plan"]);
+    expect(paths(index, "seed-list.txt").sort()).toEqual(["Markdown showcase", "Projects/Garden plan"]);
   });
 
   test("each note result has the source line of its first match, to open it there", async () => {
@@ -170,13 +170,13 @@ describe("search", () => {
     await index.ready;
     const line = (q: string, path: string) => search(index, q).find((r) => r.path === path)?.line;
     // Words: the first line with all of them (Garden plan line 11: "Four raised beds…").
-    expect(line("wheelbarrow", "projects/Garden plan")).toBe(11);
-    expect(line("raised beds", "projects/Garden plan")).toBe(11);
+    expect(line("wheelbarrow", "Projects/Garden plan")).toBe(11);
+    expect(line("raised beds", "Projects/Garden plan")).toBe(11);
     // Not all on one line: the first line with any of them (compost is on line 24).
-    expect(line("wheelbarrow compost", "projects/Garden plan")).toBe(11);
-    expect(line("pomodoro", "recipes/Pasta al pomodoro")).toBe(0); // Its heading.
+    expect(line("wheelbarrow compost", "Projects/Garden plan")).toBe(11);
+    expect(line("pomodoro", "Recipes/Pasta al pomodoro")).toBe(0); // Its heading.
     // A tag, an attribute, a file name: their own line.
-    expect(line("#recipe", "recipes/Pasta al pomodoro")).toBe(21);
+    expect(line("#recipe", "Recipes/Pasta al pomodoro")).toBe(21);
     expect(index.search(parseQuery("status:active")).results[0]!.line).toBe(2);
     expect(line(`"hills at sunset png"`, "Welcome")).toBe(4);
     // Only the name matched: the top.
@@ -190,8 +190,8 @@ describe("search", () => {
   test("tags, nested tags and their exclusion", async () => {
     const index = openIndex();
     await index.ready;
-    expect(paths(index, "#garden").sort()).toEqual(["projects/Garden plan", "projects/Ideas"]);
-    expect(paths(index, "#garden -#project")).toEqual(["projects/Ideas"]);
+    expect(paths(index, "#garden").sort()).toEqual(["Projects/Garden plan", "Projects/Ideas"]);
+    expect(paths(index, "#garden -#project")).toEqual(["Projects/Ideas"]);
     expect(paths(index, "#journal basil")).toEqual(["Journal/2026-11-24"]);
     const [tagged] = search(index, "#recipe");
     expect(tagged!.snippet).toBe(`${MARK_START}#recipe${MARK_END} #italian`);
@@ -208,23 +208,23 @@ describe("search", () => {
     const index = openIndex();
     await index.ready;
     const all = index.search(parseQuery("is:note"), 1000).results;
-    const inProjects = all.filter((r) => r.folder === "projects" || r.folder.startsWith("projects/")).map((r) => r.path);
+    const inProjects = all.filter((r) => r.folder === "Projects" || r.folder.startsWith("Projects/")).map((r) => r.path);
     expect(inProjects.length).toBeGreaterThan(0);
-    expect(paths(index, "folder:projects").sort()).toEqual(inProjects.sort());
+    expect(paths(index, "folder:Projects").sort()).toEqual(inProjects.sort());
     expect(paths(index, "folder:Projects/").sort()).toEqual(inProjects.sort());
     expect(paths(index, "folder:proj")).toEqual([]);
-    expect(paths(index, "#garden folder:projects").sort()).toEqual(["projects/Garden plan", "projects/Ideas"]);
+    expect(paths(index, "#garden folder:Projects").sort()).toEqual(["Projects/Garden plan", "Projects/Ideas"]);
     expect(paths(index, "folder:/").sort()).toEqual(all.filter((r) => r.folder === "").map((r) => r.path).sort());
-    expect(paths(index, "is:note -folder:projects").sort()).toEqual(all.filter((r) => !inProjects.includes(r.path)).map((r) => r.path).sort());
+    expect(paths(index, "is:note -folder:Projects").sort()).toEqual(all.filter((r) => !inProjects.includes(r.path)).map((r) => r.path).sort());
     // Files in it too, and the tasks of its notes.
-    const found = index.search(parseQuery("folder:projects/attachments"));
+    const found = index.search(parseQuery("folder:Projects/attachments"));
     expect(found.results).toEqual([]);
     expect(found.files.length).toBeGreaterThan(0);
-    expect(found.files.every((f) => f.folder === "projects/attachments")).toBe(true);
-    const tasks = index.search(parseQuery("is:task folder:projects"), 1000).tasks;
+    expect(found.files.every((f) => f.folder === "Projects/attachments")).toBe(true);
+    const tasks = index.search(parseQuery("is:task folder:Projects"), 1000).tasks;
     expect(tasks.length).toBeGreaterThan(0);
-    expect(tasks.every((t) => t.folder.startsWith("projects"))).toBe(true);
-    expect(index.search(parseQuery("is:task -folder:projects"), 1000).tasks.some((t) => t.folder.startsWith("projects"))).toBe(false);
+    expect(tasks.every((t) => t.folder.startsWith("Projects"))).toBe(true);
+    expect(index.search(parseQuery("is:task -folder:Projects"), 1000).tasks.some((t) => t.folder.startsWith("Projects"))).toBe(false);
   });
 
   test("tag alternatives match any of them; is:tagged finds notes with any tag", async () => {
@@ -277,9 +277,9 @@ describe("attachments", () => {
       usedIn: [{ path: "Welcome", name: "Welcome" }],
     });
     expect(files(index, "sunset png").map((f) => f.path)).toEqual(["attachments/hills-at-sunset.png"]);
-    expect(files(index, "seed-list.txt")[0]!.usedIn.map((n) => n.path)).toEqual(["Markdown showcase", "projects/Garden plan"]);
-    // By folder: every file in projects/attachments.
-    expect(files(index, "projects attachments").map((f) => f.name).sort()).toEqual([
+    expect(files(index, "seed-list.txt")[0]!.usedIn.map((n) => n.path)).toEqual(["Markdown showcase", "Projects/Garden plan"]);
+    // By folder: every file in Projects/attachments.
+    expect(files(index, "Projects attachments").map((f) => f.name).sort()).toEqual([
       "garden-layout.svg",
       "seed-list.txt",
       "seedlings.png",
@@ -299,7 +299,7 @@ describe("attachments", () => {
     expect(results.find((r) => r.path === "Markdown showcase")!.snippet).toBe(
       `An attachment that is not an image: seed list · ${MARK_START}seed-list.txt${MARK_END}`,
     );
-    expect(results.find((r) => r.path === "projects/Garden plan")!.snippet).toContain(
+    expect(results.find((r) => r.path === "Projects/Garden plan")!.snippet).toContain(
       `(list in ${MARK_START}seed-list.txt${MARK_END})`,
     );
     // Two notes using the same image each show their own line.
@@ -372,7 +372,7 @@ describe("embeds, ![[file]]", () => {
   test("users of the file they resolve to, by name", async () => {
     const index = openIndex();
     await index.ready;
-    expect(index.fileUsers("projects/attachments/seedlings.png")).toContain("embeds-test/Gallery");
+    expect(index.fileUsers("Projects/attachments/seedlings.png")).toContain("embeds-test/Gallery");
     const hills = index.attachments().find((f) => f.path === "attachments/hills-at-sunset.png")!;
     expect(hills.usedIn.map((n) => n.path)).toContain("embeds-test/Gallery");
     expect(index.search(parseQuery("hills")).files[0]!.usedIn.map((n) => n.path)).toContain("embeds-test/Gallery");
@@ -405,14 +405,14 @@ describe("embeds, ![[file]]", () => {
       expect(index.fileUsers("embeds-test/nowhere.png")).toEqual(["embeds-test/Gallery"]);
       // A file of that name next to the note now: the embed prefers it.
       expect(index.fileUsers("embeds-test/attachments/seedlings.png")).toEqual(["embeds-test/Gallery"]);
-      expect(index.fileUsers("projects/attachments/seedlings.png")).not.toContain("embeds-test/Gallery");
+      expect(index.fileUsers("Projects/attachments/seedlings.png")).not.toContain("embeds-test/Gallery");
       expect(search(index, "is:broken").find((r) => r.path === "embeds-test/Gallery")!.line).toBe(3);
     } finally {
       await rm(join(dir(), "nowhere.png"));
       await rm(join(dir(), "attachments"), { recursive: true });
       await index.rescan();
     }
-    expect(index.fileUsers("projects/attachments/seedlings.png")).toContain("embeds-test/Gallery");
+    expect(index.fileUsers("Projects/attachments/seedlings.png")).toContain("embeds-test/Gallery");
     expect(index.missingFiles().map((f) => f.path)).toContain("nowhere.png");
   });
 });
@@ -428,7 +428,7 @@ describe("wikilinks to files, [[file]]", () => {
   test("a link to the file it reaches; once the file is gone, a link to a note", async () => {
     const index = openIndex();
     await index.ready;
-    expect(index.fileUsers("projects/attachments/seedlings.png")).toContain("wikifiles-test/Papers");
+    expect(index.fileUsers("Projects/attachments/seedlings.png")).toContain("wikifiles-test/Papers");
     expect(search(index, "is:unresolved").find((r) => r.path === "wikifiles-test/Papers")!.line).toBe(2);
     expect(index.missingFiles().flatMap((f) => f.usedIn).map((n) => n.path)).not.toContain("wikifiles-test/Papers");
     await writeFile(join(dir(), "later.pdf"), "pdf");
@@ -561,26 +561,26 @@ describe("attributes and tasks", () => {
   test("notes by attributes anywhere in them: text, numbers and dates, has:, minus", async () => {
     const index = openIndex();
     await index.ready;
-    expect(notes(index, "status:active")).toEqual(["projects/Garden plan"]);
-    expect(notes(index, "STATUS:Active")).toEqual(["projects/Garden plan"]);
+    expect(notes(index, "status:active")).toEqual(["Projects/Garden plan"]);
+    expect(notes(index, "STATUS:Active")).toEqual(["Projects/Garden plan"]);
     expect(notes(index, "status:waiting")).toEqual([]);
-    expect(notes(index, "servings>2")).toEqual(["recipes/Pasta al pomodoro"]);
+    expect(notes(index, "servings>2")).toEqual(["Recipes/Pasta al pomodoro"]);
     expect(notes(index, "servings>4")).toEqual([]);
-    expect(notes(index, "servings>=4")).toEqual(["recipes/Pasta al pomodoro"]);
-    expect(notes(index, `time:"30 min"`)).toEqual(["recipes/Pasta al pomodoro"]);
+    expect(notes(index, "servings>=4")).toEqual(["Recipes/Pasta al pomodoro"]);
+    expect(notes(index, `time:"30 min"`)).toEqual(["Recipes/Pasta al pomodoro"]);
     expect(notes(index, "time:30")).toEqual([]); // A number; "30 min" is text.
     // The note's own due date, or its tasks'. Without words, notes are sorted by name.
-    expect(notes(index, "due<2027-12-31")).toEqual(["Journal/2026-11-24", "projects/Garden plan", "Markdown showcase"]);
+    expect(notes(index, "due<2027-12-31")).toEqual(["Journal/2026-11-24", "Projects/Garden plan", "Markdown showcase"]);
     expect(notes(index, "due<2026-12-05")).toEqual(["Journal/2026-11-24", "Markdown showcase"]);
     expect(notes(index, "due<today")).toEqual([]);
-    expect(notes(index, "due>today+100")).toEqual(["projects/Garden plan"]);
-    expect(notes(index, "has:due")).toEqual(["Journal/2026-11-24", "projects/Garden plan", "Markdown showcase"]);
+    expect(notes(index, "due>today+100")).toEqual(["Projects/Garden plan"]);
+    expect(notes(index, "has:due")).toEqual(["Journal/2026-11-24", "Projects/Garden plan", "Markdown showcase"]);
     // A task's attribute: its note, the snippet on the task's line.
     const [timber] = find(index, "due:2026-11-26").results;
     expect(timber).toMatchObject({ path: "Journal/2026-11-24" });
     expect(timber!.snippet).toBe(`Call the hardware shop about timber ${MARK_START}due: 2026-11-26${MARK_END}`);
-    expect(notes(index, "has:servings -status:active")).toEqual(["recipes/Pasta al pomodoro"]);
-    expect(notes(index, "garden status:active")).toEqual(["projects/Garden plan"]);
+    expect(notes(index, "has:servings -status:active")).toEqual(["Recipes/Pasta al pomodoro"]);
+    expect(notes(index, "garden status:active")).toEqual(["Projects/Garden plan"]);
     // The snippet of a search by attribute only: its line, the attribute marked.
     expect(find(index, "status:active").results[0]!.snippet).toBe(`${MARK_START}status: active${MARK_END}`);
     // Files have no attributes.
@@ -627,8 +627,8 @@ describe("attributes and tasks", () => {
     expect(open.slice(0, 4).map((t) => [t.text, t.due, t.path])).toEqual([
       ["Call the hardware shop about timber", "2026-11-26", "Journal/2026-11-24"],
       ["Something to do", "2026-12-01", "Markdown showcase"],
-      ["Build the second bed", "2026-12-10", "projects/Garden plan"],
-      ["Buy compost", "2027-02-01", "projects/Garden plan"],
+      ["Build the second bed", "2026-12-10", "Projects/Garden plan"],
+      ["Buy compost", "2027-02-01", "Projects/Garden plan"],
     ]);
     expect(open.every((t) => t.state === "open" || t.state === "doing")).toBe(true);
     expect(open.length).toBe(11);
@@ -644,7 +644,7 @@ describe("attributes and tasks", () => {
       "Markdown showcase",
       "Markdown showcase",
       "Markdown showcase",
-      "projects/Garden plan",
+      "Projects/Garden plan",
     ]);
     expect(find(index, "is:open").results).toEqual([]); // Tasks only.
   });
@@ -718,16 +718,16 @@ describe("backlinks", () => {
   test("through wikilinks by name, by path and with display text, and relative links", async () => {
     const index = openIndex();
     await index.ready;
-    expect(backlinks(index, "projects/Garden plan")).toEqual([
+    expect(backlinks(index, "Projects/Garden plan")).toEqual([
       "Journal/2026-11-24",
       "Journal/2026-11-25",
-      "Markdown showcase", // [Garden plan](projects/Garden%20plan.md)
-      "projects/Ideas",
-      "recipes/Pasta al pomodoro",
+      "Markdown showcase", // [Garden plan](Projects/Garden%20plan.md)
+      "Projects/Ideas",
+      "Recipes/Pasta al pomodoro",
       "Welcome",
     ]);
-    expect(backlinks(index, "projects/Ideas")).toEqual(["projects/Garden plan", "Welcome"]);
-    expect(backlinks(index, "work/Ideas")).toEqual(["Welcome"]);
+    expect(backlinks(index, "Projects/Ideas")).toEqual(["Projects/Garden plan", "Welcome"]);
+    expect(backlinks(index, "Work/Ideas")).toEqual(["Welcome"]);
     const [first] = index.backlinks("Journal/2026-11-24");
     expect(first).toEqual({
       path: "Journal/2026-11-25",
@@ -741,20 +741,20 @@ describe("backlinks", () => {
   test("follow the client's rules when names are shared, and change as notes come and go", async () => {
     const index = openIndex();
     await index.ready;
-    await writeFile(join(notesDir, "work", "Standup.md"), "See [[Ideas]] and [[Reading list]].\n");
+    await writeFile(join(notesDir, "Work", "Standup.md"), "See [[Ideas]] and [[Reading list]].\n");
     await index.rescan();
     // A shared name prefers the linking note's folder.
-    expect(backlinks(index, "work/Ideas")).toEqual(["Welcome", "work/Standup"]);
-    expect(backlinks(index, "projects/Ideas")).not.toContain("work/Standup");
+    expect(backlinks(index, "Work/Ideas")).toEqual(["Welcome", "Work/Standup"]);
+    expect(backlinks(index, "Projects/Ideas")).not.toContain("Work/Standup");
     // A link to a missing note becomes a backlink once the note exists.
     expect(backlinks(index, "Reading list")).toEqual([]);
     await writeFile(join(notesDir, "Reading list.md"), "# Reading list\n");
     await index.rescan();
-    expect(backlinks(index, "Reading list").sort()).toEqual(["Welcome", "work/Standup"]);
-    await rm(join(notesDir, "work", "Standup.md"));
+    expect(backlinks(index, "Reading list").sort()).toEqual(["Welcome", "Work/Standup"]);
+    await rm(join(notesDir, "Work", "Standup.md"));
     await rm(join(notesDir, "Reading list.md"));
     await index.rescan();
-    expect(backlinks(index, "work/Ideas")).toEqual(["Welcome"]);
+    expect(backlinks(index, "Work/Ideas")).toEqual(["Welcome"]);
   });
 
   test("leave out the note's links to itself", async () => {
@@ -768,7 +768,7 @@ describe("changes", () => {
   test("a re-scan reads only files whose time or size changed, and drops deleted ones", async () => {
     const index = openIndex();
     await index.ready;
-    const file = join(notesDir, "work", "Ideas.md");
+    const file = join(notesDir, "Work", "Ideas.md");
     const original = await Bun.file(file).text();
     // Same size and time as before: not read again (the index still has the old text).
     const then = new Date("2026-11-01T10:00:00Z");
@@ -781,14 +781,14 @@ describe("changes", () => {
     // A new time: read again.
     await utimes(file, new Date(), new Date());
     await index.rescan();
-    expect(paths(index, "tamplotes")).toEqual(["work/Ideas"]);
+    expect(paths(index, "tamplotes")).toEqual(["Work/Ideas"]);
     await writeFile(file, original);
 
-    await rename(join(notesDir, "work", "Ideas.md"), join(notesDir, "work", "Plans.md"));
+    await rename(join(notesDir, "Work", "Ideas.md"), join(notesDir, "Work", "Plans.md"));
     await index.rescan();
-    expect(index.allPaths()).toContain("work/Plans");
-    expect(index.allPaths()).not.toContain("work/Ideas");
-    await rename(join(notesDir, "work", "Plans.md"), join(notesDir, "work", "Ideas.md"));
+    expect(index.allPaths()).toContain("Work/Plans");
+    expect(index.allPaths()).not.toContain("Work/Ideas");
+    await rename(join(notesDir, "Work", "Plans.md"), join(notesDir, "Work", "Ideas.md"));
     await index.rescan();
   });
 
@@ -939,8 +939,8 @@ describe("broken and unresolved links", () => {
       [
         "# Broken",
         "![Gone](attachments/gone.png)",
-        "See [plan](../projects/Garden%20plan.md) and [old](Old%20note.md).",
-        "[[Welcome]] [[welcome]] [[work/Ideas]] [[WORK/ideas]] [[Nowhere]]",
+        "See [plan](../Projects/Garden%20plan.md) and [old](Old%20note.md).",
+        "[[Welcome]] [[welcome]] [[Work/Ideas]] [[WORK/ideas]] [[Nowhere]]",
         "- [ ] fix [[Nowhere]]",
         "",
       ].join("\n"),

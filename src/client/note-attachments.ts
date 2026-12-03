@@ -23,7 +23,7 @@ export function splitAttachments(files: readonly NoteFile[], note: string): { ow
 
 /**
  * How a file is named in the list: its name, and its folder unless it is the `attachments` folder
- * next to the note, where attaching puts files (`photo.png`, `seed-list.txt in projects/files`).
+ * next to the note, where attaching puts files (`photo.png`, `seed-list.txt in Projects/files`).
  */
 export function fileLabel(file: string, note: string): { name: string; folder: string } {
   const folder = noteFolder(file);

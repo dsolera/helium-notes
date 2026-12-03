@@ -538,6 +538,8 @@ One generic widget covers Todo and Query (Requirements: 27). Todo is `is:open`. 
 * **What:** for notes, every folder holding notes and every folder above one, counting the notes under it too, as `folder:` finds them. On focus, all of them; once something is typed, those containing it, ignoring case: starting with it first, then with a level starting with it (`cli` finds `work/clients`), then the rest, each by name. A new folder is still typed freely.
 * **Keys:** arrows move, Enter takes the highlighted folder (or submits, when it is already what is typed), Escape closes the list and not the dialog, Tab leaves. A combobox for screen readers (`role="combobox"`, `aria-activedescendant`).
 * **Placed** fixed to the screen under the field, as wide as it, so the dialog does not clip it; above the field when there is more room there, as with a phone's keyboard open.
+* **A capital first letter on phones** (2026-12-03, 0.46.5): the Name and Folder fields of the New note and Rename dialogs, and the Folder field of the attachment dialog, have `autocapitalize="sentences"` (it was off for the folders, unset for the names), so the keyboard starts with a capital: notes and folders are mostly named that way. The suggestions ignore case, so a lowercase folder is still found. A file's name stays `off` (`photo.jpg`).
+* **Names start with a capital** (2026-12-03, 0.46.5), notes and folders alike: the sample folders are `Projects`, `Recipes` and `Work` (were lowercase), and the examples in Help, the README and Requirements follow (`folder:Projects`, `[[Work/Ideas]]`). Attachments keep the names they come with. Searches ignore case, so this is a matter of style, not of what is found.
 
 ## Tag suggestions in the editor (2026-11-27)
 

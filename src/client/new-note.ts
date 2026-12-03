@@ -22,13 +22,13 @@ const DEFAULT_TEMPLATE = "Default";
 export function showNewNoteDialog(ctx: ViewContext): void {
   if (document.querySelector(".new-note-dialog")) return;
   const here = notePathFromUrl(location.pathname);
-  const nameInput = h("input", { type: "text", name: "name", value: defaultNoteName(new Date()), required: true, spellcheck: "false", enterkeyhint: "done", autocomplete: "off" });
+  const nameInput = h("input", { type: "text", name: "name", value: defaultNoteName(new Date()), required: true, spellcheck: "false", autocapitalize: "sentences", enterkeyhint: "done", autocomplete: "off" });
   const folderInput = h("input", {
     type: "text",
     name: "folder",
     value: here ? noteFolder(here) : "",
     placeholder: "top of the notes folder",
-    autocapitalize: "off",
+    autocapitalize: "sentences",
     spellcheck: "false",
     enterkeyhint: "done",
     autocomplete: "off",

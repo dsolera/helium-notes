@@ -23,7 +23,7 @@ const EXPLICIT = "/~/";
 
 /**
  * The app URL that shows a note: its path at the root, each segment URL-encoded
- * (`/projects/Garden%20plan`). A note whose first segment is reserved (a top-level folder named
+ * (`/Projects/Garden%20plan`). A note whose first segment is reserved (a top-level folder named
  * `api`, say) gets the explicit form `/~/api/Note`.
  */
 export function noteUrl(path: string): string {
@@ -109,7 +109,7 @@ export function headingSlug(text: string): string {
 }
 
 /**
- * Resolves a wikilink target (`Ideas`, `work/Ideas`, `Ideas.md`, `Ideas#Heading`) the way
+ * Resolves a wikilink target (`Ideas`, `Work/Ideas`, `Ideas.md`, `Ideas#Heading`) the way
  * Obsidian does (Requirements: Links):
  * - with a folder, the note at that path, or the only note whose path ends with it;
  * - with a name only, the note with that name; when several have it, the one in the linking
@@ -157,7 +157,7 @@ export function embedPath(target: string): string {
 }
 
 /**
- * Resolves an embed, `![[seedlings.png]]` or `![[projects/attachments/seedlings.png]]`, among
+ * Resolves an embed, `![[seedlings.png]]` or `![[Projects/attachments/seedlings.png]]`, among
  * the files of the notes folder (paths with their extensions), with the rules of wikilinks
  * (resolveWikilink): the only file with that name; when several have it, the one in the
  * embedding note's folder, then in its `attachments/` folder (where attaching puts files,
@@ -188,7 +188,7 @@ export function resolveWikilinkFile(target: string, from: string, files: readonl
 
 /**
  * The shortest wikilink target that resolves to `target` from the note at `from`: its name, or
- * its name with as many folders as it takes (`work/Ideas`), or its whole path. With
+ * its name with as many folders as it takes (`Work/Ideas`), or its whole path. With
  * `resolveEmbed` and the files, the same for an embed (`![[seedlings.png]]`).
  */
 export function shortestWikilink(

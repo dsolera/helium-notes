@@ -33,9 +33,9 @@ beforeAll(async () => {
   await writeFile(join(notes, ".hidden.md"), `${OUTSIDE}\n`);
   await symlink(join(dataDir, "config.yaml"), join(notes, "escape.md"));
   // Ignored by default (config.yaml has no ignore option): Synology's thumbnail folders.
-  await mkdir(join(notes, "projects", "@eaDir", "Ideas.md"), { recursive: true });
-  await writeFile(join(notes, "projects", "@eaDir", "Ideas.md", "SYNOFILE_THUMB_M.jpg"), `${OUTSIDE}\n`);
-  await writeFile(join(notes, "projects", "@eaDir", "Thumbs.md"), `${OUTSIDE}\n`);
+  await mkdir(join(notes, "Projects", "@eaDir", "Ideas.md"), { recursive: true });
+  await writeFile(join(notes, "Projects", "@eaDir", "Ideas.md", "SYNOFILE_THUMB_M.jpg"), `${OUTSIDE}\n`);
+  await writeFile(join(notes, "Projects", "@eaDir", "Thumbs.md"), `${OUTSIDE}\n`);
   await mkdir(join(notes, "#recycle"));
   await writeFile(join(notes, "#recycle", "Deleted.md"), `${OUTSIDE}\n`);
   await symlink(dataDir, join(notes, "escape-dir"));
@@ -92,24 +92,24 @@ describe("notes", () => {
       "Journal/2026-11-24",
       "Journal/2026-11-25",
       "Markdown showcase",
-      "projects/Garden plan",
-      "projects/Ideas",
-      "recipes/Pasta al pomodoro",
+      "Projects/Garden plan",
+      "Projects/Ideas",
+      "Recipes/Pasta al pomodoro",
       "Welcome",
-      "work/Ideas",
+      "Work/Ideas",
     ]);
     expect(notes.every((n) => n.modified > 0)).toBe(true);
   });
 
   test("reads a note in a subfolder", async () => {
-    const res = await get(`/api/note?path=${q("projects/Garden plan")}`);
+    const res = await get(`/api/note?path=${q("Projects/Garden plan")}`);
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
     const note = (await res.json()) as { path: string; content: string; modified: number };
-    expect(note.path).toBe("projects/Garden plan");
+    expect(note.path).toBe("Projects/Garden plan");
     expect(note.content).toStartWith("# Garden plan\n");
     // When the file last changed, for "Last changed" under the note.
-    expect(note.modified).toBe((await stat(join(dataDir, "notes", "projects", "Garden plan.md"))).mtimeMs);
+    expect(note.modified).toBe((await stat(join(dataDir, "notes", "Projects", "Garden plan.md"))).mtimeMs);
   });
 
   test("a missing note is 404", async () => {
@@ -120,38 +120,38 @@ describe("notes", () => {
 
 describe("saving", () => {
   test("saves a note when it has not changed since it was read", async () => {
-    const before = await read("projects/Ideas");
+    const before = await read("Projects/Ideas");
     expect(before.version).toBe(noteVersion(before.content));
     const content = before.content + "- Compost bin\n";
-    const res = await put("projects/Ideas", { content, base: before.version });
+    const res = await put("Projects/Ideas", { content, base: before.version });
     expect(res.status).toBe(200);
     const saved = (await res.json()) as { version: string; modified: number };
     expect(saved.version).toBe(noteVersion(content));
-    expect(await readFile(join(dataDir, "notes", "projects", "Ideas.md"), "utf8")).toBe(content);
-    expect(saved.modified).toBe((await stat(join(dataDir, "notes", "projects", "Ideas.md"))).mtimeMs);
+    expect(await readFile(join(dataDir, "notes", "Projects", "Ideas.md"), "utf8")).toBe(content);
+    expect(saved.modified).toBe((await stat(join(dataDir, "notes", "Projects", "Ideas.md"))).mtimeMs);
   });
 
   test("refuses to overwrite a note changed elsewhere, and returns the current version", async () => {
-    const before = await read("work/Ideas");
-    const file = join(dataDir, "notes", "work", "Ideas.md");
+    const before = await read("Work/Ideas");
+    const file = join(dataDir, "notes", "Work", "Ideas.md");
     await writeFile(file, "changed in another editor\n");
-    const res = await put("work/Ideas", { content: "mine\n", base: before.version });
+    const res = await put("Work/Ideas", { content: "mine\n", base: before.version });
     expect(res.status).toBe(409);
     const body = (await res.json()) as { version: string; content: string };
     expect(body.content).toBe("changed in another editor\n");
     expect(body.version).toBe(noteVersion(body.content));
     expect(await readFile(file, "utf8")).toBe("changed in another editor\n");
     // Saving again from the version just seen goes through.
-    expect((await put("work/Ideas", { content: "mine\n", base: body.version })).status).toBe(200);
+    expect((await put("Work/Ideas", { content: "mine\n", base: body.version })).status).toBe(200);
   });
 
   test("keeps CRLF line endings and the file's permissions", async () => {
-    const file = join(dataDir, "notes", "recipes", "Pasta al pomodoro.md");
+    const file = join(dataDir, "notes", "Recipes", "Pasta al pomodoro.md");
     const { chmod } = await import("node:fs/promises");
     await chmod(file, 0o640);
-    const before = await read("recipes/Pasta al pomodoro");
+    const before = await read("Recipes/Pasta al pomodoro");
     const content = "# Pasta\r\n\r\nWith CRLF.\r\n";
-    expect((await put("recipes/Pasta al pomodoro", { content, base: before.version })).status).toBe(200);
+    expect((await put("Recipes/Pasta al pomodoro", { content, base: before.version })).status).toBe(200);
     expect(await readFile(file, "utf8")).toBe(content);
     expect((await stat(file)).mode & 0o777).toBe(0o640);
   });
@@ -183,13 +183,13 @@ describe("saving", () => {
 
   test("leaves no temporary files behind", async () => {
     // Not recursive: the test data has a symbolic link loop on purpose.
-    for (const dir of ["", "projects", "work", "recipes", "books/fiction"]) {
+    for (const dir of ["", "Projects", "Work", "Recipes", "books/fiction"]) {
       const names = await readdir(join(dataDir, "notes", dir));
       expect(names.filter((f) => f.includes(".markling-"))).toEqual([]);
     }
   });
 
-  test.each(["../outside", ".hidden-new", "escape-dir/new", "a//b", "projects/.git/x", ""])("refuses to write %p", async (path) => {
+  test.each(["../outside", ".hidden-new", "escape-dir/new", "a//b", "Projects/.git/x", ""])("refuses to write %p", async (path) => {
     const res = await put(path, { content: "x\n", base: null });
     expect(res.status).toBe(400);
     expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toContain(OUTSIDE);
@@ -210,7 +210,7 @@ describe("saving", () => {
 
 describe("files", () => {
   test("serves an attachment with its type and protective headers", async () => {
-    const res = await get(`/api/file?path=${q("projects/attachments/seedlings.png")}`);
+    const res = await get(`/api/file?path=${q("Projects/attachments/seedlings.png")}`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/png");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
@@ -220,7 +220,7 @@ describe("files", () => {
   });
 
   test("an SVG cannot run scripts when opened on its own", async () => {
-    const res = await get(`/api/file?path=${q("projects/attachments/garden-layout.svg")}`);
+    const res = await get(`/api/file?path=${q("Projects/attachments/garden-layout.svg")}`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toStartWith("image/svg+xml");
     expect(res.headers.get("content-security-policy")).toContain("default-src 'none'");
@@ -235,7 +235,7 @@ describe("ignored files (ignore in config.yaml, @eaDir and #recycle by default)"
   });
 
   test("a note cannot be created in an ignored folder", async () => {
-    const res = await put("projects/@eaDir/New", { content: "x", base: null });
+    const res = await put("Projects/@eaDir/New", { content: "x", base: null });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "invalid_path" });
   });
@@ -244,21 +244,21 @@ describe("ignored files (ignore in config.yaml, @eaDir and #recycle by default)"
 describe("paths outside the notes folder or hidden", () => {
   const attempts = [
     "../config.yaml",
-    "projects/../../config.yaml",
+    "Projects/../../config.yaml",
     "./Welcome.md",
     "/etc/passwd",
     "//etc/passwd",
-    "projects//Ideas.md",
-    "projects\\..\\..\\config.yaml",
+    "Projects//Ideas.md",
+    "Projects\\..\\..\\config.yaml",
     ".git/config",
     ".hidden.md",
-    "projects/@eaDir/Ideas.md/SYNOFILE_THUMB_M.jpg",
-    "projects/@eaDir/Thumbs.md",
+    "Projects/@eaDir/Ideas.md/SYNOFILE_THUMB_M.jpg",
+    "Projects/@eaDir/Thumbs.md",
     "#recycle/Deleted.md",
     "escape.md",
     "escape-dir/config.yaml",
     "Welcome.md\0.png",
-    "projects",
+    "Projects",
     "",
   ];
 
@@ -268,7 +268,7 @@ describe("paths outside the notes folder or hidden", () => {
     expect(await res.text()).not.toContain(OUTSIDE);
   });
 
-  test.each(["../config", ".hidden", "projects/@eaDir/Thumbs", "#recycle/Deleted", "escape", "escape-dir/config", "../../etc/passwd"])("note %p is refused", async (path) => {
+  test.each(["../config", ".hidden", "Projects/@eaDir/Thumbs", "#recycle/Deleted", "escape", "escape-dir/config", "../../etc/passwd"])("note %p is refused", async (path) => {
     const res = await get(`/api/note?path=${q(path)}`);
     expect(res.status).toBe(404);
     expect(await res.text()).not.toContain(OUTSIDE);
@@ -365,7 +365,7 @@ describe("journal", () => {
       JOURNAL_TEMPLATE.replaceAll("{{weekday}}", "Friday").replaceAll("{{date}}", "2026-11-20"),
     );
     // Not entries: another folder, not a date, a date that does not exist, a subfolder.
-    for (const path of ["2026-11-20", "work/2026-11-20", "Journal/Ideas", "Journal/2026-02-30", "Journal/x/2026-11-20"]) {
+    for (const path of ["2026-11-20", "Work/2026-11-20", "Journal/Ideas", "Journal/2026-02-30", "Journal/x/2026-11-20"]) {
       expect(await content(path)).toBe(`# ${path.slice(path.lastIndexOf("/") + 1)}\n\n`);
     }
     const dir = join(dataDir, "templates");

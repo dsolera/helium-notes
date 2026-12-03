@@ -51,8 +51,8 @@ Tasks and ordinary items can share a list:
 - Bare URL: https://commonmark.org
 - Mail: <mailto:someone@example.com>
 - Wikilink: [[Welcome]], with display text: [[Welcome|back to the start]]
-- A link to a note by relative path: [Garden plan](projects/Garden%20plan.md)
-- An attachment that is not an image: [seed list](projects/attachments/seed-list.txt)
+- A link to a note by relative path: [Garden plan](Projects/Garden%20plan.md)
+- An attachment that is not an image: [seed list](Projects/attachments/seed-list.txt)
 
 ## Table
 

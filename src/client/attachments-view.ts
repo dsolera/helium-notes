@@ -245,7 +245,7 @@ export function attachmentsView(): View {
       name: "folder",
       value: file.folder,
       placeholder: "top of the notes folder",
-      autocapitalize: "off",
+      autocapitalize: "sentences",
       spellcheck: "false",
       enterkeyhint: "done",
     });

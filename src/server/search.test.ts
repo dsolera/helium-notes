@@ -80,7 +80,7 @@ describe("search", () => {
   test("returns name, folder and a snippet, best match first", async () => {
     const body = await search("garden");
     expect(body.indexing).toBe(false);
-    expect(body.results[0]).toMatchObject({ path: "projects/Garden plan", name: "Garden plan", folder: "projects" });
+    expect(body.results[0]).toMatchObject({ path: "Projects/Garden plan", name: "Garden plan", folder: "Projects" });
     expect(body.results.every((r) => typeof r.snippet === "string")).toBe(true);
   });
 
@@ -103,7 +103,7 @@ describe("search", () => {
 
   test("words, phrases and tags", async () => {
     expect((await search(`"clear sky"`)).results.map((r) => r.path)).toEqual(["Journal/2026-11-25"]);
-    expect((await search("#recipe")).results.map((r) => r.path)).toEqual(["recipes/Pasta al pomodoro"]);
+    expect((await search("#recipe")).results.map((r) => r.path)).toEqual(["Recipes/Pasta al pomodoro"]);
   });
 
   test("attachments by name, after the notes, with the notes that use them", async () => {
@@ -115,7 +115,7 @@ describe("search", () => {
   });
 
   test("attributes and tasks", async () => {
-    expect((await search("status:active")).results.map((r) => r.path)).toEqual(["projects/Garden plan"]);
+    expect((await search("status:active")).results.map((r) => r.path)).toEqual(["Projects/Garden plan"]);
     const body = await search("is:open #journal");
     expect(body.results).toEqual([]);
     expect(body.files).toEqual([]);
@@ -158,20 +158,20 @@ describe("search", () => {
     );
     expect(res.status).toBe(200);
     expect((await search("loquat")).results.map((r) => r.path)).toEqual(["Fresh note"]);
-    expect((await backlinks("projects/Garden plan")).map((b) => b.path)).toContain("Fresh note");
+    expect((await backlinks("Projects/Garden plan")).map((b) => b.path)).toContain("Fresh note");
   });
 });
 
 describe("backlinks", () => {
   test("lists the linking notes with the line holding the link", async () => {
-    const links = await backlinks("work/Ideas");
+    const links = await backlinks("Work/Ideas");
     expect(links).toEqual([
       {
         path: "Welcome",
         name: "Welcome",
         folder: "",
         line: 11,
-        context: 'Two notes are both called "Ideas": work/Ideas and the garden ideas.',
+        context: 'Two notes are both called "Ideas": Work/Ideas and the garden ideas.',
       },
     ]);
   });

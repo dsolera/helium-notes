@@ -37,7 +37,7 @@ export interface FolderMatch extends FolderOption {
 
 /**
  * The folders containing `typed`, ignoring case: those starting with it first, then those with a
- * level starting with it (`cli` finds `work/clients`), then the others, each by name. Empty:
+ * level starting with it (`cli` finds `Work/Clients`), then the others, each by name. Empty:
  * every folder.
  */
 export function matchFolders(options: readonly FolderOption[], typed: string): FolderMatch[] {

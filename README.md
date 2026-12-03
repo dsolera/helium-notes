@@ -128,9 +128,9 @@ An attribute is `[name: value]` (`[status: active]`, `[servings: 4]`). Written i
 
 | Write | Shows |
 | --- | --- |
-| `[[Note]]`, `[[work/Ideas\|text]]` | a link to a note, by name; with its folder when several notes share the name |
+| `[[Note]]`, `[[Work/Ideas\|text]]` | a link to a note, by name; with its folder when several notes share the name |
 | `![[seedlings.png]]` | an image (or a link, for any other file) found by its name anywhere in the notes folder |
-| `![[projects/attachments/seedlings.png]]` | the same, with the folder, when several files share the name |
+| `![[Projects/attachments/seedlings.png]]` | the same, with the folder, when several files share the name |
 | `![[seedlings.png\|Spring seedlings]]`, `![[seedlings.png\|300]]` | with alternative text, or a width in pixels (`300x200`: width and height) |
 | `[[Note#Heading]]`, `[[#Heading]]` | a link to a section: opens the note at that heading (`[[#Heading]]`: in the same note) |
 | `[[report.pdf]]`, `[[seedlings.png\|the photo]]` | a plain link to a file, found by name like an embed; an image is not shown |
@@ -180,7 +180,7 @@ Search is the magnifier in the top or bottom bar (or `/`). The search box and th
 | `is:broken` | notes with a link or image whose target is gone |
 | `is:unresolved` | notes with a `[[link]]` to a note that does not exist yet |
 | `is:tagged` | notes with at least one tag; `-is:tagged` the notes without one |
-| `folder:projects`, `folder:"My stuff"` | notes, files and tasks in the folder or a folder under it (`folder:projects` also finds `projects/garden`); `folder:/` those at the top of the notes folder |
+| `folder:Projects`, `folder:"My stuff"` | notes, files and tasks in the folder or a folder under it (`folder:Projects` also finds `Projects/Garden`); `folder:/` those at the top of the notes folder |
 | `-compost`, `-#garden`, `-is:done` | without it; alone, everything else (`-is:done` is every task not done: open, in progress or cancelled) |
 
 Terms combine: `is:open #garden due<today` lists the overdue tasks of the notes tagged `#garden`.

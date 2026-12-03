@@ -266,7 +266,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
     return c.json({ folder: journalFolder, today: localDate(new Date()), maps: mapsUrl }, 200, { "Cache-Control": "no-store" });
   });
 
-  /** One note, by path without `.md`: `GET /api/note?path=projects/Garden plan`. */
+  /** One note, by path without `.md`: `GET /api/note?path=Projects/Garden plan`. */
   r.get("/note", async (c) => {
     const path = c.req.query("path") ?? "";
     const file = await resolveNotePath(notesDir, path + NOTE_EXT);
@@ -684,7 +684,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
     return result;
   });
 
-  /** Any file in the notes folder, such as an image: `GET /api/file?path=projects/attachments/photo.jpg`. */
+  /** Any file in the notes folder, such as an image: `GET /api/file?path=Projects/attachments/photo.jpg`. */
   r.get("/file", async (c) => {
     const path = c.req.query("path") ?? "";
     const file = await resolveNotePath(notesDir, path);
