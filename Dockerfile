@@ -10,25 +10,39 @@ ARG BUN_VERSION=1.4
 # `bun build --target` cross-compiles for the image's platform ($TARGETARCH,
 # set by `docker build --platform`), so an arm64 host (such as a Raspberry Pi)
 # builds the amd64 image natively, and the other way round.
+#
+# One RUN, kept fast on a Raspberry Pi's SD card, where writing layers is what
+# takes the time (the install, type-check and compile take seconds):
+# - the sources are bind-mounted, not copied into layers;
+# - the work happens in a tmpfs (/work), so node_modules never becomes a layer;
+# - the Bun package cache is a cache mount kept between builds (the
+#   cross-compile runtime, bun-linux-*, is still downloaded each time: ~2 s);
+# - the only things written to the layer are the executable and the
+#   entrypoint, in /out, which the runtime stage copies as one layer.
 # ---------------------------------------------------------------------------
 FROM --platform=$BUILDPLATFORM oven/bun:${BUN_VERSION} AS build
 ARG TARGETARCH
-WORKDIR /src
-
-COPY package.json bun.lock* ./
-RUN if [ -f bun.lock ]; then bun install --frozen-lockfile; else bun install; fi
-
-COPY tsconfig.json ./
-COPY src ./src
-RUN case "$TARGETARCH" in \
+RUN --mount=type=bind,source=package.json,target=/ctx/package.json \
+    --mount=type=bind,source=bun.lock,target=/ctx/bun.lock \
+    --mount=type=bind,source=tsconfig.json,target=/ctx/tsconfig.json \
+    --mount=type=bind,source=src,target=/ctx/src \
+    --mount=type=bind,source=docker/entrypoint.sh,target=/ctx/entrypoint.sh \
+    --mount=type=cache,target=/root/.bun/install/cache \
+    --mount=type=tmpfs,target=/work \
+    case "$TARGETARCH" in \
       amd64) target=bun-linux-x64-baseline ;; \
       arm64) target=bun-linux-arm64 ;; \
       *) echo "Unsupported platform: $TARGETARCH" >&2; exit 1 ;; \
     esac \
-    && bun run typecheck && bun run build --target="$target"
+    && cp -r /ctx/. /work/ && cd /work \
+    && bun install --frozen-lockfile \
+    && bun run typecheck \
+    && bun run build --target="$target" \
+    && mkdir -p /out && cp dist/markling /out/markling \
+    && install -m 755 entrypoint.sh /out/entrypoint.sh
 
 # ---------------------------------------------------------------------------
-# Runtime stage: only the executable and the entrypoint.
+# Runtime stage: only the executable and the entrypoint, in one layer.
 # ---------------------------------------------------------------------------
 FROM debian:trixie-slim AS runtime-base
 FROM runtime-base AS runtime
@@ -52,8 +66,7 @@ ENV NODE_ENV=production \
     PUID=1000 \
     PGID=1000
 
-COPY --from=build /src/dist/markling /app/markling
-COPY --chmod=755 docker/entrypoint.sh /app/entrypoint.sh
+COPY --from=build /out/ /app/
 
 VOLUME ["/data"]
 EXPOSE 3000

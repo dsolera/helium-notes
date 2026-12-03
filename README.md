@@ -355,7 +355,10 @@ scripts/build-image.sh                        # markling:<git version> and markl
 VERSION=0.1.0 scripts/build-image.sh          # explicit version
 scripts/build-image.sh --save markling.tar    # also export to a file
 scripts/build-image.sh --platform arm64       # for an ARM host (default: amd64)
+scripts/build-image.sh --no-prune             # keep old images and the whole build cache
 ```
+
+After each build the script prunes, so builds do not fill the disk (on a Raspberry Pi's SD card each one leaves about 100 MB of image and more of cache): it keeps the 3 newest versions of the image (`KEEP_IMAGES`, the one just built included) and `latest`, removes dangling images, and trims the build cache to 2 GB (`CACHE_SIZE`), least recently used first, so the next build still finds the Bun packages. An image a container uses stays. `--no-prune` skips all of it; `scripts/copy-image.sh` passes it on.
 
 The image is linux/amd64 unless `--platform arm64` (or `PLATFORM=arm64`) asks for ARM. Either one builds on an amd64 or an arm64 machine, such as a Raspberry Pi, with no emulation: Bun cross-compiles the executable. Both use the same tags, so building one replaces the other.
 
