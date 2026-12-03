@@ -2,7 +2,7 @@ import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { field, h } from "./dom";
 import { noteFolder, notePathFromUrl, noteUrl } from "../shared/links";
 import { folderOptions, suggestFolders } from "./folder-suggest";
-import { editWhenOpened } from "./note-view";
+import { editWhenOpened } from "./edit-next";
 import { showQuickNoteDialog } from "./quick-note-view";
 import type { NoteEntry, ViewContext } from "./views";
 

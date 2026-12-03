@@ -301,3 +301,4 @@ Claude Desktop on Windows is only the interface: in its Code tab, an SSH session
 | 2026-12-02 | Dependencies checked: npm packages, Bun 1.4.5 and Debian trixie-slim are all current; next check no earlier than 2026-12-03 |
 | 2026-12-02 | Headless browser test of reading recent notes offline on the production image (arm64, emulated Pixel 7): kept notes open offline from a cold start, the "Cannot connect" screen lists them, logging out deletes the `markling-offline` database |
 | 2026-12-02 | Added `turndown` 7.2.5 (and `@types/turndown` 5.0.6 for development): pasting rich text as Markdown in the editor. Both current; no GFM plugin (the original is unmaintained since 2022), its few rules are ours |
+| 2026-12-03 | Dependencies checked: npm packages, Bun 1.4.5 and Debian trixie-slim (13.8) are all current; `bun.lock` now records the `^` ranges `package.json` gives `turndown` and `@types/turndown`; next check no earlier than 2026-12-04 |

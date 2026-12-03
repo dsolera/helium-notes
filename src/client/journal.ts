@@ -1,5 +1,6 @@
 import { api } from "./api";
 import { noteUrl } from "../shared/links";
+import { editWhenOpened } from "./edit-next";
 import { localDate } from "../shared/values";
 import type { ViewContext } from "./views";
 
@@ -58,11 +59,15 @@ export async function journalInfo(): Promise<JournalInfo> {
 }
 
 /**
- * Today (Requirements: 25): opens today's journal entry. When there is none yet, the note view
- * starts it from the journal template, and the file is only created once something is written.
+ * Today (Requirements: 25): opens today's journal entry in the editor, ready to write. When there
+ * is none yet, the note view starts it from the journal template, and the file is only created
+ * once something is written.
  * With the journal off, the calendar page, which says how to turn it on.
  */
 export async function openToday(ctx: ViewContext): Promise<void> {
   const { folder, today } = await journalInfo();
-  ctx.navigate(folder ? noteUrl(`${folder}/${today}`) : JOURNAL_PAGE);
+  if (!folder) return ctx.navigate(JOURNAL_PAGE);
+  const path = `${folder}/${today}`;
+  editWhenOpened(path, { fresh: false });
+  ctx.navigate(noteUrl(path));
 }

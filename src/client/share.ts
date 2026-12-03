@@ -11,7 +11,7 @@ import { withName } from "./attachment-names";
 import { h } from "./dom";
 import { attachmentMarkdown, noteUrl } from "../shared/links";
 import { defaultNoteName } from "./new-note";
-import { editWhenOpened } from "./note-view";
+import { editWhenOpened } from "./edit-next";
 import { createNumberedNote, keepQuickNote, quickNoteContent, wasSignedIn } from "./quick-notes";
 import type { View, ViewContext } from "./views";
 

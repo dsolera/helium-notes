@@ -8,6 +8,7 @@ import { BIN_ICON, DONE_ICON, EDIT_ICON, icon } from "./header";
 import { HOME_CONTENT, HOME_PATH } from "../shared/home";
 import { entryDate, neighbourEntries } from "../shared/journal";
 import { journalInfo } from "./journal";
+import { takeEditRequest } from "./edit-next";
 import { withName } from "./attachment-names";
 import { attachmentMarkdown, isImageName, noteFolder, noteName, noteUrl } from "../shared/links";
 import { createRenderer } from "./markdown";
@@ -29,17 +30,6 @@ let render: ReturnType<typeof createRenderer> | null = null;
 /** How often an open note, while on screen, asks whether it was changed elsewhere (Requirements: 6). */
 const CHECK_MS = 60_000;
 
-
-/**
- * A note to open in the editor rather than in view mode: one just created (new-note.ts), so it
- * can be discarded like a note that does not exist yet.
- */
-let editNext: string | null = null;
-
-/** Opens the note at `path`, when it is next shown, in the editor. */
-export function editWhenOpened(path: string): void {
-  editNext = path;
-}
 
 const FOLDER_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
@@ -287,13 +277,15 @@ export function noteView(path: string, ctx: ViewContext): View {
     }
 
     const draft = drafts.get(path);
-    if (draft && note && draft.content === note.content) drafts.remove(path);
+    const offered = !!draft && !(note && draft.content === note.content);
+    if (draft && !offered) drafts.remove(path);
     else if (draft) offerDraft(draft);
 
-    if (note && editNext === path) {
-      editNext = null;
+    const editing = takeEditRequest(path);
+    // Unsaved changes offered: the reader chooses first (restoring them opens the editor).
+    if (note && editing && !(offered && !editing.fresh)) {
       showView();
-      void edit(note.content, note.version, note.content, true);
+      void edit(note.content, note.version, note.content, editing.fresh);
       return;
     }
     if (note) {
