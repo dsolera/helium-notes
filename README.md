@@ -275,6 +275,7 @@ docker run --rm -it --init --name markling-dev \
   -p 3000:3000 \
   -v "$PWD:/app" -w /app \
   -v "$PWD/data:/data" \
+  --tmpfs /tmp:exec \
   --user "$(id -u):$(id -g)" \
   -e HOME=/tmp \
   -e BUN_INSTALL_CACHE_DIR=/app/.cache/bun \
@@ -331,11 +332,13 @@ Type-check and test:
 
 ```sh
 docker compose run --rm markling bun run typecheck
-docker compose run --rm markling bun test
+docker compose run --rm markling bun run test
 # or
 docker run --rm -v "$PWD:/app" -w /app --user "$(id -u):$(id -g)" -e HOME=/tmp oven/bun:1.4 bun run typecheck
-docker run --rm -v "$PWD:/app" -w /app --user "$(id -u):$(id -g)" -e HOME=/tmp oven/bun:1.4 bun test
+docker run --rm -v "$PWD:/app" -w /app --tmpfs /tmp:exec --user "$(id -u):$(id -g)" -e HOME=/tmp oven/bun:1.4 bun run test
 ```
+
+The report lists only the tests that fail, each with its error, then the totals ([bunfig.toml](bunfig.toml)), so one run shows everything needed. Add paths or `-t <name pattern>` to run some tests only, e.g. `bun run test src/server/auth`. Run them with `bun run test`, not `bun test`: the script raises the per-test timeout to 30 s, which also covers `beforeEach` and `afterEach`, so a busy host does not fail them. Keep `/tmp` in memory (`tmpfs` in [compose.yaml](compose.yaml), `--tmpfs` above): the tests make throwaway data folders there, and on the Pi's SD card their database writes were the main reason a run took 172 s instead of 9 s, and timed out. They also hash passwords at a low cost (`TEST_HASH_COST`), where the app uses argon2id's full cost.
 
 Index and search benchmark: generates a large notes folder (5,000 notes by default; it writes only to `/tmp` inside the container) and times the first build, re-scans, searches and backlinks. Results are in [docs/decisions.md](docs/decisions.md) ("Index speed").
 

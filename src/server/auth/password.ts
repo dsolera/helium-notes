@@ -11,6 +11,22 @@ export function checkNewPassword(password: string): string | null {
   return null;
 }
 
+/** The cost of the argon2id hash: memory in KiB and passes. */
+export interface HashCost {
+  memoryCost: number;
+  timeCost: number;
+}
+
+/** Bun's defaults (64 MiB, 2 passes): about half a second per hash or check on a Raspberry Pi 4. */
+export const DEFAULT_HASH_COST: HashCost = { memoryCost: 65536, timeCost: 2 };
+
+/**
+ * A weak but fast hash, for tests only: they set and check the password in nearly every test,
+ * and the real cost made them time out on the Pi. A stored hash carries its own cost, so
+ * checking it never depends on this setting.
+ */
+export const TEST_HASH_COST: HashCost = { memoryCost: 1024, timeCost: 1 };
+
 /**
  * The single user's password, stored as an argon2id hash (PHC string) in one file.
  *
@@ -20,7 +36,10 @@ export function checkNewPassword(password: string): string | null {
 export class PasswordStore {
   private cache: { ino: number; mtimeMs: number; hash: string } | null = null;
 
-  constructor(private readonly file: string) {}
+  constructor(
+    private readonly file: string,
+    private readonly cost: HashCost = DEFAULT_HASH_COST,
+  ) {}
 
   /** The stored hash, or null when no password is set. */
   async getHash(): Promise<string | null> {
@@ -57,7 +76,7 @@ export class PasswordStore {
 
   /** Hashes and stores a new password, replacing the file atomically. */
   async set(password: string): Promise<void> {
-    const hash = await Bun.password.hash(password, { algorithm: "argon2id" });
+    const hash = await Bun.password.hash(password, { algorithm: "argon2id", ...this.cost });
     const tmp = `${this.file}.${process.pid}.tmp`;
     await writeFile(tmp, `${hash}\n`, { mode: 0o600 });
     await rename(tmp, this.file);

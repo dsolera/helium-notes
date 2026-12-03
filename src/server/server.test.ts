@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { createApi } from "./api";
 import { NoteIndex } from "./search-index";
 import { Auth } from "./auth/auth";
+import { TEST_HASH_COST } from "./auth/password";
 import { PUBLIC_PATHS } from "./auth/routes";
 import type { Config } from "./config";
 import { createRoutes, startServer } from "./server";
@@ -41,7 +42,7 @@ beforeAll(async () => {
   await writeFile(join(dataDir, ".index.db"), `${MARKER} index\n`);
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
   await index.ready;
-  auth = await Auth.open({ dataDir, log: () => {} });
+  auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, log: () => {} });
   await auth.passwords.set("correct horse");
   config = { port: 0, host: "127.0.0.1", dataDir, dev: false, version: "test", trustedProxies: [] };
 });

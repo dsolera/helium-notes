@@ -1,0 +1,5 @@
+# Settings for `bun test` (see the Tests section of README.md).
+[test]
+# Prints only the tests that fail, each with its error, then the totals: the whole report fits
+# on a screen, so one run is enough to see what broke.
+onlyFailures = true

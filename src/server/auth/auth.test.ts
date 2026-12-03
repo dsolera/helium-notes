@@ -6,6 +6,7 @@ import { createApi } from "../api";
 import { NoteIndex } from "../search-index";
 import type { Config } from "../config";
 import { Auth } from "./auth";
+import { TEST_HASH_COST } from "./password";
 import { PasswordStore } from "./password";
 import { passwordFile } from "./auth";
 import { describeDevice } from "./device";
@@ -32,7 +33,7 @@ beforeEach(async () => {
   clock = Date.UTC(2026, 10, 25);
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
   await index.ready;
-  auth = await Auth.open({ dataDir, log: (m) => logs.push(m), now: () => clock });
+  auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, log: (m) => logs.push(m), now: () => clock });
   app = createApi({ ...config, dataDir }, auth, index);
 });
 
@@ -232,7 +233,7 @@ describe("login and sessions", () => {
   test("survives a restart", async () => {
     const phone = await setUp();
     auth.close();
-    auth = await Auth.open({ dataDir, log: (m) => logs.push(m), now: () => clock });
+    auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, log: (m) => logs.push(m), now: () => clock });
     app = createApi({ ...config, dataDir }, auth, index);
     expect((await call("GET", "/api/sessions", { cookie: phone })).status).toBe(200);
   });

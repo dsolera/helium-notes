@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { createApi } from "./api";
 import { NoteIndex } from "./search-index";
 import { Auth } from "./auth/auth";
+import { TEST_HASH_COST } from "./auth/password";
 import type { Config } from "./config";
 import { MAX_ICON_BYTES } from "./icon";
 
@@ -33,7 +34,7 @@ beforeAll(async () => {
   await mkdir(join(dataDir, "notes"));
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
   await index.ready;
-  auth = await Auth.open({ dataDir, log: () => {} });
+  auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, log: () => {} });
   const config: Config = { port: 0, host: "127.0.0.1", dataDir, dev: false, version: "test", trustedProxies: [] };
   api = createApi(config, auth, index);
 });

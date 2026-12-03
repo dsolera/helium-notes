@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { PasswordStore } from "./password";
+import { type HashCost, PasswordStore } from "./password";
 import { SessionStore } from "./sessions";
 import { DEFAULT_THROTTLE, LoginThrottle, type ThrottleOptions } from "./throttle";
 
@@ -20,6 +20,8 @@ export interface AuthOptions {
   log?: (message: string) => void;
   now?: () => number;
   throttle?: ThrottleOptions;
+  /** The password hash's cost: the default in the app, `TEST_HASH_COST` in tests. */
+  hashCost?: HashCost;
 }
 
 export function passwordFile(dataDir: string): string {
@@ -43,7 +45,7 @@ export class Auth {
   private constructor(dataDir: string, options: AuthOptions) {
     const dir = join(dataDir, AUTH_DIR);
     const now = options.now ?? Date.now;
-    this.passwords = new PasswordStore(join(dir, PASSWORD_FILE));
+    this.passwords = new PasswordStore(join(dir, PASSWORD_FILE), options.hashCost);
     this.sessions = new SessionStore(join(dir, SESSIONS_FILE), now);
     this.throttle = new LoginThrottle(options.throttle ?? DEFAULT_THROTTLE, now);
     this.log = options.log ?? console.log;

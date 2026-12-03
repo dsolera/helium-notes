@@ -24,6 +24,11 @@ services:
       TZ: ${TZ:-UTC}
       MARKLING_DATA_DIR: /data
       MARKLING_PORT: "3000"
+    # /tmp in memory: the tests make throwaway data folders there, with SQLite databases, and on
+    # the Pi's SD card their disk syncs made the tests several times slower and time out.
+    # exec: Docker's default for a tmpfs is noexec.
+    tmpfs:
+      - /tmp:exec
     # Forwards stop signals to Bun, so the container stops at once (sh does not).
     init: true
     command: sh -c "bun install && bun run dev"

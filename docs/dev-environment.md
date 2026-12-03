@@ -227,8 +227,8 @@ Claude Desktop on Windows is only the interface: in its Code tab, an SSH session
     "permissions": {
       "allow": [
         "Bash(docker compose run --rm markling bun run typecheck)",
-        "Bash(docker compose run --rm markling bun test *)",
-        "Bash(docker compose run --rm markling bun test)",
+        "Bash(docker compose run --rm markling bun run test *)",
+        "Bash(docker compose run --rm markling bun run test)",
         "Bash(docker compose run --rm markling bun outdated)",
         "Bash(docker compose ps *)",
         "Bash(docker compose logs *)",
@@ -302,3 +302,4 @@ Claude Desktop on Windows is only the interface: in its Code tab, an SSH session
 | 2026-12-02 | Headless browser test of reading recent notes offline on the production image (arm64, emulated Pixel 7): kept notes open offline from a cold start, the "Cannot connect" screen lists them, logging out deletes the `markling-offline` database |
 | 2026-12-02 | Added `turndown` 7.2.5 (and `@types/turndown` 5.0.6 for development): pasting rich text as Markdown in the editor. Both current; no GFM plugin (the original is unmaintained since 2022), its few rules are ours |
 | 2026-12-03 | Dependencies checked: npm packages, Bun 1.4.5 and Debian trixie-slim (13.8) are all current; `bun.lock` now records the `^` ranges `package.json` gives `turndown` and `@types/turndown`; next check no earlier than 2026-12-04 |
+| 2026-12-03 | Tests made fast and steady on the Pi: 665 tests in 9 s instead of 172 s, which timed out three of them. `/tmp` is a tmpfs in the dev container (`tmpfs` in `compose.yaml`, `--tmpfs /tmp:exec` with plain Docker), so the throwaway data folders and SQLite files of the tests no longer sync to the SD card; tests hash passwords at a low cost; `bun run test` sets a 30 s timeout that also covers hooks (`setDefaultTimeout` in a preload does not); `bunfig.toml` prints only failing tests. The permission rules above now allow `bun run test` instead of `bun test` |

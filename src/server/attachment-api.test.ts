@@ -6,6 +6,7 @@ import { parseQuery } from "../shared/query";
 import { createApi } from "./api";
 import { attachmentName, isNoteName, MAX_ATTACHMENT_BYTES, numberedName } from "./attachments";
 import { Auth } from "./auth/auth";
+import { TEST_HASH_COST } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
 import { NoteIndex } from "./search-index";
@@ -54,7 +55,7 @@ beforeEach(async () => {
   await copySamples(notes);
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
   await index.ready;
-  auth = await Auth.open({ dataDir, log: () => {} });
+  auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, log: () => {} });
   await auth.passwords.set("correct horse");
   cookie = `${SESSION_COOKIE}=${auth.sessions.create("test", false).token}`;
   const config: Config = { port: 0, host: "127.0.0.1", dataDir, dev: false, version: "test", trustedProxies: [] };

@@ -1,6 +1,6 @@
 {
   "name": "markling",
-  "version": "0.46.1",
+  "version": "0.46.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "start": "bun src/server/index.ts",
     "typecheck": "tsc --noEmit",
     "build": "bun build --compile --minify --splitting --sourcemap src/server/index.ts --outfile dist/markling",
-    "test": "bun test",
+    "test": "bun test --timeout 30000",
     "reset-password": "bun src/server/index.ts reset-password",
     "reindex": "bun src/server/index.ts reindex"
   },
