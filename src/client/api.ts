@@ -88,7 +88,11 @@ export async function api<T>(method: string, path: string, body?: unknown, optio
 }
 
 /** A message for the user explaining a failed request. */
+/** A failure that is not the server's, whose message says what to do (`near:here` without a position). */
+export class MessageError extends Error {}
+
 export function errorMessage(err: unknown): string {
+  if (err instanceof MessageError) return err.message;
   if (err instanceof ApiError) {
     switch (err.code) {
       case "wrong_password":

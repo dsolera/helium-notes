@@ -16,6 +16,9 @@
  * - `is:broken`: notes with a link or image whose file is gone, or a relative link to a missing
  *   note; `is:unresolved`: notes with a wikilink to a note that does not exist (yet);
  * - `is:tagged`: notes with at least one tag;
+ * - `near:45.464,9.19`: notes and tasks with a `[location: …]` within a kilometre of that place;
+ *   `near:45.464,9.19,500m` (or `,2km`, or `,300` in metres) within that distance;
+ *   `near:here` (`near:here,2km`): around this device, which the client puts in before asking;
  * - `folder:path`: notes, files and tasks in this folder or one under it (`folder:work` also finds
  *   `work/clients`; `folder:"My stuff"` with spaces); `folder:/`: those at the top of the notes folder;
  * - `-` before any of them: without it; alone, everything else (`-#tag`: every note without the
@@ -23,6 +26,8 @@
  *
  * Every term must match. A value starting with `//` is not an attribute: `https://…` is a word.
  */
+import { formatLocation, parseLocation, type Location } from "./location";
+
 export type Term =
   | { kind: "word"; text: string; negated: boolean }
   | { kind: "phrase"; text: string; negated: boolean }
@@ -32,13 +37,38 @@ export type Term =
   | { kind: "has"; name: string; negated: boolean }
   | { kind: "is"; what: IsWhat; negated: boolean }
   /** Inside the notes folder, without slashes at the ends; "" for its top (`folder:/`). */
-  | { kind: "folder"; folder: string; negated: boolean };
+  | { kind: "folder"; folder: string; negated: boolean }
+  /** A `location` attribute within `radius` metres of a place; `here`: this device, not known yet. */
+  | { kind: "near"; place: Location | "here"; radius: number; negated: boolean };
 
 /** What `is:` selects. */
 export const IS_VALUES = ["task", "open", "done", "doing", "cancelled", "note", "broken", "unresolved", "tagged"] as const;
 export type IsWhat = (typeof IS_VALUES)[number];
 
 export type Comparison = "=" | "<" | "<=" | ">" | ">=";
+
+/** `near:` without a distance: a kilometre, a walk. */
+export const NEAR_RADIUS_M = 1000;
+
+/**
+ * The value of `near:` (`45.464,9.19`, `45.464,9.19,500m`, `here`, `here,2km`); null when it is
+ * not one, so `near:the station` stays an attribute called `near`. Distances in metres, or with
+ * `m` or `km`; above zero, at most half the Earth's circumference.
+ */
+export function parseNear(value: string): { place: Location | "here"; radius: number } | null {
+  const m = /^(here|-?[\d.]+,-?[\d.]+)(?:,(\d+(?:\.\d+)?)(m|km)?)?$/i.exec(value.replace(/\s+/g, ""));
+  if (!m) return null;
+  const place = m[1]!.toLowerCase() === "here" ? "here" : parseLocation(m[1]!);
+  if (!place) return null;
+  const radius = m[2] === undefined ? NEAR_RADIUS_M : Number(m[2]) * (m[3]?.toLowerCase() === "km" ? 1000 : 1);
+  return radius > 0 && radius <= 20_000_000 ? { place, radius } : null;
+}
+
+/** Writes a `near:` term back, with `here` replaced by `place` (the client, before searching). */
+export function nearValue(place: Location, radius: number): string {
+  const at = formatLocation(place).replace(" ", "");
+  return radius === NEAR_RADIUS_M ? at : `${at},${radius >= 1000 && radius % 1000 === 0 ? `${radius / 1000}km` : `${radius}m`}`;
+}
 
 /** `name` and an operator at the start of a term: `status:`, `due<=`. */
 const ATTRIBUTE_START = /^(\p{L}[\p{L}\p{N}_-]*)(<=|>=|<|>|:)/u;
@@ -69,6 +99,10 @@ function attributeTerm(text: string, negated: boolean): { term: Term; length: nu
   }
   if (op === "=" && name === "is" && (IS_VALUES as readonly string[]).includes(value.toLowerCase())) {
     return { term: { kind: "is", what: value.toLowerCase() as IsWhat, negated }, length };
+  }
+  if (op === "=" && name === "near") {
+    const near = parseNear(value);
+    if (near) return { term: { kind: "near", ...near, negated }, length };
   }
   if (op === "=" && name === "folder") {
     return { term: { kind: "folder", folder: value.replace(/^\/+|\/+$/g, ""), negated }, length };

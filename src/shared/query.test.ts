@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseQuery } from "./query";
+import { nearValue, parseNear, parseQuery } from "./query";
 
 describe("query parser", () => {
   test("words, phrases and tags", () => {
@@ -59,6 +59,24 @@ describe("query parser", () => {
       { kind: "attribute", name: "with", op: "=", value: "Anna B", negated: false },
       { kind: "attribute", name: "prio", op: "=", value: "1", negated: true },
     ]);
+  });
+
+  test("near: a place and a distance, or here; anything else is an attribute called near", () => {
+    expect(parseQuery(`near:45.4642,9.19 NEAR:45.4642,9.19,500m -near:here,2.5km near:"45.46, 9.19, 300" near:here`)).toEqual([
+      { kind: "near", place: { lat: 45.4642, lon: 9.19 }, radius: 1000, negated: false },
+      { kind: "near", place: { lat: 45.4642, lon: 9.19 }, radius: 500, negated: false },
+      { kind: "near", place: "here", radius: 2500, negated: true },
+      { kind: "near", place: { lat: 45.46, lon: 9.19 }, radius: 300, negated: false },
+      { kind: "near", place: "here", radius: 1000, negated: false },
+    ]);
+    for (const value of ["station", "95,9", "45,9,0m", "45,9,2mi", "here,"]) {
+      expect(parseQuery(`near:${value}`)).toEqual([{ kind: "attribute", name: "near", op: "=", value, negated: false }]);
+    }
+    // Written back with the device's position in place of here.
+    expect(nearValue({ lat: 45.464211, lon: 9.19 }, 1000)).toBe("45.46421,9.19000");
+    expect(nearValue({ lat: 45.4642, lon: 9.19 }, 2000)).toBe("45.46420,9.19000,2km");
+    expect(nearValue({ lat: 45.4642, lon: 9.19 }, 2500)).toBe("45.46420,9.19000,2500m");
+    expect(parseNear(nearValue({ lat: -33.85681, lon: 151.21526 }, 300))).toEqual({ place: { lat: -33.85681, lon: 151.21526 }, radius: 300 });
   });
 
   test("has: and is:", () => {

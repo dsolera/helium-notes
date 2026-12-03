@@ -173,6 +173,7 @@ Search is the magnifier in the top or bottom bar (or `/`). The search box and th
 | `with:"Anna B"` | an attribute value with spaces, in quotes |
 | `servings>2`, `due<=today+7` | compare with `<` `<=` `>` `>=`: as dates (`today`, `tomorrow`, `yesterday`, `today+7`), numbers or text |
 | `has:due` | notes with the attribute, whatever its value |
+| `near:here`, `near:45.4642,9.19,500m` | notes and tasks with a `[location: …]` within a kilometre, or the distance given (`500m`, `2km`), of this device (asked from the browser, over HTTPS only) or of a place |
 | `is:task`, `is:open`, `is:done` | tasks instead of notes: all, open (by due date, in progress too) or completed |
 | `is:doing`, `is:cancelled` | tasks in progress (`[/]`) or cancelled (`[-]`) |
 | `is:note` | every note; `-is:note` every file |

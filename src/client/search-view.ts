@@ -1,4 +1,5 @@
 import { showHelpDialog } from "./help";
+import { withHere } from "./near-here";
 import { api, errorMessage } from "./api";
 import { h } from "./dom";
 import { CHEVRON_ICON, icon, SEARCH_ICON } from "./header";
@@ -333,7 +334,10 @@ export function searchView(ctx: ViewContext): View {
     }
     help.hidden = true;
     try {
-      const body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(q)}&limit=${shown}${sortParam}`);
+      // `near:here`: this device's position in its place (asked once in a while, near-here.ts).
+      const sent = await withHere(q);
+      if (id !== latest) return;
+      const body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(sent)}&limit=${shown}${sortParam}`);
       if (id !== latest) return;
       results = body.results;
       tasks = body.tasks;

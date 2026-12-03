@@ -48,7 +48,7 @@ test("the schema is pinned to its version: change one, change the other", () => 
   // would leave existing indexes without the change (tables or columns missing). When this
   // fails: bump SCHEMA_VERSION, then update both values here.
   const hash = new Bun.CryptoHasher("sha256").update(SCHEMA).digest("hex").slice(0, 16);
-  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 14, hash: "7ac1d5d7445589d1" });
+  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 15, hash: "0b1042f57550afac" });
 });
 
 describe("building", () => {
@@ -585,6 +585,39 @@ describe("attributes and tasks", () => {
     expect(find(index, "status:active").results[0]!.snippet).toBe(`${MARK_START}status: active${MARK_END}`);
     // Files have no attributes.
     expect(find(index, "status:active").files).toEqual([]);
+  });
+
+  test("near: notes and tasks with a location within a distance", async () => {
+    // The Duomo in Milan, the Castello Sforzesco 1.1 km from it, and the Colosseum in Rome.
+    await writeFile(
+      join(notesDir, "Walks.md"),
+      "# Walks\n\n[location: 45.46421, 9.19003]\n\n- [ ] Photograph the gate [location: 45.47049, 9.17938]\n- [ ] Coffee nearby\n",
+    );
+    await writeFile(join(notesDir, "Trip.md"), "[location: 41.89021, 12.49223]\n[place: 45.46421, 9.19003]\n[location: somewhere]\n");
+    try {
+      const index = openIndex();
+      await index.ready;
+      expect(notes(index, "near:45.4642,9.19")).toEqual(["Walks"]);
+      expect(find(index, "near:45.4642,9.19").results[0]!.snippet).toBe(`${MARK_START}location: 45.46421, 9.19003${MARK_END}`);
+      // A list item's location counts for its note, as any attribute does.
+      // 45.4705,9.1794 is about 2 m from the gate.
+      expect(notes(index, "near:45.4705,9.1794,100m")).toEqual(["Walks"]);
+      expect(notes(index, "near:45.4705,9.1794,3m")).toEqual(["Walks"]);
+      expect(notes(index, "near:45.4705,9.1794,1m")).toEqual([]);
+      expect(notes(index, "near:41.89,12.49")).toEqual(["Trip"]);
+      expect(notes(index, "near:45.4642,9.19,600km")).toEqual(["Trip", "Walks"]);
+      expect(notes(index, "near:45.4642,9.19,400km")).toEqual(["Walks"]);
+      expect(notes(index, "has:location -near:45.4642,9.19")).toEqual(["Trip"]);
+      // Only `location`, not another attribute holding coordinates; here was not replaced.
+      expect(notes(index, "near:45.4642,9.19,10m")).toEqual(["Walks"]);
+      expect(notes(index, "near:here")).toEqual([]);
+      // Tasks: their own location, or else their note's.
+      expect(tasks(index, "is:open near:45.4705,9.1794,100m")).toEqual(["Photograph the gate"]);
+      expect(tasks(index, "is:open near:45.4642,9.19,100m")).toEqual(["Coffee nearby"]);
+    } finally {
+      await rm(join(notesDir, "Walks.md"));
+      await rm(join(notesDir, "Trip.md"));
+    }
   });
 
   test("is:open and is:done: tasks, open ones by due date", async () => {

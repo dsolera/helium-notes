@@ -13,6 +13,7 @@
  * once more a little later: on Android, coming back to the foreground often happens before the
  * network is back, and the reader should not see an error for a moment.
  */
+import { withHere } from "./near-here";
 import { changedLabel } from "./changed-when";
 import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
@@ -161,7 +162,8 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, ret
   try {
     const sort = w.sort ? `&sort=${w.sort}` : "";
     // One more than shown: room to leave out the note the widget sits in.
-    body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(w.query)}&limit=${w.limit + 1}${sort}`);
+    const query = await withHere(w.query);
+    body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(query)}&limit=${w.limit + 1}${sort}`);
   } catch (err) {
     return failed(el, title, "Query widget", err, retried ? null : () => void fill(el, w, options, true));
   }

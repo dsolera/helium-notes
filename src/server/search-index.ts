@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { noteFolder, noteName, resolveEmbed, resolveWikilink, resolveWikilinkFile } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import type { Comparison, Sort, Term } from "../shared/query";
+import { parseLocation, type Location } from "../shared/location";
 import { parseDate, parseNumber, relativeDate } from "../shared/values";
 import { DEFAULT_IGNORE, ignoreTest, readIgnoreTest, type IgnoreTest } from "./settings";
 import { HOME_PATH } from "../shared/home";
@@ -27,7 +28,7 @@ export function deleteIndexFiles(dataDir: string): boolean {
 }
 
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 /** The schema. */
 export const SCHEMA = `
@@ -100,11 +101,14 @@ export const SCHEMA = `
     value_key TEXT NOT NULL,     -- lowercased: what text comparisons use
     value_date TEXT,             -- YYYY-MM-DD or YYYY-MM-DD HH:MM when the value is a date (values.ts)
     value_num REAL,              -- when the value is a number
+    value_lat REAL,              -- a location's latitude and longitude, in degrees (location.ts)
+    value_lon REAL,
     context TEXT NOT NULL        -- its line as plain text: the snippet of a search by attribute
   );
   CREATE INDEX attributes_name ON attributes(name, value_key);
   CREATE INDEX attributes_date ON attributes(name, value_date);
   CREATE INDEX attributes_num ON attributes(name, value_num);
+  CREATE INDEX attributes_lat ON attributes(name, value_lat);
   CREATE INDEX attributes_note ON attributes(note_id, item_line);
 
   -- GFM task-list items (- [ ] text).
@@ -621,10 +625,11 @@ export class NoteIndex {
     const addTag = this.db.prepare("INSERT INTO tags (note_id, tag, line, context) VALUES (?, ?, ?, ?)");
     for (const t of tags) addTag.run(id, t.tag, t.line, t.context.slice(0, CONTEXT_CHARS));
     const addAttribute = this.db.prepare(
-      `INSERT INTO attributes (note_id, line, item_line, name, value, value_key, value_date, value_num, context)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO attributes (note_id, line, item_line, name, value, value_key, value_date, value_num, value_lat, value_lon, context)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const a of attributes) {
+      const place = a.name === "location" ? parseLocation(a.value) : null;
       addAttribute.run(
         id,
         a.line,
@@ -634,6 +639,8 @@ export class NoteIndex {
         a.value.toLowerCase(),
         parseDate(a.value),
         parseNumber(a.value),
+        place?.lat ?? null,
+        place?.lon ?? null,
         a.context.slice(0, CONTEXT_CHARS),
       );
     }
@@ -852,7 +859,7 @@ export class NoteIndex {
     const row = this.db
       .query<{ name: string; value: string }, []>(
         `SELECT name, value FROM attributes
-         WHERE name NOT IN ('due', 'done', 'repeat') AND value_date IS NULL AND value_num IS NULL AND value_key != ''
+         WHERE name NOT IN ('due', 'done', 'repeat', 'location') AND value_date IS NULL AND value_num IS NULL AND value_key != ''
          GROUP BY name, value_key ORDER BY count(DISTINCT note_id) DESC, name, value_key LIMIT 1`,
       )
       .get();
@@ -1066,7 +1073,7 @@ export class NoteIndex {
         }
         continue;
       }
-      const cond = t.kind === "attribute" ? attributeCondition(t, now) : { sql: "1", params: [] };
+      const cond = t.kind === "has" ? { sql: "1", params: [] } : attributeCondition(t, now);
       const sql = `(EXISTS (${own} AND ${cond.sql}) OR (NOT EXISTS (${own}) AND EXISTS (${note} AND ${cond.sql})))`;
       where.push(t.negated ? `NOT ${sql}` : sql);
       params.push(t.name, ...cond.params, t.name, t.name, ...cond.params);
@@ -1145,7 +1152,7 @@ export class NoteIndex {
     const t = [...q.attributes, ...q.has].find((a) => !a.negated);
     const link = q.links.find((l) => !l.negated);
     if (!t) return link ? this.linkSnippet(id, link.what) : { text: "", line: null };
-    const cond = t.kind === "attribute" ? attributeCondition(t, now) : { sql: "1", params: [] };
+    const cond = t.kind === "has" ? { sql: "1", params: [] } : attributeCondition(t, now);
     const row = this.db
       .query<{ context: string; name: string; value: string; line: number }, (string | number)[]>(
         // One note's attributes: without the hint, SQLite may pick the date index and go through
@@ -1321,7 +1328,8 @@ function firstMatchLine(body: string, textLines: string, terms: TextTerm[]): num
 
 type TextTerm = Extract<Term, { kind: "word" | "phrase" }>;
 type TagTerm = Extract<Term, { kind: "tag" }>;
-type AttributeTerm = Extract<Term, { kind: "attribute" }>;
+/** `name:value`, or `near:`, which is a condition on the `location` attribute. */
+type AttributeTerm = Extract<Term, { kind: "attribute" }> | (Extract<Term, { kind: "near" }> & { name: "location" });
 type HasTerm = Extract<Term, { kind: "has" }>;
 type IsTerm = Extract<Term, { kind: "is" }>;
 type FolderTerm = Extract<Term, { kind: "folder" }>;
@@ -1347,7 +1355,9 @@ function classify(terms: Term[]): Classified {
     positive: text.filter((t) => !t.negated),
     negative: text.filter((t) => t.negated),
     tags: terms.filter((t): t is TagTerm => t.kind === "tag"),
-    attributes: terms.filter((t): t is AttributeTerm => t.kind === "attribute"),
+    attributes: terms.flatMap((t): AttributeTerm[] =>
+      t.kind === "attribute" ? [t] : t.kind === "near" ? [{ ...t, name: "location" }] : [],
+    ),
     has: terms.filter((t): t is HasTerm => t.kind === "has"),
     is: terms.filter((t): t is IsTerm => t.kind === "is" && !LINK_FILTERS.has(t.what)),
     links: terms.filter((t): t is IsTerm => t.kind === "is" && LINK_FILTERS.has(t.what)),
@@ -1397,11 +1407,32 @@ function tagCondition(t: TagTerm): { sql: string; params: (string | number)[] } 
  * value is not of that type does not match.
  */
 function attributeCondition(t: AttributeTerm, now: Date): { sql: string; params: (string | number)[] } {
+  if (t.kind === "near") return nearCondition(t.place, t.radius);
   const date = relativeDate(t.value, now) ?? parseDate(t.value);
   if (date) return dateCondition("a.value_date", t.op, date);
   const num = parseNumber(t.value);
   if (num !== null) return { sql: `a.value_num ${t.op} ?`, params: [num] };
   return { sql: `a.value_key ${t.op} ?`, params: [t.value.toLowerCase()] };
+}
+
+/** Metres in a degree of latitude (and of longitude at the equator), on the mean Earth radius. */
+const METRES_PER_DEGREE = (6_371_008.8 * Math.PI) / 180;
+
+/**
+ * A location within `radius` metres of `place`, on an attribute row `a`. A band of latitudes
+ * first, which the index on `value_lat` narrows to, then the distance on a flat map around the
+ * place (longitudes shrunk by the cosine of its latitude): within 0.5% up to a few hundred
+ * kilometres, and plain arithmetic, which SQLite has without its math functions. A place across
+ * the 180th meridian is not found. `here` the client did not replace finds nothing.
+ */
+function nearCondition(place: Location | "here", radius: number): { sql: string; params: number[] } {
+  if (place === "here") return { sql: "0", params: [] };
+  const band = radius / METRES_PER_DEGREE;
+  const shrink = Math.cos((place.lat * Math.PI) / 180);
+  return {
+    sql: `a.value_lat BETWEEN ? AND ? AND (a.value_lat - ?) * (a.value_lat - ?) + (a.value_lon - ?) * (a.value_lon - ?) * ? <= ?`,
+    params: [place.lat - band, place.lat + band, place.lat, place.lat, place.lon, place.lon, shrink * shrink, band * band],
+  };
 }
 
 /**
