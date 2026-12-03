@@ -108,7 +108,7 @@ ignore:
 
 A note opens in view mode. The pencil in the top bar (or `e`) opens the editor; **Done** (the check mark, or Ctrl+Enter, or Escape) goes back. While editing, everything is saved a second after you stop typing and when the app is hidden or closed; Done waits for the save. A small dot on Done means a save is on its way, and "Offline" or "Not saved" says when it cannot be done: your changes are also kept on the device, and offered back the next time the note is opened. Markling never writes over a change made elsewhere: if the note changed on another device or in another editor, it shows a banner and lets you keep your version or take the other one.
 
-On a phone, a toolbar above the keyboard adds a task, a link (`[[ ]]`), a tag, a due date or an attachment, and undoes. Typing `[[` or `#` suggests notes, files and tags. Pasting from a web page or an office app keeps its formatting as Markdown (headings, bold, lists, links, tables); Ctrl+Shift+V pastes plain text.
+On a phone, a toolbar above the keyboard adds a task, a link (`[[ ]]`), a tag, a due date, the device's location or an attachment, and undoes. Typing `[[` or `#` suggests notes, files and tags. Pasting from a web page or an office app keeps its formatting as Markdown (headings, bold, lists, links, tables); Ctrl+Shift+V pastes plain text.
 
 `+` in the top bar (or `n`) creates a note: a name, a folder (the current note's at first) and a template. Opening a link to a note that does not exist yet opens it in the editor, empty but for its title; it is created when you write something.
 
@@ -121,6 +121,8 @@ Under each note: when it last changed and its folder, then the notes that link t
 A `#tag` anywhere in a note tags it (`#project`, `#myTag`); `#garden/veg` is nested under `#garden`, and searching for `#garden` finds both. Text in code is not a tag. In view mode a tag links to its search.
 
 An attribute is `[name: value]` (`[status: active]`, `[servings: 4]`). Written in a list item, it belongs to that item, otherwise to the note. Values are compared as dates, numbers or text in searches (`status:active`, `servings>2`). `due`, `repeat` and `done` have a meaning of their own: see Tasks and due dates.
+
+`[location: 45.46421, 9.19003]` is a place: latitude, then longitude, in decimal degrees. On a phone, the pin in the editor's toolbar finds where you are (it waits up to 15 seconds for the GPS to settle within 20 m; tap it again to cancel) and writes it where the cursor was. Browsers only give the position to a page over HTTPS, so the pin does not show on a server opened over plain HTTP. In view mode, a location opens a map: **Maps** in the menu chooses which on each device (Apple Maps, Google Maps, or on Android the map app set on the phone).
 
 ### Links and images
 

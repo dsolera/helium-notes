@@ -37,7 +37,7 @@ import {
 } from "./markdown-syntax";
 
 /** The actions of the phone formatting toolbar. */
-export type EditorAction = "undo" | "task" | "wikilink" | "tag" | "due" | "attach";
+export type EditorAction = "undo" | "task" | "wikilink" | "tag" | "due" | "location" | "attach";
 
 /**
  * Where the links to files being attached go: a place in the text that follows the edits made
@@ -47,8 +47,9 @@ export interface Insertion {
   /**
    * Inserts `text` there, and the place moves after it, for the next file. A `block` (an
    * image) gets a line of its own; other text is kept apart from the words around it by a space.
+   * With `follow`, a cursor left at the place moves after the text, so typing goes on after it.
    */
-  insert(text: string, block: boolean): void;
+  insert(text: string, block: boolean, follow?: boolean): void;
   /** Stops following the edits: the files are done. */
   release(): void;
 }
@@ -56,6 +57,8 @@ export interface Insertion {
 export interface EditorOptions {
   /** Files pasted, dropped or picked (the toolbar's attachment button), to attach at `at`. */
   onFiles?: (files: File[], at: Insertion) => void;
+  /** The toolbar's location button, at the cursor: the position goes `at` once known. */
+  onLocate?: (at: Insertion) => void;
   /** Mod+Enter or Escape: leave the editor, as Done does. */
   onDone?: () => void;
   /** Mod+S: save now (the note is saved as it is typed anyway); never the browser's "Save page". */
@@ -199,7 +202,7 @@ export function createEditor(
     const place = { pos };
     places.add(place);
     return {
-      insert(text, block) {
+      insert(text, block, follow = false) {
         if (!places.has(place)) return;
         const at = Math.min(place.pos, view.state.doc.length);
         const before = view.state.sliceDoc(at - 1, at);
@@ -207,8 +210,11 @@ export function createEditor(
         const [prefix, suffix] = block
           ? [before && before !== "\n" ? "\n" : "", after && after !== "\n" ? "\n" : ""]
           : [before && !/\s/.test(before) ? " " : "", after && !/\s/.test(after) ? " " : ""];
-        view.dispatch({ changes: { from: at, insert: prefix + text + suffix } });
-        place.pos = at + prefix.length + text.length;
+        const end = at + prefix.length + text.length;
+        const cursor = view.state.selection.main;
+        const moveCursor = follow && view.state.selection.ranges.length === 1 && cursor.empty && cursor.head === at;
+        view.dispatch({ changes: { from: at, insert: prefix + text + suffix }, selection: moveCursor ? { anchor: end } : undefined, scrollIntoView: moveCursor });
+        place.pos = end;
       },
       release: () => void places.delete(place),
     };
@@ -322,6 +328,7 @@ export function createEditor(
     run(action) {
       if (action === "undo") undo(view);
       else if (action === "attach") return pickFiles();
+      else if (action === "location") options.onLocate?.(insertion(view.state.selection.main.head));
       else {
         const command = { task: toggleTask, wikilink: insertWikilink, tag: insertTag, due: insertDue }[action];
         view.dispatch(command(view.state));

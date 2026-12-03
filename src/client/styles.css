@@ -2310,6 +2310,24 @@ html.keyboard-open .toasts {
   .format-toolbar button:active {
     background: var(--border);
   }
+
+  /* The location being found: the pin in the accent colour, pulsing (still without motion). */
+  .format-toolbar button.busy {
+    color: var(--accent);
+    animation: toolbar-busy 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes toolbar-busy {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .format-toolbar button.busy {
+    animation: none;
+  }
 }
 
 /* Theme choice in the menu: three buttons on one row, unlabelled, the current one marked. */

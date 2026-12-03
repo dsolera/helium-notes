@@ -1,6 +1,7 @@
-import { h } from "./dom";
+import { h, isIOS } from "./dom";
 import type { EditorAction } from "./editor";
-import { ATTACH_ICON, icon } from "./header";
+import { canLocate } from "./geolocation";
+import { ATTACH_ICON, icon, LOCATION_ICON } from "./header";
 
 export { ATTACH_ICON };
 
@@ -14,11 +15,14 @@ const BUTTONS: [EditorAction, string, string | { svg: string }][] = [
   ["wikilink", "Link to a note", "[[ ]]"],
   ["tag", "Tag", "#"],
   ["due", "Due date", "due"],
+  ["location", "Insert location", { svg: LOCATION_ICON }],
   ["attach", "Attach a file or photo", { svg: ATTACH_ICON }],
 ];
 
 export interface Toolbar {
   el: HTMLElement;
+  /** Marks a button as working (the location being found): drawn pulsing, `aria-pressed`. */
+  setBusy(action: EditorAction, busy: boolean): void;
   destroy(): void;
 }
 
@@ -45,8 +49,9 @@ export function formattingToolbar(shell: Element, onAction: (action: EditorActio
   const el = h(
     "div",
     { class: "format-toolbar", role: "toolbar", "aria-label": "Formatting" },
-    ...BUTTONS.map(([action, name, label]) => {
-      const button = h("button", { type: "button", tabindex: "-1", "aria-label": name, title: name });
+    // The position is given only over HTTPS: no location button on the development server.
+    ...BUTTONS.filter(([action]) => action !== "location" || canLocate()).map(([action, name, label]) => {
+      const button = h("button", { type: "button", tabindex: "-1", "aria-label": name, title: name, "data-action": action });
       button.append(typeof label === "string" ? h("span", { "aria-hidden": "true" }, label) : icon(label.svg));
       // Keep the focus (and the keyboard) in the editor.
       button.addEventListener("pointerdown", (e) => e.preventDefault());
@@ -72,6 +77,11 @@ export function formattingToolbar(shell: Element, onAction: (action: EditorActio
 
   return {
     el,
+    setBusy(action, busy) {
+      const button = el.querySelector(`[data-action="${action}"]`);
+      button?.classList.toggle("busy", busy);
+      button?.setAttribute("aria-pressed", String(busy));
+    },
     destroy() {
       viewport?.removeEventListener("resize", fit);
       viewport?.removeEventListener("scroll", fit);
@@ -81,10 +91,4 @@ export function formattingToolbar(shell: Element, onAction: (action: EditorActio
       el.remove();
     },
   };
-}
-
-/** iPhone and iPad (iPadOS reports itself as a Mac, but with a touch screen). */
-function isIOS(): boolean {
-  const ua = navigator.userAgent;
-  return /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
 }

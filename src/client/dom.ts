@@ -55,3 +55,14 @@ export function closeDialogsOnTapOutside(): void {
     if (dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
   });
 }
+
+/** iPhone and iPad (iPadOS reports itself as a Mac, but with a touch screen). */
+export function isIOS(): boolean {
+  const ua = navigator.userAgent;
+  return /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
+}
+
+/** An Android phone or tablet. */
+export function isAndroid(): boolean {
+  return /Android/.test(navigator.userAgent);
+}

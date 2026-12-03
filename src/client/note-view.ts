@@ -21,6 +21,8 @@ import { setTask } from "./tasks";
 import { localDate } from "../shared/values";
 import { createToc, headingAt, scrollToHeading, type Toc } from "./toc";
 import { fillWidgets } from "./widget-view";
+import { locate, type Locating } from "./geolocation";
+import { formatLocation } from "../shared/location";
 import { ATTACH_ICON, formattingToolbar, type Toolbar } from "./toolbar";
 import { showToast, type Toast } from "./toast";
 import type { NoteEntry, View, ViewContext } from "./views";
@@ -29,6 +31,9 @@ let render: ReturnType<typeof createRenderer> | null = null;
 
 /** How often an open note, while on screen, asks whether it was changed elsewhere (Requirements: 6). */
 const CHECK_MS = 60_000;
+
+/** A location found less precisely than this (metres) is written, with a toast saying so. */
+const POOR_ACCURACY_M = 100;
 
 
 const FOLDER_ICON =
@@ -767,6 +772,52 @@ export function noteView(path: string, ctx: ViewContext): View {
    * file inline (editor.ts, Insertion). Progress shows in a toast, failures in a banner of their
    * own (they need reading); a failed file inserts nothing.
    */
+  /** The device's position being found for the editor (the toolbar's location button). */
+  let locating: Locating | null = null;
+
+  /**
+   * The toolbar's location button (Requirements: 21): watches the position for a few seconds,
+   * then writes `[location: …]` where the cursor was, wherever typing has moved it since. Tapped
+   * again (or Cancel on the toast) while it goes on, it stops and writes nothing.
+   */
+  function insertLocation(at: Insertion): void {
+    if (locating) {
+      at.release();
+      locating.cancel();
+      return;
+    }
+    const finding = (accuracy?: number) =>
+      showToast(`Finding your location…${accuracy === undefined ? "" : ` ±${Math.round(accuracy)} m`}`, {
+        duration: null,
+        action: { label: "Cancel", run: () => locating?.cancel() },
+      });
+    let progress = finding();
+    toolbar?.setBusy("location", true);
+    const current = locate(navigator.geolocation, { onFix: (fix) => (progress = finding(fix.accuracy)) });
+    locating = current;
+    void current.result.then((result) => {
+      if (locating === current) locating = null;
+      toolbar?.setBusy("location", false);
+      if ("fix" in result) {
+        const { accuracy } = result.fix;
+        at.insert(`[location: ${formatLocation(result.fix)}]`, false, true);
+        showToast(
+          accuracy > POOR_ACCURACY_M
+            ? `Location added, but only to within ${Math.round(accuracy)} m`
+            : `Location added (±${Math.round(accuracy)} m)`,
+        );
+      } else if ("error" in result) {
+        showToast(
+          result.error === "denied"
+            ? "Markling may not use this device's location: allow it in the browser's settings for this site."
+            : "Could not find this device's location. Check that location is on, or try again outdoors.",
+          { duration: null },
+        );
+      } else progress.dismiss();
+      at.release();
+    });
+  }
+
   function attachFiles(picked: File[], at: Insertion): void {
     const failed: string[] = [];
     // A file without a name of its own (a pasted image, "image.jpg") gets a short one.
@@ -841,6 +892,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     });
     editor = createEditor(host, text, (changed) => saver!.change(changed), {
       onFiles: attachFiles,
+      onLocate: insertLocation,
       onDone: () => void done(),
       onSave: () => void saver?.flush(),
       path,
@@ -1124,6 +1176,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     discardButton.hidden = true;
     discardButton.disabled = false;
     window.removeEventListener("online", onOnline);
+    locating?.cancel();
     saver?.dispose();
     editor?.destroy();
     toolbar?.destroy();
@@ -1245,6 +1298,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         void s.flush(true).finally(() => s.dispose());
       }
       window.removeEventListener("online", onOnline);
+      locating?.cancel();
       editor?.destroy();
       toolbar?.destroy();
       toc?.destroy();
