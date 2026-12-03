@@ -862,7 +862,7 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 
 ## Struck-through text (2026-12-02)
 
-* Dimmer than the text around it, in view mode and in the editor: `--strike`, a quarter of the way from `--muted` to the text colour (`#575c62` on white, 6.7:1; `#adb0b6` on the dark background, 8.3:1; halfway at first, which was too close to the text), the line in the same colour. Still easy to read, but it no longer looks current. Ticked tasks in search results and widgets stay fully muted, as before.
+* Dimmer than the text around it, in view mode and in the editor: `--strike`, a quarter of the way from `--muted` to the text colour (`#575c62` on white, 6.7:1; `#adb0b6` on the dark background, 8.3:1; halfway at first, which was too close to the text), the line in the same colour. Still easy to read, but it no longer looks current. Ticked tasks in search results and widgets stay fully muted, as before. Since 0.44.2 it is `--muted` itself, the colour of cancelled tasks, which read better: the same grey for everything struck through.
 
 ## Toasts for confirmations (2026-12-02)
 

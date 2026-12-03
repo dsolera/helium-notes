@@ -20,8 +20,8 @@
   --bar-shadow: light-dark(rgb(37 39 42 / 0.12), rgb(0 0 0 / 0.6));
   /* 5.2:1 / 6.8:1. */
   --muted: light-dark(#686d75, #9b9fa6);
-  /* Struck-through text: a quarter of the way from --muted to the text. */
-  --strike: color-mix(in srgb, var(--fg) 25%, var(--muted));
+  /* Struck-through text: as muted as cancelled tasks (view mode and editor). */
+  --strike: var(--muted);
   --border: light-dark(#d9dbde, #3a3d41);
   /* The icon's blue (src/client/icons/icon.svg): steel, 5.4:1 on white; a lighter tint in the dark theme (7.4:1). */
   --accent: light-dark(#4a6d8c, #8aa9c6);
