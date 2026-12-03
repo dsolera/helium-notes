@@ -1768,8 +1768,12 @@ button.danger {
   color: var(--due-soon-fg);
 }
 
-/* A ticked or cancelled task's due date is no longer pressing: a plain grey pill again, also once ticked here. */
-.task-list-item:has(> .task-checkbox:checked) > :is(.attribute, p > .attribute) {
+/*
+ * A ticked or cancelled task's due date is no longer pressing: a plain grey pill again, also once
+ * ticked here. The task is in :where() so the rule beats the due colours above but not the hover
+ * and press below.
+ */
+.markdown :where(.task-list-item:has(> .task-checkbox:checked)) > :is(a.attribute, p > a.attribute) {
   --pill: var(--attr-bg);
   color: var(--fg);
 }
@@ -1801,7 +1805,8 @@ button.danger {
   color: var(--accent-fg);
 }
 
-.markdown a.attribute:active .attribute-name {
+/* All of a pressed or hovered pill in its colour: the name, and the value of a cancelled task's. */
+.markdown a.attribute:active * {
   color: inherit;
 }
 
@@ -1811,7 +1816,7 @@ button.danger {
     color: var(--accent-fg);
   }
 
-  .markdown a.attribute:hover .attribute-name {
+  .markdown a.attribute:hover * {
     color: inherit;
   }
 }
