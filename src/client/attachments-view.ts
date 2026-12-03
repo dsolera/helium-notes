@@ -5,6 +5,8 @@
  * links to those notes at the line of the link. A file opens a dialog with its preview, the notes using it, and
  * Rename (name and folder: the server moves it and updates the links to it) or Delete.
  * `?file=path` opens that file's dialog at once: search results and widgets link here.
+ * `?show=all`, `?show=unused` or `?show=missing` opens on that list (All without it), and choosing a list
+ * puts it there; the menu's Attachments row links to `?show=missing` while files are missing.
  */
 import { api, ApiError, errorMessage } from "./api";
 import { field, h } from "./dom";
@@ -95,15 +97,27 @@ export function attachmentsView(): View {
   const summary = h("p", { class: "search-status muted", role: "status" }, "Loading…");
   const list = h("ul", { class: "item-list attachment-list", "aria-label": "Attachments" });
 
-  function setMode(value: Mode): void {
+  /** Which list the buttons show as chosen. */
+  function markMode(value: Mode): void {
     mode = value;
     allButton.setAttribute("aria-pressed", String(value === "all"));
     unusedButton.setAttribute("aria-pressed", String(value === "unused"));
     missingButton.setAttribute("aria-pressed", String(value === "missing"));
     // Missing files have no size or date: they are listed by folder and name.
     sortSelect.hidden = value === "missing";
+  }
+
+  function setMode(value: Mode): void {
+    markMode(value);
+    // In the address, so a reload or a link keeps the list: `?show=all`, `unused` or `missing`.
+    const url = new URL(location.href);
+    url.searchParams.set("show", value);
+    history.replaceState(history.state, "", url.pathname + url.search);
     show();
   }
+  // Opened at a list: from the address, or the menu's Attachments row while files are missing.
+  const initial = params.get("show");
+  if (initial === "all" || initial === "unused" || initial === "missing") markMode(initial);
   allButton.addEventListener("click", () => setMode("all"));
   unusedButton.addEventListener("click", () => setMode("unused"));
   missingButton.addEventListener("click", () => setMode("missing"));

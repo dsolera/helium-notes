@@ -407,8 +407,12 @@ html:has(.menu:popover-open) {
   background: var(--due-overdue-fg);
 }
 
-/* Due, at the top of the menu: its counts at the end of the row, as the due dates' pills. */
-.menu-due-counts {
+/*
+ * Due, at the top of the menu: its counts at the end of the row, as the due dates' pills. The
+ * missing files on the Attachments row, the same way.
+ */
+.menu-due-counts,
+.menu-counts {
   display: flex;
   gap: 0.375rem;
   margin-left: auto;

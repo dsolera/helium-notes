@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { dueLevel, dueSearchUrl, dueTotal, menuLabel, titleWithCount } from "./due";
+import { attachmentsLabel, attachmentsUrl, dueLevel, dueSearchUrl, dueTotal, menuLabel, titleWithCount } from "./due";
 
 describe("due dot", () => {
   test("red with anything overdue, amber with only tasks due today, nothing otherwise", () => {
@@ -24,5 +24,14 @@ describe("due dot", () => {
 
   test("Due opens the open tasks due by the device's date", () => {
     expect(decodeURIComponent(dueSearchUrl("2026-12-02"))).toBe("/search?q=is:open due<=2026-12-02");
+  });
+});
+
+describe("missing files on the menu's Attachments row", () => {
+  test("the row opens on the missing files while there are some, and says how many", () => {
+    expect(attachmentsUrl(0)).toBe("/settings/attachments");
+    expect(attachmentsUrl(2)).toBe("/settings/attachments?show=missing");
+    expect(attachmentsLabel(0)).toBe("Attachments");
+    expect(attachmentsLabel(1)).toBe("Attachments, 1 missing");
   });
 });

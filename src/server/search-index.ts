@@ -690,6 +690,18 @@ export class NoteIndex {
       .sort(byPath);
   }
 
+  /** How many files notes link to or show are not there: the count on the menu's Attachments row. */
+  missingFileCount(): number {
+    this.noticeDeleted();
+    const row = this.db
+      .query<{ n: number }, []>(
+        `SELECT COUNT(DISTINCT l.target) AS n FROM links l JOIN notes n ON n.id = l.note_id
+         WHERE l.kind = 'file' AND NOT EXISTS (SELECT 1 FROM files f WHERE f.path = l.target)`,
+      )
+      .get();
+    return row?.n ?? 0;
+  }
+
   /** Every file that notes link to or show but that is not there, with those notes (Requirements: 30). */
   missingFiles(): MissingFile[] {
     this.noticeDeleted();

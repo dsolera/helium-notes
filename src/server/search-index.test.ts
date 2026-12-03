@@ -999,5 +999,6 @@ describe("broken and unresolved links", () => {
         usedIn: [{ path: "links-test/Broken", name: "Broken", folder: "links-test", line: 1 }],
       },
     ]);
+    expect(index.missingFileCount()).toBe(1);
   });
 });

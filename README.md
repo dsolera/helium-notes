@@ -205,7 +205,7 @@ is:open due<=today+7
 
 While editing, paste or drop a file into the note, or pick one (the paperclip: on a phone, at the end of the toolbar, with the camera; on a computer, beside Done). It is saved in the `Attachments` folder next to the note (or in an `attachments` folder already there, so there are never two), under its own name (`photo 2.jpg` when the name is taken, never overwriting), and a link is inserted where the cursor was: an image is shown, any other file is linked. 100 MB per file at most.
 
-**Attachments** in the menu lists every file in the notes folder that is not a note, with the notes using each one: filter by name, show only the unused ones, sort by folder, size or date. A file opens a dialog to open, rename, move or delete it; renaming or moving updates the links to it in every note. The same list shows the missing files: those notes link to that are not there.
+**Attachments** in the menu lists every file in the notes folder that is not a note, with the notes using each one: filter by name, show only the unused ones, sort by folder, size or date. A file opens a dialog to open, rename, move or delete it; renaming or moving updates the links to it in every note. The same list shows the missing files: those notes link to that are not there. While there are some, the menu says how many on the Attachments row ("2 missing", in red), which then opens on them. Unused files are not counted: they may be kept on purpose.
 
 ### Home page
 

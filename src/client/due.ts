@@ -5,9 +5,13 @@ import { setFaviconDot } from "./favicon";
 
 /**
  * The due dot (Requirements: 21): open tasks overdue or due today, counted by the server on this
- * device's date (`GET /api/due`), shown as a dot on the menu button, a Due item at the top of the
+ * device's date (`GET /api/counts`), shown as a dot on the menu button, a Due item at the top of the
  * menu that opens them in search, a count on the installed app's icon where the browser has one
  * (Badging API), a count before the page title, and the dot on the tab's icon (favicon.ts).
+ *
+ * The same answer says how many files notes link to are missing (Requirements: 30): a count on
+ * the menu's Attachments row only, never on the dot, the badge or the title. A missing file is
+ * not urgent and may stay so for weeks; a dot that never goes away would hide the due tasks.
  */
 
 export interface DueCounts {
@@ -47,16 +51,29 @@ export function titleWithCount(title: string, c: DueCounts | null): string {
   return n ? `(${n}) ${title}` : title;
 }
 
+/** The Attachments item's link: straight to the missing files while there are some. */
+export function attachmentsUrl(missing: number): string {
+  return missing > 0 ? "/settings/attachments?show=missing" : "/settings/attachments";
+}
+
+/** The Attachments item's name for screen readers, with the missing files. */
+export function attachmentsLabel(missing: number): string {
+  return missing > 0 ? `Attachments, ${missing} missing` : "Attachments";
+}
+
 /** The last counts, kept for this tab so the dot does not flicker between pages; wiped with the rest (wipe.ts). */
 const KEY = "markling.due";
 
 let counts: DueCounts | null = null;
+/** Files notes link to that are not there; not tied to a day. */
+let missing = 0;
 /** The device's date the counts are for: on another day, they are stale. */
 let countedOn: string | null = null;
 let pageTitle = "Markling";
 
 try {
-  const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as { date: string; overdue: number; today: number } | null;
+  const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as { date: string; overdue: number; today: number; missing?: number } | null;
+  missing = saved?.missing ?? 0;
   if (saved && saved.date === localDate(new Date())) {
     counts = { overdue: saved.overdue, today: saved.today };
     countedOn = saved.date;
@@ -86,6 +103,7 @@ export function reflectDue(): void {
     b.setAttribute("aria-label", menuLabel(shown));
   }
   for (const item of document.querySelectorAll<HTMLElement>(".menu-due")) fillDueItem(item, shown);
+  for (const item of document.querySelectorAll<HTMLElement>(".menu-attachments")) fillAttachmentsItem(item, missing);
   document.title = titleWithCount(pageTitle, shown);
   setBadge(dueTotal(shown));
   void setFaviconDot(level);
@@ -108,6 +126,35 @@ function fillDueItem(item: HTMLElement, c: DueCounts | null): void {
     ...(c?.overdue ? [h("span", { class: "due-count due-overdue" }, `${c.overdue} overdue`)] : []),
     ...(c?.today ? [h("span", { class: "due-count due-today" }, `${c.today} today`)] : []),
   );
+}
+
+/** The Attachments item's count and link. */
+function fillAttachmentsItem(item: HTMLElement, n: number): void {
+  item.setAttribute("href", attachmentsUrl(n));
+  item.setAttribute("aria-label", attachmentsLabel(n));
+  item.querySelector(".menu-counts")!.replaceChildren(...(n > 0 ? [h("span", { class: "due-count due-overdue" }, `${n} missing`)] : []));
+}
+
+/**
+ * Attachments, in the menu (header.ts): the attachment manager, with how many files are missing
+ * at the end of the row, in red as overdue tasks are; it then opens on the missing ones.
+ */
+export function attachmentsMenuItem(icon: (svg: string) => HTMLElement, svg: string): HTMLAnchorElement {
+  const item = h(
+    "a",
+    {
+      href: attachmentsUrl(missing),
+      "data-nav": true,
+      class: "menu-attachments",
+      role: "menuitem",
+      "aria-current": location.pathname === "/settings/attachments" && "page",
+    },
+    icon(svg),
+    "Attachments",
+    h("span", { class: "menu-counts", "aria-hidden": "true" }),
+  );
+  fillAttachmentsItem(item, missing);
+  return item;
 }
 
 /** A box with a tick: Due in the menu. */
@@ -138,11 +185,12 @@ export function refreshDue(): Promise<void> {
   asking ??= (async () => {
     const today = localDate(new Date());
     try {
-      const r = await api<DueCounts>("GET", `/api/due?today=${today}`);
-      counts = { overdue: r.overdue, today: r.today };
+      const r = await api<{ due: DueCounts; missingFiles: number }>("GET", `/api/counts?today=${today}`);
+      counts = { overdue: r.due.overdue, today: r.due.today };
+      missing = r.missingFiles;
       countedOn = today;
       try {
-        sessionStorage.setItem(KEY, JSON.stringify({ date: today, ...counts }));
+        sessionStorage.setItem(KEY, JSON.stringify({ date: today, ...counts, missing }));
       } catch {
         // No storage: counted again on the next page.
       }
@@ -157,6 +205,7 @@ export function refreshDue(): Promise<void> {
 /** Forgets the counts (signed out): no dot, no badge. */
 export function clearDue(): void {
   counts = null;
+  missing = 0;
   countedOn = null;
   reflectDue();
 }

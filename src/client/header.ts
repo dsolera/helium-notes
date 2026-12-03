@@ -4,7 +4,7 @@ import { JOURNAL_PAGE, knownTodayPath } from "./journal";
 import { noteUrl } from "../shared/links";
 import { savedTheme, setTheme, type Theme } from "./theme";
 import { showHelpDialog } from "./help";
-import { dueMenuItem } from "./due";
+import { attachmentsMenuItem, dueMenuItem } from "./due";
 
 const HOME_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>';
@@ -118,7 +118,7 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
     dueMenuItem(icon),
     h("hr", { role: "separator" }),
     menuLink(JOURNAL_PAGE, JOURNAL_ICON, "Journal", "needs-journal"),
-    menuLink("/settings/attachments", ATTACH_ICON, "Attachments"),
+    attachmentsMenuItem(icon, ATTACH_ICON),
     h("hr", { role: "separator" }),
     themeChoice(),
     h("hr", { role: "separator" }),

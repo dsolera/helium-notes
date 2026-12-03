@@ -34,13 +34,16 @@ export function searchRoutes(index: NoteIndex) {
   r.get("/tags", (c) => c.json({ tags: index.tagCounts(), indexing: index.indexing }, 200, noStore));
 
   /**
-   * `GET /api/due?today=YYYY-MM-DD`: how many open tasks are overdue and due today (the due dot,
-   * Requirements: 21). `today` is the device's date, as due dates are coloured by it.
+   * `GET /api/counts?today=YYYY-MM-DD`: the numbers the menu shows, asked on every page and after
+   * every change. `due`: how many open tasks are overdue and due today (the due dot,
+   * Requirements: 21), `today` being the device's date, as due dates are coloured by it.
+   * `missingFiles`: how many files notes link to are not there (the Attachments row,
+   * Requirements: 30).
    */
-  r.get("/due", (c) => {
+  r.get("/counts", (c) => {
     const today = c.req.query("today") ?? "";
     if (parseDate(today) !== today || today.length !== 10) return c.json({ error: "invalid_request" }, 400);
-    return c.json({ ...index.dueCounts(today), indexing: index.indexing }, 200, noStore);
+    return c.json({ due: index.dueCounts(today), missingFiles: index.missingFileCount(), indexing: index.indexing }, 200, noStore);
   });
 
   /** `GET /api/backlinks?path=…`: the notes linking to this one. */
