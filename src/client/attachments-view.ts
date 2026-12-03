@@ -11,7 +11,7 @@ import { field, h } from "./dom";
 import { count, suggestFolders, type FolderOption } from "./folder-suggest";
 import { showToast } from "./toast";
 import { BIN_ICON, icon } from "./header";
-import { attachmentUrl, fileUrl, isImageName, noteFolder, noteUrl } from "../shared/links";
+import { attachmentsFolderOf, attachmentUrl, fileUrl, isAttachmentsFolder, isImageName, noteFolder, noteUrl } from "../shared/links";
 import type { NoteEntry, View } from "./views";
 
 interface Attachment {
@@ -249,10 +249,14 @@ export function attachmentsView(): View {
       spellcheck: "false",
       enterkeyhint: "done",
     });
-    // The folders holding files, with how many, and `attachments/` of every note folder.
+    // The folders holding files, with how many, and `Attachments/` of every note folder that has
+    // no attachments folder yet (one named `attachments` counts).
     const inFolder = new Map<string, number>();
     for (const f of files) if (f.folder) inFolder.set(f.folder, (inFolder.get(f.folder) ?? 0) + 1);
-    const folders: FolderOption[] = [...new Set([...inFolder.keys(), ...noteFolders.map((f) => `${f}/attachments`), "attachments"])]
+    const missing = ["", ...noteFolders]
+      .filter((f) => ![...inFolder.keys()].some((k) => isAttachmentsFolder(k, f)))
+      .map((f) => attachmentsFolderOf(f));
+    const folders: FolderOption[] = [...new Set([...inFolder.keys(), ...missing])]
       .sort((a, b) => a.localeCompare(b))
       .map((f) => ({ folder: f, ...(inFolder.has(f) ? { detail: count(inFolder.get(f)!, "file") } : {}) }));
     const error = h("p", { class: "error", role: "alert" });

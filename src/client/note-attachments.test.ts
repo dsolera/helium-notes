@@ -25,6 +25,8 @@ describe("fileLabel", () => {
   test("the folder only when it is not the attachments folder next to the note", () => {
     expect(fileLabel("projects/attachments/seedlings.png", "projects/Garden plan")).toEqual({ name: "seedlings.png", folder: "" });
     expect(fileLabel("attachments/hills.png", "Welcome")).toEqual({ name: "hills.png", folder: "" });
+    expect(fileLabel("Projects/Attachments/seedlings.png", "Projects/Garden plan")).toEqual({ name: "seedlings.png", folder: "" });
+    expect(fileLabel("Projects/Attachments/seedlings.png", "Garden plan")).toEqual({ name: "seedlings.png", folder: "Projects/Attachments" });
     expect(fileLabel("photos/tray.png", "projects/Garden plan")).toEqual({ name: "tray.png", folder: "photos" });
     expect(fileLabel("tray.png", "projects/Garden plan")).toEqual({ name: "tray.png", folder: "top of the notes folder" });
   });

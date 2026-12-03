@@ -6,7 +6,7 @@
 import { api } from "./api";
 import { h } from "./dom";
 import { CHEVRON_ICON, icon } from "./header";
-import { noteFolder, noteName } from "../shared/links";
+import { isAttachmentsFolder, noteFolder, noteName } from "../shared/links";
 
 /** A file in the list, as `GET /api/attachments` answers it (the part used here). */
 export interface NoteFile {
@@ -22,13 +22,12 @@ export function splitAttachments(files: readonly NoteFile[], note: string): { ow
 }
 
 /**
- * How a file is named in the list: its name, and its folder unless it is the `attachments` folder
+ * How a file is named in the list: its name, and its folder unless it is the attachments folder
  * next to the note, where attaching puts files (`photo.png`, `seed-list.txt in Projects/files`).
  */
 export function fileLabel(file: string, note: string): { name: string; folder: string } {
   const folder = noteFolder(file);
-  const home = noteFolder(note) ? `${noteFolder(note)}/attachments` : "attachments";
-  return { name: noteName(file), folder: folder === home ? "" : folder || "top of the notes folder" };
+  return { name: noteName(file), folder: isAttachmentsFolder(folder, noteFolder(note)) ? "" : folder || "top of the notes folder" };
 }
 
 /** "the attachment", "the 2 attachments". */

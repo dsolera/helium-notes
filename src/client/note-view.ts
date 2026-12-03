@@ -767,7 +767,7 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   /**
    * Attaches files to the note (Requirements: 29), one after the other: each is uploaded to the
-   * `attachments` folder next to the note (the server picks a free name), then its link is
+   * `Attachments` folder next to the note (the server picks a free name), then its link is
    * inserted where it was pasted, dropped or picked: an image on a line of its own, another
    * file inline (editor.ts, Insertion). Progress shows in a toast, failures in a banner of their
    * own (they need reading); a failed file inserts nothing.
@@ -836,10 +836,10 @@ export function noteView(path: string, ctx: ViewContext): View {
         progress = showToast(`Attaching "${file.name}"${count}…`, { duration: null });
         try {
           const query = `note=${encodeURIComponent(path)}&name=${encodeURIComponent(file.name)}`;
-          const { name: saved } = await api<{ name: string }>("POST", `/api/attachment?${query}`, file);
-          const attached = (folder ? folder + "/" : "") + "attachments/" + saved;
+          // The server says where it went: `Attachments/`, or the folder of that name already there.
+          const { path: attached, name: saved } = await api<{ path: string; name: string }>("POST", `/api/attachment?${query}`, file);
           if (!filePaths.includes(attached)) filePaths = [...filePaths, attached];
-          at.insert(attachmentMarkdown(saved), isImageName(saved));
+          at.insert(attachmentMarkdown(saved, noteName(noteFolder(attached))), isImageName(saved));
         } catch (err) {
           failed.push(`"${file.name}": ${errorMessage(err)}`);
         }

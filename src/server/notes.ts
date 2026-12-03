@@ -9,8 +9,8 @@ import { rewriteFileLinks, rewriteLinks, validNotePath } from "./rename";
 import type { NoteIndex } from "./search-index";
 import { NOTES_DIR } from "./storage";
 import { HOME_PATH } from "../shared/home";
-import { noteFolder } from "../shared/links";
-import { ATTACHMENTS_DIR, attachmentName, isNoteName, MAX_ATTACHMENT_BYTES, numberedName, validAttachmentPath } from "./attachments";
+import { attachmentsFolderOf, isAttachmentsFolder, noteFolder } from "../shared/links";
+import { attachmentName, attachmentsDirName, isNoteName, MAX_ATTACHMENT_BYTES, numberedName, validAttachmentPath } from "./attachments";
 import { BLANK_TEMPLATE, fillTemplate, listTemplates, readDefaultTemplate, readJournalTemplate, readTemplate } from "./templates";
 import { ignoreTest, readIgnoreTest, readSettings, type IgnoreTest } from "./settings";
 import { entryDate } from "../shared/journal";
@@ -134,14 +134,16 @@ function stringList(value: unknown): string[] | null {
 
 /**
  * Where an attachment of a note moved from `oldFolder` to `newFolder` goes with it: the
- * `attachments` folder of the new folder (decisions.md, "Attaching files"), keeping any subfolder
- * it had inside the old one's (`attachments/2026/x.png`); a file anywhere else goes there by its
- * name alone.
+ * attachments folder of the new folder, named `dir` (decisions.md, "Attaching files"), keeping
+ * any subfolder it had inside the old one's (`Attachments/2026/x.png`, the old one's name in any
+ * case); a file anywhere else goes there by its name alone.
  */
-export function moveTarget(file: string, oldFolder: string, newFolder: string): string {
-  const from = oldFolder ? `${oldFolder}/${ATTACHMENTS_DIR}/` : `${ATTACHMENTS_DIR}/`;
-  const rest = file.startsWith(from) ? file.slice(from.length) : file.slice(file.lastIndexOf("/") + 1);
-  return newFolder ? `${newFolder}/${ATTACHMENTS_DIR}/${rest}` : `${ATTACHMENTS_DIR}/${rest}`;
+export function moveTarget(file: string, oldFolder: string, newFolder: string, dir?: string): string {
+  const parts = file.split("/");
+  const depth = oldFolder ? oldFolder.split("/").length : 0;
+  const inOld = parts.length > depth + 1 && isAttachmentsFolder(parts.slice(0, depth + 1).join("/"), oldFolder);
+  const rest = inOld ? parts.slice(depth + 1).join("/") : parts[parts.length - 1]!;
+  return `${attachmentsFolderOf(newFolder, dir)}/${rest}`;
 }
 
 /** A note file found in the notes folder, with what the index compares to notice changes. */
@@ -387,7 +389,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
 
   /**
    * Moves the attachments in `files` that the note now at `note` uses (the others are skipped)
-   * to the `attachments` folder of its new folder (moveTarget), each with the links to it in
+   * to the `Attachments` folder of its new folder (moveTarget), each with the links to it in
    * every note rewritten, those of other notes too. A name taken there gets a number, as when
    * attaching. Called inside the write queue, after the note moved. What moved, and the other
    * notes whose links changed.
@@ -401,7 +403,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
     const updated = new Set<string>();
     for (const file of files) {
       if (!index.fileUsers(file).includes(note)) continue; // Not this note's: never moved here.
-      const wanted = moveTarget(file, oldFolder, noteFolder(note));
+      const wanted = moveTarget(file, oldFolder, noteFolder(note), await attachmentsDirName(notesDir, noteFolder(note)));
       const slash = wanted.lastIndexOf("/");
       let result: Awaited<ReturnType<typeof moveAttachment>> | null = null;
       let to = wanted;
@@ -558,7 +560,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
 
   /**
    * Attaches a file to a note (Requirements: 29): `POST /api/attachment?note=…&name=…` with the
-   * file's bytes as the body. It is saved in the `attachments` folder next to the note (created
+   * file's bytes as the body. It is saved in the `Attachments` folder next to the note (created
    * if needed), under its name made safe (attachments.ts), with a number added when the name is
    * taken: nothing is ever overwritten. The note need not exist yet (a new note being written).
    * The bytes go to a hidden temporary file first, outside the queue; only choosing the name and
@@ -575,7 +577,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
     // Refused at once when the size is announced; checked again once written (chunked uploads).
     if (Number(c.req.header("content-length") ?? 0) > MAX_ATTACHMENT_BYTES) return c.json({ error: "too_large" }, 413);
     const folder = noteFolder(note);
-    const dir = folder ? `${folder}/${ATTACHMENTS_DIR}` : ATTACHMENTS_DIR;
+    const dir = attachmentsFolderOf(folder, await attachmentsDirName(notesDir, folder));
     if (!(await resolveWritablePath(notesDir, `${dir}/${name}`))) return c.json({ error: "invalid_path" }, 400);
 
     // In the notes folder itself, so the move is a rename on the same file system. Hidden: the

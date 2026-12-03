@@ -2,7 +2,7 @@
 
 These are **sample notes**: a small set of ordinary Markdown files to try Markling with. They live in `samples/notes/` in the repository and can be copied into a data folder at any time.
 
-![Hills at sunset](attachments/hills-at-sunset.png)
+![Hills at sunset](Attachments/hills-at-sunset.png)
 
 ## Where to go next
 

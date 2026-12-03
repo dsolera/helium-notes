@@ -217,10 +217,10 @@ describe("search", () => {
     expect(paths(index, "folder:/").sort()).toEqual(all.filter((r) => r.folder === "").map((r) => r.path).sort());
     expect(paths(index, "is:note -folder:Projects").sort()).toEqual(all.filter((r) => !inProjects.includes(r.path)).map((r) => r.path).sort());
     // Files in it too, and the tasks of its notes.
-    const found = index.search(parseQuery("folder:Projects/attachments"));
+    const found = index.search(parseQuery("folder:Projects/Attachments"));
     expect(found.results).toEqual([]);
     expect(found.files.length).toBeGreaterThan(0);
-    expect(found.files.every((f) => f.folder === "Projects/attachments")).toBe(true);
+    expect(found.files.every((f) => f.folder === "Projects/Attachments")).toBe(true);
     const tasks = index.search(parseQuery("is:task folder:Projects"), 1000).tasks;
     expect(tasks.length).toBeGreaterThan(0);
     expect(tasks.every((t) => t.folder.startsWith("Projects"))).toBe(true);
@@ -262,7 +262,7 @@ describe("search", () => {
   });
 });
 
-describe("attachments", () => {
+describe("Attachments", () => {
   const files = (index: NoteIndex, q: string) => index.search(parseQuery(q)).files;
 
   test("found by any word of their name or folder, with the notes that use them", async () => {
@@ -270,15 +270,15 @@ describe("attachments", () => {
     await index.ready;
     const [hills] = files(index, "hills");
     expect(hills).toEqual({
-      path: "attachments/hills-at-sunset.png",
+      path: "Attachments/hills-at-sunset.png",
       name: "hills-at-sunset.png",
-      folder: "attachments",
+      folder: "Attachments",
       marked: `${MARK_START}hills${MARK_END}-at-sunset.png`,
       usedIn: [{ path: "Welcome", name: "Welcome" }],
     });
-    expect(files(index, "sunset png").map((f) => f.path)).toEqual(["attachments/hills-at-sunset.png"]);
+    expect(files(index, "sunset png").map((f) => f.path)).toEqual(["Attachments/hills-at-sunset.png"]);
     expect(files(index, "seed-list.txt")[0]!.usedIn.map((n) => n.path)).toEqual(["Markdown showcase", "Projects/Garden plan"]);
-    // By folder: every file in Projects/attachments.
+    // By folder: every file in Projects/Attachments.
     expect(files(index, "Projects attachments").map((f) => f.name).sort()).toEqual([
       "garden-layout.svg",
       "seed-list.txt",
@@ -303,8 +303,8 @@ describe("attachments", () => {
       `(list in ${MARK_START}seed-list.txt${MARK_END})`,
     );
     // Two notes using the same image each show their own line.
-    await writeFile(join(notesDir, "Terrace.md"), "# Terrace\n\nView: ![From the terrace](attachments/hills-at-sunset.png)\n");
-    await writeFile(join(notesDir, "Photos.md"), "Some photos\n\n![](attachments/IMG_2041.jpg)\n");
+    await writeFile(join(notesDir, "Terrace.md"), "# Terrace\n\nView: ![From the terrace](Attachments/hills-at-sunset.png)\n");
+    await writeFile(join(notesDir, "Photos.md"), "Some photos\n\n![](Attachments/IMG_2041.jpg)\n");
     await index.rescan();
     const sunset = search(index, "hills-at-sunset");
     expect(sunset.find((r) => r.path === "Terrace")!.snippet).toBe(
@@ -328,21 +328,21 @@ describe("attachments", () => {
   test("added, renamed and removed on disk; dot files and symlinks never", async () => {
     const index = openIndex();
     await index.ready;
-    await writeFile(join(notesDir, "attachments", "Receipt 2026.pdf"), "pdf");
-    await writeFile(join(notesDir, "attachments", ".hidden.pdf"), "pdf");
-    await symlink(join(dataDir, "outside.md"), join(notesDir, "attachments", "outside.txt"));
+    await writeFile(join(notesDir, "Attachments", "Receipt 2026.pdf"), "pdf");
+    await writeFile(join(notesDir, "Attachments", ".hidden.pdf"), "pdf");
+    await symlink(join(dataDir, "outside.md"), join(notesDir, "Attachments", "outside.txt"));
     await index.rescan();
-    expect(files(index, "receipt").map((f) => f.path)).toEqual(["attachments/Receipt 2026.pdf"]);
+    expect(files(index, "receipt").map((f) => f.path)).toEqual(["Attachments/Receipt 2026.pdf"]);
     expect(files(index, "receipt")[0]!.usedIn).toEqual([]);
     expect(files(index, "hidden")).toEqual([]);
     expect(files(index, "outside")).toEqual([]);
-    await rename(join(notesDir, "attachments", "Receipt 2026.pdf"), join(notesDir, "attachments", "Invoice 2026.pdf"));
+    await rename(join(notesDir, "Attachments", "Receipt 2026.pdf"), join(notesDir, "Attachments", "Invoice 2026.pdf"));
     await index.rescan();
     expect(files(index, "receipt")).toEqual([]);
-    expect(files(index, "invoice").map((f) => f.path)).toEqual(["attachments/Invoice 2026.pdf"]);
-    await rm(join(notesDir, "attachments", "Invoice 2026.pdf"));
-    await rm(join(notesDir, "attachments", ".hidden.pdf"));
-    await rm(join(notesDir, "attachments", "outside.txt"));
+    expect(files(index, "invoice").map((f) => f.path)).toEqual(["Attachments/Invoice 2026.pdf"]);
+    await rm(join(notesDir, "Attachments", "Invoice 2026.pdf"));
+    await rm(join(notesDir, "Attachments", ".hidden.pdf"));
+    await rm(join(notesDir, "Attachments", "outside.txt"));
     await index.rescan();
     expect(files(index, "invoice")).toEqual([]);
   });
@@ -372,8 +372,8 @@ describe("embeds, ![[file]]", () => {
   test("users of the file they resolve to, by name", async () => {
     const index = openIndex();
     await index.ready;
-    expect(index.fileUsers("Projects/attachments/seedlings.png")).toContain("embeds-test/Gallery");
-    const hills = index.attachments().find((f) => f.path === "attachments/hills-at-sunset.png")!;
+    expect(index.fileUsers("Projects/Attachments/seedlings.png")).toContain("embeds-test/Gallery");
+    const hills = index.attachments().find((f) => f.path === "Attachments/hills-at-sunset.png")!;
     expect(hills.usedIn.map((n) => n.path)).toContain("embeds-test/Gallery");
     expect(index.search(parseQuery("hills")).files[0]!.usedIn.map((n) => n.path)).toContain("embeds-test/Gallery");
     // Found by the file's name, at its line.
@@ -397,22 +397,22 @@ describe("embeds, ![[file]]", () => {
     const index = openIndex();
     await index.ready;
     await writeFile(join(dir(), "nowhere.png"), "png");
-    await mkdir(join(dir(), "attachments"));
-    await writeFile(join(dir(), "attachments", "seedlings.png"), "png");
+    await mkdir(join(dir(), "Attachments"));
+    await writeFile(join(dir(), "Attachments", "seedlings.png"), "png");
     try {
       await index.rescan();
       expect(index.missingFiles().map((f) => f.path)).not.toContain("nowhere.png");
       expect(index.fileUsers("embeds-test/nowhere.png")).toEqual(["embeds-test/Gallery"]);
       // A file of that name next to the note now: the embed prefers it.
-      expect(index.fileUsers("embeds-test/attachments/seedlings.png")).toEqual(["embeds-test/Gallery"]);
-      expect(index.fileUsers("Projects/attachments/seedlings.png")).not.toContain("embeds-test/Gallery");
+      expect(index.fileUsers("embeds-test/Attachments/seedlings.png")).toEqual(["embeds-test/Gallery"]);
+      expect(index.fileUsers("Projects/Attachments/seedlings.png")).not.toContain("embeds-test/Gallery");
       expect(search(index, "is:broken").find((r) => r.path === "embeds-test/Gallery")!.line).toBe(3);
     } finally {
       await rm(join(dir(), "nowhere.png"));
-      await rm(join(dir(), "attachments"), { recursive: true });
+      await rm(join(dir(), "Attachments"), { recursive: true });
       await index.rescan();
     }
-    expect(index.fileUsers("Projects/attachments/seedlings.png")).toContain("embeds-test/Gallery");
+    expect(index.fileUsers("Projects/Attachments/seedlings.png")).toContain("embeds-test/Gallery");
     expect(index.missingFiles().map((f) => f.path)).toContain("nowhere.png");
   });
 });
@@ -428,7 +428,7 @@ describe("wikilinks to files, [[file]]", () => {
   test("a link to the file it reaches; once the file is gone, a link to a note", async () => {
     const index = openIndex();
     await index.ready;
-    expect(index.fileUsers("Projects/attachments/seedlings.png")).toContain("wikifiles-test/Papers");
+    expect(index.fileUsers("Projects/Attachments/seedlings.png")).toContain("wikifiles-test/Papers");
     expect(search(index, "is:unresolved").find((r) => r.path === "wikifiles-test/Papers")!.line).toBe(2);
     expect(index.missingFiles().flatMap((f) => f.usedIn).map((n) => n.path)).not.toContain("wikifiles-test/Papers");
     await writeFile(join(dir(), "later.pdf"), "pdf");
@@ -938,7 +938,7 @@ describe("broken and unresolved links", () => {
       join(dir(), "Broken.md"),
       [
         "# Broken",
-        "![Gone](attachments/gone.png)",
+        "![Gone](Attachments/gone.png)",
         "See [plan](../Projects/Garden%20plan.md) and [old](Old%20note.md).",
         "[[Welcome]] [[welcome]] [[Work/Ideas]] [[WORK/ideas]] [[Nowhere]]",
         "- [ ] fix [[Nowhere]]",
@@ -946,7 +946,7 @@ describe("broken and unresolved links", () => {
       ].join("\n"),
     );
     await writeFile(join(dir(), "Folder.md"), "Only [[elsewhere/Ideas]] here.\n");
-    await writeFile(join(dir(), "Fine.md"), "[[Welcome]] and ![hills](../attachments/hills-at-sunset.png)\n");
+    await writeFile(join(dir(), "Fine.md"), "[[Welcome]] and ![hills](../Attachments/hills-at-sunset.png)\n");
   });
   afterAll(() => rm(dir(), { recursive: true, force: true }));
 
@@ -955,19 +955,19 @@ describe("broken and unresolved links", () => {
     await index.ready;
     const found = search(index, "is:broken");
     expect(found.map((r) => [r.path, r.line])).toEqual([["links-test/Broken", 1]]);
-    expect(found[0]!.snippet).toBe(`Gone → ${MARK_START}links-test/attachments/gone.png${MARK_END}`);
+    expect(found[0]!.snippet).toBe(`Gone → ${MARK_START}links-test/Attachments/gone.png${MARK_END}`);
     expect(index.search(parseQuery("is:broken")).files).toEqual([]);
     expect(paths(index, "-is:broken")).not.toContain("links-test/Broken");
     expect(paths(index, "-is:broken")).toContain("links-test/Fine");
 
     // Put the file back: only the relative link to the missing note is left.
-    await mkdir(join(dir(), "attachments"));
-    await writeFile(join(dir(), "attachments", "gone.png"), "png");
+    await mkdir(join(dir(), "Attachments"));
+    await writeFile(join(dir(), "Attachments", "gone.png"), "png");
     try {
       await index.rescan();
       expect(search(index, "is:broken").map((r) => [r.path, r.line])).toEqual([["links-test/Broken", 2]]);
     } finally {
-      await rm(join(dir(), "attachments"), { recursive: true });
+      await rm(join(dir(), "Attachments"), { recursive: true });
       await index.rescan();
     }
   });
@@ -993,9 +993,9 @@ describe("broken and unresolved links", () => {
     await index.ready;
     expect(index.missingFiles()).toEqual([
       {
-        path: "links-test/attachments/gone.png",
+        path: "links-test/Attachments/gone.png",
         name: "gone.png",
-        folder: "links-test/attachments",
+        folder: "links-test/Attachments",
         usedIn: [{ path: "links-test/Broken", name: "Broken", folder: "links-test", line: 1 }],
       },
     ]);

@@ -44,7 +44,7 @@ const WRITING: Row[] = [
   ["[location: 45.46421, 9.19003]", "a place, latitude then longitude: the pin in the phone toolbar writes where you are (over HTTPS only). It opens the map set by maps in config.yaml"],
   ["[repeat: monthly]", "with a due date: ticking the task adds the next one under it. Also daily, weekly, yearly, every 3 days, weekdays, or days of the week (monday, thursday)"],
   ["==text==", "highlighted"],
-  ["attachments", "while editing, paste, drop or pick files: they go to the attachments folder next to the note"],
+  ["Attachments", "while editing, paste, drop or pick files: they go to the Attachments folder next to the note"],
 ];
 
 const SEARCH: Row[] = [

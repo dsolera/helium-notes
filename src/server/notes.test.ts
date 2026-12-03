@@ -9,7 +9,7 @@ import { Auth } from "./auth/auth";
 import { TEST_HASH_COST } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
-import { noteVersion } from "./notes";
+import { moveTarget, noteVersion } from "./notes";
 import { JOURNAL_TEMPLATE } from "./templates";
 import { localDate } from "../shared/values";
 import { copySamples } from "./test-samples";
@@ -210,7 +210,7 @@ describe("saving", () => {
 
 describe("files", () => {
   test("serves an attachment with its type and protective headers", async () => {
-    const res = await get(`/api/file?path=${q("Projects/attachments/seedlings.png")}`);
+    const res = await get(`/api/file?path=${q("Projects/Attachments/seedlings.png")}`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/png");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
@@ -220,7 +220,7 @@ describe("files", () => {
   });
 
   test("an SVG cannot run scripts when opened on its own", async () => {
-    const res = await get(`/api/file?path=${q("Projects/attachments/garden-layout.svg")}`);
+    const res = await get(`/api/file?path=${q("Projects/Attachments/garden-layout.svg")}`);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toStartWith("image/svg+xml");
     expect(res.headers.get("content-security-policy")).toContain("default-src 'none'");
@@ -383,12 +383,25 @@ describe("without a session", () => {
   test.each([
     "/api/notes",
     `/api/note?path=${q("Welcome")}`,
-    `/api/file?path=${q("attachments/hills-at-sunset.png")}`,
+    `/api/file?path=${q("Attachments/hills-at-sunset.png")}`,
     "/api/templates",
     "/api/template?title=x",
     "/api/journal",
   ])("%s is refused", async (path) => {
     const res = await get(path, false);
     expect(res.status).toBe(401);
+  });
+});
+
+describe("moveTarget, an attachment moved with its note", () => {
+  test("to the attachments folder of the new folder, keeping its subfolder in the old one's", () => {
+    expect(moveTarget("Projects/Attachments/2026/a.png", "Projects", "Archive")).toBe("Archive/Attachments/2026/a.png");
+    expect(moveTarget("Attachments/a.png", "", "Archive", "attachments")).toBe("Archive/attachments/a.png");
+    expect(moveTarget("photos/a.png", "Projects", "")).toBe("Attachments/a.png");
+  });
+
+  test("an old folder named attachments, lowercase, counts as the old one's", () => {
+    expect(moveTarget("Projects/attachments/2026/a.png", "Projects", "Archive")).toBe("Archive/Attachments/2026/a.png");
+    expect(moveTarget("Projects/attachments.png", "Projects", "Archive")).toBe("Archive/Attachments/attachments.png");
   });
 });

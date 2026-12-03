@@ -84,29 +84,35 @@ function attach(note: string, name: string, body = "bytes", withCookie = true): 
 const exists = (path: string) => stat(join(notes, path)).then(() => true, () => false);
 
 describe("attaching", () => {
-  test("saved in attachments/ next to the note, and indexed at once", async () => {
+  test("saved in Attachments/ next to the note, and indexed at once", async () => {
     const res = await attach("Recipes/Pasta al pomodoro", "sauce photo.jpg", "JPEG");
     expect(res.status).toBe(201);
-    expect(await res.json()).toEqual({ path: "Recipes/attachments/sauce photo.jpg", name: "sauce photo.jpg" });
-    expect(await readFile(join(notes, "Recipes/attachments/sauce photo.jpg"), "utf8")).toBe("JPEG");
+    expect(await res.json()).toEqual({ path: "Recipes/Attachments/sauce photo.jpg", name: "sauce photo.jpg" });
+    expect(await readFile(join(notes, "Recipes/Attachments/sauce photo.jpg"), "utf8")).toBe("JPEG");
     const found = index.search(parseQuery("sauce"), 10, new Date());
-    expect(found.files.map((f) => f.path)).toEqual(["Recipes/attachments/sauce photo.jpg"]);
+    expect(found.files.map((f) => f.path)).toEqual(["Recipes/Attachments/sauce photo.jpg"]);
   });
 
   test("a note at the top: the top attachments folder; a note not created yet works too", async () => {
-    expect(await (await attach("Welcome", "a.txt")).json()).toEqual({ path: "attachments/a.txt", name: "a.txt" });
-    expect(await (await attach("new/Not saved yet", "b.txt")).json()).toEqual({ path: "new/attachments/b.txt", name: "b.txt" });
-    expect(await exists("new/attachments/b.txt")).toBe(true);
+    expect(await (await attach("Welcome", "a.txt")).json()).toEqual({ path: "Attachments/a.txt", name: "a.txt" });
+    expect(await (await attach("new/Not saved yet", "b.txt")).json()).toEqual({ path: "new/Attachments/b.txt", name: "b.txt" });
+    expect(await exists("new/Attachments/b.txt")).toBe(true);
   });
 
   test("a name already taken gets a number; nothing is overwritten", async () => {
-    // samples/notes/Projects/attachments/seedlings.png exists.
+    // samples/notes/Projects/Attachments/seedlings.png exists.
     const res = await attach("Projects/Ideas", "seedlings.png", "new");
-    expect(await res.json()).toEqual({ path: "Projects/attachments/seedlings 2.png", name: "seedlings 2.png" });
-    expect(await readFile(join(notes, "Projects/attachments/seedlings.png"), "utf8")).not.toBe("new");
+    expect(await res.json()).toEqual({ path: "Projects/Attachments/seedlings 2.png", name: "seedlings 2.png" });
+    expect(await readFile(join(notes, "Projects/Attachments/seedlings.png"), "utf8")).not.toBe("new");
     const [a, b] = await Promise.all([attach("Projects/Ideas", "image.jpg", "1"), attach("Projects/Ideas", "image.jpg", "2")]);
     const names = [((await a.json()) as { name: string }).name, ((await b.json()) as { name: string }).name].sort();
     expect(names).toEqual(["image 2.jpg", "image.jpg"]);
+  });
+
+  test("an attachments folder already there with a lowercase name is used, not a second one", async () => {
+    await mkdir(join(notes, "Old/attachments"), { recursive: true });
+    expect(await (await attach("Old/Note", "a.txt")).json()).toEqual({ path: "Old/attachments/a.txt", name: "a.txt" });
+    expect(await readdir(join(notes, "Old"))).toEqual(["attachments"]);
   });
 
   test("no temporary file is left behind", async () => {
@@ -148,12 +154,12 @@ describe("refused", () => {
       {},
     );
     expect(res.status).toBe(413);
-    expect(await exists("attachments/big.bin")).toBe(false);
+    expect(await exists("Attachments/big.bin")).toBe(false);
   });
 
   test("no session", async () => {
     expect((await attach("Welcome", "a.txt", "x", false)).status).toBe(401);
-    expect(await exists("attachments/a.txt")).toBe(false);
+    expect(await exists("Attachments/a.txt")).toBe(false);
   });
 });
 
@@ -185,18 +191,18 @@ const note = (path: string) => readFile(join(notes, path + ".md"), "utf8");
 
 describe("the attachment manager's list", () => {
   test("every file that is not a note, with its size and the notes using it; unused ones too", async () => {
-    await mkdir(join(notes, "Work/attachments"), { recursive: true });
-    await Bun.write(join(notes, "Work/attachments/old.pdf"), "PDF!");
+    await mkdir(join(notes, "Work/Attachments"), { recursive: true });
+    await Bun.write(join(notes, "Work/Attachments/old.pdf"), "PDF!");
     const files = await list();
     expect(files.map((f) => f.path)).toEqual([
-      "attachments/hills-at-sunset.png",
-      "Projects/attachments/garden-layout.svg",
-      "Projects/attachments/seed-list.txt",
-      "Projects/attachments/seedlings.png",
-      "Work/attachments/old.pdf",
+      "Attachments/hills-at-sunset.png",
+      "Projects/Attachments/garden-layout.svg",
+      "Projects/Attachments/seed-list.txt",
+      "Projects/Attachments/seedlings.png",
+      "Work/Attachments/old.pdf",
     ]);
     const seeds = files.find((f) => f.name === "seed-list.txt")!;
-    expect(seeds.folder).toBe("Projects/attachments");
+    expect(seeds.folder).toBe("Projects/Attachments");
     expect(seeds.usedIn.map((n) => n.path)).toEqual(["Markdown showcase", "Projects/Garden plan"]);
     const old = files.find((f) => f.name === "old.pdf")!;
     expect(old).toMatchObject({ size: 4, usedIn: [] });
@@ -206,48 +212,48 @@ describe("the attachment manager's list", () => {
 
 describe("renaming and moving attachments", () => {
   test("in its folder: the links in every note follow", async () => {
-    const res = await move("Projects/attachments/seed-list.txt", "Projects/attachments/seeds 2027.txt");
+    const res = await move("Projects/Attachments/seed-list.txt", "Projects/Attachments/seeds 2027.txt");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ path: "Projects/attachments/seeds 2027.txt", updated: ["Markdown showcase", "Projects/Garden plan"] });
-    expect(await exists("Projects/attachments/seed-list.txt")).toBe(false);
-    expect(await note("Projects/Garden plan")).toContain("[seed-list.txt](attachments/seeds%202027.txt)");
-    expect(await note("Markdown showcase")).toContain("[seed list](Projects/attachments/seeds%202027.txt)");
+    expect(await res.json()).toEqual({ path: "Projects/Attachments/seeds 2027.txt", updated: ["Markdown showcase", "Projects/Garden plan"] });
+    expect(await exists("Projects/Attachments/seed-list.txt")).toBe(false);
+    expect(await note("Projects/Garden plan")).toContain("[seed-list.txt](Attachments/seeds%202027.txt)");
+    expect(await note("Markdown showcase")).toContain("[seed list](Projects/Attachments/seeds%202027.txt)");
     expect((await list()).find((f) => f.name === "seeds 2027.txt")!.usedIn.length).toBe(2);
   });
 
   test("to another folder: links follow, and the folder left empty goes", async () => {
-    const res = await move("attachments/hills-at-sunset.png", "photos/2026/hills.png");
+    const res = await move("Attachments/hills-at-sunset.png", "photos/2026/hills.png");
     expect(await res.json()).toEqual({ path: "photos/2026/hills.png", updated: ["Welcome"] });
     expect(await note("Welcome")).toContain("![Hills at sunset](photos/2026/hills.png)");
-    expect(await exists("attachments")).toBe(false);
+    expect(await exists("Attachments")).toBe(false);
   });
 
   test("a change of case only", async () => {
-    const res = await move("Projects/attachments/seedlings.png", "Projects/attachments/Seedlings.png");
+    const res = await move("Projects/Attachments/seedlings.png", "Projects/Attachments/Seedlings.png");
     expect(res.status).toBe(200);
-    expect(await note("Projects/Garden plan")).toContain("(attachments/Seedlings.png)");
+    expect(await note("Projects/Garden plan")).toContain("(Attachments/Seedlings.png)");
   });
 
   test("refused: a name taken, a note's name, unsafe names, missing files and notes", async () => {
-    expect((await move("Projects/attachments/seedlings.png", "Projects/attachments/seed-list.txt")).status).toBe(409);
-    expect(await (await move("Projects/attachments/seedlings.png", "Projects/Seedlings.md")).json()).toEqual({ error: "note_file" });
+    expect((await move("Projects/Attachments/seedlings.png", "Projects/Attachments/seed-list.txt")).status).toBe(409);
+    expect(await (await move("Projects/Attachments/seedlings.png", "Projects/Seedlings.md")).json()).toEqual({ error: "note_file" });
     for (const to of ["", "/a.png", "a/../b.png", ".hidden.png", "a/.git/b.png", "what?.png", " a.png", "a\\b.png"]) {
-      expect((await move("Projects/attachments/seedlings.png", to)).status).toBe(400);
+      expect((await move("Projects/Attachments/seedlings.png", to)).status).toBe(400);
     }
     expect((await move("nowhere.png", "somewhere.png")).status).toBe(404);
     expect((await move("Welcome.md", "Welcome.txt")).status).toBe(404);
-    expect(await exists("Projects/attachments/seedlings.png")).toBe(true);
+    expect(await exists("Projects/Attachments/seedlings.png")).toBe(true);
     expect(await exists("Welcome.md")).toBe(true);
   });
 });
 
 describe("deleting attachments", () => {
   test("the file goes, links to it stay, and the folders left empty go", async () => {
-    const res = await call("DELETE", "/api/attachment?path=" + encodeURIComponent("attachments/hills-at-sunset.png"));
+    const res = await call("DELETE", "/api/attachment?path=" + encodeURIComponent("Attachments/hills-at-sunset.png"));
     expect(res.status).toBe(200);
-    expect(await exists("attachments")).toBe(false);
-    expect(await note("Welcome")).toContain("(attachments/hills-at-sunset.png)");
-    expect((await list()).map((f) => f.path)).not.toContain("attachments/hills-at-sunset.png");
+    expect(await exists("Attachments")).toBe(false);
+    expect(await note("Welcome")).toContain("(Attachments/hills-at-sunset.png)");
+    expect((await list()).map((f) => f.path)).not.toContain("Attachments/hills-at-sunset.png");
   });
 
   test("never a note, nor anything outside the notes folder", async () => {

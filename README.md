@@ -130,13 +130,13 @@ An attribute is `[name: value]` (`[status: active]`, `[servings: 4]`). Written i
 | --- | --- |
 | `[[Note]]`, `[[Work/Ideas\|text]]` | a link to a note, by name; with its folder when several notes share the name |
 | `![[seedlings.png]]` | an image (or a link, for any other file) found by its name anywhere in the notes folder |
-| `![[Projects/attachments/seedlings.png]]` | the same, with the folder, when several files share the name |
+| `![[Projects/Attachments/seedlings.png]]` | the same, with the folder, when several files share the name |
 | `![[seedlings.png\|Spring seedlings]]`, `![[seedlings.png\|300]]` | with alternative text, or a width in pixels (`300x200`: width and height) |
 | `[[Note#Heading]]`, `[[#Heading]]` | a link to a section: opens the note at that heading (`[[#Heading]]`: in the same note) |
 | `[[report.pdf]]`, `[[seedlings.png\|the photo]]` | a plain link to a file, found by name like an embed; an image is not shown |
-| `![Tray](attachments/seedlings.png)`, `[list](attachments/seed%20list.txt)` | standard Markdown, relative to the note: what attaching a file inserts, and what other editors read |
+| `![Tray](Attachments/seedlings.png)`, `[list](Attachments/seed%20list.txt)` | standard Markdown, relative to the note: what attaching a file inserts, and what other editors read |
 
-An embed's name is matched as a wikilink's is: exact case first, then any case. When several files have it, the one in the note's folder wins, then the one in its `attachments/` folder, then the one nearest the top of the notes folder. A wikilink whose target has an extension (`[[report.pdf]]`) links to the file of that name when there is one, even over a note named `report.pdf` (`[[report.pdf.md]]` still reaches the note); otherwise it is a link to a note. Renaming or moving a file or a note in Markling updates `![[…]]` embeds and `[[file]]` links as it does the other links. A note cannot be embedded in another (`![[Note]]` shows as a missing file).
+An embed's name is matched as a wikilink's is: exact case first, then any case. When several files have it, the one in the note's folder wins, then the one in its `Attachments/` folder (`attachments/` too), then the one nearest the top of the notes folder. A wikilink whose target has an extension (`[[report.pdf]]`) links to the file of that name when there is one, even over a note named `report.pdf` (`[[report.pdf.md]]` still reaches the note); otherwise it is a link to a note. Renaming or moving a file or a note in Markling updates `![[…]]` embeds and `[[file]]` links as it does the other links. A note cannot be embedded in another (`![[Note]]` shows as a missing file).
 
 ### Tasks and due dates
 
@@ -203,7 +203,7 @@ is:open due<=today+7
 
 ### Attachments
 
-While editing, paste or drop a file into the note, or pick one (the paperclip: on a phone, at the end of the toolbar, with the camera; on a computer, beside Done). It is saved in the `attachments` folder next to the note, under its own name (`photo 2.jpg` when the name is taken, never overwriting), and a link is inserted where the cursor was: an image is shown, any other file is linked. 100 MB per file at most.
+While editing, paste or drop a file into the note, or pick one (the paperclip: on a phone, at the end of the toolbar, with the camera; on a computer, beside Done). It is saved in the `Attachments` folder next to the note (or in an `attachments` folder already there, so there are never two), under its own name (`photo 2.jpg` when the name is taken, never overwriting), and a link is inserted where the cursor was: an image is shown, any other file is linked. 100 MB per file at most.
 
 **Attachments** in the menu lists every file in the notes folder that is not a note, with the notes using each one: filter by name, show only the unused ones, sort by folder, size or date. A file opens a dialog to open, rename, move or delete it; renaming or moving updates the links to it in every note. The same list shows the missing files: those notes link to that are not there.
 

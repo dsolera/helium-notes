@@ -52,7 +52,7 @@ Tasks and ordinary items can share a list:
 - Mail: <mailto:someone@example.com>
 - Wikilink: [[Welcome]], with display text: [[Welcome|back to the start]]
 - A link to a note by relative path: [Garden plan](Projects/Garden%20plan.md)
-- An attachment that is not an image: [seed list](Projects/attachments/seed-list.txt)
+- An attachment that is not an image: [seed list](Projects/Attachments/seed-list.txt)
 
 ## Table
 

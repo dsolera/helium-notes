@@ -1,14 +1,27 @@
 /**
  * Attaching files to notes (Requirements: 29): what a file attached from the editor is called.
- * It goes to the `attachments` folder next to the note (`notes/Projects/attachments/` for
- * `Projects/Plan`), under its own name, with a number added when that name is taken.
+ * It goes to the `Attachments` folder next to the note (`notes/Projects/Attachments/` for
+ * `Projects/Plan`), or the one already there with that name in another case (`attachments`),
+ * under its own name, with a number added when that name is taken.
  */
+import type { Dirent } from "node:fs";
+import { readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { ATTACHMENTS_FOLDER } from "../shared/links";
 
 /** Largest attachment accepted: phone videos are big, but anything larger is a mistake. */
 export const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
 
-/** The folder, inside the notes folder, holding the attachments of the notes in `folder`. */
-export const ATTACHMENTS_DIR = "attachments";
+/**
+ * The name of the attachments folder in `folder` of the notes folder: `Attachments`, unless a
+ * folder with that name in another case is already there (`attachments`, the name until 0.46.6),
+ * which is kept rather than adding a second one beside it.
+ */
+export async function attachmentsDirName(notesDir: string, folder: string): Promise<string> {
+  const entries: Dirent[] = await readdir(join(notesDir, folder), { withFileTypes: true }).catch(() => []);
+  const dirs = entries.filter((e) => e.isDirectory() && e.name.toLowerCase() === ATTACHMENTS_FOLDER.toLowerCase()).map((e) => e.name);
+  return dirs.includes(ATTACHMENTS_FOLDER) ? ATTACHMENTS_FOLDER : (dirs.sort()[0] ?? ATTACHMENTS_FOLDER);
+}
 
 /** Longest file name kept, in characters, extension included. */
 const MAX_NAME = 120;

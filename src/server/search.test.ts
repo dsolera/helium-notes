@@ -109,7 +109,7 @@ describe("search", () => {
   test("attachments by name, after the notes, with the notes that use them", async () => {
     const body = await search("hills");
     expect(body.results.map((r) => r.path)).toEqual(["Welcome"]);
-    expect(body.files.map((f) => [f.path, f.usedIn.map((n) => n.path)])).toEqual([["attachments/hills-at-sunset.png", ["Welcome"]]]);
+    expect(body.files.map((f) => [f.path, f.usedIn.map((n) => n.path)])).toEqual([["Attachments/hills-at-sunset.png", ["Welcome"]]]);
     expect(body.moreFiles).toBe(false);
     expect((await search("#samples hills")).files).toEqual([]);
   });

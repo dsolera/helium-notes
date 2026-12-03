@@ -12,6 +12,23 @@ export function noteFolder(path: string): string {
 }
 
 /**
+ * The folder next to a note where attaching puts its files (Requirements: 29). One already there
+ * with the name in another case (`attachments`, the name until 0.46.6) is taken as it: see
+ * isAttachmentsFolder.
+ */
+export const ATTACHMENTS_FOLDER = "Attachments";
+
+/** Whether `path` is the attachments folder of the notes in `folder`, its name in any case. */
+export function isAttachmentsFolder(path: string, folder: string): boolean {
+  return noteFolder(path) === folder && noteName(path).toLowerCase() === ATTACHMENTS_FOLDER.toLowerCase();
+}
+
+/** The attachments folder of the notes in `folder`, by the name `dir` (the default one unless given). */
+export function attachmentsFolderOf(folder: string, dir = ATTACHMENTS_FOLDER): string {
+  return folder ? `${folder}/${dir}` : dir;
+}
+
+/**
  * First path segments that are not notes: the server's own paths and the app's own pages
  * (settings, search, the journal calendar).
  * Lowercase and exact, so a note called "Settings" still gets `/Settings`.
@@ -160,14 +177,15 @@ export function embedPath(target: string): string {
  * Resolves an embed, `![[seedlings.png]]` or `![[Projects/attachments/seedlings.png]]`, among
  * the files of the notes folder (paths with their extensions), with the rules of wikilinks
  * (resolveWikilink): the only file with that name; when several have it, the one in the
- * embedding note's folder, then in its `attachments/` folder (where attaching puts files,
+ * embedding note's folder, then in its `Attachments/` folder (where attaching puts files, its name in any case,
  * Requirements: 29), otherwise the one nearest the top. With a folder, the file at that path or
  * the only one ending with it. A missing file keeps the path as written.
  */
 export function resolveEmbed(target: string, from: string, files: readonly string[]): LinkTarget {
   const t = embedPath(target);
   const folder = noteFolder(from);
-  const found = t ? findByName(t, [folder, folder ? folder + "/attachments" : "attachments"], files) : undefined;
+  const attachments = [ATTACHMENTS_FOLDER, ATTACHMENTS_FOLDER.toLowerCase()].map((dir) => attachmentsFolderOf(folder, dir));
+  const found = t ? findByName(t, [folder, ...attachments], files) : undefined;
   return found ? { path: found, exists: true } : { path: t, exists: false };
 }
 
@@ -240,13 +258,14 @@ export function isImageName(name: string): boolean {
 
 /**
  * The Markdown inserted for a file just attached to a note (Requirements: 29), relative to the
- * note: `![seedlings](attachments/seedlings.png)` for an image (its name without the extension
- * as the alternative text), `[seed list.txt](attachments/seed%20list.txt)` for any other file.
+ * note, in the attachments folder `dir` the server put it in: `![seedlings](Attachments/seedlings.png)`
+ * for an image (its name without the extension as the alternative text),
+ * `[seed list.txt](Attachments/seed%20list.txt)` for any other file.
  * Spaces and the characters that would end or break the link are percent-encoded, other
  * characters (accents) are kept, as Obsidian writes them.
  */
-export function attachmentMarkdown(name: string): string {
-  const href = "attachments/" + name.replace(/[\s()<>[\]#?%\\]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"));
+export function attachmentMarkdown(name: string, dir = ATTACHMENTS_FOLDER): string {
+  const href = dir + "/" + name.replace(/[\s()<>[\]#?%\\]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"));
   const image = isImageName(name);
   const text = (image ? name.slice(0, name.lastIndexOf(".")) : name).replace(/([[\]\\])/g, "\\$1");
   return `${image ? "!" : ""}[${text}](${href})`;

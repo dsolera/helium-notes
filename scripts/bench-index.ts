@@ -83,7 +83,7 @@ async function generate(): Promise<string[]> {
   const files: string[] = [];
   for (let i = 0; i < FILES; i++) {
     const folder = pick(FOLDERS);
-    files.push(`${folder ? folder + "/" : ""}attachments/${pick(WORDS)}-${pick(WORDS)}-${i}.${pick(["png", "jpg", "pdf", "txt"])}`);
+    files.push(`${folder ? folder + "/" : ""}Attachments/${pick(WORDS)}-${pick(WORDS)}-${i}.${pick(["png", "jpg", "pdf", "txt"])}`);
   }
   for (const f of files) {
     await mkdir(join(NOTES_DIR, f, ".."), { recursive: true });
