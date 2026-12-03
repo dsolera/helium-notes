@@ -144,6 +144,7 @@ Markling is built for one person. It should be simple to run, simple to understa
     * A device that is offline is wiped the next time it reaches the server.
     * Changing the password, on the same page (in a dialog), ends every session except the current one.
     * At the bottom, the same page shows the space used in the data folder on the server: the notes (with how many), the attachments (with how many), everything else (the index, templates, configuration, sessions, and files Markling skips) and the total. It is measured after the page opens, so a large folder does not hold the page up.
+    * Below it, the whole data folder can be downloaded as a ZIP file, to keep a copy or move Markling elsewhere; unzipped into an empty data folder, it restores the installation. Its name has the date and time it was made (`markling-2026-12-03-0915.zip`). The search index is left out (Markling rebuilds it), and so are the login sessions: a restored copy keeps the password, but every device logs in again. The archive is streamed as it is written, never held in memory or on disk, so it works on a small host and for a folder of hundreds of megabytes; photos, videos and other files that are compressed already are stored as they are, the rest is compressed.
 
 ### Help
 

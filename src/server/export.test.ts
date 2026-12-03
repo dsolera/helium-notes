@@ -1,0 +1,60 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { exportFileName, exportFiles, exportRoutes } from "./export";
+
+let dataDir: string;
+beforeEach(async () => (dataDir = await mkdtemp(join(tmpdir(), "markling-export-"))));
+afterEach(() => rm(dataDir, { recursive: true, force: true }));
+
+async function put(path: string, content = "x"): Promise<void> {
+  await mkdir(join(dataDir, path, ".."), { recursive: true });
+  await writeFile(join(dataDir, path), content);
+}
+
+test("everything but the index, the login sessions, SQLite's -shm files and symbolic links", async () => {
+  for (const path of [
+    "notes/Home.md",
+    "notes/.hidden/x.md",
+    "notes/attachments/a.pdf",
+    "notes/sessions.db",
+    "templates/Default.md",
+    "config.yaml",
+    ".auth/password",
+    ".auth/sessions.db",
+    ".auth/sessions.db-wal",
+    ".auth/sessions.db-shm",
+    ".index.db",
+    ".index.db-wal",
+    ".index.db-shm",
+  ])
+    await put(path);
+  await symlink(join(dataDir, "config.yaml"), join(dataDir, "notes/link.yaml"));
+  expect((await exportFiles(dataDir)).map((f) => f.name)).toEqual([
+    ".auth/password",
+    "config.yaml",
+    "notes/.hidden/x.md",
+    "notes/Home.md",
+    "notes/attachments/a.pdf",
+    "notes/sessions.db",
+    "templates/Default.md",
+  ]);
+});
+
+test("GET /export: a ZIP file to save, named with the date and time", async () => {
+  await put("notes/Home.md", "# Home\n");
+  const res = await exportRoutes(dataDir).request("/export");
+  expect(res.status).toBe(200);
+  expect(res.headers.get("content-type")).toBe("application/zip");
+  expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="markling-\d{4}-\d{2}-\d{2}-\d{4}\.zip"$/);
+  expect(res.headers.get("cache-control")).toBe("no-store");
+  const body = Buffer.from(await res.arrayBuffer());
+  expect(body.readUInt32LE(0)).toBe(0x04034b50);
+  expect(body.includes("notes/Home.md")).toBe(true);
+});
+
+test("the file name has the local date and time, to the minute, without characters Windows refuses", () => {
+  expect(exportFileName(new Date(2026, 0, 5, 9, 7, 59))).toBe("markling-2026-01-05-0907.zip");
+  expect(exportFileName(new Date(2026, 11, 31, 23, 59))).toBe("markling-2026-12-31-2359.zip");
+});

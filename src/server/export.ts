@@ -1,0 +1,90 @@
+/**
+ * `GET /api/export`: the whole data folder as a ZIP file, from the Account page (Requirements:
+ * 39), to keep a copy or move Markling elsewhere. Streamed (zip.ts): it never sits in memory or
+ * on disk, so it works on a small host and for a large folder.
+ *
+ * Left out: the search index, rebuilt from the notes at the next start without it, and which a
+ * copy taken while it is written could leave inconsistent; the login sessions, which belong to
+ * this installation (a restored copy logs every device in again); SQLite's `-shm` files, rebuilt
+ * by SQLite; symbolic links. The password hash stays, so a restored copy keeps the password.
+ */
+import type { Dirent } from "node:fs";
+import { readdir, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { Hono } from "hono";
+import { AUTH_DIR, SESSIONS_FILE } from "./auth/auth";
+import type { AuthEnv } from "./auth/routes";
+import { INDEX_FILE } from "./search-index";
+import { fitsInZip, zipStream, type ZipSource } from "./zip";
+
+const SESSIONS = `${AUTH_DIR}/${SESSIONS_FILE}`;
+
+/** The files of the data folder to archive, sorted, with their sizes. */
+export async function exportFiles(dataDir: string): Promise<(ZipSource & { size: number })[]> {
+  const files: (ZipSource & { size: number })[] = [];
+  async function walk(dir: string, prefix: string): Promise<void> {
+    let entries: Dirent[];
+    try {
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    await Promise.all(
+      entries.map(async (entry) => {
+        const path = join(dir, entry.name);
+        const name = prefix + entry.name;
+        if (entry.isDirectory()) return walk(path, name + "/");
+        if (!entry.isFile() || name.startsWith(INDEX_FILE) || name.startsWith(SESSIONS) || name.endsWith("-shm")) return;
+        const info = await stat(path).catch(() => null);
+        if (info) files.push({ name, path, size: info.size });
+      }),
+    );
+  }
+  await walk(dataDir, "");
+  return files.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+/** `markling-2026-12-03-0915.zip`: the server's local date and time, to the minute. */
+export function exportFileName(now: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `markling-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.zip`;
+}
+
+export function exportRoutes(dataDir: string) {
+  const r = new Hono<AuthEnv>();
+  r.get("/export", async (c) => {
+    const files = await exportFiles(dataDir);
+    if (!fitsInZip(files.map((f) => f.size))) {
+      return c.text("The data folder is too large to download as one ZIP file (4 GB or 65 535 files at most).", 413);
+    }
+    // No idle timeout: Bun's 10 seconds would cut the download whenever the browser stops
+    // reading for a while (a slow or dropped link, a download paused on a phone).
+    c.env?.idleTimeout?.(0);
+    const zip = zipStream(files);
+    // Pulled one chunk at a time, as the browser takes them: memory stays small on a slow link.
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try {
+          const { value, done } = await zip.next();
+          if (done) controller.close();
+          else controller.enqueue(value);
+        } catch (err) {
+          console.error("Data folder download failed:", err);
+          controller.error(err);
+        }
+      },
+      async cancel() {
+        await zip.return(undefined);
+      },
+    });
+    return new Response(body, {
+      headers: {
+        "Content-Type": "application/zip",
+        "Content-Disposition": `attachment; filename="${exportFileName(new Date())}"`,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  });
+  return r;
+}

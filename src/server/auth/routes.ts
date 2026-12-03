@@ -8,7 +8,12 @@ import { checkNewPassword } from "./password";
 import { SESSION_IDLE_TIMEOUT_MS, type Session } from "./sessions";
 
 export type AuthEnv = {
-  Bindings: { /** Client address: the peer, or from X-Forwarded-For when the peer is a trusted proxy. */ ip?: string };
+  Bindings: {
+    /** Client address: the peer, or from X-Forwarded-For when the peer is a trusted proxy. */
+    ip?: string;
+    /** Sets this request's idle timeout, in seconds (0: none), instead of Bun's 10 seconds. */
+    idleTimeout?: (seconds: number) => void;
+  };
   Variables: { session: Session };
 };
 

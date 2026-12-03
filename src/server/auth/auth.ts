@@ -8,7 +8,7 @@ import { DEFAULT_THROTTLE, LoginThrottle, type ThrottleOptions } from "./throttl
 /** Folder inside the data volume holding the password hash and the sessions database. */
 export const AUTH_DIR = ".auth";
 export const PASSWORD_FILE = "password";
-const SESSIONS_FILE = "sessions.db";
+export const SESSIONS_FILE = "sessions.db";
 
 /** Characters for the setup code: no 0/O or 1/I. 32 symbols, so a random byte maps to one without bias. */
 const SETUP_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

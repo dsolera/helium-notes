@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { Auth } from "./auth/auth";
 import { authRoutes, requireSession, sameOrigin, type AuthEnv } from "./auth/routes";
 import type { Config } from "./config";
+import { exportRoutes } from "./export";
 import { iconRoutes } from "./icon";
 import { notesRoutes } from "./notes";
 import { searchRoutes } from "./search";
@@ -21,6 +22,7 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex) {
   api.route("/", searchRoutes(index));
   api.route("/", iconRoutes(config.dataDir));
   api.route("/", storageRoutes(config.dataDir));
+  api.route("/", exportRoutes(config.dataDir));
 
   api.notFound((c) => c.json({ error: "Not found" }, 404));
 

@@ -15,7 +15,7 @@ The full specification is [Requirements.md](Requirements.md); why things are the
 
 Both setups below are supported and run the same container. Put a reverse proxy with HTTPS in front of it.
 
-All application data (notes, journal, attachments, the search index, `config.yaml`, the password hash and login sessions) lives in the single `/data` volume. Markling creates what is missing on the first start: the notes and templates folders, and `config.yaml` with its options commented out. Back up that folder and nothing else; the container itself holds no state.
+All application data (notes, journal, attachments, the search index, `config.yaml`, the password hash and login sessions) lives in the single `/data` volume. Markling creates what is missing on the first start: the notes and templates folders, and `config.yaml` with its options commented out. Back up that folder and nothing else; the container itself holds no state. The Account page also downloads it as a ZIP file named with the date and time, without the search index (Markling rebuilds it) and the login sessions (every device logs in again): unzip it into an empty data folder to restore it.
 
 With Docker Compose, using [compose.image.yaml](compose.image.yaml) (copy it next to the data folder, or set the variables listed at its top):
 
@@ -248,7 +248,7 @@ Installed on Android from Chrome (or another Chromium browser: Edge, Samsung Int
 
 ### Account and devices
 
-**Account** in the menu lists the devices logged in (each phone, computer and installed app has its own session): when each logged in, was last used and from which address. End any one of them, or all but this one, for example after losing a phone. The password is changed there too, which logs out the other devices. At the bottom, it shows the space used in the data folder: notes, attachments, everything else (index, templates, settings, sessions) and the total. Failed logins are rate-limited.
+**Account** in the menu lists the devices logged in (each phone, computer and installed app has its own session): when each logged in, was last used and from which address. End any one of them, or all but this one, for example after losing a phone. The password is changed there too, which logs out the other devices. At the bottom, it shows the space used in the data folder: notes, attachments, everything else (index, templates, settings, sessions) and the total, and downloads the whole folder as a ZIP file. Failed logins are rate-limited.
 
 ### Keyboard shortcuts
 

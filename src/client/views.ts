@@ -42,7 +42,8 @@ interface StorageUsage {
 
 /**
  * The Storage section of the Account page: the space used in the data folder, split between
- * notes, attachments and the rest. Measured after the page shows (a walk of the whole folder).
+ * notes, attachments and the rest, measured after the page shows (a walk of the whole folder),
+ * and the data folder to download as a ZIP file (server/export.ts).
  */
 function storageSection(): HTMLElement {
   const body = h("div", { "aria-live": "polite" }, h("p", { class: "muted" }, "Measuring…"));
@@ -69,6 +70,9 @@ function storageSection(): HTMLElement {
     h("h2", { id: "account-storage" }, "Storage"),
     h("p", {}, "Space used in the data folder on the server."),
     body,
+    h("p", {}, "Download the data folder as a ZIP file, to keep a copy or to move Markling. The search index and the login sessions are left out."),
+    // A plain link, not fetch: the browser saves the file as it arrives, without holding it in memory.
+    h("a", { href: "/api/export", download: "", class: "button-link" }, "Download data folder (.zip)"),
   );
 }
 

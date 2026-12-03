@@ -29,6 +29,7 @@ export function createRoutes(config: Config, auth: Auth, noteIndex: NoteIndex) {
     "/api/*": (req: Request, server: Server<undefined>) =>
       api.fetch(req, {
         ip: clientAddress(server.requestIP(req)?.address, req.headers.get("x-forwarded-for"), config.trustedProxies),
+        idleTimeout: (seconds) => server.timeout(req, seconds),
       }),
     ...fontRoutes,
     ...pwaRoutes(config),
