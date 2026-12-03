@@ -122,7 +122,7 @@ A `#tag` anywhere in a note tags it (`#project`, `#myTag`); `#garden/veg` is nes
 
 An attribute is `[name: value]` (`[status: active]`, `[servings: 4]`). Written in a list item, it belongs to that item, otherwise to the note. Values are compared as dates, numbers or text in searches (`status:active`, `servings>2`). `due`, `repeat` and `done` have a meaning of their own: see Tasks and due dates.
 
-`[location: 45.46421, 9.19003]` is a place: latitude, then longitude, in decimal degrees. On a phone, the pin in the editor's toolbar finds where you are (it waits up to 15 seconds for the GPS to settle within 20 m; tap it again to cancel) and writes it where the cursor was. Browsers only give the position to a page over HTTPS, so the pin does not show on a server opened over plain HTTP. In view mode, a location opens a map: **Maps** in the menu chooses which on each device (Apple Maps, Google Maps, or on Android the map app set on the phone).
+`[location: 45.46421, 9.19003]` is a place: latitude, then longitude, in decimal degrees. On a phone, the pin in the editor's toolbar finds where you are (it waits up to a minute for the GPS to settle within 20 m, while the toast offers the position found so far, such as "Use ±107 m"; tap the pin again to cancel) and writes it where the cursor was. Browsers only give the position to a page over HTTPS, so the pin does not show on a server opened over plain HTTP. In view mode, a location opens a map: **Maps** in the menu chooses which on each device (Apple Maps, Google Maps, or on Android the map app set on the phone).
 
 ### Links and images
 

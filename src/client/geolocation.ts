@@ -1,8 +1,10 @@
 /**
  * The device's position, for the toolbar's location button (Requirements: 21). The first fix a
  * phone gives is often a coarse one, from Wi-Fi or the cell network; the GPS improves on it over
- * a few seconds. So the position is watched, the most accurate fix kept, and the watch stops at
- * the first fix good enough, at a time limit, or when cancelled.
+ * a few seconds, or up to a minute when it was off (Firefox on Android gets a GPS fix at once
+ * only while another app keeps the GPS on). So the position is watched, the most accurate fix
+ * kept, and the watch stops at the first fix good enough, at a time limit, when the fix so far
+ * is taken (`use`), or when cancelled.
  *
  * Browsers give the position only to pages over HTTPS (or on localhost): `canLocate` says so.
  */
@@ -33,11 +35,14 @@ export interface Locating {
   result: Promise<LocateResult>;
   /** Stops the watch: the result is `cancelled`, nothing is used. */
   cancel(): void;
+  /** Stops the watch and takes the best fix so far; `cancelled` when there is none yet. */
+  use(): void;
 }
 
 /** Within 20 m: what a phone's GPS gives outdoors after a few seconds. */
 export const GOOD_ACCURACY_M = 20;
-export const LOCATE_TIMEOUT_MS = 15_000;
+/** Long enough for a GPS that was off to find itself (often 30 s or more), not for one indoors. */
+export const LOCATE_TIMEOUT_MS = 60_000;
 
 /** Whether this page may ask for the position: a secure context with the Geolocation API. */
 export function canLocate(): boolean {
@@ -82,5 +87,9 @@ export function locate(geolocation: Geolocation, options: LocateOptions = {}): L
   );
   // A position already known may be reported before watchPosition returns its id.
   if (done) geolocation.clearWatch(watch);
-  return { result, cancel: () => finish({ cancelled: true }) };
+  return {
+    result,
+    cancel: () => finish({ cancelled: true }),
+    use: () => finish(best ? { fix: best } : { cancelled: true }),
+  };
 }

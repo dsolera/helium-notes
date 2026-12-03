@@ -776,9 +776,11 @@ export function noteView(path: string, ctx: ViewContext): View {
   let locating: Locating | null = null;
 
   /**
-   * The toolbar's location button (Requirements: 21): watches the position for a few seconds,
-   * then writes `[location: …]` where the cursor was, wherever typing has moved it since. Tapped
-   * again (or Cancel on the toast) while it goes on, it stops and writes nothing.
+   * The toolbar's location button (Requirements: 21): watches the position until it is precise
+   * (up to a minute, while the GPS finds itself), then writes `[location: …]` where the cursor
+   * was, wherever typing has moved it since. Meanwhile the toast offers the fix so far ("Use
+   * ±107 m"), so a rough one need not be waited for. Tapped again (or Cancel on the toast, before
+   * any fix) while it goes on, it stops and writes nothing.
    */
   function insertLocation(at: Insertion): void {
     if (locating) {
@@ -787,9 +789,12 @@ export function noteView(path: string, ctx: ViewContext): View {
       return;
     }
     const finding = (accuracy?: number) =>
-      showToast(`Finding your location…${accuracy === undefined ? "" : ` ±${Math.round(accuracy)} m`}`, {
+      showToast(accuracy === undefined ? "Finding your location…" : `Finding your location, ±${Math.round(accuracy)} m so far…`, {
         duration: null,
-        action: { label: "Cancel", run: () => locating?.cancel() },
+        action:
+          accuracy === undefined
+            ? { label: "Cancel", run: () => locating?.cancel() }
+            : { label: `Use ±${Math.round(accuracy)} m`, run: () => locating?.use() },
       });
     let progress = finding();
     toolbar?.setBusy("location", true);

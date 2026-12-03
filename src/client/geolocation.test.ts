@@ -75,6 +75,19 @@ test("a refusal ends it; a passing failure after a fix does not", async () => {
   expect(await c.result).toEqual({ error: "unavailable" });
 });
 
+test("using it now takes the best fix so far; with none yet, nothing", async () => {
+  const fake = fakeGeolocation();
+  const locating = locate(fake.geolocation);
+  fake.fix(45, 9, 107);
+  locating.use();
+  expect(await locating.result).toEqual({ fix: { lat: 45, lon: 9, accuracy: 107 } });
+  expect(fake.cleared).toBe(true);
+
+  const early = locate(fakeGeolocation().geolocation);
+  early.use();
+  expect(await early.result).toEqual({ cancelled: true });
+});
+
 test("cancelling uses nothing, even a fix that arrives after", async () => {
   const fake = fakeGeolocation();
   const locating = locate(fake.geolocation);
