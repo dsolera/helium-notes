@@ -8,6 +8,7 @@ import { Auth } from "./auth/auth";
 import { TEST_HASH_COST } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
+import { matchFolders } from "./folders";
 import { moveFile, noteVersion } from "./notes";
 import { NoteIndex } from "./search-index";
 import { copySamples } from "./test-samples";
@@ -156,6 +157,123 @@ describe("one way to move a file (moveFile)", () => {
     } finally {
       await rm(other, { recursive: true, force: true });
     }
+  });
+});
+
+describe("folders differing only in case: the one there is used, never a second", () => {
+  const call = (method: string, url: string, body?: unknown) =>
+    api.fetch(
+      new Request(`http://markling.test${url}`, {
+        method,
+        headers: { "Content-Type": typeof body === "string" ? "application/octet-stream" : "application/json", Cookie: cookie },
+        body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
+      }),
+      {},
+    );
+  const folders = async (dir = "") =>
+    (await readdir(join(notes, dir), { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name).sort();
+
+  test("matchFolders: each folder spelt as the one there; an exact name wins; the name itself kept", async () => {
+    await mkdir(join(notes, "Shared/Lists"), { recursive: true });
+    expect(await matchFolders(notes, "shared/lists/groceries")).toBe("Shared/Lists/groceries");
+    expect(await matchFolders(notes, "SHARED/New/deeper/Note")).toBe("Shared/New/deeper/Note");
+    expect(await matchFolders(notes, "Other/Note")).toBe("Other/Note");
+    expect(await matchFolders(notes, "shared")).toBe("shared"); // A name, not a folder.
+    await mkdir(join(notes, "shared"));
+    expect(await matchFolders(notes, "shared/Note")).toBe("shared/Note");
+    expect(await matchFolders(notes, "sHaReD/Note")).toBe("Shared/Note"); // The first, sorted.
+  });
+
+  test("a new note: saved in the folder there, answered with its path, read with either", async () => {
+    await mkdir(join(notes, "Shared"));
+    const res = await call("PUT", "/api/note?path=shared%2Flists%2FGroceries", { content: "Milk.\n", base: null });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { path: string }).path).toBe("Shared/lists/Groceries");
+    expect(await folders()).not.toContain("shared");
+    expect(await read("Shared/lists/Groceries")).toBe("Milk.\n");
+    expect((await call("GET", "/api/note?path=shared%2Flists%2FGroceries")).status).toBe(200);
+    // A second note in "LISTS": the same folder.
+    await call("PUT", "/api/note?path=SHARED%2FLISTS%2FBread", { content: "Rye.\n", base: null });
+    expect(await folders("Shared")).toEqual(["lists"]);
+  });
+
+  test("a note or an attachment moved: into the folder there", async () => {
+    const res = await rename("Projects/Ideas", "projects/archive/Ideas");
+    expect(((await res.json()) as { path: string }).path).toBe("Projects/archive/Ideas");
+    expect(await folders()).not.toContain("projects");
+    const moved = await call("POST", "/api/attachment/rename", { path: "Projects/Attachments/seed-list.txt", to: "recipes/seed-list.txt" });
+    expect(((await moved.json()) as { path: string }).path).toBe("Recipes/seed-list.txt");
+    expect(await exists("Recipes/seed-list.txt")).toBe(true);
+    expect(await folders()).not.toContain("recipes");
+  });
+
+  test("an attachment for a note typed in another case: in that folder's Attachments", async () => {
+    const res = await call("POST", "/api/attachment?note=recipes%2FNew&name=a.txt", "bytes");
+    expect(((await res.json()) as { path: string }).path).toBe("Recipes/Attachments/a.txt");
+    expect(await folders()).not.toContain("recipes");
+  });
+});
+
+describe("notes differing only in case: the one there is the same note", () => {
+  const put = (path: string, content: string, base: string | null) =>
+    api.fetch(
+      new Request(`http://markling.test/api/note?path=${encodeURIComponent(path)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({ content, base }),
+      }),
+      {},
+    );
+  const get = (path: string) =>
+    api.fetch(new Request(`http://markling.test/api/note?path=${encodeURIComponent(path)}`, { headers: { Cookie: cookie } }), {});
+
+  test("a new note named as one there in another case is refused as taken, naming that one", async () => {
+    const res = await put("projects/garden PLAN", "New.\n", null);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "conflict", path: "Projects/Garden plan" });
+    expect((await readdir(join(notes, "Projects"))).filter((n) => n.toLowerCase() === "garden plan.md")).toEqual(["Garden plan.md"]);
+  });
+
+  test("opened and saved in another case: the note there", async () => {
+    const res = await get("projects/garden plan");
+    expect(res.status).toBe(200);
+    const { version } = (await res.json()) as { version: string };
+    const saved = await put("projects/garden plan", "Changed.\n", version);
+    expect(((await saved.json()) as { path: string }).path).toBe("Projects/Garden plan");
+    expect(await read("Projects/Garden plan")).toBe("Changed.\n");
+  });
+
+  test("renamed as another note in another case: refused, naming it", async () => {
+    const res = await rename("Projects/Ideas", "Projects/garden PLAN");
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "exists", path: "Projects/Garden plan" });
+    expect(await exists("Projects/Ideas.md")).toBe(true);
+  });
+
+  test("two notes already there differing only in case: each is its own note", async () => {
+    await writeFile(join(notes, "Projects/ideas.md"), "Lowercase.\n");
+    const upper = await read("Projects/Ideas");
+    // Each opens and saves as itself.
+    const lower = (await (await get("Projects/ideas")).json()) as { content: string; version: string };
+    expect(lower.content).toBe("Lowercase.\n");
+    const saved = await put("Projects/ideas", "Lowercase, changed.\n", lower.version);
+    expect(((await saved.json()) as { path: string }).path).toBe("Projects/ideas");
+    expect(await read("Projects/ideas")).toBe("Lowercase, changed.\n");
+    expect(await read("Projects/Ideas")).toBe(upper);
+    // Each is renamed as itself; neither may take the other's name.
+    expect((await rename("Projects/ideas", "Projects/Ideas")).status).toBe(409);
+    expect((await rename("Projects/Ideas", "Projects/ideas")).status).toBe(409);
+    const res = await rename("Projects/ideas", "Projects/Small ideas");
+    expect(((await res.json()) as { path: string }).path).toBe("Projects/Small ideas");
+    expect(await read("Projects/Small ideas")).toBe("Lowercase, changed.\n");
+    expect(await read("Projects/Ideas")).toBe(upper);
+  });
+
+  test("a note's own name changed in case only: renamed", async () => {
+    const res = await rename("Projects/Ideas", "Projects/IDEAS");
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { path: string }).path).toBe("Projects/IDEAS");
+    expect((await readdir(join(notes, "Projects"))).filter((n) => n.toLowerCase() === "ideas.md")).toEqual(["IDEAS.md"]);
   });
 });
 

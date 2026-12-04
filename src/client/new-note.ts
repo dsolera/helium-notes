@@ -85,10 +85,11 @@ export function showNewNoteDialog(ctx: ViewContext): void {
       const query = `title=${encodeURIComponent(name)}${template ? `&name=${encodeURIComponent(template)}` : "&blank=1"}`;
       const { content } = await api<{ content: string }>("GET", `/api/template?${query}`);
       // No base: the server refuses if a note is already there.
-      await api("PUT", `/api/note?path=${encodeURIComponent(path)}`, { content, base: null });
+      // Saved where the server says: in a folder already there in another case (`Shared` for `shared`).
+      const saved = await api<{ path: string }>("PUT", `/api/note?path=${encodeURIComponent(path)}`, { content, base: null });
       dialog.close();
-      editWhenOpened(path);
-      ctx.navigate(noteUrl(path));
+      editWhenOpened(saved.path);
+      ctx.navigate(noteUrl(saved.path));
     } catch (err) {
       submit.disabled = false;
       // Offline: a quick note instead, saved once the server is back (Requirements: 34).
@@ -100,7 +101,7 @@ export function showNewNoteDialog(ctx: ViewContext): void {
       const code = err instanceof ApiError ? err.code : null;
       error.textContent =
         code === "conflict"
-          ? `There is already a note called "${name}" ${folder ? `in ${folder}` : "at the top of the notes folder"}.`
+          ? takenMessage(err instanceof ApiError && typeof err.data.path === "string" ? err.data.path : path)
           : code === "not_found"
             ? `The template "${template}" is no longer there.`
             : code === "invalid_path"
@@ -120,4 +121,15 @@ export function showNewNoteDialog(ctx: ViewContext): void {
 export function defaultNoteName(now: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}.${pad(now.getMinutes())}`;
+}
+
+/**
+ * Why a name is taken, naming the note there as it is spelt: it may differ from the name typed
+ * only in case (`Plan` for `plan`), which Markling counts as the same name.
+ */
+export function takenMessage(existing: string): string {
+  const slash = existing.lastIndexOf("/");
+  const name = existing.slice(slash + 1);
+  const where = slash < 0 ? "at the top of the notes folder" : `in ${existing.slice(0, slash)}`;
+  return `There is already a note called "${name}" ${where}.`;
 }

@@ -53,6 +53,14 @@ test("a notes folder the server cannot write to is refused at once", async () =>
   }
 });
 
+test("journal.folder: spelt as the folder already there in another case, where entries are saved", async () => {
+  await mkdir(join(dataDir, "notes", "Diary", "Days"), { recursive: true });
+  await writeFile(join(dataDir, "config.yaml"), "journal:\n  folder: diary/days\n");
+  expect((await readSettings(dataDir, () => {})).journalFolder).toBe("Diary/Days");
+  await writeFile(join(dataDir, "config.yaml"), "journal:\n  folder: diary/new\n");
+  expect((await readSettings(dataDir, () => {})).journalFolder).toBe("Diary/new");
+});
+
 test("config.yaml: written again when missing, as the default changes nothing: the journal stays off, without warnings", async () => {
   await ensureDataDirs(dataDir);
   await rm(join(dataDir, "config.yaml"));

@@ -8,6 +8,7 @@ import type { AuthEnv } from "./auth/routes";
 import { rewriteFileLinks, rewriteLinks, validNotePath } from "./rename";
 import type { NoteIndex } from "./search-index";
 import { NOTES_DIR } from "./storage";
+import { matchFolders, matchPath } from "./folders";
 import { HOME_PATH } from "../shared/home";
 import { attachmentsFolderOf, isAttachmentsFolder, noteFolder } from "../shared/links";
 import { attachmentName, attachmentsDirName, isNoteName, MAX_ATTACHMENT_BYTES, numberedName, validAttachmentPath } from "./attachments";
@@ -46,17 +47,33 @@ async function validSegments(notesDir: string, relative: string): Promise<string
 }
 
 /**
+ * A note's path (without `.md`) spelt as the note and folders already there in another case
+ * (matchPath): `shared/plan` is `Shared/Plan` when `Shared/Plan.md` exists, so no two notes
+ * ever differ only in case. Only its folders when no such note is there.
+ */
+export async function matchNote(notesDir: string, path: string): Promise<string> {
+  const matched = await matchPath(notesDir, path + NOTE_EXT);
+  return matched.endsWith(NOTE_EXT) ? matched.slice(0, -NOTE_EXT.length) : matchFolders(notesDir, path);
+}
+
+/**
  * Checks a path sent by the client and returns its absolute location inside the notes folder,
  * or null. Refuses anything that could leave the folder or reach a hidden file: absolute paths,
  * empty, `.` or `..` segments, names starting with a dot or ignored (config.yaml), backslashes and NUL. Symbolic links
- * are followed only when they stay inside the notes folder.
+ * are followed only when they stay inside the notes folder. A path not there as written is
+ * looked for with its folders and name in the case they have (matchPath): where a write put it.
  */
 export async function resolveNotePath(notesDir: string, relative: string): Promise<string | null> {
   const segments = await validSegments(notesDir, relative);
   if (!segments) return null;
   try {
     const root = await realpath(notesDir);
-    const real = await realpath(join(root, ...segments));
+    // Not there as written: its folders and name in the case they have (matchPath), as saved.
+    const real = await realpath(join(root, ...segments)).catch(async () => {
+      const matched = await matchPath(root, relative);
+      if (matched === relative) throw new Error("not found");
+      return realpath(join(root, ...matched.split("/")));
+    });
     if (!real.startsWith(root + sep)) return null;
     return (await stat(real)).isFile() ? real : null;
   } catch {
@@ -336,7 +353,9 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
    */
   let writing = Promise.resolve();
   r.put("/note", async (c) => {
-    const path = c.req.query("path") ?? "";
+    // The note or folders already there, whatever the case they were typed in; answered with it.
+    // A new note named as one there in another case finds that one, so it is refused as taken.
+    const path = await matchNote(notesDir, c.req.query("path") ?? "");
     const body = (await c.req.json().catch(() => null)) as { content?: unknown; base?: unknown } | null;
     if (!body || typeof body.content !== "string" || !(typeof body.base === "string" || body.base === null)) {
       return c.json({ error: "invalid_request" }, 400);
@@ -351,7 +370,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
       const current = await Bun.file(file).text().catch(() => null);
       const currentVersion = current === null ? null : noteVersion(current);
       if (currentVersion !== base) {
-        return c.json({ error: "conflict", version: currentVersion, content: current }, 409);
+        return c.json({ error: "conflict", version: currentVersion, content: current, path }, 409);
       }
       await writeAtomically(file, content);
       await index.update(path, content).catch(() => {}); // The next re-scan catches up.
@@ -435,7 +454,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
     const updated = new Set<string>();
     for (const file of files) {
       if (!index.fileUsers(file).includes(note)) continue; // Not this note's: never moved here.
-      const wanted = moveTarget(file, oldFolder, noteFolder(note), await attachmentsDirName(notesDir, noteFolder(note)));
+      const wanted = await matchFolders(notesDir, moveTarget(file, oldFolder, noteFolder(note), await attachmentsDirName(notesDir, noteFolder(note))));
       const slash = wanted.lastIndexOf("/");
       let result: Awaited<ReturnType<typeof moveAttachment>> | null = null;
       let to = wanted;
@@ -457,7 +476,12 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
     if (!body || typeof body.path !== "string" || typeof body.to !== "string" || typeof body.base !== "string") {
       return c.json({ error: "invalid_request" }, 400);
     }
-    const { path, to, base } = body as { path: string; to: string; base: string };
+    const { base } = body as { path: string; to: string; base: string };
+    const path = await matchNote(notesDir, body.path);
+    // Another note there in another case is taken; the note itself in another case is a change
+    // of case: then only the folders are matched, and the name keeps the case typed.
+    let to = await matchNote(notesDir, body.to);
+    if (to === path) to = await matchFolders(notesDir, body.to);
     const along = stringList(body.attachments);
     if (!along) return c.json({ error: "invalid_request" }, 400);
     // Home is shown at `/` and stays where it is (shared/home.ts).
@@ -477,7 +501,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
       // Another note there; but a change of case only, on a file system that ignores case, finds
       // the note itself.
       const sameFile = (await realpath(target).catch(() => null)) === source;
-      if (!sameFile && (await stat(target).catch(() => null))) return c.json({ error: "exists" }, 409);
+      if (!sameFile && (await stat(target).catch(() => null))) return c.json({ error: "exists", path: to }, 409);
 
       // Every note whose links may change, read as they are now (the index is brought up to
       // date first, so a note just changed elsewhere is not missed).
@@ -592,7 +616,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
    * 201 with the file's path in the notes folder and its final name.
    */
   r.post("/attachment", async (c) => {
-    const note = c.req.query("note") ?? "";
+    const note = await matchFolders(notesDir, c.req.query("note") ?? "");
     const name = attachmentName(c.req.query("name") ?? "");
     if (!validNotePath(note)) return c.json({ error: "invalid_path" }, 400);
     if (!name) return c.json({ error: "invalid_name" }, 400);
@@ -684,7 +708,8 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
   r.post("/attachment/rename", async (c) => {
     const body = (await c.req.json().catch(() => null)) as { path?: unknown; to?: unknown } | null;
     if (!body || typeof body.path !== "string" || typeof body.to !== "string") return c.json({ error: "invalid_request" }, 400);
-    const { path, to } = body as { path: string; to: string };
+    const { path } = body as { path: string; to: string };
+    const to = await matchFolders(notesDir, body.to);
     if (isNoteName(to)) return c.json({ error: "note_file" }, 400);
     if (!validAttachmentPath(to)) return c.json({ error: "invalid_name" }, 400);
 

@@ -9,6 +9,7 @@ import { HOME_CONTENT, HOME_PATH } from "../shared/home";
 import { entryDate, neighbourEntries } from "../shared/journal";
 import { journalInfo } from "./journal";
 import { takeEditRequest } from "./edit-next";
+import { takenMessage } from "./new-note";
 import { withName } from "./attachment-names";
 import { attachmentMarkdown, isImageName, noteFolder, noteName, noteUrl } from "../shared/links";
 import { createRenderer } from "./markdown";
@@ -510,7 +511,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         const code = err instanceof ApiError ? err.code : null;
         error.textContent =
           code === "exists"
-            ? `There is already a note called "${newName}" ${newFolder ? `in ${newFolder}` : "at the top of the notes folder"}.`
+            ? takenMessage(err instanceof ApiError && typeof err.data.path === "string" ? err.data.path : to)
             : code === "conflict"
               ? "This note was changed somewhere else. Close this, open the note again and retry."
               : code === "invalid_name"

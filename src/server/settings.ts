@@ -22,6 +22,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DEFAULT_MAPS_URL } from "../shared/location";
+import { matchFolders } from "./folders";
 
 export const CONFIG_FILE = "config.yaml";
 
@@ -171,7 +172,8 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
   const journal = config?.journal;
   if (journal?.folder !== undefined) {
     const folder = validFolder(journal.folder);
-    if (folder) settings.journalFolder = folder;
+    // Spelt as the folder already there in another case (`Journal` for `journal`), where entries are saved.
+    if (folder) settings.journalFolder = (await matchFolders(join(dataDir, "notes"), `${folder}/x`)).slice(0, -2);
     else warn(`${CONFIG_FILE}: journal.folder must be a folder inside the notes folder; the journal is off`, log);
   }
   if (config && typeof config === "object" && "ignore" in config) {

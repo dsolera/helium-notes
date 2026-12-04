@@ -1086,3 +1086,19 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 **The mount point itself.** Markling cannot rename or move folders. The only folder removals (`removeEmptyFolders`, and an upload's cleanup) remove empty folders only and ignore errors, so an emptied `Shared` fails to go (EBUSY) silently and stays.
 
 **Not handled.** Links in shared notes resolve per instance (link with the folder); renaming a shared note updates only the renaming person's own notes and the shared ones; nothing records who changed a shared note.
+
+## No folders or notes differing only in case (2026-12-04)
+
+**Decision (0.50.4, the user's request).** Markling never creates a folder whose name differs only in case from one already there: with `Shared` there, a note saved into `shared/Groceries` goes to `Shared/Groceries`. One function, `matchFolders` (folders.ts), spells each folder of a path as the one there in another case (the exact name wins, else the first in sorted order; from the first folder that does not exist, the rest is kept as typed; the note's or file's own name is never changed). It runs on every path a write can create folders for: saving a note, renaming or moving a note or an attachment, an attachment's note when uploading, and the attachments carried along with a moved note. The `Attachments` folder already worked that way (attachmentsDirName).
+
+**Reading follows.** A path not found as written is looked for with its folders matched the same way (resolveNotePath), so a note opened at `/shared/Groceries` before its first save still opens after it. Saves answer the path used, and New note opens that one.
+
+**Why.** On a case-sensitive file system (Linux, the NAS), `Shared` and `shared` would be two folders that look like one in every list, and a shared folder mounted as `Shared` would be missed by notes typed `shared/…`. Folders already there in two cases are left as they are.
+
+**The journal folder too.** `journal.folder` in config.yaml is read the same way (`journal` finds `Journal`), so the journal page looks where its entries are saved.
+
+**Notes too** (the user's request, in the same version). `matchPath` (folders.ts) also spells a path's last segment as a file there in another case, and `matchNote` (notes.ts) uses it for notes: a save of `Shared/plan` with `Shared/Plan.md` there is a save of that note, so a new note named that way is refused as taken (409 conflict) and an edit with its version saves it; a rename or move to `Shared/plan` is refused as `exists`. Both answers carry the path of the note there, and New note and the rename dialog name it as it is spelt ("There is already a note called "Plan" in Shared."). A rename whose target is the note itself in another case is a change of case, done as before. Reading a path not found as written looks for it the same way.
+
+**Twins already there stay separate.** Folders or notes that differ only in case, made by other tools, are left as they are and stay separate: the exact name always wins, so each opens, saves and is renamed as itself, and neither can be renamed to the other's name. Only a third spelling (`IDEAS` beside `Ideas` and `ideas`) is matched to the first in sorted order.
+
+**Not done.** Attachments keep their names as given: `photo.jpg` can be uploaded beside `Photo.jpg`.
