@@ -69,6 +69,7 @@ const QUERY_SETTINGS: Row[] = [
   ["show=notes|tasks|files", "one group only"],
   ["sort=relevance|name|modified", "how notes are sorted"],
   ["open=top|line", "a row opens its note at the top, or at the line found"],
+  ["changed=yes|no", "whether notes say when they last changed; yes with sort=modified"],
 ];
 
 const TAGS_SETTINGS: Row[] = [

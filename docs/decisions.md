@@ -670,6 +670,7 @@ Requirements 6: a note open here and changed on another device, or by another to
 * **Why:** widget rows first opened their note at the line the search found (`#L…`), like the search page. On Home or a dashboard, where a widget is a list of notes to go to, landing in the middle of a note, with a line highlighted, was not convenient.
 * **Now:** a row opens its note at the top by default, notes and tasks alike. `open=line` on the block's opening line brings back the line, for a widget where it helps (a Todo list over long notes). Any other value is an error shown in the widget, like the other settings.
 * The search page keeps opening at the line: there the line is why a note was found. "More in search" leads there too.
+* **When notes last changed** (2026-12-04, 0.52.0): a note's row says it ("2 hours ago") by default only with `sort=modified`, where it explains the order. `changed=yes|no` overrides that either way: a list by name that still shows what is fresh, or a "latest" list that is only links. A setting with yes/no rather than a flag, like the others (`name=value`). Notes only: file rows have no date in the search results.
 
 ## Help dialog (2026-11-30)
 

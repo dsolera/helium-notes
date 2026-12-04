@@ -2,7 +2,7 @@
 
 A place to try query widgets. Each ```query block shows the results of its search. Change the settings with Edit, then press Done to see the result.
 
-Settings on the opening line: `title="…"` (a heading for the widget, one level below the heading above it; without it, no title), `limit=` (1–100), `show=notes|tasks|files`, `sort=relevance|name|modified`, `open=top|line` (where a row opens its note: at the top, or at the line found).
+Settings on the opening line: `title="…"` (a heading for the widget, one level below the heading above it; without it, no title), `limit=` (1–100), `show=notes|tasks|files`, `sort=relevance|name|modified`, `open=top|line` (where a row opens its note: at the top, or at the line found), `changed=yes|no` (whether a note's row says when it last changed; without it, only with `sort=modified`).
 
 ## Some tasks to tick
 
@@ -81,6 +81,12 @@ seedlings
 ## Latest notes, any kind
 
 ```query sort=modified limit=10
+is:note
+```
+
+## Notes by name, with when they changed
+
+```query sort=name limit=5 changed=yes
 is:note
 ```
 

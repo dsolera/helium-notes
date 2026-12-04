@@ -172,7 +172,7 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, ret
   const groups: [string, HTMLLIElement[], boolean][] = [];
   if (w.show === null || w.show === "notes") {
     const notes = rowsShown(body.results, body.more, w.limit, options.path);
-    const rows = notes.rows.map((r) => noteItem(r, w.sort === "modified" ? [changedLabel(r.modified)] : [], w.open === "line" ? (r.line ?? undefined) : undefined));
+    const rows = notes.rows.map((r) => noteItem(r, w.changed ? [changedLabel(r.modified)] : [], w.open === "line" ? (r.line ?? undefined) : undefined));
     groups.push(["Notes", rows, notes.more]);
   }
   if (w.show === null || w.show === "tasks") {

@@ -14,20 +14,27 @@ describe("query widgets", () => {
 
   test("the query from the body, defaults for the rest", () => {
     expect(parseWidget("query", "is:open\n  due<=today+7\n\n")).toEqual({
-      widget: { query: "is:open due<=today+7", title: null, limit: 10, show: null, sort: null, open: "top" },
+      widget: { query: "is:open due<=today+7", title: null, limit: 10, show: null, sort: null, open: "top", changed: false },
     });
   });
 
   test("settings, quoted or not", () => {
     expect(parseWidget('query title="This week" limit=5 show=tasks sort=modified open=line', "is:open")).toEqual({
-      widget: { query: "is:open", title: "This week", limit: 5, show: "tasks", sort: "modified", open: "line" },
+      widget: { query: "is:open", title: "This week", limit: 5, show: "tasks", sort: "modified", open: "line", changed: true },
     });
     expect(parseWidget("query limit=500", "#x")).toMatchObject({ widget: { limit: 100 } });
     expect(parseWidget('query title=""', "#x")).toMatchObject({ widget: { title: null } });
   });
 
+  test("when notes last changed: shown when sorted by it, unless changed= says otherwise", () => {
+    expect(parseWidget("query", "#x")).toMatchObject({ widget: { changed: false } });
+    expect(parseWidget("query sort=modified", "#x")).toMatchObject({ widget: { changed: true } });
+    expect(parseWidget("query sort=modified changed=no", "#x")).toMatchObject({ widget: { changed: false } });
+    expect(parseWidget("query changed=yes sort=name", "#x")).toMatchObject({ widget: { changed: true } });
+  });
+
   test("mistakes are reported, not guessed", () => {
-    for (const info of ["query limit=0", "query limit=two", "query show=everything", "query sort=date", "query colour=red", "query open=middle", "query limit", "query title=\"open"]) {
+    for (const info of ["query limit=0", "query limit=two", "query show=everything", "query sort=date", "query colour=red", "query open=middle", "query changed=maybe", "query limit", "query title=\"open"]) {
       expect(parseWidget(info, "#x")).toHaveProperty("error");
     }
     expect(parseWidget("query", "  \n")).toHaveProperty("error");

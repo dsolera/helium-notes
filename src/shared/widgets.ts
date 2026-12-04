@@ -4,7 +4,7 @@
  * Shared by the renderer (which leaves a placeholder), the index (which leaves their text out)
  * and the client code that fills them (widget-view.ts).
  *
- *     ```query title="This week" limit=5 show=tasks sort=name open=line
+ *     ```query title="This week" limit=5 show=tasks sort=name open=line changed=no
  *     is:open due<=today+7
  *     ```
  *
@@ -37,6 +37,11 @@ export interface QueryWidget {
    * search page does.
    */
   open: Open;
+  /**
+   * Whether a note's row says when it last changed ("2 hours ago"): `changed=yes|no`. Without the
+   * setting, only when sorted by it (`sort=modified`).
+   */
+  changed: boolean;
 }
 
 export const OPENS = ["top", "line"] as const;
@@ -112,7 +117,8 @@ const LIMIT_ERROR = `limit must be a whole number from 1 to ${MAX_LIMIT}`;
  * body, or an error to show in its place: an unknown setting, a bad value, or no query.
  */
 export function parseWidget(info: string, body: string): { widget: QueryWidget } | { error: string } {
-  const widget: QueryWidget = { query: body.split("\n").map((l) => l.trim()).filter(Boolean).join(" "), title: null, limit: DEFAULT_LIMIT, show: null, sort: null, open: "top" };
+  const widget: QueryWidget = { query: body.split("\n").map((l) => l.trim()).filter(Boolean).join(" "), title: null, limit: DEFAULT_LIMIT, show: null, sort: null, open: "top", changed: false };
+  let changed: boolean | null = null;
   const list = settings(info);
   if ("error" in list) return list;
   for (const [name, value] of list) {
@@ -133,8 +139,12 @@ export function parseWidget(info: string, body: string): { widget: QueryWidget }
       const open = OPENS.find((o) => o === value);
       if (!open) return { error: `open must be ${OPENS.join(" or ")}` };
       widget.open = open;
-    } else return { error: `Unknown setting: ${name} (title, limit, show, sort, open)` };
+    } else if (name === "changed") {
+      if (value !== "yes" && value !== "no") return { error: "changed must be yes or no" };
+      changed = value === "yes";
+    } else return { error: `Unknown setting: ${name} (title, limit, show, sort, open, changed)` };
   }
+  widget.changed = changed ?? widget.sort === "modified";
   if (!widget.query) return { error: "No query: write it on the lines inside the block" };
   return { widget };
 }
