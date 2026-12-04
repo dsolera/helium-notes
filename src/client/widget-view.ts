@@ -8,8 +8,8 @@
  *   note is saved with the same version check as any save.
  * - Tags: every tag with its number of notes, nested tags under their parents.
  *
- * A widget is filled again when its note is shown again, after a task is ticked, and when the app
- * returns to the foreground. Once it has shown results, a refresh that fails keeps them, and tries
+ * A widget is filled again when its note is shown again, a few seconds after a task is ticked (the
+ * task stays meanwhile, so it can be unticked), and when the app returns to the foreground. Once it has shown results, a refresh that fails keeps them, and tries
  * once more a little later: on Android, coming back to the foreground often happens before the
  * network is back, and the reader should not see an error for a moment.
  */
@@ -233,10 +233,36 @@ function plain(text: string): string {
   return text.replace(/[]/g, "");
 }
 
+/** How long a task ticked or unticked in a widget stays shown as it now is, before the widget is filled again. */
+const KEEP_MS = 5000;
+
+/** Per widget: the refill waiting after a tick, and the notes changed meanwhile. */
+const pending = new WeakMap<HTMLElement, { timer: ReturnType<typeof setTimeout>; paths: Set<string> }>();
+
+/**
+ * After a task was saved: the widget is filled again only once no task has been ticked in it for
+ * KEEP_MS, so a task that no longer matches (ticked in an `is:open` widget) stays a moment, and a
+ * slip of the finger can be undone. The note shown is reloaded then too, when a task was in it:
+ * doing it at once would draw the widget again.
+ */
+function refillLater(el: HTMLElement, path: string, w: QueryWidget, options: WidgetOptions): void {
+  const waiting = pending.get(el);
+  if (waiting) clearTimeout(waiting.timer);
+  const paths = waiting?.paths ?? new Set<string>();
+  paths.add(path);
+  const timer = setTimeout(() => {
+    pending.delete(el);
+    paths.forEach((p) => options.onNoteChanged(p));
+    if (el.isConnected) void fill(el, w, options);
+  }, KEEP_MS);
+  pending.set(el, { timer, paths });
+}
+
 /**
  * Ticks (or unticks) a task in its note: reads the note, checks that the line is still that
  * task, changes that one character (tasks.ts) and saves with the version just read, so a change
- * made meanwhile is never overwritten. Then the widget shows its results again.
+ * made meanwhile is never overwritten. The row then shows the task as it now is, and the widget
+ * shows its results again a few seconds later (refillLater).
  */
 async function tick(task: TaskResult, box: HTMLInputElement, el: HTMLElement, w: QueryWidget, options: WidgetOptions): Promise<void> {
   const boxes = [...el.querySelectorAll<HTMLInputElement>(".widget-checkbox")];
@@ -247,7 +273,6 @@ async function tick(task: TaskResult, box: HTMLInputElement, el: HTMLElement, w:
     showNotice(el, text);
   };
   const enc = encodeURIComponent(task.path);
-  let saved = false;
   try {
     const note = await api<{ content: string; version: string }>("GET", `/api/note?path=${enc}`);
     parser ??= createParser();
@@ -259,7 +284,6 @@ async function tick(task: TaskResult, box: HTMLInputElement, el: HTMLElement, w:
       return;
     }
     await api("PUT", `/api/note?path=${enc}`, { content: next, base: note.version });
-    saved = true;
   } catch (err) {
     if (err instanceof ApiError && err.status === 409) {
       await fill(el, w, options);
@@ -270,10 +294,16 @@ async function tick(task: TaskResult, box: HTMLInputElement, el: HTMLElement, w:
     } else failed(errorMessage(err));
     return;
   }
-  if (saved) {
-    options.onNoteChanged(task.path);
-    await fill(el, w, options);
+  // The row redrawn as the task now is (done, or open), keeping the focus on its box.
+  const row = box.closest("li");
+  if (row?.isConnected) {
+    const focused = document.activeElement === box;
+    const redrawn = taskRow({ ...task, state: box.checked ? "done" : "open" }, el, w, options);
+    row.replaceWith(redrawn);
+    if (focused) redrawn.querySelector<HTMLInputElement>(".widget-checkbox")?.focus();
   }
+  el.querySelectorAll<HTMLInputElement>(".widget-checkbox").forEach((b) => (b.disabled = false));
+  refillLater(el, task.path, w, options);
 }
 
 /** A message at the top of the widget (under its title, if any), until it is filled again. */

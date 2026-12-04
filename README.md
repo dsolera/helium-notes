@@ -140,7 +140,7 @@ An embed's name is matched as a wikilink's is: exact case first, then any case. 
 
 ### Tasks and due dates
 
-A list item starting with `[ ]` is a task (`- [ ] Order seeds`, also in numbered lists). Tick it in view mode or in a widget, without opening the editor.
+A list item starting with `[ ]` is a task (`- [ ] Order seeds`, also in numbered lists). Tick it in view mode or in a widget, without opening the editor. In a widget it stays a few seconds after ticking, even where it no longer matches (a Todo widget), so a slip can be unticked.
 
 Two more states are written in the editor, the same as in Obsidian: `[/]` in progress (partly done), drawn half filled, still an open task in searches, the Todo widget and the Due counts; and `[-]` cancelled, drawn grey and struck through, neither open nor done. Typing `[` after a list marker offers the four boxes. Ticking a task in progress makes it done; unticking a cancelled one opens it again. `is:doing` and `is:cancelled` find them. `[due: 2026-12-15]` on its line gives it a due date, shown in colour outside the editor by how soon it is: overdue, today, tomorrow, within a week. A note can have a due date of its own too.
 
