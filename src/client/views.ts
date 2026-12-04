@@ -254,23 +254,24 @@ export function accountView(ctx: ViewContext): View {
     }
   }
 
+  /**
+   * A device in the list. Other devices have End; this one has no button: Log out, in the menu,
+   * is how to leave it.
+   */
   function row(s: SessionInfo): HTMLLIElement {
-    const end = h("button", { type: "button", class: s.current ? "" : "danger" }, s.current ? "Log out" : "End");
-    end.addEventListener("click", async () => {
-      const question = s.current
-        ? "Log out on this device? Data Markling keeps on it is wiped."
-        : `End the session on ${s.device}? That device is logged out and its Markling data is wiped.`;
-      if (!confirm(question)) return;
-      end.disabled = true;
-      try {
-        await api("DELETE", `/api/sessions/${encodeURIComponent(s.id)}`);
-        if (s.current) ctx.restart();
-        else await load();
-      } catch (err) {
-        message.textContent = errorMessage(err);
-        end.disabled = false;
-      }
-    });
+    const end = !s.current && h("button", { type: "button", class: "danger" }, "End");
+    if (end)
+      end.addEventListener("click", async () => {
+        if (!confirm(`End the session on ${s.device}? That device is logged out and its Markling data is wiped.`)) return;
+        end.disabled = true;
+        try {
+          await api("DELETE", `/api/sessions/${encodeURIComponent(s.id)}`);
+          await load();
+        } catch (err) {
+          message.textContent = errorMessage(err);
+          end.disabled = false;
+        }
+      });
     return h(
       "li",
       { class: "session" },

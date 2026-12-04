@@ -570,8 +570,10 @@ button.danger {
 
 /* The Account page (views.ts): Devices, Notifications, Password, then Storage, each with its heading. */
 .account h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.125rem;
+  margin: 0 0 var(--space-heading-below);
+  /* As a note's h2 (.markdown h2): the same headings across the app. */
+  font-size: 1.5rem;
+  line-height: var(--heading-line-height);
 }
 
 .account section + section {
@@ -580,8 +582,10 @@ button.danger {
 
 /* The Settings page (settings-view.ts): one section per option of config.yaml, as the Account page. */
 .settings h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.125rem;
+  margin: 0 0 var(--space-heading-below);
+  /* As a note's h2 (.markdown h2): the same headings across the app. */
+  font-size: 1.5rem;
+  line-height: var(--heading-line-height);
 }
 
 .settings section + section {
@@ -3581,8 +3585,10 @@ button.icon-only {
 }
 
 .offline h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.125rem;
+  margin: 0 0 var(--space-heading-below);
+  /* As a note's h2 (.markdown h2): the same headings across the app. */
+  font-size: 1.5rem;
+  line-height: var(--heading-line-height);
 }
 
 .offline .card > p {
