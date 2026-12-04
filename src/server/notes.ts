@@ -1,7 +1,7 @@
 import { Hono } from "hono";
-import type { Dirent } from "node:fs";
+import { constants as fsConstants, type Dirent } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { chmod, mkdir, readdir, realpath, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, readdir, realpath, rename, rm, rmdir, stat, utimes, writeFile } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import type { AuthEnv } from "./auth/routes";
@@ -104,6 +104,45 @@ async function writeAtomically(file: string, content: string): Promise<void> {
     await rm(tmp, { force: true });
     throw err;
   }
+}
+
+/**
+ * Moves or renames a file in the notes folder: the one way notes and attachments are moved,
+ * whatever folders they are in. The caller has checked that nothing else is at `target`.
+ * * A change of case only, which a file system that ignores case sees as the same file, goes
+ *   through a temporary name, which every file system accepts.
+ * * Otherwise a rename, which keeps everything about the file. A folder on another mount (a
+ *   `Shared` folder mounted into several containers) refuses it (EXDEV): the file is then copied
+ *   to a hidden temporary file in the target's folder, given the source's modification time and
+ *   permissions, renamed into place (so a half-copied file is never seen under its name), and
+ *   only then removed from where it was.
+ */
+export async function moveFile(source: string, target: string): Promise<void> {
+  await mkdir(dirname(target), { recursive: true });
+  if ((await realpath(target).catch(() => null)) === source) {
+    const tmp = join(dirname(source), `.markling-${randomBytes(6).toString("hex")}.tmp`);
+    await rename(source, tmp);
+    await rename(tmp, target);
+    return;
+  }
+  try {
+    await rename(source, target);
+    return;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EXDEV") throw err;
+  }
+  const info = await stat(source);
+  const tmp = join(dirname(target), `.markling-${randomBytes(6).toString("hex")}.tmp`);
+  try {
+    await copyFile(source, tmp, fsConstants.COPYFILE_EXCL);
+    await chmod(tmp, info.mode & 0o7777);
+    await utimes(tmp, info.atime, info.mtime);
+    await rename(tmp, target);
+  } catch (err) {
+    await rm(tmp, { force: true });
+    throw err;
+  }
+  await rm(source);
 }
 
 /**
@@ -367,15 +406,8 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
       if (next !== null) writes.set(p, next);
     }
 
-    await mkdir(dirname(target), { recursive: true });
-    if (sameFile) {
-      const tmp = join(dirname(source), `.markling-${randomBytes(6).toString("hex")}.tmp`);
-      await rename(source, tmp);
-      await rename(tmp, target);
-    } else {
-      await rename(source, target);
-      await removeEmptyFolders(notesDir, source);
-    }
+    await moveFile(source, target);
+    if (!sameFile) await removeEmptyFolders(notesDir, source);
     const updated: string[] = [];
     for (const [p, text] of writes) {
       const file = await resolveNotePath(notesDir, p + NOTE_EXT);
@@ -464,16 +496,8 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
         if (next !== null) writes.set(p, next);
       }
 
-      await mkdir(dirname(target), { recursive: true });
-      if (sameFile) {
-        // Case only: through a temporary name, which every file system accepts.
-        const tmp = join(dirname(source), `.markling-${randomBytes(6).toString("hex")}.tmp`);
-        await rename(source, tmp);
-        await rename(tmp, target);
-      } else {
-        await rename(source, target);
-        await removeEmptyFolders(notesDir, source); // The folder it leaves, if left empty.
-      }
+      await moveFile(source, target);
+      if (!sameFile) await removeEmptyFolders(notesDir, source); // The folder it leaves, if left empty.
       const rewritten = writes.get(path);
       if (rewritten !== undefined) await writeAtomically(target, rewritten);
       const updated = new Set<string>();
@@ -578,20 +602,33 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
     if (Number(c.req.header("content-length") ?? 0) > MAX_ATTACHMENT_BYTES) return c.json({ error: "too_large" }, 413);
     const folder = noteFolder(note);
     const dir = attachmentsFolderOf(folder, await attachmentsDirName(notesDir, folder));
-    if (!(await resolveWritablePath(notesDir, `${dir}/${name}`))) return c.json({ error: "invalid_path" }, 400);
+    const first = await resolveWritablePath(notesDir, `${dir}/${name}`);
+    if (!first) return c.json({ error: "invalid_path" }, 400);
 
-    // In the notes folder itself, so the move is a rename on the same file system. Hidden: the
-    // index and the listing skip it.
-    const root = await realpath(notesDir);
-    const tmp = join(root, `.markling-${randomBytes(6).toString("hex")}.tmp`);
+    // In the Attachments folder itself, so the move is a rename on the same file system even
+    // when that folder is on another mount (a `Shared` folder mounted into several containers:
+    // a rename across mounts fails with EXDEV). Hidden: the index and the listing skip it. The
+    // folders created for it are removed again when the upload fails.
+    const attachDir = dirname(first);
+    let created: string | undefined;
+    const tmp = join(attachDir, `.markling-${randomBytes(6).toString("hex")}.tmp`);
+    const discard = async () => {
+      await rm(tmp, { force: true });
+      if (!created) return;
+      for (let d = attachDir; d.startsWith(created); d = dirname(d)) {
+        if (!(await rmdir(d).then(() => true, () => false))) break; // Not empty: in use.
+        if (d === created) break;
+      }
+    };
     try {
+      created = await mkdir(attachDir, { recursive: true });
       await Bun.write(tmp, new Response(c.req.raw.body));
       if ((await stat(tmp)).size > MAX_ATTACHMENT_BYTES) {
-        await rm(tmp, { force: true });
+        await discard();
         return c.json({ error: "too_large" }, 413);
       }
     } catch {
-      await rm(tmp, { force: true });
+      await discard();
       return c.json({ error: "upload_failed" }, 400);
     }
 
@@ -602,8 +639,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
           const target = await resolveWritablePath(notesDir, `${dir}/${candidate}`);
           if (!target) return c.json({ error: "invalid_path" }, 400);
           if (await stat(target).catch(() => null)) continue;
-          await mkdir(dirname(target), { recursive: true });
-          await rename(tmp, target);
+          await moveFile(tmp, target);
           await index.rescan().catch(() => {}); // The next re-scan catches up.
           return c.json({ path: `${dir}/${candidate}`, name: candidate }, 201);
         }

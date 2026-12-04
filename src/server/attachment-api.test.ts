@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseQuery } from "../shared/query";
@@ -118,6 +118,41 @@ describe("attaching", () => {
   test("no temporary file is left behind", async () => {
     await attach("Welcome", "a.txt");
     expect((await readdir(notes)).filter((n) => n.startsWith("."))).toEqual([]);
+    expect((await readdir(join(notes, "Attachments"))).filter((n) => n.startsWith("."))).toEqual([]);
+  });
+
+  test("the bytes are written in the Attachments folder itself, so it can be on another mount", async () => {
+    // A `Shared` folder mounted into several containers: a rename across mounts fails (EXDEV).
+    // A notes folder that cannot be written stands in for the other mount.
+    await mkdir(join(notes, "Shared/Attachments"), { recursive: true });
+    await chmod(notes, 0o555);
+    try {
+      const res = await attach("Shared/Groceries", "list.jpg", "JPEG");
+      expect(res.status).toBe(201);
+      expect(await readFile(join(notes, "Shared/Attachments/list.jpg"), "utf8")).toBe("JPEG");
+    } finally {
+      await chmod(notes, 0o755);
+    }
+  });
+
+  test("a failed upload leaves no folder it created behind", async () => {
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("part"));
+        controller.error(new Error("connection lost"));
+      },
+    });
+    const res = await api.fetch(
+      new Request("http://markling.test/api/attachment?note=Fresh/Note&name=a.txt", {
+        method: "POST",
+        headers: { Cookie: cookie, "Content-Type": "application/octet-stream" },
+        body,
+        duplex: "half",
+      } as RequestInit),
+      {},
+    );
+    expect(res.status).toBe(400);
+    expect(await exists("Fresh")).toBe(false);
   });
 });
 

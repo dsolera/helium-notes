@@ -1068,3 +1068,19 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **Testing:** Web Push needs HTTPS, so it is tried on the NAS staging container; the tests check the message, the API, Send now and the daily timer with a stand-in for the push service, and the service worker's handlers.
 * **Later:** a notification per task with a time (later.md).
 
+
+## Shared notes between instances (2026-12-04)
+
+**Decision.** Markling stays single-user. Several people run one container each, and share notes through one host folder mounted into every container under its notes (`/data/notes/Shared`). Setup and limits are in the README, "Several people, with shared notes".
+
+**Why not multi-user in one instance.** It was weighed against a native design (users, each with private notes, plus one Shared folder for all of them) and against federation between instances. Native multi-user would put a user check on every route, index query, export and token, where one missed check shows someone's notes to another, and would change the single user, the single volume and the route table that the spec rests on. Federation needs a protocol, tokens between instances and searches across them, which is a lot for a few shared notes. A mounted folder needs almost no code and keeps every instance as it is.
+
+**What works by itself.** Changes made by another container are seen at once (inotify events come from the kernel, on the same host). A note's version is a hash of its bytes on disk, so a save based on an older version is refused across containers too. Saves write a temporary file in the note's own folder and rename it, so no container reads half a note. The save queue is per process: two saves from two containers within milliseconds could both pass the version check, accepted for a few people.
+
+**What was changed (0.50.2).** A rename between two mounts fails with EXDEV:
+* An upload is written to a hidden temporary file in its `Attachments` folder itself, not at the top of the notes folder, so the final rename stays on one file system. Folders created for it are removed again when it fails.
+* Every move of a note or attachment goes through one function, `moveFile` (notes.ts), whatever the folders: a rename, through a temporary name for a change of case only, and on EXDEV a copy to a hidden temporary file in the target folder, given the source's modification time and permissions, renamed into place, and only then the source removed. Tested across two tmpfs mounts in the container (`/tmp` and `/dev/shm`).
+
+**The mount point itself.** Markling cannot rename or move folders. The only folder removals (`removeEmptyFolders`, and an upload's cleanup) remove empty folders only and ignore errors, so an emptied `Shared` fails to go (EBUSY) silently and stays.
+
+**Not handled.** Links in shared notes resolve per instance (link with the folder); renaming a shared note updates only the renaming person's own notes and the shared ones; nothing records who changed a shared note.

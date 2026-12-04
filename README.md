@@ -102,6 +102,51 @@ ignore:
   - "*.tmp"
 ```
 
+### Several people, with shared notes
+
+Markling has one user. For several people, run one container each, with its own data folder, port and password. To share some notes among them, mount one host folder into each container as a folder of its notes, `Shared` for example. Everyone sees it as an ordinary folder: links (`[[Shared/Groceries]]`), search, `folder:Shared`, tasks and attachments work as for any other note.
+
+With Docker Compose, one service per person:
+
+```yaml
+services:
+  markling-alice:
+    image: markling:latest
+    restart: unless-stopped
+    environment: { PUID: 1000, PGID: 1000, TZ: Europe/Rome }
+    ports: ["3001:3000"]
+    volumes:
+      - ./alice:/data
+      - ./shared:/data/notes/Shared
+  markling-bob:
+    image: markling:latest
+    restart: unless-stopped
+    environment: { PUID: 1000, PGID: 1000, TZ: Europe/Rome }
+    ports: ["3002:3000"]
+    volumes:
+      - ./bob:/data
+      - ./shared:/data/notes/Shared
+```
+
+With plain Docker, one container per person, each with the second volume:
+
+```sh
+docker run -d --name markling-alice --restart unless-stopped \
+  -p 3001:3000 \
+  -v /path/to/alice:/data \
+  -v /path/to/shared:/data/notes/Shared \
+  -e PUID=1000 -e PGID=1000 -e TZ=Europe/Rome \
+  markling:latest
+```
+
+* **Same owner:** give every container the same `PUID` and `PGID`, or make the shared folder writable by a group they all share, or saves in it fail.
+* **Same host:** a change made in one container appears in the others at once, as the kernel tells each one. On a network share (SMB, NFS) it appears at the next re-scan, within 5 minutes.
+* **Edits at the same time:** a save based on an older version of a note is refused, as for two devices of one person, and the editor shows the conflict.
+* **Moves:** notes and attachments move into and out of the shared folder as between any folders, keeping their modification time. The folder itself cannot be renamed or removed from Markling: emptied, it stays.
+* **Links:** in shared notes, link with the folder (`[[Shared/Plan]]`): a bare `[[Plan]]` can find a different note for each person. Renaming a shared note updates the links in the shared notes and in the notes of whoever renamed it; links to it in other people's own notes then show as missing.
+* **Backups:** each person's ZIP download includes the shared folder. Restoring one, put its `notes/Shared` aside so an old copy does not replace the shared notes.
+* Nothing records who changed a shared note.
+
 ## Using Markling
 
 ### Notes and editing

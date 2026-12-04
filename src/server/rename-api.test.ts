@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseQuery } from "../shared/query";
@@ -8,7 +8,7 @@ import { Auth } from "./auth/auth";
 import { TEST_HASH_COST } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
-import { noteVersion } from "./notes";
+import { moveFile, noteVersion } from "./notes";
 import { NoteIndex } from "./search-index";
 import { copySamples } from "./test-samples";
 
@@ -119,6 +119,43 @@ describe("renaming", () => {
     const res = await rename("Welcome", "Welcome");
     expect(res.status).toBe(200);
     expect(((await res.json()) as { updated: string[] }).updated).toEqual([]);
+  });
+});
+
+describe("one way to move a file (moveFile)", () => {
+  const then = new Date("2025-03-01T08:30:00Z");
+
+  test("a note moved to another folder keeps its modification time", async () => {
+    await mkdir(join(notes, "Shared"));
+    await writeFile(join(notes, "Shared/Groceries.md"), "Milk, bread.\n");
+    await utimes(join(notes, "Shared/Groceries.md"), then, then);
+    expect((await rename("Shared/Groceries", "Groceries")).status).toBe(200);
+    expect((await stat(join(notes, "Groceries.md"))).mtime).toEqual(then);
+  });
+
+  test("across file systems (a Shared folder on another mount): copied, with its time and permissions", async () => {
+    // In the container, the temporary folder and /dev/shm are two tmpfs mounts: a rename fails.
+    const other = await mkdtemp("/dev/shm/markling-move-").catch(() => null);
+    if (!other) return;
+    try {
+      if ((await stat(other)).dev === (await stat(notes)).dev) return; // One file system: nothing to show.
+      const source = join(notes, "Groceries.md");
+      await writeFile(source, "Milk, bread.\n");
+      await chmod(source, 0o640);
+      await utimes(source, then, then);
+      const target = join(other, "Shared/Groceries.md");
+      await moveFile(source, target);
+      expect(await readFile(target, "utf8")).toBe("Milk, bread.\n");
+      const info = await stat(target);
+      expect(info.mtime).toEqual(then);
+      expect(info.mode & 0o777).toBe(0o640);
+      expect(await exists("Groceries.md")).toBe(false);
+      expect(await readdir(join(other, "Shared"))).toEqual(["Groceries.md"]); // No temporary file left.
+      await moveFile(target, source); // And back.
+      expect((await stat(source)).mtime).toEqual(then);
+    } finally {
+      await rm(other, { recursive: true, force: true });
+    }
   });
 });
 
