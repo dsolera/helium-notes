@@ -44,16 +44,14 @@ export function tocEntries(headings: readonly TocHeading[]): TocEntry[] {
 }
 
 /**
- * The section being read: the last heading whose top (on screen, in `tops`) has passed `line`,
- * just under the top bar; -1 above the first. At the end of the page, the last heading on screen,
- * since the ones near the end may never reach the line.
+ * The heading to mark: the first one on screen, its top between `top` (the top bar's bottom) and
+ * `bottom` (the window's). With none on screen, the section being read: the last heading above
+ * `top`; -1 above the first.
  */
-export function currentIndex(tops: readonly number[], line: number, atEnd: boolean, screenBottom: number): number {
-  let current = -1;
-  tops.forEach((top, i) => {
-    if (top <= line || (atEnd && top < screenBottom)) current = i;
-  });
-  return current;
+export function currentIndex(tops: readonly number[], top: number, bottom: number): number {
+  const visible = tops.findIndex((t) => t >= top && t < bottom);
+  if (visible >= 0) return visible;
+  return tops.findLastIndex((t) => t < top);
 }
 
 /** The heading with this anchor in the note, if any (anchors are attributes: see markdown.ts). */
@@ -161,14 +159,12 @@ export function createToc(article: HTMLElement, container: HTMLElement, topBarBo
     );
   }
 
-  /** Marks the section being read, in the dashes and the list. */
+  /** Marks the first heading on screen (or the section being read), in the dashes and the list. */
   function update(): void {
     frame = 0;
-    const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
     const next = currentIndex(
       elements.map((el) => el.getBoundingClientRect().top),
-      topBarBottom() + 16,
-      atEnd,
+      topBarBottom(),
       window.innerHeight,
     );
     if (next === current) return;

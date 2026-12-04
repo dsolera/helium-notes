@@ -47,15 +47,19 @@ describe("table of contents entries", () => {
   });
 });
 
-describe("the section being read", () => {
-  test("the last heading past the line, none above the first", () => {
-    expect(currentIndex([100, 400, 900], 60, false, 800)).toBe(-1);
-    expect(currentIndex([-300, 50, 900], 60, false, 800)).toBe(1);
-    expect(currentIndex([-900, -400, -10], 60, false, 800)).toBe(2);
+describe("the heading marked", () => {
+  test("the first heading on screen, below the top bar", () => {
+    expect(currentIndex([100, 400, 900], 60, 800)).toBe(0);
+    expect(currentIndex([-300, 50, 300, 700], 60, 800)).toBe(2);
+    expect(currentIndex([-300, 60, 300], 60, 800)).toBe(1);
   });
 
-  test("at the end of the page, the last heading on screen", () => {
-    expect(currentIndex([-300, 300, 700], 60, true, 800)).toBe(2);
-    expect(currentIndex([-300, 300, 900], 60, true, 800)).toBe(1);
+  test("with none on screen, the last heading above it", () => {
+    expect(currentIndex([-900, -400, 900], 60, 800)).toBe(1);
+    expect(currentIndex([-900, -400, -10], 60, 800)).toBe(2);
+  });
+
+  test("none above the first heading, when it is below the screen", () => {
+    expect(currentIndex([900, 1200], 60, 800)).toBe(-1);
   });
 });
