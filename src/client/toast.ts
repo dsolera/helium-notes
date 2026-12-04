@@ -9,6 +9,7 @@ import { h } from "./dom";
 
 /** A button at the end of the toast: a link (`href`, opened in the app) or an action (`run`). */
 export interface ToastAction {
+  /** Its text; a `\n` breaks it over two lines, to keep a long one narrow. */
   label: string;
   href?: string;
   run?: () => void;

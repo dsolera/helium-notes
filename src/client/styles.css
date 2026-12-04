@@ -1940,10 +1940,16 @@ button.danger {
   }
 }
 
-html.editing .toasts,
-html.keyboard-open .toasts {
-  top: calc(var(--app-top, 0px) + env(safe-area-inset-top) + 3.25rem + 0.75rem);
-  bottom: auto;
+/*
+ * On touch screens, while editing, the formatting toolbar and the keyboard take the bottom: the
+ * toast goes under the top bar. Not on a computer, which has neither.
+ */
+@media (pointer: coarse) {
+  html.editing .toasts,
+  html.keyboard-open .toasts {
+    top: calc(var(--app-top, 0px) + env(safe-area-inset-top) + 3.25rem + 0.75rem);
+    bottom: auto;
+  }
 }
 
 .toast {
@@ -2021,6 +2027,10 @@ html.keyboard-open .toasts {
 
 /* The action in the accent colour that reads on the toast: the dark theme's on the light one, and the other way round. */
 .toast .toast-action {
+  /* A label with a line break (Use / ±107 m) stays two short lines, centred. */
+  white-space: pre-line;
+  text-align: center;
+  line-height: 1.2;
   color: light-dark(#a3bbd2, #405f7c);
   font-weight: var(--weight-strong);
 }

@@ -802,7 +802,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         action:
           accuracy === undefined
             ? { label: "Cancel", run: () => locating?.cancel() }
-            : { label: `Use ±${Math.round(accuracy)} m`, run: () => locating?.use() },
+            : { label: `Use\n±${Math.round(accuracy)} m`, run: () => locating?.use() },
       });
     let progress = finding();
     toolbar?.setBusy("location", true);
