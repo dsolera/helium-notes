@@ -29,6 +29,8 @@
   /* A muted red, 5.4:1 / 6.6:1. */
   --danger: light-dark(#b04a3e, #dc8577);
   --surface: light-dark(#f4f5f6, #1d1f21);
+  /* Buttons under the pointer (and open menus' buttons): plainly darker than --bg, --bar-bg and --surface. */
+  --hover-bg: light-dark(#e6e8eb, #2c2f33);
   /* Code, inline and in blocks (and the editor's): in the light theme a lighter grey than --surface. */
   --code-bg: light-dark(#f8f9fa, #1d1f21);
   /* Table header rows: a grey band, a darker line under it. */
@@ -283,7 +285,7 @@ html:has(.menu:popover-open) {
 
 .icon-button:active,
 .icon-button:popover-open {
-  background: var(--surface);
+  background: var(--hover-bg);
 }
 
 .icon {
@@ -369,12 +371,12 @@ html:has(.menu:popover-open) {
 
 @media (hover: hover) {
   .icon-button:hover {
-    background: var(--surface);
+    background: var(--hover-bg);
   }
 
   .menu a:hover,
   .menu button:hover {
-    background: var(--surface);
+    background: var(--hover-bg);
   }
 }
 
@@ -817,7 +819,7 @@ button.danger {
 
 @media (hover: hover) {
   .search-examples button:hover {
-    background: var(--surface);
+    background: var(--hover-bg);
   }
 }
 
@@ -2101,7 +2103,7 @@ html.keyboard-open .toasts {
 
   .bottombar > :active,
   .bottombar > :popover-open {
-    background: var(--surface);
+    background: var(--hover-bg);
   }
 
   .bottombar [aria-current="page"] {
@@ -3043,7 +3045,7 @@ button.icon-only {
 
 .calendar-day:hover,
 .calendar-day:active {
-  background: var(--surface);
+  background: var(--hover-bg);
 }
 
 .calendar-day.has-entry {
@@ -3408,4 +3410,26 @@ button.icon-only {
 .markdown .task-cancelled-text {
   color: var(--muted);
   text-decoration: line-through;
+}
+
+/*
+ * Every button, and the links drawn as buttons, shows a grey background under the pointer,
+ * plainly visible on the page, the bars, the menu and the formatting toolbar. Last in the file,
+ * and kept to low specificity (:where), so pressed, checked and selected buttons keep their
+ * accent, and the toast's own hover and the widget's "Show all" (drawn as a link) keep theirs.
+ * Primary buttons darken (lighten in the dark theme); danger ones take a red tint.
+ */
+@media (hover: hover) {
+  :where(button, .icon-button, .button-link, .bottombar > a, .menu a):not(:disabled, .title-button, .primary, [aria-pressed="true"], [aria-checked="true"]):hover {
+    background: var(--hover-bg);
+  }
+
+  button.primary:not(:disabled):hover {
+    background: color-mix(in srgb, var(--accent) 85%, var(--fg));
+    border-color: color-mix(in srgb, var(--accent) 85%, var(--fg));
+  }
+
+  button.danger:not(:disabled):hover {
+    background: var(--due-overdue-bg);
+  }
 }
