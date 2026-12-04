@@ -889,6 +889,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     editor = createEditor(host, text, (changed) => saver!.change(changed), {
       onFiles: attachFiles,
       onLocate: insertLocation,
+      onHistory: (undo, redo) => toolbar?.setHistory(undo, redo),
       onDone: () => void done(),
       onSave: () => void saver?.flush(),
       path,

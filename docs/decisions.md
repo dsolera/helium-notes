@@ -233,6 +233,7 @@ Confirmed on the developer's Android phone in Chrome (2026-11-26): the toolbar k
 * **No scrolling:** a window too narrow for one row wraps the groups onto a second. The group that starts a row has its divider cut off: the groups sit in a box shifted left by one divider, with that strip clipped (`clip-path`).
 * **Attach** moved from beside Done into the toolbar, its last button.
 * **Even padding** (0.49.1, both toolbars): a button with a text label (`[[]]`, `due`) has 7px on each side, as far as a 22px icon is from the top and bottom of its 36px button. The boxed labels (highlight, code, tag) are inline blocks one line tall with about as much padding above and below the letters as beside them; before, their box was the font's taller line with padding only at the sides.
+* **Undo and Redo follow the editor's history** (0.49.3, both toolbars): Undo is dimmed until the note has an edit to undo, Redo until there is an undone edit to redo (CodeMirror's `undoDepth` and `redoDepth`, reported by the editor whenever either changes). Dimmed means `aria-disabled` and a click that does nothing, not `disabled`, so clicking one still never takes the focus from the editor.
 * **Focus:** as on phones, the buttons are not focusable and cancel `mousedown`, so clicking one leaves the cursor in the note; the keyboard has the shortcuts.
 
 ## Top bar and light/dark theme (2026-11-26)

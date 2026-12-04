@@ -8,7 +8,7 @@
  */
 import { autocompletion, startCompletion } from "@codemirror/autocomplete";
 import { taskCompletion } from "./task-completion";
-import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, redo, undo } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
@@ -94,6 +94,11 @@ export interface EditorOptions {
   onLocate?: (at: Insertion) => void;
   /** Mod+Enter or Escape: leave the editor, as Done does. */
   onDone?: () => void;
+  /**
+   * Whether there is an edit to undo, and one to redo, each time either changes (the toolbar's
+   * Undo and Redo). Both are false until the first edit.
+   */
+  onHistory?: (undo: boolean, redo: boolean) => void;
   /** Mod+S: save now (the note is saved as it is typed anyway); never the browser's "Save page". */
   onSave?: () => void;
   /** The note being edited (its path, without `.md`): links are suggested as written from it. */
@@ -230,6 +235,8 @@ export function createEditor(
   const crlf = content.includes("\r\n");
   /** Places waiting for attachments' links, moved by every edit (see Insertion). */
   const places = new Set<{ pos: number }>();
+  /** Whether there is an edit to undo, and one to redo, as last reported (onHistory). */
+  let undoRedo: [boolean, boolean] = [false, false];
 
   function insertion(pos: number): Insertion {
     const place = { pos };
@@ -314,6 +321,11 @@ export function createEditor(
         }),
         EditorView.contentAttributes.of({ autocapitalize: "sentences", autocorrect: "on", spellcheck: "true" }),
         theme,
+        EditorView.updateListener.of((update) => {
+          if (!update.transactions.length) return;
+          const can: [boolean, boolean] = [undoDepth(update.state) > 0, redoDepth(update.state) > 0];
+          if (can[0] !== undoRedo[0] || can[1] !== undoRedo[1]) options.onHistory?.(...(undoRedo = can));
+        }),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
           // Text typed where a link will go stays after the link.

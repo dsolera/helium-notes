@@ -118,8 +118,16 @@ function button(action: EditorAction, onAction: (action: EditorAction) => void, 
   // Only real shortcuts: `[[` and `#` are typed, not pressed.
   if (desktop && keys && /Mod|Tab/.test(keys)) el.setAttribute("aria-keyshortcuts", keys.replace("Mod", "Control"));
   el.append("svg" in label ? icon(label.svg) : h("span", { class: `toolbar-label ${label.class}`, "aria-hidden": "true" }, label.text));
-  el.addEventListener("click", () => onAction(action));
+  // Not `disabled`, which would let a click on it take the focus from the editor.
+  if (action === "undo" || action === "redo") el.setAttribute("aria-disabled", "true");
+  el.addEventListener("click", () => el.getAttribute("aria-disabled") !== "true" && onAction(action));
   return el;
+}
+
+/** Marks Undo and Redo in `bar` as available or not. */
+function markHistory(bar: HTMLElement, undo: boolean, redo: boolean): void {
+  bar.querySelector('[data-action="undo"]')?.setAttribute("aria-disabled", String(!undo));
+  bar.querySelector('[data-action="redo"]')?.setAttribute("aria-disabled", String(!redo));
 }
 
 /** Keeps the focus (and a phone's keyboard) in the editor when the bar is pressed anywhere. */
@@ -132,6 +140,8 @@ export interface Toolbar {
   el: HTMLElement;
   /** Marks a button as working (the location being found): drawn pulsing, `aria-pressed`. */
   setBusy(action: EditorAction, busy: boolean): void;
+  /** Undo and Redo: dimmed, and doing nothing, while there is nothing to undo or redo. */
+  setHistory(undo: boolean, redo: boolean): void;
   destroy(): void;
 }
 
@@ -190,6 +200,7 @@ export function formattingToolbar(shell: Element, onAction: (action: EditorActio
 
   return {
     el,
+    setHistory: (undo, redo) => markHistory(el, undo, redo),
     setBusy(action, busy) {
       const button = el.querySelector(`[data-action="${action}"]`);
       button?.classList.toggle("busy", busy);
@@ -223,6 +234,7 @@ function desktopToolbar(shell: Element, onAction: (action: EditorAction) => void
   (shell.querySelector(".topbar") ?? shell).append(el);
   return {
     el,
+    setHistory: (undo, redo) => markHistory(el, undo, redo),
     setBusy(action, busy) {
       const b = el.querySelector(`[data-action="${action}"]`);
       b?.classList.toggle("busy", busy);

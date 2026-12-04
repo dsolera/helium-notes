@@ -2502,6 +2502,17 @@ button.danger {
   animation: toolbar-busy 1.2s ease-in-out infinite;
 }
 
+/*
+ * Undo and Redo with nothing to undo or redo (toolbar.ts): faint, and no hover or press colour.
+ * After the rules above, which they override.
+ */
+:is(.format-toolbar, .desktop-toolbar) button[aria-disabled="true"] {
+  color: var(--icon);
+  opacity: 0.35;
+  background: none;
+  cursor: default;
+}
+
 @keyframes toolbar-busy {
   50% {
     opacity: 0.35;
