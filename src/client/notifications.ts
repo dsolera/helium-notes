@@ -73,8 +73,8 @@ export function notificationsSection(installed: boolean, changed: () => void): H
     }
     schedule.replaceChildren(
       ...(info.time
-        ? [`Once a day at ${info.time} (${info.timeZone}), while open tasks are overdue or due today. Tapping it opens them. Change the time with `, h("code", {}, "notifications.time"), " in config.yaml, in the data folder."]
-        : ["The daily notification is off (", h("code", {}, "notifications.time: off"), " in config.yaml, in the data folder). Send now still works."]),
+        ? [`Once a day at ${info.time} (${info.timeZone}), while open tasks are overdue or due today. Tapping it opens them. Change the time in `, settingsLink(), "."]
+        : ["The daily notification is off (turned on in ", settingsLink(), "). Send now still works."]),
     );
     sendNote.textContent =
       info.devices === 0
@@ -157,4 +157,9 @@ export function notificationsSection(installed: boolean, changed: () => void): H
     sendNote,
     message,
   );
+}
+
+/** A link to the Settings page, where the notification's time is changed. */
+function settingsLink(): HTMLAnchorElement {
+  return h("a", { href: "/settings/config", "data-nav": true }, "Settings");
 }

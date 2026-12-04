@@ -19,6 +19,7 @@ import { searchView } from "./search-view";
 import { applyTheme } from "./theme";
 import { clearDue, reflectDue, refreshDue, setPageTitle, watchDue } from "./due";
 import { attachmentsView } from "./attachments-view";
+import { settingsView } from "./settings-view";
 import { accountView, loginView, setupView, type View, type ViewContext } from "./views";
 import { wipeLocalData } from "./wipe";
 
@@ -38,6 +39,7 @@ const routes: Record<string, (ctx: ViewContext) => View> = {
   "/search": searchView,
   "/settings/attachments": attachmentsView,
   "/settings/account": accountView,
+  "/settings/config": settingsView,
   [JOURNAL_PAGE]: journalView,
   [SHARE_PAGE]: shareView,
 };

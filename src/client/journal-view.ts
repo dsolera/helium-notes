@@ -65,9 +65,7 @@ export function journalView(): View {
           h(
             "div",
             { class: "card narrow" },
-            h("p", {}, "The journal is off. To turn it on, name its folder, inside the notes folder, in config.yaml in the data folder:"),
-            h("pre", { class: "help-example" }, h("code", {}, "journal:\n  folder: Journal")),
-            h("p", { class: "muted" }, "Markling reads the file again at every use: no restart is needed."),
+            h("p", {}, "The journal is off. Turn it on in ", h("a", { href: "/settings/config", "data-nav": true }, "Settings"), ", naming its folder inside the notes folder."),
           ),
         );
         return;

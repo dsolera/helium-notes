@@ -28,7 +28,7 @@ function todayIcon(now = new Date()): string {
     `<text x="12" y="18.7" text-anchor="middle" font-size="10.5" font-weight="600" fill="currentColor" stroke="none">${now.getDate()}</text></svg>`
   );
 }
-/** Three lines: the menu (due tasks, attachments, theme, account and log out). With a dot while tasks are due (due.ts, styles.css). */
+/** Three lines: the menu (due tasks, attachments, theme, settings, account and log out). With a dot while tasks are due (due.ts, styles.css). */
 const MENU_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16"/><path d="M4 12h16"/><path d="M4 17.5h16"/></svg>';
 
@@ -40,6 +40,9 @@ export const ATTACH_ICON =
 /** A head and shoulders: Account (the devices logged in, the password). */
 const ACCOUNT_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg>';
+/** Three sliders: Settings (the options of config.yaml). */
+const SETTINGS_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9"/><path d="M17 6h3"/><circle cx="15" cy="6" r="2"/><path d="M4 12h3"/><path d="M11 12h9"/><circle cx="9" cy="12" r="2"/><path d="M4 18h11"/><path d="M19 18h1"/><circle cx="17" cy="18" r="2"/></svg>';
 /** A half-filled circle: the theme, light or dark. */
 const THEME_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>';
@@ -122,6 +125,7 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
     h("hr", { role: "separator" }),
     themeChoice(),
     h("hr", { role: "separator" }),
+    menuLink("/settings/config", SETTINGS_ICON, "Settings"),
     menuLink("/settings/account", ACCOUNT_ICON, "Account"),
     h("button", { type: "button", role: "menuitem", onclick: onLogout }, icon(LOGOUT_ICON), "Log out"),
     h("hr", { role: "separator" }),

@@ -1,14 +1,10 @@
-import { api } from "./api";
 import { h } from "./dom";
 import { CHEVRON_ICON, icon } from "./header";
-import { journalInfo } from "./journal";
-import { knownMapsUrl } from "./maps";
-import { localDate } from "../shared/values";
 
 type Row = [code: string, meaning: string];
 
 /** The dialog's sections, in order: the one to open is chosen by the caller (Writing by default). */
-export type HelpSection = "writing" | "search" | "widgets" | "templates" | "keyboard" | "settings";
+export type HelpSection = "writing" | "search" | "widgets" | "templates" | "keyboard";
 
 /** A list of syntax examples: the code, then what it does. */
 function rows(items: Row[]): HTMLUListElement {
@@ -41,7 +37,7 @@ const WRITING: Row[] = [
   ["- [ ] task", "a task, ticked in view mode; ticking one with a due date adds [done: today's date]. Typing [ after a list marker offers the four boxes"],
   ["- [/] task", "in progress (partly done): still open, in the Todo widget and the menu's dot. Ticking it makes it done"],
   ["- [-] task", "cancelled: closed but not done, grey and struck through. Unticking it opens it again"],
-  ["[location: 45.46421, 9.19003]", "a place, latitude then longitude: the pin in the phone toolbar writes where you are (over HTTPS only). It opens the map set by maps in config.yaml"],
+  ["[location: 45.46421, 9.19003]", "a place, latitude then longitude: the pin in the phone toolbar writes where you are (over HTTPS only). It opens the map chosen in Settings"],
   ["[repeat: monthly]", "with a due date: ticking the task adds the next one under it. Also daily, weekly, yearly, every 3 days, weekdays, or days of the week (monday, thursday)"],
   ["==text==", "highlighted"],
   ["Attachments", "while editing, paste, drop or pick files: they go to the Attachments folder next to the note"],
@@ -118,58 +114,6 @@ function example(text: string): HTMLPreElement {
 }
 
 /**
- * Settings in use: what the server says (the journal folder, its today, the map, the notification
- * time, the templates), with where each is changed. Filled once the answers arrive; offline, what is known.
- */
-function settingsSection(open: boolean): HTMLDetailsElement {
-  const list = h("ul", { class: "help-rows" }, h("li", {}, h("span", {}, "Loading…")));
-  const item = (label: string, value: string, meaning: string) => h("li", {}, h("span", { class: "help-label" }, label), code(value), h("span", {}, meaning));
-
-  void Promise.all([
-    journalInfo(),
-    api<{ templates: string[] }>("GET", "/api/templates").catch(() => null),
-    api<{ time: string | null }>("GET", "/api/push").catch(() => null),
-  ]).then(([journal, templates, push]) => {
-    const items = [
-      journal.folder
-        ? item("Journal folder", journal.folder, "set by journal.folder in config.yaml, in the data folder")
-        : item("Journal", "off", "name its folder in journal.folder in config.yaml, in the data folder, to turn it on"),
-      item(
-        "Today",
-        journal.today,
-        journal.today === localDate(new Date())
-          ? "in the server's time zone (TZ): today in searches, templates and the journal. Due colours, the due dot and [done: …] use this device's date"
-          : "in the server's time zone (TZ), which is not this device's: set TZ to change it. Due colours, the due dot and [done: …] use this device's date",
-      ),
-      item("Maps", knownMapsUrl(), "where a [location: …] opens: set by maps in config.yaml, in the data folder; {lat} and {lon} stand for the place"),
-    ];
-    if (push) {
-      items.push(
-        item(
-          "Notifications",
-          push.time ?? "off",
-          push.time
-            ? "the daily notification of tasks due, in the server's time zone (TZ): set by notifications.time in config.yaml; turned on for each device in Account"
-            : "the daily notification of tasks due is off: set notifications.time in config.yaml to a time to send it",
-        ),
-      );
-    }
-    if (templates) {
-      const names = templates.templates;
-      items.push(
-        item(
-          "Templates",
-          names.length ? names.join(", ") : "none",
-          "Markdown files in the templates folder of the data folder; Default is chosen at first, Journal starts the journal entries",
-        ),
-      );
-    }
-    list.replaceChildren(...items);
-  });
-  return section("Settings in use", open, list);
-}
-
-/**
  * The Help dialog, from the menu, the `?` key or a page's own help link (the search page opens
  * it at Search). It opens over the page, which stays as it was, with one section open.
  */
@@ -213,7 +157,6 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
       rows(EDITOR_KEYS),
       note("g h: press g, then h."),
     ),
-    settingsSection(open === "settings"),
     h("div", { class: "dialog-actions" }, h("button", { type: "button", class: "primary", onclick: () => dialog.close() }, "Close")),
   );
   dialog.addEventListener("close", () => dialog.remove());

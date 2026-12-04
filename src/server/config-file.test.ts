@@ -1,0 +1,92 @@
+import { expect, test } from "bun:test";
+import { MAP_CHOICES } from "../shared/config-options";
+import { ConfigEditError, editConfig } from "./config-file";
+import { DEFAULT_CONFIG, parseConfig } from "./settings";
+
+const OSM = MAP_CHOICES[1]!.url;
+
+test("the first config.yaml has only the header changed from before, and sets nothing", () => {
+  expect(DEFAULT_CONFIG).toStartWith("# Markling configuration.");
+  expect(DEFAULT_CONFIG).toContain('#journal:\n#  folder: Journal\n\n# Files and folders');
+  expect(DEFAULT_CONFIG).toEndWith('#notifications:\n#  time: "07:30"\n');
+  const { error, options } = parseConfig(DEFAULT_CONFIG);
+  expect(error).toBeNull();
+  expect(Object.values(options).every((o) => !o.set && !o.invalid)).toBe(true);
+});
+
+test("an option missing goes under its commented-out example, the rest of the file unchanged", () => {
+  const out = editConfig(DEFAULT_CONFIG, { "journal.folder": "Diary/Daily" }, []);
+  expect(out).toBe(DEFAULT_CONFIG.replace("#  folder: Journal\n", "#  folder: Journal\njournal:\n  folder: Diary/Daily\n"));
+  expect(parseConfig(out).options["journal.folder"]).toEqual({ set: true, value: "Diary/Daily", invalid: null });
+});
+
+test("each option set in the first config.yaml reads back, and back to the default gives the file again", () => {
+  const set = { "journal.folder": "Journal", ignore: ["@eaDir", "*.tmp"], maps: OSM, "notifications.time": "07:30" };
+  const out = editConfig(DEFAULT_CONFIG, set, []);
+  const { options } = parseConfig(out);
+  expect(options.ignore.value).toEqual(["@eaDir", "*.tmp"]);
+  expect(options.maps.value).toBe(OSM);
+  expect(options["notifications.time"].value).toBe("07:30");
+  expect(out).toContain('#maps: "https://maps.apple.com/?ll={lat},{lon}&q={lat},{lon}"\nmaps: "' + OSM + '"\n');
+  expect(out).toContain('ignore:\n  - "@eaDir"\n  - "*.tmp"\n');
+  expect(editConfig(out, {}, ["journal.folder", "ignore", "maps", "notifications.time"])).toBe(DEFAULT_CONFIG);
+});
+
+test("a value already there is replaced in place, keeping the comment after it", () => {
+  const text = "# mine\njournal:\n  folder: Diary   # where I write\n\nmaps: 'http://x/{lat}/{lon}' # old\n";
+  const out = editConfig(text, { "journal.folder": "Days", maps: OSM }, []);
+  expect(out).toBe(`# mine\njournal:\n  folder: Days   # where I write\n\nmaps: "${OSM}" # old\n`);
+});
+
+test("the time is written in quotes, off too, and names that YAML would read otherwise are quoted", () => {
+  expect(editConfig("notifications:\n  time: 7:30\n", { "notifications.time": "off" }, [])).toBe('notifications:\n  time: "off"\n');
+  expect(parseConfig(editConfig("", { "journal.folder": "2026" }, [])).options["journal.folder"].value).toBe("2026");
+  expect(editConfig("", { "journal.folder": "Yes" }, [])).toContain('  folder: "Yes"\n');
+  expect(editConfig("", { ignore: [] }, [])).toContain("\nignore: []\n");
+});
+
+test("a file without the examples gets the explanation and examples at the end", () => {
+  const out = editConfig("journal:\n  folder: Diary\n", { "notifications.time": "06:00" }, []);
+  expect(out).toStartWith("journal:\n  folder: Diary\n\n# Notifications of tasks due:");
+  expect(out).toEndWith('#notifications:\n#  time: "07:30"\nnotifications:\n  time: "06:00"\n');
+});
+
+test("back to the default, without its example in the file, comments the option out; set again, it goes under it", () => {
+  const out = editConfig("ignore:\n  - a\n  - b\nmaps: x\n", {}, ["ignore"]);
+  expect(out).toBe("#ignore:\n#  - a\n#  - b\nmaps: x\n");
+  expect(editConfig(out, { ignore: ["c"] }, [])).toBe('#ignore:\n#  - a\n#  - b\nignore:\n  - "c"\nmaps: x\n');
+});
+
+test("an option among others under the same key: only its line goes, or is added", () => {
+  const text = "notifications:\n  sound: bell\n  time: \"07:00\"\n";
+  expect(editConfig(text, {}, ["notifications.time"])).toBe("notifications:\n  sound: bell\n#  time: \"07:00\"\n");
+  expect(editConfig("notifications:\n  sound: bell\n", { "notifications.time": "09:15" }, [])).toBe(
+    'notifications:\n  sound: bell\n  time: "09:15"\n',
+  );
+});
+
+test("empty keys and one-line mappings", () => {
+  expect(editConfig("journal:\nmaps: x\n", { "journal.folder": "Diary" }, [])).toBe("journal:\n  folder: Diary\nmaps: x\n");
+  expect(editConfig("journal:\n  folder:\n", { "journal.folder": "Diary" }, [])).toBe("journal:\n  folder: Diary\n");
+  expect(editConfig('notifications: {time: "07:30"}\n', { "notifications.time": "08:30" }, [])).toBe('notifications: {time: "08:30"}\n');
+  expect(() => editConfig("notifications: {sound: bell}\n", { "notifications.time": "08:30" }, [])).toThrow(ConfigEditError);
+});
+
+test("a file that is not valid YAML, or not options, is never changed", () => {
+  for (const text of ["journal: [\n", "- a\n- b\n", "maps: x\nmaps: y\n"]) {
+    expect(() => editConfig(text, { maps: OSM }, [])).toThrow(ConfigEditError);
+  }
+});
+
+test("options Markling does not know, and the last line without a line break, stay", () => {
+  const out = editConfig("theme: dark\nmaps: x", { maps: OSM }, []);
+  expect(out).toBe(`theme: dark\nmaps: "${OSM}"`);
+  expect(editConfig("theme: dark", { "journal.folder": "Diary" }, [])).toStartWith("theme: dark\n\n# Journal:");
+});
+
+test("an example uncommented by hand goes back to being an example; a value of the page's own is taken out", () => {
+  const byHand = DEFAULT_CONFIG.replace('#maps: "https://maps.apple', 'maps: "https://maps.apple');
+  expect(editConfig(byHand, {}, ["maps"])).toBe(DEFAULT_CONFIG);
+  const custom = editConfig(DEFAULT_CONFIG, { maps: "https://example.com/{lat}/{lon}" }, []);
+  expect(editConfig(custom, {}, ["maps"])).toBe(DEFAULT_CONFIG);
+});

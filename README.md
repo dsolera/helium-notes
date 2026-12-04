@@ -15,7 +15,7 @@ The full specification is [Requirements.md](Requirements.md); why things are the
 
 Both setups below are supported and run the same container. Put a reverse proxy with HTTPS in front of it.
 
-All application data (notes, journal, attachments, the search index, `config.yaml`, the password hash and login sessions) lives in the single `/data` volume. Markling creates what is missing on the first start: the notes and templates folders, and `config.yaml` with its options commented out. Back up that folder and nothing else; the container itself holds no state. The Account page also downloads it as a ZIP file named with the date and time, without the search index (Markling rebuilds it) and the login sessions (every device logs in again): unzip it into an empty data folder to restore it.
+All application data (notes, journal, attachments, the search index, `config.yaml`, the password hash and login sessions) lives in the single `/data` volume. Markling creates what is missing on the first start: the notes and templates folders, and `config.yaml` with its options commented out. **Settings**, in the menu, changes those options from the app: it saves them to `config.yaml`, touching only the options changed and keeping the file's comments, so the file can still be edited by hand (a page opened before a hand edit refuses to save over it, and shows the file as it is). Environment variables (port, user and group, `TZ`, trusted proxies) are not on that page. Back up that folder and nothing else; the container itself holds no state. The Account page also downloads it as a ZIP file named with the date and time, without the search index (Markling rebuilds it) and the login sessions (every device logs in again): unzip it into an empty data folder to restore it.
 
 With Docker Compose, using [compose.image.yaml](compose.image.yaml) (copy it next to the data folder, or set the variables listed at its top):
 
@@ -93,7 +93,7 @@ Reload the page to see it. An icon already added to a home screen keeps its old 
 
 ### Ignored files
 
-Files and folders whose names start with a dot (`.git`) are always skipped. `ignore` in `/data/config.yaml` lists more names to skip at any depth, with `*` and `?` as wildcards: they are not listed, indexed or opened, and no note can be created among them. Without the option the list is `@eaDir` and `#recycle`: the thumbnail folders a Synology NAS adds to every folder it indexes, and its recycle bin. Setting it replaces that list, so keep them in it if you need them (quoted: YAML reads an unquoted `#` as a comment); `ignore: []` skips only dot names. A change is picked up by the index at its next periodic re-scan (every 5 minutes), or at once on a restart; the listing and opening files follow it at once.
+Files and folders whose names start with a dot (`.git`) are always skipped. `ignore` in `/data/config.yaml` lists more names to skip at any depth, with `*` and `?` as wildcards: they are not listed, indexed or opened, and no note can be created among them. Without the option the list is `@eaDir` and `#recycle`: the thumbnail folders a Synology NAS adds to every folder it indexes, and its recycle bin. Setting it replaces that list, so keep them in it if you need them (quoted: YAML reads an unquoted `#` as a comment); `ignore: []` skips only dot names. Settings changes the list too, one name per line. A change made there re-scans the notes at once; one made by hand is picked up by the index at its next periodic re-scan (every 5 minutes), or at once on a restart; the listing and opening files follow it at once.
 
 ```yaml
 ignore:
@@ -168,7 +168,7 @@ A `#tag` anywhere in a note tags it (`#project`, `#myTag`); `#garden/veg` is nes
 
 An attribute is `[name: value]` (`[status: active]`, `[servings: 4]`). Written in a list item, it belongs to that item, otherwise to the note. Values are compared as dates, numbers or text in searches (`status:active`, `servings>2`). `due`, `repeat` and `done` have a meaning of their own: see Tasks and due dates.
 
-`[location: 45.46421, 9.19003]` is a place: latitude, then longitude, in decimal degrees. On a phone, the pin in the editor's toolbar finds where you are (it waits up to a minute for the GPS to settle within 20 m, while the toast offers the position found so far, such as "Use ±107 m"; tap the pin again to cancel) and writes it where the cursor was. Browsers only give the position to a page over HTTPS, so the pin does not show on a server opened over plain HTTP. In view mode, a location opens Google Maps in a new tab (the app, on a phone that has it). `maps` in `/data/config.yaml` sets another map: an address in which `{lat}` and `{lon}` stand for the place, for example `"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=17/{lat}/{lon}"` (OpenStreetMap) or `"https://maps.apple.com/?ll={lat},{lon}&q={lat},{lon}"` (Apple Maps; on Windows, its website). The `config.yaml` Markling creates has these lines commented out; one made by an earlier version does not, so add the line yourself.
+`[location: 45.46421, 9.19003]` is a place: latitude, then longitude, in decimal degrees. On a phone, the pin in the editor's toolbar finds where you are (it waits up to a minute for the GPS to settle within 20 m, while the toast offers the position found so far, such as "Use ±107 m"; tap the pin again to cancel) and writes it where the cursor was. Browsers only give the position to a page over HTTPS, so the pin does not show on a server opened over plain HTTP. In view mode, a location opens Google Maps in a new tab (the app, on a phone that has it). **Settings** chooses another map (OpenStreetMap, Apple Maps, or an address of your own), or `maps` in `/data/config.yaml` does: an address in which `{lat}` and `{lon}` stand for the place, for example `"https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=17/{lat}/{lon}"` (OpenStreetMap) or `"https://maps.apple.com/?ll={lat},{lon}&q={lat},{lon}"` (Apple Maps; on Windows, its website). The `config.yaml` Markling creates has these lines commented out; one made by an earlier version does not, so add the line yourself.
 
 ### Links and images
 
@@ -205,7 +205,7 @@ The values: `daily`, `weekly`, `monthly`, `yearly`; `every 3 days` (or weeks, mo
 
 Open tasks that are overdue or due today put a dot on the menu button: red when any is overdue, amber when they are only due today. **Due**, at the top of the menu, shows both counts and opens those tasks (`is:open due<=` today's date). The same dot is drawn on the tab's icon, so it shows in pinned tabs too. Their number also shows before the page title, `(3) Home`, and on the installed app's icon in browsers that support it (Chrome and Edge on a computer, Safari on iPhone; Chrome on Android and Firefox do not). "Today" is the device's date, as for the colours of due dates; a note's own `[due: …]` is not counted.
 
-**Notifications.** Over HTTPS, a device can also get a notification once a day while tasks are overdue or due today: "1 overdue, 3 due today", with the first three tasks; tapping it opens them. Turn it on in **Account** → Notifications, on each device that should get it (on an iPhone or iPad, first add Markling to the Home Screen and open it from there). It is sent at 08:00 in `TZ`, on the server's date; set another time, or `off`, in `/data/config.yaml`:
+**Notifications.** Over HTTPS, a device can also get a notification once a day while tasks are overdue or due today: "1 overdue, 3 due today", with the first three tasks; tapping it opens them. Turn it on in **Account** → Notifications, on each device that should get it (on an iPhone or iPad, first add Markling to the Home Screen and open it from there). It is sent at 08:00 in `TZ`, on the server's date; set another time, or turn it off, in **Settings**, or in `/data/config.yaml`:
 
 ```yaml
 notifications:
@@ -281,7 +281,7 @@ Anything else between `{{ }}` stays as written. `Default.md` is the default temp
 
 ### Journal
 
-The journal is off until its folder is set in `/data/config.yaml` (read again at every use, no restart needed); a nested folder works too. Markling creates `config.yaml` at startup when it is missing, with these lines commented out: remove the `#` from them to turn the journal on.
+The journal is off until it is turned on in **Settings**, naming its folder, or its folder is set in `/data/config.yaml` (read again at every use, no restart needed); a nested folder works too. Markling creates `config.yaml` at startup when it is missing, with these lines commented out: remove the `#` from them to turn the journal on.
 
 ```yaml
 journal:
@@ -313,7 +313,7 @@ Installed on Android from Chrome (or another Chromium browser: Edge, Samsung Int
 
 ### Keyboard shortcuts
 
-With a keyboard: `/` search, `n` new note, `e` edit, `t` today's journal entry, `g h`, `g j`, `g s` go to Home, the journal and search, `?` Help. While editing: Ctrl+Enter or Escape for Done, Ctrl+S to save now, Ctrl+B, Ctrl+I, Ctrl+E and Ctrl+Shift+X for bold, italic, code and strikethrough, Ctrl+K for a link (⌘ on a Mac). The **Help** dialog, at the bottom of the menu, lists them with a summary of the syntax and the settings in use.
+With a keyboard: `/` search, `n` new note, `e` edit, `t` today's journal entry, `g h`, `g j`, `g s` go to Home, the journal and search, `?` Help. While editing: Ctrl+Enter or Escape for Done, Ctrl+S to save now, Ctrl+B, Ctrl+I, Ctrl+E and Ctrl+Shift+X for bold, italic, code and strikethrough, Ctrl+K for a link (⌘ on a Mac). The **Help** dialog, at the bottom of the menu, lists them with a summary of the syntax.
 
 ## Development
 
