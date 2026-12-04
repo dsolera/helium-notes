@@ -20,6 +20,22 @@ if [ "$(id -u)" = "0" ]; then
   # Only the top-level folder: existing notes are never chowned.
   chown "$PUID:$PGID" "$DATA_DIR"
 
+  # A volume mounted inside the data folder (a shared folder at /data/notes/Shared)
+  # makes Docker create the missing folders on the way to it as root (/data/notes)
+  # before the container starts. Those still owned by root are given to the user
+  # too; never the mounted folder itself, nor anything in it.
+  while read -r _ _ _ _ mnt _; do
+    case "$mnt" in "$DATA_DIR"/*) ;; *) continue ;; esac
+    dir=$(dirname "$mnt")
+    while [ "$dir" != "$DATA_DIR" ]; do
+      if [ "$(stat -c %u "$dir")" = "0" ]; then
+        chown "$PUID:$PGID" "$dir"
+        echo "Gave $dir to $PUID:$PGID (created by Docker as root for the volume at $mnt)"
+      fi
+      dir=$(dirname "$dir")
+    done
+  done < /proc/self/mountinfo
+
   exec setpriv --reuid="$PUID" --regid="$PGID" --clear-groups -- "$@"
 fi
 

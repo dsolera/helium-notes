@@ -42,7 +42,11 @@ async function main(): Promise<void> {
     console.error(
       `Cannot write to the data folder ${config.dataDir} (${err.code}: ${err.path ?? err.message}).\n` +
         `It must be writable by the user the server runs as${uid === undefined ? "" : ` (UID ${uid})`}. ` +
-        `In development, Docker creates a missing ./data as root: in the repository folder, run\n` +
+        `Docker creates missing folders as root: the data folder, and the folders on the way to a volume mounted inside it ` +
+        `(notes/ for one at notes/Shared). Started as root with PUID and PGID, the container fixes those itself; ` +
+        `with --user (or user: in Compose), create them first, or give them to that user on the host:\n` +
+        `  sudo chown "$(id -u):$(id -g)" <the folder>\n` +
+        `In development, in the repository folder:\n` +
         `  sudo chown -R "$(id -u):$(id -g)" data`,
     );
     process.exit(1);

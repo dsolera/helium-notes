@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ensureDataDirs } from "./storage";
@@ -34,6 +34,23 @@ test("later starts: a Home.md deleted on purpose is not written again", async ()
   await rm(join(dataDir, "notes", "Home.md"));
   await ensureDataDirs(dataDir);
   expect(await readdir(join(dataDir, "notes"))).toEqual([]);
+});
+
+test("first start with a notes folder Docker made for a mounted volume: Home.md is written all the same", async () => {
+  await mkdir(join(dataDir, "notes", "Shared"), { recursive: true });
+  await writeFile(join(dataDir, "notes", "Shared", "Groceries.md"), "Milk.\n");
+  await ensureDataDirs(dataDir);
+  expect(await readFile(join(dataDir, "notes", "Home.md"), "utf8")).toBe(HOME_CONTENT);
+});
+
+test("a notes folder the server cannot write to is refused at once", async () => {
+  await mkdir(join(dataDir, "notes"));
+  await chmod(join(dataDir, "notes"), 0o555);
+  try {
+    await expect(ensureDataDirs(dataDir)).rejects.toMatchObject({ code: "EACCES" });
+  } finally {
+    await chmod(join(dataDir, "notes"), 0o755);
+  }
 });
 
 test("config.yaml: written again when missing, as the default changes nothing: the journal stays off, without warnings", async () => {

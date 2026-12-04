@@ -140,6 +140,7 @@ docker run -d --name markling-alice --restart unless-stopped \
 ```
 
 * **Same owner:** give every container the same `PUID` and `PGID`, or make the shared folder writable by a group they all share, or saves in it fail.
+* **First start:** to mount the shared folder, Docker first creates the missing `notes` folder in the person's data folder, as root. Started with `PUID` and `PGID` (as above), the container gives it to that user, and says so in its log. Started with `--user` (`user:` in Compose), it cannot: create `notes` in each data folder before the first start (`mkdir -p /path/to/alice/notes`), or Markling stops and says which folder to fix.
 * **Same host:** a change made in one container appears in the others at once, as the kernel tells each one. On a network share (SMB, NFS) it appears at the next re-scan, within 5 minutes.
 * **Edits at the same time:** a save based on an older version of a note is refused, as for two devices of one person, and the editor shows the conflict.
 * **Moves:** notes and attachments move into and out of the shared folder as between any folders, keeping their modification time. The folder itself cannot be renamed or removed from Markling: emptied, it stays.
