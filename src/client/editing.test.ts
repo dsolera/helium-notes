@@ -366,6 +366,16 @@ describe("autosave", () => {
     expect(s.version).toBe("v1");
   });
 
+  test("a new journal entry, opened with its saved content unknown, is created untouched", async () => {
+    // As note-view.ts opens one: the editor hands the saver what it opened with.
+    const srv = server(null);
+    const { s } = saver(srv, memoryDrafts(), null);
+    s.change("# 2026-12-04\n\n#journal\n");
+    await s.flush();
+    expect(srv.calls).toEqual([{ content: "# 2026-12-04\n\n#journal\n", base: null }]);
+    expect(s.isSaved).toBe(true);
+  });
+
   test("discarding drops unsaved edits and the draft, and reports what a save already made", async () => {
     const srv = server(null);
     const { s, drafts } = saver(srv, memoryDrafts(), "# New\n\n");

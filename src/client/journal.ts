@@ -64,8 +64,8 @@ export async function journalInfo(): Promise<JournalInfo> {
 
 /**
  * Today (Requirements: 25): opens today's journal entry in the editor, ready to write. When there
- * is none yet, the note view starts it from the journal template, and the file is only created
- * once something is written.
+ * is none yet, the note view starts it from the journal template and saves it at once, typed in
+ * or not (Discard deletes it).
  * With the journal off, the calendar page, which says how to turn it on.
  */
 export async function openToday(ctx: ViewContext): Promise<void> {

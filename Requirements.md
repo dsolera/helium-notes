@@ -97,7 +97,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 25. A **Today** action opens the journal note for the current day in the editor, ready to write, creating it from a configurable template if it does not exist.
     * The journal is **off unless its folder is set** (`journal.folder` in `config.yaml`). While it is off, Today and the journal page are not shown, and notes named by a date are ordinary notes.
     * The template is `Journal.md` among the templates (a magic name, like `Default.md`), created on the first start; without it, a built-in one with the same content. Its dates (`{{date}}`, `{{weekday}}`) are the entry's day. It is used for a journal entry however it is opened: Today, a link, or its address.
-    * As for any new note, the file is created only once something is written: a day where nothing is written has no entry.
+    * Unlike other new notes, created only once something is written, a new entry is saved with its template as soon as it opens, however it is opened, even when nothing is typed in it. Discard, while editing, deletes it again.
 26. Journal notes are ordinary notes, stored one per day in the journal folder of the notes (for example `notes/Journal/2026-11-24.md`), set by `journal.folder` in `config.yaml`.
     * Not every day has an entry. An entry links to the previous and the next entries that exist, skipping the days without one.
     * **Journal** in the menu opens a calendar of the month (`/calendar`, a page of its own), the days with an entry highlighted and today marked, with the previous and next months. Any day opens its entry (a day without one starts it, as Today does). With the journal off, the page only says how to turn it on.

@@ -146,7 +146,8 @@ const STATUS_LABEL: Partial<Record<SaveState, string>> = {
 /**
  * A note: view mode (rendered Markdown, tasks can be checked) and edit mode (CodeMirror, saved
  * automatically). Opening a note that does not exist yet starts editing it; the file is created
- * by the first save, so nothing is created when nothing is typed (Requirements: 13).
+ * by the first save, so nothing is created when nothing is typed (Requirements: 13). A journal
+ * entry is the exception: it is saved with its template at once, typed in or not (Requirements: 25).
  *
  * Home (`Home.md`, shown at `/`: shared/home.ts) is edited like any other note, but has no
  * rename or delete. When it is missing, it is offered with its first content, in one tap.
@@ -188,6 +189,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   let note: Note | null = null;
   /** What a note that does not exist yet starts as (the blank template, once loaded). */
   let blank = `# ${name}\n\n`;
+  /** Whether this note is a journal entry (named by a date in the journal folder), once loaded. */
+  let isEntry = false;
   let notes: string[] = [];
   /** Every other file in the notes folder, to resolve embeds (`![[file]]`). */
   let filePaths: string[] = [];
@@ -269,6 +272,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       void keepIndex(notes, filePaths);
       backlinks = links?.backlinks ?? null;
       const date = journalFolder && entryDate(path, journalFolder);
+      isEntry = Boolean(journalFolder && date);
       if (journalFolder && date) journal.replaceChildren(journalNav(notes, journalFolder, date));
     } catch (err) {
       // Lost the server since the app checked it: the copy kept on this device, if any.
@@ -304,14 +308,18 @@ export function noteView(path: string, ctx: ViewContext): View {
     }
     // A new note starts as the blank template: its name as the heading, or Default.md; a journal
     // entry as Journal.md, with its own date (templates.ts).
-    blank = await api<{ content: string }>("GET", `/api/template?path=${enc}&title=${encodeURIComponent(name)}`).then(
+    const template = await api<{ content: string }>("GET", `/api/template?path=${enc}&title=${encodeURIComponent(name)}`).then(
       (r) => r.content,
-      () => blank, // Offline: the name alone.
+      () => null, // Offline: the name alone.
     );
+    if (template !== null) blank = template;
     if (closed) return;
     setAction("edit");
     if (draft) setBody(h("p", { class: "muted" }, "This note does not exist yet."));
-    else void edit(blank, null, blank);
+    // A journal entry is saved at once with its template, so the day has its entry even when
+    // nothing is typed (its saved content unknown: the editor saves what it opened with).
+    // Discard still deletes it. Not without the template: that would save the name alone.
+    else void edit(blank, null, isEntry && template !== null ? null : blank);
   }
 
   /**
