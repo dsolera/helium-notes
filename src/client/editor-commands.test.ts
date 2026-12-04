@@ -24,13 +24,13 @@ function run(doc: string, command: (s: EditorState) => TransactionSpec): string 
 }
 
 describe("task", () => {
-  test("plain text, list items and empty lines become tasks", () => {
-    expect(run("Buy milk|", toggleTask)).toBe("- [ ] Buy milk|");
+  test("plain text, list items and empty lines become tasks: new items with *, items keeping their marker", () => {
+    expect(run("Buy milk|", toggleTask)).toBe("* [ ] Buy milk|");
     expect(run("- Buy milk|", toggleTask)).toBe("- [ ] Buy milk|");
     expect(run("1. Buy milk|", toggleTask)).toBe("1. [ ] Buy milk|");
-    expect(run("|", toggleTask)).toBe("- [ ] |");
-    expect(run("  nested|", toggleTask)).toBe("  - [ ] nested|");
-    expect(run("> quoted|", toggleTask)).toBe("> - [ ] quoted|");
+    expect(run("|", toggleTask)).toBe("* [ ] |");
+    expect(run("  nested|", toggleTask)).toBe("  * [ ] nested|");
+    expect(run("> quoted|", toggleTask)).toBe("> * [ ] quoted|");
   });
 
   test("a task becomes a plain list item again, checked or not", () => {
@@ -41,7 +41,7 @@ describe("task", () => {
   });
 
   test("every selected line, only once", () => {
-    expect(run("^a\nb^\nc", toggleTask)).toBe("- [ ] ^a\n- [ ] b^\nc");
+    expect(run("^a\nb^\nc", toggleTask)).toBe("* [ ] ^a\n* [ ] b^\nc");
   });
 });
 
@@ -173,12 +173,12 @@ describe("lists", () => {
   const bullet = (s: EditorState) => toggleList(s, "bullet");
   const number = (s: EditorState) => toggleList(s, "number");
 
-  test("text becomes a bulleted list, and back", () => {
-    expect(run("Seeds|", bullet)).toBe("- Seeds|");
+  test("text becomes a bulleted list with *, and back (from any bullet)", () => {
+    expect(run("Seeds|", bullet)).toBe("* Seeds|");
     expect(run("- Seeds|", bullet)).toBe("Seeds|");
     expect(run("* Seeds|", bullet)).toBe("Seeds|");
-    expect(run("  > Seeds|", bullet)).toBe("  > - Seeds|");
-    expect(run("^Seeds\nSoil^", bullet)).toBe("- ^Seeds\n- Soil^");
+    expect(run("  > Seeds|", bullet)).toBe("  > * Seeds|");
+    expect(run("^Seeds\nSoil^", bullet)).toBe("* ^Seeds\n* Soil^");
   });
 
   test("text becomes a numbered list, and back", () => {
@@ -193,11 +193,11 @@ describe("lists", () => {
 
   test("one kind of list becomes the other, tasks keeping their box", () => {
     expect(run("^- Seeds\n- [ ] Soil^", number)).toBe("^1. Seeds\n2. [ ] Soil^");
-    expect(run("1. [x] Seeds|", bullet)).toBe("- [x] Seeds|");
+    expect(run("1. [x] Seeds|", bullet)).toBe("* [x] Seeds|");
   });
 
   test("a mix of text and items all become items", () => {
-    expect(run("^- Seeds\nSoil^", bullet)).toBe("^- Seeds\n- Soil^");
+    expect(run("^- Seeds\nSoil^", bullet)).toBe("^* Seeds\n* Soil^");
   });
 
   test("taking the list away takes a task's box too", () => {

@@ -13,8 +13,14 @@ const LIST_ITEM = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+)/;
 const PREFIX = /^(\s*(?:>\s*)*)/;
 
 /**
+ * The marker the toolbar writes for a new bulleted item or task (the user's choice: `*`, not `-`).
+ * Items already written keep theirs.
+ */
+export const BULLET = "*";
+
+/**
  * Makes each selected line a task, or a task back into a plain list item: `text` becomes
- * `- [ ] text`, `- text` becomes `- [ ] text`, and `- [ ] text` becomes `- text`.
+ * `* [ ] text`, `- text` becomes `- [ ] text` (keeping its marker), and `- [ ] text` becomes `- text`.
  */
 export function toggleTask(state: EditorState): TransactionSpec {
   const changes: { from: number; to?: number; insert?: string }[] = [];
@@ -28,7 +34,7 @@ export function toggleTask(state: EditorState): TransactionSpec {
         const item = LIST_ITEM.exec(line.text);
         if (task) changes.push({ from: line.from + task[1]!.length, to: line.from + task[0].length });
         else if (item) changes.push({ from: line.from + item[1]!.length, insert: "[ ] " });
-        else changes.push({ from: line.from + PREFIX.exec(line.text)![1]!.length, insert: "- [ ] " });
+        else changes.push({ from: line.from + PREFIX.exec(line.text)![1]!.length, insert: `${BULLET} [ ] ` });
       }
       pos = line.to + 1;
     }
@@ -213,7 +219,7 @@ export function toggleQuote(state: EditorState): TransactionSpec {
 const ITEM = /^(\s*(?:>\s*)*)([-*+]|\d+[.)])(\s+)/;
 
 /**
- * Makes the selected lines a bulleted (`-`) or numbered (`1.`) list. When all of them are that
+ * Makes the selected lines a bulleted (`*`, BULLET) or numbered (`1.`) list. When all of them are that
  * kind of list already, they become plain text again (a task's box goes too). Otherwise text
  * gets the marker, and items of the other kind change marker, tasks keeping their box. Numbers
  * run on from a numbered item just above at the same indent, else from 1.
@@ -235,7 +241,7 @@ export function toggleList(state: EditorState, kind: "bullet" | "number"): Trans
     }
     const indent = item ? item[1]! : PREFIX.exec(line.text)![1]!;
     if (n === 1 && kind === "number" && above && /^\d/.test(above[2]!) && above[1] === indent) n = parseInt(above[2]!) + 1;
-    const marker = kind === "bullet" ? "-" : `${n++}.`;
+    const marker = kind === "bullet" ? BULLET : `${n++}.`;
     const from = line.from + indent.length;
     return item ? { from, to: from + item[2]!.length + item[3]!.length, insert: marker + " " } : { from, insert: marker + " " };
   });

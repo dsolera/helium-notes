@@ -125,7 +125,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 
 31. Markling is an installable Progressive Web App.
 32. The mobile layout is designed first: bottom navigation, touch targets of at least 44px, no interactions that depend on hover, correct handling of the on-screen keyboard and screen safe areas.
-33. While editing on a phone, a formatting toolbar sits above the on-screen keyboard: task, wikilink, tag, due date, attachment, location, heading and undo fill the screen, undo at its right edge; then redo, bulleted list, numbered list, indent, outdent, bold, italic, highlight, web link, quote, inline code and code block.
+33. While editing on a phone, a formatting toolbar sits above the on-screen keyboard: task, wikilink, tag, due date, attachment, location, heading and undo fill the screen, undo at its right edge; then redo, bulleted list, numbered list, indent, outdent, bold, italic, highlight, web link, quote, inline code and code block. New bulleted items and tasks are written with `*` (`* [ ] task`); items already written keep their marker.
     * Undo is dimmed, and does nothing, until the note has an edit to undo; Redo, until there is an undone edit to redo. On a computer too.
     * It is one row that scrolls sideways when the buttons do not fit, the edge with hidden buttons faded; when they all fit (a tablet, landscape), they are centred.
     * On a computer, the toolbar is a second row of the top bar while editing, with every button at once, strikethrough too, in groups (undo and redo; text; blocks, inline code beside code block; links and attributes), wrapping onto another row in a narrow window rather than scrolling. Each tooltip gives the button's keyboard shortcut.
