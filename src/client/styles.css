@@ -658,14 +658,17 @@ button.danger {
   margin-top: 0.5rem;
 }
 
-/* Save and Discard: always kept in sight at the bottom of the page, usable while something is changed. */
+/*
+ * Save and Discard: always kept in sight at the bottom of the page, usable while something is
+ * changed. The row is a dialog's (.dialog-actions: Discard then Save, sharing the width on
+ * phones); here only what keeps it in sight. The bottom margin takes back the page's bottom padding (.content), so at the end of
+ * the page the bar is where it sits while stuck: otherwise it slid up by that padding in the
+ * last bit of scrolling.
+ */
 .settings-save {
   position: sticky;
   bottom: 0;
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
+  margin-bottom: calc(-1rem - env(safe-area-inset-bottom));
   padding: 0.75rem 0;
   background: var(--bg);
   border-top: 1px solid var(--border);
@@ -2250,9 +2253,18 @@ button.danger {
     padding-bottom: 1rem;
   }
 
-  /* Settings' Save and Discard stay above the bar, and at the bottom while the keyboard hides it. */
+  /*
+   * Settings' Save and Discard stay above the bar, and at the bottom while the keyboard hides it.
+   * Edge to edge, as the bar under them, so their line and background reach the screen's sides.
+   * The bottom margin takes back the 1rem the page keeps above the bar (.content, here).
+   */
   .settings-save {
     bottom: 3.25rem;
+    margin-right: calc(-1rem - env(safe-area-inset-right));
+    margin-bottom: -1rem;
+    margin-left: calc(-1rem - env(safe-area-inset-left));
+    padding-right: calc(1rem + env(safe-area-inset-right));
+    padding-left: calc(1rem + env(safe-area-inset-left));
   }
 
   .keyboard-open .settings-save {

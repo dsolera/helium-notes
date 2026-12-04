@@ -135,7 +135,7 @@ export function settingsView(): View {
   const message = h("p", { class: "error", role: "alert" });
   const save = h("button", { type: "submit", class: "primary" }, "Save");
   const discard = h("button", { type: "button", onclick: () => state && show(state) }, "Discard");
-  const bar = h("div", { class: "settings-save" }, discard, save);
+  const bar = h("div", { class: "dialog-actions settings-save" }, discard, save);
 
   const changed = () => {
     // Always shown; usable only while something is changed (and the settings can be saved).
