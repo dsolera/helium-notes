@@ -8,7 +8,7 @@
  */
 import { autocompletion, startCompletion } from "@codemirror/autocomplete";
 import { taskCompletion } from "./task-completion";
-import { defaultKeymap, history, historyKeymap, indentWithTab, undo } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, redo, undo } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
@@ -17,7 +17,18 @@ import { EditorView, keymap, type KeyBinding } from "@codemirror/view";
 import { classHighlighter, tags as t } from "@lezer/highlight";
 import { api } from "./api";
 import { h } from "./dom";
-import { insertDue, insertLink, insertTag, insertWikilink, toggleTask, toggleWrap } from "./editor-commands";
+import {
+  cycleHeading,
+  insertCodeBlock,
+  insertDue,
+  insertLink,
+  insertTag,
+  insertWikilink,
+  toggleList,
+  toggleQuote,
+  toggleTask,
+  toggleWrap,
+} from "./editor-commands";
 import { hangingIndentPlugin } from "./editor-indent";
 import { noteSpacingPlugin } from "./editor-spacing";
 import { htmlToMarkdown } from "./paste-html";
@@ -38,7 +49,27 @@ import {
 } from "./markdown-syntax";
 
 /** The actions of the phone formatting toolbar. */
-export type EditorAction = "undo" | "task" | "wikilink" | "tag" | "due" | "location" | "attach";
+export type EditorAction =
+  | "undo"
+  | "redo"
+  | "task"
+  | "wikilink"
+  | "tag"
+  | "due"
+  | "indent"
+  | "outdent"
+  | "location"
+  | "attach"
+  | "heading"
+  | "bold"
+  | "italic"
+  | "highlight"
+  | "link"
+  | "quote"
+  | "bullets"
+  | "numbers"
+  | "code"
+  | "codeblock";
 
 /**
  * Where the links to files being attached go: a place in the text that follows the edits made
@@ -330,10 +361,29 @@ export function createEditor(
     },
     run(action) {
       if (action === "undo") undo(view);
+      else if (action === "redo") redo(view);
+      // As Tab and Shift+Tab, which phone keyboards lack: nests list items and tasks.
+      else if (action === "indent") indentMore(view);
+      else if (action === "outdent") indentLess(view);
       else if (action === "attach") return pickFiles();
       else if (action === "location") options.onLocate?.(insertion(view.state.selection.main.head));
       else {
-        const command = { task: toggleTask, wikilink: insertWikilink, tag: insertTag, due: insertDue }[action];
+        const command = {
+          task: toggleTask,
+          wikilink: insertWikilink,
+          tag: insertTag,
+          due: (s: EditorState) => insertDue(s),
+          heading: cycleHeading,
+          bold: (s: EditorState) => toggleWrap(s, "**"),
+          italic: (s: EditorState) => toggleWrap(s, "*"),
+          highlight: (s: EditorState) => toggleWrap(s, "=="),
+          link: insertLink,
+          quote: toggleQuote,
+          bullets: (s: EditorState) => toggleList(s, "bullet"),
+          numbers: (s: EditorState) => toggleList(s, "number"),
+          code: (s: EditorState) => toggleWrap(s, "`"),
+          codeblock: insertCodeBlock,
+        }[action];
         view.dispatch(command(view.state));
         // The toolbar's # and [[ ]] are not typing: ask for the suggestions.
         if (action === "tag" || action === "wikilink") startCompletion(view);

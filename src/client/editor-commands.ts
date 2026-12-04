@@ -1,6 +1,6 @@
 /**
  * Edits behind the phone formatting toolbar (Requirements: 33) and the editor's keyboard
- * shortcuts (bold, italic, code, link). Pure functions from an editor
+ * shortcuts (bold, italic, code, highlight, link, heading, quote, lists, code blocks). Pure functions from an editor
  * state to a transaction, so they are tested without a browser (editor-commands.test.ts).
  */
 import { EditorSelection, type EditorState, type TransactionSpec } from "@codemirror/state";
@@ -99,14 +99,14 @@ function runs(state: EditorState, char: string, pos: number, end: number): [befo
 }
 
 /**
- * Bold (`**`), italic (`*`), inline code (`` ` ``) or strikethrough (`~~`), for Mod+B, Mod+I,
- * Mod+E and Mod+Shift+X: wraps the
+ * Bold (`**`), italic (`*`), inline code (`` ` ``), strikethrough (`~~`) or highlight (`==`), for
+ * Mod+B, Mod+I, Mod+E, Mod+Shift+X and the phone toolbar: wraps the
  * selection in the marker, or, when it is already wrapped (the markers right around it), unwraps
  * it. With no selection, inserts a pair of markers with the cursor between them, or steps out of
  * an empty pair. `*` and `**` are told apart by counting the stars around the selection, so
  * italic inside bold (`***`) works both ways.
  */
-export function toggleWrap(state: EditorState, marker: "**" | "*" | "`" | "~~"): TransactionSpec {
+export function toggleWrap(state: EditorState, marker: "**" | "*" | "`" | "~~" | "=="): TransactionSpec {
   const char = marker[0]!;
   const n = marker.length;
   const wrapped = (before: number, after: number) => {
@@ -151,6 +151,121 @@ export function insertLink(state: EditorState): TransactionSpec {
       const cursor = text && !isUrl ? range.from + text.length + 3 : range.from + 1;
       return { changes: { from: range.from, to: range.to, insert }, range: EditorSelection.cursor(cursor) };
     }),
+    scrollIntoView: true,
+    userEvent: "input",
+  };
+}
+
+/** The selected lines, each once, in order. */
+function selectedLines(state: EditorState) {
+  const lines = new Map<number, ReturnType<EditorState["doc"]["lineAt"]>>();
+  for (const range of state.selection.ranges) {
+    for (let pos = range.from; pos <= range.to; ) {
+      const line = state.doc.lineAt(pos);
+      lines.set(line.number, line);
+      pos = line.to + 1;
+    }
+  }
+  return [...lines.values()].sort((a, b) => a.number - b.number);
+}
+
+/** A heading's marker, after optional blockquote markers: `# ` to `###### `. */
+const HEADING = /^((?:\s*>)*\s*)(#{1,6})(?:[ \t]+|$)/;
+
+/**
+ * Steps the line with the cursor through the heading levels, as the toolbar's heading button:
+ * text becomes `# text`, then `## text`, `### text`, and back to text (from any deeper level too).
+ * Each line of a selection steps from the first line's level, so they stay alike.
+ */
+export function cycleHeading(state: EditorState): TransactionSpec {
+  const lines = selectedLines(state);
+  const first = HEADING.exec(lines[0]!.text);
+  const level = first ? first[2]!.length : 0;
+  const next = level >= 3 ? 0 : level + 1;
+  const changes = lines.map((line) => {
+    const heading = HEADING.exec(line.text);
+    const start = line.from + (heading ? heading[1]!.length : /^((?:\s*>)*\s*)/.exec(line.text)![1]!.length);
+    const end = heading ? line.from + heading[0].length : start;
+    return { from: start, to: end, insert: next ? "#".repeat(next) + " " : "" };
+  });
+  const changeSet = state.changes(changes);
+  return { changes: changeSet, selection: state.selection.map(changeSet, 1), scrollIntoView: true, userEvent: "input" };
+}
+
+/**
+ * Quotes the selected lines (`> ` in front), or, when all of them are quoted already, takes one
+ * level of quoting away.
+ */
+export function toggleQuote(state: EditorState): TransactionSpec {
+  const lines = selectedLines(state);
+  const quoted = /^(\s*)> ?/;
+  const unquote = lines.every((line) => quoted.test(line.text));
+  const changes = lines.map((line) => {
+    const match = quoted.exec(line.text);
+    if (unquote && match) return { from: line.from + match[1]!.length, to: line.from + match[0].length };
+    return { from: line.from, insert: "> " };
+  });
+  const changeSet = state.changes(changes);
+  return { changes: changeSet, selection: state.selection.map(changeSet, 1), scrollIntoView: true, userEvent: "input" };
+}
+
+/** A list item's parts: indent and quoting, the marker (`-`, `*`, `+`, `1.`, `1)`), the spaces after it. */
+const ITEM = /^(\s*(?:>\s*)*)([-*+]|\d+[.)])(\s+)/;
+
+/**
+ * Makes the selected lines a bulleted (`-`) or numbered (`1.`) list. When all of them are that
+ * kind of list already, they become plain text again (a task's box goes too). Otherwise text
+ * gets the marker, and items of the other kind change marker, tasks keeping their box. Numbers
+ * run on from a numbered item just above at the same indent, else from 1.
+ */
+export function toggleList(state: EditorState, kind: "bullet" | "number"): TransactionSpec {
+  const lines = selectedLines(state);
+  const isKind = (marker: string) => (kind === "bullet" ? /^[-*+]$/.test(marker) : /^\d/.test(marker));
+  const all = lines.every((line) => {
+    const item = ITEM.exec(line.text);
+    return item && isKind(item[2]!);
+  });
+  const above = lines[0]!.number > 1 ? ITEM.exec(state.doc.line(lines[0]!.number - 1).text) : null;
+  let n = 1;
+  const changes = lines.map((line) => {
+    const item = ITEM.exec(line.text);
+    if (all) {
+      const task = TASK.exec(line.text);
+      return { from: line.from + item![1]!.length, to: line.from + (task ? task[0].length : item![0].length) };
+    }
+    const indent = item ? item[1]! : PREFIX.exec(line.text)![1]!;
+    if (n === 1 && kind === "number" && above && /^\d/.test(above[2]!) && above[1] === indent) n = parseInt(above[2]!) + 1;
+    const marker = kind === "bullet" ? "-" : `${n++}.`;
+    const from = line.from + indent.length;
+    return item ? { from, to: from + item[2]!.length + item[3]!.length, insert: marker + " " } : { from, insert: marker + " " };
+  });
+  const changeSet = state.changes(changes);
+  return { changes: changeSet, selection: state.selection.map(changeSet, 1), scrollIntoView: true, userEvent: "input" };
+}
+
+/**
+ * A fenced code block: the selected lines go between ``` fences; with nothing selected, an empty
+ * block with the cursor inside, in place of an empty line or after the cursor's line.
+ */
+export function insertCodeBlock(state: EditorState): TransactionSpec {
+  const range = state.selection.main;
+  const first = state.doc.lineAt(range.from);
+  const last = state.doc.lineAt(range.to);
+  if (!range.empty) {
+    const text = state.sliceDoc(first.from, last.to);
+    return {
+      changes: { from: first.from, to: last.to, insert: "```\n" + text + "\n```" },
+      selection: EditorSelection.range(first.from + 4, first.from + 4 + text.length),
+      scrollIntoView: true,
+      userEvent: "input",
+    };
+  }
+  const blank = !first.text.trim();
+  const from = blank ? first.from : first.to;
+  const insert = (blank ? "" : "\n") + "```\n\n```";
+  return {
+    changes: { from, to: first.to, insert },
+    selection: EditorSelection.cursor(from + insert.length - 4),
     scrollIntoView: true,
     userEvent: "input",
   };

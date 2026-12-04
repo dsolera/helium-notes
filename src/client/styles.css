@@ -2315,15 +2315,56 @@ button.danger {
 
   /* Always the same height: no bottom inset in the padding (see the column above). */
   html.editing .format-toolbar {
-    display: flex;
+    display: block;
     flex: none;
     padding: 0.25rem calc(env(safe-area-inset-right) + 0.25rem) 0.25rem calc(env(safe-area-inset-left) + 0.25rem);
     background: var(--surface);
     border-top: 1px solid var(--border);
   }
 
+  /*
+   * One row that scrolls sideways when the buttons do not fit (toolbar.ts). The buttons share the
+   * width so that eight and a half fit: Undo, the eighth, ends at the screen's edge and Redo is
+   * cut in half beyond it, a hint that more follow (decisions.md). Never under 44px (on phones
+   * narrower than 382px, Redo is then hidden whole) or over 52px (tablets, where all may fit).
+   * The edge with hidden buttons fades too. When they all fit (a tablet, landscape),
+   * the auto margins centre them; overflowing, auto margins are 0 and the row starts at the left.
+   */
+  .format-toolbar-scroll {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x;
+    scrollbar-width: none;
+    --fade-before: 0px;
+    --fade-after: 0px;
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-before), #000 calc(100% - var(--fade-after)), transparent);
+  }
+
+  .format-toolbar-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .format-toolbar-scroll.more-before {
+    --fade-before: 0.75rem;
+  }
+
+  .format-toolbar-scroll.more-after {
+    --fade-after: 0.75rem;
+  }
+
+  .format-toolbar-scroll > button:first-child {
+    margin-left: auto;
+  }
+
+  .format-toolbar-scroll > button:last-child {
+    margin-right: auto;
+  }
+
   .format-toolbar button {
-    flex: 1;
+    flex: none;
+    width: clamp(44px, (100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 0.5rem) / 8.5, 52px);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2339,6 +2380,43 @@ button.danger {
 
   .format-toolbar button:active {
     background: var(--border);
+  }
+
+  /* Text labels: heading, bold, italic and highlight look like what they make. */
+  .format-toolbar .tb-heading {
+    font-size: 1.25rem;
+    font-weight: var(--weight-strong);
+  }
+
+  .format-toolbar .tb-bold {
+    font-weight: var(--weight-strong);
+  }
+
+  .format-toolbar .tb-italic {
+    font-style: italic;
+  }
+
+  .format-toolbar .tb-highlight {
+    padding: 0 0.2em;
+    color: var(--mark-fg);
+    background: var(--mark-bg);
+    border-radius: 0.2em;
+  }
+
+  /* Code: inline code's grey box, darker than in the note so it shows on the bar. */
+  .format-toolbar .tb-code {
+    padding: 0 0.35em;
+    background: var(--border);
+    border-radius: 0.25rem;
+  }
+
+  /* Tag: a small pill, as tags are drawn in the note (.hashtag). */
+  .format-toolbar .tb-tag {
+    padding: 0.1em 0.3em;
+    font-size: 0.75rem;
+    color: var(--tag-fg);
+    background: var(--tag-bg);
+    border-radius: 0.35em;
   }
 
   /* The location being found: the pin in the accent colour, pulsing (still without motion). */
