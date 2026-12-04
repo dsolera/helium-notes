@@ -1,5 +1,5 @@
 /**
- * Edits behind the phone formatting toolbar (Requirements: 33) and the editor's keyboard
+ * Edits behind the formatting toolbars (Requirements: 33) and the editor's keyboard
  * shortcuts (bold, italic, code, highlight, link, heading, quote, lists, code blocks). Pure functions from an editor
  * state to a transaction, so they are tested without a browser (editor-commands.test.ts).
  */

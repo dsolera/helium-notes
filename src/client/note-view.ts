@@ -23,7 +23,7 @@ import { createToc, headingAt, scrollToHeading, type Toc } from "./toc";
 import { fillWidgets } from "./widget-view";
 import { locate, type Locating } from "./geolocation";
 import { formatLocation } from "../shared/location";
-import { ATTACH_ICON, formattingToolbar, type Toolbar } from "./toolbar";
+import { formattingToolbar, type Toolbar } from "./toolbar";
 import { showToast, type Toast } from "./toast";
 import type { NoteEntry, View, ViewContext } from "./views";
 
@@ -169,22 +169,6 @@ export function noteView(path: string, ctx: ViewContext): View {
   const content = h("div", { class: "note" }, journal, banner, uploadsBanner, body);
 
   const action = h("button", { type: "button", class: "icon-button", hidden: true });
-  /**
-   * Attach a file, beside Done while editing. On desktop only: on touch screens the formatting
-   * toolbar has the same button (styles.css).
-   */
-  const attachButton = h(
-    "button",
-    {
-      type: "button",
-      class: "icon-button attach-button",
-      hidden: true,
-      "aria-label": "Attach a file or photo",
-      title: "Attach a file or photo",
-      onclick: () => editor?.run("attach"),
-    },
-    icon(ATTACH_ICON),
-  );
 
   let note: Note | null = null;
   /** What a note that does not exist yet starts as (the blank template, once loaded). */
@@ -888,7 +872,6 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (closed) return;
     setAction("done");
     content.closest(".shell")?.classList.add("is-editing");
-    attachButton.hidden = false;
     discardButton.hidden = !fresh;
     startText = text;
     lastSaved = null;
@@ -1185,7 +1168,6 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   function closeEditor(): void {
     content.closest(".shell")?.classList.remove("is-editing");
-    attachButton.hidden = true;
     discardButton.hidden = true;
     discardButton.disabled = false;
     window.removeEventListener("online", onOnline);
@@ -1293,7 +1275,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   return {
     title: name,
     content,
-    actions: [status, discardButton, attachButton, action],
+    actions: [status, discardButton, action],
     // Home stays where it is: no rename, move or delete.
     onTitle: isHome ? undefined : { label: "Rename, move or delete", run: showRenameDialog },
     onHide: () => void saver?.flush(true),

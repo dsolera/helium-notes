@@ -48,7 +48,7 @@ import {
   TaskStates,
 } from "./markdown-syntax";
 
-/** The actions of the phone formatting toolbar. */
+/** The actions of the formatting toolbar. */
 export type EditorAction =
   | "undo"
   | "redo"
@@ -63,6 +63,7 @@ export type EditorAction =
   | "heading"
   | "bold"
   | "italic"
+  | "strike"
   | "highlight"
   | "link"
   | "quote"
@@ -304,6 +305,13 @@ export function createEditor(
         syntaxHighlighting(highlight),
         syntaxHighlighting(classHighlighter),
         EditorView.lineWrapping,
+        // On a computer the page scrolls under the top bar, which has the toolbar while editing:
+        // keep the cursor clear of it. On touch screens the note scrolls in its own box below it.
+        EditorView.scrollMargins.of(() => {
+          if (matchMedia("(pointer: coarse)").matches) return null;
+          const bar = document.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0;
+          return { top: Math.max(0, bar) + 8 };
+        }),
         EditorView.contentAttributes.of({ autocapitalize: "sentences", autocorrect: "on", spellcheck: "true" }),
         theme,
         EditorView.updateListener.of((update) => {
@@ -376,6 +384,7 @@ export function createEditor(
           heading: cycleHeading,
           bold: (s: EditorState) => toggleWrap(s, "**"),
           italic: (s: EditorState) => toggleWrap(s, "*"),
+          strike: (s: EditorState) => toggleWrap(s, "~~"),
           highlight: (s: EditorState) => toggleWrap(s, "=="),
           link: insertLink,
           quote: toggleQuote,

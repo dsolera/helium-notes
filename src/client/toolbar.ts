@@ -3,8 +3,6 @@ import type { EditorAction } from "./editor";
 import { canLocate } from "./geolocation";
 import { ATTACH_ICON, icon, LOCATION_ICON } from "./header";
 
-export { ATTACH_ICON };
-
 const UNDO_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
 /** Undo's arrow, mirrored. */
@@ -39,35 +37,96 @@ const CODE_BLOCK_ICON =
 /** A label drawn as text, with a class to style it (styles.css), or an icon. */
 type Label = { text: string; class: string } | { svg: string };
 
-/**
- * Toolbar buttons, in order: an action, its accessible name and its label. Eight fit on a phone,
- * Undo last, at the screen's right edge, with Redo just beyond it, half shown; the rest are
- * reached by scrolling the toolbar sideways (decisions.md).
- */
-const BUTTONS: [EditorAction, string, Label][] = [
-  ["task", "Task", { svg: TASK_ICON }],
-  ["wikilink", "Link to a note", { text: "[[]]", class: "tb-text" }],
+/** Each button: its accessible name, its label, and its keyboard shortcut (shown on desktop). */
+const ACTIONS: Record<EditorAction, { name: string; label: Label; keys?: string }> = {
+  undo: { name: "Undo", label: { svg: UNDO_ICON }, keys: "Mod+Z" },
+  redo: { name: "Redo", label: { svg: REDO_ICON }, keys: "Mod+Shift+Z" },
+  task: { name: "Task", label: { svg: TASK_ICON } },
+  wikilink: { name: "Link to a note", label: { text: "[[]]", class: "tb-text" }, keys: "[[" },
   // A tag pill, as tags look in the note: not mistaken for the heading's H.
-  ["tag", "Tag", { text: "#tag", class: "tb-tag" }],
-  ["due", "Due date", { text: "due", class: "tb-text" }],
-  ["attach", "Attach a file or photo", { svg: ATTACH_ICON }],
-  ["location", "Insert location", { svg: LOCATION_ICON }],
-  ["heading", "Heading", { text: "H", class: "tb-heading" }],
-  ["undo", "Undo", { svg: UNDO_ICON }],
-  ["redo", "Redo", { svg: REDO_ICON }],
-  ["bullets", "Bulleted list", { svg: BULLETS_ICON }],
-  ["numbers", "Numbered list", { svg: NUMBERS_ICON }],
-  ["indent", "Indent", { svg: INDENT_ICON }],
-  ["outdent", "Outdent", { svg: OUTDENT_ICON }],
-  ["bold", "Bold", { text: "B", class: "tb-bold" }],
-  ["italic", "Italic", { text: "I", class: "tb-italic" }],
-  ["highlight", "Highlight", { text: "ab", class: "tb-highlight" }],
-  ["link", "Web link", { svg: LINK_ICON }],
-  ["quote", "Quote", { svg: QUOTE_ICON }],
+  tag: { name: "Tag", label: { text: "#tag", class: "tb-tag" }, keys: "#" },
+  due: { name: "Due date", label: { text: "due", class: "tb-text" } },
+  attach: { name: "Attach a file or photo", label: { svg: ATTACH_ICON } },
+  location: { name: "Insert location", label: { svg: LOCATION_ICON } },
+  heading: { name: "Heading", label: { text: "H", class: "tb-heading" } },
+  bullets: { name: "Bulleted list", label: { svg: BULLETS_ICON } },
+  numbers: { name: "Numbered list", label: { svg: NUMBERS_ICON } },
+  indent: { name: "Indent", label: { svg: INDENT_ICON }, keys: "Tab" },
+  outdent: { name: "Outdent", label: { svg: OUTDENT_ICON }, keys: "Shift+Tab" },
+  bold: { name: "Bold", label: { text: "B", class: "tb-bold" }, keys: "Mod+B" },
+  italic: { name: "Italic", label: { text: "I", class: "tb-italic" }, keys: "Mod+I" },
+  strike: { name: "Strikethrough", label: { text: "S", class: "tb-strike" }, keys: "Mod+Shift+X" },
+  highlight: { name: "Highlight", label: { text: "ab", class: "tb-highlight" } },
+  link: { name: "Web link", label: { svg: LINK_ICON }, keys: "Mod+K" },
+  quote: { name: "Quote", label: { svg: QUOTE_ICON } },
   // Code's label is drawn like inline code: in a grey box.
-  ["code", "Code", { text: "a", class: "tb-code" }],
-  ["codeblock", "Code block", { svg: CODE_BLOCK_ICON }],
+  code: { name: "Code", label: { text: "a", class: "tb-code" }, keys: "Mod+E" },
+  codeblock: { name: "Code block", label: { svg: CODE_BLOCK_ICON } },
+};
+
+/**
+ * The phone's buttons, in order. Eight fit on a phone, Undo last, at the screen's right edge,
+ * with Redo just beyond it, half shown; the rest are reached by scrolling the toolbar sideways
+ * (decisions.md). No strikethrough: rare on a phone.
+ */
+const PHONE: EditorAction[] = [
+  "task",
+  "wikilink",
+  "tag",
+  "due",
+  "attach",
+  "location",
+  "heading",
+  "undo",
+  "redo",
+  "bullets",
+  "numbers",
+  "indent",
+  "outdent",
+  "bold",
+  "italic",
+  "highlight",
+  "link",
+  "quote",
+  "code",
+  "codeblock",
 ];
+
+/** The desktop's buttons, every one, in groups divided by a thin line. */
+const DESKTOP: EditorAction[][] = [
+  ["undo", "redo"],
+  ["heading", "bold", "italic", "strike", "highlight"],
+  ["bullets", "numbers", "task", "indent", "outdent", "quote", "code", "codeblock"],
+  ["wikilink", "link", "tag", "due", "location", "attach"],
+];
+
+/** A shortcut as written on this computer: Ctrl+B, or ⌘B on a Mac. */
+function shortcut(keys: string): string {
+  const mac = /Mac/.test(navigator.platform) || /Mac OS X/.test(navigator.userAgent);
+  if (!mac) return keys.replace("Mod", "Ctrl");
+  return keys.replace("Mod+Shift+", "⇧⌘").replace("Mod+", "⌘").replace("Shift+", "⇧");
+}
+
+/** The position is given only over HTTPS: no location button on the development server. */
+const available = (action: EditorAction) => action !== "location" || canLocate();
+
+/** A button that runs `action` and never takes the focus from the editor. */
+function button(action: EditorAction, onAction: (action: EditorAction) => void, desktop: boolean): HTMLButtonElement {
+  const { name, label, keys } = ACTIONS[action];
+  const title = desktop && keys ? `${name} (${shortcut(keys)})` : name;
+  const el = h("button", { type: "button", tabindex: "-1", "aria-label": name, title, "data-action": action });
+  // Only real shortcuts: `[[` and `#` are typed, not pressed.
+  if (desktop && keys && /Mod|Tab/.test(keys)) el.setAttribute("aria-keyshortcuts", keys.replace("Mod", "Control"));
+  el.append("svg" in label ? icon(label.svg) : h("span", { class: `toolbar-label ${label.class}`, "aria-hidden": "true" }, label.text));
+  el.addEventListener("click", () => onAction(action));
+  return el;
+}
+
+/** Keeps the focus (and a phone's keyboard) in the editor when the bar is pressed anywhere. */
+function keepFocus(el: HTMLElement): void {
+  el.addEventListener("pointerdown", (e) => e.preventDefault());
+  el.addEventListener("mousedown", (e) => e.preventDefault());
+}
 
 export interface Toolbar {
   el: HTMLElement;
@@ -77,8 +136,9 @@ export interface Toolbar {
 }
 
 /**
- * The formatting toolbar shown while editing on a phone (Requirements: 33), just above the
- * on-screen keyboard. Shown only on touch screens.
+ * The formatting toolbar shown while editing (Requirements: 33): on a computer, a row of every
+ * button, in groups, under the top bar's own (see desktopToolbar); on a touch screen, above the
+ * on-screen keyboard, as follows.
  *
  * It is not positioned over the page. While it exists, the `editing` class on <html> turns the
  * app into a fixed column (styles.css): the top bar, the note (the only part that scrolls) and
@@ -93,26 +153,16 @@ export interface Toolbar {
  *
  * Buttons never take the focus, so the keyboard stays open while they are used.
  *
- * @param shell The app's outer element; the toolbar is added at its end.
+ * @param shell The app's outer element; the toolbar is added at its end (on a computer, to its top bar).
  */
 export function formattingToolbar(shell: Element, onAction: (action: EditorAction) => void): Toolbar {
+  if (!matchMedia("(pointer: coarse)").matches) return desktopToolbar(shell, onAction);
   // The buttons scroll sideways inside the bar, which keeps its background and border still.
-  const scroller = h(
-    "div",
-    { class: "format-toolbar-scroll" },
-    // The position is given only over HTTPS: no location button on the development server.
-    ...BUTTONS.filter(([action]) => action !== "location" || canLocate()).map(([action, name, label]) => {
-      const button = h("button", { type: "button", tabindex: "-1", "aria-label": name, title: name, "data-action": action });
-      button.append("svg" in label ? icon(label.svg) : h("span", { class: label.class, "aria-hidden": "true" }, label.text));
-      button.addEventListener("click", () => onAction(action));
-      return button;
-    }),
-  );
+  const scroller = h("div", { class: "format-toolbar-scroll" }, ...PHONE.filter(available).map((a) => button(a, onAction, false)));
   const el = h("div", { class: "format-toolbar", role: "toolbar", "aria-label": "Formatting" }, scroller);
-  // Keep the focus (and the keyboard) in the editor, for a touch between the buttons too, which
-  // starts a scroll. Cancelling pointerdown does not stop the scroll (only touchstart would).
-  el.addEventListener("pointerdown", (e) => e.preventDefault());
-  el.addEventListener("mousedown", (e) => e.preventDefault());
+  // A touch between the buttons too, which starts a scroll. Cancelling pointerdown does not stop
+  // the scroll (only touchstart would).
+  keepFocus(el);
 
   // Fade the edge where more buttons are hidden, so the bar reads as scrollable.
   const edges = () => {
@@ -152,6 +202,33 @@ export function formattingToolbar(shell: Element, onAction: (action: EditorActio
       root.classList.remove("editing");
       root.style.removeProperty("--app-top");
       root.style.removeProperty("--app-height");
+      el.remove();
+    },
+  };
+}
+
+/**
+ * The computer's toolbar: every button, in groups, as a second row of the top bar, which stays at
+ * the top while the page scrolls. No scrolling: on a narrow window the groups wrap onto another
+ * row. Each button's tooltip gives its keyboard shortcut, when it has one.
+ */
+function desktopToolbar(shell: Element, onAction: (action: EditorAction) => void): Toolbar {
+  const groups = DESKTOP.map((group) =>
+    h("div", { class: "desktop-toolbar-group", role: "group" }, ...group.filter(available).map((a) => button(a, onAction, true))),
+  );
+  // The groups sit in a box shifted left by one divider, whose left strip is clipped, so the group
+  // that starts a row (the first, or one wrapped) has its divider cut off.
+  const el = h("div", { class: "desktop-toolbar", role: "toolbar", "aria-label": "Formatting" }, h("div", { class: "desktop-toolbar-groups" }, ...groups));
+  keepFocus(el);
+  (shell.querySelector(".topbar") ?? shell).append(el);
+  return {
+    el,
+    setBusy(action, busy) {
+      const b = el.querySelector(`[data-action="${action}"]`);
+      b?.classList.toggle("busy", busy);
+      b?.setAttribute("aria-pressed", String(busy));
+    },
+    destroy() {
       el.remove();
     },
   };
