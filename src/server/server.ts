@@ -5,6 +5,7 @@ import type { Auth } from "./auth/auth";
 import type { Config } from "./config";
 import { fontRoutes } from "./fonts";
 import { clientAddress } from "./net";
+import type { Notifier } from "./push";
 import { pwaRoutes } from "./pwa";
 import type { NoteIndex } from "./search-index";
 
@@ -23,8 +24,8 @@ import type { NoteIndex } from "./search-index";
  * API route, icon.ts, from two fixed file names). Do not add a route that does: content goes
  * through an API route, behind the session check.
  */
-export function createRoutes(config: Config, auth: Auth, noteIndex: NoteIndex) {
-  const api = createApi(config, auth, noteIndex);
+export function createRoutes(config: Config, auth: Auth, noteIndex: NoteIndex, notifier?: Notifier) {
+  const api = createApi(config, auth, noteIndex, notifier);
   return {
     "/api/*": (req: Request, server: Server<undefined>) =>
       api.fetch(req, {
@@ -37,11 +38,11 @@ export function createRoutes(config: Config, auth: Auth, noteIndex: NoteIndex) {
   };
 }
 
-export function startServer(config: Config, auth: Auth, noteIndex: NoteIndex, port = config.port) {
+export function startServer(config: Config, auth: Auth, noteIndex: NoteIndex, port = config.port, notifier?: Notifier) {
   return Bun.serve({
     port,
     hostname: config.host,
     development: config.dev,
-    routes: createRoutes(config, auth, noteIndex),
+    routes: createRoutes(config, auth, noteIndex, notifier),
   });
 }

@@ -118,14 +118,18 @@ function example(text: string): HTMLPreElement {
 }
 
 /**
- * Settings in use: what the server says (the journal folder, its today, the map, the templates), with
- * where each is changed. Filled once the answers arrive; offline, what is known.
+ * Settings in use: what the server says (the journal folder, its today, the map, the notification
+ * time, the templates), with where each is changed. Filled once the answers arrive; offline, what is known.
  */
 function settingsSection(open: boolean): HTMLDetailsElement {
   const list = h("ul", { class: "help-rows" }, h("li", {}, h("span", {}, "Loading…")));
   const item = (label: string, value: string, meaning: string) => h("li", {}, h("span", { class: "help-label" }, label), code(value), h("span", {}, meaning));
 
-  void Promise.all([journalInfo(), api<{ templates: string[] }>("GET", "/api/templates").catch(() => null)]).then(([journal, templates]) => {
+  void Promise.all([
+    journalInfo(),
+    api<{ templates: string[] }>("GET", "/api/templates").catch(() => null),
+    api<{ time: string | null }>("GET", "/api/push").catch(() => null),
+  ]).then(([journal, templates, push]) => {
     const items = [
       journal.folder
         ? item("Journal folder", journal.folder, "set by journal.folder in config.yaml, in the data folder")
@@ -139,6 +143,17 @@ function settingsSection(open: boolean): HTMLDetailsElement {
       ),
       item("Maps", knownMapsUrl(), "where a [location: …] opens: set by maps in config.yaml, in the data folder; {lat} and {lon} stand for the place"),
     ];
+    if (push) {
+      items.push(
+        item(
+          "Notifications",
+          push.time ?? "off",
+          push.time
+            ? "the daily notification of tasks due, in the server's time zone (TZ): set by notifications.time in config.yaml; turned on for each device in Account"
+            : "the daily notification of tasks due is off: set notifications.time in config.yaml to a time to send it",
+        ),
+      );
+    }
     if (templates) {
       const names = templates.templates;
       items.push(

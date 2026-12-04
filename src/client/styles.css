@@ -568,7 +568,7 @@ button.danger {
   display: none;
 }
 
-/* The Account page (views.ts): Devices, Password, then Storage, each with its heading. */
+/* The Account page (views.ts): Devices, Notifications, Password, then Storage, each with its heading. */
 .account h2 {
   margin: 0 0 0.5rem;
   font-size: 1.125rem;
@@ -576,6 +576,22 @@ button.danger {
 
 .account section + section {
   margin-top: 2.5rem;
+}
+
+/* Notifications (notifications.ts): this device's state, its button at the end, as a device's row. */
+.notify-device {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  margin-bottom: 1rem;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.notify-device p {
+  margin: 0;
 }
 
 .sessions {

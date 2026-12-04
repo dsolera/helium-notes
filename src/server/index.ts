@@ -1,6 +1,7 @@
 import { Auth, passwordFile } from "./auth/auth";
 import { PasswordStore } from "./auth/password";
 import { loadConfig } from "./config";
+import { Notifier } from "./push";
 import { deleteIndexFiles, INDEX_FILE, NoteIndex } from "./search-index";
 import { startServer } from "./server";
 import { ensureDataDirs } from "./storage";
@@ -52,12 +53,21 @@ async function main(): Promise<void> {
 
   // Built or brought up to date in the background: the server answers meanwhile. In development,
   // `bun --hot` runs this again on every change: the previous index (its watcher) is closed first.
-  const hot = globalThis as { marklingIndex?: NoteIndex };
+  const hot = globalThis as { marklingIndex?: NoteIndex; marklingNotifyTimer?: Timer };
   hot.marklingIndex?.close();
   const index = new NoteIndex(config.dataDir);
   hot.marklingIndex = index;
 
-  const server = startServer(config, auth, index);
+  // The daily notification of tasks due: checked at startup (a server down at its time sends it
+  // later the same day) and every minute.
+  const notifier = new Notifier(config.dataDir, auth, index);
+  const notify = () => notifier.tick().catch((err) => console.error(`Daily notification failed: ${err instanceof Error ? err.message : err}`));
+  clearInterval(hot.marklingNotifyTimer);
+  hot.marklingNotifyTimer = setInterval(notify, 60 * 1000);
+  hot.marklingNotifyTimer.unref();
+  void notify();
+
+  const server = startServer(config, auth, index, config.port, notifier);
 
   console.log(
     `Markling ${config.version} listening on ${server.url} (data: ${config.dataDir}, ${config.dev ? "development" : "production"})`,

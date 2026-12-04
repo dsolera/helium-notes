@@ -217,6 +217,11 @@ document.addEventListener("click", (event) => {
 
 window.addEventListener("popstate", () => void start());
 
+// A notification of tasks due was tapped while the app was open (sw.ts): its search opens here.
+navigator.serviceWorker?.addEventListener("message", (event: MessageEvent<{ type?: string; path?: string }>) => {
+  if (event.data?.type === "open" && event.data.path?.startsWith("/")) ctx.navigate(event.data.path);
+});
+
 // Keyboard shortcuts (shortcuts.ts), for hardware keyboards; the editor has its own.
 installShortcuts({
   active: () => signedIn,

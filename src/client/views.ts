@@ -3,6 +3,7 @@ import { field, h } from "./dom";
 import { showToast } from "./toast";
 import { icon } from "./header";
 import { formatSize } from "./attachments-view";
+import { notificationsSection } from "./notifications";
 
 /** A screen: its title, shown in the header, and its content. */
 export interface View {
@@ -83,6 +84,8 @@ interface SessionInfo {
   lastUsedAt: number;
   /** The address of its latest request, as the server saw it; null when not known yet. */
   lastIp: string | null;
+  /** Gets the notifications of tasks due. */
+  notifications: boolean;
   current: boolean;
 }
 
@@ -233,8 +236,8 @@ export interface NoteEntry {
 
 /**
  * The Account page (Requirements: 39, 40), from Account in the menu, next to Log out: the devices
- * logged in, each of which can be ended (a lost phone), then the password, changed in a dialog,
- * then the space used in the data folder.
+ * logged in, each of which can be ended (a lost phone), then the notifications of tasks due
+ * (notifications.ts), the password, changed in a dialog, and the space used in the data folder.
  */
 export function accountView(ctx: ViewContext): View {
   const list = h("ul", { class: "sessions" });
@@ -278,6 +281,7 @@ export function accountView(ctx: ViewContext): View {
         s.current && h("span", { class: "badge" }, "This device"),
         h("small", {}, `Logged in ${formatDate(s.createdAt)}`),
         h("small", {}, s.current ? "In use now" : `Last used ${formatDate(s.lastUsedAt)}`, s.lastIp ? ` from ${s.lastIp}` : ""),
+        s.notifications && h("small", {}, "Gets notifications"),
       ),
       end,
     );
@@ -319,6 +323,7 @@ export function accountView(ctx: ViewContext): View {
       message,
       endOthers,
     ),
+    notificationsSection(isInstalled(), () => void load()),
     h(
       "section",
       { "aria-labelledby": "account-password" },

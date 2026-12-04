@@ -1,0 +1,227 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { createECDH } from "node:crypto";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { PushSubscription, RequestOptions } from "web-push";
+import { createApi } from "./api";
+import { AUTH_DIR, Auth } from "./auth/auth";
+import { TEST_HASH_COST } from "./auth/password";
+import { SESSION_COOKIE } from "./auth/routes";
+import type { Config } from "./config";
+import { dueMessage, Notifier, VAPID_FILE, type SendPush } from "./push";
+import { NoteIndex } from "./search-index";
+
+let dataDir: string;
+let auth: Auth;
+let index: NoteIndex;
+let now: Date;
+let sent: { subscription: PushSubscription; payload: Record<string, unknown>; options: RequestOptions }[];
+let failFor: Map<string, number>;
+let logs: string[];
+let notifier: Notifier;
+let api: ReturnType<typeof createApi>;
+
+const send: SendPush = async (subscription, payload, options) => {
+  const status = failFor.get(subscription.endpoint);
+  if (status) throw Object.assign(new Error("push service error"), { statusCode: status });
+  sent.push({ subscription, payload: JSON.parse(payload) as Record<string, unknown>, options });
+};
+
+/** A subscription as a browser makes it: a P-256 public key and a 16-byte secret. */
+function subscription(endpoint: string): PushSubscription {
+  const ecdh = createECDH("prime256v1");
+  ecdh.generateKeys();
+  return { endpoint, keys: { p256dh: ecdh.getPublicKey("base64url"), auth: Buffer.alloc(16, 7).toString("base64url") } };
+}
+
+function login(): string {
+  return `${SESSION_COOKIE}=${auth.sessions.create("test", false).token}`;
+}
+
+async function call(method: string, path: string, cookie: string, body?: unknown) {
+  const res = await api.fetch(
+    new Request(`http://markling.test${path}`, {
+      method,
+      headers: { Cookie: cookie, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+    {},
+  );
+  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+}
+
+beforeEach(async () => {
+  dataDir = await mkdtemp(join(tmpdir(), "markling-push-"));
+  await mkdir(join(dataDir, "notes"));
+  await writeFile(
+    join(dataDir, "notes", "Garden.md"),
+    "# Garden\n\n- [ ] Order seeds [due: 2026-12-01]\n- [/] Fix the fence [due: 2026-12-04]\n- [ ] Water the plants [due: 2026-12-04]\n- [x] Rake [due: 2026-12-02]\n- [ ] Prune [due: 2026-12-20]\n",
+  );
+  index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
+  await index.ready;
+  auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, log: () => {} });
+  await auth.passwords.set("correct horse");
+  now = new Date(2026, 11, 4, 7, 59);
+  sent = [];
+  failFor = new Map();
+  logs = [];
+  notifier = new Notifier(dataDir, auth, index, { send, now: () => now, log: (m) => logs.push(m) });
+  const config: Config = { port: 0, host: "127.0.0.1", dataDir, dev: false, version: "test", trustedProxies: [] };
+  api = createApi(config, auth, index, notifier);
+});
+
+afterEach(async () => {
+  index.close();
+  auth.close();
+  await rm(dataDir, { recursive: true, force: true });
+});
+
+describe("the message", () => {
+  test("counts in the title, the first tasks in the body, the rest counted; tapping opens the search", () => {
+    const tasks = [{ text: "Order seeds" }, { text: "Fix  the\nfence" }, { text: "x".repeat(100) }];
+    expect(dueMessage({ overdue: 1, today: 3 }, tasks, "2026-12-04")).toEqual({
+      title: "1 overdue, 3 due today",
+      body: `• Order seeds\n• Fix the fence\n• ${"x".repeat(79)}…\nand 1 more`,
+      url: "/search?q=is%3Aopen%20due%3C%3D2026-12-04",
+      count: 4,
+    });
+    expect(dueMessage({ overdue: 0, today: 1 }, [{ text: "Water" }], "2026-12-04").title).toBe("1 due today");
+    expect(dueMessage({ overdue: 2, today: 0 }, [{ text: "a" }, { text: "b" }], "2026-12-04")).toMatchObject({ title: "2 overdue", body: "• a\n• b" });
+  });
+
+  test("nothing due says so (Send now sends it anyway)", () => {
+    expect(dueMessage({ overdue: 0, today: 0 }, [], "2026-12-04")).toMatchObject({ title: "Nothing due today", count: 0 });
+  });
+
+  test("from the index: open and in-progress tasks overdue or due today, earliest first; done and later ones left out", async () => {
+    expect(await notifier.message()).toEqual({
+      title: "1 overdue, 2 due today",
+      body: "• Order seeds\n• Fix the fence\n• Water the plants",
+      url: "/search?q=is%3Aopen%20due%3C%3D2026-12-04",
+      count: 3,
+    });
+  });
+});
+
+describe("API", () => {
+  test("a device turns notifications on and off; the device list shows it", async () => {
+    const cookie = login();
+    const info = await call("GET", "/api/push", cookie);
+    expect(info.status).toBe(200);
+    expect(info.body).toMatchObject({ on: false, time: "08:00", devices: 0 });
+    expect(Buffer.from(info.body.publicKey as string, "base64url")).toHaveLength(65);
+
+    expect((await call("PUT", "/api/push", cookie, subscription("https://push.example/a"))).status).toBe(200);
+    expect((await call("GET", "/api/push", cookie)).body).toMatchObject({ on: true, devices: 1 });
+    const sessions = (await call("GET", "/api/sessions", cookie)).body.sessions as { notifications: boolean }[];
+    expect(sessions.map((s) => s.notifications)).toEqual([true]);
+
+    expect((await call("DELETE", "/api/push", cookie)).status).toBe(200);
+    expect((await call("GET", "/api/push", cookie)).body).toMatchObject({ on: false, devices: 0 });
+  });
+
+  test("a malformed subscription is refused: not https, wrong key sizes, missing keys", async () => {
+    const cookie = login();
+    const good = subscription("https://push.example/a");
+    for (const bad of [
+      { ...good, endpoint: "http://push.example/a" },
+      { ...good, endpoint: "not a url" },
+      { ...good, keys: { ...good.keys, p256dh: "AAAA" } },
+      { ...good, keys: { ...good.keys, auth: good.keys.p256dh } },
+      { endpoint: good.endpoint },
+      null,
+    ]) {
+      expect((await call("PUT", "/api/push", cookie, bad)).status).toBe(400);
+    }
+    expect(auth.sessions.pushSubscriptions()).toEqual([]);
+  });
+
+  test("the time comes from config.yaml; off is null", async () => {
+    const cookie = login();
+    await writeFile(join(dataDir, "config.yaml"), "notifications:\n  time: off\n");
+    expect((await call("GET", "/api/push", cookie)).body.time).toBeNull();
+  });
+
+  test("the VAPID keys are made once and kept in .auth", async () => {
+    const { publicKey } = await notifier.keys();
+    const kept = JSON.parse(await readFile(join(dataDir, AUTH_DIR, VAPID_FILE), "utf8")) as { publicKey: string };
+    expect(kept.publicKey).toBe(publicKey);
+    expect((await new Notifier(dataDir, auth, index).keys()).publicKey).toBe(publicKey);
+  });
+
+  test("Send now reaches every device with notifications on, even with nothing due; a gone subscription is removed", async () => {
+    const phone = login();
+    const laptop = login();
+    login(); // a device without notifications
+    await call("PUT", "/api/push", phone, subscription("https://push.example/phone"));
+    await call("PUT", "/api/push", laptop, subscription("https://push.example/laptop"));
+    failFor.set("https://push.example/laptop", 410);
+
+    expect((await call("POST", "/api/push/send", phone)).body).toEqual({ sent: 1, failed: 1 });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.subscription.endpoint).toBe("https://push.example/phone");
+    expect(sent[0]!.payload).toMatchObject({ title: "1 overdue, 2 due today", count: 3 });
+    expect(sent[0]!.options).toMatchObject({ TTL: 43200, topic: "due" });
+    expect(sent[0]!.options.vapidDetails!.publicKey).toBe((await notifier.keys()).publicKey);
+    expect(auth.sessions.pushSubscriptions().map((s) => JSON.parse(s.push).endpoint)).toEqual(["https://push.example/phone"]);
+    expect(logs).toEqual(["Notification not sent to a device: the push service answered 410"]);
+
+    // Another failure keeps the subscription: the service may be down for a while.
+    failFor.set("https://push.example/phone", 500);
+    expect((await call("POST", "/api/push/send", phone)).body).toEqual({ sent: 0, failed: 1 });
+    expect(auth.sessions.pushSubscriptions()).toHaveLength(1);
+
+    failFor.clear();
+    await writeFile(join(dataDir, "notes", "Garden.md"), "# Garden\n");
+    await index.rescan();
+    expect((await call("POST", "/api/push/send", phone)).body).toEqual({ sent: 1, failed: 0 });
+  });
+
+  test("a subscription goes with its session", async () => {
+    const cookie = login();
+    await call("PUT", "/api/push", cookie, subscription("https://push.example/a"));
+    const [session] = auth.sessions.list();
+    auth.sessions.delete(session!.id);
+    expect(auth.sessions.pushSubscriptions()).toEqual([]);
+  });
+});
+
+describe("the daily notification", () => {
+  beforeEach(async () => {
+    await call("PUT", "/api/push", login(), subscription("https://push.example/phone"));
+  });
+
+  test("sent once the time has come, once a day, also after a restart", async () => {
+    expect(await notifier.tick()).toBe(false);
+    now = new Date(2026, 11, 4, 8, 0);
+    expect(await notifier.tick()).toBe(true);
+    expect(sent).toHaveLength(1);
+    now = new Date(2026, 11, 4, 8, 1);
+    expect(await notifier.tick()).toBe(false);
+    expect(await new Notifier(dataDir, auth, index, { send, now: () => now, log: () => {} }).tick()).toBe(false);
+    expect(sent).toHaveLength(1);
+    // A server down at 08:00 sends it when it starts, later the same day.
+    now = new Date(2026, 11, 5, 14, 30);
+    expect(await notifier.tick()).toBe(true);
+    expect(sent).toHaveLength(2);
+    expect(logs.at(-1)).toBe("Daily notification of tasks due sent to 1 device");
+  });
+
+  test("not sent while nothing is due", async () => {
+    now = new Date(2026, 10, 1, 9, 0);
+    expect(await notifier.tick()).toBe(true);
+    expect(sent).toEqual([]);
+  });
+
+  test("at the time in config.yaml; never when off", async () => {
+    await writeFile(join(dataDir, "config.yaml"), 'notifications:\n  time: "07:30"\n');
+    now = new Date(2026, 11, 4, 7, 30);
+    expect(await notifier.tick()).toBe(true);
+    expect(sent).toHaveLength(1);
+    await writeFile(join(dataDir, "config.yaml"), "notifications:\n  time: off\n");
+    now = new Date(2026, 11, 5, 9, 0);
+    expect(await notifier.tick()).toBe(false);
+    expect(sent).toHaveLength(1);
+  });
+});

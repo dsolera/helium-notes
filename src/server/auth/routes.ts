@@ -174,6 +174,7 @@ export function authRoutes(auth: Auth) {
       createdAt: s.createdAt,
       lastUsedAt: s.lastUsedAt,
       lastIp: s.lastIp,
+      notifications: s.notifications,
       current: s.id === current.id,
     }));
     return c.json({ sessions });

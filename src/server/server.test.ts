@@ -165,6 +165,7 @@ const PROBES = [
   "/.index.db",
   "/.auth/password",
   "/.auth/sessions.db",
+  "/.auth/vapid.json",
   "/../notes/secret.md",
   "/../../data/notes/secret.md",
   "/%2e%2e/notes/secret.md",

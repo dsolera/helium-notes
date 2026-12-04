@@ -159,6 +159,15 @@ The values: `daily`, `weekly`, `monthly`, `yearly`; `every 3 days` (or weeks, mo
 
 Open tasks that are overdue or due today put a dot on the menu button: red when any is overdue, amber when they are only due today. **Due**, at the top of the menu, shows both counts and opens those tasks (`is:open due<=` today's date). The same dot is drawn on the tab's icon, so it shows in pinned tabs too. Their number also shows before the page title, `(3) Home`, and on the installed app's icon in browsers that support it (Chrome and Edge on a computer, Safari on iPhone; Chrome on Android and Firefox do not). "Today" is the device's date, as for the colours of due dates; a note's own `[due: …]` is not counted.
 
+**Notifications.** Over HTTPS, a device can also get a notification once a day while tasks are overdue or due today: "1 overdue, 3 due today", with the first three tasks; tapping it opens them. Turn it on in **Account** → Notifications, on each device that should get it (on an iPhone or iPad, first add Markling to the Home Screen and open it from there). It is sent at 08:00 in `TZ`, on the server's date; set another time, or `off`, in `/data/config.yaml`:
+
+```yaml
+notifications:
+  time: "07:30"
+```
+
+**Send now**, in the same section, sends today's notification at once to every device that has it on, even with nothing due, to try it. Notifications go through the push service of the device's browser (Google for Chrome, Apple for Safari, Mozilla for Firefox), encrypted for the device, so the container needs to reach the internet; nothing comes in. The development server, over plain HTTP, cannot turn them on.
+
 ### Search and widgets
 
 Search is the magnifier in the top or bottom bar (or `/`). The search box and the query widgets share one syntax. Every term must match; any term can be negated with `-`. While the search box is empty, the search page offers a few searches to try with a tap, taken from your own notes (a word and a phrase of their names, your most used tag, a common attribute value) once there are some, and links to the Help dialog's Search section, a short version of this list; this is the full one.
@@ -254,7 +263,7 @@ Installed on Android from Chrome (or another Chromium browser: Edge, Samsung Int
 
 ### Account and devices
 
-**Account** in the menu lists the devices logged in (each phone, computer and installed app has its own session): when each logged in, was last used and from which address. End any one of them, or all but this one, for example after losing a phone. The password is changed there too, which logs out the other devices. At the bottom, it shows the space used in the data folder: notes, attachments, everything else (index, templates, settings, sessions) and the total, and downloads the whole folder as a ZIP file. Failed logins are rate-limited.
+**Account** in the menu lists the devices logged in (each phone, computer and installed app has its own session): when each logged in, was last used and from which address. End any one of them, or all but this one, for example after losing a phone. Notifications of tasks due are turned on there, for each device, and sent at once with Send now. The password is changed there too, which logs out the other devices. At the bottom, it shows the space used in the data folder: notes, attachments, everything else (index, templates, settings, sessions) and the total, and downloads the whole folder as a ZIP file. Failed logins are rate-limited.
 
 ### Keyboard shortcuts
 

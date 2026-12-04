@@ -903,6 +903,21 @@ export class NoteIndex {
   }
 
   /**
+   * The open tasks overdue or due on `today`, earliest first, at most `limit`: their text, for the
+   * notification of tasks due (push.ts). The same tasks as `dueCounts`.
+   */
+  dueTasks(today: string, limit: number): { text: string; due: string }[] {
+    this.noticeDeleted();
+    return this.db
+      .query<{ text: string; due: string }, [string, number]>(
+        `SELECT text, substr(due, 1, 10) AS due FROM tasks
+         WHERE state IN ('open', 'doing') AND due IS NOT NULL AND substr(due, 1, 10) <= ?
+         ORDER BY due, text LIMIT ?`,
+      )
+      .all(today, limit);
+  }
+
+  /**
    * The notes linking to `path`, through wikilinks (resolved with the same rules as the client,
    * against the notes that exist now) or relative Markdown links. One entry per linking note,
    * with its first link; the note's links to itself are left out.

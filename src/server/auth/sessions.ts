@@ -26,6 +26,8 @@ export interface Session {
   installed: boolean;
   /** The client address of its latest request (net.ts, `clientAddress`); null when not known. */
   lastIp: string | null;
+  /** This device gets the notifications of tasks due (a Web Push subscription is kept for it, push.ts). */
+  notifications: boolean;
 }
 
 interface Row {
@@ -35,9 +37,10 @@ interface Row {
   user_agent: string;
   installed: number;
   last_ip: string | null;
+  notifications: number;
 }
 
-const COLUMNS = "id, created_at, last_used_at, user_agent, installed, last_ip";
+const COLUMNS = "id, created_at, last_used_at, user_agent, installed, last_ip, push IS NOT NULL AS notifications";
 
 /**
  * Login sessions, one per device and browser, in a SQLite database in the data volume.
@@ -81,6 +84,14 @@ export class SessionStore {
         PRAGMA user_version = 2;
       `);
     }
+    if (version < 3) {
+      // The device's Web Push subscription (JSON), for the notifications of tasks due (push.ts):
+      // kept with the session, so it goes when the session ends.
+      this.db.exec(`
+        ALTER TABLE sessions ADD COLUMN push TEXT;
+        PRAGMA user_version = 3;
+      `);
+    }
   }
 
   /** Creates a session and returns it with its secret token (to be put in the cookie). */
@@ -93,6 +104,7 @@ export class SessionStore {
       userAgent: userAgent.slice(0, MAX_USER_AGENT_LENGTH),
       installed,
       lastIp: cleanIp(ip),
+      notifications: false,
     };
     const token = randomToken(32);
     this.db
@@ -149,6 +161,16 @@ export class SessionStore {
       .map(toSession);
   }
 
+  /** Keeps (or with null removes) the Web Push subscription of a session, as JSON. */
+  setPush(id: string, subscription: string | null): boolean {
+    return this.db.query("UPDATE sessions SET push = $push WHERE id = $id").run({ id, push: subscription }).changes > 0;
+  }
+
+  /** The sessions with a Web Push subscription, with it (JSON). */
+  pushSubscriptions(): { id: string; push: string }[] {
+    return this.db.query<{ id: string; push: string }, []>("SELECT id, push FROM sessions WHERE push IS NOT NULL").all();
+  }
+
   delete(id: string): boolean {
     return this.db.query("DELETE FROM sessions WHERE id = $id").run({ id }).changes > 0;
   }
@@ -188,6 +210,7 @@ function toSession(row: Row): Session {
     userAgent: row.user_agent,
     installed: row.installed === 1,
     lastIp: row.last_ip,
+    notifications: row.notifications === 1,
   };
 }
 

@@ -42,7 +42,7 @@ test("config.yaml: written again when missing, as the default changes nothing: t
   await ensureDataDirs(dataDir);
   expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe(DEFAULT_CONFIG);
   const warnings: string[] = [];
-  expect(await readSettings(dataDir, (m) => warnings.push(m))).toEqual({ journalFolder: null, ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL });
+  expect(await readSettings(dataDir, (m) => warnings.push(m))).toEqual({ journalFolder: null, ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00" });
   expect(warnings).toEqual([]);
 });
 
@@ -50,17 +50,17 @@ test("config.yaml: an existing one is never overwritten", async () => {
   await writeFile(join(dataDir, "config.yaml"), "journal:\n  folder: Diary\n");
   await ensureDataDirs(dataDir);
   expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe("journal:\n  folder: Diary\n");
-  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Diary", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL });
+  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Diary", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00" });
 });
 
 test("config.yaml: the commented-out journal lines, uncommented, turn the journal on", async () => {
   await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(journal:|  folder:)/gm, "$1"));
-  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Journal", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL });
+  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Journal", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00" });
 });
 
 test("config.yaml: the commented-out ignore lines, uncommented, replace the default list", async () => {
   await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(ignore:|  - )/gm, "$1"));
-  expect(await readSettings(dataDir)).toEqual({ journalFolder: null, ignore: ["@eaDir", "#recycle", "*.tmp"], mapsUrl: DEFAULT_MAPS_URL });
+  expect(await readSettings(dataDir)).toEqual({ journalFolder: null, ignore: ["@eaDir", "#recycle", "*.tmp"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00" });
 });
 
 test("config.yaml: ignore, set empty, skips only dot names; invalid, keeps the default with a warning", async () => {
@@ -99,4 +99,19 @@ test("ignore patterns match whole names, with * and ?, and dot names always", ()
   expect(["@eaDir2", "my @eaDir", "notes.tmp.md", "Thumbs.db", "Ideas.md"].some(ignored)).toBe(false);
   expect(ignoreTest([])(".git")).toBe(true);
   expect(ignoreTest([])("@eaDir")).toBe(false);
+});
+
+test("config.yaml: notifications.time, the commented-out example works; off stops it; anything else is 08:00, with a warning", async () => {
+  await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(notifications:|  time: )/gm, "$1"));
+  expect((await readSettings(dataDir)).notifyTime).toBe("07:30");
+  for (const [text, time] of [["7:05", "07:05"], ['"21:00"', "21:00"], ["off", null], ["false", null], ["Off", null]] as const) {
+    await writeFile(join(dataDir, "config.yaml"), `notifications:\n  time: ${text}\n`);
+    expect((await readSettings(dataDir)).notifyTime).toBe(time);
+  }
+  const warnings: string[] = [];
+  for (const bad of ["24:00", '"8"', "7:60", "soon"]) {
+    await writeFile(join(dataDir, "config.yaml"), `notifications:\n  time: ${bad}\n`);
+    expect((await readSettings(dataDir, (m) => warnings.push(m))).notifyTime).toBe("08:00");
+  }
+  expect(warnings).toEqual(['config.yaml: notifications.time must be a time such as "07:30", or off; using 08:00']);
 });

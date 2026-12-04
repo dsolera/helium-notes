@@ -1,7 +1,8 @@
 /// <reference lib="webworker" />
 /**
  * The service worker (Requirements: 31): makes Markling installable and lets the installed app
- * open without a connection. See docs/decisions.md, "Installable app (PWA)".
+ * open without a connection, and shows the notifications of tasks due (Requirements: 21, push.ts).
+ * See docs/decisions.md, "Installable app (PWA)" and "Notifications of tasks due".
  *
  * It keeps only the app itself (the shell page, its scripts and styles, the fonts), never
  * content: requests to /api go straight to the network and are never cached, so notes,
@@ -153,6 +154,63 @@ export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string, ext
         // Nothing kept: wait for the network after all (and fail as the browser would).
         return cached ?? network;
       })(),
+    );
+  });
+
+  /**
+   * A notification of tasks due, from the server (push.ts `DueMessage`). Shown under one tag, so
+   * a new one replaces the last; the app's badge shows the count where the browser has one.
+   */
+  sw.addEventListener("push", (event) => {
+    let message = { title: "Markling", body: "", url: "/", count: 0 };
+    try {
+      message = { ...message, ...(event.data?.json() as Partial<typeof message>) };
+    } catch {
+      // Not JSON: the title alone.
+    }
+    event.waitUntil(
+      (async () => {
+        await sw.registration.showNotification(message.title, {
+          body: message.body,
+          tag: "due",
+          icon: "/api/icon/large",
+          data: { url: message.url },
+        });
+        if ("setAppBadge" in sw.navigator) {
+          await (message.count ? sw.navigator.setAppBadge(message.count) : sw.navigator.clearAppBadge()).catch(() => undefined);
+        }
+      })(),
+    );
+  });
+
+  /**
+   * Tapping it opens its search: in a window of the app already open (the page navigates, main.ts,
+   * as for an in-app link, so an edit in progress is saved first), or else in a new one.
+   */
+  sw.addEventListener("notificationclick", (event) => {
+    event.notification.close();
+    const url = new URL((event.notification.data as { url?: string } | null)?.url ?? "/", sw.location.origin);
+    const path = url.origin === sw.location.origin ? url.pathname + url.search : "/";
+    event.waitUntil(
+      (async () => {
+        const [open] = await sw.clients.matchAll({ type: "window" });
+        if (!open) return void (await sw.clients.openWindow(path));
+        open.postMessage({ type: "open", path });
+        await open.focus().catch(() => undefined);
+      })(),
+    );
+  });
+
+  /** The browser renewed the subscription: the server is told the new one (`PUT /api/push`). */
+  sw.addEventListener("pushsubscriptionchange", (event) => {
+    const change = event as ExtendableEvent & { oldSubscription?: PushSubscription | null; newSubscription?: PushSubscription | null };
+    change.waitUntil(
+      (async () => {
+        const subscription =
+          change.newSubscription ?? (change.oldSubscription ? await sw.registration.pushManager.subscribe(change.oldSubscription.options) : null);
+        if (!subscription) return;
+        await fetch("/api/push", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(subscription) });
+      })().catch(() => undefined),
     );
   });
 }

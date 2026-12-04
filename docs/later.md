@@ -14,22 +14,11 @@ Ideas agreed on but deliberately not built yet, with enough context to pick them
 
 **Why later.** It needs a small sync queue over all drafts rather than one saver per open editor, and overlaps with the offline and PWA work (Requirements: Mobile, PWA and offline): the service worker, background sync and quick notes written offline (requirement 34) should share it. "Full offline editing and sync of existing notes" stays out of scope; this only finishes saving edits already made.
 
-## Notifications for tasks due today (2026-11-26)
+## Notifications for tasks with a time (2026-11-26, updated 2026-12-04)
 
-**Today.** The in-app part is built (0.31.0; decisions.md, "The due dot: tasks only"). Open tasks overdue or due today put a dot on the menu button, a Due item in the menu that opens `is:open due<=` today, the count before the page title, a dot on the tab's icon, and a badge on the installed app's icon where the Badging API exists (not on Android). All of it shows only while Markling is open, or on the app's icon after it last ran: nothing reminds you when it is closed.
+**Today.** The daily notification of tasks due is built (0.50.0; decisions.md, "Notifications of tasks due"): Web Push, turned on per device on the Account page, sent at `notifications.time`, with Send now.
 
-**Idea.** **Phone notifications (Web Push)**, which would also be the only way to mark the app's icon on Android:
-
-* Once a day, at a set time (for example 08:00 in `TZ`), one notification: "3 tasks due today, 1 overdue", which opens that search.
-* A task with a time (`[due: 2026-12-10 15:00]`) also gets its own notification at that time, or a set number of minutes before it.
-* **How:**
-  * The server already knows the tasks (the `tasks` table, indexed by `checked, due`). A timer in the server process checks it at the set time and each minute for timed tasks, and sends Web Push messages.
-  * The VAPID keys and the browser subscriptions are kept under `/data`, like sessions.
-  * Subscribing and unsubscribing needs a new `/api` route behind the session. That route table change is deliberate, and server.test.ts must be updated with it.
-  * A task is notified once: what was sent is remembered by note path, line and due value, so a restart or a re-scan doesn't send it again.
-  * Times follow `TZ` (README).
-
-**Why later.** Web Push needs HTTPS, a service worker and the installed PWA (Requirements: 31), so it belongs with the offline and PWA work, tested on the NAS staging container. Requirements should get a new item when this is agreed in detail.
+**Still open:** a task with a time (`[due: 2026-12-10 15:00]`) also gets its own notification at that time, or a set number of minutes before it. The timer already runs every minute (push.ts `tick`); each task would be notified once, remembered by note path, line and due value, so a restart or a re-scan does not send it again.
 
 ## More for recurring due dates (2026-12-02)
 

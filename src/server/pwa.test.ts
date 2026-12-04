@@ -86,6 +86,11 @@ function fakeWorker() {
   const listeners = new Map<string, (event: unknown) => void>();
   const store = new Map<string, Map<string, Response>>();
   const fetched: string[] = [];
+  const shown: { title: string; options: { body?: string; tag?: string; data?: unknown } }[] = [];
+  const badges: number[] = [];
+  const opened: string[] = [];
+  const posted: unknown[] = [];
+  const windows: { postMessage: (m: unknown) => void; focus: () => Promise<void> }[] = [];
   let online = true;
 
   const keyOf = (req: Request | string) => new URL(typeof req === "string" ? req : req.url, "https://m.test").pathname;
@@ -124,7 +129,13 @@ function fakeWorker() {
     location: new URL("https://m.test/sw.js"),
     addEventListener: (type: string, fn: (event: unknown) => void) => listeners.set(type, fn),
     skipWaiting: async () => {},
-    clients: { claim: async () => {} },
+    clients: {
+      claim: async () => {},
+      matchAll: async () => windows,
+      openWindow: async (url: string) => void opened.push(url),
+    },
+    registration: { showNotification: async (title: string, options: (typeof shown)[number]["options"]) => void shown.push({ title, options }) },
+    navigator: { setAppBadge: async (n: number) => void badges.push(n), clearAppBadge: async () => void badges.push(0) },
     setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms) as unknown as number,
     clearTimeout: (id: number) => clearTimeout(id),
   };
@@ -143,6 +154,11 @@ function fakeWorker() {
     listeners,
     store,
     fetched,
+    shown,
+    badges,
+    opened,
+    posted,
+    openWindow: () => windows.push({ postMessage: (m) => posted.push(m), focus: async () => {} }),
     setOnline: (value: boolean) => (online = value),
     dispatch,
     globals: { self: scope, caches, fetch: fakeFetch },
@@ -171,7 +187,7 @@ describe("service worker", () => {
   test("the script is self-contained: it runs with only the worker's globals", () => {
     const worker = fakeWorker();
     run(worker);
-    expect([...worker.listeners.keys()].sort()).toEqual(["activate", "fetch", "install"]);
+    expect([...worker.listeners.keys()].sort()).toEqual(["activate", "fetch", "install", "notificationclick", "push", "pushsubscriptionchange"]);
   });
 
   test("install keeps the shell, the files it loads, the scripts they import and the fonts, not other sites", async () => {
@@ -254,5 +270,37 @@ describe("service worker", () => {
     worker.setOnline(false);
     const res = await worker.dispatch("fetch", { request: request("/projects/Plan", { mode: "navigate" }) });
     expect(await res!.text()).toContain("/app-1.js");
+  });
+});
+
+describe("service worker: notifications of tasks due", () => {
+  const message = { title: "1 overdue, 2 due today", body: "• Order seeds", url: "/search?q=is%3Aopen", count: 3 };
+
+  test("a push shows the notification under one tag, and the count on the app's badge", async () => {
+    const worker = fakeWorker();
+    run(worker);
+    await worker.dispatch("push", { data: { json: () => message } });
+    expect(worker.shown).toEqual([
+      { title: message.title, options: { body: message.body, tag: "due", icon: "/api/icon/large", data: { url: message.url } } as never },
+    ]);
+    expect(worker.badges).toEqual([3]);
+    await worker.dispatch("push", { data: { json: () => ({ ...message, count: 0 }) } });
+    expect(worker.badges).toEqual([3, 0]);
+  });
+
+  test("tapping it opens its search: in the window open, or in a new one", async () => {
+    const worker = fakeWorker();
+    run(worker);
+    let closed = 0;
+    const notification = { data: { url: message.url }, close: () => closed++ };
+    await worker.dispatch("notificationclick", { notification });
+    expect(worker.opened).toEqual(["/search?q=is%3Aopen"]);
+    worker.openWindow();
+    await worker.dispatch("notificationclick", { notification });
+    expect(worker.posted).toEqual([{ type: "open", path: "/search?q=is%3Aopen" }]);
+    expect(closed).toBe(2);
+    // Only an address in the app.
+    await worker.dispatch("notificationclick", { notification: { data: { url: "https://evil.test/x" }, close: () => {} } });
+    expect(worker.posted.at(-1)).toEqual({ type: "open", path: "/" });
   });
 });
