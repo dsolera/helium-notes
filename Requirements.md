@@ -192,7 +192,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 4. Configuration comes from environment variables and an optional `/data/config.yaml` (journal folder, ignored names, the map locations open in, etc.). When the file is missing at startup, it is created with every option commented out and explained, so it changes nothing but shows what can be set.
 5. The container runs as a non-root user, with configurable user and group IDs so that files on the host belong to the right user.
 6. The image is built with a multi-stage Dockerfile and kept small.
-7. Several people each run their own container, and can share some notes: one host folder mounted into each container as a folder of its notes (`/data/notes/Shared`). Markling treats it as any other folder; moving notes and attachments into and out of it works although it is another mount, and keeps their modification time. See README.md and docs/decisions.md, "Shared notes between instances".
+7. Several people each run their own container, and can share some notes: one host folder mounted into each container as a folder of its notes (`/data/notes/Shared`). Markling treats it as any other folder; moving notes and attachments into and out of it works although it is another mount, and keeps their modification time. This is the setup for now; multiple users in one instance, or instances that talk to each other, may come later. See README.md and docs/decisions.md, "Shared notes between instances".
 
 ### Data folder
 
@@ -228,7 +228,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 
 ## Out of scope
 
-* Multiple users in one instance (several people run one each, with a shared folder: Packaging and deployment, 7)
+* Multiple users in one instance, for now (several people run one each, with a shared folder: Packaging and deployment, 7; other setups may come later, decisions.md, Shared notes between instances)
 * Custom CSS or themes (beyond the built-in light and dark themes)
 * Plugins or scripting inside notes
 * Full offline editing and sync of existing notes (reading every note offline, not only the recent ones, may come later: decisions.md, Reading recent notes offline)
