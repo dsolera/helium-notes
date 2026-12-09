@@ -3,19 +3,20 @@
  * enters edit mode (Requirements: Stack 9), through a dynamic import in views.ts.
  *
  * The editor uses the page font, sizes and colours, and the same heading sizes as view mode,
- * so a note looks the same in both. Native selection and caret are kept (no drawSelection):
- * they behave best with the Android and iOS on-screen keyboards.
+ * so a note looks the same in both. On touch screens the native selection and caret are kept (no
+ * drawSelection): they behave best with the Android and iOS on-screen keyboards. On a computer the
+ * editor draws them itself, as it must to show several selections: Alt-drag selects a column.
  */
 import { autocompletion, completionStatus, startCompletion } from "@codemirror/autocomplete";
 import { taskCompletion } from "./task-completion";
 import { dueCompletion, dueValueAt } from "./due-completion";
 import { repeatCompletion, repeatValueAt } from "./repeat-completion";
-import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, redo, redoDepth, simplifySelection, undo, undoDepth } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { EditorState, Prec, type TransactionSpec } from "@codemirror/state";
-import { EditorView, keymap, type KeyBinding } from "@codemirror/view";
+import { crosshairCursor, drawSelection, EditorView, keymap, rectangularSelection, type KeyBinding } from "@codemirror/view";
 import { classHighlighter, tags as t } from "@lezer/highlight";
 import { api } from "./api";
 import { h } from "./dom";
@@ -127,7 +128,8 @@ function nest(view: EditorView, deeper: boolean): boolean {
 /**
  * The editor's own shortcuts, ahead of CodeMirror's defaults (whose Mod+I and Mod+Enter they
  * replace). Mod is Ctrl, or ⌘ on a Mac. Escape reaches Done only when the suggestions (tags, links) are
- * closed, their keymap coming first and closing them, and Find is closed: it closes Find first.
+ * closed, their keymap coming first and closing them, Find is closed (it closes Find first) and
+ * there is one selection.
  * Mod+F, Mod+G and F3 are Find's here, not the browser's, whose find misses the lines of a long
  * note that the editor has not drawn.
  */
@@ -136,7 +138,8 @@ function shortcuts(options: EditorOptions): KeyBinding[] {
   const call = (fn?: () => void) => () => (fn?.(), Boolean(fn));
   return [
     { key: "Mod-Enter", run: call(options.onDone) },
-    { key: "Escape", run: (view) => closeFind(view) || call(options.onDone)() },
+    // Several selections (a column) go back to one before Escape means Done.
+    { key: "Escape", run: (view) => closeFind(view) || (view.state.selection.ranges.length > 1 && simplifySelection(view)) || call(options.onDone)() },
     { key: "Mod-f", run: (view) => (openFind(view), true), preventDefault: true },
     { key: "F3", run: findNext, shift: findPrevious, preventDefault: true },
     { key: "Mod-g", run: findNext, shift: findPrevious, preventDefault: true },
@@ -189,6 +192,19 @@ const highlight = HighlightStyle.define([
   { tag: t.quote, color: "var(--muted)" },
 ]);
 
+/**
+ * On a computer, column selection: Alt-drag (Option on a Mac; Alt+Shift too, for Linux desktops
+ * that move windows with Alt-drag) selects a rectangle of text, one selection per line, the cursor a
+ * crosshair while Alt is held. Typing, deleting, copying and pasting then work on every line, and a
+ * column copied pastes line by line into another of the same height (CodeMirror's own). Ctrl+Alt+↑
+ * and ↓ add a cursor above or below. Several selections need the editor to draw them; touch screens
+ * keep the native ones (see the top of this file), so none of this is there.
+ */
+function columnSelection() {
+  if (matchMedia("(pointer: coarse)").matches) return [];
+  return [EditorState.allowMultipleSelections.of(true), drawSelection(), rectangularSelection(), crosshairCursor()];
+}
+
 const theme = EditorView.theme({
   "&": { color: "inherit", backgroundColor: "transparent", fontSize: "inherit" },
   "&.cm-focused": { outline: "none" },
@@ -222,6 +238,10 @@ const theme = EditorView.theme({
   ".cm-searchMatch": { backgroundColor: "var(--find-bg)", borderRadius: "0.125rem" },
   ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "var(--find-current-bg)", outline: "1px solid var(--accent)" },
   ".cm-findScope": { backgroundColor: "var(--surface)" },
+  // Selections and caret drawn by the editor, on a computer (columnSelection).
+  ".cm-cursor, .cm-dropCursor": { borderLeft: "1.5px solid var(--fg)" },
+  ".cm-selectionBackground": { backgroundColor: "var(--selection-unfocused-bg)" },
+  "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": { backgroundColor: "var(--selection-bg)" },
 });
 
 /**
@@ -246,12 +266,13 @@ function inCode(state: EditorState, pos: number): boolean {
 
 /**
  * Rich text pasted from another app, as Markdown (paste-html.ts), or null to let the editor paste
- * the plain text: inside code, and when the HTML carries no formatting. Ctrl+Shift+V (paste as
+ * the plain text: inside code, into several selections, and when the HTML carries no formatting. Ctrl+Shift+V (paste as
  * plain text) brings no HTML, so it always pastes plain text.
  */
 function pastedMarkdown(data: DataTransfer | null, state: EditorState): string | null {
   const html = data?.getData("text/html");
-  if (!html || inCode(state, state.selection.main.head)) return null;
+  // A column (several selections): CodeMirror pastes the plain text, a line in each.
+  if (!html || state.selection.ranges.length > 1 || inCode(state, state.selection.main.head)) return null;
   return htmlToMarkdown(html);
 }
 
@@ -314,6 +335,7 @@ export function createEditor(
       extensions: [
         crlf ? EditorState.lineSeparator.of("\r\n") : [],
         history(),
+        columnSelection(),
         // Tab and Shift+Tab nest list items under their parent's text (editor-commands.ts), else
         // indent as CodeMirror does (indentWithTab).
         keymap.of([

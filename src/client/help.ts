@@ -110,6 +110,8 @@ const EDITOR_KEYS: Row[] = [
   ["Ctrl+F", "find and replace in the note"],
   ["Enter, Shift+Enter", "next, previous match (F3, Ctrl+G too)"],
   ["Ctrl+Alt+Enter", "replace all"],
+  ["Alt+drag", "select a column, typing on every line (Esc: one cursor)"],
+  ["Ctrl+Alt+↑, ↓", "add a cursor above, below"],
 ];
 
 /** A fenced block, shown as it is written in a note. */
