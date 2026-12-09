@@ -2083,6 +2083,8 @@ button.danger {
 /*
  * The block a link to a line (`#L23`) leads to (note-view.ts): highlighted, then fading, so the
  * eye finds it after the scroll. The highlight's colour, behind the text and a little around it.
+ * Fading with reduced motion too: a change of colour, nothing moves (Windows reports reduced
+ * motion whenever its animation effects are off).
  */
 .line-target {
   border-radius: 0.25rem;
@@ -2098,13 +2100,6 @@ button.danger {
   100% {
     background: transparent;
     box-shadow: 0 0 0 0.25rem transparent;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .line-target {
-    animation-duration: 4s;
-    animation-timing-function: steps(1, end);
   }
 }
 

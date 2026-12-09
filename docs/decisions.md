@@ -495,7 +495,7 @@ The index's schema version went to 2 with this change, so an existing index is r
 
 * The renderer marks every block (paragraph, heading, list item, table row, quote, code block) with the source line it starts on (`data-line`, a markdown-it core rule in `markdown.ts`). The task checkboxes already carried theirs.
 * On opening, the note looks for the last block starting at or before that line. Of several starting on the same line it takes the first that is not just a container: a list item, not its list; a table row, not its table or `tbody`; a code block's `pre`.
-* It scrolls the block to the middle of the screen and highlights it in the `==highlight==` colour, fading out over 2.5 s; with reduced motion, the highlight stays 4 s and disappears without fading.
+* It scrolls the block to the middle of the screen and highlights it in the `==highlight==` colour, fading out over 2.5 s, with reduced motion too: only a colour changes, nothing moves. (At first, with reduced motion, it stayed 4 s and disappeared without fading; on a Windows computer with animation effects off, which reports reduced motion, it went out abruptly while it faded on the phone, since 0.67.1.)
 * Only when the note is loaded (opened, or reloaded after a change elsewhere): leaving the editor does not scroll back.
 * In-app navigation now keeps the `#…` part of a link (it kept the path and the query only).
 
