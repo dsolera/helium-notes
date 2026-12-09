@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { Text } from "@codemirror/state";
+import { ensureSyntaxTree, LanguageDescription, LanguageSupport, StreamLanguage } from "@codemirror/language";
+import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { EditorState, Text } from "@codemirror/state";
 import { GFM, parser } from "@lezer/markdown";
 import { noteSpacing } from "./editor-spacing";
 import { Attribute, Embed, Hashtag, Highlight } from "./markdown-syntax";
@@ -49,4 +51,18 @@ describe("editor spacing", () => {
   test("a code block counts as a block for the lines around it", () => {
     expect(brief("Text\n\n```\nx\n```\n\n## H")).toEqual(["2 blank block/block", "6 blank block/heading"]);
   });
+});
+
+test("code in a language coloured by an older-style mode stays code (```q)", () => {
+  // Such modes (StreamLanguage) mount a tree of their own in the block; from inside it, the walk
+  // up never reached the Markdown block, so its lines were taken for blocks of their own.
+  const q = LanguageDescription.of({
+    name: "Q",
+    alias: ["q"],
+    support: new LanguageSupport(StreamLanguage.define({ token: (s) => (s.skipToEnd(), "keyword") })),
+  });
+  const src = "End\n\n```q\na: 1\n\nAfter.\n```\n\nText";
+  const state = EditorState.create({ doc: src, extensions: markdown({ base: markdownLanguage, codeLanguages: [q] }) });
+  const tree = ensureSyntaxTree(state, state.doc.length, 5000)!;
+  expect(noteSpacing(tree, state.doc).gaps.map((g) => `${g.line} ${g.type}`)).toEqual(["2 blank", "8 blank"]);
 });

@@ -27,11 +27,16 @@ export interface Gap {
   below: BlockKind;
 }
 
-type Node = ReturnType<Tree["resolveInner"]>;
+type Node = ReturnType<Tree["resolve"]>;
 
-/** The kind of block a line belongs to; "code" inside a code block, whose blank lines are code. */
+/**
+ * The kind of block a line belongs to; "code" inside a code block, whose blank lines are code.
+ * In the Markdown tree only (`resolve`, not `resolveInner`): a code block's language mounts a
+ * tree of its own, and from inside an older-style mode's (```q) the walk up never reached the
+ * block, so its lines were taken for blocks.
+ */
 function lineKind(tree: Tree, pos: number): BlockKind | "code" {
-  for (let node: Node | null = tree.resolveInner(pos, 1); node; node = node.parent) {
+  for (let node: Node | null = tree.resolve(pos, 1); node; node = node.parent) {
     if (/^(ATXHeading[1-6]|SetextHeading[12])$/.test(node.name)) return "heading";
     if (node.name === "HorizontalRule") return "rule";
     if (node.name === "FencedCode" || node.name === "CodeBlock") return "code";
@@ -41,7 +46,7 @@ function lineKind(tree: Tree, pos: number): BlockKind | "code" {
 
 /** Where the top-level block holding a line starts: two lines in one block share it. */
 function topBlock(tree: Tree, pos: number): number {
-  let node: Node = tree.resolveInner(pos, 1);
+  let node: Node = tree.resolve(pos, 1);
   while (node.parent && node.parent.name !== "Document") node = node.parent;
   return node.from;
 }
