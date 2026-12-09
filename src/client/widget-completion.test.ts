@@ -38,15 +38,36 @@ function choose(text: string, label: string, explicit = false): string {
   return out.slice(0, head) + "|" + out.slice(head);
 }
 
-describe("widget kinds after a fence", () => {
-  test("once a letter typed matches one, never on a bare fence", () => {
-    expect(suggest("```q|")).toEqual(["query"]);
-    expect(suggest("```t|")).toEqual(["tags"]);
+describe("widget kinds and languages after a fence", () => {
+  test("once a letter typed matches one, never on a bare fence; widgets first", () => {
+    expect(suggest("```q|")).toEqual(["query", "q"]);
+    expect(suggest("```t|")!.slice(0, 2)).toEqual(["tags", "tcl"]);
+    expect(suggest("```t|")).toContain("ts");
     expect(suggest("Text\n\n~~~ta|\n")).toEqual(["tags"]);
     expect(suggest("```|")).toBeNull();
-    expect(suggest("```ts|")).toBeNull();
     expect(suggest("```query|")).toBeNull();
-    expect(suggest("```|", true)).toEqual(["query", "tags"]);
+    expect(suggest("```|", true)!.slice(0, 2)).toEqual(["query", "tags"]);
+    expect(suggest("```|", true)!.length).toBeGreaterThan(100);
+  });
+
+  test("a language by any of its names, in any case, with its name and other words", () => {
+    expect(suggest("```jav|")).toEqual(["java", "javascript"]);
+    expect(suggest("```Py|")).toEqual(["python"]);
+    expect(suggest("```bas|")).toEqual(["bash"]);
+    expect(options("```sh|")!.find((o) => o.label === "sh")!.detail).toBe("Shell (zsh, bash, shell)");
+    expect(options("```c+|")!.map((o) => o.label)).toEqual(["c++"]);
+  });
+
+  test("a word already whole: still offered when others extend it, else nothing", () => {
+    expect(suggest("```js|")).toEqual(["js", "json", "jsonld", "jsx"]);
+    expect(suggest("```python|")).toBeNull();
+    expect(suggest("```zzz|")).toBeNull();
+    expect(suggest("```ts|")).toEqual(["ts", "tsx"]);
+  });
+
+  test("a language picked closes the block like a widget", () => {
+    expect(choose("```pyt|", "python")).toBe("```python\n|\n```");
+    expect(choose("```jav|\nlet a\n```", "javascript")).toBe("```javascript|\nlet a\n```");
   });
 
   test("not on a closing fence, nor inside a block", () => {

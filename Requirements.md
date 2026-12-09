@@ -39,7 +39,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 8. Markdown support covers CommonMark plus GitHub Flavored Markdown (tables, task lists, strikethrough, autolinks), and:
     * a new line inside a paragraph is shown as a line break, as typed (CommonMark would join the lines); a blank line still starts a new paragraph;
     * `==highlighted text==`, shown as highlighted (marked) text, in view mode and in the editor;
-    * syntax colouring inside fenced code blocks that name their language (` ```ts `), in view mode and in the editor, with the same colours in both;
+    * syntax colouring inside fenced code blocks that name their language (` ```ts `), in view mode and in the editor, with the same colours in both. While editing, a letter typed after an opening fence offers the language names that work, those whose own name starts so first, each with its other names, and closes a block left open (as for widgets, 27; a bare fence offers nothing);
     * lists separated by a blank line stay separate lists (CommonMark would join them into one, and number the second after the first);
     * a **Copy** button on every code block in view mode, always visible, that copies the block's text as written.
 9. The editor is a well-known, actively maintained open-source editor component.

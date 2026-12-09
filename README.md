@@ -164,7 +164,7 @@ On a computer, Alt-drag (Option-drag on a Mac) selects a column of text across l
 
 Tapping a note's name in the top bar renames it, moves it to another folder or deletes it. Links to it in other notes follow a rename or a move. When the folder changes, the attachments only that note uses move with it (ticked; untick to leave them). Deleting asks first, says how many notes link to it, and can also delete the attachments only it uses (unticked).
 
-Under each note: when it last changed and its folder, then the notes that link to it, each with its line. A note with three headings or more shows a table of contents as short dashes at the right edge: hover or tap them for the list. Code blocks have a Copy button.
+Under each note: when it last changed and its folder, then the notes that link to it, each with its line. A note with three headings or more shows a table of contents as short dashes at the right edge: hover or tap them for the list. Code blocks have a Copy button, and those that name their language (```` ```ts ````) are coloured, in view mode and in the editor alike. While editing, a letter after an opening fence offers the names that work, with each language's other names (```` ```jav ````: `java`, `javascript`; `js` and `node` work too), and closes the block when it is not closed yet. A file extension is not always a name: `py` is not, `python` is.
 
 ### Tags and attributes
 

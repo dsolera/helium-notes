@@ -1,10 +1,11 @@
 /**
- * Writing a widget while editing (Requirements: 27): suggestions on a fenced block's opening line,
+ * Writing a widget, or naming a code block's language, while editing (Requirements: 8, 27): suggestions on a fenced block's opening line,
  * from the settings' one description (shared/widgets.ts), and the mistakes marked there.
  *
- * - A letter typed after an opening fence (```` ```q ````, ```` ```ta ````) offers `query` and
- *   `tags`; a bare fence offers nothing, so a plain code block is not in the way of Enter.
- *   Picking one in a block not yet closed closes it, the cursor on the empty line inside.
+ * - A letter typed after an opening fence (```` ```q ````, ```` ```ta ````, ```` ```py ````)
+ *   offers `query` and `tags`, then the languages code blocks are coloured in; a bare fence
+ *   offers nothing, so a plain code block is not in the way of Enter. Picking one in a block not
+ *   yet closed closes it, the cursor on the empty line inside.
  * - On the opening line of a `query` or `tags` block: after a space, the settings not yet
  *   written, with what they do; after `name=`, its values (a word typed narrows them). A value
  *   already whole, at the end, offers nothing, so Enter still ends the line; Ctrl+Space, or a tap
@@ -22,6 +23,7 @@ import { Decoration, ViewPlugin, WidgetType, type DecorationSet, type EditorView
 import type { SyntaxNode } from "@lezer/common";
 import { keptSettings, readSettings, widgetBlock, WIDGET_KINDS, WIDGET_SETTINGS, widgetKind, type WidgetKind } from "../shared/widgets";
 import { showWidgetDialog, type WidgetDraft } from "./widget-dialog";
+import { languagesFor } from "./code-languages";
 
 /** What each kind shows, beside it in the list. */
 const KIND_DETAIL: Record<WidgetKind, string> = { query: "widget: a search's results", tags: "widget: the tags" };
@@ -130,7 +132,7 @@ function suggestions(context: CompletionContext, path: string): CompletionResult
   const lead = info.length - info.trimStart().length;
   const kindFrom = open.infoFrom + lead;
   const kindTo = kindFrom + (/^\S*/.exec(info.slice(lead))?.[0].length ?? 0);
-  if (pos <= kindTo && pos >= kindFrom) return kindOptions(state, open, kindFrom, kindTo, pos, explicit);
+  if (pos <= kindTo && pos >= kindFrom) return infoOptions(state, open, kindFrom, kindTo, pos, explicit);
   const kind = widgetKind(info);
   if (!kind) return null;
   const result = settingOptions(state, kind, tokens(state.sliceDoc(kindTo, open.infoTo), kindTo), pos, explicit);
@@ -216,29 +218,40 @@ export function configureWidget(view: EditorView, at: number, path: string): boo
   return true;
 }
 
-/** `query` and `tags`, for a word being typed after the fence (any, when asked). */
-function kindOptions(state: EditorState, open: Opening, from: number, to: number, pos: number, explicit: boolean): CompletionResult | null {
-  const typed = state.sliceDoc(from, pos);
-  const word = state.sliceDoc(from, to);
-  if (!explicit && (!/^[a-z]+$/.test(typed) || pos !== to)) return null;
-  const kinds = WIDGET_KINDS.filter((k) => k.startsWith(typed) && (explicit || k !== word));
-  if (!kinds.length) return null;
-  const options: Completion[] = kinds.map((kind) => ({
-    label: kind,
-    detail: KIND_DETAIL[kind],
-    type: "widget",
-    apply: (view: EditorView) => {
-      // A block not closed yet gets its closing fence, the cursor on the empty line inside.
-      const now = openingAt(view.state, from) ?? open;
-      const close = !closed(view.state, now);
-      // Inside a list item, the lines under it are indented past its marker; in a quote, they keep the `>`.
-      const prefix = innerPrefix(now.prefix);
-      const changes = [{ from, to, insert: kind }, ...(close ? [{ from: now.infoTo, insert: `\n${prefix}\n${prefix}${now.fence}` }] : [])];
-      const end = now.infoTo + kind.length - (to - from);
-      const anchor = close ? end + 1 + prefix.length : from + kind.length;
-      view.dispatch({ changes, selection: { anchor }, userEvent: "input.complete" });
-    },
-  }));
+/**
+ * After a fence, for the word being typed (each one when asked for): `query` and `tags` first,
+ * then the languages it may name (code-languages.ts), each with its name and its other words.
+ * Only once a letter is typed, and only when the list has more than the word as typed: `js` whole
+ * still offers `json` and `jsx`, a word nothing extends offers nothing, so Enter ends the line.
+ */
+function infoOptions(state: EditorState, open: Opening, from: number, to: number, pos: number, explicit: boolean): CompletionResult | null {
+  const typed = state.sliceDoc(from, pos).toLowerCase();
+  if (!explicit && (!/^[a-z][\w+#.-]*$/.test(typed) || pos !== to)) return null;
+  const kinds = WIDGET_KINDS.filter((k) => k.startsWith(typed));
+  const langs = languagesFor(typed).filter((l) => !(WIDGET_KINDS as readonly string[]).includes(l.word));
+  const words = [...kinds, ...langs.map((l) => l.word)];
+  if (!words.length || (!explicit && words.every((w) => w === typed) && langs.every((l) => !l.others.some((o) => o.startsWith(typed))))) return null;
+  // A block not closed yet gets its closing fence, the cursor on the empty line inside.
+  const write = (word: string) => (view: EditorView) => {
+    const now = openingAt(view.state, from) ?? open;
+    const close = !closed(view.state, now);
+    // Inside a list item, the lines under it are indented past its marker; in a quote, they keep the `>`.
+    const prefix = innerPrefix(now.prefix);
+    const changes = [{ from, to, insert: word }, ...(close ? [{ from: now.infoTo, insert: `\n${prefix}\n${prefix}${now.fence}` }] : [])];
+    const end = now.infoTo + word.length - (to - from);
+    const anchor = close ? end + 1 + prefix.length : from + word.length;
+    view.dispatch({ changes, selection: { anchor }, userEvent: "input.complete" });
+  };
+  const options: Completion[] = [
+    ...kinds.map((kind, i) => ({ label: kind, detail: KIND_DETAIL[kind], type: "widget", boost: 99 - i, apply: write(kind) })),
+    ...langs.map((l, i) => ({
+      label: l.word,
+      detail: l.others.length ? `${l.name} (${l.others.join(", ")})` : l.name,
+      type: "language",
+      boost: -i,
+      apply: write(l.word),
+    })),
+  ];
   return { from, to, options, filter: false };
 }
 
