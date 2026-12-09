@@ -1,0 +1,292 @@
+/**
+ * Writing a widget while editing (Requirements: 27): suggestions on a fenced block's opening line,
+ * from the settings' one description (shared/widgets.ts), and the mistakes marked there.
+ *
+ * - A letter typed after an opening fence (```` ```q ````, ```` ```ta ````) offers `query` and
+ *   `tags`; a bare fence offers nothing, so a plain code block is not in the way of Enter.
+ *   Picking one in a block not yet closed closes it, the cursor on the empty line inside.
+ * - On the opening line of a `query` or `tags` block: after a space, the settings not yet
+ *   written, with what they do; after `name=`, its values (a word typed narrows them). A value
+ *   already whole, at the end, offers nothing, so Enter still ends the line; Ctrl+Space, or a tap
+ *   on a value, offers them all. Other code blocks, and a widget's body, get nothing.
+ * - A setting the widget would refuse is underlined, with the parser's message at the line's end,
+ *   once the cursor has left the line (not while it is being typed).
+ */
+import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
+import { startCompletion } from "@codemirror/autocomplete";
+import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
+import type { EditorState, Range } from "@codemirror/state";
+import { Decoration, ViewPlugin, WidgetType, type DecorationSet, type EditorView, type ViewUpdate } from "@codemirror/view";
+import type { SyntaxNode } from "@lezer/common";
+import { readSettings, WIDGET_KINDS, WIDGET_SETTINGS, widgetKind, type WidgetKind } from "../shared/widgets";
+
+/** What each kind shows, beside it in the list. */
+const KIND_DETAIL: Record<WidgetKind, string> = { query: "widget: a search's results", tags: "widget: the tags" };
+
+/** The parsed tree up to `pos`: the opening line just typed must be in it. */
+function tree(state: EditorState, pos: number) {
+  return ensureSyntaxTree(state, pos, 50) ?? syntaxTree(state);
+}
+
+/** A fenced block's opening line: where its info (the language, the settings) starts and ends. */
+export interface Opening {
+  /** The FencedCode node. */
+  block: SyntaxNode;
+  /** The fence's own characters (```` ``` ````, `~~~~`), to close it the same way. */
+  fence: string;
+  /** What precedes the fence on its line (indentation, `> `), repeated on lines added inside. */
+  prefix: string;
+  infoFrom: number;
+  infoTo: number;
+}
+
+/** The fenced block whose opening line `pos` is on, or null (another line, or no block). */
+export function openingAt(state: EditorState, pos: number): Opening | null {
+  const line = state.doc.lineAt(pos);
+  for (let node: SyntaxNode | null = tree(state, line.to).resolveInner(pos, -1); node; node = node.parent) {
+    if (node.name !== "FencedCode") continue;
+    if (state.doc.lineAt(node.from).number !== line.number) return null;
+    return opening(state, node);
+  }
+  return null;
+}
+
+function opening(state: EditorState, block: SyntaxNode): Opening | null {
+  const mark = block.getChild("CodeMark");
+  if (!mark) return null;
+  const line = state.doc.lineAt(block.from);
+  return {
+    block,
+    fence: state.sliceDoc(mark.from, mark.to),
+    prefix: state.sliceDoc(line.from, mark.from),
+    infoFrom: mark.to,
+    infoTo: line.to,
+  };
+}
+
+/** Whether a block has its closing fence (a block left open runs to the end of the note). */
+function closed(state: EditorState, open: Opening): boolean {
+  const marks = open.block.getChildren("CodeMark");
+  return marks.length > 1 && state.doc.lineAt(marks.at(-1)!.from).number > state.doc.lineAt(open.block.from).number;
+}
+
+/** A setting on the opening line, as written so far: `name`, `name=`, `name=value`, `name="…`. */
+interface Token {
+  from: number;
+  to: number;
+  name: string;
+  /** Where the value starts (after `=`), or null when there is no `=`. */
+  value: number | null;
+  quoted: boolean;
+  /** For a quoted value: whether its closing `"` is there. */
+  closedQuote: boolean;
+}
+
+/** The settings after the kind, with where each is (`from` is where the info's text starts). */
+function tokens(text: string, from: number): Token[] {
+  const out: Token[] = [];
+  let i = 0;
+  while (i < text.length) {
+    if (/\s/.test(text[i]!)) {
+      i++;
+      continue;
+    }
+    const start = i;
+    while (i < text.length && /[a-z]/.test(text[i]!)) i++;
+    const name = text.slice(start, i);
+    let value: number | null = null;
+    let quoted = false;
+    let closedQuote = false;
+    if (text[i] === "=") {
+      value = from + ++i;
+      if (text[i] === '"') {
+        quoted = true;
+        const end = text.indexOf('"', i + 1);
+        closedQuote = end >= 0;
+        i = closedQuote ? end + 1 : text.length;
+      }
+    }
+    while (i < text.length && !/\s/.test(text[i]!)) i++;
+    out.push({ from: from + start, to: from + i, name, value, quoted, closedQuote });
+  }
+  return out;
+}
+
+export function widgetCompletion(context: CompletionContext): CompletionResult | null {
+  const { state, pos, explicit } = context;
+  const open = openingAt(state, pos);
+  if (!open || pos < open.infoFrom) return null;
+  const info = state.sliceDoc(open.infoFrom, open.infoTo);
+  const lead = info.length - info.trimStart().length;
+  const kindFrom = open.infoFrom + lead;
+  const kindTo = kindFrom + (/^\S*/.exec(info.slice(lead))?.[0].length ?? 0);
+  if (pos <= kindTo && pos >= kindFrom) return kindOptions(state, open, kindFrom, kindTo, pos, explicit);
+  const kind = widgetKind(info);
+  if (!kind) return null;
+  return settingOptions(state, kind, tokens(state.sliceDoc(kindTo, open.infoTo), kindTo), pos, explicit);
+}
+
+/** `query` and `tags`, for a word being typed after the fence (any, when asked). */
+function kindOptions(state: EditorState, open: Opening, from: number, to: number, pos: number, explicit: boolean): CompletionResult | null {
+  const typed = state.sliceDoc(from, pos);
+  const word = state.sliceDoc(from, to);
+  if (!explicit && (!/^[a-z]+$/.test(typed) || pos !== to)) return null;
+  const kinds = WIDGET_KINDS.filter((k) => k.startsWith(typed) && (explicit || k !== word));
+  if (!kinds.length) return null;
+  const options: Completion[] = kinds.map((kind) => ({
+    label: kind,
+    detail: KIND_DETAIL[kind],
+    type: "widget",
+    apply: (view: EditorView) => {
+      // A block not closed yet gets its closing fence, the cursor on the empty line inside.
+      const now = openingAt(view.state, from) ?? open;
+      const close = !closed(view.state, now);
+      // Inside a list item, the lines under it are indented past its marker; in a quote, they keep the `>`.
+      const prefix = now.prefix.replace(/(?:[-*+]|\d+[.)])(?=\s)/g, (m) => " ".repeat(m.length));
+      const changes = [{ from, to, insert: kind }, ...(close ? [{ from: now.infoTo, insert: `\n${prefix}\n${prefix}${now.fence}` }] : [])];
+      const end = now.infoTo + kind.length - (to - from);
+      const anchor = close ? end + 1 + prefix.length : from + kind.length;
+      view.dispatch({ changes, selection: { anchor }, userEvent: "input.complete" });
+    },
+  }));
+  return { from, to, options, filter: false };
+}
+
+/** The settings not yet written, or a setting's values, for where the cursor is on the line. */
+function settingOptions(state: EditorState, kind: WidgetKind, list: Token[], pos: number, explicit: boolean): CompletionResult | null {
+  const specs = WIDGET_SETTINGS[kind];
+  const at = list.find((t) => t.from <= pos && pos <= t.to);
+  // In a quoted title: words, not settings.
+  if (at?.quoted && at.value !== null && pos > at.value && (!at.closedQuote || pos < at.to)) return null;
+  if (!at || at.value === null || pos < at.value) {
+    // A setting's name: what is typed of it narrows the list.
+    const from = at?.from ?? pos;
+    const typed = state.sliceDoc(from, pos);
+    if (!/^[a-z]*$/.test(typed)) return null;
+    const written = new Set(list.filter((t) => t !== at).map((t) => t.name));
+    const to = at ? (at.value ?? at.to) : pos;
+    const options: Completion[] = specs
+      .filter((s) => !written.has(s.name) && s.name.startsWith(typed))
+      .map((spec, i) => ({
+        label: `${spec.name}=`,
+        detail: spec.help,
+        type: "widget",
+        boost: -i,
+        apply: (view: EditorView) => {
+          // A title's quotes go round the cursor; a value already there stays.
+          const quotes = spec.type === "text" && !(at && at.value !== null);
+          const insert = `${spec.name}=${quotes ? '""' : ""}`;
+          view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + spec.name.length + 1 + (quotes ? 1 : 0) }, userEvent: "input.complete" });
+          if (spec.type === "choice" && !(at && at.value !== null && at.to > at.value)) startCompletion(view);
+        },
+      }));
+    return options.length ? { from, to, options, filter: false } : null;
+  }
+  // A setting's value: only for a setting with a list of them.
+  const spec = specs.find((s) => s.name === at.name);
+  if (spec?.type !== "choice" || !spec.values) return null;
+  const typed = state.sliceDoc(at.value, pos);
+  const whole = state.sliceDoc(at.value, at.to);
+  const values = spec.values.map((v) => v.value);
+  const narrowing = pos === at.to && !values.includes(typed) && values.some((v) => v.startsWith(typed));
+  if (!explicit && !narrowing) return null;
+  const options: Completion[] = spec.values
+    .filter((v) => !narrowing || v.value.startsWith(typed))
+    .map((v, i) => ({
+      label: v.value,
+      detail: v.label + (v.value === spec.default ? " (default)" : ""),
+      type: "widget",
+      boost: v.value === whole ? 1 : -i,
+      apply: (view: EditorView) => {
+        view.dispatch({ changes: { from: at.value!, to: at.to, insert: v.value }, selection: { anchor: at.value! + v.value.length }, userEvent: "input.complete" });
+      },
+    }));
+  return options.length ? { from: at.value, to: at.to, options, filter: false } : null;
+}
+
+/** Whether `pos` is on a value of a widget's setting, for a tap to offer the others. */
+export function widgetValueAt(state: EditorState, pos: number): boolean {
+  const open = openingAt(state, pos);
+  if (!open || pos <= open.infoFrom) return false;
+  const kind = widgetKind(state.sliceDoc(open.infoFrom, open.infoTo));
+  if (!kind) return false;
+  const info = state.sliceDoc(open.infoFrom, open.infoTo);
+  const kindTo = open.infoFrom + (/^\s*\S*/.exec(info)?.[0].length ?? 0);
+  const at = tokens(state.sliceDoc(kindTo, open.infoTo), kindTo).find((t) => t.value !== null && t.value <= pos && pos <= t.to);
+  return Boolean(at && WIDGET_SETTINGS[kind].find((s) => s.name === at.name)?.type === "choice");
+}
+
+/** A widget's opening line the parser refuses: where its settings are, and why. */
+export interface WidgetMistake {
+  from: number;
+  to: number;
+  error: string;
+}
+
+/** The widgets' opening lines with a mistake, between `from` and `to`. */
+export function widgetMistakes(state: EditorState, from: number, to: number): WidgetMistake[] {
+  const out: WidgetMistake[] = [];
+  tree(state, to).iterate({
+    from,
+    to,
+    enter: (node) => {
+      if (node.name !== "FencedCode") return;
+      const open = opening(state, node.node);
+      if (!open) return false;
+      const info = state.sliceDoc(open.infoFrom, open.infoTo);
+      const kind = widgetKind(info);
+      if (!kind) return false;
+      const read = readSettings(kind, info);
+      if ("error" in read) {
+        const start = open.infoFrom + (/^\s*\S*\s*/.exec(info)?.[0].length ?? 0);
+        out.push({ from: start, to: open.infoTo, error: read.error });
+      }
+      return false;
+    },
+  });
+  return out;
+}
+
+class MistakeNote extends WidgetType {
+  constructor(readonly error: string) {
+    super();
+  }
+  override eq(other: MistakeNote): boolean {
+    return other.error === this.error;
+  }
+  toDOM(): HTMLElement {
+    const note = document.createElement("span");
+    note.className = "cm-widget-mistake-note";
+    note.textContent = this.error;
+    return note;
+  }
+}
+
+/** The mistakes underlined, their message after them, except on the line with the cursor. */
+function mistakeDecorations(view: EditorView): DecorationSet {
+  const cursorLines = new Set(view.state.selection.ranges.map((r) => view.state.doc.lineAt(r.head).number));
+  const decos: Range<Decoration>[] = [];
+  for (const { from, to } of view.visibleRanges) {
+    for (const m of widgetMistakes(view.state, from, to)) {
+      if (cursorLines.has(view.state.doc.lineAt(m.from).number)) continue;
+      if (m.to > m.from) decos.push(Decoration.mark({ class: "cm-widget-mistake", attributes: { title: m.error } }).range(m.from, m.to));
+      decos.push(Decoration.widget({ widget: new MistakeNote(m.error), side: 1 }).range(m.to));
+    }
+  }
+  return Decoration.set(decos, true);
+}
+
+export const widgetMistakesPlugin = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+    constructor(view: EditorView) {
+      this.decorations = mistakeDecorations(view);
+    }
+    update(update: ViewUpdate) {
+      if (update.docChanged || update.viewportChanged || update.selectionSet || syntaxTree(update.state) !== syntaxTree(update.startState)) {
+        this.decorations = mistakeDecorations(update.view);
+      }
+    }
+  },
+  { decorations: (v) => v.decorations },
+);

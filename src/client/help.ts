@@ -143,6 +143,7 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
         " widget lists tags with their number of notes. Inside the block: the tags to show, with the tags under them, and with - the tags to leave out; empty, every tag. A title, when set, opens the search for those notes. Settings:",
       ),
       rows(settingRows("tags")),
+      note("While editing, type ```q or ```t for a widget; on its first line, a space offers the settings and = their values. Ctrl+Space offers them anywhere on that line."),
     ),
     section("Templates", open === "templates", note("Placeholders in a template, filled when the note is created:"), rows(PLACEHOLDERS)),
     section(

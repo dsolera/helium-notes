@@ -11,6 +11,7 @@ import { autocompletion, completionStatus, startCompletion } from "@codemirror/a
 import { taskCompletion } from "./task-completion";
 import { dueCompletion, dueValueAt } from "./due-completion";
 import { repeatCompletion, repeatValueAt } from "./repeat-completion";
+import { widgetCompletion, widgetMistakesPlugin, widgetValueAt } from "./widget-completion";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, redo, redoDepth, simplifySelection, undo, undoDepth } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
@@ -220,18 +221,19 @@ const theme = EditorView.theme({
     boxShadow: "0 8px 24px rgb(0 0 0 / 0.2)",
     overflow: "hidden",
   },
-  ".cm-tooltip.cm-tooltip-autocomplete > ul": { fontFamily: "var(--font-mono)", maxHeight: "min(15rem, 40vh)", minWidth: "12rem" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul": { fontFamily: "var(--font-mono)", maxHeight: "min(15rem, 40vh)", minWidth: "12rem", maxWidth: "min(36rem, calc(100vw - 2rem))" },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > li": {
     display: "flex",
     alignItems: "center",
     gap: "1rem",
     minHeight: "44px",
-    padding: "0 0.75rem",
+    padding: "0.25rem 0.75rem",
     color: "var(--tag-fg)",
   },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "var(--accent)", color: "var(--accent-fg)" },
-  ".cm-completionLabel": { flex: "1" },
-  ".cm-completionDetail": { fontStyle: "normal", color: "var(--muted)", fontSize: "0.875rem" },
+  // A long detail (a widget setting's help) wraps under itself, the label kept on one line.
+  ".cm-completionLabel": { flex: "1 0 auto", whiteSpace: "nowrap" },
+  ".cm-completionDetail": { fontStyle: "normal", color: "var(--muted)", fontSize: "0.875rem", whiteSpace: "normal", textAlign: "right", minWidth: "0" },
   "li[aria-selected] .cm-completionDetail": { color: "inherit" },
   ".cm-completionMatchedText": { textDecoration: "none", fontWeight: "var(--weight-strong)" },
   // Find (editor-find.ts): the matches, the current one, and the part "In selection" searches.
@@ -239,6 +241,9 @@ const theme = EditorView.theme({
   ".cm-searchMatch": { backgroundColor: "var(--find-bg)", borderRadius: "0.125rem" },
   ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "var(--find-current-bg)", outline: "1px solid var(--accent)" },
   ".cm-findScope": { backgroundColor: "var(--surface)" },
+  // A widget's setting refused (widget-completion.ts): underlined, the reason after it, small.
+  ".cm-widget-mistake": { textDecoration: "underline wavy var(--danger)", textUnderlineOffset: "0.2em" },
+  ".cm-widget-mistake-note": { color: "var(--danger)", fontSize: "0.85em", marginLeft: "1ch" },
   // Selections and caret drawn by the editor, on a computer (columnSelection).
   ".cm-cursor, .cm-dropCursor": { borderLeft: "1.5px solid var(--fg)" },
   ".cm-selectionBackground": { backgroundColor: "var(--selection-unfocused-bg)" },
@@ -356,12 +361,14 @@ export function createEditor(
         // After #, the tags of every note, most used first (tag-completion.ts). After [[ or ![[,
         // the notes and files (link-completion.ts). After a list marker and [, the task boxes
         // (task-completion.ts). In a [due: …] value, dates (due-completion.ts); in [repeat: …],
-        // the rules, and a dialog for others (repeat-completion.ts).
+        // the rules, and a dialog for others (repeat-completion.ts). On a fenced block's opening
+        // line, the widgets and their settings (widget-completion.ts).
         autocompletion({
           override: [
             taskCompletion,
             (context) => dueCompletion(context),
             repeatCompletion,
+            widgetCompletion,
             tagCompletion(() => api<{ tags: TagCount[] }>("GET", "/api/tags").then((r) => r.tags)),
             linkCompletion(options.path ?? "", () =>
               api<{ notes: { path: string }[]; files?: string[] }>("GET", "/api/notes").then((r) => ({
@@ -378,6 +385,8 @@ export function createEditor(
         findExtension({ host: options.findHost, onToggle: options.onFind }),
         // List items wrap under their text, past the marker and task box (editor-indent.ts).
         hangingIndentPlugin,
+        // A widget's settings the parser refuses, marked on its opening line (widget-completion.ts).
+        widgetMistakesPlugin,
         syntaxHighlighting(highlight),
         syntaxHighlighting(classHighlighter),
         EditorView.lineWrapping,
@@ -395,12 +404,13 @@ export function createEditor(
           const can: [boolean, boolean] = [undoDepth(update.state) > 0, redoDepth(update.state) > 0];
           if (can[0] !== undoRedo[0] || can[1] !== undoRedo[1]) options.onHistory?.(...(undoRedo = can));
         }),
-        // A due date or repeat tapped: its suggestions, to change it (due-completion.ts, repeat-completion.ts).
+        // A due date, repeat or widget setting's value tapped: its suggestions, to change it
+        // (due-completion.ts, repeat-completion.ts, widget-completion.ts).
         EditorView.updateListener.of((update) => {
           if (!update.transactions.some((tr) => tr.isUserEvent("select.pointer"))) return;
           const { main } = update.state.selection;
           if (!main.empty || completionStatus(update.state)) return;
-          if (!dueValueAt(update.state, main.head) && !repeatValueAt(update.state, main.head)) return;
+          if (!dueValueAt(update.state, main.head) && !repeatValueAt(update.state, main.head) && !widgetValueAt(update.state, main.head)) return;
           setTimeout(() => startCompletion(update.view));
         }),
         EditorView.updateListener.of((update) => {
