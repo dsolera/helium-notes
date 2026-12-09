@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseQuery, SORTS } from "./query";
-import { OPENS, parseTagsWidget, parseWidget, readSettings, rowsShown, settingExample, SHOWS, tagsWidgetQuery, tagTree, WIDGET_SETTINGS, widgetKind, writeInfo } from "./widgets";
+import { keptSettings, OPENS, parseTagsWidget, parseWidget, readSettings, widgetBlock, rowsShown, settingExample, SHOWS, tagsWidgetQuery, tagTree, WIDGET_SETTINGS, widgetKind, writeInfo } from "./widgets";
 
 describe("query widgets", () => {
   test("only blocks whose language is query or tags", () => {
@@ -164,5 +164,17 @@ describe("the settings' one description", () => {
       if ("error" in read) throw new Error(read.error);
       expect(parseTagsWidget(writeInfo("tags", read.settings), "#a")).toEqual(parseTagsWidget(info, "#a"));
     }
+  });
+});
+
+describe("the Widget dialog's reading and writing", () => {
+  test("settings kept, and the words that are not ones", () => {
+    expect(keptSettings("query", 'query title="A b" colour=red limit=two sort=name stray')).toEqual({ settings: { title: "A b", sort: "name" }, dropped: ["colour=red", "limit=two", "stray"] });
+    expect(keptSettings("tags", "tags show=notes limit=500")).toEqual({ settings: { limit: "100" }, dropped: ["show=notes"] });
+  });
+
+  test("a whole block", () => {
+    expect(widgetBlock("query", { title: "Todo", show: "tasks" }, " is:open \n\n due<today ")).toEqual(['```query title="Todo" show=tasks', "is:open", "due<today", "```"]);
+    expect(widgetBlock("tags", {}, "", "~~~")).toEqual(["~~~tags", "~~~"]);
   });
 });

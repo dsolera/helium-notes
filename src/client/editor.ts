@@ -368,7 +368,7 @@ export function createEditor(
             taskCompletion,
             (context) => dueCompletion(context),
             repeatCompletion,
-            widgetCompletion,
+            widgetCompletion(options.path ?? ""),
             tagCompletion(() => api<{ tags: TagCount[] }>("GET", "/api/tags").then((r) => r.tags)),
             linkCompletion(options.path ?? "", () =>
               api<{ notes: { path: string }[]; files?: string[] }>("GET", "/api/notes").then((r) => ({

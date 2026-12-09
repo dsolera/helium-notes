@@ -8,7 +8,9 @@
  * - On the opening line of a `query` or `tags` block: after a space, the settings not yet
  *   written, with what they do; after `name=`, its values (a word typed narrows them). A value
  *   already whole, at the end, offers nothing, so Enter still ends the line; Ctrl+Space, or a tap
- *   on a value, offers them all. Other code blocks, and a widget's body, get nothing.
+ *   on a value, offers them all. Other code blocks, and a widget's body, get nothing. The list
+ *   ends with Configure…, the Widget dialog (widget-dialog.ts) on this block, also the only
+ *   suggestion where there are none (in a title, a number) when asked for with Ctrl+Space.
  * - A setting the widget would refuse is underlined, with the parser's message at the line's end,
  *   once the cursor has left the line (not while it is being typed).
  */
@@ -18,7 +20,8 @@ import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import type { EditorState, Range } from "@codemirror/state";
 import { Decoration, ViewPlugin, WidgetType, type DecorationSet, type EditorView, type ViewUpdate } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
-import { readSettings, WIDGET_KINDS, WIDGET_SETTINGS, widgetKind, type WidgetKind } from "../shared/widgets";
+import { keptSettings, readSettings, widgetBlock, WIDGET_KINDS, WIDGET_SETTINGS, widgetKind, type WidgetKind } from "../shared/widgets";
+import { showWidgetDialog, type WidgetDraft } from "./widget-dialog";
 
 /** What each kind shows, beside it in the list. */
 const KIND_DETAIL: Record<WidgetKind, string> = { query: "widget: a search's results", tags: "widget: the tags" };
@@ -43,7 +46,9 @@ export interface Opening {
 /** The fenced block whose opening line `pos` is on, or null (another line, or no block). */
 export function openingAt(state: EditorState, pos: number): Opening | null {
   const line = state.doc.lineAt(pos);
-  for (let node: SyntaxNode | null = tree(state, line.to).resolveInner(pos, -1); node; node = node.parent) {
+  // From the line's end, inside the block whatever `pos` is: at the line's start, the tree is
+  // still before it.
+  for (let node: SyntaxNode | null = tree(state, line.to).resolveInner(line.to, -1); node; node = node.parent) {
     if (node.name !== "FencedCode") continue;
     if (state.doc.lineAt(node.from).number !== line.number) return null;
     return opening(state, node);
@@ -112,7 +117,12 @@ function tokens(text: string, from: number): Token[] {
   return out;
 }
 
-export function widgetCompletion(context: CompletionContext): CompletionResult | null {
+/** The suggestions, for the note at `path` (the Widget dialog's preview leaves it out). */
+export function widgetCompletion(path: string): (context: CompletionContext) => CompletionResult | null {
+  return (context) => suggestions(context, path);
+}
+
+function suggestions(context: CompletionContext, path: string): CompletionResult | null {
   const { state, pos, explicit } = context;
   const open = openingAt(state, pos);
   if (!open || pos < open.infoFrom) return null;
@@ -123,7 +133,86 @@ export function widgetCompletion(context: CompletionContext): CompletionResult |
   if (pos <= kindTo && pos >= kindFrom) return kindOptions(state, open, kindFrom, kindTo, pos, explicit);
   const kind = widgetKind(info);
   if (!kind) return null;
-  return settingOptions(state, kind, tokens(state.sliceDoc(kindTo, open.infoTo), kindTo), pos, explicit);
+  const result = settingOptions(state, kind, tokens(state.sliceDoc(kindTo, open.infoTo), kindTo), pos, explicit);
+  // Configure… ends the list; alone, only when asked for (Ctrl+Space, a tap).
+  if (!result && !explicit) return null;
+  const configure: Completion = {
+    label: "Configure…",
+    detail: "every setting, with a preview",
+    type: "widget",
+    boost: -99,
+    apply: (view: EditorView) => configureWidget(view, open.block.from, path),
+  };
+  return result ? { ...result, options: [...result.options, configure] } : { from: pos, options: [configure], filter: false };
+}
+
+/** The level of the last heading before `pos` (1 when there is none: the note's title's). */
+function headingAbove(state: EditorState, pos: number): number {
+  let level = 1;
+  tree(state, pos).iterate({
+    to: pos,
+    enter: (node) => {
+      const m = /^(?:ATXHeading|SetextHeading)(\d)$/.exec(node.name);
+      if (m && node.to <= pos) level = Number(m[1]);
+      return node.name === "Document";
+    },
+  });
+  return level;
+}
+
+/** The prefix of the lines inside a block: a list item's marker as spaces, a quote's `>` kept. */
+function innerPrefix(prefix: string): string {
+  return prefix.replace(/(?:[-*+]|\d+[.)])(?=\s)/g, (m) => " ".repeat(m.length));
+}
+
+/** A widget's block as the dialog starts from it, and where it is, to write it back. */
+export function readWidget(state: EditorState, at: number): { draft: WidgetDraft; dropped: string[]; open: Opening; from: number; to: number } | null {
+  const open = openingAt(state, at);
+  if (!open) return null;
+  const info = state.sliceDoc(open.infoFrom, open.infoTo);
+  const kind = widgetKind(info);
+  if (!kind) return null;
+  const first = state.doc.lineAt(open.block.from);
+  let to = first.to;
+  const body: string[] = [];
+  // A block left open has no body of its own: the rest of the note is not its.
+  if (closed(state, open)) {
+    const last = state.doc.lineAt(open.block.getChildren("CodeMark").at(-1)!.from);
+    to = last.to;
+    for (let n = first.number + 1; n < last.number; n++) {
+      const text = state.doc.line(n).text;
+      body.push((open.prefix.includes(">") ? text.replace(/^[\s>]*/, "") : text).trim());
+    }
+  }
+  const { settings, dropped } = keptSettings(kind, info);
+  return { draft: { kind, settings, body: body.filter(Boolean).join("\n") }, dropped, open, from: first.from, to };
+}
+
+/** The block written from the dialog's draft, its lines inside indented or quoted as the block is. */
+export function writeWidget(open: Opening, draft: WidgetDraft): string {
+  const inner = innerPrefix(open.prefix);
+  const lines = widgetBlock(draft.kind, draft.settings, draft.body, open.fence);
+  return lines.map((line, i) => (i === 0 ? open.prefix : line ? inner : inner.trimEnd()) + line).join("\n");
+}
+
+/** Configure…: the Widget dialog on the block at `at`, written back as one change. */
+function configureWidget(view: EditorView, at: number, path: string): void {
+  const read = readWidget(view.state, at);
+  if (!read) return;
+  showWidgetDialog(read.draft, {
+    path,
+    above: headingAbove(view.state, read.from),
+    dropped: read.dropped,
+    fence: read.open.fence,
+    onSet: (draft) => {
+      // The block where it is now: the note may have changed under the dialog (a save, a reload).
+      const now = readWidget(view.state, Math.min(read.from, view.state.doc.length));
+      if (!now) return;
+      const text = writeWidget(now.open, draft);
+      view.dispatch({ changes: { from: now.from, to: now.to, insert: text }, selection: { anchor: now.from + text.length }, userEvent: "input", scrollIntoView: true });
+    },
+    onClose: () => view.focus(),
+  });
 }
 
 /** `query` and `tags`, for a word being typed after the fence (any, when asked). */
@@ -142,7 +231,7 @@ function kindOptions(state: EditorState, open: Opening, from: number, to: number
       const now = openingAt(view.state, from) ?? open;
       const close = !closed(view.state, now);
       // Inside a list item, the lines under it are indented past its marker; in a quote, they keep the `>`.
-      const prefix = now.prefix.replace(/(?:[-*+]|\d+[.)])(?=\s)/g, (m) => " ".repeat(m.length));
+      const prefix = innerPrefix(now.prefix);
       const changes = [{ from, to, insert: kind }, ...(close ? [{ from: now.infoTo, insert: `\n${prefix}\n${prefix}${now.fence}` }] : [])];
       const end = now.infoTo + kind.length - (to - from);
       const anchor = close ? end + 1 + prefix.length : from + kind.length;

@@ -3,7 +3,7 @@ import { CompletionContext, type Completion } from "@codemirror/autocomplete";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorState, type TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { widgetCompletion, widgetMistakes, widgetValueAt } from "./widget-completion";
+import { readWidget, widgetCompletion, widgetMistakes, widgetValueAt, writeWidget } from "./widget-completion";
 
 function at(text: string) {
   const pos = text.indexOf("|");
@@ -13,7 +13,7 @@ function at(text: string) {
 
 function options(text: string, explicit = false): readonly Completion[] | null {
   const { state, pos } = at(text);
-  return widgetCompletion(new CompletionContext(state, pos, explicit))?.options ?? null;
+  return widgetCompletion("Notes/Here")(new CompletionContext(state, pos, explicit))?.options ?? null;
 }
 
 /** The suggestions' labels with the cursor at `|`, or null. */
@@ -24,7 +24,7 @@ function suggest(text: string, explicit = false): string[] | null {
 /** The text after choosing `label`, with the cursor at `|`. */
 function choose(text: string, label: string, explicit = false): string {
   const { state, pos } = at(text);
-  const result = widgetCompletion(new CompletionContext(state, pos, explicit))!;
+  const result = widgetCompletion("Notes/Here")(new CompletionContext(state, pos, explicit))!;
   const option = result.options.find((o) => o.label === label)!;
   const view = {
     state,
@@ -68,14 +68,16 @@ describe("widget kinds after a fence", () => {
 });
 
 describe("settings on a widget's opening line", () => {
+  const C = "Configure…";
   const query = ["title=", "limit=", "show=", "sort=", "open=", "changed="];
 
   test("after a space, the ones not written yet; a word narrows them", () => {
-    expect(suggest("```query |\n#x\n```")).toEqual(query);
-    expect(suggest("```query limit=5 |\n#x\n```")).toEqual(query.filter((s) => s !== "limit="));
-    expect(suggest("```query s|\n```")).toEqual(["show=", "sort="]);
-    expect(suggest("```tags |\n```")).toEqual(["title=", "limit=", "sort="]);
+    expect(suggest("```query |\n#x\n```")).toEqual([...query, C]);
+    expect(suggest("```query limit=5 |\n#x\n```")).toEqual([...query.filter((s) => s !== "limit="), C]);
+    expect(suggest("```query s|\n```")).toEqual(["show=", "sort=", C]);
+    expect(suggest("```tags |\n```")).toEqual(["title=", "limit=", "sort=", C]);
     expect(suggest("```query zz|\n```")).toBeNull();
+    expect(suggest("```query zz|\n```", true)).toEqual([C]);
   });
 
   test("with what they do", () => {
@@ -87,16 +89,18 @@ describe("settings on a widget's opening line", () => {
     expect(suggest("```query\nis:open |\n```")).toBeNull();
     expect(suggest('```query title="This |week"\n```')).toBeNull();
     expect(suggest('```query title="This |')).toBeNull();
+    expect(suggest('```query title="This |week"\n```', true)).toEqual([C]);
+    expect(suggest("```js |\n```", true)).toBeNull();
   });
 
   test("a value: all after =, narrowed while typed, none once whole, all when asked for", () => {
-    expect(suggest("```query sort=|")).toEqual(["relevance", "name", "modified"]);
-    expect(suggest("```query sort=|", true)).toEqual(["relevance", "name", "modified"]);
-    expect(suggest("```query sort=m|")).toEqual(["modified"]);
+    expect(suggest("```query sort=|")).toEqual(["relevance", "name", "modified", C]);
+    expect(suggest("```query sort=|", true)).toEqual(["relevance", "name", "modified", C]);
+    expect(suggest("```query sort=m|")).toEqual(["modified", C]);
     expect(suggest("```query sort=name|")).toBeNull();
-    expect(suggest("```query sort=na|me", true)).toEqual(["relevance", "name", "modified"]);
-    expect(suggest("```query limit=|", true)).toBeNull();
-    expect(options("```query open=|", true)!.map((o) => o.detail)).toEqual(["Top of the note (default)", "The line found"]);
+    expect(suggest("```query sort=na|me", true)).toEqual(["relevance", "name", "modified", C]);
+    expect(suggest("```query limit=|", true)).toEqual([C]);
+    expect(options("```query open=|", true)!.map((o) => o.detail)).toEqual(["Top of the note (default)", "The line found", "every setting, with a preview"]);
   });
 
   test("written in", () => {
@@ -127,4 +131,41 @@ test("mistakes on widgets' opening lines, from the parser", () => {
     ["sort=date", "sort must be relevance, name or modified"],
     ["colour=red", "Unknown setting: colour (title, limit, sort)"],
   ]);
+});
+
+describe("a widget's block read for the dialog, and written back", () => {
+  function read(text: string) {
+    const { state, pos } = at(text);
+    const r = readWidget(state, pos)!;
+    return { ...r, block: state.sliceDoc(r.from, r.to) };
+  }
+
+  test("its kind, settings and body, and what is not a setting", () => {
+    const r = read('Above\n\n```query title="Soon" colour=red| limit=5\nis:open\n  due<today+7\n```\n\nBelow');
+    expect(r.draft).toEqual({ kind: "query", settings: { title: "Soon", limit: "5" }, body: "is:open\ndue<today+7" });
+    expect(r.dropped).toEqual(["colour=red"]);
+    expect(r.block).toBe('```query title="Soon" colour=red limit=5\nis:open\n  due<today+7\n```');
+    const { state, pos } = at("```js|\nx\n```");
+    expect(readWidget(state, pos)).toBeNull();
+  });
+
+  test("found from anywhere on its opening line, its start too", () => {
+    const { state } = at("Text\n\n```query limit=3\n#a\n```|");
+    expect(readWidget(state, 6)?.draft.settings).toEqual({ limit: "3" });
+  });
+
+  test("a block left open: its opening line only", () => {
+    const r = read("```tags|\nText after\n");
+    expect(r.draft.body).toBe("");
+    expect(r.block).toBe("```tags");
+  });
+
+  test("in a list item and a quote: the lines inside keep their indent or >", () => {
+    const list = read("- ```query|\n  #a\n  ```");
+    expect(list.draft.body).toBe("#a");
+    expect(writeWidget(list.open, { kind: "query", settings: { sort: "name" }, body: "#a\n#b" })).toBe("- ```query sort=name\n  #a\n  #b\n  ```");
+    const quote = read("> ~~~tags|\n> #a -#b\n> ~~~");
+    expect(quote.draft.body).toBe("#a -#b");
+    expect(writeWidget(quote.open, { kind: "tags", settings: {}, body: "" })).toBe("> ~~~tags\n> ~~~");
+  });
 });

@@ -4101,3 +4101,127 @@ button.icon-only {
 .markdown .widget ul.widget-skeleton.tags > li > span {
   width: 8rem;
 }
+
+/* The Widget dialog (widget-dialog.ts): the form, then the preview and the text it writes; side
+   by side on a wide screen, the preview staying in view while the form scrolls. */
+.dialog.widget-dialog {
+  width: min(60rem, calc(100% - 1rem));
+}
+
+.widget-dialog-body,
+.widget-dialog-form,
+.widget-settings,
+.widget-tag-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.widget-dialog-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .widget-dialog-body {
+    display: grid;
+    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .widget-dialog-preview {
+    position: sticky;
+    top: 0;
+  }
+}
+
+.widget-dialog .field[hidden],
+.widget-dialog .widget-tag-fields[hidden],
+.widget-dialog .widget-presets[hidden],
+.widget-dialog .widget-dropped[hidden],
+.widget-dialog-preview [hidden] {
+  display: none;
+}
+
+.widget-dialog .widget-kind {
+  display: flex;
+}
+
+.widget-dialog .widget-kind button {
+  flex: 1;
+}
+
+.widget-dialog textarea {
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  resize: vertical;
+}
+
+.widget-dialog .field small {
+  font-size: 0.8125rem;
+}
+
+.widget-dialog .field input:invalid {
+  border-color: var(--danger);
+}
+
+/* Choices as buttons that wrap, one tap each, the chosen one filled. */
+.widget-choices,
+.widget-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.widget-choices button,
+.widget-presets button {
+  padding: 0 0.75rem;
+}
+
+.widget-choices button[aria-pressed="true"] {
+  color: var(--accent-fg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.widget-presets .muted {
+  margin-right: 0.25rem;
+}
+
+.dialog p.widget-dialog-label,
+.dialog p.widget-dropped {
+  margin: 0;
+}
+
+/* The preview: the widget as in the note, set apart by a faint frame. */
+.widget-preview {
+  min-height: 5rem;
+  padding: 0 0.75rem;
+  border: 1px dashed var(--border);
+  border-radius: 0.5rem;
+}
+
+.widget-text pre {
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+  font-size: 0.875rem;
+  background: var(--surface);
+  border-radius: 0.5rem;
+}
+
+/* Not flex: a flex summary loses its disclosure triangle. 44px tall with the padding. */
+.widget-text summary {
+  padding: 0.625rem 0;
+  cursor: pointer;
+  color: var(--muted);
+}

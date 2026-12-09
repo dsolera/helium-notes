@@ -43,6 +43,11 @@ export interface WidgetOptions {
   offline?: boolean;
   /** The note's kept copy, drawn while the server is asked (note-view.ts): the last results only, fetched once it answers. */
   keptOnly?: boolean;
+  /**
+   * The Widget dialog's preview (widget-dialog.ts): nothing read from or kept on the device,
+   * tasks drawn but not ticked; the dialog keeps its links from opening.
+   */
+  preview?: boolean;
 }
 
 /** The results each widget shows, as the server answered them: unchanged results are not drawn again. */
@@ -55,10 +60,10 @@ const shownBody = new WeakMap<HTMLElement, string>();
  */
 function drawFirst(el: HTMLElement, title: HTMLElement | null, options: WidgetOptions, rows: number, draw: (body: unknown) => void): boolean {
   if (el.dataset.filled === "true") return true;
-  const kept = keptWidget(options.path, widgetKey(el));
+  const kept = options.preview ? null : keptWidget(options.path, widgetKey(el));
   if (kept) {
     draw(kept.body);
-    shownBody.set(el, JSON.stringify(kept.body));
+    shownBody.set(el, widgetKey(el) + JSON.stringify(kept.body));
     el.dataset.kept = String(kept.kept);
     if (options.offline) offlineNotice(el, kept.kept, false);
     return true;
@@ -95,7 +100,8 @@ function offlineNotice(el: HTMLElement, kept: number, sayOffline = true): void {
  * kept on this device.
  */
 function drawFresh(el: HTMLElement, options: WidgetOptions, body: unknown, draw: () => void): void {
-  const json = JSON.stringify(body);
+  // With the settings: the preview changes them over the same answer.
+  const json = widgetKey(el) + JSON.stringify(body);
   el.removeAttribute("aria-busy");
   if (shownBody.get(el) === json && el.dataset.filled === "true") {
     el.querySelectorAll(".widget-notice, .widget-offline").forEach((n) => n.remove());
@@ -103,7 +109,7 @@ function drawFresh(el: HTMLElement, options: WidgetOptions, body: unknown, draw:
   } else draw();
   shownBody.set(el, json);
   delete el.dataset.kept;
-  keepWidget(options.path, widgetKey(el), body);
+  if (!options.preview) keepWidget(options.path, widgetKey(el), body);
 }
 
 /** Pause before trying again a refresh that failed. */
@@ -133,8 +139,9 @@ function failed(el: HTMLElement, title: HTMLElement | null, kind: string, err: u
 function widgetTitle(el: HTMLElement, text: string | null, href: string): HTMLElement | null {
   if (text === null) return null;
   const root = el.closest(".markdown") ?? el.parentElement;
-  let above = 1;
-  for (const heading of root?.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6") ?? []) {
+  // The preview, away from the note, is told the level of the heading above (`data-above`).
+  let above = Number(el.dataset.above) || 1;
+  if (!el.dataset.above) for (const heading of root?.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6") ?? []) {
     // Other widgets' titles do not count: only the note's own headings.
     if (heading.closest(".widget")) continue;
     if (!(heading.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) break;
@@ -147,7 +154,7 @@ function widgetTitle(el: HTMLElement, text: string | null, href: string): HTMLEl
 /** Fills every widget placeholder in `root`, each on its own. */
 export function fillWidgets(root: HTMLElement, options: WidgetOptions): void {
   const widgets = [...root.querySelectorAll<HTMLElement>(".widget")];
-  if (!options.offline) retainWidgets(options.path, new Set(widgets.map(widgetKey)));
+  if (!options.offline && !options.preview) retainWidgets(options.path, new Set(widgets.map(widgetKey)));
   for (const el of widgets) {
     const info = el.dataset.info ?? "";
     const text = el.dataset.query ?? "";
@@ -164,6 +171,7 @@ export function fillWidgets(root: HTMLElement, options: WidgetOptions): void {
 }
 
 function showError(el: HTMLElement, kind: string, error: string): void {
+  shownBody.delete(el);
   el.replaceChildren(h("p", { class: "widget-status error" }, `${kind}: ${error}`));
 }
 
@@ -172,6 +180,7 @@ function showError(el: HTMLElement, kind: string, error: string): void {
  * tags indented under their parent. The first `limit` top-level tags, then "Show all".
  */
 async function fillTags(el: HTMLElement, w: TagsWidget, options: WidgetOptions, retried = false): Promise<void> {
+  const key = widgetKey(el);
   // The title opens the search for the notes with these tags (tagsWidgetQuery), as a query
   // widget's opens its search.
   const titleFor = () => widgetTitle(el, w.title, `/search?q=${encodeURIComponent(tagsWidgetQuery(w))}`);
@@ -182,9 +191,10 @@ async function fillTags(el: HTMLElement, w: TagsWidget, options: WidgetOptions, 
   try {
     body = await api("GET", "/api/tags");
   } catch (err) {
+    if (widgetKey(el) !== key) return;
     return failed(el, titleFor(), "Tags widget", err, retried ? null : () => void fillTags(el, w, options, true));
   }
-  if (!el.isConnected) return;
+  if (!el.isConnected || widgetKey(el) !== key) return;
   drawFresh(el, options, body, () => drawTags(el, w, titleFor(), body));
   el.style.minHeight = "";
 }
@@ -240,6 +250,7 @@ function searchUrl(w: QueryWidget): string {
 }
 
 async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, retried = false): Promise<void> {
+  const key = widgetKey(el);
   const titleFor = () => widgetTitle(el, w.title, searchUrl(w));
   drawFirst(el, titleFor(), options, w.limit, (kept) => drawQuery(el, w, options, titleFor(), kept as SearchResponse));
   if (options.offline || options.keptOnly) return;
@@ -252,9 +263,11 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, ret
     const query = await withHere(w.query);
     body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(query)}&limit=${w.limit + 1}${sort}`);
   } catch (err) {
+    if (widgetKey(el) !== key) return;
     return failed(el, titleFor(), "Query widget", err, retried ? null : () => void fill(el, w, options, true));
   }
-  if (!el.isConnected) return;
+  // Gone, or changed meanwhile (the dialog's preview): a later answer is coming.
+  if (!el.isConnected || widgetKey(el) !== key) return;
   drawFresh(el, options, body, () => drawQuery(el, w, options, titleFor(), body));
   el.style.minHeight = "";
 }
@@ -308,7 +321,8 @@ function taskRow(task: TaskResult, el: HTMLElement, w: QueryWidget, options: Wid
     checked: closed,
     "aria-label": closed ? (task.state === "cancelled" ? "Cancelled, mark as open" : "Mark as not done") : "Mark as done",
   });
-  box.addEventListener("change", () => void tick(task, box, el, w, options));
+  if (options.preview) box.disabled = true;
+  else box.addEventListener("change", () => void tick(task, box, el, w, options));
   return h(
     "li",
     { class: closed ? "widget-task done" : "widget-task" },

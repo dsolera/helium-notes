@@ -115,6 +115,8 @@ export interface SettingSpec {
   max?: number;
   /** What the widget does without the setting, when that is one of its values; none when it depends. */
   default?: string;
+  /** For a `choice` without a default: the form's name for leaving it out ("All", "Default"). */
+  unset?: string;
   /** For `text`: the value Help shows as an example. */
   example?: string;
   /** What it does, in a few words: Help's line, and the suggestion's detail. */
@@ -135,6 +137,7 @@ const QUERY_SETTINGS: readonly SettingSpec[] = [
       { value: "tasks", label: "Tasks" },
       { value: "files", label: "Files" },
     ],
+    unset: "All",
     help: "one group only",
   },
   {
@@ -146,6 +149,7 @@ const QUERY_SETTINGS: readonly SettingSpec[] = [
       { value: "name", label: "Name" },
       { value: "modified", label: "Last changed" },
     ],
+    unset: "Default",
     help: "how notes are sorted",
   },
   {
@@ -167,6 +171,7 @@ const QUERY_SETTINGS: readonly SettingSpec[] = [
       { value: "yes", label: "Yes" },
       { value: "no", label: "No" },
     ],
+    unset: "Default",
     help: "whether notes say when they last changed; yes with sort=modified",
   },
 ];
@@ -253,6 +258,42 @@ export function writeInfo(kind: WidgetKind, settings: Readonly<Record<string, st
     words.push(spec.type === "text" ? `${spec.name}="${value.replaceAll('"', "”")}"` : `${spec.name}=${value}`);
   }
   return words.join(" ");
+}
+
+/**
+ * The settings of an opening line the Widget dialog can keep, and the words it cannot, as
+ * written (`colour=red`, `limit=two`, a stray word), to say they will be dropped. Unlike
+ * readSettings, a mistake does not stop the reading.
+ */
+export function keptSettings(kind: WidgetKind, info: string): { settings: Record<string, string>; dropped: string[] } {
+  const specs = WIDGET_SETTINGS[kind];
+  const settings: Record<string, string> = {};
+  const dropped: string[] = [];
+  let rest = info.trim().replace(/^\S+\s*/, "");
+  while (rest) {
+    const m = SETTING.exec(rest);
+    if (!m) {
+      const word = /^\S+\s*/.exec(rest)![0];
+      dropped.push(word.trim());
+      rest = rest.slice(word.length);
+      continue;
+    }
+    const spec = specs.find((s) => s.name === m[1]);
+    const value = spec && settingValue(spec, m[2] ?? m[3]!);
+    if (value && "value" in value) settings[m[1]!] = value.value;
+    else dropped.push(m[0].trim());
+    rest = rest.slice(m[0].length);
+  }
+  return { settings, dropped };
+}
+
+/**
+ * A whole widget block's lines, fences included: the opening line (writeInfo), then the body's
+ * lines, trimmed, without empty ones. `fence` is the block's own (```` ``` ````, `~~~`).
+ */
+export function widgetBlock(kind: WidgetKind, settings: Readonly<Record<string, string>>, body: string, fence = "```"): string[] {
+  const lines = body.split("\n").map((l) => l.trim()).filter(Boolean);
+  return [fence + writeInfo(kind, settings), ...lines, fence];
 }
 
 /**
