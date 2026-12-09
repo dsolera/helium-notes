@@ -276,6 +276,8 @@ function drawQuery(el: HTMLElement, w: QueryWidget, options: WidgetOptions, titl
   }
 
   const shown = groups.filter(([, rows]) => rows.length > 0);
+  const onlySelf = (w.show === null || w.show === "notes") && body.results.some((r) => r.path === options.path);
+  const empty = onlySelf ? "Only this note matches" : "Nothing matches";
   const more = groups.some(([, , m]) => m);
   el.replaceChildren(
     ...(title ? [title] : []),
@@ -283,8 +285,9 @@ function drawQuery(el: HTMLElement, w: QueryWidget, options: WidgetOptions, titl
       ...(shown.length > 1 ? [h("p", { class: "widget-group" }, name)] : []),
       h("ul", { class: "item-list widget-list", "aria-label": name }, ...rows),
     ]),
-    // Without a title, the query says what found nothing.
-    ...(shown.length === 0 ? [h("p", { class: "widget-status muted" }, ...(title ? ["Nothing matches."] : ["Nothing matches ", h("code", {}, w.query), "."]))] : []),
+    // Without a title, the query says what found nothing. When the note the widget sits in was
+    // the only match, left out, it says so: "Nothing" would be wrong.
+    ...(shown.length === 0 ? [h("p", { class: "widget-status muted" }, ...(title ? [`${empty}.`] : [`${empty} `, h("code", {}, w.query), "."]))] : []),
     ...(body.indexing ? [h("p", { class: "widget-status muted" }, "The index is still being built: some notes may be missing.")] : []),
     ...(more ? [h("a", { class: "widget-more", href: searchUrl(w), "data-nav": true }, "More in search")] : []),
   );
