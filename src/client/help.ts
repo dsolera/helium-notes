@@ -1,5 +1,6 @@
 import { h } from "./dom";
 import { CHEVRON_ICON, icon } from "./header";
+import { settingExample, WIDGET_SETTINGS, type WidgetKind } from "../shared/widgets";
 
 type Row = [code: string, meaning: string];
 
@@ -63,20 +64,10 @@ const SEARCH: Row[] = [
   ["-compost", "without it; works with any term"],
 ];
 
-const QUERY_SETTINGS: Row[] = [
-  ['title="This week"', "a title: a heading one level below the one above the widget"],
-  ["limit=10", "rows shown, 1 to 100"],
-  ["show=notes|tasks|files", "one group only"],
-  ["sort=relevance|name|modified", "how notes are sorted"],
-  ["open=top|line", "a row opens its note at the top, or at the line found"],
-  ["changed=yes|no", "whether notes say when they last changed; yes with sort=modified"],
-];
-
-const TAGS_SETTINGS: Row[] = [
-  ['title="Tags"', "a title, as for query"],
-  ["limit=20", "tags shown"],
-  ["sort=count|name", "most used first, or by name"],
-];
+/** A widget's settings, as the parser reads them (shared/widgets.ts). */
+function settingRows(kind: WidgetKind): Row[] {
+  return WIDGET_SETTINGS[kind].map((spec) => [settingExample(spec), spec.help]);
+}
 
 const PLACEHOLDERS: Row[] = [
   ["{{title}}", "the new note's name"],
@@ -144,14 +135,14 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
       note("A widget is a fenced code block in a note, shown in view mode."),
       example('```query title="This week" show=tasks limit=5\nis:open due<=today+7\n```'),
       note("A ", code("query"), " widget shows a search's results. Settings on its first line:"),
-      rows(QUERY_SETTINGS),
+      rows(settingRows("query")),
       example("```tags sort=name\n#garden #work -#garden/archive\n```"),
       note(
         "A ",
         code("tags"),
         " widget lists tags with their number of notes. Inside the block: the tags to show, with the tags under them, and with - the tags to leave out; empty, every tag. A title, when set, opens the search for those notes. Settings:",
       ),
-      rows(TAGS_SETTINGS),
+      rows(settingRows("tags")),
     ),
     section("Templates", open === "templates", note("Placeholders in a template, filled when the note is created:"), rows(PLACEHOLDERS)),
     section(

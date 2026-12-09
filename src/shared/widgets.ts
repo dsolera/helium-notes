@@ -2,7 +2,8 @@
  * Widgets (Requirements: 27–28): fenced code blocks in the `query` or `tags` language, with a
  * few settings on the opening line. In other Markdown editors they stay readable code blocks.
  * Shared by the renderer (which leaves a placeholder), the index (which leaves their text out)
- * and the client code that fills them (widget-view.ts).
+ * and the client code that fills them (widget-view.ts). Each kind's settings are described once
+ * (WIDGET_SETTINGS), for the parser, the Help dialog and the editor's widget tools.
  *
  *     ```query title="This week" limit=5 show=tasks sort=name open=line changed=no
  *     is:open due<=today+7
@@ -92,59 +93,186 @@ export function widgetKind(info: string): WidgetKind | null {
 /** A setting on the opening line: `name=value` or `name="value with spaces"`. */
 const SETTING = /^([a-z]+)=(?:"([^"]*)"|([^"\s]\S*))\s*/;
 
-/** The settings after the widget's kind, in order, or an error for text that is not one. */
-function settings(info: string): [string, string][] | { error: string } {
-  const out: [string, string][] = [];
+/** A value a setting can take: what is written, and what it means in a form. */
+export interface SettingValue {
+  value: string;
+  label: string;
+}
+
+/**
+ * A setting a widget's opening line can have. Its one description, read by the parser, the Help
+ * dialog, the editor's suggestions and the Widget dialog, so they cannot drift apart.
+ */
+export interface SettingSpec {
+  name: string;
+  /** Its name in a form. */
+  label: string;
+  /** `text`: any words, written quoted; `int`: a whole number, min to max; `choice`: one of `values`. */
+  type: "text" | "int" | "choice";
+  values?: readonly SettingValue[];
+  min?: number;
+  /** Larger numbers are read as this one, not refused. */
+  max?: number;
+  /** What the widget does without the setting, when that is one of its values; none when it depends. */
+  default?: string;
+  /** For `text`: the value Help shows as an example. */
+  example?: string;
+  /** What it does, in a few words: Help's line, and the suggestion's detail. */
+  help: string;
+}
+
+const LIMIT_RANGE = { min: 1, max: MAX_LIMIT } as const;
+
+const QUERY_SETTINGS: readonly SettingSpec[] = [
+  { name: "title", label: "Title", type: "text", example: "This week", help: "a title: a heading one level below the one above the widget" },
+  { name: "limit", label: "Rows", type: "int", ...LIMIT_RANGE, default: String(DEFAULT_LIMIT), help: `rows shown, 1 to ${MAX_LIMIT}` },
+  {
+    name: "show",
+    label: "Show",
+    type: "choice",
+    values: [
+      { value: "notes", label: "Notes" },
+      { value: "tasks", label: "Tasks" },
+      { value: "files", label: "Files" },
+    ],
+    help: "one group only",
+  },
+  {
+    name: "sort",
+    label: "Sort",
+    type: "choice",
+    values: [
+      { value: "relevance", label: "Best match" },
+      { value: "name", label: "Name" },
+      { value: "modified", label: "Last changed" },
+    ],
+    help: "how notes are sorted",
+  },
+  {
+    name: "open",
+    label: "Opens at",
+    type: "choice",
+    values: [
+      { value: "top", label: "Top of the note" },
+      { value: "line", label: "The line found" },
+    ],
+    default: "top",
+    help: "a row opens its note at the top, or at the line found",
+  },
+  {
+    name: "changed",
+    label: "Changed",
+    type: "choice",
+    values: [
+      { value: "yes", label: "Yes" },
+      { value: "no", label: "No" },
+    ],
+    help: "whether notes say when they last changed; yes with sort=modified",
+  },
+];
+
+const TAGS_SETTINGS: readonly SettingSpec[] = [
+  { name: "title", label: "Title", type: "text", example: "Tags", help: "a title, as for query" },
+  { name: "limit", label: "Rows", type: "int", ...LIMIT_RANGE, default: String(DEFAULT_TAGS_LIMIT), help: "tags shown" },
+  {
+    name: "sort",
+    label: "Sort",
+    type: "choice",
+    values: [
+      { value: "count", label: "Most used" },
+      { value: "name", label: "Name" },
+    ],
+    default: "count",
+    help: "most used first, or by name",
+  },
+];
+
+/** Each kind's settings, in the order they are written. */
+export const WIDGET_SETTINGS: Record<WidgetKind, readonly SettingSpec[]> = { query: QUERY_SETTINGS, tags: TAGS_SETTINGS };
+
+/** A setting as Help shows it: `title="This week"`, `limit=10`, `sort=relevance|name|modified`. */
+export function settingExample(spec: SettingSpec): string {
+  if (spec.type === "text") return `${spec.name}="${spec.example ?? ""}"`;
+  if (spec.type === "int") return `${spec.name}=${spec.default ?? spec.min ?? 1}`;
+  return `${spec.name}=${(spec.values ?? []).map((v) => v.value).join("|")}`;
+}
+
+/** `a, b or c`. */
+function either(words: readonly string[]): string {
+  return words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`;
+}
+
+/** A setting's value as the widget reads it (a number cut to its maximum), or an error. */
+function settingValue(spec: SettingSpec, value: string): { value: string } | { error: string } {
+  if (spec.type === "text") return { value };
+  if (spec.type === "int") {
+    const n = Number(value);
+    const min = spec.min ?? 1;
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(n) || n < min) return { error: `${spec.name} must be a whole number from ${min}${spec.max ? ` to ${spec.max}` : " up"}` };
+    return { value: String(spec.max ? Math.min(n, spec.max) : n) };
+  }
+  const values = (spec.values ?? []).map((v) => v.value);
+  return values.includes(value) ? { value } : { error: `${spec.name} must be ${either(values)}` };
+}
+
+/**
+ * The settings written on a widget's opening line (`query title="This week" limit=5`), checked
+ * against its kind's: only those written (a setting left out stays out, even when its value
+ * would be the default), the last one winning when one is written twice. Or the error to show:
+ * text that is not a setting, an unknown setting, a bad value.
+ */
+export function readSettings(kind: WidgetKind, info: string): { settings: Record<string, string> } | { error: string } {
+  const specs = WIDGET_SETTINGS[kind];
+  const settings: Record<string, string> = {};
   let rest = info.trim().replace(/^\S+\s*/, "");
   while (rest) {
     const m = SETTING.exec(rest);
     if (!m) return { error: `Not a setting: ${rest.split(/\s/)[0]}` };
-    out.push([m[1]!, m[2] ?? m[3]!]);
+    const name = m[1]!;
+    const spec = specs.find((s) => s.name === name);
+    if (!spec) return { error: `Unknown setting: ${name} (${specs.map((s) => s.name).join(", ")})` };
+    const value = settingValue(spec, m[2] ?? m[3]!);
+    if ("error" in value) return value;
+    settings[name] = value.value;
     rest = rest.slice(m[0].length);
   }
-  return out;
+  return { settings };
 }
 
-function parseLimit(value: string): number | null {
-  const n = Number(value);
-  return Number.isInteger(n) && n >= 1 ? Math.min(n, MAX_LIMIT) : null;
+/**
+ * A widget's opening line from its settings, without the fence: the kind, then the settings in
+ * their usual order, leaving out the empty ones and those saying what the widget does without
+ * them. A title is quoted, its `"` written as `”` (a quoted value cannot hold one). Unknown
+ * settings are dropped.
+ */
+export function writeInfo(kind: WidgetKind, settings: Readonly<Record<string, string>>): string {
+  const words: string[] = [kind];
+  for (const spec of WIDGET_SETTINGS[kind]) {
+    const value = settings[spec.name]?.trim();
+    if (!value || value === spec.default) continue;
+    words.push(spec.type === "text" ? `${spec.name}="${value.replaceAll('"', "”")}"` : `${spec.name}=${value}`);
+  }
+  return words.join(" ");
 }
-
-const LIMIT_ERROR = `limit must be a whole number from 1 to ${MAX_LIMIT}`;
 
 /**
  * The query widget a fenced block describes, from its info string (`query title=…`) and its
  * body, or an error to show in its place: an unknown setting, a bad value, or no query.
  */
 export function parseWidget(info: string, body: string): { widget: QueryWidget } | { error: string } {
-  const widget: QueryWidget = { query: body.split("\n").map((l) => l.trim()).filter(Boolean).join(" "), title: null, limit: DEFAULT_LIMIT, show: null, sort: null, open: "top", changed: false };
-  let changed: boolean | null = null;
-  const list = settings(info);
-  if ("error" in list) return list;
-  for (const [name, value] of list) {
-    if (name === "title") widget.title = value.trim() || null;
-    else if (name === "limit") {
-      const n = parseLimit(value);
-      if (n === null) return { error: LIMIT_ERROR };
-      widget.limit = n;
-    } else if (name === "show") {
-      const show = SHOWS.find((s) => s === value);
-      if (!show) return { error: `show must be ${SHOWS.join(", ")}` };
-      widget.show = show;
-    } else if (name === "sort") {
-      const sort = parseSort(value);
-      if (!sort) return { error: "sort must be relevance, name or modified" };
-      widget.sort = sort;
-    } else if (name === "open") {
-      const open = OPENS.find((o) => o === value);
-      if (!open) return { error: `open must be ${OPENS.join(" or ")}` };
-      widget.open = open;
-    } else if (name === "changed") {
-      if (value !== "yes" && value !== "no") return { error: "changed must be yes or no" };
-      changed = value === "yes";
-    } else return { error: `Unknown setting: ${name} (title, limit, show, sort, open, changed)` };
-  }
-  widget.changed = changed ?? widget.sort === "modified";
+  const read = readSettings("query", info);
+  if ("error" in read) return read;
+  const s = read.settings;
+  const sort = parseSort(s.sort);
+  const widget: QueryWidget = {
+    query: body.split("\n").map((l) => l.trim()).filter(Boolean).join(" "),
+    title: s.title?.trim() || null,
+    limit: s.limit ? Number(s.limit) : DEFAULT_LIMIT,
+    show: SHOWS.find((v) => v === s.show) ?? null,
+    sort,
+    open: OPENS.find((v) => v === s.open) ?? "top",
+    changed: s.changed ? s.changed === "yes" : sort === "modified",
+  };
   if (!widget.query) return { error: "No query: write it on the lines inside the block" };
   return { widget };
 }
@@ -156,20 +284,16 @@ export function parseWidget(info: string, body: string): { widget: QueryWidget }
  * those under it. Empty: every tag.
  */
 export function parseTagsWidget(info: string, body: string): { widget: TagsWidget } | { error: string } {
-  const widget: TagsWidget = { title: null, limit: DEFAULT_TAGS_LIMIT, sort: "count", include: [], exclude: [] };
-  const list = settings(info);
-  if ("error" in list) return list;
-  for (const [name, value] of list) {
-    if (name === "title") widget.title = value.trim() || null;
-    else if (name === "limit") {
-      const n = parseLimit(value);
-      if (n === null) return { error: LIMIT_ERROR };
-      widget.limit = n;
-    } else if (name === "sort") {
-      if (value !== "count" && value !== "name") return { error: "sort must be count or name" };
-      widget.sort = value;
-    } else return { error: `Unknown setting: ${name} (title, limit, sort)` };
-  }
+  const read = readSettings("tags", info);
+  if ("error" in read) return read;
+  const s = read.settings;
+  const widget: TagsWidget = {
+    title: s.title?.trim() || null,
+    limit: s.limit ? Number(s.limit) : DEFAULT_TAGS_LIMIT,
+    sort: s.sort === "name" ? "name" : "count",
+    include: [],
+    exclude: [],
+  };
   for (const word of body.split(/[\s,]+/).filter(Boolean)) {
     const m = /^(-?)#?([\p{L}\p{N}_][\p{L}\p{N}_/-]*)$/u.exec(word);
     const tag = m?.[2]?.replace(/[/-]+$/, "").toLowerCase();

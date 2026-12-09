@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { parseQuery } from "./query";
-import { parseTagsWidget, parseWidget, rowsShown, tagsWidgetQuery, tagTree, widgetKind } from "./widgets";
+import { parseQuery, SORTS } from "./query";
+import { OPENS, parseTagsWidget, parseWidget, readSettings, rowsShown, settingExample, SHOWS, tagsWidgetQuery, tagTree, WIDGET_SETTINGS, widgetKind, writeInfo } from "./widgets";
 
 describe("query widgets", () => {
   test("only blocks whose language is query or tags", () => {
@@ -110,5 +110,59 @@ describe("rows shown by a query widget (fetched with one row over its limit)", (
     expect(rowsShown(rows("A", "B", "C"), false, 2, "Home")).toEqual({ rows: rows("A", "B"), more: true });
     expect(rowsShown(rows("A", "B"), false, 2, "Home")).toEqual({ rows: rows("A", "B"), more: false });
     expect(rowsShown(rows("Home", "B", "C"), false, 2, null)).toEqual({ rows: rows("Home", "B"), more: true });
+  });
+});
+
+describe("the settings' one description", () => {
+  const values = (kind: "query" | "tags", name: string) => WIDGET_SETTINGS[kind].find((s) => s.name === name)?.values?.map((v) => v.value);
+
+  test("the values offered are the ones the widgets read", () => {
+    expect(values("query", "show")).toEqual([...SHOWS]);
+    expect(values("query", "sort")).toEqual([...SORTS]);
+    expect(values("query", "open")).toEqual([...OPENS]);
+    expect(values("tags", "sort")).toEqual(["count", "name"]);
+  });
+
+  test("Help's lines", () => {
+    expect(WIDGET_SETTINGS.query.map(settingExample)).toEqual(['title="This week"', "limit=10", "show=notes|tasks|files", "sort=relevance|name|modified", "open=top|line", "changed=yes|no"]);
+    expect(WIDGET_SETTINGS.tags.map(settingExample)).toEqual(['title="Tags"', "limit=20", "sort=count|name"]);
+  });
+
+  test("only the settings written, checked, the last one winning", () => {
+    expect(readSettings("query", 'query  title="This week" limit=500 sort=name limit=5')).toEqual({ settings: { title: "This week", limit: "5", sort: "name" } });
+    expect(readSettings("query", "query limit=500")).toEqual({ settings: { limit: "100" } });
+    expect(readSettings("query", "query open=top")).toEqual({ settings: { open: "top" } });
+    expect(readSettings("query", "query")).toEqual({ settings: {} });
+    expect(readSettings("query", "query colour=red")).toEqual({ error: "Unknown setting: colour (title, limit, show, sort, open, changed)" });
+    expect(readSettings("query", "query show=all")).toEqual({ error: "show must be notes, tasks or files" });
+    expect(readSettings("tags", "tags limit=1.5")).toEqual({ error: "limit must be a whole number from 1 to 100" });
+    expect(readSettings("tags", "tags show=notes")).toHaveProperty("error");
+  });
+
+  test("the opening line written back: usual order, defaults and empty ones left out, the title quoted", () => {
+    expect(writeInfo("query", { sort: "modified", limit: "10", title: "This week", show: "tasks", open: "top", changed: "" })).toBe('query title="This week" show=tasks sort=modified');
+    expect(writeInfo("query", { title: 'The "big" one', colour: "red" })).toBe('query title="The ”big” one"');
+    expect(writeInfo("tags", { sort: "count", limit: "5" })).toBe("tags limit=5");
+    expect(writeInfo("tags", { title: "  " })).toBe("tags");
+  });
+
+  test("read and written back, a widget means the same", () => {
+    const query = [
+      "query",
+      'query title="This week" show=tasks limit=5',
+      "query sort=modified changed=no open=line",
+      "query changed=yes limit=500 limit=3",
+      'query title="Spaces  inside" open=top limit=10',
+    ];
+    for (const info of query) {
+      const read = readSettings("query", info);
+      if ("error" in read) throw new Error(read.error);
+      expect(parseWidget(writeInfo("query", read.settings), "#x")).toEqual(parseWidget(info, "#x"));
+    }
+    for (const info of ["tags", 'tags title="Topics" sort=name limit=20', "tags sort=count limit=7"]) {
+      const read = readSettings("tags", info);
+      if ("error" in read) throw new Error(read.error);
+      expect(parseTagsWidget(writeInfo("tags", read.settings), "#a")).toEqual(parseTagsWidget(info, "#a"));
+    }
   });
 });
