@@ -1,281 +1,397 @@
 /**
- * The Settings page (`/settings/config`): the options of config.yaml, as a form. The file stays
- * the one place they are kept: the page reads it (`GET /api/config`) and saves to it
- * (`PATCH /api/config`), which changes only the options changed and keeps the file's comments
- * (server/config-file.ts). A value equal to the default takes the option out of the file, back to
- * its commented-out example. Environment variables are the container's: not on the page. The
- * page's words never name config.yaml or its option keys: it speaks of settings.
+ * The Settings page (`/settings/config`): the options of config.yaml, as rows in groups (Tasks,
+ * Notes, Locations, Files), each with its label, one short line saying what it does, and its
+ * control on the right. The file stays the one place they are kept: the page reads it
+ * (`GET /api/config`) and saves each change at once (`PATCH /api/config`), as notes are saved:
+ * switches, choices and times when changed, text when Enter is pressed or the field is left. The
+ * server changes only that option and keeps the file's comments (server/config-file.ts); a value
+ * equal to the default takes the option out of the file, back to its commented-out example. A
+ * change made to the file meanwhile is not overwritten. Environment variables are the
+ * container's: not on the page. The page's words never name config.yaml or its option keys.
+ *
+ * Templates, files of their own rather than settings, have a row here opening their page
+ * (template-view.ts).
  */
 import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
 import { folderOptions, suggestFolders } from "./folder-suggest";
+import { chevron } from "./header";
 import { journalInfo } from "./journal";
-import { showToast } from "./toast";
 import { TEMPLATES_PAGE } from "./template-view";
 import type { NoteEntry, View } from "./views";
 import {
   configOption,
   MAP_CHOICES,
   type ConfigKey,
-  type ConfigOptionState,
   type ConfigState,
   type ConfigValues,
 } from "../shared/config-options";
 
-/** One option's part of the form: its controls, and how to read and fill them. */
-interface Control<K extends ConfigKey = ConfigKey> {
-  key: K;
-  body: Node[];
-  read: () => ConfigValues[K];
-  fill: (value: ConfigValues[K]) => void;
-}
-
 let fields = 0;
-
-function radio(name: string, label: string, onchange: () => void): { el: HTMLLabelElement; input: HTMLInputElement } {
-  const input = h("input", { type: "radio", name, onchange });
-  return { el: h("label", { class: "choice" }, input, h("span", {}, label)), input };
-}
-
-function journalControl(changed: () => void): Control<"journal.folder"> {
-  const id = `settings-field-${++fields}`;
-  const on = h("input", { type: "checkbox", onchange: () => (sync(), changed()) });
-  const folder = h("input", { id, type: "text", autocapitalize: "sentences", spellcheck: "false", oninput: changed });
-  const folderField = h("div", { class: "field" }, h("label", { for: id }, "Folder, inside the notes folder"), folder);
-  suggestFolders(folder, api<{ notes: NoteEntry[] }>("GET", "/api/notes").then(({ notes }) => folderOptions(notes.map((n) => n.path))));
-  function sync(): void {
-    folderField.hidden = !on.checked;
-    if (on.checked && !folder.value.trim()) folder.value = "Journal";
-  }
-  return {
-    key: "journal.folder",
-    body: [
-      h("p", {}, "One note per day, opened by Today. New entries start from the Journal template."),
-      h("label", { class: "choice" }, on, h("span", {}, "Keep a journal")),
-      folderField,
-    ],
-    read: () => (on.checked ? folder.value.trim().replace(/^\/+|\/+$/g, "") || null : null),
-    fill(value) {
-      on.checked = value !== null;
-      folder.value = value ?? "";
-      sync();
-    },
-  };
-}
-
-function ignoreControl(changed: () => void): Control<"ignore"> {
-  const id = `settings-field-${++fields}`;
-  const names = h("textarea", { id, rows: "4", spellcheck: "false", autocapitalize: "off", oninput: changed });
-  return {
-    key: "ignore",
-    body: [
-      h("p", {}, "Files and folders not listed, indexed or opened. One name per line, matched at any depth; * and ? match any text. Names starting with a dot are always skipped."),
-      h("div", { class: "field" }, h("label", { for: id }, "Names"), names),
-    ],
-    read: () => names.value.split("\n").map((n) => n.trim()).filter(Boolean),
-    fill: (value) => void (names.value = value.join("\n")),
-  };
-}
-
-function mapsControl(changed: () => void): Control<"maps"> {
-  const name = `settings-maps-${++fields}`;
-  const choices = MAP_CHOICES.map((m) => ({ ...radio(name, m.name, () => (sync(), changed())), url: m.url }));
-  const other = radio(name, "Another address", () => (sync(), changed()));
-  const url = h("input", { type: "url", spellcheck: "false", autocapitalize: "off", "aria-label": "Map address", oninput: changed });
-  function sync(): void {
-    url.hidden = !other.input.checked;
-  }
-  return {
-    key: "maps",
-    body: [
-      h("p", {}, "Where a [location: …] opens, in view mode. In another address, {lat} and {lon} stand for the place."),
-      h("div", { class: "choices", role: "radiogroup", "aria-label": "Maps" }, ...choices.map((c) => c.el), other.el, url),
-    ],
-    read: () => choices.find((c) => c.input.checked)?.url ?? url.value.trim(),
-    fill(value) {
-      const known = choices.find((c) => c.url === value);
-      for (const c of choices) c.input.checked = c === known;
-      other.input.checked = !known;
-      url.value = known ? "" : value;
-      sync();
-    },
-  };
-}
-
-function notificationsControl(changed: () => void): Control<"notifications.time"> {
-  const name = `settings-time-${++fields}`;
-  const at = radio(name, "Every day at", () => (sync(), changed()));
-  const off = radio(name, "Off", () => (sync(), changed()));
-  const time = h("input", { type: "time", "aria-label": "Time", oninput: changed });
-  function sync(): void {
-    time.disabled = off.input.checked;
-    if (at.input.checked && !time.value) time.value = configOption("notifications.time").default;
-  }
-  return {
-    key: "notifications.time",
-    body: [
-      h("p", {}, "The notification of tasks due, in the server's time zone, to the devices that turned it on in Account."),
-      h("div", { class: "choices", role: "radiogroup", "aria-label": "Notifications of tasks due" }, h("div", { class: "choice-row" }, at.el, time), off.el),
-    ],
-    read: () => (off.input.checked ? "off" : time.value || "off"),
-    fill(value) {
-      off.input.checked = value === "off";
-      at.input.checked = value !== "off";
-      time.value = value === "off" ? "" : value;
-      sync();
-    },
-  };
-}
+const nextId = (what: string) => `settings-${what}-${++fields}`;
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** A switch: a checkbox drawn as one, read out as a switch. */
+function toggle(label: string, onchange: () => void): HTMLInputElement {
+  return h("input", { type: "checkbox", role: "switch", class: "switch", "aria-label": label, onchange });
+}
+
+/** Saves `onEnter` on Enter in a one-line field, as leaving it does (`change`). */
+function commitOnEnter(input: HTMLInputElement, commit: () => void): void {
+  input.addEventListener("change", commit);
+  input.addEventListener("keydown", (event) => {
+    // Not while the folder suggestions are open: Enter takes one of them first.
+    if (event.key === "Enter" && input.getAttribute("aria-expanded") !== "true") {
+      event.preventDefault();
+      commit();
+    }
+  });
+}
+
+/** One option's row: its parts on the page, and how its control is filled from a value. */
+interface Row<K extends ConfigKey = ConfigKey> {
+  key: K;
+  el: HTMLElement;
+  /** The line under the label: its hint, replaced by an error, with Reset when it applies. */
+  note: HTMLElement;
+  hint: (Node | string)[];
+  /** Where "Saved" shows for a moment. */
+  saved: HTMLElement;
+  fill: (value: ConfigValues[K]) => void;
+  /** The value typed and not saved yet (a field still focused), to save before leaving. */
+  pending?: () => ConfigValues[K] | undefined;
+  /** Offers Reset while the value is not the default (the skipped names). */
+  resettable?: boolean;
+  controls: (HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement)[];
+}
+
+/** A row's frame: label, the hint line and the control on the right, with what goes under it. */
+function rowFrame(label: string, labelFor: string | null, control: Node | null, below: Node[] = []) {
+  const note = h("p", { class: "settings-note" });
+  const saved = h("span", { class: "settings-saved", role: "status" });
+  const el = h(
+    "div",
+    { class: "settings-row" },
+    h(
+      "div",
+      { class: "settings-row-main" },
+      h("div", { class: "settings-row-text" }, labelFor ? h("label", { for: labelFor, class: "settings-label" }, label, saved) : h("span", { class: "settings-label" }, label, saved), note),
+      control && h("div", { class: "settings-control" }, control),
+    ),
+    ...below,
+  );
+  return { el, note, saved };
+}
+
 export function settingsView(): View {
   let state: ConfigState | null = null;
-  /** Options the "Use the default" button was pressed for: taken out of the file, invalid ones too. */
-  const resets = new Set<ConfigKey>();
   const message = h("p", { class: "error", role: "alert" });
-  const save = h("button", { type: "submit", class: "primary" }, "Save");
-  const discard = h("button", { type: "button", onclick: () => state && show(state) }, "Discard");
-  const bar = h("div", { class: "dialog-actions settings-save" }, discard, save);
+  const rows: Row[] = [];
+  /** Saves wait for the one before: each sends the file's version the previous one returned. */
+  let saving = Promise.resolve();
 
-  const changed = () => {
-    // Always shown; usable only while something is changed (and the settings can be saved).
-    save.disabled = discard.disabled = !state || Boolean(state.error) || !changes().length;
-    // "Use the default" shows while an option is not at its default, or its saved value is not valid.
-    for (const control of controls) {
-      const reset = sections.get(control.key)?.reset;
-      const invalid = state?.options[control.key].invalid && !resets.has(control.key);
-      if (reset) reset.hidden = !state || (same(control.read(), configOption(control.key).default) && !invalid);
-    }
-  };
-  const controls: Control[] = [
-    journalControl(changed),
-    ignoreControl(changed),
-    mapsControl(changed),
-    notificationsControl(changed),
-  ] as Control[];
-  const sections = new Map<ConfigKey, { error: HTMLElement; reset: HTMLButtonElement }>();
-
-  const form = h(
-    "form",
-    { class: "settings", novalidate: true },
-    ...controls.map((control) => {
-      const option = configOption(control.key);
-      const headingId = `settings-${option.key.replace(".", "-")}`;
-      const error = h("p", { class: "error", role: "alert" });
-      const reset = h("button", { type: "button", class: "settings-reset", hidden: true }, "Use the default");
-      reset.addEventListener("click", () => {
-        control.fill(structuredClone(option.default));
-        resets.add(control.key);
-        changed();
-      });
-      sections.set(control.key, { error, reset });
-      return h(
-        "section",
-        { "aria-labelledby": headingId },
-        h("h2", { id: headingId }, option.label),
-        ...control.body,
-        error,
-        reset,
-      );
-    }),
-    message,
-    bar,
-  );
-
-  /** What saving would do: the options to write, and those to take out (their value is the default). */
-  function changes(): { key: ConfigKey; value: unknown; reset: boolean }[] {
-    if (!state) return [];
-    const out: { key: ConfigKey; value: unknown; reset: boolean }[] = [];
-    for (const control of controls) {
-      const value = control.read();
-      const current = state.options[control.key] as ConfigOptionState;
-      const isDefault = same(value, configOption(control.key).default);
-      if (isDefault ? current.set || (current.invalid && resets.has(control.key)) : !same(value, current.value)) out.push({ key: control.key, value, reset: isDefault });
-    }
-    return out;
+  function save<K extends ConfigKey>(key: K, value: ConfigValues[K]): void {
+    saving = saving.then(() => saveNow(key, value));
   }
 
-  function show(next: ConfigState): void {
-    state = next;
-    resets.clear();
-    message.textContent = next.error
-      ? `The settings file in the data folder cannot be read, so the defaults are in use and nothing can be saved here until it is fixed by hand: ${next.error}`
-      : "";
-    for (const control of controls) {
-      const option = next.options[control.key] as ConfigOptionState;
-      control.fill(structuredClone(option.value) as never);
-      sections.get(control.key)!.error.textContent = option.invalid ? `The saved value is not valid, so the default is in use. ${configOption(control.key).hint}.` : "";
-    }
-    form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLButtonElement>("input, textarea, button").forEach((el) => {
-      el.disabled = Boolean(next.error);
-    });
-    // Disabled controls (the time while off) follow their choice again.
-    if (!next.error) for (const control of controls) control.fill(control.read() as never);
-    changed();
-  }
-
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    void submit();
-  });
-
-  async function submit(): Promise<void> {
-    if (!state) return;
-    const list = changes();
-    if (!list.length) return;
-    message.textContent = "";
-    for (const { error } of sections.values()) error.textContent = "";
-    save.disabled = true;
+  async function saveNow<K extends ConfigKey>(key: K, value: ConfigValues[K], retry = true): Promise<void> {
+    if (!state || state.error) return;
+    const row = rows.find((r) => r.key === key)!;
+    const option = state.options[key];
+    if (same(value, option.value) && !option.invalid) return;
+    const isDefault = same(value, configOption(key).default);
     try {
       const next = await api<ConfigState>("PATCH", "/api/config", {
         etag: state.etag,
-        set: Object.fromEntries(list.filter((c) => !c.reset).map((c) => [c.key, c.value])),
-        reset: list.filter((c) => c.reset).map((c) => c.key),
+        set: isDefault ? {} : { [key]: value },
+        reset: isDefault ? [key] : [],
       });
-      show(next);
-      showToast("Settings saved.");
-      void journalInfo();
+      show(next, key);
+      flashSaved(row);
+      if (key === "journal.folder") void journalInfo();
     } catch (err) {
       if (err instanceof ApiError && err.code === "config_changed") {
-        show(err.data.state as ConfigState);
-        message.textContent = "The settings were changed elsewhere meanwhile: they are shown as they are now, and nothing was saved. Make your changes again.";
-      } else if (err instanceof ApiError && typeof err.data.key === "string" && sections.has(err.data.key as ConfigKey)) {
-        sections.get(err.data.key as ConfigKey)!.error.textContent = `${configOption(err.data.key as ConfigKey).hint}.`;
+        const now = err.data.state as ConfigState;
+        // Another option changed in the file meanwhile: this one is still as it was, so saved over that.
+        if (retry && same(now.options[key], state.options[key])) {
+          state = now;
+          return saveNow(key, value, false);
+        }
+        show(now);
+        message.textContent = "The settings were changed elsewhere meanwhile: they are shown as they are now, and your change was not saved.";
+      } else if (err instanceof ApiError && err.data.key === key) {
+        showNote(row, `${configOption(key).hint}.`, true);
       } else if (err instanceof ApiError && err.code === "config_invalid") {
         message.textContent = "The settings file in the data folder cannot be read, so nothing was saved. Fix it by hand, then reload this page.";
       } else if (err instanceof ApiError && (err.code === "config_unsupported" || err.code === "edit_failed")) {
         message.textContent = "The settings file in the data folder is written in a way this page cannot change safely, so nothing was saved. Change it by hand.";
       } else {
-        message.textContent = errorMessage(err);
+        showNote(row, errorMessage(err), true);
       }
-    } finally {
-      changed();
     }
   }
 
-  // Templates are files of their own, not settings: a page of their own, linked from here.
-  const templates = h(
-    "section",
-    { class: "settings settings-templates", "aria-labelledby": "settings-templates" },
-    h("h2", { id: "settings-templates" }, "Templates"),
-    h("p", {}, "What new notes and journal entries start from."),
-    h("a", { href: TEMPLATES_PAGE, "data-nav": true, class: "button-link" }, "Edit templates"),
+  function flashSaved(row: Row): void {
+    row.saved.textContent = "Saved";
+    row.saved.classList.add("shown");
+    setTimeout(() => {
+      row.saved.classList.remove("shown");
+      row.saved.textContent = "";
+    }, 1500);
+  }
+
+  /** The line under a row's label: its hint, or an error in its place, and Reset when it applies. */
+  function showNote(row: Row, error: string | null, keep = false): void {
+    if (!state) return;
+    const option = state.options[row.key];
+    const text = error ?? (option.invalid ? `The saved value is not valid, so the default is in use. ${configOption(row.key).hint}.` : null);
+    const offerReset = !state.error && (option.invalid !== null || (row.resettable && !same(option.value, configOption(row.key).default)));
+    const reset = h("button", { type: "button", class: "link-button", onclick: () => save(row.key, structuredClone(configOption(row.key).default)) }, "Reset");
+    row.note.classList.toggle("error", text !== null);
+    row.note.replaceChildren(...(text !== null ? [text] : row.hint), ...(offerReset ? [" ", reset] : []));
+    if (keep) row.note.setAttribute("role", "alert");
+    else row.note.removeAttribute("role");
+  }
+
+  /**
+   * Shows the settings as they are in the file. Each control is filled again only when its value
+   * changed, or it is the one just saved, so a field being typed in elsewhere keeps what is typed.
+   */
+  function show(next: ConfigState, saved?: ConfigKey): void {
+    const before = state;
+    state = next;
+    message.textContent = next.error
+      ? `The settings file in the data folder cannot be read, so the defaults are in use and nothing can be saved here until it is fixed by hand: ${next.error}`
+      : "";
+    for (const row of rows) {
+      const option = next.options[row.key];
+      if (!before || row.key === saved || !same(before.options[row.key].value, option.value)) row.fill(structuredClone(option.value) as never);
+      showNote(row, null);
+      for (const control of row.controls) control.disabled = Boolean(next.error);
+    }
+  }
+
+  // --- Tasks ---------------------------------------------------------------------------------------
+
+  function notificationsRow(): Row<"notifications.time"> {
+    const timeId = nextId("time");
+    const on = toggle("Daily notification", () => {
+      timeRow.hidden = !on.checked;
+      if (on.checked && !time.value) time.value = configOption("notifications.time").default;
+      save("notifications.time", on.checked ? time.value : "off");
+    });
+    const time = h("input", { id: timeId, type: "time", class: "settings-time", onchange: () => time.value && save("notifications.time", time.value) });
+    const timeRow = h("div", { class: "settings-sub settings-sub-inline" }, h("label", { for: timeId, class: "settings-sub-label" }, "Time"), time);
+    const hint = ["Tasks overdue or due today, sent to the devices turned on in ", h("a", { href: "/settings/account", "data-nav": true }, "Account"), "."];
+    const { el, note, saved } = rowFrame("Daily notification", null, on, [timeRow]);
+    return {
+      key: "notifications.time",
+      el,
+      note,
+      hint,
+      saved,
+      controls: [on, time],
+      fill(value) {
+        on.checked = value !== "off";
+        time.value = value === "off" ? "" : value;
+        timeRow.hidden = !on.checked;
+      },
+    };
+  }
+
+  // --- Notes ---------------------------------------------------------------------------------------
+
+  function templatesRow(): HTMLElement {
+    const summary = h("span", { class: "settings-note" }, "What new notes and journal entries start from.");
+    const count = h("span", { class: "settings-value" });
+    void api<{ templates: string[] }>("GET", "/api/templates").then(
+      ({ templates }) => {
+        const names = ["Default", "Journal", ...templates.filter((t) => t !== "Default" && t !== "Journal")];
+        summary.textContent = names.join(", ");
+        count.textContent = String(names.length);
+      },
+      () => {},
+    );
+    return h(
+      "a",
+      { href: TEMPLATES_PAGE, "data-nav": true, class: "settings-row settings-link" },
+      h(
+        "span",
+        { class: "settings-row-main" },
+        h("span", { class: "settings-row-text" }, h("span", { class: "settings-label" }, "Templates"), summary),
+        h("span", { class: "settings-control" }, count, chevron()),
+      ),
+    );
+  }
+
+  function journalRow(): Row<"journal.folder"> {
+    const folderId = nextId("journal-folder");
+    const on = toggle("Journal", () => {
+      folderRow.hidden = !on.checked;
+      if (on.checked && !folder.value.trim()) folder.value = "Journal";
+      save("journal.folder", read());
+    });
+    const folder = h("input", { id: folderId, type: "text", autocapitalize: "sentences", spellcheck: "false", enterkeyhint: "done" });
+    suggestFolders(folder, api<{ notes: NoteEntry[] }>("GET", "/api/notes").then(({ notes }) => folderOptions(notes.map((n) => n.path))));
+    const read = () => (on.checked ? folder.value.trim().replace(/^\/+|\/+$/g, "") || null : null);
+    commitOnEnter(folder, () => {
+      if (read()) save("journal.folder", read());
+    });
+    const folderRow = h("div", { class: "settings-sub" }, h("label", { for: folderId, class: "settings-sub-label" }, "Folder"), folder);
+    const { el, note, saved } = rowFrame("Journal", null, on, [folderRow]);
+    return {
+      key: "journal.folder",
+      el,
+      note,
+      hint: ["One note per day, opened by Today."],
+      saved,
+      controls: [on, folder],
+      pending: () => (document.activeElement === folder && read() ? read() : undefined),
+      fill(value) {
+        on.checked = value !== null;
+        folder.value = value ?? "";
+        folderRow.hidden = !on.checked;
+      },
+    };
+  }
+
+  // --- Locations -----------------------------------------------------------------------------------
+
+  function mapsRow(): Row<"maps"> {
+    const selectId = nextId("maps");
+    const urlId = nextId("maps-url");
+    const CUSTOM = "custom";
+    const select = h(
+      "select",
+      {
+        id: selectId,
+        onchange: () => {
+          customRow.hidden = select.value !== CUSTOM;
+          if (select.value !== CUSTOM) save("maps", select.value);
+          else url.focus();
+        },
+      },
+      ...MAP_CHOICES.map((m) => h("option", { value: m.url }, m.name)),
+      h("option", { value: CUSTOM }, "Custom address…"),
+    );
+    const url = h("input", { id: urlId, type: "url", spellcheck: "false", autocapitalize: "off", enterkeyhint: "done", placeholder: "https://…{lat}…{lon}" });
+    commitOnEnter(url, () => {
+      if (url.value.trim()) save("maps", url.value.trim());
+    });
+    const customRow = h(
+      "div",
+      { class: "settings-sub" },
+      h("label", { for: urlId, class: "settings-sub-label" }, "Address"),
+      url,
+      h("p", { class: "settings-note" }, "{lat} and {lon} stand for the place's latitude and longitude."),
+    );
+    const { el, note, saved } = rowFrame("Open places in", selectId, select, [customRow]);
+    return {
+      key: "maps",
+      el,
+      note,
+      hint: ["Where a [location: …] opens."],
+      saved,
+      controls: [select, url],
+      pending: () => (document.activeElement === url && url.value.trim() ? url.value.trim() : undefined),
+      fill(value) {
+        const known = MAP_CHOICES.some((m) => m.url === value);
+        select.value = known ? value : CUSTOM;
+        url.value = known ? "" : value;
+        customRow.hidden = known;
+      },
+    };
+  }
+
+  // --- Files ---------------------------------------------------------------------------------------
+
+  function ignoreRow(): Row<"ignore"> {
+    const boxId = nextId("ignore");
+    const names = h("textarea", { id: boxId, rows: "5", spellcheck: "false", autocapitalize: "off" });
+    const read = () => names.value.split("\n").map((n) => n.trim()).filter(Boolean);
+    names.addEventListener("change", () => save("ignore", read()));
+    const summary = h("span", { class: "settings-value" });
+    const open = h(
+      "button",
+      {
+        type: "button",
+        class: "settings-expand",
+        "aria-expanded": "false",
+        "aria-controls": `${boxId}-panel`,
+        onclick: () => {
+          const opening = panel.hidden;
+          panel.hidden = !opening;
+          open.setAttribute("aria-expanded", String(opening));
+          if (opening) names.focus();
+        },
+      },
+      summary,
+      chevron(),
+    );
+    const panel = h(
+      "div",
+      { id: `${boxId}-panel`, class: "settings-sub", hidden: true },
+      h("label", { for: boxId, class: "settings-sub-label" }, "Names, one per line"),
+      names,
+      h("p", { class: "settings-note" }, "Matched at any depth; * and ? match any text. Names starting with a dot are always skipped. Saved when you leave the box."),
+    );
+    const { el, note, saved } = rowFrame("Skipped files and folders", null, open, [panel]);
+    const row: Row<"ignore"> = {
+      key: "ignore",
+      el,
+      note,
+      hint: [],
+      saved,
+      resettable: true,
+      controls: [names, open],
+      pending: () => (document.activeElement === names ? read() : undefined),
+      fill(value) {
+        names.value = value.join("\n");
+        summary.textContent = String(value.length);
+        row.hint = [value.length ? value.join(", ") : "None: every file is listed."];
+      },
+    };
+    return row;
+  }
+
+  const notifications = notificationsRow();
+  const journal = journalRow();
+  const maps = mapsRow();
+  const ignore = ignoreRow();
+  rows.push(...([notifications, journal, maps, ignore] as Row[]));
+
+  const group = (title: string, ...items: HTMLElement[]) => {
+    const id = nextId("group");
+    return h("section", { class: "settings-group", "aria-labelledby": id }, h("h2", { id, class: "settings-group-title" }, title), h("div", { class: "settings-rows" }, ...items));
+  };
+
+  const page = h(
+    "div",
+    { class: "settings" },
+    message,
+    group("Tasks", notifications.el),
+    group("Notes", templatesRow(), journal.el),
+    group("Locations", maps.el),
+    group("Files", ignore.el),
   );
+
   const loading = h("p", { class: "muted" }, "Loading…");
   const content = h("div", { class: "settings-page" }, loading);
   void api<ConfigState>("GET", "/api/config").then(
     (s) => {
-      content.replaceChildren(form, templates);
+      content.replaceChildren(page);
       show(s);
     },
     (err) => (loading.textContent = errorMessage(err)),
   );
-  return {
-    title: "Settings",
-    content,
-    dispose() {
-      if (changes().length && confirm("Save the changed settings before leaving?")) void submit();
-    },
+
+  /** Text typed in a field still focused: saved when leaving the page, as leaving the field does. */
+  const savePending = () => {
+    for (const row of rows) {
+      const value = row.pending?.();
+      if (value !== undefined) save(row.key, value as never);
+    }
   };
+  return { title: "Settings", content, dispose: savePending, onHide: savePending };
 }

@@ -73,6 +73,13 @@ export function icon(svg: string): HTMLSpanElement {
   return el;
 }
 
+/** The `›` at the end of a row that opens something (Settings, Templates). */
+export function chevron(): HTMLSpanElement {
+  const el = icon(CHEVRON_ICON);
+  el.classList.add("settings-chevron");
+  return el;
+}
+
 export interface HeaderOptions {
   /** The current page's title (later: the open note's title). */
   title: string;

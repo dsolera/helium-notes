@@ -13,7 +13,7 @@ import { api, ApiError, errorMessage } from "./api";
 import { field, h } from "./dom";
 import { templateDrafts } from "./drafts";
 import type { Editor } from "./editor";
-import { BIN_ICON, DONE_ICON, icon } from "./header";
+import { BIN_ICON, chevron, DONE_ICON, icon } from "./header";
 import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, type SaveState } from "./saver";
 import { showToast } from "./toast";
 import { formattingToolbar, type Toolbar } from "./toolbar";
@@ -37,7 +37,7 @@ interface TemplateItem {
 
 /** What Default and Journal are for, under their names. */
 const USES: Record<string, string> = {
-  Default: "New notes start from it, unless another template is chosen, and so do notes opened from a link to one not written yet.",
+  Default: "New notes start from it, and so do links to notes not written yet.",
   Journal: "Journal entries start from it.",
 };
 
@@ -50,47 +50,47 @@ function nameError(err: unknown, name: string): string {
   return errorMessage(err);
 }
 
-/** The list of templates: Default and Journal first, then the others; New template above them. */
+/** The list of templates: Default and Journal under Built-in, the others under Yours, with New template. */
 export function templatesView(ctx: ViewContext): View {
-  const list = h("ul", { class: "item-list template-list", "aria-label": "Templates" });
   const status = h("p", { class: "muted", role: "status" }, "Loading…");
   let items: TemplateItem[] = [];
+  const builtInRows = h("div", { class: "settings-rows" });
+  const ownRows = h("div", { class: "settings-rows" });
+  const group = (id: string, title: string, rows: HTMLElement) =>
+    h("section", { class: "settings-group", "aria-labelledby": id }, h("h2", { id, class: "settings-group-title" }, title), rows);
   const content = h(
     "div",
-    { class: "templates-page" },
-    h(
-      "p",
-      {},
-      "A new note starts from a template, chosen in the New note dialog. Placeholders such as {{title}} and {{date}} are filled in when the note is created, and the tags written in a template are the new note's.",
-    ),
-    h("button", { type: "button", class: "primary", onclick: () => showNewTemplateDialog() }, "New template"),
+    { class: "settings templates-page" },
+    h("p", { class: "settings-intro" }, "New notes start from the template chosen in New note. Placeholders such as {{title}} are filled in then."),
     status,
-    list,
+    group("templates-built-in", "Built-in", builtInRows),
+    group("templates-own", "Yours", ownRows),
   );
+  const newRow = h(
+    "button",
+    { type: "button", class: "settings-row settings-new", onclick: () => showNewTemplateDialog() },
+    h("span", { class: "settings-row-main" }, h("span", { class: "settings-label" }, "+ New template")),
+  );
+  ownRows.append(newRow);
+
+  const row = (t: TemplateItem) =>
+    h(
+      "a",
+      { href: templateUrl(t.name), "data-nav": true, class: "settings-row settings-link" },
+      h(
+        "span",
+        { class: "settings-row-main" },
+        h("span", { class: "settings-row-text" }, h("span", { class: "settings-label" }, t.name), h("span", { class: "settings-note" }, USES[t.name] ?? (t.firstLine || "Empty"))),
+        h("span", { class: "settings-control" }, chevron()),
+      ),
+    );
 
   void api<{ items: TemplateItem[] }>("GET", "/api/templates").then(
     (r) => {
       items = r.items;
       status.remove();
-      list.replaceChildren(
-        ...items.map((t) =>
-          h(
-            "li",
-            {},
-            h(
-              "a",
-              { href: templateUrl(t.name), "data-nav": true },
-              h(
-                "span",
-                { class: "item-head" },
-                h("span", { class: "item-name" }, t.name),
-                t.fixed && h("span", { class: "item-folder" }, "Built-in"),
-              ),
-              h("span", { class: "item-text" }, USES[t.name] ?? (t.firstLine || "Empty")),
-            ),
-          ),
-        ),
-      );
+      builtInRows.replaceChildren(...items.filter((t) => t.fixed).map(row));
+      ownRows.replaceChildren(...items.filter((t) => !t.fixed).map(row), newRow);
     },
     (err) => (status.textContent = errorMessage(err)),
   );
@@ -171,8 +171,9 @@ export function templateView(ctx: ViewContext): View {
   const banner = h("div", { class: "banners" });
   const status = h("span", { class: "visually-hidden", role: "status" });
   const body = h("div", { class: "note-body" }, h("p", { class: "muted" }, "Loading…"));
-  const footer = h("div", { class: "template-footer" });
-  const content = h("div", { class: "note template-page" }, banner, body, footer);
+  /** Above the editor: what the template is for and the placeholders, then its actions. */
+  const bar = h("div", { class: "template-bar" });
+  const content = h("div", { class: "note template-page" }, bar, banner, body);
   const action = h("button", { type: "button", class: "icon-button", hidden: true, onclick: () => void done() });
 
   let editor: Editor | null = null;
@@ -237,10 +238,16 @@ export function templateView(ctx: ViewContext): View {
       templateDrafts.remove(name);
       await edit(source.content, source.version, source.content);
     }
-    footer.replaceChildren(
-      ...(USES[name] ? [h("p", { class: "muted" }, USES[name])] : []),
-      h("p", { class: "muted" }, "Type {{ for the placeholders, filled in when a note is created."),
-      ...(builtIn !== null ? [h("button", { type: "button", onclick: () => confirmReset() }, "Reset to built-in…")] : []),
+    const action = (label: string, run: () => void, cls = "") => h("button", { type: "button", class: `link-button ${cls}`.trim(), onclick: run }, label);
+    bar.replaceChildren(
+      h("p", { class: "settings-note" }, USES[name] ? `${USES[name]} ` : "", "Type {{ for a placeholder."),
+      h(
+        "div",
+        { class: "template-actions" },
+        ...(builtIn !== null
+          ? [action("Reset to built-in…", confirmReset)]
+          : [action("Rename…", showRenameDialog), action("Delete…", showDeleteDialog, "danger-link")]),
+      ),
     );
   }
 

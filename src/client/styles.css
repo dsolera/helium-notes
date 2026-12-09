@@ -597,26 +597,162 @@ button.danger {
   margin-top: 2.5rem;
 }
 
-/* The Settings page (settings-view.ts): one section per option of config.yaml, as the Account page. */
-.settings h2 {
-  margin: 0 0 var(--space-heading-below);
-  /* As a note's h2 (.markdown h2): the same headings across the app. */
-  font-size: 1.5rem;
-  line-height: var(--heading-line-height);
+/*
+ * The Settings page (settings-view.ts): groups of rows, each with its label, a muted line under it,
+ * and its control at the right. One column, at most 40rem wide, on any screen.
+ */
+.settings {
+  max-width: 40rem;
 }
 
-.settings section + section {
-  margin-top: 2rem;
+.settings > .error:empty {
+  display: none;
 }
 
-.settings section > p {
-  margin: 0 0 0.75rem;
+.settings-group + .settings-group {
+  margin-top: 1.75rem;
 }
 
-.settings .field input,
-.settings textarea,
-.settings .choices input[type="url"],
-.settings .choices input[type="time"] {
+/* A group's title: small and muted, above its rows (no letter-spacing: it turns ligatures off). */
+.settings-group-title {
+  margin: 0 0 0.375rem;
+  font-size: 0.875rem;
+  font-weight: var(--weight-strong);
+  color: var(--muted);
+}
+
+.settings-rows {
+  border-top: 1px solid var(--border);
+}
+
+.settings-row {
+  display: block;
+  padding: 0.75rem 0;
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-row-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.5rem;
+}
+
+.settings-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.settings-label {
+  font-weight: var(--weight-strong);
+}
+
+/* The line under a label: what the option does, or why its value is refused. */
+.settings-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.settings-note.error {
+  color: var(--danger);
+}
+
+/* "Saved", for a moment after a change, beside the label. */
+.settings-saved {
+  margin-left: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.settings-saved.shown {
+  opacity: 1;
+}
+
+.settings-control {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--muted);
+}
+
+.settings-value {
+  color: var(--muted);
+}
+
+.settings-chevron {
+  display: inline-flex;
+}
+
+/* A row that opens a page (Templates) or a box (the skipped names): all of it is the target. */
+.settings-link,
+.settings-expand {
+  cursor: pointer;
+}
+
+.settings-expand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 0 0 0.75rem;
+  color: inherit;
+  background: none;
+  border: 0;
+}
+
+.settings-expand .settings-chevron {
+  transition: transform 0.15s;
+}
+
+.settings-expand[aria-expanded="true"] .settings-chevron {
+  transform: rotate(90deg);
+}
+
+@media (hover: hover) {
+  .settings-link:hover .settings-label {
+    text-decoration: underline dotted;
+    text-underline-offset: 0.2em;
+  }
+}
+
+/* What opens under a row: the journal's folder, a custom map address, the skipped names. */
+.settings-sub {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin-top: 0.75rem;
+}
+
+.settings-sub[hidden] {
+  display: none;
+}
+
+.settings-sub-label {
+  font-size: 0.875rem;
+}
+
+/* A short field (the notification's time): on the same line as its label, at the right. */
+.settings-sub-inline {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings-sub input,
+.settings-sub textarea,
+.settings select,
+.settings-time {
   min-height: 44px;
   padding: 0.5rem 0.75rem;
   font: inherit;
@@ -626,100 +762,121 @@ button.danger {
   border-radius: 0.5rem;
 }
 
-.settings textarea {
+.settings-sub textarea {
   resize: vertical;
 }
 
-.settings .choices {
-  display: flex;
-  flex-direction: column;
+.settings select {
+  max-width: 11rem;
 }
 
-/* A checkbox or radio with its label: a full row, tall enough to tap. */
-.settings .choice {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 44px;
+/* Reset, at the end of a row's line: a link-like button. */
+.link-button {
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  background: none;
+  border: 0;
   cursor: pointer;
 }
 
-.settings .choice input {
+/* A switch: a checkbox (role="switch") drawn as a track with a knob, on in the accent colour. */
+.switch {
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 1.625rem;
+  margin: 0;
+  appearance: none;
+  background: var(--border);
+  border-radius: 1rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.switch::after {
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
   width: 1.25rem;
   height: 1.25rem;
-  margin: 0;
-  accent-color: var(--accent);
+  content: "";
+  background: var(--bg);
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 0.15s;
 }
 
-.settings .choice-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0 0.75rem;
+.switch:checked {
+  background: var(--accent);
 }
 
-.settings .choices input[type="url"] {
-  margin-top: 0.25rem;
+.switch:checked::after {
+  transform: translateX(1.125rem);
 }
 
-.settings .field {
-  margin-top: 0.25rem;
+.switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-/* Back to the default: an ordinary button under the option's controls, while it is not at its default. */
-.settings-reset {
-  margin-top: 0.75rem;
+.switch:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
-.settings-reset[hidden] {
-  display: none;
+/* The Templates page (template-view.ts): the Settings page's rows; a line about templates above them. */
+.settings-intro {
+  margin: 0 0 1.5rem;
+  font-size: 0.875rem;
+  color: var(--muted);
 }
 
-.settings .error {
-  margin-top: 0.5rem;
+/* New template: the last row of Yours, in the accent colour, all of it the target. */
+.settings-new {
+  width: 100%;
+  font: inherit;
+  color: var(--accent);
+  text-align: left;
+  background: none;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  cursor: pointer;
 }
 
 /*
- * Save and Discard: always kept in sight at the bottom of the page, usable while something is
- * changed. The row is a dialog's (.dialog-actions: Discard then Save, sharing the width on
- * phones); here only what keeps it in sight. The bottom margin takes back the page's bottom padding (.content), so at the end of
- * the page the bar is where it sits while stuck: otherwise it slid up by that padding in the
- * last bit of scrolling.
+ * Above a template being edited: one muted line (what it is for, how to add a placeholder) and its
+ * actions as text, at the right on a wide screen, under the line on a phone.
  */
-.settings-save {
-  position: sticky;
-  bottom: 0;
-  margin-bottom: calc(-1rem - env(safe-area-inset-bottom));
-  padding: 0.75rem 0;
-  background: var(--bg);
-  border-top: 1px solid var(--border);
+.template-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  padding-bottom: 0.625rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
 }
 
-/* Templates, at the bottom of the Settings page: a link to their own page, under the Save bar. */
-.settings-templates {
-  margin-top: 2rem;
+.template-bar:empty {
+  display: none;
 }
 
-/* The Templates page (template-view.ts): a line about them, New template, then the list. */
-.templates-page > p {
-  margin: 0 0 1rem;
+.template-actions {
+  display: flex;
+  gap: 1.25rem;
+  font-size: 0.875rem;
 }
 
-.templates-page .template-list {
-  margin-top: 1.25rem;
+.template-actions .link-button {
+  min-height: 2rem;
 }
 
-/* Under a template being edited: what it is for, the placeholders, and Reset for Default and Journal. */
-.template-footer {
-  margin-top: 1.5rem;
-}
-
-.template-footer p {
-  margin: 0 0 0.5rem;
-}
-
-.template-footer button {
-  margin-top: 0.5rem;
+.danger-link {
+  color: var(--danger);
 }
 
 /*
@@ -2308,24 +2465,6 @@ button.danger {
 
   .keyboard-open .content {
     padding-bottom: 1rem;
-  }
-
-  /*
-   * Settings' Save and Discard stay above the bar, and at the bottom while the keyboard hides it.
-   * Edge to edge, as the bar under them, so their line and background reach the screen's sides.
-   * The bottom margin takes back the 1rem the page keeps above the bar (.content, here).
-   */
-  .settings-save {
-    bottom: 3.25rem;
-    margin-right: calc(-1rem - env(safe-area-inset-right));
-    margin-bottom: -1rem;
-    margin-left: calc(-1rem - env(safe-area-inset-left));
-    padding-right: calc(1rem + env(safe-area-inset-right));
-    padding-left: calc(1rem + env(safe-area-inset-left));
-  }
-
-  .keyboard-open .settings-save {
-    bottom: 0;
   }
 
   /* The menu opens above the bar, at its right end, from the Menu button. */
