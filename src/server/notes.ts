@@ -491,17 +491,24 @@ export function notesRoutes(dataDir: string, index: NoteIndex, queue = new Write
    * Saves a note: `PUT /api/note?path=…` with `{content, base}`. `base` is the version the
    * client started from, or null to create a new note. When the file has changed since (or
    * exists already, for a new note), nothing is written and 409 returns the current version,
-   * so a save never overwrites changes made elsewhere (Requirements: 6).
+   * so a save never overwrites changes made elsewhere (Requirements: 6). Creating a note,
+   * `modified` (milliseconds since 1970) may give it a modification time: a note made from a
+   * file dropped in the app keeps the file's (Requirements: 29). Ignored when saving over one.
    */
   r.put("/note", async (c) => {
     // The note or folders already there, whatever the case they were typed in; answered with it.
     // A new note named as one there in another case finds that one, so it is refused as taken.
     const path = await matchNote(notesDir, c.req.query("path") ?? "");
-    const body = (await c.req.json().catch(() => null)) as { content?: unknown; base?: unknown } | null;
+    const body = (await c.req.json().catch(() => null)) as { content?: unknown; base?: unknown; modified?: unknown } | null;
     if (!body || typeof body.content !== "string" || !(typeof body.base === "string" || body.base === null)) {
       return c.json({ error: "invalid_request" }, 400);
     }
     const { content, base } = body as { content: string; base: string | null };
+    // A time a file system takes, from 1970 to a day ahead (a clock a little off); new notes only.
+    const givenTime =
+      base === null && typeof body.modified === "number" && body.modified > 0 && body.modified < Date.now() + 86_400_000
+        ? new Date(body.modified)
+        : null;
     if (Buffer.byteLength(content) > MAX_NOTE_BYTES) return c.json({ error: "too_large" }, 413);
     const file = await resolveWritablePath(notesDir, path + NOTE_EXT);
     if (!file) return c.json({ error: "invalid_path" }, 400);
@@ -514,6 +521,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex, queue = new Write
         return c.json({ error: "conflict", version: currentVersion, content: current, path }, 409);
       }
       await writeAtomically(file, content);
+      if (givenTime) await utimes(file, givenTime, givenTime).catch(() => {});
       await index.update(path, content).catch(() => {}); // The next re-scan catches up.
       const modified = (await stat(file).catch(() => null))?.mtimeMs ?? Date.now();
       return c.json({ path, version: noteVersion(content), modified });

@@ -2,6 +2,8 @@
  * Importing notes from a ZIP file (Requirements: 39; server/import.ts): the Import row of the
  * Account page's Storage group, the question asked when files in the archive are here already
  * with other content (keep the one here, or use the imported one, for each), and what was done.
+ * A ZIP file dropped in the app asks first whether to import it, or, while editing, to attach it
+ * instead (showZipDialog, from note-drop.ts and the editor).
  */
 import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
@@ -166,6 +168,97 @@ function showConflictDialog(check: ImportCheck & { id: string }, done: (r: Impor
   dialog.showModal();
 }
 
+/** Largest ZIP file the server imports (MAX_IMPORT_BYTES in server/import.ts). */
+const MAX_IMPORT_BYTES = 256 * 1024 * 1024;
+
+/** Whether a file is a ZIP file, by its name or its type. */
+export function isZipFile(file: File): boolean {
+  return /\.zip$/i.test(file.name) || /^application\/(x-)?zip(-compressed)?$/.test(file.type);
+}
+
+interface ImportHooks {
+  /** What is happening, while the file is uploaded and checked; null once it is done. */
+  status: (text: string | null) => void;
+  /** Why it failed. */
+  failed: (message: string) => void;
+  /** What was done, once imported (after the conflict dialog, if any). */
+  done: (r: ImportResult, markling: boolean) => void;
+}
+
+/** Uploads a ZIP file and imports it: at once, or after the conflict dialog. */
+async function importZip(file: File, hooks: ImportHooks): Promise<void> {
+  hooks.status(`Uploading and checking ${file.name} (${formatSize(file.size)})…`);
+  try {
+    const check = await api<ImportCheck>("POST", "/api/import", file);
+    hooks.status(null);
+    if (check.result) hooks.done(check.result, check.markling);
+    else if (check.id) showConflictDialog({ ...check, id: check.id }, hooks.done);
+  } catch (err) {
+    hooks.status(null);
+    hooks.failed(importError(err));
+  }
+}
+
+/** Imports a dropped ZIP file, saying how it goes in toasts, and the result as from the Account page. */
+function importDropped(file: File): void {
+  let progress: ReturnType<typeof showToast> | null = null;
+  void importZip(file, {
+    status: (text) => {
+      progress?.dismiss();
+      progress = text === null ? null : showToast(text, { duration: null });
+    },
+    failed: (message) => showToast(message, { duration: null }),
+    done: showResult,
+  });
+}
+
+/**
+ * The question asked when a ZIP file is dropped: Import (as the Account page's Import notes),
+ * and, while editing, Attach (to this note, as any other file). `onClose` is called once the
+ * dialog is gone, whatever was chosen; `attach` before it.
+ */
+export function showZipDialog(file: File, options: { attach?: () => void; onClose?: () => void }): void {
+  const tooLarge = file.size > MAX_IMPORT_BYTES;
+  let chosen: (() => void) | null = null;
+  const choose = (run: () => void) => {
+    chosen = run;
+    dialog.close();
+  };
+  const importButton = h(
+    "button",
+    { type: "button", class: "primary", disabled: tooLarge, onclick: () => choose(() => importDropped(file)) },
+    "Import",
+  );
+  const dialog = h(
+    "dialog",
+    { class: "dialog confirm-dialog zip-drop-dialog", "aria-labelledby": "zip-drop-title" },
+    h("h2", { id: "zip-drop-title" }, options.attach ? "Import or attach?" : "Import this ZIP file?"),
+    h(
+      "p",
+      {},
+      `"${file.name}" (${formatSize(file.size)}): its notes and attachments can be merged into the notes folder; you choose for the files already here.` +
+        (options.attach ? " Or attach it to this note, as a file." : ""),
+    ),
+    tooLarge && h("p", { class: "error" }, "It is too large to import (256 MB at most)."),
+    h(
+      "div",
+      { class: "dialog-actions" },
+      h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"),
+      options.attach && h("button", { type: "button", onclick: () => choose(options.attach!) }, "Attach"),
+      importButton,
+    ),
+  );
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    const run = chosen as (() => void) | null;
+    run?.();
+    options.onClose?.();
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+  (tooLarge ? (dialog.querySelector("button") as HTMLButtonElement) : importButton).focus();
+}
+
 /** The Import row: a button choosing a ZIP file, uploaded and checked at once. */
 export function importRow(): HTMLElement {
   const HINT = "A ZIP file of notes and attachments, merged into the notes folder. You choose for files already here.";
@@ -181,19 +274,12 @@ export function importRow(): HTMLElement {
     input.value = ""; // The same file can be chosen again.
     if (!file) return;
     button.disabled = true;
-    status.replaceChildren(`Uploading and checking ${file.name} (${formatSize(file.size)})…`);
-    try {
-      const check = await api<ImportCheck>("POST", "/api/import", file);
-      if (check.result) finish(check.result, check.markling);
-      else if (check.id) {
-        status.replaceChildren(HINT);
-        showConflictDialog({ ...check, id: check.id }, finish);
-      }
-    } catch (err) {
-      status.replaceChildren(h("span", { class: "error" }, importError(err)));
-    } finally {
-      button.disabled = false;
-    }
+    await importZip(file, {
+      status: (text) => status.replaceChildren(text ?? HINT),
+      failed: (message) => status.replaceChildren(h("span", { class: "error" }, message)),
+      done: finish,
+    });
+    button.disabled = false;
   });
   return row("Import notes", status, h("span", {}, input, button));
 }

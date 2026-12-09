@@ -3247,6 +3247,53 @@ button.icon-only {
   padding-left: 2rem;
 }
 
+/* A line under a field: why its value was changed, or what is wrong with it. */
+.field-hint {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.field-hint:empty {
+  display: none;
+}
+
+/*
+ * Files dragged over a page (note-drop.ts): a dashed outline inside the screen's edges with what a
+ * drop does, over everything, letting the drag through to the page underneath.
+ */
+.drop-overlay {
+  position: fixed;
+  inset: 0.75rem;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  text-align: center;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  border: 2px dashed var(--accent);
+  border-radius: 0.75rem;
+  pointer-events: none;
+}
+
+.drop-overlay[hidden] {
+  display: none;
+}
+
+.drop-overlay p {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
+/* Wide enough for Cancel, Insert here and Create on one line. */
+@media (min-width: 768px) {
+  .dialog.note-file-dialog {
+    width: min(30rem, calc(100% - 2rem));
+  }
+}
+
 /*
  * Importing notes (import-view.ts): the files here already, each with its choice at the right
  * (on its own line under the path on a narrow phone), and the files skipped, each with why.

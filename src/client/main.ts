@@ -11,6 +11,7 @@ import { journalView } from "./journal-view";
 import { watchKeyboard } from "./keyboard";
 import { showNewNoteDialog } from "./new-note";
 import { noteView } from "./note-view";
+import { watchNoteDrops } from "./note-drop";
 import { offlineView, quickNotesSentToast } from "./quick-note-view";
 import { offlineNoteView } from "./offline-note-view";
 import { keepQuickDraft, markSignedIn, sendQuickNotes, wasSignedIn } from "./quick-notes";
@@ -200,6 +201,9 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
 }
 
 setSessionEndedHandler(() => void start());
+
+// Markdown files dropped on a page become notes (note-drop.ts); the editor attaches other files.
+watchNoteDrops(ctx, () => signedIn);
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void start({ onlyIfEnded: true });

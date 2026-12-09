@@ -10,6 +10,8 @@ import { entryDate, neighbourEntries } from "../shared/journal";
 import { journalInfo, knownJournal } from "./journal";
 import { editRequested, takeEditRequest } from "./edit-next";
 import { takenMessage } from "./new-note";
+import { inTurn, isNoteFile, showNoteFromFileDialog } from "./note-drop";
+import { isZipFile, showZipDialog } from "./import-view";
 import { withName } from "./attachment-names";
 import { attachmentMarkdown, isImageName, noteFolder, noteName, noteUrl } from "../shared/links";
 import { createRenderer } from "./markdown";
@@ -917,7 +919,40 @@ export function noteView(path: string, ctx: ViewContext): View {
     });
   }
 
-  function attachFiles(picked: File[], at: Insertion): void {
+  function attachFiles(dropped: File[], at: Insertion): void {
+    // Markdown files are not attached: they are offered as new notes, or their text inserted
+    // here (note-drop.ts); a ZIP file asks whether to import it or attach it (import-view.ts).
+    // The dialogs come one after the other; the place is kept until they and the uploads are done.
+    const markdown = dropped.filter(isNoteFile);
+    const zips = dropped.filter((f) => !isNoteFile(f) && isZipFile(f));
+    const others = dropped.filter((f) => !isNoteFile(f) && !isZipFile(f));
+    let pending = 1;
+    const release = () => {
+      if (--pending === 0) at.release();
+    };
+    const upload = (files: File[]) => {
+      pending++;
+      uploadFiles(files, at, release);
+    };
+    if (others.length) upload(others);
+    inTurn(
+      [
+        ...(markdown.length
+          ? [(next: () => void) => showNoteFromFileDialog(ctx, markdown, {
+                folder: noteFolder(path),
+                insert: (text) => at.insert(text, true, true),
+                link: { from: path, insert: (text, block) => at.insert(text, block, true) },
+                onClose: next,
+              })]
+          : []),
+        ...zips.map((zip) => (next: () => void) => showZipDialog(zip, { attach: () => upload([zip]), onClose: next })),
+      ],
+      release,
+    );
+  }
+
+  /** Uploads files to the note's Attachments folder, inserting a link to each at `at`; `done` once all are. */
+  function uploadFiles(picked: File[], at: Insertion, done: () => void): void {
     const failed: string[] = [];
     // A file without a name of its own (a pasted image, "image.jpg") gets a short one.
     const now = new Date();
@@ -938,7 +973,7 @@ export function noteView(path: string, ctx: ViewContext): View {
           failed.push(`"${file.name}": ${errorMessage(err)}`);
         }
       }
-      at.release();
+      done();
       progress?.dismiss();
       uploadsBanner.replaceChildren(
         ...(failed.length

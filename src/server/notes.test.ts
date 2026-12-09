@@ -119,6 +119,21 @@ describe("notes", () => {
 });
 
 describe("saving", () => {
+  test("a new note may be given a modification time (a dropped file's); a save over one may not", async () => {
+    const when = Date.UTC(2021, 4, 6, 7, 8, 9, 500);
+    const res = await put("Dropped/From file", { content: "# From a file\n", base: null, modified: when });
+    expect(res.status).toBe(200);
+    const file = join(dataDir, "notes", "Dropped", "From file.md");
+    expect((await stat(file)).mtimeMs).toBe(when);
+    expect(((await res.json()) as { modified: number }).modified).toBe(when);
+    const { version } = await read("Dropped/From file");
+    await put("Dropped/From file", { content: "# Changed\n", base: version, modified: when });
+    expect((await stat(file)).mtimeMs).toBeGreaterThan(Date.now() - 60_000);
+    // A time no file system should get: ignored, the note dated now.
+    await put("Dropped/Future", { content: "x", base: null, modified: Date.now() + 10 * 86_400_000 });
+    expect((await stat(join(dataDir, "notes", "Dropped", "Future.md"))).mtimeMs).toBeLessThanOrEqual(Date.now());
+  });
+
   test("saves a note when it has not changed since it was read", async () => {
     const before = await read("Projects/Ideas");
     expect(before.version).toBe(noteVersion(before.content));
