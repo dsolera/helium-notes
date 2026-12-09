@@ -2786,8 +2786,13 @@ button.danger {
  * top bar, under its buttons. A phone has the field with previous, next, replace and close on one
  * row, the options on the next, the replace row under them; a computer the options beside the field.
  */
+/*
+ * CodeMirror gives the place its theme classes, and with them its editor's `display: flex
+ * !important`: only an `!important` of our own, more specific, hides the empty place (before, an
+ * empty strip showed above the phone's toolbar and under the computer's).
+ */
 .find-host:empty {
-  display: none;
+  display: none !important;
 }
 
 /* The container CodeMirror puts its panels in: none of its own colours, border or stacking. */
