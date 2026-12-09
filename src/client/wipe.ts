@@ -1,4 +1,4 @@
-import { closeOfflineStore, OFFLINE_DB } from "./offline-notes";
+import { clearRecentNotes, closeOfflineStore, OFFLINE_DB } from "./offline-notes";
 import { clearWidgetMemory } from "./widget-cache";
 
 /**
@@ -10,6 +10,7 @@ import { clearWidgetMemory } from "./widget-cache";
  */
 export async function wipeLocalData(): Promise<void> {
   clearWidgetMemory();
+  clearRecentNotes();
   try {
     localStorage.clear();
     sessionStorage.clear();

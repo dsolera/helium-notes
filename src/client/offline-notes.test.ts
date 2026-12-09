@@ -78,3 +78,36 @@ describe("keeping notes", () => {
     expect(await keptIndex(store)).toEqual({ notes: ["a", "b"], files: ["attachments/p.png"], kept: 5 });
   });
 });
+
+describe("notes in memory during a visit", () => {
+  test("a note kept or read is there at once, and goes when forgotten or dropped", async () => {
+    const { clearRecentNotes, keptNoteNow, keptIndexNow } = await import("./offline-notes");
+    clearRecentNotes();
+    const store = memoryStore();
+    expect(keptNoteNow("Home")).toBeNull();
+    await keepNote("Home", { content: "# Home", version: "1" }, true, store, { maxNotes: 1, maxSize: null }, 1);
+    expect(keptNoteNow("Home")?.content).toBe("# Home");
+    await keepNote("Other", { content: "x", version: "1" }, true, store, { maxNotes: 1, maxSize: null }, 2);
+    expect(keptNoteNow("Home")).toBeNull();
+    await forgetNote("Other", store);
+    expect(keptNoteNow("Other")).toBeNull();
+    await keepIndex(["Home"], [], store, 3);
+    expect(keptIndexNow()?.notes).toEqual(["Home"]);
+    clearRecentNotes();
+    expect(await keptNote("Home", store)).toBeNull();
+    await keepNote("Home", { content: "# Home", version: "2" }, true, store);
+    clearRecentNotes();
+    await keptNote("Home", store);
+    expect(keptNoteNow("Home")?.version).toBe("2");
+  });
+
+  test("a rename moves it", async () => {
+    const { clearRecentNotes, keptNoteNow } = await import("./offline-notes");
+    clearRecentNotes();
+    const store = memoryStore();
+    await keepNote("Old", { content: "x", version: "1" }, true, store);
+    await moveNote("Old", "New", store);
+    expect(keptNoteNow("Old")).toBeNull();
+    expect(keptNoteNow("New")?.content).toBe("x");
+  });
+});

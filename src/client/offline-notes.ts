@@ -89,6 +89,30 @@ export function toDrop(notes: readonly Pick<KeptNote, "path" | "content" | "open
 }
 
 /**
+ * The notes kept or read during this visit, and the last list, in memory: a note shown again is
+ * drawn from them in the same frame (note-view.ts), without waiting for IndexedDB. Only what the
+ * device's store also has; forgotten with it.
+ */
+const recent = new Map<string, KeptNote>();
+let recentIndex: KeptIndex | null = null;
+
+/** A note kept on this device, if this visit has already kept or read it (no waiting). */
+export function keptNoteNow(path: string): KeptNote | null {
+  return recent.get(path) ?? null;
+}
+
+/** The kept list of notes and files, if this visit has already kept or read it. */
+export function keptIndexNow(): KeptIndex | null {
+  return recentIndex;
+}
+
+/** Forgets what is in memory: the session wipe (wipe.ts), and tests. */
+export function clearRecentNotes(): void {
+  recent.clear();
+  recentIndex = null;
+}
+
+/**
  * Keeps `note` (just loaded or saved). `opened` marks it as opened now, which puts it first;
  * a save keeps when it was opened. Then drops what is over the limits.
  */
@@ -101,20 +125,28 @@ export async function keepNote(
   now = Date.now(),
 ): Promise<void> {
   const before = opened ? null : await store.get(path);
-  await store.put({ path, content: note.content, version: note.version, modified: note.modified, kept: now, opened: opened ? now : (before?.opened ?? now) });
+  const kept = { path, content: note.content, version: note.version, modified: note.modified, kept: now, opened: opened ? now : (before?.opened ?? now) };
+  recent.set(path, kept);
+  await store.put(kept);
   const drop = toDrop(await store.all(), limits, path);
-  if (drop.length) await store.remove(drop);
+  if (drop.length) {
+    drop.forEach((p) => recent.delete(p));
+    await store.remove(drop);
+  }
 }
 
 /** Forgets a note: deleted, discarded, or no longer on the server. */
 export async function forgetNote(path: string, store: NoteStore = defaultStore()): Promise<void> {
+  recent.delete(path);
   await store.remove([path]);
 }
 
 /** Moves a kept note to its new path after a rename (its widgets' results are fetched again there). */
 export async function moveNote(from: string, to: string, store: NoteStore = defaultStore()): Promise<void> {
   const note = await store.get(from);
+  recent.delete(from);
   if (!note) return;
+  recent.set(to, { ...note, path: to });
   await store.put({ ...note, path: to });
   await store.remove([from]);
 }
@@ -130,11 +162,14 @@ export function keepWidgets(widgets: KeptWidgets, store: NoteStore = defaultStor
 }
 
 export async function keepIndex(notes: string[], files: string[], store: NoteStore = defaultStore(), now = Date.now()): Promise<void> {
-  await store.putIndex({ notes, files, kept: now });
+  recentIndex = { notes, files, kept: now };
+  await store.putIndex(recentIndex);
 }
 
-export function keptNote(path: string, store: NoteStore = defaultStore()): Promise<KeptNote | null> {
-  return store.get(path);
+export async function keptNote(path: string, store: NoteStore = defaultStore()): Promise<KeptNote | null> {
+  const note = await store.get(path);
+  if (note) recent.set(path, note);
+  return note;
 }
 
 /** The kept notes, the most recently opened first. */
@@ -145,7 +180,7 @@ export async function keptNotes(store: NoteStore = defaultStore()): Promise<Kept
 /** The kept list of notes and files; without one, the kept notes alone. */
 export async function keptIndex(store: NoteStore = defaultStore()): Promise<KeptIndex> {
   const index = await store.getIndex();
-  if (index) return index;
+  if (index) return (recentIndex = index);
   return { notes: (await store.all()).map((n) => n.path), files: [], kept: 0 };
 }
 

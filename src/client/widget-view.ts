@@ -41,6 +41,8 @@ export interface WidgetOptions {
   onNoteChanged: (path: string) => void;
   /** Offline (offline-note-view.ts): the last results only, read only, nothing fetched. */
   offline?: boolean;
+  /** The note's kept copy, drawn while the server is asked (note-view.ts): the last results only, fetched once it answers. */
+  keptOnly?: boolean;
 }
 
 /** The results each widget shows, as the server answered them: unchanged results are not drawn again. */
@@ -174,7 +176,7 @@ async function fillTags(el: HTMLElement, w: TagsWidget, options: WidgetOptions, 
   // widget's opens its search.
   const titleFor = () => widgetTitle(el, w.title, `/search?q=${encodeURIComponent(tagsWidgetQuery(w))}`);
   drawFirst(el, titleFor(), options, w.limit, (kept) => drawTags(el, w, titleFor(), kept as TagsBody));
-  if (options.offline) return;
+  if (options.offline || options.keptOnly) return;
   if (el.offsetHeight) el.style.minHeight = `${el.offsetHeight}px`;
   let body: TagsBody;
   try {
@@ -240,7 +242,7 @@ function searchUrl(w: QueryWidget): string {
 async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, retried = false): Promise<void> {
   const titleFor = () => widgetTitle(el, w.title, searchUrl(w));
   drawFirst(el, titleFor(), options, w.limit, (kept) => drawQuery(el, w, options, titleFor(), kept as SearchResponse));
-  if (options.offline) return;
+  if (options.offline || options.keptOnly) return;
   // Keeps its height while loading again, so the page does not jump.
   if (el.offsetHeight) el.style.minHeight = `${el.offsetHeight}px`;
   let body: SearchResponse;

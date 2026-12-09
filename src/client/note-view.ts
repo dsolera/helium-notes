@@ -7,13 +7,13 @@ import type { Editor, Insertion } from "./editor";
 import { BIN_ICON, DONE_ICON, EDIT_ICON, icon } from "./header";
 import { HOME_CONTENT, HOME_PATH } from "../shared/home";
 import { entryDate, neighbourEntries } from "../shared/journal";
-import { journalInfo } from "./journal";
-import { takeEditRequest } from "./edit-next";
+import { journalInfo, knownJournal } from "./journal";
+import { editRequested, takeEditRequest } from "./edit-next";
 import { takenMessage } from "./new-note";
 import { withName } from "./attachment-names";
 import { attachmentMarkdown, isImageName, noteFolder, noteName, noteUrl } from "../shared/links";
 import { createRenderer } from "./markdown";
-import { forgetNote, keepIndex, keepNote, moveNote } from "./offline-notes";
+import { forgetNote, keepIndex, keepNote, keptIndex, keptIndexNow, keptNote, keptNoteNow, moveNote, type KeptIndex, type KeptNote } from "./offline-notes";
 import { keptNoteBody } from "./offline-note-view";
 import { noteItem } from "./search-view";
 import { attachmentsOption, loadAttachments } from "./note-attachments";
@@ -22,7 +22,7 @@ import { setTask } from "./tasks";
 import { localDate } from "../shared/values";
 import { createToc, headingAt, scrollToHeading, type Toc } from "./toc";
 import { fillWidgets } from "./widget-view";
-import { loadKeptWidgets } from "./widget-cache";
+import { keptWidgetsLoaded, loadKeptWidgets } from "./widget-cache";
 import { locate, type Locating } from "./geolocation";
 import { formatLocation } from "../shared/location";
 import { formattingToolbar, type Toolbar } from "./toolbar";
@@ -151,6 +151,14 @@ const STATUS_LABEL: Partial<Record<SaveState, string>> = {
   conflict: "Not saved",
 };
 
+/** How long a note's body stays empty before saying "Loading…": the kept copy usually comes first. */
+const LOADING_DELAY_MS = 400;
+
+/** Whether two lists hold the same items in the same order. */
+function sameList(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((x, i) => x === b[i]);
+}
+
 /**
  * A note: view mode (rendered Markdown, tasks can be checked) and edit mode (CodeMirror, saved
  * automatically). Opening a note that does not exist yet starts editing it; the file is created
@@ -171,7 +179,12 @@ export function noteView(path: string, ctx: ViewContext): View {
   const uploadsBanner = h("div", { class: "banners" });
   // Read out by screen readers when the save state changes; the Done button shows it.
   const status = h("span", { class: "visually-hidden", role: "status" });
-  const body = h("div", { class: "note-body" }, h("p", { class: "muted" }, "Loading…"));
+  // Empty at first: the copy kept on this device usually fills it at once (drawKept); "Loading…"
+  // only when nothing is there after a moment, so it never flashes.
+  const body = h("div", { class: "note-body" });
+  setTimeout(() => {
+    if (!body.firstChild && !closed) body.append(h("p", { class: "muted" }, "Loading…"));
+  }, LOADING_DELAY_MS);
   /** The previous and next journal entries, when this note is one (once loaded). */
   const journal = h("div", { class: "journal-slot" });
   const content = h("div", { class: "note" }, journal, banner, uploadsBanner, body);
@@ -196,6 +209,10 @@ export function noteView(path: string, ctx: ViewContext): View {
   /** The table of contents, in view mode only (toc.ts). */
   let toc: Toc | null = null;
   let closed = false;
+  /** The version drawn from the copy kept on this device while the server is asked (drawKept), else null. */
+  let provisional: string | null = null;
+  /** Whether the server has answered for the note (load). */
+  let answered = false;
   /** The text the editor opened with, to know whether discarding loses anything. */
   let startText = "";
 
@@ -243,7 +260,39 @@ export function noteView(path: string, ctx: ViewContext): View {
     );
   }
 
+  /**
+   * The copy of the note kept on this device (offline-notes.ts), with its widgets' last results,
+   * drawn at once while the server is asked: going back to a note, or tapping Home on Home, shows
+   * it without "Loading…". Read only until the server answers (load): no Edit, no ticking; then
+   * it stays as it is if the server has the same version, or is drawn again. Not for a note about
+   * to open in the editor. A note already seen in this visit is drawn in the same frame, from
+   * memory; otherwise after reading IndexedDB (a frame or two).
+   */
+  async function drawKept(): Promise<void> {
+    if (editRequested(path)) return;
+    const now = keptNoteNow(path);
+    const nowIndex = keptIndexNow();
+    if (now && nowIndex && keptWidgetsLoaded(path)) return drawKeptCopy(now, nowIndex);
+    const [kept, index] = await Promise.all([keptNote(path), keptIndex(), loadKeptWidgets(path)]);
+    if (kept) drawKeptCopy(kept, index);
+  }
+
+  function drawKeptCopy(kept: KeptNote, index: KeptIndex): void {
+    if (answered || closed) return;
+    note = { content: kept.content, version: kept.version, modified: kept.modified };
+    notes = index.notes;
+    filePaths = index.files;
+    provisional = kept.version;
+    const journalFolder = knownJournal()?.folder;
+    const date = journalFolder && entryDate(path, journalFolder);
+    if (journalFolder && date) journal.replaceChildren(journalNav(notes, journalFolder, date));
+    showView(true);
+    // Drawn from memory, the note is not on the page yet (main.ts puts it there next): scroll after.
+    queueMicrotask(() => showTarget());
+  }
+
   async function load(): Promise<void> {
+    void drawKept();
     try {
       const [loaded, list, links, { folder: journalFolder }] = await Promise.all([
         api<Note>("GET", `/api/note?path=${enc}`).catch((err) => {
@@ -258,6 +307,10 @@ export function noteView(path: string, ctx: ViewContext): View {
         loadKeptWidgets(path),
       ]);
       if (closed) return;
+      answered = true;
+      // The kept copy drawn meanwhile is still the note, linking to the same notes: it stays.
+      const sameAsKept = provisional !== null && loaded?.version === provisional && sameList(notes, list.notes.map((n) => n.path)) && sameList(filePaths, list.files ?? []);
+      if (!sameAsKept) provisional = null;
       note = loaded;
       notes = list.notes.map((n) => n.path);
       filePaths = list.files ?? [];
@@ -269,6 +322,8 @@ export function noteView(path: string, ctx: ViewContext): View {
       isEntry = Boolean(journalFolder && date);
       if (journalFolder && date) journal.replaceChildren(journalNav(notes, journalFolder, date));
     } catch (err) {
+      answered = true;
+      provisional = null;
       // Lost the server since the app checked it: the copy kept on this device, if any.
       const kept = err instanceof NetworkError ? await keptNoteBody(path, () => ctx.restart()) : null;
       if (closed) return;
@@ -291,9 +346,16 @@ export function noteView(path: string, ctx: ViewContext): View {
       void edit(note.content, note.version, note.content, editing.fresh);
       return;
     }
+    if (note && provisional !== null) {
+      confirmKept();
+      return;
+    }
     if (note) {
+      // Drawn again over the kept copy: where the reader is.
+      const y = body.firstChild ? window.scrollY : null;
       showView();
-      showTarget();
+      if (y === null) showTarget();
+      else window.scrollTo(0, y);
       return;
     }
     if (isHome) {
@@ -375,8 +437,25 @@ export function noteView(path: string, ctx: ViewContext): View {
     ]);
   }
 
-  function showView(): void {
+  /** The kept copy drawn meanwhile is the note: it becomes the note shown, as showView would have drawn it. */
+  function confirmKept(): void {
+    provisional = null;
+    const article = body.querySelector<HTMLElement>("article");
+    if (!article) return showView();
     setAction("edit");
+    article.querySelectorAll<HTMLInputElement>(".task-checkbox").forEach((b) => (b.disabled = false));
+    fillWidgets(article, widgetOptions);
+    const linked = backlinksSection();
+    if (linked) body.append(linked);
+  }
+
+  /**
+   * View mode. `kept`: the copy kept on this device, while the server is asked (drawKept): read
+   * only, its widgets' last results without fetching, no backlinks yet.
+   */
+  function showView(kept = false): void {
+    if (kept) action.hidden = true;
+    else setAction("edit");
     render ??= createRenderer();
     const article = h("article", { class: "markdown" });
     // Safe: the renderer escapes all text and drops raw HTML from the note (markdown.ts).
@@ -385,8 +464,10 @@ export function noteView(path: string, ctx: ViewContext): View {
       const box = event.target;
       if (box instanceof HTMLInputElement && box.classList.contains("task-checkbox")) void toggleTask(article, box);
     });
-    const linked = backlinksSection();
+    const linked = kept ? null : backlinksSection();
     const footer = noteFooter(note!.modified);
+    // Ticking needs the note's version from the server.
+    if (kept) article.querySelectorAll<HTMLInputElement>(".task-checkbox").forEach((b) => (b.disabled = true));
     setBody(article, ...(footer ? [footer] : []), ...(linked ? [linked] : []));
     // Links to a section of this note (`#raised-beds`, `[[#Raised beds]]`) scroll to it in place.
     article.addEventListener("click", (event) => {
@@ -397,7 +478,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       history.replaceState(history.state, "", location.pathname + location.search + hash);
       showTarget(true);
     });
-    fillWidgets(article, widgetOptions);
+    fillWidgets(article, kept ? { ...widgetOptions, keptOnly: true } : widgetOptions);
     toc = createToc(article, content, topBarBottom);
     addCopyButtons(article);
     if (article.querySelector("pre > code[class*='language-']")) {

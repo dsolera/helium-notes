@@ -11,6 +11,11 @@ export function editWhenOpened(path: string, options: { fresh?: boolean } = {}):
   next = { path, fresh: options.fresh ?? true };
 }
 
+/** Whether the note at `path` will open in the editor, without using up the request. */
+export function editRequested(path: string): boolean {
+  return next?.path === path;
+}
+
 /** Whether the note at `path`, being shown, opens in the editor (asked once: the request is used up). */
 export function takeEditRequest(path: string): { fresh: boolean } | null {
   if (next?.path !== path) return null;

@@ -30,6 +30,11 @@ export function knownTodayPath(): string | null {
   return known?.folder ? `${known.folder}/${known.today}` : null;
 }
 
+/** The journal folder and today's date as last answered, or null before the first answer (no request). */
+export function knownJournal(): JournalInfo | null {
+  return known;
+}
+
 /**
  * Whether the journal is on, as far as already known (no request). Off until the server has
  * answered once, so Today and Journal never show for a journal that is not there.

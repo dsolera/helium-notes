@@ -23,6 +23,11 @@ export async function loadKeptWidgets(path: string, store?: NoteStore): Promise<
   if (!memory.has(path)) memory.set(path, kept?.widgets ?? {});
 }
 
+/** Whether the last results of the widgets in the note at `path` are in memory (loadKeptWidgets has run). */
+export function keptWidgetsLoaded(path: string): boolean {
+  return memory.has(path);
+}
+
 /** A widget's last results, if this device has them in memory. */
 export function keptWidget(path: string, key: string): KeptWidget | null {
   return memory.get(path)?.[key] ?? null;
