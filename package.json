@@ -1,6 +1,6 @@
 {
   "name": "markling",
-  "version": "0.52.3",
+  "version": "0.52.4",
   "private": true,
   "type": "module",
   "scripts": {
@@ -23,7 +23,7 @@
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.5",
     "@lezer/markdown": "^1.8.3",
-    "hono": "^4.13.23",
+    "hono": "^5.0.0",
     "markdown-it": "^15.0.3",
     "turndown": "^7.2.5",
     "web-push": "^4.0.0",
