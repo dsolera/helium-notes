@@ -12,12 +12,13 @@ import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWi
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
-import { EditorState, type TransactionSpec } from "@codemirror/state";
+import { EditorState, Prec, type TransactionSpec } from "@codemirror/state";
 import { EditorView, keymap, type KeyBinding } from "@codemirror/view";
 import { classHighlighter, tags as t } from "@lezer/highlight";
 import { api } from "./api";
 import { h } from "./dom";
 import {
+  continueList,
   cycleHeading,
   insertCodeBlock,
   insertDue,
@@ -286,6 +287,9 @@ export function createEditor(
         crlf ? EditorState.lineSeparator.of("\r\n") : [],
         history(),
         keymap.of([...shortcuts(options), ...defaultKeymap, ...historyKeymap, indentWithTab]),
+        // Enter continues lists as Markdown's own Enter does, with the space after a marker kept
+        // (editor-commands.ts); ahead of that one, which markdown() adds at high precedence.
+        Prec.high(keymap.of([{ key: "Enter", run: (view) => { const spec = continueList(view.state); if (spec) view.dispatch(spec); return Boolean(spec); } }])),
         // Code blocks are coloured by their language's grammar, loaded when first used, with the
         // same classes and colours as in view mode (code-highlight.ts).
         markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight, Hashtag, Attribute, Embed, TaskStates] }),

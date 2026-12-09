@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { EditorSelection, EditorState, type TransactionSpec } from "@codemirror/state";
-import { cycleHeading, insertCodeBlock, insertDue, insertLink, insertTag, insertWikilink, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
+import { EditorSelection, EditorState, type Extension, type TransactionSpec } from "@codemirror/state";
+import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { continueList, cycleHeading, insertCodeBlock, insertDue, insertLink, insertTag, insertWikilink, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
 
 /** Applies a command to `doc`, where `|` marks the cursor and `^…^` a selection. */
-function run(doc: string, command: (s: EditorState) => TransactionSpec): string {
+function run(doc: string, command: (s: EditorState) => TransactionSpec | null, extensions: Extension = []): string {
   let selection: EditorSelection;
   const sel = doc.indexOf("^");
   if (sel >= 0) {
@@ -15,8 +16,8 @@ function run(doc: string, command: (s: EditorState) => TransactionSpec): string 
     doc = doc.replace("|", "");
     selection = EditorSelection.create([EditorSelection.cursor(at)]);
   }
-  const state = EditorState.create({ doc, selection, extensions: EditorState.allowMultipleSelections.of(true) });
-  const next = state.update(command(state)).state;
+  const state = EditorState.create({ doc, selection, extensions: [EditorState.allowMultipleSelections.of(true), extensions] });
+  const next = state.update(command(state) ?? {}).state;
   const out = next.doc.toString();
   const r = next.selection.main;
   if (r.empty) return out.slice(0, r.head) + "|" + out.slice(r.head);
@@ -202,6 +203,22 @@ describe("lists", () => {
 
   test("taking the list away takes a task's box too", () => {
     expect(run("- [ ] Seeds|", bullet)).toBe("Seeds|");
+  });
+});
+
+describe("Enter in a list", () => {
+  const enter = (doc: string) => run(doc, continueList, markdown({ base: markdownLanguage }));
+
+  test("at the start of an item's text, the item moved down keeps the space after its marker", () => {
+    expect(enter("* Seeds\n* |Soil")).toBe("* Seeds\n* \n* |Soil");
+    expect(enter("1. Seeds\n2. |Soil")).toBe("1. Seeds\n2. \n3. |Soil");
+    expect(enter("* [ ] Seeds\n* [ ] |Soil")).toBe("* [ ] Seeds\n* [ ] \n* [ ] |Soil");
+    expect(enter("> - |Seeds")).toBe("> - \n> - |Seeds");
+  });
+
+  test("elsewhere, as Markdown's own Enter", () => {
+    expect(enter("* Seeds|")).toBe("* Seeds\n* |");
+    expect(enter("* Se|eds")).toBe("* Se\n* |eds");
   });
 });
 

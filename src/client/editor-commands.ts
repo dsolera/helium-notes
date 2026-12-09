@@ -3,7 +3,8 @@
  * shortcuts (bold, italic, code, highlight, link, heading, quote, lists, code blocks). Pure functions from an editor
  * state to a transaction, so they are tested without a browser (editor-commands.test.ts).
  */
-import { EditorSelection, type EditorState, type TransactionSpec } from "@codemirror/state";
+import { insertNewlineContinueMarkup } from "@codemirror/lang-markdown";
+import { ChangeSet, EditorSelection, type EditorState, type Transaction, type TransactionSpec } from "@codemirror/state";
 
 /** A task item: optional indent and blockquote, a list marker, `[ ]`, `[x]`, `[/]` or `[-]`. */
 const TASK = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+)\[[ xX/-]\] ?/;
@@ -217,6 +218,31 @@ export function toggleQuote(state: EditorState): TransactionSpec {
 
 /** A list item's parts: indent and quoting, the marker (`-`, `*`, `+`, `1.`, `1)`), the spaces after it. */
 const ITEM = /^(\s*(?:>\s*)*)([-*+]|\d+[.)])(\s+)/;
+
+/** A line's text up to the start of an item's text: quoting, the marker, a task box, and the spaces. */
+const ITEM_START = /^\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+(?:\[[ xX/-]\]\s+)?$/;
+
+/**
+ * Enter: CodeMirror's list continuation (insertNewlineContinueMarkup). At the start of an item's
+ * text, it inserts the new item above, but leaves that one's marker without the space after it
+ * (`*`, `2.`, `* [ ]`): this puts the space back, so typing there writes the item's text.
+ */
+export function continueList(state: EditorState): TransactionSpec | null {
+  const done: Transaction[] = [];
+  if (!insertNewlineContinueMarkup({ state, dispatch: (tr) => done.push(tr) }) || !done[0]) return null;
+  const tr = done[0];
+  const spaces: { from: number; insert: string }[] = [];
+  for (const range of state.selection.ranges) {
+    const line = state.doc.lineAt(range.head);
+    const at = range.head - line.from;
+    if (!range.empty || !ITEM_START.test(line.text.slice(0, at)) || !line.text.slice(at).trim()) continue;
+    const left = tr.newDoc.lineAt(tr.changes.mapPos(line.from, -1));
+    if (!/\s$/.test(left.text)) spaces.push({ from: left.to, insert: " " });
+  }
+  if (!spaces.length) return tr;
+  const extra = ChangeSet.of(spaces, tr.newDoc.length);
+  return { changes: tr.changes.compose(extra), selection: tr.newSelection.map(extra), scrollIntoView: true, userEvent: "input" };
+}
 
 /**
  * Makes the selected lines a bulleted (`*`, BULLET) or numbered (`1.`) list. When all of them are that
