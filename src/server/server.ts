@@ -1,6 +1,7 @@
 import type { Server } from "bun";
 import index from "../client/index.html";
 import { createApi } from "./api";
+import { MAX_IMPORT_BYTES } from "./import";
 import type { Auth } from "./auth/auth";
 import type { Config } from "./config";
 import { fontRoutes } from "./fonts";
@@ -43,6 +44,8 @@ export function startServer(config: Config, auth: Auth, noteIndex: NoteIndex, po
     port,
     hostname: config.host,
     development: config.dev,
+    // For the ZIP file of an import; every other request is held to less (api.ts, MAX_BODY_BYTES).
+    maxRequestBodySize: MAX_IMPORT_BYTES,
     routes: createRoutes(config, auth, noteIndex, notifier),
   });
 }

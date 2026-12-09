@@ -3,6 +3,7 @@ import { field, h } from "./dom";
 import { showToast } from "./toast";
 import { icon } from "./header";
 import { formatSize } from "./attachments-view";
+import { importRow } from "./import-view";
 import { notificationsSection } from "./notifications";
 import { group, note, row } from "./rows";
 
@@ -45,7 +46,8 @@ interface StorageUsage {
 /**
  * The Storage group of the Account page: the space used in the data folder, split between notes,
  * attachments and the rest, measured after the page shows (a walk of the whole folder), and the
- * data folder to download as a ZIP file (server/export.ts).
+ * data folder to download as a ZIP file (server/export.ts), and notes to import from one
+ * (import-view.ts).
  */
 function storageSection(): HTMLElement {
   const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
@@ -57,7 +59,7 @@ function storageSection(): HTMLElement {
     note("A ZIP file, to keep a copy or move Markling. The search index and logins are left out."),
     h("a", { href: "/api/export", download: "", class: "button-link small-button" }, "Download"),
   );
-  const section = group("Storage", [measuring, download]);
+  const section = group("Storage", [measuring, download, importRow()]);
   void api<StorageUsage>("GET", "/api/storage").then(
     ({ notes, attachments, other }) =>
       measuring.replaceWith(

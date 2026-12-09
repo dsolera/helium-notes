@@ -5,22 +5,42 @@ import type { Config } from "./config";
 import { configRoutes } from "./config-file";
 import { exportRoutes } from "./export";
 import { iconRoutes } from "./icon";
+import { importRoutes, MAX_IMPORT_BYTES } from "./import";
 import { notesRoutes } from "./notes";
 import { Notifier, pushRoutes } from "./push";
 import { searchRoutes } from "./search";
 import type { NoteIndex } from "./search-index";
 import { storageRoutes } from "./usage";
+import { WriteQueue } from "./write-queue";
+
+/**
+ * Largest body of any request but an import. The server accepts up to MAX_IMPORT_BYTES (server.ts)
+ * for the ZIP file of an import; every other request, including those without a session (login),
+ * is held to what Bun allows by default, so nothing else reads a huge body into memory.
+ */
+export const MAX_BODY_BYTES = 128 * 1024 * 1024;
 
 /** Internal API used by Markling's own frontend. Not a public, stable interface. */
 export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier = new Notifier(config.dataDir, auth, index)) {
   const api = new Hono<AuthEnv>().basePath("/api");
 
+  api.use(async (c, next) => {
+    const length = Number(c.req.header("content-length") ?? 0);
+    const chunked = !c.req.header("content-length") && /chunked/i.test(c.req.header("transfer-encoding") ?? "");
+    const limit = c.req.method === "POST" && c.req.path === "/api/import" ? MAX_IMPORT_BYTES : MAX_BODY_BYTES;
+    if (length > limit) return c.json({ error: "too_large" }, 413);
+    // Without a length, the size cannot be checked before reading: only the import may stream.
+    if (chunked && limit !== MAX_IMPORT_BYTES) return c.json({ error: "length_required" }, 411);
+    return next();
+  });
   api.use(sameOrigin);
   api.use(requireSession(auth));
 
   api.get("/health", (c) => c.json({ status: "ok", version: config.version }));
   api.route("/", authRoutes(auth));
-  api.route("/", notesRoutes(config.dataDir, index));
+  const queue = new WriteQueue();
+  api.route("/", notesRoutes(config.dataDir, index, queue));
+  api.route("/", importRoutes(config.dataDir, index, queue));
   api.route("/", searchRoutes(index));
   api.route("/", iconRoutes(config.dataDir));
   api.route("/", storageRoutes(config.dataDir));

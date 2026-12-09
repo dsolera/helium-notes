@@ -83,7 +83,7 @@ export async function api<T>(method: string, path: string, body?: unknown, optio
     }
     throw new ApiError(res.status, code, data);
   }
-  if (method !== "GET" && /^\/api\/(note|attachment)\b/.test(path)) noteWritten();
+  if (method !== "GET" && /^\/api\/(note|attachment|import)\b/.test(path)) noteWritten();
   return data as T;
 }
 

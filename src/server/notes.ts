@@ -7,6 +7,7 @@ import { createParser, extractNote } from "../shared/markdown-parse";
 import type { AuthEnv } from "./auth/routes";
 import { rewriteFileLinks, rewriteLinks, validNotePath } from "./rename";
 import type { NoteIndex } from "./search-index";
+import { WriteQueue } from "./write-queue";
 import { NOTES_DIR } from "./storage";
 import { matchFolders, matchPath } from "./folders";
 import { HOME_PATH } from "../shared/home";
@@ -283,7 +284,7 @@ const FILE_HEADERS = {
  * Notes and attachments. Mounted under /api, behind the session check. A saved note is indexed
  * at once, so searching right after saving finds it.
  */
-export function notesRoutes(dataDir: string, index: NoteIndex) {
+export function notesRoutes(dataDir: string, index: NoteIndex, queue = new WriteQueue()) {
   const notesDir = join(dataDir, NOTES_DIR);
   const r = new Hono<AuthEnv>();
 
@@ -492,7 +493,6 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
    * exists already, for a new note), nothing is written and 409 returns the current version,
    * so a save never overwrites changes made elsewhere (Requirements: 6).
    */
-  let writing = Promise.resolve();
   r.put("/note", async (c) => {
     // The note or folders already there, whatever the case they were typed in; answered with it.
     // A new note named as one there in another case finds that one, so it is refused as taken.
@@ -507,7 +507,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
     if (!file) return c.json({ error: "invalid_path" }, 400);
 
     // One save at a time, so two saves cannot both pass the version check.
-    const result = writing.then(async () => {
+    const result = queue.tail.then(async () => {
       const current = await Bun.file(file).text().catch(() => null);
       const currentVersion = current === null ? null : noteVersion(current);
       if (currentVersion !== base) {
@@ -518,7 +518,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
       const modified = (await stat(file).catch(() => null))?.mtimeMs ?? Date.now();
       return c.json({ path, version: noteVersion(content), modified });
     });
-    writing = result.then(
+    queue.tail = result.then(
       () => {},
       () => {},
     );
@@ -629,7 +629,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
     if (path === HOME_PATH) return c.json({ error: "home" }, 403);
     if (!validNotePath(to)) return c.json({ error: "invalid_name" }, 400);
 
-    const result = writing.then(async () => {
+    const result = queue.tail.then(async () => {
       const source = await resolveNotePath(notesDir, path + NOTE_EXT);
       if (!source) return c.json({ error: "not_found" }, 404);
       const content = await Bun.file(source).text();
@@ -686,7 +686,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
         moved: carried.moved,
       });
     });
-    writing = result.then(
+    queue.tail = result.then(
       () => {},
       () => {},
     );
@@ -712,7 +712,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
     if (!asked) return c.json({ error: "invalid_request" }, 400);
     if (path === HOME_PATH) return c.json({ error: "home" }, 403);
 
-    const result = writing.then(async () => {
+    const result = queue.tail.then(async () => {
       const file = await resolveNotePath(notesDir, path + NOTE_EXT);
       if (!file) return c.json({ error: "not_found" }, 404);
       const content = await Bun.file(file).text();
@@ -740,7 +740,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
       if (deleted.length) await index.rescan().catch(() => {});
       return c.json({ path, deleted, kept });
     });
-    writing = result.then(
+    queue.tail = result.then(
       () => {},
       () => {},
     );
@@ -797,7 +797,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
       return c.json({ error: "upload_failed" }, 400);
     }
 
-    const result = writing.then(async () => {
+    const result = queue.tail.then(async () => {
       try {
         for (let n = 1; n < 10_000; n++) {
           const candidate = numberedName(name, n);
@@ -813,7 +813,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
         await rm(tmp, { force: true });
       }
     });
-    writing = result.then(
+    queue.tail = result.then(
       () => {},
       () => {},
     );
@@ -854,12 +854,12 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
     if (isNoteName(to)) return c.json({ error: "note_file" }, 400);
     if (!validAttachmentPath(to)) return c.json({ error: "invalid_name" }, 400);
 
-    const result = writing.then(async () => {
+    const result = queue.tail.then(async () => {
       const moved = await moveAttachment(path, to);
       if ("error" in moved) return c.json({ error: moved.error }, moved.status);
       return c.json({ path: to, updated: moved.updated });
     });
-    writing = result.then(
+    queue.tail = result.then(
       () => {},
       () => {},
     );
@@ -873,7 +873,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
    */
   r.delete("/attachment", async (c) => {
     const path = c.req.query("path") ?? "";
-    const result = writing.then(async () => {
+    const result = queue.tail.then(async () => {
       const file = isNoteName(path) ? null : await resolveNotePath(notesDir, path);
       if (!file) return c.json({ error: "not_found" }, 404);
       await rm(file);
@@ -881,7 +881,7 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
       await index.rescan().catch(() => {});
       return c.json({ path });
     });
-    writing = result.then(
+    queue.tail = result.then(
       () => {},
       () => {},
     );

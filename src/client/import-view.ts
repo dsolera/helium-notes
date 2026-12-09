@@ -1,0 +1,199 @@
+/**
+ * Importing notes from a ZIP file (Requirements: 39; server/import.ts): the Import row of the
+ * Account page's Storage group, the question asked when files in the archive are here already
+ * with other content (keep the one here, or use the imported one, for each), and what was done.
+ */
+import { api, ApiError, errorMessage } from "./api";
+import { h } from "./dom";
+import { formatSize } from "./attachments-view";
+import { note, row } from "./rows";
+import { showToast } from "./toast";
+
+interface Skipped {
+  name: string;
+  reason: string;
+}
+
+interface ImportResult {
+  added: number;
+  replaced: number;
+  kept: number;
+  unchanged: number;
+  skipped: Skipped[];
+}
+
+/** A file here already with other content: in the notes folder, or a template (from a Markling download). */
+interface Conflict {
+  id: string;
+  area: "notes" | "templates";
+  path: string;
+}
+
+/** `POST /api/import`: the check, and the result when nothing needed asking. */
+interface ImportCheck {
+  id?: string;
+  new: number;
+  unchanged: number;
+  conflicts: Conflict[];
+  skipped: Skipped[];
+  root: string | null;
+  /** A Markling download: only its notes and templates are imported. */
+  markling: boolean;
+  result?: ImportResult;
+}
+
+const MARKLING_NOTE = "A Markling download: only its notes and templates are imported, not its settings or password.";
+
+/** How a conflict is named in the dialog: a note's path, or `Template Meeting`. */
+const label = (c: Conflict) => (c.area === "templates" ? `Template ${c.path.replace(/\.md$/, "")}` : c.path);
+
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+function importError(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.code === "not_zip") return typeof err.data.message === "string" ? err.data.message : "This is not a ZIP file.";
+    if (err.code === "too_large") return "The ZIP file is too large (256 MB at most).";
+    if (err.code === "no_space") return `The server has not enough free space for it (${formatSize(Number(err.data.needed))} to write).`;
+    if (err.code === "not_found") return "This import is no longer on the server. Choose the file again.";
+  }
+  return errorMessage(err);
+}
+
+/** One line on what an import did: `3 added, 1 replaced, 2 kept, 5 already here.` */
+function describe(r: ImportResult): string {
+  const parts = [
+    r.added && `${r.added.toLocaleString()} added`,
+    r.replaced && `${r.replaced.toLocaleString()} replaced`,
+    r.kept && `${r.kept.toLocaleString()} kept as they were`,
+    r.unchanged && `${r.unchanged.toLocaleString()} already here`,
+    r.skipped.length && `${r.skipped.length.toLocaleString()} skipped`,
+  ].filter(Boolean);
+  return parts.length ? `${parts.join(", ")}.` : "The ZIP file has no notes or attachments.";
+}
+
+/** The result: a toast, or a dialog listing what was skipped and why. */
+function showResult(r: ImportResult, markling: boolean): void {
+  if (!r.skipped.length) {
+    showToast(markling ? `Imported a Markling download's notes and templates: ${describe(r)}` : `Imported: ${describe(r)}`);
+    return;
+  }
+  const dialog = h(
+    "dialog",
+    { class: "dialog confirm-dialog import-dialog", "aria-labelledby": "import-result-title" },
+    h("h2", { id: "import-result-title" }, "Import done"),
+    markling && h("p", {}, MARKLING_NOTE),
+    h("p", {}, describe(r)),
+    h("p", {}, r.skipped.length === 1 ? "This file was not imported:" : "These files were not imported:"),
+    h(
+      "ul",
+      { class: "import-list" },
+      ...r.skipped.map((s) => h("li", {}, h("span", { class: "import-path" }, s.name), h("span", { class: "import-reason" }, s.reason))),
+    ),
+    h("div", { class: "dialog-actions" }, h("button", { type: "button", class: "primary", autofocus: true, onclick: () => dialog.close() }, "OK")),
+  );
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+/**
+ * The files here already with other content, each with its choice: keep the one here (the
+ * default: nothing is lost unless chosen) or use the imported one. Import sends the choices;
+ * Cancel, Escape or a tap outside deletes the upload and changes nothing.
+ */
+function showConflictDialog(check: ImportCheck & { id: string }, done: (r: ImportResult, markling: boolean) => void): void {
+  const n = check.conflicts.length;
+  const error = h("p", { class: "error", role: "alert" });
+  const choices = check.conflicts.map((conflict) => {
+    const select = h(
+      "select",
+      { "aria-label": `${label(conflict)}: which to keep` },
+      h("option", { value: "keep" }, "Keep current"),
+      h("option", { value: "replace" }, "Use imported"),
+    );
+    return { conflict, select };
+  });
+  const setAll = (value: string) => choices.forEach((c) => (c.select.value = value));
+  const others = check.new + check.unchanged;
+  const submit = h("button", { type: "button", class: "primary", onclick: () => void run() }, "Import");
+  let finished = false;
+
+  const dialog = h(
+    "dialog",
+    { class: "dialog confirm-dialog import-dialog", "aria-labelledby": "import-title" },
+    h("h2", { id: "import-title" }, n === 1 ? "1 file is here already" : `${n.toLocaleString()} files are here already`),
+    check.markling && h("p", {}, MARKLING_NOTE),
+    h(
+      "p",
+      {},
+      `${n === 1 ? "It is" : "They are"} here with other content: choose which to keep.` +
+        (others ? ` The other ${plural(others, "file is", "files are")} imported either way.` : ""),
+    ),
+    n > 1 &&
+      h(
+        "div",
+        { class: "import-all" },
+        h("button", { type: "button", class: "small-button", onclick: () => setAll("keep") }, "Keep all current"),
+        h("button", { type: "button", class: "small-button", onclick: () => setAll("replace") }, "Use all imported"),
+      ),
+    h("ul", { class: "import-list" }, ...choices.map((c) => h("li", { class: "import-choice" }, h("span", { class: "import-path" }, label(c.conflict)), c.select))),
+    error,
+    h("div", { class: "dialog-actions" }, h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, "Cancel"), submit),
+  );
+
+  async function run(): Promise<void> {
+    submit.disabled = true;
+    error.textContent = "";
+    submit.textContent = "Importing…";
+    try {
+      const replace = choices.filter((c) => c.select.value === "replace").map((c) => c.conflict.id);
+      const { result } = await api<{ result: ImportResult }>("POST", `/api/import/${check.id}`, { replace });
+      finished = true;
+      dialog.close();
+      done(result, check.markling);
+    } catch (err) {
+      submit.disabled = false;
+      submit.textContent = "Import";
+      error.textContent = importError(err);
+    }
+  }
+
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    if (!finished) void api("DELETE", `/api/import/${check.id}`).catch(() => {});
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+/** The Import row: a button choosing a ZIP file, uploaded and checked at once. */
+export function importRow(): HTMLElement {
+  const HINT = "A ZIP file of notes and attachments, merged into the notes folder. You choose for files already here.";
+  const status = note(HINT);
+  const input = h("input", { type: "file", accept: ".zip,application/zip,application/x-zip-compressed", hidden: true });
+  const button = h("button", { type: "button", class: "small-button", onclick: () => input.click() }, "Import…");
+  const finish = (r: ImportResult, markling: boolean) => {
+    status.replaceChildren(`Last import: ${describe(r)}`);
+    showResult(r, markling);
+  };
+  input.addEventListener("change", async () => {
+    const file = input.files?.[0];
+    input.value = ""; // The same file can be chosen again.
+    if (!file) return;
+    button.disabled = true;
+    status.replaceChildren(`Uploading and checking ${file.name} (${formatSize(file.size)})…`);
+    try {
+      const check = await api<ImportCheck>("POST", "/api/import", file);
+      if (check.result) finish(check.result, check.markling);
+      else if (check.id) {
+        status.replaceChildren(HINT);
+        showConflictDialog({ ...check, id: check.id }, finish);
+      }
+    } catch (err) {
+      status.replaceChildren(h("span", { class: "error" }, importError(err)));
+    } finally {
+      button.disabled = false;
+    }
+  });
+  return row("Import notes", status, h("span", {}, input, button));
+}
