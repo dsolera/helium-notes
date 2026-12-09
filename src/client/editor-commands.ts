@@ -219,6 +219,66 @@ export function toggleQuote(state: EditorState): TransactionSpec {
 /** A list item's parts: indent and quoting, the marker (`-`, `*`, `+`, `1.`, `1)`), the spaces after it. */
 const ITEM = /^(\s*(?:>\s*)*)([-*+]|\d+[.)])(\s+)/;
 
+/** A line's quoting, the spaces after it, then a list marker and the spaces after that, if any. */
+const NEST = /^((?:[ \t]*>[ \t]?)*)( *)(?:([-*+]|\d{1,9}[.)])( +|$))?/;
+
+/**
+ * Tab and Shift+Tab, and the toolbar's indent and outdent, on list items: an item nests under
+ * the item above it at its text's column, as Markdown needs (3 spaces under `1. `, 2 under
+ * `* `), not by a fixed 2 spaces, which leave a bulleted item under a numbered one outside it,
+ * breaking the numbered list in two. Outdenting puts an item back at its parent's column. Other
+ * lines selected with the items move by as much as the item above them. Returns null when a
+ * line is not one it can place (not a list item, tabs, the first item of a list), for
+ * CodeMirror's own indentMore and indentLess.
+ */
+export function nestList(state: EditorState, deeper: boolean): TransactionSpec | null {
+  const doc = state.doc;
+  const parse = (n: number) => {
+    const text = doc.line(n).text;
+    const m = NEST.exec(text)!;
+    const blank = !/\S/.test(text.slice(m[1]!.length));
+    return { quote: m[1]!, indent: m[2]!.length, item: Boolean(m[3]), content: m[2]!.length + (m[3]?.length ?? 0) + Math.max(1, m[4]?.length ?? 0), blank, tab: text[m[0].length] === "\t" };
+  };
+  /** The column an item at line `n` moves to, or null. */
+  const target = (n: number): number | null => {
+    const line = parse(n);
+    for (let up = n - 1; up >= 1; up--) {
+      const above = parse(up);
+      if (above.blank) continue;
+      if (above.quote !== line.quote) return null;
+      if (!above.item) continue;
+      if (deeper ? above.indent === line.indent : above.indent < line.indent) return deeper ? above.content : above.indent;
+      if (above.indent < line.indent) return null;
+    }
+    return null;
+  };
+  const changes: { from: number; to: number; insert: string }[] = [];
+  const seen = new Set<number>();
+  for (const range of state.selection.ranges) {
+    let delta: number | null = null;
+    for (let n = doc.lineAt(range.from).number; n <= doc.lineAt(range.to).number; n++) {
+      if (seen.has(n)) continue;
+      seen.add(n);
+      const line = parse(n);
+      if (line.tab) return null;
+      if (line.blank) continue;
+      let to: number;
+      if (line.item) {
+        const column = target(n);
+        if (column === null) return null;
+        delta = column - line.indent;
+        to = column;
+      } else if (delta === null) return null;
+      else to = Math.max(0, line.indent + delta);
+      const from = doc.line(n).from + line.quote.length;
+      if (to !== line.indent) changes.push({ from, to: from + line.indent, insert: " ".repeat(to) });
+    }
+  }
+  if (!changes.length) return null;
+  const changeSet = state.changes(changes);
+  return { changes: changeSet, selection: state.selection.map(changeSet, 1), scrollIntoView: true, userEvent: "input.indent" };
+}
+
 /** A line's text up to the start of an item's text: quoting, the marker, a task box, and the spaces. */
 const ITEM_START = /^\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+(?:\[[ xX/-]\]\s+)?$/;
 

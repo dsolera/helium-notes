@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { EditorSelection, EditorState, type Extension, type TransactionSpec } from "@codemirror/state";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { continueList, cycleHeading, insertCodeBlock, insertDue, insertLink, insertTag, insertWikilink, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
+import { continueList, nestList, cycleHeading, insertCodeBlock, insertDue, insertLink, insertTag, insertWikilink, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
 
 /** Applies a command to `doc`, where `|` marks the cursor and `^…^` a selection. */
 function run(doc: string, command: (s: EditorState) => TransactionSpec | null, extensions: Extension = []): string {
@@ -219,6 +219,42 @@ describe("Enter in a list", () => {
   test("elsewhere, as Markdown's own Enter", () => {
     expect(enter("* Seeds|")).toBe("* Seeds\n* |");
     expect(enter("* Se|eds")).toBe("* Se\n* |eds");
+  });
+});
+
+describe("nesting list items", () => {
+  const indent = (doc: string) => run(doc, (s) => nestList(s, true));
+  const outdent = (doc: string) => run(doc, (s) => nestList(s, false));
+
+  test("an item nests under the text of the item above", () => {
+    expect(indent("1. One\n* |Sub")).toBe("1. One\n   * |Sub");
+    expect(indent("1. One\n2. |Two")).toBe("1. One\n   2. |Two");
+    expect(indent("10. One\n* |Sub")).toBe("10. One\n    * |Sub");
+    expect(indent("* One\n* |Sub")).toBe("* One\n  * |Sub");
+    expect(indent("1. [ ] One\n* [ ] |Sub")).toBe("1. [ ] One\n   * [ ] |Sub");
+    expect(indent("> 1. One\n> * |Sub")).toBe("> 1. One\n>    * |Sub");
+  });
+
+  test("past the items nested under the one above, and a level deeper", () => {
+    expect(indent("1. One\n   * Sub\n   * |Two")).toBe("1. One\n   * Sub\n     * |Two");
+    expect(indent("1. One\n   * Sub\n2. |Two")).toBe("1. One\n   * Sub\n   2. |Two");
+  });
+
+  test("outdenting puts an item back at its parent's column", () => {
+    expect(outdent("1. One\n   * |Sub")).toBe("1. One\n* |Sub");
+    expect(outdent("1. One\n   * Sub\n     * |Deep")).toBe("1. One\n   * Sub\n   * |Deep");
+    expect(outdent("1. One\n  * |Sub")).toBe("1. One\n* |Sub");
+  });
+
+  test("selected lines move together", () => {
+    expect(indent("1. One\n^2. Two\n3. Three^")).toBe("1. One\n   ^2. Two\n   3. Three^");
+    expect(indent("1. One\n^* Sub\n  more^")).toBe("1. One\n   ^* Sub\n     more^");
+  });
+
+  test("CodeMirror's own indent where it does not apply", () => {
+    expect(nestList(EditorState.create({ doc: "1. One" }), true)).toBeNull();
+    expect(nestList(EditorState.create({ doc: "Text" }), true)).toBeNull();
+    expect(nestList(EditorState.create({ doc: "* One" }), false)).toBeNull();
   });
 });
 

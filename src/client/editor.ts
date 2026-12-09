@@ -19,6 +19,7 @@ import { api } from "./api";
 import { h } from "./dom";
 import {
   continueList,
+  nestList,
   cycleHeading,
   insertCodeBlock,
   insertDue,
@@ -104,6 +105,14 @@ export interface EditorOptions {
   onSave?: () => void;
   /** The note being edited (its path, without `.md`): links are suggested as written from it. */
   path?: string;
+}
+
+/** Nests or un-nests the selected list items (nestList); false when it does not apply. */
+function nest(view: EditorView, deeper: boolean): boolean {
+  if (view.state.readOnly) return false;
+  const spec = nestList(view.state, deeper);
+  if (spec) view.dispatch(spec);
+  return Boolean(spec);
 }
 
 /**
@@ -286,7 +295,16 @@ export function createEditor(
       extensions: [
         crlf ? EditorState.lineSeparator.of("\r\n") : [],
         history(),
-        keymap.of([...shortcuts(options), ...defaultKeymap, ...historyKeymap, indentWithTab]),
+        // Tab and Shift+Tab nest list items under their parent's text (editor-commands.ts), else
+        // indent as CodeMirror does (indentWithTab).
+        keymap.of([
+          ...shortcuts(options),
+          ...defaultKeymap,
+          ...historyKeymap,
+          { key: "Tab", run: (view) => nest(view, true) },
+          { key: "Shift-Tab", run: (view) => nest(view, false) },
+          indentWithTab,
+        ]),
         // Enter continues lists as Markdown's own Enter does, with the space after a marker kept
         // (editor-commands.ts); ahead of that one, which markdown() adds at high precedence.
         Prec.high(keymap.of([{ key: "Enter", run: (view) => { const spec = continueList(view.state); if (spec) view.dispatch(spec); return Boolean(spec); } }])),
@@ -387,8 +405,8 @@ export function createEditor(
       if (action === "undo") undo(view);
       else if (action === "redo") redo(view);
       // As Tab and Shift+Tab, which phone keyboards lack: nests list items and tasks.
-      else if (action === "indent") indentMore(view);
-      else if (action === "outdent") indentLess(view);
+      else if (action === "indent") nest(view, true) || indentMore(view);
+      else if (action === "outdent") nest(view, false) || indentLess(view);
       else if (action === "attach") return pickFiles();
       else if (action === "location") options.onLocate?.(insertion(view.state.selection.main.head));
       else {
