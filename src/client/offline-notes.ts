@@ -32,6 +32,19 @@ export interface KeptIndex {
   kept: number;
 }
 
+/** A widget's last results, as the server answered them (widget-cache.ts). */
+export interface KeptWidget {
+  body: unknown;
+  /** When they were fetched, in ms. */
+  kept: number;
+}
+
+/** The last results of a note's widgets, by widget (its kind, settings and text). */
+export interface KeptWidgets {
+  path: string;
+  widgets: Record<string, KeptWidget>;
+}
+
 export interface NoteStore {
   get(path: string): Promise<KeptNote | null>;
   all(): Promise<KeptNote[]>;
@@ -39,6 +52,9 @@ export interface NoteStore {
   remove(paths: string[]): Promise<void>;
   getIndex(): Promise<KeptIndex | null>;
   putIndex(index: KeptIndex): Promise<void>;
+  /** A note's widgets' last results; dropped with the note (`remove`). */
+  getWidgets(path: string): Promise<KeptWidgets | null>;
+  putWidgets(widgets: KeptWidgets): Promise<void>;
 }
 
 /** How much is kept: at most this many notes and this much text; null for no limit. */
@@ -95,12 +111,22 @@ export async function forgetNote(path: string, store: NoteStore = defaultStore()
   await store.remove([path]);
 }
 
-/** Moves a kept note to its new path after a rename. */
+/** Moves a kept note to its new path after a rename (its widgets' results are fetched again there). */
 export async function moveNote(from: string, to: string, store: NoteStore = defaultStore()): Promise<void> {
   const note = await store.get(from);
   if (!note) return;
   await store.put({ ...note, path: to });
   await store.remove([from]);
+}
+
+/** The last results of the widgets in the note at `path`, or null. */
+export function keptWidgets(path: string, store: NoteStore = defaultStore()): Promise<KeptWidgets | null> {
+  return store.getWidgets(path);
+}
+
+/** Keeps the last results of the widgets in a note. */
+export function keepWidgets(widgets: KeptWidgets, store: NoteStore = defaultStore()): Promise<void> {
+  return store.putWidgets(widgets);
 }
 
 export async function keepIndex(notes: string[], files: string[], store: NoteStore = defaultStore(), now = Date.now()): Promise<void> {
@@ -126,14 +152,17 @@ export async function keptIndex(store: NoteStore = defaultStore()): Promise<Kept
 /** An in-memory store, for tests. */
 export function memoryStore(): NoteStore {
   const notes = new Map<string, KeptNote>();
+  const widgets = new Map<string, KeptWidgets>();
   let index: KeptIndex | null = null;
   return {
     get: async (path) => notes.get(path) ?? null,
     all: async () => [...notes.values()],
     put: async (note) => void notes.set(note.path, note),
-    remove: async (paths) => paths.forEach((p) => notes.delete(p)),
+    remove: async (paths) => paths.forEach((p) => (notes.delete(p), widgets.delete(p))),
     getIndex: async () => index,
     putIndex: async (i) => void (index = i),
+    getWidgets: async (path) => widgets.get(path) ?? null,
+    putWidgets: async (w) => void widgets.set(w.path, w),
   };
 }
 
@@ -142,17 +171,20 @@ export function memoryStore(): NoteStore {
 export const OFFLINE_DB = "markling-offline";
 const NOTES = "notes";
 const META = "meta";
+const WIDGETS = "widgets";
 const INDEX_KEY = "index";
 
 let connection: Promise<IDBDatabase> | null = null;
 
 function open(): Promise<IDBDatabase> {
   connection ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open(OFFLINE_DB, 1);
+    // Version 2 added the widgets' last results.
+    const req = indexedDB.open(OFFLINE_DB, 2);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(NOTES)) db.createObjectStore(NOTES, { keyPath: "path" });
       if (!db.objectStoreNames.contains(META)) db.createObjectStore(META);
+      if (!db.objectStoreNames.contains(WIDGETS)) db.createObjectStore(WIDGETS, { keyPath: "path" });
     };
     req.onsuccess = () => {
       const db = req.result;
@@ -193,9 +225,15 @@ const idbStore: NoteStore = {
   get: (path) => run<KeptNote | undefined>(NOTES, "readonly", (s) => s.get(path)).then((n) => n ?? null, () => null),
   all: () => run<KeptNote[]>(NOTES, "readonly", (s) => s.getAll()).catch(() => []),
   put: (note) => run<void>(NOTES, "readwrite", (s) => void s.put(note)).catch(() => {}),
-  remove: (paths) => run<void>(NOTES, "readwrite", (s) => paths.forEach((p) => s.delete(p))).catch(() => {}),
+  remove: (paths) =>
+    Promise.all([
+      run<void>(NOTES, "readwrite", (s) => paths.forEach((p) => s.delete(p))).catch(() => {}),
+      run<void>(WIDGETS, "readwrite", (s) => paths.forEach((p) => s.delete(p))).catch(() => {}),
+    ]).then(() => {}),
   getIndex: () => run<KeptIndex | undefined>(META, "readonly", (s) => s.get(INDEX_KEY)).then((i) => i ?? null, () => null),
   putIndex: (index) => run<void>(META, "readwrite", (s) => void s.put(index, INDEX_KEY)).catch(() => {}),
+  getWidgets: (path) => run<KeptWidgets | undefined>(WIDGETS, "readonly", (s) => s.get(path)).then((w) => w ?? null, () => null),
+  putWidgets: (widgets) => run<void>(WIDGETS, "readwrite", (s) => void s.put(widgets)).catch(() => {}),
 };
 
 const noStore = memoryStore();

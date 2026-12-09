@@ -8,6 +8,11 @@
  *   note is saved with the same version check as any save.
  * - Tags: every tag with its number of notes, nested tags under their parents.
  *
+ * A widget is drawn at once from its last results on this device (widget-cache.ts), or as grey
+ * bars the first time, then filled with fresh results, redrawn only when they changed, so the
+ * page neither waits nor jumps. Offline, the last results are shown read only, with when they
+ * are from.
+ *
  * A widget is filled again when its note is shown again, a few seconds after a task is ticked (the
  * task stays meanwhile, so it can be unticked), and when the app returns to the foreground. Once it has shown results, a refresh that fails keeps them, and tries
  * once more a little later: on Android, coming back to the foreground often happens before the
@@ -15,7 +20,9 @@
  */
 import { withHere } from "./near-here";
 import { changedLabel } from "./changed-when";
-import { api, ApiError, errorMessage } from "./api";
+import { api, ApiError, errorMessage, NetworkError } from "./api";
+import { changedWhen } from "./changed-when";
+import { keepWidget, keptWidget, retainWidgets, widgetKey } from "./widget-cache";
 import { h } from "./dom";
 import { noteUrl, tagUrl } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
@@ -32,6 +39,69 @@ export interface WidgetOptions {
   path: string;
   /** Called after a task was ticked in a note: the note shown may be that one. */
   onNoteChanged: (path: string) => void;
+  /** Offline (offline-note-view.ts): the last results only, read only, nothing fetched. */
+  offline?: boolean;
+}
+
+/** The results each widget shows, as the server answered them: unchanged results are not drawn again. */
+const shownBody = new WeakMap<HTMLElement, string>();
+
+/**
+ * Before fetching: the widget's last results, drawn at once, or, the first time, grey bars about
+ * as tall as its rows will be. Offline, the last results say when they are from, and without
+ * them the widget says it is not available. True when the widget shows results.
+ */
+function drawFirst(el: HTMLElement, title: HTMLElement | null, options: WidgetOptions, rows: number, draw: (body: unknown) => void): boolean {
+  if (el.dataset.filled === "true") return true;
+  const kept = keptWidget(options.path, widgetKey(el));
+  if (kept) {
+    draw(kept.body);
+    shownBody.set(el, JSON.stringify(kept.body));
+    el.dataset.kept = String(kept.kept);
+    if (options.offline) offlineNotice(el, kept.kept, false);
+    return true;
+  }
+  if (options.offline) {
+    el.replaceChildren(...(title ? [title] : []), h("p", { class: "widget-status muted" }, "Not available offline."));
+    return false;
+  }
+  el.setAttribute("aria-busy", "true");
+  el.replaceChildren(
+    ...(title ? [title] : []),
+    h("ul", { class: `widget-skeleton ${el.dataset.kind === "tags" ? "tags" : ""}`, "aria-hidden": "true" }, ...Array.from({ length: rows }, () => h("li", {}, h("span", {})))),
+  );
+  return false;
+}
+
+/**
+ * Under the title: the results are the last ones kept, from `kept` (ms), the server out of reach.
+ * In the offline view, whose strip already says it is offline, only when they are from.
+ */
+function offlineNotice(el: HTMLElement, kept: number, sayOffline = true): void {
+  el.querySelector(".widget-offline")?.remove();
+  const when = `results from ${changedWhen(kept)}.`;
+  const notice = h("p", { class: "widget-status muted widget-offline" }, sayOffline ? `Offline: ${when}` : when[0]!.toUpperCase() + when.slice(1));
+  const title = el.querySelector(".widget-title");
+  if (title) title.after(notice);
+  else el.prepend(notice);
+  // Ticking needs the server.
+  el.querySelectorAll<HTMLInputElement>(".widget-checkbox").forEach((b) => (b.disabled = true));
+}
+
+/**
+ * Fresh results arrived: drawn unless they are the ones shown (then only the notices go), and
+ * kept on this device.
+ */
+function drawFresh(el: HTMLElement, options: WidgetOptions, body: unknown, draw: () => void): void {
+  const json = JSON.stringify(body);
+  el.removeAttribute("aria-busy");
+  if (shownBody.get(el) === json && el.dataset.filled === "true") {
+    el.querySelectorAll(".widget-notice, .widget-offline").forEach((n) => n.remove());
+    el.querySelectorAll<HTMLInputElement>(".widget-checkbox").forEach((b) => (b.disabled = false));
+  } else draw();
+  shownBody.set(el, json);
+  delete el.dataset.kept;
+  keepWidget(options.path, widgetKey(el), body);
 }
 
 /** Pause before trying again a refresh that failed. */
@@ -43,8 +113,11 @@ const RETRY_MS = 3000;
  */
 function failed(el: HTMLElement, title: HTMLElement | null, kind: string, err: unknown, retry: (() => void) | null): void {
   el.style.minHeight = "";
+  el.removeAttribute("aria-busy");
   if (el.dataset.filled === "true") {
     if (retry) setTimeout(() => el.isConnected && retry(), RETRY_MS);
+    // Still the last results kept, and the server out of reach: say when they are from.
+    else if (err instanceof NetworkError && el.dataset.kept) offlineNotice(el, Number(el.dataset.kept));
     return;
   }
   el.replaceChildren(...(title ? [title] : []), h("p", { class: "widget-status error" }, `${title ? "" : kind + ": "}${errorMessage(err)}`));
@@ -71,13 +144,15 @@ function widgetTitle(el: HTMLElement, text: string | null, href: string): HTMLEl
 
 /** Fills every widget placeholder in `root`, each on its own. */
 export function fillWidgets(root: HTMLElement, options: WidgetOptions): void {
-  for (const el of root.querySelectorAll<HTMLElement>(".widget")) {
+  const widgets = [...root.querySelectorAll<HTMLElement>(".widget")];
+  if (!options.offline) retainWidgets(options.path, new Set(widgets.map(widgetKey)));
+  for (const el of widgets) {
     const info = el.dataset.info ?? "";
     const text = el.dataset.query ?? "";
     if (el.dataset.kind === "tags") {
       const parsed = parseTagsWidget(info, text);
       if ("error" in parsed) showError(el, "Tags widget", parsed.error);
-      else void fillTags(el, parsed.widget);
+      else void fillTags(el, parsed.widget, options);
       continue;
     }
     const parsed = parseWidget(info, text);
@@ -94,18 +169,27 @@ function showError(el: HTMLElement, kind: string, error: string): void {
  * A Tags widget: each tag as its pill (a link to its search) with its number of notes, nested
  * tags indented under their parent. The first `limit` top-level tags, then "Show all".
  */
-async function fillTags(el: HTMLElement, w: TagsWidget, retried = false): Promise<void> {
-  if (el.offsetHeight) el.style.minHeight = `${el.offsetHeight}px`;
+async function fillTags(el: HTMLElement, w: TagsWidget, options: WidgetOptions, retried = false): Promise<void> {
   // The title opens the search for the notes with these tags (tagsWidgetQuery), as a query
   // widget's opens its search.
-  const title = widgetTitle(el, w.title, `/search?q=${encodeURIComponent(tagsWidgetQuery(w))}`);
-  let body: { tags: { tag: string; notes: number }[]; indexing: boolean };
+  const titleFor = () => widgetTitle(el, w.title, `/search?q=${encodeURIComponent(tagsWidgetQuery(w))}`);
+  drawFirst(el, titleFor(), options, w.limit, (kept) => drawTags(el, w, titleFor(), kept as TagsBody));
+  if (options.offline) return;
+  if (el.offsetHeight) el.style.minHeight = `${el.offsetHeight}px`;
+  let body: TagsBody;
   try {
     body = await api("GET", "/api/tags");
   } catch (err) {
-    return failed(el, title, "Tags widget", err, retried ? null : () => void fillTags(el, w, true));
+    return failed(el, titleFor(), "Tags widget", err, retried ? null : () => void fillTags(el, w, options, true));
   }
   if (!el.isConnected) return;
+  drawFresh(el, options, body, () => drawTags(el, w, titleFor(), body));
+  el.style.minHeight = "";
+}
+
+type TagsBody = { tags: { tag: string; notes: number }[]; indexing: boolean };
+
+function drawTags(el: HTMLElement, w: TagsWidget, title: HTMLElement | null, body: TagsBody): void {
   const tree = tagTree(body.tags, w);
   const list = h("ul", { class: "widget-tags", "aria-label": "Tags" });
   const show = (all: boolean) => list.replaceChildren(...(all ? tree : tree.slice(0, w.limit)).map(tagRow));
@@ -130,7 +214,6 @@ async function fillTags(el: HTMLElement, w: TagsWidget, retried = false): Promis
     ...(more ? [more] : []),
     ...(body.indexing ? [h("p", { class: "widget-status muted" }, "The index is still being built: some tags may be missing.")] : []),
   );
-  el.style.minHeight = "";
   el.dataset.filled = "true";
 }
 
@@ -155,9 +238,11 @@ function searchUrl(w: QueryWidget): string {
 }
 
 async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, retried = false): Promise<void> {
+  const titleFor = () => widgetTitle(el, w.title, searchUrl(w));
+  drawFirst(el, titleFor(), options, w.limit, (kept) => drawQuery(el, w, options, titleFor(), kept as SearchResponse));
+  if (options.offline) return;
   // Keeps its height while loading again, so the page does not jump.
   if (el.offsetHeight) el.style.minHeight = `${el.offsetHeight}px`;
-  const title = widgetTitle(el, w.title, searchUrl(w));
   let body: SearchResponse;
   try {
     const sort = w.sort ? `&sort=${w.sort}` : "";
@@ -165,10 +250,14 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, ret
     const query = await withHere(w.query);
     body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(query)}&limit=${w.limit + 1}${sort}`);
   } catch (err) {
-    return failed(el, title, "Query widget", err, retried ? null : () => void fill(el, w, options, true));
+    return failed(el, titleFor(), "Query widget", err, retried ? null : () => void fill(el, w, options, true));
   }
   if (!el.isConnected) return;
+  drawFresh(el, options, body, () => drawQuery(el, w, options, titleFor(), body));
+  el.style.minHeight = "";
+}
 
+function drawQuery(el: HTMLElement, w: QueryWidget, options: WidgetOptions, title: HTMLElement | null, body: SearchResponse): void {
   const groups: [string, HTMLLIElement[], boolean][] = [];
   if (w.show === null || w.show === "notes") {
     const notes = rowsShown(body.results, body.more, w.limit, options.path);

@@ -3823,3 +3823,49 @@ button.icon-only {
   margin: 0;
   color: var(--muted);
 }
+
+/* A widget's first load, before it has ever had results on this device (widget-view.ts): faint
+   bars where its rows will be, about as tall, so the page hardly moves when they come. No
+   animation. */
+.markdown .widget ul.widget-skeleton {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.markdown .widget ul.widget-skeleton > li {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 0.5rem 0;
+  box-sizing: border-box;
+}
+
+.markdown .widget ul.widget-skeleton > li::before {
+  content: none;
+}
+
+.markdown .widget ul.widget-skeleton > li > span {
+  width: 60%;
+  height: 0.875rem;
+  background: var(--surface);
+  border-radius: 0.25rem;
+}
+
+.markdown .widget ul.widget-skeleton > li:nth-child(3n + 2) > span {
+  width: 45%;
+}
+
+.markdown .widget ul.widget-skeleton > li:nth-child(3n) > span {
+  width: 70%;
+}
+
+.markdown .widget ul.widget-skeleton.tags > li {
+  min-height: 0;
+  padding: 0.25rem 0;
+}
+
+.markdown .widget ul.widget-skeleton.tags > li > span {
+  width: 8rem;
+}

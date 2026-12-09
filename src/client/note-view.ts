@@ -22,6 +22,7 @@ import { setTask } from "./tasks";
 import { localDate } from "../shared/values";
 import { createToc, headingAt, scrollToHeading, type Toc } from "./toc";
 import { fillWidgets } from "./widget-view";
+import { loadKeptWidgets } from "./widget-cache";
 import { locate, type Locating } from "./geolocation";
 import { formatLocation } from "../shared/location";
 import { formattingToolbar, type Toolbar } from "./toolbar";
@@ -253,6 +254,8 @@ export function noteView(path: string, ctx: ViewContext): View {
         // The note is shown without them if they cannot be loaded.
         api<{ backlinks: Backlink[] }>("GET", `/api/backlinks?path=${enc}`).catch(() => null),
         journalInfo(),
+        // Its widgets' last results, drawn with the note (widget-cache.ts).
+        loadKeptWidgets(path),
       ]);
       if (closed) return;
       note = loaded;

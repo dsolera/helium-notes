@@ -8,6 +8,8 @@ import { h } from "./dom";
 import { noteFolder, noteName } from "../shared/links";
 import { createRenderer } from "./markdown";
 import { keptIndex, keptNote, keptNotes, type KeptNote } from "./offline-notes";
+import { fillWidgets } from "./widget-view";
+import { loadKeptWidgets } from "./widget-cache";
 import { noteItem } from "./search-view";
 import { headingAt } from "./toc";
 import type { View } from "./views";
@@ -19,7 +21,7 @@ let render: ReturnType<typeof createRenderer> | null = null;
  * this device has none. `retry` checks the server again (and shows the note itself if it answers).
  */
 export async function keptNoteBody(path: string, retry: () => void): Promise<HTMLElement | null> {
-  const [note, index] = await Promise.all([keptNote(path), keptIndex()]);
+  const [note, index] = await Promise.all([keptNote(path), keptIndex(), loadKeptWidgets(path)]);
   if (!note) return null;
   render ??= createRenderer();
   const article = h("article", { class: "markdown" });
@@ -27,8 +29,8 @@ export async function keptNoteBody(path: string, retry: () => void): Promise<HTM
   article.innerHTML = render(note.content, { path, notes: index.notes, files: index.files });
   // Read only: ticking a task needs the server.
   for (const box of article.querySelectorAll<HTMLInputElement>(".task-checkbox")) box.disabled = true;
-  // Widgets are answered by the server's index.
-  for (const status of article.querySelectorAll(".widget .widget-status")) status.textContent = "Not available offline.";
+  // Widgets are answered by the server's index: their last results, read only, if any (widget-view.ts).
+  fillWidgets(article, { path, onNoteChanged: () => {}, offline: true });
   addCopyButtons(article);
   if (article.querySelector("pre > code[class*='language-']")) {
     import("./code-highlight").then(

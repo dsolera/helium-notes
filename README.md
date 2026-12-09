@@ -301,7 +301,7 @@ It keeps a copy of the app itself on the device, so it starts even when the serv
 When the server cannot be reached (installed or not):
 
 * **Quick notes:** the "Cannot connect" screen, and `+`, offer a box to write a note. It is kept on the device and sent once the server is back, as a note of its own at the top of the notes folder named by the date and time.
-* **Recent notes:** the 50 notes opened last on this device can be read, without their images. They cannot be edited offline.
+* **Recent notes:** the 50 notes opened last on this device can be read, without their images, and their widgets show their last results. They cannot be edited offline.
 
 Logging out removes everything Markling kept on the device: the app's copy, recent notes, quick notes not sent yet and unsaved changes.
 
