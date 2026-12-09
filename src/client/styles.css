@@ -45,9 +45,12 @@
    */
   --find-bg: light-dark(rgb(74 109 140 / 0.2), rgb(138 169 198 / 0.26));
   --find-current-bg: light-dark(rgb(74 109 140 / 0.36), rgb(138 169 198 / 0.45));
-  /* Selections drawn by the editor on a computer (editor.ts): the browser's light blue; greyer unfocused. */
-  --selection-bg: light-dark(#b4d5fe, #264f78);
-  --selection-unfocused-bg: light-dark(#dfe3e8, #2c3036);
+  /*
+   * Selections drawn by the editor on a computer (editor.ts), over the text: a see-through blue,
+   * so pills and inline code under it are tinted like the rest; greyer unfocused.
+   */
+  --selection-bg: light-dark(rgb(0 112 255 / 0.28), rgb(64 144 255 / 0.36));
+  --selection-unfocused-bg: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.12));
   /* #hashtag pills: a tint of the accent, text 5.7:1 (light) and 7.7:1 (dark) on it. */
   --tag-bg: light-dark(#eaeef2, #1f262d);
   --tag-fg: light-dark(#405f7c, #a3bbd2);

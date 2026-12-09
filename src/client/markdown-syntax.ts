@@ -1,5 +1,5 @@
 /** Markdown syntax the editor's parser (@lezer/markdown) needs on top of GFM. */
-import { Tag, tags as t } from "@lezer/highlight";
+import { styleTags, Tag, tags as t } from "@lezer/highlight";
 import type { MarkdownConfig } from "@lezer/markdown";
 
 /** Text inside `==highlight==`. */
@@ -174,4 +174,14 @@ export const TaskStates: MarkdownConfig = {
       },
     },
   ],
+};
+
+/**
+ * The text of a code block (fenced or indented) is plain content, not `monospace`: @lezer/markdown
+ * tags it as inline code, so a block without a language of its own (a widget's search, ``` alone)
+ * had the inline-code pill on each line, which on a computer also hid the drawn selection. Inline
+ * code keeps its pill. Blocks in a known language are coloured by that language, as before.
+ */
+export const PlainCodeBlocks: MarkdownConfig = {
+  props: [styleTags({ "FencedCode/CodeText CodeBlock/CodeText": t.content })],
 };

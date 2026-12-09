@@ -52,6 +52,7 @@ import {
   Embed,
   Hashtag,
   hashtagTag,
+  PlainCodeBlocks,
   Highlight,
   highlightTag,
   TaskStates,
@@ -244,8 +245,12 @@ const theme = EditorView.theme({
   // A widget's setting refused (widget-completion.ts): underlined, the reason after it, small.
   ".cm-widget-mistake": { textDecoration: "underline wavy var(--danger)", textUnderlineOffset: "0.2em" },
   ".cm-widget-mistake-note": { color: "var(--danger)", fontSize: "0.85em", marginLeft: "1ch" },
-  // Selections and caret drawn by the editor, on a computer (columnSelection).
+  // Selections and caret drawn by the editor, on a computer (columnSelection). The selection
+  // goes over the text, see-through: behind it, every pill, inline code and highlight covered it
+  // with its own background. CodeMirror sets its z-index inline, hence !important; clicks and
+  // drags go through it to the text.
   ".cm-cursor, .cm-dropCursor": { borderLeft: "1.5px solid var(--fg)" },
+  ".cm-selectionLayer": { zIndex: "1 !important", pointerEvents: "none" },
   ".cm-selectionBackground": { backgroundColor: "var(--selection-unfocused-bg)" },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": { backgroundColor: "var(--selection-bg)" },
 });
@@ -357,7 +362,7 @@ export function createEditor(
         Prec.high(keymap.of([{ key: "Enter", run: (view) => { const spec = continueList(view.state); if (spec) view.dispatch(spec); return Boolean(spec); } }])),
         // Code blocks are coloured by their language's grammar, loaded when first used, with the
         // same classes and colours as in view mode (code-highlight.ts).
-        markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight, Hashtag, Attribute, Embed, TaskStates] }),
+        markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight, Hashtag, Attribute, Embed, TaskStates, PlainCodeBlocks] }),
         // After #, the tags of every note, most used first (tag-completion.ts). After [[ or ![[,
         // the notes and files (link-completion.ts). After a list marker and [, the task boxes
         // (task-completion.ts). In a [due: …] value, dates (due-completion.ts); in [repeat: …],

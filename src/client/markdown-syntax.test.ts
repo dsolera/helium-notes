@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { GFM, parser } from "@lezer/markdown";
 import { createParser, extractNote } from "../shared/markdown-parse";
-import { Attribute, Embed, Hashtag, Highlight, TaskStates } from "./markdown-syntax";
+import { getStyleTags, tags } from "@lezer/highlight";
+import { Attribute, Embed, Hashtag, Highlight, PlainCodeBlocks, TaskStates } from "./markdown-syntax";
 
 const md = parser.configure([GFM, Highlight, Hashtag, Attribute, Embed, TaskStates]);
 
@@ -140,4 +141,21 @@ test("tasks in progress and cancelled have task markers, like [ ] and [x]", () =
     },
   });
   expect(markers).toEqual(["[/]", "[-]", "[x]"]);
+});
+
+test("a code block's text is plain content, inline code stays monospace", () => {
+  const styled = parser.configure([GFM, PlainCodeBlocks]);
+  const tagsOf = (src: string, name: string) => {
+    const found: string[] = [];
+    styled.parse(src).iterate({
+      enter(node) {
+        if (node.name !== name) return;
+        found.push(getStyleTags(node.node)?.tags.map((tag) => (tag === tags.monospace ? "monospace" : tag === tags.content ? "content" : "other")).join() ?? "none");
+      },
+    });
+    return found;
+  };
+  expect(tagsOf("```query\n#garden\n```", "CodeText")).toEqual(["content"]);
+  expect(tagsOf("    indented code", "CodeText")).toEqual(["content"]);
+  expect(tagsOf("a `code` b", "InlineCode")).toEqual(["monospace"]);
 });
