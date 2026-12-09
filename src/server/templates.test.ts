@@ -28,7 +28,7 @@ describe("filling a template", () => {
 
   test("tags are the template's own; {{tags}} is not a placeholder", () => {
     expect(fill("# {{title}}\n\n#inbox {{tags}}\n")).toBe("# Plan\n\n#inbox {{tags}}\n");
-    expect(fill(BLANK_TEMPLATE)).toBe("# Plan\n\n");
+    expect(fill(BLANK_TEMPLATE)).toBe("## Plan\n\n");
   });
 });
 

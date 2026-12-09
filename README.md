@@ -284,7 +284,7 @@ New notes (the `+` in the top bar) can start from a template: a Markdown file in
 | `{{weekday}}` | that day's name: `Friday` |
 | `{{time}}` | the time now: `09:30` |
 
-Anything else between `{{ }}` stays as written. `Default.md` is the default template: chosen at first in the New note dialog, and used for notes created by opening a link to a missing note. Put there what every new note should start with, such as its tags (`# {{title}}`, then `#inbox`). On the first start, Markling creates the templates folder with a `Default.md` that is just `# {{title}}`, ready to change; once the folder exists it is never recreated, so deleting `Default.md` is kept. Without it, the default is "Blank (no template)": just the name as a heading, which stays available at the bottom of the list. [samples/templates/](samples/templates) has examples.
+Anything else between `{{ }}` stays as written. `Default.md` is the default template: chosen at first in the New note dialog, and used for notes created by opening a link to a missing note. Put there what every new note should start with, such as its tags (`# {{title}}`, then `#inbox`). On the first start, Markling creates the templates folder with a `Default.md` that is just `## {{title}}`, ready to change; once the folder exists it is never recreated, so deleting `Default.md` is kept. Without it, the default is "Blank (no template)": just the name as a heading, which stays available at the bottom of the list. [samples/templates/](samples/templates) has examples.
 
 ### Journal
 
@@ -295,7 +295,7 @@ journal:
   folder: Journal
 ```
 
-Then Today (the calendar page showing today's day of the month, in the top or bottom bar) opens today's journal entry, `/data/notes/Journal/2026-11-27.md`, and Journal in the menu shows a calendar of the month (`/calendar`), the days with an entry highlighted; any day opens its entry. When there is none yet, it starts from the template `Journal.md`: the day as the heading, the `#journal` tag and a Notes section (the tasks due are under Due in the menu). The entry is saved as soon as it opens, even if you write nothing; Discard (the bin beside Done) deletes it again. Each entry links to the previous and next entries that exist. A missing `Journal.md` means the built-in one, with the same content; Markling writes `Journal.md` on the first start, like `Default.md`.
+Then Today (the calendar page showing today's day of the month, in the top or bottom bar) opens today's journal entry, `/data/notes/Journal/2026-11-27.md`, and Journal in the menu shows a calendar of the month (`/calendar`), the days with an entry highlighted; any day opens its entry. When there is none yet, it starts from the template `Journal.md`: the day as a level-2 heading (`## Friday 2026-11-27`), the `#journal` tag and a Notes section under it (`###`) (the tasks due are under Due in the menu). The entry is saved as soon as it opens, even if you write nothing; Discard (the bin beside Done) deletes it again. Each entry links to the previous and next entries that exist. A missing `Journal.md` means the built-in one, with the same content; Markling writes `Journal.md` on the first start, like `Default.md`.
 
 While the journal is off, Today and Journal are hidden, and dated notes are ordinary notes.
 

@@ -28,8 +28,11 @@ import { localDate } from "../shared/values";
 
 export const TEMPLATES_DIR = "templates";
 
-/** The built-in blank template: the note's name as its heading. */
-export const BLANK_TEMPLATE = "# {{title}}\n\n";
+/**
+ * The built-in blank template: the note's name as its heading, level 2: the top bar already
+ * shows the name in large type, so a level-1 heading repeated it as large again.
+ */
+export const BLANK_TEMPLATE = "## {{title}}\n\n";
 
 /** The default template's name: `Default.md`. */
 export const DEFAULT_NAME = "Default";
@@ -39,15 +42,15 @@ export const JOURNAL_NAME = "Journal";
 
 /**
  * The journal template Markling starts with (written as `Journal.md` on the first start), and
- * uses when there is no `Journal.md`: the day as the heading, the `#journal` tag, and room to
- * write. No widget of tasks due: a query shows what is due when the entry is read, not on its
+ * uses when there is no `Journal.md`: the day as a level-2 heading (as the blank template's),
+ * the `#journal` tag, and a Notes section one level below it. No widget of tasks due: a query shows what is due when the entry is read, not on its
  * day, so an old entry would list today's tasks; the menu's Due item shows them instead.
  */
-export const JOURNAL_TEMPLATE = `# {{weekday}} {{date}}
+export const JOURNAL_TEMPLATE = `## {{weekday}} {{date}}
 
 #journal
 
-## Notes
+### Notes
 
 `;
 

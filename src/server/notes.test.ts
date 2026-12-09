@@ -284,7 +284,7 @@ describe("templates", () => {
       return ((await res.json()) as { content: string }).content;
     };
     expect(await list()).toEqual([]);
-    expect(await content(`title=${q("Plan")}`)).toBe("# Plan\n\n");
+    expect(await content(`title=${q("Plan")}`)).toBe("## Plan\n\n");
     const dir = join(dataDir, "templates");
     await mkdir(dir, { recursive: true });
     try {
@@ -294,7 +294,7 @@ describe("templates", () => {
       expect(await content(`name=Meeting&title=${q("Team sync")}`)).toBe("# Team sync\n\n#meeting\n");
       expect(await content(`title=${q("Plan")}`)).toBe("# Plan\n\n#inbox\n");
       expect(await content(`name=Default&title=${q("Plan")}`)).toBe("# Plan\n\n#inbox\n");
-      expect(await content(`blank=1&title=${q("Plan")}`)).toBe("# Plan\n\n");
+      expect(await content(`blank=1&title=${q("Plan")}`)).toBe("## Plan\n\n");
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -355,7 +355,7 @@ describe("journal", () => {
 
   test("with the journal off, a dated note starts as the default template", async () => {
     await withConfig("# nothing\n", async () => {
-      expect(await content("Journal/2026-11-20")).toBe("# 2026-11-20\n\n");
+      expect(await content("Journal/2026-11-20")).toBe("## 2026-11-20\n\n");
     });
   });
 
@@ -366,7 +366,7 @@ describe("journal", () => {
     );
     // Not entries: another folder, not a date, a date that does not exist, a subfolder.
     for (const path of ["2026-11-20", "Work/2026-11-20", "Journal/Ideas", "Journal/2026-02-30", "Journal/x/2026-11-20"]) {
-      expect(await content(path)).toBe(`# ${path.slice(path.lastIndexOf("/") + 1)}\n\n`);
+      expect(await content(path)).toBe(`## ${path.slice(path.lastIndexOf("/") + 1)}\n\n`);
     }
     const dir = join(dataDir, "templates");
     await mkdir(dir, { recursive: true });
