@@ -4228,3 +4228,14 @@ button.icon-only {
   cursor: pointer;
   color: var(--muted);
 }
+
+/* Fix… after a widget's error (widget-view.ts): a link-like button, a tap target as tall as a row. */
+.markdown .widget .widget-fix {
+  min-height: 44px;
+  padding: 0 0.25rem;
+  color: var(--accent);
+  background: none;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

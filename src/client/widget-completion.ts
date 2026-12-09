@@ -141,7 +141,7 @@ function suggestions(context: CompletionContext, path: string): CompletionResult
     detail: "every setting, with a preview",
     type: "widget",
     boost: -99,
-    apply: (view: EditorView) => configureWidget(view, open.block.from, path),
+    apply: (view: EditorView) => void configureWidget(view, open.block.from, path),
   };
   return result ? { ...result, options: [...result.options, configure] } : { from: pos, options: [configure], filter: false };
 }
@@ -195,10 +195,10 @@ export function writeWidget(open: Opening, draft: WidgetDraft): string {
   return lines.map((line, i) => (i === 0 ? open.prefix : line ? inner : inner.trimEnd()) + line).join("\n");
 }
 
-/** Configure…: the Widget dialog on the block at `at`, written back as one change. */
-function configureWidget(view: EditorView, at: number, path: string): void {
+/** Configure… (and Fix… in view mode): the Widget dialog on the block at `at`, written back as one change. */
+export function configureWidget(view: EditorView, at: number, path: string): boolean {
   const read = readWidget(view.state, at);
-  if (!read) return;
+  if (!read) return false;
   showWidgetDialog(read.draft, {
     path,
     above: headingAbove(view.state, read.from),
@@ -213,6 +213,7 @@ function configureWidget(view: EditorView, at: number, path: string): void {
     },
     onClose: () => view.focus(),
   });
+  return true;
 }
 
 /** `query` and `tags`, for a word being typed after the fence (any, when asked). */

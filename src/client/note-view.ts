@@ -769,7 +769,18 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   /** Query widgets in view mode. A task ticked in one may be in this very note: show it as saved. */
-  const widgetOptions = { path, onNoteChanged: (changed: string) => void (changed === path && reloadNote()) };
+  /** Fix… on a widget showing an error: the editor opens at its block, with the Widget dialog. */
+  let fixLine: number | null = null;
+  const widgetOptions = {
+    path,
+    onNoteChanged: (changed: string) => void (changed === path && reloadNote()),
+    onFix: (line: number) => {
+      // As tapping Edit: only in view mode, once the note is loaded (not its kept copy alone).
+      if (editor || action.hidden || action.getAttribute("aria-label") !== "Edit") return;
+      fixLine = line;
+      action.click();
+    },
+  };
 
   /**
    * Shows the note's latest version where the reader is, after a task in it was ticked from a
@@ -950,8 +961,11 @@ export function noteView(path: string, ctx: ViewContext): View {
   /** `fresh`: a new note, which Discard deletes (a note that does not exist yet is always one). */
   async function edit(text: string, base: string | null, saved: string | null, fresh = base === null): Promise<void> {
     if (editor) return;
-    // Where the reader was, to open the editor there (before the note is replaced).
-    const line = fresh ? null : lineInView();
+    // Where the reader was, to open the editor there (before the note is replaced), or the
+    // widget whose Fix… was tapped.
+    const fix = fixLine;
+    fixLine = null;
+    const line = fix ?? (fresh ? null : lineInView());
     setBody(h("p", { class: "muted" }, "Loading the editor…"));
     let createEditor: typeof import("./editor").createEditor;
     try {
@@ -997,6 +1011,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     // note scrolls in its own box under the top bar; elsewhere the page scrolls under it.
     if (line === null) editor.focus(fresh);
     else editor.focusLine(line, (matchMedia("(pointer: coarse)").matches ? 0 : topBarBottom()) + 8);
+    if (fix !== null) editor.configureWidget(fix);
   }
 
   /** The dialog shown when Done cannot save; closed by itself if a retry saves meanwhile. */

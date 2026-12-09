@@ -48,6 +48,11 @@ export interface WidgetOptions {
    * tasks drawn but not ticked; the dialog keeps its links from opening.
    */
   preview?: boolean;
+  /**
+   * A widget whose block cannot be read gets a Fix… button calling this with the block's source
+   * line (from 0): the note view opens the editor there, with the Widget dialog.
+   */
+  onFix?: (line: number) => void;
 }
 
 /** The results each widget shows, as the server answered them: unchanged results are not drawn again. */
@@ -160,19 +165,25 @@ export function fillWidgets(root: HTMLElement, options: WidgetOptions): void {
     const text = el.dataset.query ?? "";
     if (el.dataset.kind === "tags") {
       const parsed = parseTagsWidget(info, text);
-      if ("error" in parsed) showError(el, "Tags widget", parsed.error);
+      if ("error" in parsed) showError(el, "Tags widget", parsed.error, options);
       else void fillTags(el, parsed.widget, options);
       continue;
     }
     const parsed = parseWidget(info, text);
-    if ("error" in parsed) showError(el, "Query widget", parsed.error);
+    if ("error" in parsed) showError(el, "Query widget", parsed.error, options);
     else void fill(el, parsed.widget, options);
   }
 }
 
-function showError(el: HTMLElement, kind: string, error: string): void {
+/** A block the widget cannot read: what is wrong, and Fix… to open it in the Widget dialog. */
+function showError(el: HTMLElement, kind: string, error: string, options: WidgetOptions): void {
   shownBody.delete(el);
-  el.replaceChildren(h("p", { class: "widget-status error" }, `${kind}: ${error}`));
+  const line = el.dataset.line ? Number(el.dataset.line) : NaN;
+  const fix =
+    options.onFix && !options.offline && Number.isInteger(line)
+      ? h("button", { type: "button", class: "widget-fix", onclick: () => options.onFix!(line) }, "Fix…")
+      : null;
+  el.replaceChildren(h("p", { class: "widget-status error" }, `${kind}: ${error}`, ...(fix ? [" ", fix] : [])));
 }
 
 /**

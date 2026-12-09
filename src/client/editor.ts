@@ -11,7 +11,7 @@ import { autocompletion, completionStatus, startCompletion } from "@codemirror/a
 import { taskCompletion } from "./task-completion";
 import { dueCompletion, dueValueAt } from "./due-completion";
 import { repeatCompletion, repeatValueAt } from "./repeat-completion";
-import { widgetCompletion, widgetMistakesPlugin, widgetValueAt } from "./widget-completion";
+import { configureWidget, widgetCompletion, widgetMistakesPlugin, widgetValueAt } from "./widget-completion";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, redo, redoDepth, simplifySelection, undo, undoDepth } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
@@ -169,6 +169,8 @@ export interface Editor {
   lineAt(y: number): number;
   /** Runs a toolbar action on the selection. */
   run(action: EditorAction): void;
+  /** Opens the Widget dialog on the widget whose block starts on `line` (from 0); false when there is none. */
+  configureWidget(line: number): boolean;
   destroy(): void;
 }
 
@@ -467,6 +469,10 @@ export function createEditor(
       const { from } = view.state.doc.line(Math.min(Math.max(line + 1, 1), view.state.doc.lines));
       view.dispatch({ selection: { anchor: from }, effects: EditorView.scrollIntoView(from, { y: "start", yMargin: margin }) });
       view.focus();
+    },
+    configureWidget(line) {
+      if (line < 0 || line >= view.state.doc.lines) return false;
+      return configureWidget(view, view.state.doc.line(line + 1).from, options.path ?? "");
     },
     lineAt(y) {
       const box = view.contentDOM.getBoundingClientRect();
