@@ -212,7 +212,7 @@ notifications:
   time: "07:30"
 ```
 
-**Send now**, in the same section, sends today's notification at once to every device that has it on, even with nothing due, to try it. Notifications go through the push service of the device's browser (Google for Chrome, Apple for Safari, Mozilla for Firefox), encrypted for the device, so the container needs to reach the internet; nothing comes in. The development server, over plain HTTP, cannot turn them on.
+**Send now**, in the same section, sends today's notification at once to every device that has it on, even with nothing due, to try it. Notifications go through the push service of the device's browser (Google for Chrome, Apple for Safari, Mozilla for Firefox), encrypted for the device, so the container needs to reach the internet; nothing comes in. The development server, over plain HTTP, cannot turn them on. On Android, install Markling from Chrome (or Edge, Samsung Internet) for a tap to open the app: Firefox's notifications belong to Firefox, so tapping one brings Firefox to the front, not the installed app, which has gone to the tasks meanwhile and shows them when opened.
 
 ### Search and widgets
 
