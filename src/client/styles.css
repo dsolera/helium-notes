@@ -3753,3 +3753,11 @@ button.icon-only {
   opacity: 0;
   pointer-events: none;
 }
+
+/* The editor's suggestions (tags, links, task boxes, due dates): the row under the mouse, as in
+   the menu; the selected one keeps its accent. */
+@media (hover: hover) {
+  .cm-tooltip-autocomplete > ul > li:not([aria-selected]):hover {
+    background: var(--hover-bg);
+  }
+}
