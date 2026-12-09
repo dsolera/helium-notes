@@ -270,6 +270,7 @@ export function templateView(ctx: ViewContext): View {
     editor = createEditor(host, text, (changed) => saver!.change(changed), {
       template: true,
       onHistory: (undo, redo) => toolbar?.setHistory(undo, redo),
+      onTable: (table) => toolbar?.setTable(table),
       onDone: () => void done(),
       onSave: () => void saver?.flush(),
       findHost: toolbar.findHost,

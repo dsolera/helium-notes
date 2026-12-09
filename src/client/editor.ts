@@ -36,6 +36,7 @@ import {
   toggleWrap,
 } from "./editor-commands";
 import { screenColumnSelection } from "./editor-columns";
+import { addColumn, addRow, cycleAlign, deleteColumn, deleteRow, insertTable, moveCell, moveRow, tableContext, tableEnter, tidyTable, type TableContext } from "./editor-table";
 import { closeFind, findExtension, findNext, findPrevious, openFind, searchPanelOpen } from "./editor-find";
 import { hangingIndentPlugin } from "./editor-indent";
 import { noteSpacingPlugin } from "./editor-spacing";
@@ -82,7 +83,16 @@ export type EditorAction =
   | "numbers"
   | "code"
   | "codeblock"
-  | "find";
+  | "find"
+  | "table"
+  | "rowAbove"
+  | "rowBelow"
+  | "rowDelete"
+  | "columnLeft"
+  | "columnRight"
+  | "columnDelete"
+  | "align"
+  | "tidy";
 
 /**
  * Where the links to files being attached go: a place in the text that follows the edits made
@@ -121,6 +131,19 @@ export interface EditorOptions {
   onFind?: (open: boolean) => void;
   /** A template (template-view.ts): its placeholders suggested after `{{`, and marked. */
   template?: boolean;
+  /**
+   * The cursor went into a table, out of one, or to a column aligned otherwise (null: not in a
+   * table). The computer's toolbar shows the table controls in place of the blocks.
+   */
+  onTable?: (table: TableContext | null) => void;
+}
+
+/** Runs a table command (editor-table.ts); false outside a table, or where it does not apply. */
+function tableCommand(view: EditorView, command: (state: EditorState) => TransactionSpec | null): boolean {
+  if (view.state.readOnly) return false;
+  const spec = command(view.state);
+  if (spec) view.dispatch(spec);
+  return Boolean(spec);
 }
 
 /** Nests or un-nests the selected list items (nestList); false when it does not apply. */
@@ -303,6 +326,8 @@ export function createEditor(
   const places = new Set<{ pos: number }>();
   /** Whether there is an edit to undo, and one to redo, as last reported (onHistory). */
   let undoRedo: [boolean, boolean] = [false, false];
+  /** The table the cursor is in, as last reported (onTable). */
+  let table: TableContext | null = null;
 
   function insertion(pos: number): Insertion {
     const place = { pos };
@@ -352,19 +377,30 @@ export function createEditor(
         crlf ? EditorState.lineSeparator.of("\r\n") : [],
         history(),
         columnSelection(),
-        // Tab and Shift+Tab nest list items under their parent's text (editor-commands.ts), else
-        // indent as CodeMirror does (indentWithTab).
+        // In a table, Tab and Shift+Tab go from cell to cell, and Alt+↑/↓ move rows, never out of
+        // it (editor-table.ts). Elsewhere Tab and Shift+Tab nest list items under their parent's
+        // text (editor-commands.ts), else indent as CodeMirror does (indentWithTab).
         keymap.of([
           ...shortcuts(options),
+          { key: "Alt-ArrowUp", run: (view) => tableCommand(view, (s) => moveRow(s, true)) },
+          { key: "Alt-ArrowDown", run: (view) => tableCommand(view, (s) => moveRow(s, false)) },
           ...defaultKeymap,
           ...historyKeymap,
-          { key: "Tab", run: (view) => nest(view, true) },
-          { key: "Shift-Tab", run: (view) => nest(view, false) },
+          { key: "Tab", run: (view) => tableCommand(view, (s) => moveCell(s, true)) || nest(view, true) },
+          { key: "Shift-Tab", run: (view) => tableCommand(view, (s) => moveCell(s, false)) || nest(view, false) },
           indentWithTab,
         ]),
-        // Enter continues lists as Markdown's own Enter does, with the space after a marker kept
-        // (editor-commands.ts); ahead of that one, which markdown() adds at high precedence.
-        Prec.high(keymap.of([{ key: "Enter", run: (view) => { const spec = continueList(view.state); if (spec) view.dispatch(spec); return Boolean(spec); } }])),
+        // Enter adds a table row (editor-table.ts), or continues lists as Markdown's own Enter
+        // does, with the space after a marker kept (editor-commands.ts); ahead of that one, which
+        // markdown() adds at high precedence.
+        Prec.high(
+          keymap.of([
+            {
+              key: "Enter",
+              run: (view) => tableCommand(view, tableEnter) || tableCommand(view, continueList),
+            },
+          ]),
+        ),
         // Code blocks are coloured by their language's grammar, loaded when first used, with the
         // same classes and colours as in view mode (code-highlight.ts).
         markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight, Hashtag, Attribute, Embed, TaskStates, PlainCodeBlocks] }),
@@ -424,6 +460,12 @@ export function createEditor(
           if (!main.empty || completionStatus(update.state)) return;
           if (!dueValueAt(update.state, main.head) && !repeatValueAt(update.state, main.head) && !widgetValueAt(update.state, main.head)) return;
           setTimeout(() => startCompletion(update.view));
+        }),
+        // In a table or not, and its column's alignment, for the toolbar's table controls.
+        EditorView.updateListener.of((update) => {
+          if (!options.onTable || (!update.selectionSet && !update.docChanged)) return;
+          const now = tableContext(update.state);
+          if (now?.align !== table?.align || !now !== !table) options.onTable((table = now));
         }),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
@@ -488,8 +530,9 @@ export function createEditor(
       if (action === "undo") undo(view);
       else if (action === "redo") redo(view);
       // As Tab and Shift+Tab, which phone keyboards lack: nests list items and tasks.
-      else if (action === "indent") nest(view, true) || indentMore(view);
-      else if (action === "outdent") nest(view, false) || indentLess(view);
+      // In a table, the next or previous cell.
+      else if (action === "indent") tableCommand(view, (s) => moveCell(s, true)) || nest(view, true) || indentMore(view);
+      else if (action === "outdent") tableCommand(view, (s) => moveCell(s, false)) || nest(view, false) || indentLess(view);
       else if (action === "attach") return pickFiles();
       // Find takes the focus to its field; closing it gives it back to the note.
       else if (action === "find") return void (searchPanelOpen(view.state) ? closeFind(view) : openFind(view));
@@ -511,8 +554,17 @@ export function createEditor(
           numbers: (s: EditorState) => toggleList(s, "number"),
           code: (s: EditorState) => toggleWrap(s, "`"),
           codeblock: insertCodeBlock,
+          table: insertTable,
+          rowAbove: (s: EditorState) => addRow(s, false),
+          rowBelow: (s: EditorState) => addRow(s, true),
+          rowDelete: deleteRow,
+          columnLeft: (s: EditorState) => addColumn(s, false),
+          columnRight: (s: EditorState) => addColumn(s, true),
+          columnDelete: deleteColumn,
+          align: cycleAlign,
+          tidy: tidyTable,
         }[action];
-        view.dispatch(command(view.state));
+        tableCommand(view, command);
         // The toolbar's #, [[ ]] and due date are not typing: ask for the suggestions.
         if (action === "tag" || action === "wikilink" || action === "due") startCompletion(view);
       }

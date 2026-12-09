@@ -104,6 +104,9 @@ const EDITOR_KEYS: Row[] = [
   ["Ctrl+Alt+Enter", "replace all"],
   ["Alt+drag", "select a column, typing on every line (Esc: one cursor)"],
   ["Ctrl+Alt+↑, ↓", "add a cursor above, below"],
+  ["Tab, Shift+Tab", "in a table: next, previous cell (Tab in the last one adds a row)"],
+  ["Enter", "in a table: new row (on an empty last row: out of the table)"],
+  ["Alt+↑, ↓", "in a table: move the row up, down"],
 ];
 
 /** A fenced block, shown as it is written in a note. */

@@ -2713,6 +2713,11 @@ button.danger {
   border-left: 1px solid var(--border);
 }
 
+/* The blocks group, or the table controls in its place while the cursor is in a table (toolbar.ts). */
+.desktop-toolbar-group[hidden] {
+  display: none;
+}
+
 /* Square for icons; text labels ([[]], due) as wide as they need. */
 .desktop-toolbar button {
   display: inline-flex;

@@ -81,7 +81,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 31. Installable PWA.
 32. Mobile layout first: bottom navigation, 44px targets, no hover-only interactions, keyboard and safe areas handled.
-33. Phone toolbar above the keyboard, one scrolling row in a fixed order (task, wikilink, tag, due, attachment, location, heading, undo, then the rest); computers get every button as a second row of the top bar. Undo/Redo dimmed when there is nothing to do. New items written with `*`.
+33. Phone toolbar above the keyboard, one scrolling row in a fixed order (task, wikilink, tag, due, attachment, location, heading, undo, then the rest); computers get every button as a second row of the top bar. Undo/Redo dimmed when there is nothing to do. New items written with `*`. Tables: on computers a Table button, and in a table the blocks group becomes the table controls (rows, columns, align, Tidy, inline code; Heading dimmed); only Tidy pads cells. Everywhere in a table: Tab/Shift+Tab (phone: Indent/Outdent) cell to cell, Tab in the last adds a row; Enter adds a row (an empty last row leaves); Alt+↑/↓ move body rows. No table controls on phones.
 34. Minimal offline: quick notes written offline are kept and sent later as notes named by date and time; the 50 notes opened last (5 MB) can be read, and are drawn at once from their copy online too. No offline editing of existing notes.
 35. Android share target: whatever is shared becomes a new note (files attached); offline, text becomes a quick note.
 
@@ -95,7 +95,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 ### Help
 
 40. Help dialog in the menu: short references (writing, search, widgets, placeholders, shortcuts); the README is the full reference. Every dialog closes on a tap outside.
-41. Keyboard shortcuts: single keys away from fields (`/`, `?`, `n`, `e`, `t`, `g h|j|s`), Ctrl+K search; in the editor Ctrl+Enter/Escape, Ctrl+S, Ctrl+B/I/E, Ctrl+Shift+X, Ctrl+K, Ctrl+F/G. None replaces a browser or system shortcut, except Ctrl+F and Ctrl+G while editing.
+41. Keyboard shortcuts: single keys away from fields (`/`, `?`, `n`, `e`, `t`, `g h|j|s`), Ctrl+K search; in the editor Ctrl+Enter/Escape, Ctrl+S, Ctrl+B/I/E, Ctrl+Shift+X, Ctrl+K, Ctrl+F/G; in tables Tab/Shift+Tab, Enter, Alt+↑/↓. None replaces a browser or system shortcut, except Ctrl+F and Ctrl+G while editing.
 
 ### Agent access (agreed, not built)
 

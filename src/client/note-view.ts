@@ -1032,6 +1032,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       onFiles: attachFiles,
       onLocate: insertLocation,
       onHistory: (undo, redo) => toolbar?.setHistory(undo, redo),
+      onTable: (table) => toolbar?.setTable(table),
       onDone: () => void done(),
       onSave: () => void saver?.flush(),
       findHost: toolbar.findHost,

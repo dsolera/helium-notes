@@ -16,7 +16,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Custom icon | `icon.svg`, `icon.png` in `/data` | Icon routes or rules change |
 | Ignored files | Dot names, the `ignore` option, its default | Skipping rules change |
 | Several people, with shared notes | Compose and `docker run` with a shared mount; owners, first start, links, backups | Anything about mounts or moves across them |
-| Notes and editing | Edit/Done, autosave, conflicts, toolbars, Find and replace, column selection, New note, rename/move/delete, footer, TOC, code blocks | Editing or note-level actions change |
+| Notes and editing | Edit/Done, autosave, conflicts, toolbars, tables, Find and replace, column selection, New note, rename/move/delete, footer, TOC, code blocks | Editing or note-level actions change |
 | Tags and attributes | Tags, attributes, `location` and the `maps` option | Syntax or the map option changes |
 | Links and images | Table of link and embed syntax; resolution rules | Link syntax or resolution changes |
 | Tasks and due dates | Task states, due/repeat suggestions, date formats, `[done: …]`, repeats, the due dot, notifications (`notifications.time`) | Task behaviour or notifications change |

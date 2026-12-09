@@ -1,5 +1,6 @@
 import { h, isIOS } from "./dom";
 import type { EditorAction } from "./editor";
+import type { TableContext } from "./editor-table";
 import { canLocate } from "./geolocation";
 import { ATTACH_ICON, icon, LOCATION_ICON, SEARCH_ICON } from "./header";
 
@@ -34,6 +35,32 @@ const NUMBERS_ICON =
 const CODE_BLOCK_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m10 9.5-2.5 2.5 2.5 2.5M14 9.5l2.5 2.5-2.5 2.5"/></svg>';
 
+/** An SVG icon in the toolbar's size and stroke, from its paths. */
+const svg = (paths: string) =>
+  `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+
+/** A grid of two columns and three rows: a table. */
+const TABLE_ICON = svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M12 9.5v10"/>');
+/** A row, a plus above or below it: a new row there. */
+const ROW_ABOVE_ICON = svg('<rect x="3.5" y="12.5" width="17" height="8" rx="1.5"/><path d="M12 12.5v8"/><path d="M12 3v6M9 6h6"/>');
+const ROW_BELOW_ICON = svg('<rect x="3.5" y="3.5" width="17" height="8" rx="1.5"/><path d="M12 3.5v8"/><path d="M12 15v6M9 18h6"/>');
+/** A column, a plus left or right of it: a new column there. */
+const COLUMN_LEFT_ICON = svg('<rect x="12.5" y="3.5" width="8" height="17" rx="1.5"/><path d="M12.5 12h8"/><path d="M3 12h6M6 9v6"/>');
+const COLUMN_RIGHT_ICON = svg('<rect x="3.5" y="3.5" width="8" height="17" rx="1.5"/><path d="M3.5 12h8"/><path d="M15 12h6M18 9v6"/>');
+/** A row, or a column, crossed out: delete it. */
+const ROW_DELETE_ICON = svg('<rect x="3.5" y="7.5" width="17" height="9" rx="1.5"/><path d="m9.5 9.5 5 5M14.5 9.5l-5 5"/>');
+const COLUMN_DELETE_ICON = svg('<rect x="7.5" y="3.5" width="9" height="17" rx="1.5"/><path d="m9.5 9.5 5 5M14.5 9.5l-5 5"/>');
+/** Lines of text as the column is aligned: all full width while it is not aligned. */
+const ALIGN_ICONS: Record<string, string> = {
+  none: svg('<path d="M4 6h16M4 10h16M4 14h16M4 18h16"/>'),
+  left: svg('<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>'),
+  center: svg('<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>'),
+  right: svg('<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>'),
+};
+const ALIGN_NAMES: Record<string, string> = { none: "not aligned", left: "left", center: "centre", right: "right" };
+/** Pipes in straight lines between cells of text: the table tidied. */
+const TIDY_ICON = svg('<path d="M3.5 4v16M12 4v16M20.5 4v16"/><path d="M6 8h3M14.5 8h3.5M6 12h2M14.5 12h2M6 16h3M14.5 16h3.5"/>');
+
 /** A label drawn as text, with a class to style it (styles.css), or an icon. */
 type Label = { text: string; class: string } | { svg: string };
 
@@ -63,6 +90,15 @@ const ACTIONS: Record<EditorAction, { name: string; label: Label; keys?: string 
   code: { name: "Code", label: { text: "a", class: "tb-code" }, keys: "Mod+E" },
   codeblock: { name: "Code block", label: { svg: CODE_BLOCK_ICON } },
   find: { name: "Find and replace", label: { svg: SEARCH_ICON }, keys: "Mod+F" },
+  table: { name: "Table", label: { svg: TABLE_ICON } },
+  rowAbove: { name: "Row above", label: { svg: ROW_ABOVE_ICON } },
+  rowBelow: { name: "Row below", label: { svg: ROW_BELOW_ICON }, keys: "Enter" },
+  rowDelete: { name: "Delete row", label: { svg: ROW_DELETE_ICON } },
+  columnLeft: { name: "Column left", label: { svg: COLUMN_LEFT_ICON } },
+  columnRight: { name: "Column right", label: { svg: COLUMN_RIGHT_ICON } },
+  columnDelete: { name: "Delete column", label: { svg: COLUMN_DELETE_ICON } },
+  align: { name: "Align column", label: { svg: ALIGN_ICONS.none! } },
+  tidy: { name: "Tidy table", label: { svg: TIDY_ICON } },
 };
 
 /**
@@ -94,13 +130,24 @@ const PHONE: EditorAction[] = [
   "codeblock",
 ];
 
-/** The desktop's buttons, every one, in groups divided by a thin line; Find is editing, not formatting. */
+/**
+ * The desktop's buttons, every one, in groups divided by a thin line; Find is editing, not
+ * formatting. No table buttons on phones (decisions.md, "Table editing").
+ */
 const DESKTOP: EditorAction[][] = [
   ["undo", "redo", "find"],
   ["heading", "bold", "italic", "strike", "highlight"],
-  ["bullets", "numbers", "task", "indent", "outdent", "quote", "code", "codeblock"],
+  ["bullets", "numbers", "task", "indent", "outdent", "quote", "code", "codeblock", "table"],
   ["wikilink", "link", "tag", "due", "location", "attach"],
 ];
+
+/**
+ * In a table, the table controls take the blocks group's place: blocks do not work in a cell,
+ * inline code does. As many buttons as the blocks group, so the toolbar keeps its width.
+ */
+const TABLE_GROUP: EditorAction[] = ["rowAbove", "rowBelow", "rowDelete", "columnLeft", "columnRight", "columnDelete", "align", "tidy", "code"];
+/** The group the table controls replace. */
+const BLOCKS = 2;
 
 /** A shortcut as written on this computer: Ctrl+B, or ⌘B on a Mac. */
 function shortcut(keys: string): string {
@@ -158,6 +205,8 @@ export interface Toolbar {
   setPressed(action: EditorAction, pressed: boolean): void;
   /** Undo and Redo: dimmed, and doing nothing, while there is nothing to undo or redo. */
   setHistory(undo: boolean, redo: boolean): void;
+  /** The cursor in a table (its column's alignment), or not (null): on a computer, the table controls. */
+  setTable(table: TableContext | null): void;
   destroy(): void;
 }
 
@@ -227,6 +276,8 @@ export function formattingToolbar(shell: Element, onAction: (action: EditorActio
       button?.setAttribute("aria-pressed", String(busy));
     },
     setPressed: (action, pressed) => markPressed(el, action, pressed),
+    // No table controls on phones: Enter, Indent and Outdent work in tables there.
+    setTable: () => {},
     destroy() {
       findHost.remove();
       resized.disconnect();
@@ -249,6 +300,9 @@ function desktopToolbar(shell: Element, onAction: (action: EditorAction) => void
   const groups = DESKTOP.map((group) =>
     h("div", { class: "desktop-toolbar-group", role: "group" }, ...group.filter(available).map((a) => button(a, onAction, true))),
   );
+  const blocks = groups[BLOCKS]!;
+  const tableGroup = h("div", { class: "desktop-toolbar-group", role: "group", "aria-label": "Table", hidden: true }, ...TABLE_GROUP.map((a) => button(a, onAction, true)));
+  groups.splice(BLOCKS + 1, 0, tableGroup);
   // The groups sit in a box shifted left by one divider, whose left strip is clipped, so the group
   // that starts a row (the first, or one wrapped) has its divider cut off.
   const el = h("div", { class: "desktop-toolbar", role: "toolbar", "aria-label": "Formatting" }, h("div", { class: "desktop-toolbar-groups" }, ...groups));
@@ -265,6 +319,22 @@ function desktopToolbar(shell: Element, onAction: (action: EditorAction) => void
       b?.setAttribute("aria-pressed", String(busy));
     },
     setPressed: (action, pressed) => markPressed(el, action, pressed),
+    setTable(table) {
+      blocks.hidden = Boolean(table);
+      tableGroup.hidden = !table;
+      // No headings in a cell: Heading dimmed, as Undo is with nothing to undo.
+      el.querySelector('[data-action="heading"]')?.setAttribute("aria-disabled", String(Boolean(table)));
+      if (!table) return;
+      // The Align button shows how its column is aligned now.
+      const align = table.align ?? "none";
+      const button = tableGroup.querySelector('[data-action="align"]')!;
+      if (button.getAttribute("data-align") === align) return;
+      const name = `Align column (now ${ALIGN_NAMES[align]})`;
+      button.setAttribute("data-align", align);
+      button.setAttribute("aria-label", name);
+      button.setAttribute("title", name);
+      button.replaceChildren(icon(ALIGN_ICONS[align]!));
+    },
     destroy() {
       findHost.remove();
       el.remove();
