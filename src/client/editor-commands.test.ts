@@ -228,7 +228,7 @@ describe("nesting list items", () => {
 
   test("an item nests under the text of the item above", () => {
     expect(indent("1. One\n* |Sub")).toBe("1. One\n   * |Sub");
-    expect(indent("1. One\n2. |Two")).toBe("1. One\n   2. |Two");
+    expect(indent("1. One\n2. |Two")).toBe("1. One\n   1. |Two");
     expect(indent("10. One\n* |Sub")).toBe("10. One\n    * |Sub");
     expect(indent("* One\n* |Sub")).toBe("* One\n  * |Sub");
     expect(indent("1. [ ] One\n* [ ] |Sub")).toBe("1. [ ] One\n   * [ ] |Sub");
@@ -237,7 +237,7 @@ describe("nesting list items", () => {
 
   test("past the items nested under the one above, and a level deeper", () => {
     expect(indent("1. One\n   * Sub\n   * |Two")).toBe("1. One\n   * Sub\n     * |Two");
-    expect(indent("1. One\n   * Sub\n2. |Two")).toBe("1. One\n   * Sub\n   2. |Two");
+    expect(indent("1. One\n   * Sub\n2. |Two")).toBe("1. One\n   * Sub\n   1. |Two");
   });
 
   test("outdenting puts an item back at its parent's column", () => {
@@ -247,8 +247,28 @@ describe("nesting list items", () => {
   });
 
   test("selected lines move together", () => {
-    expect(indent("1. One\n^2. Two\n3. Three^")).toBe("1. One\n   ^2. Two\n   3. Three^");
+    expect(indent("1. One\n^2. Two\n3. Three^")).toBe("1. One\n^   1. Two\n   2. Three^");
     expect(indent("1. One\n^* Sub\n  more^")).toBe("1. One\n   ^* Sub\n     more^");
+  });
+
+  test("numbered lists are numbered again, the nested one from 1, the others from their first number", () => {
+    expect(indent("1. One\n2. |Two\n3. Three")).toBe("1. One\n   1. |Two\n2. Three");
+    expect(indent("1. One\n   1. Sub\n2. |Two\n3. Three")).toBe("1. One\n   1. Sub\n   2. |Two\n2. Three");
+    expect(outdent("1. One\n   1. |Sub\n   2. Sub two\n2. Two")).toBe("1. One\n2. |Sub\n   1. Sub two\n3. Two");
+    expect(outdent("5. One\n   1. |Sub\n6. Two")).toBe("5. One\n6. |Sub\n7. Two");
+    expect(indent("1) One\n2) |Two\n3) Three")).toBe("1) One\n   1) |Two\n2) Three");
+  });
+
+  test("bulleted items and other lists keep their numbers", () => {
+    expect(indent("1. One\n* |Sub\n2. Two")).toBe("1. One\n   * |Sub\n2. Two");
+    expect(indent("1. One\n2. |Two\n\n1. Other")).toBe("1. One\n   1. |Two\n\n1. Other");
+    expect(indent("1. One\n2. |Two\n3) Three")).toBe("1. One\n   1. |Two\n3) Three");
+  });
+
+  test("a number that gets wider or narrower moves the lines nested under it", () => {
+    const nine = Array.from({ length: 9 }, (_, i) => `${i + 1}. Item`).join("\n");
+    expect(outdent(`${nine}\n   1. |Sub\n      * Deep`)).toBe(`${nine}\n10. |Sub\n       * Deep`);
+    expect(indent(`${nine}\n10. |Ten\n11. Eleven\n    * Deep`)).toBe(`${nine}\n   1. |Ten\n10. Eleven\n    * Deep`);
   });
 
   test("CodeMirror's own indent where it does not apply", () => {

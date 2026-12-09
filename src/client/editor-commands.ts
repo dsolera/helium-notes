@@ -222,58 +222,142 @@ const ITEM = /^(\s*(?:>\s*)*)([-*+]|\d+[.)])(\s+)/;
 /** A line's quoting, the spaces after it, then a list marker and the spaces after that, if any. */
 const NEST = /^((?:[ \t]*>[ \t]?)*)( *)(?:([-*+]|\d{1,9}[.)])( +|$))?/;
 
+/** A line's parts, for nesting list items: its quoting, indentation and list marker. */
+function nestLine(text: string) {
+  const m = NEST.exec(text)!;
+  const marker = m[3];
+  return {
+    quote: m[1]!,
+    indent: m[2]!.length,
+    marker,
+    /** Numbered items are one list while they share `.` or `)`; bullets, while they share theirs. */
+    kind: marker && (/^\d/.test(marker) ? marker.slice(-1) : marker),
+    /** The column of the item's text: where an item nests under it. */
+    content: m[2]!.length + (marker?.length ?? 0) + Math.max(1, m[4]?.length ?? 0),
+    blank: !/\S/.test(text.slice(m[1]!.length)),
+    tab: text[m[0].length] === "\t",
+  };
+}
+
+/**
+ * The lines of the items in the same list as the item on line `n`: at its indent, with its
+ * quoting and kind of marker. A list ends at a blank line (two lists, as in view mode:
+ * markdown-parse.ts), an item less indented or of another kind; deeper lines are its items'.
+ */
+function listOf(lines: string[], n: number): number[] {
+  const at = nestLine(lines[n]!);
+  const items = [n];
+  for (const step of [-1, 1]) {
+    for (let i = n + step; i >= 0 && i < lines.length; i += step) {
+      const line = nestLine(lines[i]!);
+      if (line.blank || line.quote !== at.quote) break;
+      if (!line.marker || line.indent > at.indent) continue;
+      if (line.indent < at.indent || line.kind !== at.kind) break;
+      if (step < 0) items.unshift(i);
+      else items.push(i);
+    }
+  }
+  return items;
+}
+
+/**
+ * Numbers the items of a numbered list from `start`. When a number gets wider or narrower
+ * (9 to 10), the lines nested under its item move with its text, so they stay nested.
+ */
+function renumber(lines: string[], items: number[], start: number): void {
+  items.forEach((n, k) => {
+    const line = nestLine(lines[n]!);
+    const from = line.quote.length + line.indent;
+    const old = line.marker!.slice(0, -1);
+    const number = String(start + k);
+    if (number === old) return;
+    lines[n] = lines[n]!.slice(0, from) + number + lines[n]!.slice(from + old.length);
+    const shift = number.length - old.length;
+    if (!shift) return;
+    for (let i = n + 1; i < lines.length; i++) {
+      const below = nestLine(lines[i]!);
+      if (below.blank) continue;
+      if (below.quote !== line.quote || below.indent <= line.indent) break;
+      const at = below.quote.length;
+      lines[i] = lines[i]!.slice(0, at) + " ".repeat(Math.max(0, below.indent + shift)) + lines[i]!.slice(at + below.indent);
+    }
+  });
+}
+
 /**
  * Tab and Shift+Tab, and the toolbar's indent and outdent, on list items: an item nests under
  * the item above it at its text's column, as Markdown needs (3 spaces under `1. `, 2 under
  * `* `), not by a fixed 2 spaces, which leave a bulleted item under a numbered one outside it,
  * breaking the numbered list in two. Outdenting puts an item back at its parent's column. Other
- * lines selected with the items move by as much as the item above them. Returns null when a
- * line is not one it can place (not a list item, tabs, the first item of a list), for
- * CodeMirror's own indentMore and indentLess.
+ * lines selected with the items move by as much as the item above them. Numbered lists that
+ * items leave or join are numbered again: a new nested list from 1, the others from their own
+ * first number. Returns null when a line is not one it can place (not a list item, tabs, the
+ * first item of a list), for CodeMirror's own indentMore and indentLess.
  */
 export function nestList(state: EditorState, deeper: boolean): TransactionSpec | null {
   const doc = state.doc;
-  const parse = (n: number) => {
-    const text = doc.line(n).text;
-    const m = NEST.exec(text)!;
-    const blank = !/\S/.test(text.slice(m[1]!.length));
-    return { quote: m[1]!, indent: m[2]!.length, item: Boolean(m[3]), content: m[2]!.length + (m[3]?.length ?? 0) + Math.max(1, m[4]?.length ?? 0), blank, tab: text[m[0].length] === "\t" };
-  };
-  /** The column an item at line `n` moves to, or null. */
+  const old: string[] = [];
+  for (let n = 1; n <= doc.lines; n++) old.push(doc.line(n).text);
+  /** The column an item at line `n` (0-based) moves to, or null. */
   const target = (n: number): number | null => {
-    const line = parse(n);
-    for (let up = n - 1; up >= 1; up--) {
-      const above = parse(up);
+    const line = nestLine(old[n]!);
+    for (let up = n - 1; up >= 0; up--) {
+      const above = nestLine(old[up]!);
       if (above.blank) continue;
       if (above.quote !== line.quote) return null;
-      if (!above.item) continue;
+      if (!above.marker) continue;
       if (deeper ? above.indent === line.indent : above.indent < line.indent) return deeper ? above.content : above.indent;
       if (above.indent < line.indent) return null;
     }
     return null;
   };
-  const changes: { from: number; to: number; insert: string }[] = [];
-  const seen = new Set<number>();
+  const lines = [...old];
+  const moved = new Set<number>();
   for (const range of state.selection.ranges) {
     let delta: number | null = null;
-    for (let n = doc.lineAt(range.from).number; n <= doc.lineAt(range.to).number; n++) {
-      if (seen.has(n)) continue;
-      seen.add(n);
-      const line = parse(n);
+    for (let n = doc.lineAt(range.from).number - 1; n < doc.lineAt(range.to).number; n++) {
+      if (lines[n] !== old[n] || moved.has(n)) continue;
+      const line = nestLine(old[n]!);
       if (line.tab) return null;
       if (line.blank) continue;
       let to: number;
-      if (line.item) {
+      if (line.marker) {
         const column = target(n);
         if (column === null) return null;
         delta = column - line.indent;
         to = column;
+        moved.add(n);
       } else if (delta === null) return null;
       else to = Math.max(0, line.indent + delta);
-      const from = doc.line(n).from + line.quote.length;
-      if (to !== line.indent) changes.push({ from, to: from + line.indent, insert: " ".repeat(to) });
+      lines[n] = line.quote + " ".repeat(to) + old[n]!.slice(line.quote.length + line.indent);
     }
   }
+  // The numbered lists the moved items join, and those they leave (by their items that stay).
+  const lists = new Map<number, number[]>();
+  const add = (n: number) => {
+    const items = listOf(lines, n);
+    if (/^\d/.test(nestLine(lines[n]!).marker ?? "")) lists.set(items[0]!, items);
+  };
+  for (const n of moved) {
+    add(n);
+    for (const stays of listOf(old, n)) if (!moved.has(stays)) add(stays);
+  }
+  for (const [first, items] of lists) {
+    const start = moved.has(first) ? 1 : Number(nestLine(old[listOf(old, first)[0]!]!).marker!.slice(0, -1));
+    renumber(lines, items, start);
+  }
+  // Each changed line, as the smallest change: the cursor stays with the text around it.
+  const changes: { from: number; to: number; insert: string }[] = [];
+  lines.forEach((text, n) => {
+    const was = old[n]!;
+    if (text === was) return;
+    let head = 0;
+    while (head < text.length && head < was.length && text[head] === was[head]) head++;
+    let tail = 0;
+    while (tail < text.length - head && tail < was.length - head && text[text.length - 1 - tail] === was[was.length - 1 - tail]) tail++;
+    const from = doc.line(n + 1).from;
+    changes.push({ from: from + head, to: from + was.length - tail, insert: text.slice(head, text.length - tail) });
+  });
   if (!changes.length) return null;
   const changeSet = state.changes(changes);
   return { changes: changeSet, selection: state.selection.map(changeSet, 1), scrollIntoView: true, userEvent: "input.indent" };
