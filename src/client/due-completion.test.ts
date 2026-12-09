@@ -84,6 +84,8 @@ describe("choosing a date", () => {
     expect(choose("* [ ] Seeds [due: 2026-12-|01] soon", "2026-12-11")).toBe("* [ ] Seeds [due: 2026-12-11]| soon");
     expect(choose("[due: |", "2026-12-11")).toBe("[due: 2026-12-11]|");
     expect(choose("[due: to| and more", "2026-12-09")).toBe("[due: 2026-12-09]| and more");
+    expect(choose("[due:|", "2026-12-11")).toBe("[due: 2026-12-11]|");
+    expect(choose("[Due:2026-12-|01]", "2026-12-11")).toBe("[Due: 2026-12-11]|");
   });
 
   test("keeps a time written after the date", () => {

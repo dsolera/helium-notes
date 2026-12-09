@@ -11,7 +11,7 @@ import type { EditorState, TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { localDate, parseDate } from "../shared/values";
 
-/** Where a due date's value is: from after `[due: ` to its `]` (or to the cursor, when not closed yet). */
+/** Where an attribute's value is: from after `[name: ` to its `]` (or to the cursor, when not closed yet). */
 export interface DueValue {
   from: number;
   to: number;
@@ -21,11 +21,19 @@ export interface DueValue {
 /** Nodes whose text is code, not Markdown: no attributes there. */
 const CODE = new Set(["InlineCode", "CodeText", "FencedCode", "CodeBlock"]);
 
-/** The value of the `[due: …]` the cursor at `pos` is in, or null. The name is any case, as in the index. */
+/** The value of the `[due: …]` the cursor at `pos` is in, or null. */
 export function dueValueAt(state: EditorState, pos: number): DueValue | null {
+  return attributeValueAt(state, pos, "due");
+}
+
+/**
+ * The value of the `[name: …]` attribute the cursor at `pos` is in, or null; outside code. The
+ * name is any case, as in the index. Also for `repeat` (repeat-completion.ts).
+ */
+export function attributeValueAt(state: EditorState, pos: number, name: string): DueValue | null {
   const line = state.doc.lineAt(pos);
   const at = pos - line.from;
-  const open = /\[due:[ \t]*/gi;
+  const open = new RegExp(`\\[${name}:[ \\t]*`, "gi");
   let start = -1;
   for (let m = open.exec(line.text); m && m.index + m[0].length <= at; m = open.exec(line.text)) start = m.index + m[0].length;
   if (start < 0) return null;
@@ -65,7 +73,16 @@ export function dueChoices(now: Date): { label: string; date: string }[] {
 /** Writes `date` as the value, keeping a time after the old date, closing the `]`; the cursor goes after it. */
 export function setDue(state: EditorState, value: DueValue, date: string): TransactionSpec {
   const time = parseDate(state.sliceDoc(value.from, value.to))?.slice(10) ?? "";
-  const insert = date + time + (value.closed ? "" : "]");
+  return setValue(state, value, date + time);
+}
+
+/**
+ * Writes `text` as an attribute's value, with a space after the colon (`[due:` typed without
+ * one gets it) and the `]` when missing; the cursor goes after it.
+ */
+export function setValue(state: EditorState, value: DueValue, text: string): TransactionSpec {
+  const space = state.sliceDoc(value.from - 1, value.from) === ":" ? " " : "";
+  const insert = space + text + (value.closed ? "" : "]");
   return {
     changes: { from: value.from, to: value.to, insert },
     selection: { anchor: value.from + insert.length + (value.closed ? 1 : 0) },
@@ -107,9 +124,9 @@ export function dueCompletion(context: CompletionContext, now = new Date()): Com
  * The value as it is now: around the cursor, which is after the word typed when there is no `]`
  * yet, else at `from`, where the value started.
  */
-function valueNow(view: EditorView, from: number): DueValue | null {
-  const at = dueValueAt(view.state, view.state.selection.main.head);
-  return at?.from === from ? at : dueValueAt(view.state, from);
+export function valueNow(view: EditorView, from: number, name = "due"): DueValue | null {
+  const at = attributeValueAt(view.state, view.state.selection.main.head, name);
+  return at?.from === from ? at : attributeValueAt(view.state, from, name);
 }
 
 /**

@@ -3761,3 +3761,65 @@ button.icon-only {
     background: var(--hover-bg);
   }
 }
+
+/* The Repeat dialog (repeat-completion.ts): Every or On days, then the number and unit, or the
+   seven days as buttons sharing the width. */
+.repeat-dialog .segmented {
+  display: flex;
+}
+
+.repeat-dialog .segmented button {
+  flex: 1;
+}
+
+.repeat-every {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.repeat-every input,
+.repeat-every select {
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.repeat-every input {
+  width: 5rem;
+}
+
+.repeat-every select {
+  flex: 1;
+}
+
+.repeat-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.25rem;
+}
+
+.repeat-every[hidden],
+.repeat-days[hidden] {
+  display: none;
+}
+
+.repeat-days button {
+  padding: 0;
+  font-size: 0.875rem;
+}
+
+.repeat-days button[aria-pressed="true"] {
+  color: var(--accent-fg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.dialog .repeat-preview {
+  margin: 0;
+  color: var(--muted);
+}

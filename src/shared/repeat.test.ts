@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { nextDue, parseRepeat, writeDate } from "./repeat";
+import { nextDue, parseRepeat, repeatText, writeDate, type Repeat } from "./repeat";
 
 describe("parseRepeat", () => {
   test("the named steps", () => {
@@ -29,6 +29,21 @@ describe("parseRepeat", () => {
 
   test("anything else is a plain attribute", () => {
     for (const v of ["", "sometimes", "every", "mo", "monday, someday", "2 weeks", "weekly please"]) expect(parseRepeat(v)).toBeNull();
+  });
+});
+
+describe("repeatText", () => {
+  test("the shortest way to write it", () => {
+    expect(repeatText({ unit: "day", n: 1 })).toBe("daily");
+    expect(repeatText({ unit: "year", n: 1 })).toBe("yearly");
+    expect(repeatText({ unit: "week", n: 2 })).toBe("every 2 weeks");
+    expect(repeatText({ weekdays: [1, 2, 3, 4, 5] })).toBe("weekdays");
+    expect(repeatText({ weekdays: [0, 4, 1] })).toBe("monday, thursday, sunday");
+  });
+
+  test("read back as it was", () => {
+    const repeats: Repeat[] = [{ unit: "month", n: 1 }, { unit: "day", n: 10 }, { weekdays: [0, 6] }, { weekdays: [1, 2, 3, 4, 5] }, { weekdays: [3] }];
+    for (const r of repeats) expect(parseRepeat(repeatText(r))).toEqual(r);
   });
 });
 

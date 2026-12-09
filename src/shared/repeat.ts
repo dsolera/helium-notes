@@ -47,6 +47,20 @@ export function parseRepeat(value: string): Repeat | null {
   return { weekdays: [...new Set(numbers as number[])].sort((a, b) => a - b) };
 }
 
+/**
+ * A repeat as it is written, the shortest way parseRepeat reads back: `weekly`, `every 2 weeks`,
+ * `weekdays`, `monday, thursday` (Monday first, as the dialog shows them).
+ */
+export function repeatText(repeat: Repeat): string {
+  if ("unit" in repeat) {
+    if (repeat.n === 1) return { day: "daily", week: "weekly", month: "monthly", year: "yearly" }[repeat.unit];
+    return `every ${repeat.n} ${repeat.unit}s`;
+  }
+  const days = [...new Set(repeat.weekdays)].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
+  if (days.join() === "1,2,3,4,5") return "weekdays";
+  return days.map((d) => DAY_NAMES[d]).join(", ");
+}
+
 /** `YYYY-MM-DD` of a UTC date. */
 function iso(d: Date): string {
   return d.toISOString().slice(0, 10);

@@ -9,6 +9,7 @@
 import { autocompletion, completionStatus, startCompletion } from "@codemirror/autocomplete";
 import { taskCompletion } from "./task-completion";
 import { dueCompletion, dueValueAt } from "./due-completion";
+import { repeatCompletion, repeatValueAt } from "./repeat-completion";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
@@ -315,11 +316,13 @@ export function createEditor(
         markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight, Hashtag, Attribute, Embed, TaskStates] }),
         // After #, the tags of every note, most used first (tag-completion.ts). After [[ or ![[,
         // the notes and files (link-completion.ts). After a list marker and [, the task boxes
-        // (task-completion.ts). In a [due: …] value, dates (due-completion.ts).
+        // (task-completion.ts). In a [due: …] value, dates (due-completion.ts); in [repeat: …],
+        // the rules, and a dialog for others (repeat-completion.ts).
         autocompletion({
           override: [
             taskCompletion,
             (context) => dueCompletion(context),
+            repeatCompletion,
             tagCompletion(() => api<{ tags: TagCount[] }>("GET", "/api/tags").then((r) => r.tags)),
             linkCompletion(options.path ?? "", () =>
               api<{ notes: { path: string }[]; files?: string[] }>("GET", "/api/notes").then((r) => ({
@@ -351,11 +354,12 @@ export function createEditor(
           const can: [boolean, boolean] = [undoDepth(update.state) > 0, redoDepth(update.state) > 0];
           if (can[0] !== undoRedo[0] || can[1] !== undoRedo[1]) options.onHistory?.(...(undoRedo = can));
         }),
-        // A due date tapped: its suggestions, to change it (due-completion.ts).
+        // A due date or repeat tapped: its suggestions, to change it (due-completion.ts, repeat-completion.ts).
         EditorView.updateListener.of((update) => {
           if (!update.transactions.some((tr) => tr.isUserEvent("select.pointer"))) return;
           const { main } = update.state.selection;
-          if (!main.empty || !dueValueAt(update.state, main.head) || completionStatus(update.state)) return;
+          if (!main.empty || completionStatus(update.state)) return;
+          if (!dueValueAt(update.state, main.head) && !repeatValueAt(update.state, main.head)) return;
           setTimeout(() => startCompletion(update.view));
         }),
         EditorView.updateListener.of((update) => {
