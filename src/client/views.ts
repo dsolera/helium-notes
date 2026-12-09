@@ -4,6 +4,7 @@ import { showToast } from "./toast";
 import { icon } from "./header";
 import { formatSize } from "./attachments-view";
 import { notificationsSection } from "./notifications";
+import { group, note, row } from "./rows";
 
 /** A screen: its title, shown in the header, and its content. */
 export interface View {
@@ -42,39 +43,32 @@ interface StorageUsage {
 }
 
 /**
- * The Storage section of the Account page: the space used in the data folder, split between
- * notes, attachments and the rest, measured after the page shows (a walk of the whole folder),
- * and the data folder to download as a ZIP file (server/export.ts).
+ * The Storage group of the Account page: the space used in the data folder, split between notes,
+ * attachments and the rest, measured after the page shows (a walk of the whole folder), and the
+ * data folder to download as a ZIP file (server/export.ts).
  */
 function storageSection(): HTMLElement {
-  const body = h("div", { "aria-live": "polite" }, h("p", { class: "muted" }, "Measuring…"));
   const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
-  const line = (label: string, bytes: number, detail: string, cls = "") =>
-    h("div", { class: cls }, h("dt", {}, label, detail && h("small", {}, detail)), h("dd", {}, formatSize(bytes)));
+  const size = (bytes: number, cls = "") => h("span", { class: `storage-size ${cls}`.trim() }, formatSize(bytes));
+  const measuring = row("Space used", note("Measuring…"));
+  // A plain link, not fetch: the browser saves the file as it arrives, without holding it in memory.
+  const download = row(
+    "Download data folder",
+    note("A ZIP file, to keep a copy or move Markling. The search index and logins are left out."),
+    h("a", { href: "/api/export", download: "", class: "button-link small-button" }, "Download"),
+  );
+  const section = group("Storage", [measuring, download]);
   void api<StorageUsage>("GET", "/api/storage").then(
     ({ notes, attachments, other }) =>
-      body.replaceChildren(
-        h(
-          "dl",
-          { class: "storage" },
-          line("Notes", notes.bytes, plural(notes.files, "note", "notes")),
-          line("Attachments", attachments.bytes, plural(attachments.files, "file", "files")),
-          line("Other", other.bytes, "Index, templates, settings, sessions"),
-          line("Total", notes.bytes + attachments.bytes + other.bytes, "", "storage-total"),
-        ),
+      measuring.replaceWith(
+        row("Notes", note(plural(notes.files, "note", "notes")), size(notes.bytes)),
+        row("Attachments", note(plural(attachments.files, "file", "files")), size(attachments.bytes)),
+        row("Other", note("Index, templates, settings, sessions"), size(other.bytes)),
+        row("Total", null, size(notes.bytes + attachments.bytes + other.bytes, "storage-total")),
       ),
-    (err) => body.replaceChildren(h("p", { class: "error" }, errorMessage(err))),
+    (err) => measuring.querySelector(".settings-note")!.replaceChildren(h("span", { class: "error" }, errorMessage(err))),
   );
-  return h(
-    "section",
-    { "aria-labelledby": "account-storage" },
-    h("h2", { id: "account-storage" }, "Storage"),
-    h("p", {}, "Space used in the data folder on the server."),
-    body,
-    h("p", {}, "Download the data folder as a ZIP file, to keep a copy or to move Markling. The search index and the login sessions are left out."),
-    // A plain link, not fetch: the browser saves the file as it arrives, without holding it in memory.
-    h("a", { href: "/api/export", download: "", class: "button-link" }, "Download data folder (.zip)"),
-  );
+  return section;
 }
 
 interface SessionInfo {
@@ -235,19 +229,20 @@ export interface NoteEntry {
 }
 
 /**
- * The Account page (Requirements: 39, 40), from Account in the menu, next to Log out: the devices
- * logged in, each of which can be ended (a lost phone), then the notifications of tasks due
- * (notifications.ts), the password, changed in a dialog, and the space used in the data folder.
+ * The Account page (Requirements: 39, 40), from Account in the menu, next to Log out, in the rows
+ * of the Settings page (rows.ts): the devices logged in, each of which can be ended (a lost phone),
+ * then the notifications of tasks due (notifications.ts), the password, changed in a dialog, and
+ * the space used in the data folder.
  */
 export function accountView(ctx: ViewContext): View {
-  const list = h("ul", { class: "sessions" });
-  const message = h("p", { class: "notice", role: "status" });
-  const endOthers = h("button", { type: "button", class: "danger" }, "Log out all other devices");
+  const devices = h("div", { class: "settings-rows" }, row("Devices", note("Loading…")));
+  const message = h("p", { class: "error", role: "alert" });
+  const endOthers = h("button", { type: "button", class: "small-button danger", hidden: true }, "Log out others");
 
   async function load(): Promise<void> {
     try {
       const { sessions } = await api<{ sessions: SessionInfo[] }>("GET", "/api/sessions");
-      list.replaceChildren(...sessions.map(row));
+      devices.replaceChildren(...sessions.map(sessionRow));
       endOthers.hidden = sessions.length < 2;
     } catch (err) {
       message.textContent = errorMessage(err);
@@ -258,8 +253,8 @@ export function accountView(ctx: ViewContext): View {
    * A device in the list. Other devices have End; this one has no button: Log out, in the menu,
    * is how to leave it.
    */
-  function row(s: SessionInfo): HTMLLIElement {
-    const end = !s.current && h("button", { type: "button", class: "danger" }, "End");
+  function sessionRow(s: SessionInfo): HTMLElement {
+    const end = !s.current && h("button", { type: "button", class: "small-button danger" }, "End");
     if (end)
       end.addEventListener("click", async () => {
         if (!confirm(`End the session on ${s.device}? That device is logged out and its Markling data is wiped.`)) return;
@@ -272,18 +267,10 @@ export function accountView(ctx: ViewContext): View {
           end.disabled = false;
         }
       });
-    return h(
-      "li",
-      { class: "session" },
-      h(
-        "div",
-        { class: "session-info" },
-        h("strong", {}, s.device),
-        s.current && h("span", { class: "badge" }, "This device"),
-        h("small", {}, `Logged in ${formatDate(s.createdAt)}`),
-        h("small", {}, s.current ? "In use now" : `Last used ${formatDate(s.lastUsedAt)}`, s.lastIp ? ` from ${s.lastIp}` : ""),
-        s.notifications && h("small", {}, "Gets notifications"),
-      ),
+    const used = s.current ? "in use now" : `last used ${formatDate(s.lastUsedAt)}`;
+    return row(
+      [s.device, s.current && h("span", { class: "badge" }, "This device")],
+      note(`Logged in ${formatDate(s.createdAt)}, ${used}${s.lastIp ? ` from ${s.lastIp}` : ""}${s.notifications ? ". Gets notifications" : ""}.`),
       end,
     );
   }
@@ -303,7 +290,7 @@ export function accountView(ctx: ViewContext): View {
     }
   });
 
-  const changePassword = h("button", { type: "button" }, "Change password…");
+  const changePassword = h("button", { type: "button", class: "small-button" }, "Change…");
   changePassword.addEventListener("click", () =>
     showPasswordDialog((ended) => {
       showToast(`Password changed. ${ended} other ${ended === 1 ? "device" : "devices"} logged out.`);
@@ -312,26 +299,16 @@ export function accountView(ctx: ViewContext): View {
   );
 
   void load();
+  const devicesGroup = group("Devices", [], endOthers);
+  devicesGroup.querySelector(".settings-rows")!.replaceWith(devices);
   const content = h(
     "div",
-    { class: "account" },
-    h(
-      "section",
-      { "aria-labelledby": "account-devices" },
-      h("h2", { id: "account-devices" }, "Devices"),
-      h("p", {}, "Devices and browsers logged in to Markling. End a session you do not recognize, or one on a lost device."),
-      list,
-      message,
-      endOthers,
-    ),
+    { class: "settings account" },
+    h("p", { class: "settings-intro" }, "End a session you do not recognize, or one on a lost device: it is logged out and its Markling data wiped."),
+    message,
+    devicesGroup,
     notificationsSection(isInstalled(), () => void load()),
-    h(
-      "section",
-      { "aria-labelledby": "account-password" },
-      h("h2", { id: "account-password" }, "Password"),
-      h("p", {}, "Changing it logs out every other device and wipes its Markling data."),
-      changePassword,
-    ),
+    group("Login", [row("Password", note("Changing it logs out every other device and wipes its Markling data."), changePassword)]),
     storageSection(),
   );
   return { title: "Account", content };

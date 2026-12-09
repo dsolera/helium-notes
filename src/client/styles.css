@@ -585,26 +585,10 @@ button.danger {
   display: none;
 }
 
-/* The Account page (views.ts): Devices, Notifications, Password, then Storage, each with its heading. */
-.account h2 {
-  margin: 0 0 var(--space-heading-below);
-  /* As a note's h2 (.markdown h2): the same headings across the app. */
-  font-size: 1.5rem;
-  line-height: var(--heading-line-height);
-}
-
-.account section + section {
-  margin-top: 2.5rem;
-}
-
 /*
  * The Settings page (settings-view.ts): groups of rows, each with its label, a muted line under it,
- * and its control at the right. One column, at most 40rem wide, on any screen.
+ * and its control at the right, across the page's text column as the other pages.
  */
-.settings {
-  max-width: 40rem;
-}
-
 .settings > .error:empty {
   display: none;
 }
@@ -770,8 +754,9 @@ button.danger {
   max-width: 11rem;
 }
 
-/* Reset, at the end of a row's line: a link-like button. */
+/* Reset, at the end of a row's line: a button that reads as a link, as tall as the text. */
 .link-button {
+  min-height: 0;
   padding: 0;
   font: inherit;
   color: var(--accent);
@@ -834,16 +819,36 @@ button.danger {
   color: var(--muted);
 }
 
-/* New template: the last row of Yours, in the accent colour, all of it the target. */
-.settings-new {
-  width: 100%;
-  font: inherit;
-  color: var(--accent);
-  text-align: left;
-  background: none;
-  border-width: 0 0 1px;
-  border-radius: 0;
-  cursor: pointer;
+/* A group's heading with a button at its right (Yours, with + New template). */
+.settings-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.375rem;
+}
+
+.settings-group-head .settings-group-title {
+  margin: 0;
+}
+
+/* Sizes on the Account page: digits of one width, so they line up. */
+.storage-size {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.storage-total {
+  font-weight: var(--weight-strong);
+}
+
+/* A small button: in a group's heading, a row's action, the template editor's actions. Even padding all round. */
+.small-button {
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.25;
 }
 
 /*
@@ -853,7 +858,7 @@ button.danger {
 .template-bar {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0.25rem 1.5rem;
   padding-bottom: 0.625rem;
@@ -867,16 +872,7 @@ button.danger {
 
 .template-actions {
   display: flex;
-  gap: 1.25rem;
-  font-size: 0.875rem;
-}
-
-.template-actions .link-button {
-  min-height: 2rem;
-}
-
-.danger-link {
-  color: var(--danger);
+  gap: 0.5rem;
 }
 
 /*
@@ -888,51 +884,12 @@ button.danger {
   color: var(--accent);
 }
 
-/* Notifications (notifications.ts): this device's state, its button at the end, as a device's row. */
-.notify-device {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.75rem 0;
-  margin-bottom: 1rem;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-}
 
-.notify-device p {
-  margin: 0;
-}
-
-.sessions {
-  list-style: none;
-  margin: 0 0 1rem;
-  padding: 0;
-}
-
-.session {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.session-info {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.session-info small {
-  color: var(--muted);
-}
-
+/* "This device", after its name on the Account page. */
 .badge {
-  align-self: flex-start;
-  margin: 0.125rem 0;
+  margin-left: 0.5rem;
   padding: 0 0.5rem;
+  font-weight: 400;
   font-size: 0.8rem;
   color: var(--accent-fg);
   background: var(--accent);
@@ -941,41 +898,6 @@ button.danger {
 
 .muted {
   color: var(--muted);
-}
-
-/* The Storage section of the Account page (views.ts): one row per part, the size at the end. */
-.storage {
-  margin: 0 0 1rem;
-}
-
-.storage > div {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.storage dt {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.storage dt small {
-  color: var(--muted);
-}
-
-.storage dd {
-  margin: 0;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.storage .storage-total {
-  border-bottom: none;
-  font-weight: var(--weight-strong);
 }
 
 /*
@@ -4143,7 +4065,7 @@ button.icon-only {
  * Primary buttons darken (lighten in the dark theme); danger ones take a red tint.
  */
 @media (hover: hover) {
-  :where(button, .icon-button, .button-link, .bottombar > a, .menu a):not(:disabled, .title-button, .primary, [aria-pressed="true"], [aria-checked="true"]):hover {
+  :where(button, .icon-button, .button-link, .bottombar > a, .menu a):not(:disabled, .title-button, .link-button, .primary, [aria-pressed="true"], [aria-checked="true"]):hover {
     background: var(--hover-bg);
   }
 

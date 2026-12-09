@@ -50,28 +50,27 @@ function nameError(err: unknown, name: string): string {
   return errorMessage(err);
 }
 
-/** The list of templates: Default and Journal under Built-in, the others under Yours, with New template. */
+/** The list of templates: Default and Journal under Built-in, the others under Yours, whose heading has New template. */
 export function templatesView(ctx: ViewContext): View {
   const status = h("p", { class: "muted", role: "status" }, "Loading…");
   let items: TemplateItem[] = [];
   const builtInRows = h("div", { class: "settings-rows" });
   const ownRows = h("div", { class: "settings-rows" });
-  const group = (id: string, title: string, rows: HTMLElement) =>
-    h("section", { class: "settings-group", "aria-labelledby": id }, h("h2", { id, class: "settings-group-title" }, title), rows);
+  const group = (id: string, title: string, rows: HTMLElement, action?: HTMLElement) =>
+    h(
+      "section",
+      { class: "settings-group", "aria-labelledby": id },
+      h("div", { class: "settings-group-head" }, h("h2", { id, class: "settings-group-title" }, title), action),
+      rows,
+    );
   const content = h(
     "div",
     { class: "settings templates-page" },
     h("p", { class: "settings-intro" }, "New notes start from the template chosen in New note. Placeholders such as {{title}} are filled in then."),
     status,
     group("templates-built-in", "Built-in", builtInRows),
-    group("templates-own", "Yours", ownRows),
+    group("templates-own", "Yours", ownRows, h("button", { type: "button", class: "small-button", onclick: () => showNewTemplateDialog() }, "+ New template")),
   );
-  const newRow = h(
-    "button",
-    { type: "button", class: "settings-row settings-new", onclick: () => showNewTemplateDialog() },
-    h("span", { class: "settings-row-main" }, h("span", { class: "settings-label" }, "+ New template")),
-  );
-  ownRows.append(newRow);
 
   const row = (t: TemplateItem) =>
     h(
@@ -90,7 +89,8 @@ export function templatesView(ctx: ViewContext): View {
       items = r.items;
       status.remove();
       builtInRows.replaceChildren(...items.filter((t) => t.fixed).map(row));
-      ownRows.replaceChildren(...items.filter((t) => !t.fixed).map(row), newRow);
+      const own = items.filter((t) => !t.fixed);
+      ownRows.replaceChildren(...(own.length ? own.map(row) : [h("p", { class: "settings-row settings-note" }, "None yet.")]));
     },
     (err) => (status.textContent = errorMessage(err)),
   );
@@ -238,7 +238,7 @@ export function templateView(ctx: ViewContext): View {
       templateDrafts.remove(name);
       await edit(source.content, source.version, source.content);
     }
-    const action = (label: string, run: () => void, cls = "") => h("button", { type: "button", class: `link-button ${cls}`.trim(), onclick: run }, label);
+    const action = (label: string, run: () => void, cls = "") => h("button", { type: "button", class: `small-button ${cls}`.trim(), onclick: run }, label);
     bar.replaceChildren(
       h("p", { class: "settings-note" }, USES[name] ? `${USES[name]} ` : "", "Type {{ for a placeholder."),
       h(
@@ -246,7 +246,7 @@ export function templateView(ctx: ViewContext): View {
         { class: "template-actions" },
         ...(builtIn !== null
           ? [action("Reset to built-in…", confirmReset)]
-          : [action("Rename…", showRenameDialog), action("Delete…", showDeleteDialog, "danger-link")]),
+          : [action("Rename…", showRenameDialog), action("Delete…", showDeleteDialog, "danger")]),
       ),
     );
   }

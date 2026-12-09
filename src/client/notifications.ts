@@ -1,10 +1,11 @@
 /**
- * The Notifications section of the Account page (Requirements: 21): turns the notifications of
+ * The Notifications group of the Account page (Requirements: 21): turns the notifications of
  * tasks due on or off for this device, and sends today's one now to every device that has them
  * on (Send now). The server sends them (server/push.ts); the service worker shows them (sw.ts).
  */
 import { api, errorMessage, MessageError } from "./api";
 import { h } from "./dom";
+import { group, note, row } from "./rows";
 import { showToast } from "./toast";
 
 interface PushInfo {
@@ -53,38 +54,52 @@ async function currentSubscription(): Promise<PushSubscription | null> {
   return (await reg?.pushManager.getSubscription()) ?? null;
 }
 
-/** `changed` is called after this device is turned on or off, so the device list shows it. */
+/**
+ * The Notifications group of the Account page: this device, with a switch (or why it cannot have
+ * them), and Send now. `changed` is called after this device is turned on or off, so the device
+ * list shows it.
+ */
 export function notificationsSection(installed: boolean, changed: () => void): HTMLElement {
-  const schedule = h("p", {}, "Loading…");
-  const status = h("p", { class: "muted", "aria-live": "polite" });
-  const toggle = h("button", { type: "button", hidden: true });
-  const sendNow = h("button", { type: "button" }, "Send now");
-  const sendNote = h("p", { class: "muted" });
-  const message = h("p", { class: "error", role: "alert" });
+  const deviceNote = note("Loading…");
+  const sendNote = note();
+  const toggle = h("input", { type: "checkbox", role: "switch", class: "switch", "aria-label": "Notifications on this device", hidden: true });
+  const sendNow = h("button", { type: "button", class: "small-button" }, "Send");
   let info: PushInfo | null = null;
   let on = false;
+
+  /** A row's muted line, or an error in its place. */
+  function setNote(el: HTMLElement, children: (Node | string)[], error = false): void {
+    el.replaceChildren(...children);
+    el.classList.toggle("error", error);
+  }
 
   async function load(): Promise<void> {
     try {
       info = await api<PushInfo>("GET", "/api/push");
     } catch (err) {
-      schedule.textContent = errorMessage(err);
+      setNote(deviceNote, [errorMessage(err)], true);
       return;
     }
-    schedule.replaceChildren(
-      ...(info.time
-        ? [`Once a day at ${info.time} (${info.timeZone}), while open tasks are overdue or due today. Tapping it opens them. Change the time in `, settingsLink(), "."]
-        : ["The daily notification is off (turned on in ", settingsLink(), "). Send now still works."]),
+    setNote(
+      sendNote,
+      [
+        info.devices === 0
+          ? "Today's notification, even with nothing due. No device has notifications on yet."
+          : `Today's notification, even with nothing due, to the ${info.devices === 1 ? "device" : `${info.devices} devices`} with them on.`,
+      ],
     );
-    sendNote.textContent =
-      info.devices === 0
-        ? "Sends today's notification now, even with nothing due. No device has notifications on yet."
-        : `Sends today's notification now, even with nothing due, to the ${info.devices === 1 ? "device" : `${info.devices} devices`} with notifications on.`;
     const why = unsupported(installed);
     on = info.on && !why && (await currentSubscription().catch(() => null)) !== null;
-    status.textContent = why ?? (on ? "On for this device." : "Off for this device.");
     toggle.hidden = Boolean(why);
-    toggle.textContent = on ? "Turn off" : "Turn on";
+    toggle.checked = on;
+    setNote(
+      deviceNote,
+      why
+        ? [why]
+        : info.time
+          ? [`Daily at ${info.time} (${info.timeZone}), while tasks are overdue or due today. Time in `, settingsLink(), "."]
+          : ["The daily notification is off in ", settingsLink(), ". Send still works."],
+    );
   }
 
   async function turnOn(publicKey: string): Promise<void> {
@@ -111,25 +126,24 @@ export function notificationsSection(installed: boolean, changed: () => void): H
     await (await currentSubscription())?.unsubscribe();
   }
 
-  toggle.addEventListener("click", async () => {
+  toggle.addEventListener("change", async () => {
     if (!info) return;
     toggle.disabled = true;
-    message.textContent = "";
     try {
       if (on) await turnOff();
       else await turnOn(info.publicKey);
       changed();
+      await load();
     } catch (err) {
-      message.textContent = errorMessage(err);
+      await load();
+      setNote(deviceNote, [errorMessage(err)], true);
     } finally {
       toggle.disabled = false;
-      await load();
     }
   });
 
   sendNow.addEventListener("click", async () => {
     sendNow.disabled = true;
-    message.textContent = "";
     try {
       const { sent, failed } = await api<{ sent: number; failed: number }>("POST", "/api/push/send");
       const devices = (n: number) => `${n} ${n === 1 ? "device" : "devices"}`;
@@ -140,23 +154,14 @@ export function notificationsSection(installed: boolean, changed: () => void): H
       );
       if (failed) await load();
     } catch (err) {
-      message.textContent = errorMessage(err);
+      setNote(sendNote, [errorMessage(err)], true);
     } finally {
       sendNow.disabled = false;
     }
   });
 
   void load();
-  return h(
-    "section",
-    { "aria-labelledby": "account-notifications" },
-    h("h2", { id: "account-notifications" }, "Notifications"),
-    schedule,
-    h("div", { class: "notify-device" }, status, toggle),
-    sendNow,
-    sendNote,
-    message,
-  );
+  return group("Notifications", [row("This device", deviceNote, toggle), row("Send now", sendNote, sendNow)]);
 }
 
 /** A link to the Settings page, where the notification's time is changed. */
