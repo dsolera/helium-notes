@@ -16,7 +16,7 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { EditorState, Prec, type TransactionSpec } from "@codemirror/state";
-import { crosshairCursor, drawSelection, EditorView, keymap, rectangularSelection, type KeyBinding } from "@codemirror/view";
+import { crosshairCursor, drawSelection, EditorView, keymap, type KeyBinding } from "@codemirror/view";
 import { classHighlighter, tags as t } from "@lezer/highlight";
 import { api } from "./api";
 import { h } from "./dom";
@@ -34,6 +34,7 @@ import {
   toggleTask,
   toggleWrap,
 } from "./editor-commands";
+import { screenColumnSelection } from "./editor-columns";
 import { closeFind, findExtension, findNext, findPrevious, openFind, searchPanelOpen } from "./editor-find";
 import { hangingIndentPlugin } from "./editor-indent";
 import { noteSpacingPlugin } from "./editor-spacing";
@@ -194,15 +195,15 @@ const highlight = HighlightStyle.define([
 
 /**
  * On a computer, column selection: Alt-drag (Option on a Mac; Alt+Shift too, for Linux desktops
- * that move windows with Alt-drag) selects a rectangle of text, one selection per line, the cursor a
- * crosshair while Alt is held. Typing, deleting, copying and pasting then work on every line, and a
+ * that move windows with Alt-drag) selects a rectangle of text as it is on screen, one selection per
+ * row, wrapped lines too (editor-columns.ts), the cursor a crosshair while Alt is held. Typing, deleting, copying and pasting then work on every line, and a
  * column copied pastes line by line into another of the same height (CodeMirror's own). Ctrl+Alt+↑
  * and ↓ add a cursor above or below. Several selections need the editor to draw them; touch screens
  * keep the native ones (see the top of this file), so none of this is there.
  */
 function columnSelection() {
   if (matchMedia("(pointer: coarse)").matches) return [];
-  return [EditorState.allowMultipleSelections.of(true), drawSelection(), rectangularSelection(), crosshairCursor()];
+  return [EditorState.allowMultipleSelections.of(true), drawSelection(), screenColumnSelection, crosshairCursor()];
 }
 
 const theme = EditorView.theme({
