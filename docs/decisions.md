@@ -2,6 +2,8 @@
 
 Choices that are not obvious from the code, with the reasons behind them. Add an entry when a decision is made; update it rather than deleting it when the decision changes.
 
+**This is the complete record.** For everyday work read [decisions-distilled.md](decisions-distilled.md), the same decisions as short rules; come here only when a task needs an entry's details (the reasons, alternatives, measurements or exact edge cases). Every entry added or changed here is also summarised there, under its title.
+
 ## Font: Monaspace Argon everywhere, with ligatures and texture healing (2026-11-30)
 
 **Decision.** The whole interface uses one monospace font, [Monaspace Argon](https://github.com/githubnext/monaspace) (v1.400): rendered notes, the editor, menus, forms and buttons. It replaces IBM Plex Mono (the entry below, kept for its reasons and for how fonts are bundled, which still apply). Its texture healing and all its coding ligatures are on, in both modes.
@@ -75,7 +77,7 @@ If wanted later, Markling could prefer a locally installed "iA Writer Mono" and 
 
 ## Notes folder layout (2026-11-25)
 
-**Decision.** All notes live in `/data/notes/`, in subfolders of any depth. Attachments are ordinary files anywhere in that tree, and the journal is one of its subfolders (`Journal/` by default, see "Journal"). There is no separate `pages/`, `journal/` or `attachments/` folder at the top of the data volume. The rules are in [Requirements.md](../Requirements.md) (Storage, Links, Journal, Attachments, Data folder).
+**Decision.** All notes live in `/data/notes/`, in subfolders of any depth. Attachments are ordinary files anywhere in that tree, and the journal is one of its subfolders (`Journal/` by default, see "Journal"). There is no separate `pages/`, `journal/` or `attachments/` folder at the top of the data volume. The rules are in [requirements.md](requirements.md) (Storage, Links, Journal, Attachments, Data folder).
 
 **Why one tree.** It is how people organise files anyway, and how other Markdown tools (Obsidian, iA Writer, plain folders in git) see them, so the notes folder can be opened in any editor without surprises. Journal notes are ordinary notes and can have attachments like any other, so they belong in the same tree.
 

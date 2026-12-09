@@ -9,7 +9,7 @@ A personal, mobile-first note-taking app that stores notes as plain Markdown fil
 * a daily journal, templates, an attachment manager;
 * an installable app that opens offline, takes quick notes without a connection and receives what other apps share on Android.
 
-The full specification is [Requirements.md](Requirements.md); why things are the way they are is in [docs/decisions.md](docs/decisions.md).
+The full specification is [docs/requirements.md](docs/requirements.md); why things are the way they are is in [docs/decisions-distilled.md](docs/decisions-distilled.md) (short) and [docs/decisions.md](docs/decisions.md) (complete).
 
 ## Run the image
 
@@ -453,7 +453,7 @@ src/server/     Bun + Hono server: API, files, index
 src/client/     Frontend, bundled by Bun (fonts/: bundled Monaspace Argon)
 src/shared/     Used by both: note paths and link resolution, the Markdown parser, the query parser
 docker/         Container entrypoint
-docs/           Development environment, design decisions, known issues, ideas for later
+docs/           Development environment, design decisions, known issues, ideas for later, distilled versions of the large docs
 samples/notes/  Example notes and attachments, for trying Markling and for tests
 samples/templates/  Example note templates
 scripts/        Build scripts

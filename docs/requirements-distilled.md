@@ -1,0 +1,142 @@
+# Requirements, distilled
+
+The specification as short rules, with the same numbers as the complete one, [requirements.md](requirements.md), which other docs and the code cite ("Requirements: 23"). Read that file's requirement only when a task needs its exact behaviour: wording of messages, limits, edge cases.
+
+**Keeping the two in step.** A change of scope is written in requirements.md first, then its line here is added or changed, under the same number. Numbers are never reused or renumbered.
+
+Markling: a personal web app for notes kept as plain Markdown files, one user, one container image.
+
+## Principles
+
+1. Files are the source of truth; any index or cache is rebuilt from them.
+2. Mobile first: Android (Chrome) tested first, iOS (Safari) just as well, desktop comfortable.
+3. Fixed features, no plugins or scripting inside notes.
+4. Small surface: one container, one data volume, one port.
+
+## Functional requirements
+
+### Storage
+
+1. Notes are `.md` files in `notes/`, any depth; name = file name without `.md`, path includes folders. No folder or note differing only in case from one there (writes go to the existing spelling; a name taken in another case is refused; twins made elsewhere stay separate). Dot names and the `ignore` list (default `@eaDir`, `#recycle`) are skipped everywhere.
+2. Attachments are any other file inside `notes/`, linked with relative Markdown links or by name (`![[…]]`, `[[file.ext]]`).
+3. Changes made outside Markling are detected and indexed.
+
+### Viewing and editing
+
+4. View mode by default. Home (`/`) is `Home.md`, not renamed, moved or deleted from Markling, recreated on request. Table of contents (dashes at the right, from three headings, view mode only). "Last changed" under the note from the file's modification time.
+5. Explicit Edit; the place in the note is kept both ways between view mode and the editor.
+6. Autosave after a pause and on hide/close; never overwrites a newer version (conflict instead). Changes made elsewhere are noticed and offered; shown by themselves when the page is idle and nothing is unsaved; never replaced while there are unsaved changes.
+7. Unsaved changes survive a crash and are offered back. A new note can be discarded while editing.
+8. CommonMark + GFM, with: new lines kept as line breaks, `==highlight==`, code colouring in both modes (language names suggested after a fence), lists separated by a blank line stay separate, a Copy button on code blocks.
+9. A well-known maintained editor component (CodeMirror 6). Find and replace (Ctrl+F while editing); column selection with Alt-drag on computers; rich text pasted becomes Markdown.
+10. External links of any protocol are clickable.
+11. Tasks are ticked in view mode. States `[ ]`, `[/]` in progress (counts as open), `[x]`, `[-]` cancelled (closed, not done), set in the editor. Ticking a task with a due date adds `[done: …]`; unticking removes it; typing `[x]` adds nothing.
+
+### Links
+
+12. Wikilinks `[[Name]]`, `[[Name|text]]`, with the folder when names clash; `![[file]]` embeds a file by name (`|alt`, `|300`); `[[file.ext]]` links a file by name; `[[Note#Heading]]` and `[[#Heading]]` link sections. Notes and files are suggested after `[[` and `![[`, written as their shortest link.
+13. A link to a missing note is shown as such; opening it creates the note. New note: a name (date and time at first), a folder and a template; `Default.md` is the default. Templates are managed on `/settings/templates` and edited in the note editor; Default and Journal always listed, never renamed or deleted, with Reset to built-in (enforced by the server).
+14. Backlinks under each note, with the linking line.
+15. Renaming or moving a note updates the links to it everywhere, and its own relative links and by-name links; renaming or moving a file updates links to it. Rename, move and delete from the note's name in view mode; moving offers its own attachments (ticked), deleting offers them (unticked). Empty folders left behind are removed.
+
+### Hashtags
+
+16. `#tags` anywhere outside code; links to their search in view mode; suggested after `#` while editing, most used first.
+17. A tag's page is its search (`/search?q=%23tag`), nested tags included.
+18. Default tags are written in templates (`Default.md` for every new note).
+
+### Attributes
+
+19. `[name: value]`: belongs to its list item, otherwise to the note; shown as `name: value`, linking to its search.
+20. Attributes are indexed and searchable.
+21. Special attributes:
+    * `due` sets a due date; suggestions in the editor (Today, Tomorrow, working days, In a week, In a month, Pick a date…), coloured by how soon outside the editor.
+    * `repeat` (`daily`… `every N …`, `weekdays`, days of the week; suggestions and a Custom… dialog): ticking keeps the task and adds the next one under it.
+    * `location` (`lat, lon`, five decimals): the phone toolbar's pin writes the device's position (HTTPS only); in view mode it opens a map (Google Maps, or `maps` in settings).
+    * Open tasks overdue or due today: a dot on the menu button and favicon, a Due item in the menu, the count in the title and the app badge. Tasks only, never a note's own due date; on the device's date.
+    * Daily Web Push notification of tasks due at `notifications.time` (server's `TZ`), turned on per device on the Account page, with Send now; subscriptions end with the session.
+
+### Search
+
+22. Full-text search over contents, names, tags, attributes and attachment names.
+23. One query syntax for the search box and widgets: words, phrases, `#tag`, `#a,b`, attributes and comparisons, `is:` (task, open, done, doing, cancelled, note, tagged, broken, unresolved), `near:`, `folder:`, `-` to exclude.
+24. Engine: SQLite FTS5, inside the container.
+
+### Journal
+
+25. Today opens today's entry in the editor, from `Journal.md` (the entry's day in its dates). Off unless `journal.folder` is set. A new entry is saved with its template as soon as it opens; Discard deletes it.
+26. Entries are ordinary notes, one per day, named by date in the journal folder; previous/next links skip missing days; `/calendar` shows the month.
+
+### Widgets
+
+27. Fenced blocks rendered in view mode: `query` (any search; settings for title, limit, group, sort, where rows open, whether rows say when they changed; tasks tickable, staying a few seconds after ticking; its own note left out), Todo (`is:open`), `tags` (counts, nested, include/exclude, title linking to their search). No frame; title only when set, one heading level below. Drawn at once from their last results on the device. One description of the settings feeds the parser, Help, editor suggestions (never on a bare fence) and the Widget dialog with a live preview; Fix… on a widget with an error.
+28. Widgets are fixed, built-in features with parameters, not scripts.
+
+### Attachments
+
+29. Attach by paste, drop or picker (camera on phones): saved in `Attachments/` next to the note (an existing `attachments` in any case is used), numbered when the name is taken, a relative link inserted; nameless files get `img-`/`file-` date names. Dropped or picked `.md` files are offered as new notes ("New note from file": numbered when taken, file's date kept; in the editor Create and link, or Insert here). Dropped ZIP files offer Import (or Attach while editing).
+30. Attachment manager: every non-note file, its users, unused and missing files; rename, move, delete with links updated. The menu shows the number of missing files; unused files are not flagged.
+
+### Mobile, PWA and offline
+
+31. Installable PWA.
+32. Mobile layout first: bottom navigation, 44px targets, no hover-only interactions, keyboard and safe areas handled.
+33. Phone toolbar above the keyboard, one scrolling row in a fixed order (task, wikilink, tag, due, attachment, location, heading, undo, then the rest); computers get every button as a second row of the top bar. Undo/Redo dimmed when there is nothing to do. New items written with `*`.
+34. Minimal offline: quick notes written offline are kept and sent later as notes named by date and time; the 50 notes opened last (5 MB) can be read, and are drawn at once from their copy online too. No offline editing of existing notes.
+35. Android share target: whatever is shared becomes a new note (files attached); offline, text becomes a quick note.
+
+### Authentication
+
+36. One user, one password.
+37. Session cookie; failed logins rate-limited per client address (`X-Forwarded-For` only from `MARKLING_TRUSTED_PROXIES`). Only an argon2id hash is stored. First run: a setup code in the log. `markling reset-password` ends every session. Nothing from the data folder is served without a session, except the custom icon. Sessions expire after 30 days unused.
+38. Several devices logged in at once, each its own session, stored in the data volume.
+39. Account page: devices (end one or all others), notifications, password (changing it ends other sessions), storage (space used, ZIP download without index and sessions, Import notes from a ZIP file with a question per conflicting file; a Markling download gives its notes and templates only; ZIP times kept, files owned by the server's user). An ended session wipes everything kept on that device.
+
+### Help
+
+40. Help dialog in the menu: short references (writing, search, widgets, placeholders, shortcuts); the README is the full reference. Every dialog closes on a tap outside.
+41. Keyboard shortcuts: single keys away from fields (`/`, `?`, `n`, `e`, `t`, `g h|j|s`), Ctrl+K search; in the editor Ctrl+Enter/Escape, Ctrl+S, Ctrl+B/I/E, Ctrl+Shift+X, Ctrl+K, Ctrl+F/G. None replaces a browser or system shortcut, except Ctrl+F and Ctrl+G while editing.
+
+### Agent access (agreed, not built)
+
+42. MCP server at `/api/mcp`, opt-in (`mcp.enabled`): search, read, list, tags, create, edit with the version, append to the journal, rename; no delete, no attachment changes. Bearer tokens (by hand or OAuth later), hashed, per interface, revocable; cookies never work there; `reset-password` revokes them.
+
+### REST API (agreed, not built)
+
+43. `/api/v1`, opt-in (`rest.enabled`), same tokens: CRUD for notes and files, search, tags, backlinks, quick capture, append. `If-Match` for changes, never overwriting; documented in `docs/api.md`; `v1` only grows.
+
+## Technical requirements
+
+### Packaging and deployment
+
+1. One container image, run with Docker Compose or plain `docker run`, both supported and documented.
+2. AMD64 by default, ARM64 on request, either built on either host without emulation.
+3. One data volume `/data` holding all application data, and one HTTP port; HTTPS from a reverse proxy.
+4. Configuration: environment variables and `/data/config.yaml` (created commented out). The Settings page edits the file's options in place (keeping comments, refusing when the file changed since, never writing invalid YAML), as rows in groups, each change saved at once.
+5. Runs as a non-root user with configurable `PUID`/`PGID`.
+6. Multi-stage Dockerfile, small image.
+7. Shared notes: one host folder mounted in each person's container (`/data/notes/Shared`); moves across mounts work.
+
+### Data folder
+
+`/data`: `notes/` (with `Home.md`, the journal folder, `Attachments/` folders), `templates/` (`Default.md`, `Journal.md`), `config.yaml`, optional `icon.svg`/`icon.png`, `.auth/` (password, sessions, push keys: not rebuildable), `.index.db` (rebuildable).
+
+### Stack
+
+7. Bun + Hono, TypeScript.
+8. SQLite FTS5.
+9. CodeMirror 6, loaded only for editing.
+10. markdown-it.
+11. One bundled font, Monaspace Argon, never from a CDN.
+
+### Development
+
+12. No tools on the Windows machine; a Linux host on the LAN (the Pi) with Docker, git, tmux and SSH; everything runs in containers.
+13. Daily testing over plain HTTP on the LAN, phones included.
+14. HTTPS features tested on the NAS staging container.
+15. The development environment is never exposed to the internet.
+16. User data is never committed.
+
+## Out of scope
+
+Multiple users in one instance (for now); custom CSS or themes; plugins or scripting; full offline editing and sync; search-syntax suggestions while typing a search (for now); the user's own Widget dialog presets (for now); real-time collaboration.

@@ -1,0 +1,49 @@
+# README, distilled
+
+A map of [README.md](../README.md): what each section documents, what must stay in step with it, and the commands used most. The README is the user's full reference (the Help dialog is the short one). Open a README section only to change it, or when a task needs its exact wording or examples.
+
+**Keeping the two in step.** When a README section is added, removed or changes what it covers, change its line here too. Ordinary edits inside a section (a new search term, a new option's example) need no change here.
+
+## What each section holds, and when to update it
+
+| Section | Holds | Update when |
+|---|---|---|
+| Intro | Feature list; links to Requirements and the decisions | A major feature lands |
+| Run the image | The `/data` volume, Settings saving into `config.yaml`, backup by ZIP download; Compose (`compose.image.yaml`) and `docker run` commands | Ports, volumes, env vars or startup change (both setups, always) |
+| First run and password | Setup code in the log; `reset-password` and `reindex` for both setups | The CLI commands change |
+| Environment variables table | `MARKLING_PORT`, `MARKLING_DATA_DIR`, `PUID`/`PGID`, `MARKLING_TRUSTED_PROXIES`, `TZ` | A variable is added or changes meaning |
+| Behind a reverse proxy | Which address to put in `MARKLING_TRUSTED_PROXIES` | Client-address handling changes |
+| Custom icon | `icon.svg`, `icon.png` in `/data` | Icon routes or rules change |
+| Ignored files | Dot names, the `ignore` option, its default | Skipping rules change |
+| Several people, with shared notes | Compose and `docker run` with a shared mount; owners, first start, links, backups | Anything about mounts or moves across them |
+| Notes and editing | Edit/Done, autosave, conflicts, toolbars, Find and replace, column selection, New note, rename/move/delete, footer, TOC, code blocks | Editing or note-level actions change |
+| Tags and attributes | Tags, attributes, `location` and the `maps` option | Syntax or the map option changes |
+| Links and images | Table of link and embed syntax; resolution rules | Link syntax or resolution changes |
+| Tasks and due dates | Task states, due/repeat suggestions, date formats, `[done: …]`, repeats, the due dot, notifications (`notifications.time`) | Task behaviour or notifications change |
+| Search and widgets | **The full query syntax table**; `query` and `tags` widget settings, suggestions, Widget dialog, Fix… | Any change to `query.ts` or widget settings (keep Help in step too) |
+| Attachments | Attaching, `.md` and ZIP drops, the attachment manager | Attaching or the manager change |
+| Home page | `Home.md` | Home behaviour changes |
+| Templates | Templates page, placeholder table, `Default.md` and Blank | Placeholders or template rules change |
+| Journal | Turning it on (`journal.folder`), Today, `/calendar`, `Journal.md` | Journal behaviour changes |
+| Installing, offline and sharing | PWA install, offline quick notes and recent notes, wipe on logout, Android share target | PWA or offline behaviour changes |
+| Account and devices | Devices, notifications, password, storage, download, Import notes | The Account page changes |
+| Keyboard shortcuts | All shortcuts | A shortcut is added or changed |
+| Development | Dev server (Compose and `docker run`), `TZ` via `.env`, dev `reset-password`/`reindex`, sample notes and templates, typecheck and tests, the index benchmark | Dev setup or scripts change (also docs/dev-environment.md) |
+| Build the image | `build-image.sh` options and pruning, platforms, `copy-image.sh` with `.env.copy`, `docker load` | Build or copy scripts change |
+| Project layout | Top-level folders and files | A top-level folder or file is added |
+
+## Commands used most
+
+```sh
+docker compose up                                      # dev server, port 3000, LAN only
+docker compose run --rm markling bun run typecheck
+docker compose run --rm markling bun run test          # add paths to run some files
+docker compose exec markling bun run reset-password    # dev password
+docker compose exec markling bun run reindex           # dev index
+docker compose run --rm markling bun scripts/bench-index.ts 5000
+mkdir -p data/notes && cp -r --update=none samples/notes/. data/notes/
+scripts/build-image.sh [--platform arm64] [--no-prune]
+scripts/copy-image.sh [--no-build] [--platform arm64]  # destination in .env.copy
+```
+
+In the running image: `/app/markling reset-password` and `/app/markling reindex` (through `docker exec` or `docker compose exec`).

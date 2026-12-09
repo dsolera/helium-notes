@@ -1,6 +1,19 @@
 # Markling
 
-Personal note-taking app. The spec is [Requirements.md](Requirements.md): read it before adding features, and keep it in sync when scope changes.
+Personal note-taking app. The spec is docs/requirements.md: read its distilled version before adding features, and keep both in sync when scope changes (see Docs below).
+
+## Docs: distilled and complete
+
+- The three large docs each have a distilled version for everyday tasks, and the complete one for when very specific details are required:
+
+  | Distilled (read for everyday tasks) | Complete (read only the part a task needs) |
+  |---|---|
+  | [docs/requirements-distilled.md](docs/requirements-distilled.md) | [docs/requirements.md](docs/requirements.md), the spec |
+  | [docs/decisions-distilled.md](docs/decisions-distilled.md) | [docs/decisions.md](docs/decisions.md), every design decision with its reasons |
+  | [docs/readme-distilled.md](docs/readme-distilled.md) | [README.md](README.md), the user's full reference |
+
+  Never read a complete file whole: open only the requirement, entry or section needed.
+- Keep each pair up to date in the same commit. The complete file changes first; then the distilled one: a requirement's line under the same number (numbers never reused); a decision's summary (a line or a few, naming its entry) under the matching topic, rewritten when the decision is reversed (decisions.md keeps the history); a README section added, removed or changing what it covers, in the README map.
 
 ## Environment
 
@@ -17,7 +30,7 @@ Personal note-taking app. The spec is [Requirements.md](Requirements.md): read i
 - Mobile first: design and test layouts for phones, then widen for desktop.
 - Content (notes, attachments, anything from the data folder) is served only through `/api` routes, which require a session by default. Never add a top-level route or static file serving for data. The route table and the public API paths are pinned in `src/server/server.test.ts`: changing them must be a deliberate, reviewed decision.
 - No plugin system or scripting inside notes; features are built in.
-- One font everywhere: Monaspace Argon, bundled, with texture healing and ligatures on (see [docs/decisions.md](docs/decisions.md), which also records other design decisions). Use `var(--font-mono)`; never add another font or load one from a CDN, and never set `letter-spacing` on text (it turns ligatures off). Only weights 400 and 600 exist: use `var(--weight-strong)` for bold, never 700.
+- One font everywhere: Monaspace Argon, bundled, with texture healing and ligatures on (see the design decisions). Use `var(--font-mono)`; never add another font or load one from a CDN, and never set `letter-spacing` on text (it turns ligatures off). Only weights 400 and 600 exist: use `var(--weight-strong)` for bold, never 700.
 - Note and folder names start with a capital letter (`Projects/Garden plan`) in the samples, examples, docs and tests; attachments keep their own names.
 - Never commit notes or other user data (`data/` is ignored, except the empty `data/.gitkeep`, which keeps the folder owned by the user in a fresh clone).
 - Line endings are LF (`.gitattributes`); shell scripts must stay LF.

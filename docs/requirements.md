@@ -4,6 +4,8 @@
 
 Markling is built for one person. It should be simple to run, simple to understand and simple to change.
 
+This is the complete specification. [requirements-distilled.md](requirements-distilled.md) has every requirement, under the same number, as a short rule; the two change together.
+
 ## Principles
 
 1. **Files are the source of truth.** Every note and attachment is an ordinary file. Any index or cache is disposable and is rebuilt from the files.
@@ -179,7 +181,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 
 ### Agent access
 
-*Agreed, not built yet: the design and its phases are in [docs/decisions.md](docs/decisions.md), "Agent access through MCP".*
+*Agreed, not built yet: the design and its phases are in [decisions.md](decisions.md), "Agent access through MCP".*
 
 42. An AI agent can work with the notes through an **MCP server built into Markling** (`/api/mcp`, MCP's Streamable HTTP transport), never by reading or writing the notes folder directly. Through it the agent searches (the full query syntax of requirement 23), reads and lists notes and tags, creates notes, edits them (replacing a note needs the version it read, so an edit never overwrites a newer one, as in requirement 6), appends to today's journal entry and renames or moves notes (with their links updated, as in requirement 15). It cannot delete notes or change attachments.
     * **Off unless turned on** in `config.yaml` (`mcp.enabled: true`), read again at every use like the other options. While it is off, `/api/mcp` and everything that serves it answers as if it did not exist, and no token works.
@@ -189,7 +191,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 
 ### REST API
 
-*Agreed, not built yet: the design is in [docs/decisions.md](docs/decisions.md), "REST API". It comes after agent access (42), on what that builds.*
+*Agreed, not built yet: the design is in [decisions.md](decisions.md), "REST API". It comes after agent access (42), on what that builds.*
 
 43. A public, documented, versioned **REST API** at `/api/v1`, for scripts, phone shortcuts and anything that cannot speak MCP: create, read, update, rename or move, and delete notes and attachments; search (the full query syntax of requirement 23), tags, backlinks; quick capture into a new note, appending to a note and to today's journal entry.
     * **Off unless turned on** in `config.yaml` (`rest.enabled: true`), separately from MCP, read again at every use. While it is off, every `/api/v1` path answers as if it did not exist.
@@ -235,7 +237,7 @@ Markling is built for one person. It should be simple to run, simple to understa
 8. Index and search: SQLite with FTS5.
 9. Editor: CodeMirror 6, loaded only when entering edit mode.
 10. Markdown rendering: an actively maintained CommonMark/GFM renderer (markdown-it or remark).
-11. Font: one monospace font, Monaspace Argon, for the whole interface, so a note looks the same in the editor and in view mode, with its texture healing and coding ligatures on in both. It is bundled and served by Markling, never loaded from a CDN. See [docs/decisions.md](docs/decisions.md).
+11. Font: one monospace font, Monaspace Argon, for the whole interface, so a note looks the same in the editor and in view mode, with its texture healing and coding ligatures on in both. It is bundled and served by Markling, never loaded from a CDN. See [decisions.md](decisions.md).
 
 ### Development
 
