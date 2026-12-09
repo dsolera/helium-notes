@@ -33,7 +33,7 @@ const WRITING: Row[] = [
   ["[[report.pdf]]", "a link to a file by name, never shown in place"],
   ["#tag", "a tag; #garden/veg is under #garden"],
   ["[status: active]", "an attribute: of the note, or of the list item it is in"],
-  ["[due: 2026-12-15]", "a due date, for a note or a task (2026/12/15 works too). Open tasks overdue or due today put a dot on the menu"],
+  ["[due: 2026-12-15]", "a due date, for a note or a task (2026/12/15 works too). While editing, [due: offers dates (today, tomorrow, in a week…) and Pick a date…; tap a due date to change it. Open tasks overdue or due today put a dot on the menu"],
   ["- [ ] task", "a task, ticked in view mode; ticking one with a due date adds [done: today's date]. Typing [ after a list marker offers the four boxes"],
   ["- [/] task", "in progress (partly done): still open, in the Todo widget and the menu's dot. Ticking it makes it done"],
   ["- [-] task", "cancelled: closed but not done, grey and struck through. Unticking it opens it again"],

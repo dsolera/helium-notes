@@ -6,8 +6,9 @@
  * so a note looks the same in both. Native selection and caret are kept (no drawSelection):
  * they behave best with the Android and iOS on-screen keyboards.
  */
-import { autocompletion, startCompletion } from "@codemirror/autocomplete";
+import { autocompletion, completionStatus, startCompletion } from "@codemirror/autocomplete";
 import { taskCompletion } from "./task-completion";
+import { dueCompletion, dueValueAt } from "./due-completion";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, redo, redoDepth, undo, undoDepth } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
@@ -314,10 +315,11 @@ export function createEditor(
         markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight, Hashtag, Attribute, Embed, TaskStates] }),
         // After #, the tags of every note, most used first (tag-completion.ts). After [[ or ![[,
         // the notes and files (link-completion.ts). After a list marker and [, the task boxes
-        // (task-completion.ts).
+        // (task-completion.ts). In a [due: …] value, dates (due-completion.ts).
         autocompletion({
           override: [
             taskCompletion,
+            (context) => dueCompletion(context),
             tagCompletion(() => api<{ tags: TagCount[] }>("GET", "/api/tags").then((r) => r.tags)),
             linkCompletion(options.path ?? "", () =>
               api<{ notes: { path: string }[]; files?: string[] }>("GET", "/api/notes").then((r) => ({
@@ -348,6 +350,13 @@ export function createEditor(
           if (!update.transactions.length) return;
           const can: [boolean, boolean] = [undoDepth(update.state) > 0, redoDepth(update.state) > 0];
           if (can[0] !== undoRedo[0] || can[1] !== undoRedo[1]) options.onHistory?.(...(undoRedo = can));
+        }),
+        // A due date tapped: its suggestions, to change it (due-completion.ts).
+        EditorView.updateListener.of((update) => {
+          if (!update.transactions.some((tr) => tr.isUserEvent("select.pointer"))) return;
+          const { main } = update.state.selection;
+          if (!main.empty || !dueValueAt(update.state, main.head) || completionStatus(update.state)) return;
+          setTimeout(() => startCompletion(update.view));
         }),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
@@ -431,8 +440,8 @@ export function createEditor(
           codeblock: insertCodeBlock,
         }[action];
         view.dispatch(command(view.state));
-        // The toolbar's # and [[ ]] are not typing: ask for the suggestions.
-        if (action === "tag" || action === "wikilink") startCompletion(view);
+        // The toolbar's #, [[ ]] and due date are not typing: ask for the suggestions.
+        if (action === "tag" || action === "wikilink" || action === "due") startCompletion(view);
       }
       view.focus();
     },

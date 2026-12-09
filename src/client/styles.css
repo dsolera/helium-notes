@@ -3741,3 +3741,15 @@ button.icon-only {
     background: var(--due-overdue-bg);
   }
 }
+
+/* The date field behind "Pick a date…" in the due-date suggestions (due-completion.ts): only its
+   picker shows, opened at the date being changed. */
+.due-picker {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
