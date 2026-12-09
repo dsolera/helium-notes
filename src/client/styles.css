@@ -252,6 +252,11 @@ html:has(.menu:popover-open) {
   pointer-events: none;
 }
 
+/* A template is always in the editor (template-view.ts): its name still renames or deletes it. */
+.is-editing:has(.template-page) .title-button {
+  pointer-events: auto;
+}
+
 .icon-button {
   display: inline-flex;
   align-items: center;
@@ -688,6 +693,42 @@ button.danger {
   padding: 0.75rem 0;
   background: var(--bg);
   border-top: 1px solid var(--border);
+}
+
+/* Templates, at the bottom of the Settings page: a link to their own page, under the Save bar. */
+.settings-templates {
+  margin-top: 2rem;
+}
+
+/* The Templates page (template-view.ts): a line about them, New template, then the list. */
+.templates-page > p {
+  margin: 0 0 1rem;
+}
+
+.templates-page .template-list {
+  margin-top: 1.25rem;
+}
+
+/* Under a template being edited: what it is for, the placeholders, and Reset for Default and Journal. */
+.template-footer {
+  margin-top: 1.5rem;
+}
+
+.template-footer p {
+  margin: 0 0 0.5rem;
+}
+
+.template-footer button {
+  margin-top: 0.5rem;
+}
+
+/*
+ * A placeholder in a template being edited ({{title}}): in the accent colour, as a link's text,
+ * in a heading too (whose own colour is on spans inside the mark).
+ */
+.cm-content .cm-template-placeholder,
+.cm-content .cm-template-placeholder * {
+  color: var(--accent);
 }
 
 /* Notifications (notifications.ts): this device's state, its button at the end, as a device's row. */

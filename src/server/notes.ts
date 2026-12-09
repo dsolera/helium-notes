@@ -12,7 +12,22 @@ import { matchFolders, matchPath } from "./folders";
 import { HOME_PATH } from "../shared/home";
 import { attachmentsFolderOf, isAttachmentsFolder, noteFolder } from "../shared/links";
 import { attachmentName, attachmentsDirName, isNoteName, MAX_ATTACHMENT_BYTES, numberedName, validAttachmentPath } from "./attachments";
-import { BLANK_TEMPLATE, fillTemplate, listTemplates, readDefaultTemplate, readJournalTemplate, readTemplate } from "./templates";
+import {
+  BLANK_TEMPLATE,
+  builtInTemplate,
+  fillTemplate,
+  fixedNameLike,
+  listTemplateItems,
+  listTemplates,
+  MAX_TEMPLATE_BYTES,
+  readDefaultTemplate,
+  readJournalTemplate,
+  readTemplate,
+  templateFile,
+  TEMPLATES_DIR,
+  validName,
+  writableTemplateFile,
+} from "./templates";
 import { ignoreTest, readIgnoreTest, readSettings, type IgnoreTest } from "./settings";
 import { entryDate } from "../shared/journal";
 import { localDate } from "../shared/values";
@@ -109,7 +124,7 @@ export async function resolveWritablePath(notesDir: string, relative: string): P
  * Replaces a file's content atomically: written to a hidden temporary file next to it, then
  * renamed over it, so a crash never leaves a half-written note. Keeps the file's permissions.
  */
-async function writeAtomically(file: string, content: string): Promise<void> {
+export async function writeAtomically(file: string, content: string): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
   const tmp = join(dirname(file), `.markling-${randomBytes(6).toString("hex")}.tmp`);
   try {
@@ -282,8 +297,134 @@ export function notesRoutes(dataDir: string, index: NoteIndex) {
     return c.json({ notes: entries, files: files.map((f) => f.path) });
   });
 
-  /** `GET /api/templates`: the templates' names, for the New note dialog (templates.ts). */
-  r.get("/templates", async (c) => c.json({ templates: await listTemplates(dataDir) }));
+  /**
+   * `GET /api/templates`: the templates' names, for the New note dialog, and `items`, for the
+   * Templates page: Default and Journal first, with or without their file (templates.ts).
+   */
+  r.get("/templates", async (c) =>
+    c.json({ templates: await listTemplates(dataDir), items: await listTemplateItems(dataDir) }, 200, { "Cache-Control": "no-store" }),
+  );
+
+  /**
+   * Whether `name` can be a new template's name, or why not: refused outright (`invalid_name`),
+   * Default or Journal in another case (`reserved`), or the name of another template, ignoring
+   * case (`taken`). `except` is the template being renamed: its own name in another case is fine.
+   */
+  async function newTemplateName(name: string, except?: string): Promise<"invalid_name" | "reserved" | "taken" | null> {
+    if (!validName(name)) return "invalid_name";
+    const fixed = fixedNameLike(name);
+    if (fixed && fixed !== name) return "reserved";
+    const lower = name.toLowerCase();
+    const names = await listTemplates(dataDir);
+    if (names.some((n) => n.toLowerCase() === lower && n !== except)) return "taken";
+    // Anything else under that name (a folder, a file with an odd name): not a template's place.
+    if (name !== except && (await stat(join(dataDir, TEMPLATES_DIR, name + ".md")).catch(() => null))) return "taken";
+    return null;
+  }
+
+  /**
+   * `GET /api/template/source?name=…`: a template as written, its placeholders not filled, for the
+   * Templates page: `{content, version, builtIn}`. `version` is null when there is no file (Default
+   * or Journal, then their built-in text); `builtIn` is the text Reset puts back (null for others).
+   */
+  r.get("/template/source", async (c) => {
+    const name = c.req.query("name") ?? "";
+    const builtIn = builtInTemplate(name);
+    const text = await readTemplate(dataDir, name);
+    if (text === null && builtIn === null) return c.json({ error: "not_found" }, 404);
+    return c.json({ content: text ?? builtIn, version: text === null ? null : noteVersion(text), builtIn }, 200, {
+      "Cache-Control": "no-store",
+    });
+  });
+
+  /**
+   * Saves a template: `PUT /api/template/source?name=…` with `{content, base}`, as a note is saved
+   * (`PUT /api/note`). `base` null creates it, refused when the name is taken (in any case). A
+   * file changed since `base` is never overwritten: 409 with the current version and content.
+   * Default and Journal without their file are created by a save with no base.
+   */
+  let templateWriting = Promise.resolve();
+  r.put("/template/source", async (c) => {
+    const name = c.req.query("name") ?? "";
+    const body = (await c.req.json().catch(() => null)) as { content?: unknown; base?: unknown } | null;
+    if (!body || typeof body.content !== "string" || !(typeof body.base === "string" || body.base === null)) {
+      return c.json({ error: "invalid_request" }, 400);
+    }
+    const { content, base } = body as { content: string; base: string | null };
+    if (Buffer.byteLength(content) > MAX_TEMPLATE_BYTES) return c.json({ error: "too_large" }, 413);
+    if (!validName(name)) return c.json({ error: "invalid_name" }, 400);
+    const result = templateWriting.then(async () => {
+      const existing = await templateFile(dataDir, name);
+      if (!existing) {
+        const refused = await newTemplateName(name);
+        if (refused) return c.json({ error: refused }, refused === "taken" ? 409 : 400);
+      }
+      const current = existing ? await Bun.file(existing).text().catch(() => null) : null;
+      const currentVersion = current === null ? null : noteVersion(current);
+      if (currentVersion !== base) return c.json({ error: "conflict", version: currentVersion, content: current }, 409);
+      const file = existing ?? (await writableTemplateFile(dataDir, name));
+      if (!file) return c.json({ error: "invalid_name" }, 400);
+      await writeAtomically(file, content);
+      return c.json({ name, version: noteVersion(content) });
+    });
+    templateWriting = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  });
+
+  /**
+   * `POST /api/template/rename` with `{from, to}`. Default and Journal are never renamed (403),
+   * and no template takes their names, or another template's, in any case. A change of case only
+   * is a rename too. A symbolic link is renamed itself, not the file it points to.
+   */
+  r.post("/template/rename", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { from?: unknown; to?: unknown } | null;
+    if (!body || typeof body.from !== "string" || typeof body.to !== "string") return c.json({ error: "invalid_request" }, 400);
+    const { from, to } = body as { from: string; to: string };
+    if (fixedNameLike(from) === from) return c.json({ error: "fixed" }, 403);
+    const result = templateWriting.then(async () => {
+      if (!(await templateFile(dataDir, from))) return c.json({ error: "not_found" }, 404);
+      if (to === from) return c.json({ name: to });
+      const refused = await newTemplateName(to, from);
+      if (refused) return c.json({ error: refused }, refused === "taken" ? 409 : 400);
+      const dir = await realpath(join(dataDir, TEMPLATES_DIR));
+      await moveFile(join(dir, from + ".md"), join(dir, to + ".md"));
+      return c.json({ name: to });
+    });
+    templateWriting = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  });
+
+  /**
+   * `DELETE /api/template?name=…` with `{base}`, the version deleted: refused (409) when the file
+   * changed since. Default and Journal are never deleted (403): their Reset puts the built-in text
+   * back instead. Notes made from a template keep what it gave them.
+   */
+  r.delete("/template", async (c) => {
+    const name = c.req.query("name") ?? "";
+    const body = (await c.req.json().catch(() => null)) as { base?: unknown } | null;
+    if (!body || typeof body.base !== "string") return c.json({ error: "invalid_request" }, 400);
+    const base = body.base;
+    if (fixedNameLike(name) === name) return c.json({ error: "fixed" }, 403);
+    const result = templateWriting.then(async () => {
+      if (!(await templateFile(dataDir, name))) return c.json({ error: "not_found" }, 404);
+      const content = await Bun.file(join(dataDir, TEMPLATES_DIR, name + ".md")).text();
+      if (noteVersion(content) !== base) return c.json({ error: "conflict", version: noteVersion(content), content }, 409);
+      // The link itself, when it is one: never the file it points to.
+      await rm(join(await realpath(join(dataDir, TEMPLATES_DIR)), name + ".md"));
+      return c.json({ name });
+    });
+    templateWriting = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  });
 
   /**
    * `GET /api/template?name=…&title=…`: the text a new note starts with, from that template, its

@@ -1,9 +1,13 @@
 /**
  * Note templates (Requirements: 13, 18, 25). Templates are Markdown files in `/data/templates/`,
  * next to the notes rather than inside them: they are not indexed, so their tasks, tags and words
- * never show up in searches and widgets. Markling only reads them; they are edited on disk for
- * now. The file name is the template's name (`Meeting.md`: "Meeting"). Tags a new note should
- * have are written in its template.
+ * never show up in searches and widgets. They are created, edited, renamed and deleted on the
+ * Templates page (the routes in notes.ts), or on disk. The file name is the template's name
+ * (`Meeting.md`: "Meeting"). Tags a new note should have are written in its template.
+ *
+ * Default and Journal (FIXED_NAMES) are always listed, with or without their file, and can be
+ * edited but neither renamed nor deleted from the app, and no other template takes their names in
+ * another case. Without their file, their built-in text is used, and saving one writes the file.
  *
  * `Default.md`, when there is one, is the default template: chosen at first in the New note
  * dialog, and what a note starts as when a link to a missing note is opened. Without it, the
@@ -22,7 +26,7 @@
  * - `{{time}}`: the time now, `HH:MM`.
  * Anything else between `{{` and `}}` stays as written: no scripting (Requirements: 28).
  */
-import { readdir, readFile, realpath, stat } from "node:fs/promises";
+import { mkdir, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { localDate } from "../shared/values";
 
@@ -54,11 +58,24 @@ export const JOURNAL_TEMPLATE = `## {{weekday}} {{date}}
 
 `;
 
-/** Largest template read: templates are short. */
-const MAX_TEMPLATE_BYTES = 256 * 1024;
+/** Default and Journal: always listed, never renamed or deleted from the app. */
+export const FIXED_NAMES: readonly string[] = [DEFAULT_NAME, JOURNAL_NAME];
+
+/** A fixed template's built-in text (used without its file, and by Reset), or null for another name. */
+export function builtInTemplate(name: string): string | null {
+  return name === DEFAULT_NAME ? BLANK_TEMPLATE : name === JOURNAL_NAME ? JOURNAL_TEMPLATE : null;
+}
+
+/** The fixed name `name` is, ignoring case ("default": Default), or null. */
+export function fixedNameLike(name: string): string | null {
+  return FIXED_NAMES.find((f) => f.toLowerCase() === name.toLowerCase()) ?? null;
+}
+
+/** Largest template read or saved: templates are short. */
+export const MAX_TEMPLATE_BYTES = 256 * 1024;
 
 /** Whether `name` may be a template's name: one file name in the templates folder, not hidden. */
-function validName(name: string): boolean {
+export function validName(name: string): boolean {
   return name.length > 0 && name.length <= 200 && !/[/\\\0]/.test(name) && !name.startsWith(".") && name.trim() === name;
 }
 
@@ -77,17 +94,75 @@ export async function listTemplates(dataDir: string): Promise<string[]> {
  * also through a symbolic link.
  */
 export async function readTemplate(dataDir: string, name: string): Promise<string | null> {
+  const file = await templateFile(dataDir, name);
+  if (!file) return null;
+  try {
+    if ((await stat(file)).size > MAX_TEMPLATE_BYTES) return null;
+    return await readFile(file, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A template's file, when there is one: its real path, inside the templates folder (also through
+ * a symbolic link), or null.
+ */
+export async function templateFile(dataDir: string, name: string): Promise<string | null> {
   if (!validName(name)) return null;
   try {
     const root = await realpath(join(dataDir, TEMPLATES_DIR));
     const real = await realpath(join(root, name + ".md"));
     if (!real.startsWith(root + sep)) return null;
-    const info = await stat(real);
-    if (!info.isFile() || info.size > MAX_TEMPLATE_BYTES) return null;
-    return await readFile(real, "utf8");
+    return (await stat(real)).isFile() ? real : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * Where a template is written: its file (templateFile), or, when there is none, a new one in the
+ * templates folder, created if missing. Null for a name refused, or a link that leaves the folder.
+ */
+export async function writableTemplateFile(dataDir: string, name: string): Promise<string | null> {
+  if (!validName(name)) return null;
+  const existing = await templateFile(dataDir, name);
+  if (existing) return existing;
+  try {
+    await mkdir(join(dataDir, TEMPLATES_DIR), { recursive: true });
+    const root = await realpath(join(dataDir, TEMPLATES_DIR));
+    const target = join(root, name + ".md");
+    // Something there that is not a template file (a folder, a link out of the folder): refused.
+    if (await stat(target).catch(() => null)) return null;
+    return target;
+  } catch {
+    return null;
+  }
+}
+
+/** A template in the Templates page's list. */
+export interface TemplateItem {
+  name: string;
+  /** Default or Journal: never renamed or deleted from the app. */
+  fixed: boolean;
+  /** Whether its file is there (a fixed one without it uses its built-in text). */
+  exists: boolean;
+  /** Its first line with text, to recognise it by (often its heading). */
+  firstLine: string;
+}
+
+/** Every template, Default and Journal first (with or without their file), then the others by name. */
+export async function listTemplateItems(dataDir: string): Promise<TemplateItem[]> {
+  const names = await listTemplates(dataDir);
+  const others = names.filter((n) => !FIXED_NAMES.includes(n));
+  return Promise.all(
+    [...FIXED_NAMES, ...others].map(async (name) => {
+      const exists = (await templateFile(dataDir, name)) !== null;
+      const shown = (await readTemplate(dataDir, name)) ?? builtInTemplate(name) ?? "";
+      const firstLine = shown.split("\n").find((l) => l.trim())?.trim().slice(0, 200) ?? "";
+      return { name, fixed: FIXED_NAMES.includes(name), exists, firstLine };
+    }),
+  );
 }
 
 /** The default template: `Default.md` when there is one, the built-in blank one otherwise. */

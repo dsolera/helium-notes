@@ -10,7 +10,7 @@ import { TEST_HASH_COST } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
 import { moveTarget, noteVersion } from "./notes";
-import { JOURNAL_TEMPLATE } from "./templates";
+import { BLANK_TEMPLATE, JOURNAL_TEMPLATE } from "./templates";
 import { localDate } from "../shared/values";
 import { copySamples } from "./test-samples";
 
@@ -302,6 +302,100 @@ describe("templates", () => {
   });
 });
 
+describe("managing templates", () => {
+  const dir = () => join(dataDir, "templates");
+  const send = (method: string, path: string, body: unknown) =>
+    Promise.resolve(
+      api.fetch(
+        new Request(`http://markling.test${path}`, { method, headers: { "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify(body) }),
+        {},
+      ),
+    );
+  const source = async (name: string) =>
+    (await (await get(`/api/template/source?name=${q(name)}`)).json()) as { content: string; version: string | null; builtIn: string | null };
+  const save = (name: string, content: string, base: string | null) => send("PUT", `/api/template/source?name=${q(name)}`, { content, base });
+  const items = async () =>
+    ((await (await get("/api/templates")).json()) as { items: { name: string; fixed: boolean; exists: boolean; firstLine: string }[] }).items;
+  const files = async () => (await readdir(dir()).catch(() => [])).sort();
+  const withTemplates = async (body: () => Promise<void>) => {
+    await mkdir(dir(), { recursive: true });
+    try {
+      await body();
+    } finally {
+      await rm(dir(), { recursive: true, force: true });
+    }
+  };
+
+  test("Default and Journal are always listed first, built-in without their file", () =>
+    withTemplates(async () => {
+      await writeFile(join(dir(), "Meeting.md"), "\n# {{title}}\n");
+      await writeFile(join(dir(), "Agenda.md"), "");
+      expect(await items()).toEqual([
+        { name: "Default", fixed: true, exists: false, firstLine: "## {{title}}" },
+        { name: "Journal", fixed: true, exists: false, firstLine: "## {{weekday}} {{date}}" },
+        { name: "Agenda", fixed: false, exists: true, firstLine: "" },
+        { name: "Meeting", fixed: false, exists: true, firstLine: "# {{title}}" },
+      ]);
+      expect(await source("Default")).toEqual({ content: BLANK_TEMPLATE, version: null, builtIn: BLANK_TEMPLATE });
+      expect(await source("Meeting")).toEqual({ content: "\n# {{title}}\n", version: noteVersion("\n# {{title}}\n"), builtIn: null });
+      expect((await get(`/api/template/source?name=Nowhere`)).status).toBe(404);
+    }));
+
+  test("saved as notes are: created with no base, refused when changed since", () =>
+    withTemplates(async () => {
+      let res = await save("Meeting", "# {{title}}\n", null);
+      expect(res.status).toBe(200);
+      const { version } = (await res.json()) as { version: string };
+      expect(await readFile(join(dir(), "Meeting.md"), "utf8")).toBe("# {{title}}\n");
+      // A new one with a name taken, in any case.
+      expect((await save("Meeting", "x", null)).status).toBe(409);
+      expect((await save("meeting", "x", null)).status).toBe(409);
+      expect((await save("Meeting", "# {{title}}\n\n#meeting\n", version)).status).toBe(200);
+      res = await save("Meeting", "lost", version);
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: "conflict", version: noteVersion("# {{title}}\n\n#meeting\n"), content: "# {{title}}\n\n#meeting\n" });
+      // Default without its file: written by a save with no base.
+      expect((await save("Default", "# {{title}}\n\n#inbox\n", null)).status).toBe(200);
+      expect(await files()).toEqual(["Default.md", "Meeting.md"]);
+      expect((await save("default", "x", null)).status).toBe(400);
+      expect((await save("JOURNAL", "x", null)).status).toBe(400);
+      for (const name of ["../config", ".hidden", "a/b", " Lead"]) expect((await save(name, "x", null)).status).toBe(400);
+      expect((await save("Big", "x".repeat(256 * 1024 + 1), null)).status).toBe(413);
+    }));
+
+  test("other templates are renamed, also in case only; never onto another or a fixed name", () =>
+    withTemplates(async () => {
+      for (const n of ["Default", "Meeting", "Plan"]) await writeFile(join(dir(), `${n}.md`), n);
+      const rename = (from: string, to: string) => send("POST", "/api/template/rename", { from, to });
+      expect((await rename("Default", "Main")).status).toBe(403);
+      expect((await rename("Journal", "Diary")).status).toBe(403);
+      expect((await rename("Meeting", "plan")).status).toBe(409);
+      expect((await rename("Meeting", "journal")).status).toBe(400);
+      expect((await rename("Meeting", "../Out")).status).toBe(400);
+      expect((await rename("Nowhere", "Other")).status).toBe(404);
+      expect((await rename("Meeting", "Team meeting")).status).toBe(200);
+      expect((await rename("Plan", "PLAN")).status).toBe(200);
+      expect(await files()).toEqual(["Default.md", "PLAN.md", "Team meeting.md"]);
+      expect(await readFile(join(dir(), "Team meeting.md"), "utf8")).toBe("Meeting");
+    }));
+
+  test("deleted with the version seen; never Default or Journal, nor the file a link points to", () =>
+    withTemplates(async () => {
+      for (const n of ["Default", "Meeting"]) await writeFile(join(dir(), `${n}.md`), n);
+      await writeFile(join(dataDir, "outside.md"), "outside");
+      await symlink(join(dataDir, "outside.md"), join(dir(), "Linked.md"));
+      const remove = (name: string, base: string) => send("DELETE", `/api/template?name=${q(name)}`, { base });
+      expect((await remove("Default", noteVersion("Default"))).status).toBe(403);
+      expect((await remove("Meeting", noteVersion("old"))).status).toBe(409);
+      expect((await remove("Meeting", noteVersion("Meeting"))).status).toBe(200);
+      // A link out of the folder is no template: not found, and the file stays.
+      expect((await remove("Linked", noteVersion("outside"))).status).toBe(404);
+      expect(await readFile(join(dataDir, "outside.md"), "utf8")).toBe("outside");
+      expect(await files()).toEqual(["Default.md", "Linked.md"]);
+      await rm(join(dataDir, "outside.md"));
+    }));
+});
+
 describe("note version", () => {
   test("the version alone, the same as with the content; 404 for no note, hidden or outside", async () => {
     const full = await read("Welcome");
@@ -386,6 +480,7 @@ describe("without a session", () => {
     `/api/file?path=${q("Attachments/hills-at-sunset.png")}`,
     "/api/templates",
     "/api/template?title=x",
+    "/api/template/source?name=Default",
     "/api/journal",
   ])("%s is refused", async (path) => {
     const res = await get(path, false);

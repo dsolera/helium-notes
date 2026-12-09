@@ -19,29 +19,38 @@ export interface DraftStore {
   remove(path: string): void;
 }
 
-export const drafts: DraftStore = {
-  get(path) {
-    try {
-      const raw = localStorage.getItem(PREFIX + path);
-      if (!raw) return null;
-      const d = JSON.parse(raw) as Draft;
-      return typeof d.content === "string" ? d : null;
-    } catch {
-      return null;
-    }
-  },
-  set(path, draft) {
-    try {
-      localStorage.setItem(PREFIX + path, JSON.stringify(draft));
-    } catch {
-      // Storage full or unavailable: the edits are still saved to the server.
-    }
-  },
-  remove(path) {
-    try {
-      localStorage.removeItem(PREFIX + path);
-    } catch {
-      // Nothing to remove.
-    }
-  },
-};
+/** A store of drafts kept under `prefix` in localStorage. */
+function draftStore(prefix: string): DraftStore {
+  return {
+    get(path) {
+      try {
+        const raw = localStorage.getItem(prefix + path);
+        if (!raw) return null;
+        const d = JSON.parse(raw) as Draft;
+        return typeof d.content === "string" ? d : null;
+      } catch {
+        return null;
+      }
+    },
+    set(path, draft) {
+      try {
+        localStorage.setItem(prefix + path, JSON.stringify(draft));
+      } catch {
+        // Storage full or unavailable: the edits are still saved to the server.
+      }
+    },
+    remove(path) {
+      try {
+        localStorage.removeItem(prefix + path);
+      } catch {
+        // Nothing to remove.
+      }
+    },
+  };
+}
+
+/** Notes' drafts, by the note's path. */
+export const drafts: DraftStore = draftStore(PREFIX);
+
+/** Templates' drafts (template-view.ts), by the template's name: apart from notes', whatever their names. */
+export const templateDrafts: DraftStore = draftStore("markling:template-draft:");

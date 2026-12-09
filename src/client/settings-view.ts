@@ -11,6 +11,7 @@ import { h } from "./dom";
 import { folderOptions, suggestFolders } from "./folder-suggest";
 import { journalInfo } from "./journal";
 import { showToast } from "./toast";
+import { TEMPLATES_PAGE } from "./template-view";
 import type { NoteEntry, View } from "./views";
 import {
   configOption,
@@ -253,11 +254,19 @@ export function settingsView(): View {
     }
   }
 
+  // Templates are files of their own, not settings: a page of their own, linked from here.
+  const templates = h(
+    "section",
+    { class: "settings settings-templates", "aria-labelledby": "settings-templates" },
+    h("h2", { id: "settings-templates" }, "Templates"),
+    h("p", {}, "What new notes and journal entries start from."),
+    h("a", { href: TEMPLATES_PAGE, "data-nav": true, class: "button-link" }, "Edit templates"),
+  );
   const loading = h("p", { class: "muted" }, "Loading…");
   const content = h("div", { class: "settings-page" }, loading);
   void api<ConfigState>("GET", "/api/config").then(
     (s) => {
-      content.replaceChildren(form);
+      content.replaceChildren(form, templates);
       show(s);
     },
     (err) => (loading.textContent = errorMessage(err)),

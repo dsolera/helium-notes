@@ -41,6 +41,7 @@ import { hangingIndentPlugin } from "./editor-indent";
 import { noteSpacingPlugin } from "./editor-spacing";
 import { htmlToMarkdown } from "./paste-html";
 import { linkCompletion } from "./link-completion";
+import { placeholderCompletion, placeholderMarks } from "./placeholder-completion";
 import { tagCompletion, type TagCount } from "./tag-completion";
 import { changedRange } from "./text-diff";
 import {
@@ -118,6 +119,8 @@ export interface EditorOptions {
   findHost?: HTMLElement;
   /** The Find bar opened or closed (the toolbar's Find button shows it). */
   onFind?: (open: boolean) => void;
+  /** A template (template-view.ts): its placeholders suggested after `{{`, and marked. */
+  template?: boolean;
 }
 
 /** Nests or un-nests the selected list items (nestList); false when it does not apply. */
@@ -372,6 +375,7 @@ export function createEditor(
         // line, the widgets and their settings (widget-completion.ts).
         autocompletion({
           override: [
+            ...(options.template ? [placeholderCompletion] : []),
             taskCompletion,
             (context) => dueCompletion(context),
             repeatCompletion,
@@ -388,6 +392,7 @@ export function createEditor(
         }),
         // Blank lines and headings spaced as in view mode (editor-spacing.ts).
         noteSpacingPlugin,
+        options.template ? placeholderMarks : [],
         // Find and replace, its bar outside the note (editor-find.ts).
         findExtension({ host: options.findHost, onToggle: options.onFind }),
         // List items wrap under their text, past the marker and task box (editor-indent.ts).

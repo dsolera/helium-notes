@@ -275,7 +275,7 @@ Home (`/`) shows the note `Home.md` at the top of `/data/notes/`. Edit it like a
 
 ### Templates
 
-New notes (the `+` in the top bar) can start from a template: a Markdown file in `/data/templates/`, named as it should appear (`Meeting.md` shows as "Meeting"). Markling only reads them; edit them with any editor. Tags written in a template are the new note's tags. Placeholders, filled when the note is created:
+New notes (the `+` in the top bar) can start from a template: a Markdown file in `/data/templates/`, named as it should appear (`Meeting.md` shows as "Meeting"). Tags written in a template are the new note's tags. **Settings** → **Edit templates** lists them, creates them (empty, or as a copy of another), and opens each in the note editor, without a view mode, saved as it is typed; tap a template's name in the top bar to rename or delete it. Default and Journal are always listed, and can be edited but neither renamed nor deleted: **Reset to built-in**, under them, puts back what Markling started with. The files can still be edited with any editor. Placeholders, filled when the note is created (type `{{` in the editor for the list):
 
 | Placeholder | Becomes |
 | --- | --- |
@@ -284,7 +284,7 @@ New notes (the `+` in the top bar) can start from a template: a Markdown file in
 | `{{weekday}}` | that day's name: `Friday` |
 | `{{time}}` | the time now: `09:30` |
 
-Anything else between `{{ }}` stays as written. `Default.md` is the default template: chosen at first in the New note dialog, and used for notes created by opening a link to a missing note. Put there what every new note should start with, such as its tags (`# {{title}}`, then `#inbox`). On the first start, Markling creates the templates folder with a `Default.md` that is just `## {{title}}`, ready to change; once the folder exists it is never recreated, so deleting `Default.md` is kept. Without it, the default is "Blank (no template)": just the name as a heading, which stays available at the bottom of the list. [samples/templates/](samples/templates) has examples.
+Anything else between `{{ }}` stays as written. `Default.md` is the default template: chosen at first in the New note dialog, and used for notes created by opening a link to a missing note. Put there what every new note should start with, such as its tags (`# {{title}}`, then `#inbox`). On the first start, Markling creates the templates folder with a `Default.md` that is just `## {{title}}`, ready to change; once the folder exists it is never recreated. Deleting `Default.md` by hand is kept: the default is then the built-in one, just the name as a heading, as "Blank (no template)", which stays available at the bottom of the list. Saving Default on the Templates page writes the file again. [samples/templates/](samples/templates) has examples.
 
 ### Journal
 

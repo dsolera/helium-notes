@@ -110,7 +110,7 @@ function shortcut(keys: string): string {
 }
 
 /** The position is given only over HTTPS: no location button on the development server. */
-const available = (action: EditorAction) => action !== "location" || canLocate();
+const canShow = (action: EditorAction) => action !== "location" || canLocate();
 
 /** A button that runs `action` and never takes the focus from the editor. */
 function button(action: EditorAction, onAction: (action: EditorAction) => void, desktop: boolean): HTMLButtonElement {
@@ -180,9 +180,11 @@ export interface Toolbar {
  * Buttons never take the focus, so the keyboard stays open while they are used.
  *
  * @param shell The app's outer element; the toolbar is added at its end (on a computer, to its top bar).
+ * @param omit Buttons left out: attaching and the location, in a template (template-view.ts).
  */
-export function formattingToolbar(shell: Element, onAction: (action: EditorAction) => void): Toolbar {
-  if (!matchMedia("(pointer: coarse)").matches) return desktopToolbar(shell, onAction);
+export function formattingToolbar(shell: Element, onAction: (action: EditorAction) => void, omit: readonly EditorAction[] = []): Toolbar {
+  const available = (action: EditorAction) => canShow(action) && !omit.includes(action);
+  if (!matchMedia("(pointer: coarse)").matches) return desktopToolbar(shell, onAction, available);
   // The buttons scroll sideways inside the bar, which keeps its background and border still.
   const scroller = h("div", { class: "format-toolbar-scroll" }, ...PHONE.filter(available).map((a) => button(a, onAction, false)));
   const el = h("div", { class: "format-toolbar", role: "toolbar", "aria-label": "Formatting" }, scroller);
@@ -243,7 +245,7 @@ export function formattingToolbar(shell: Element, onAction: (action: EditorActio
  * the top while the page scrolls. No scrolling: on a narrow window the groups wrap onto another
  * row. Each button's tooltip gives its keyboard shortcut, when it has one.
  */
-function desktopToolbar(shell: Element, onAction: (action: EditorAction) => void): Toolbar {
+function desktopToolbar(shell: Element, onAction: (action: EditorAction) => void, available: (action: EditorAction) => boolean): Toolbar {
   const groups = DESKTOP.map((group) =>
     h("div", { class: "desktop-toolbar-group", role: "group" }, ...group.filter(available).map((a) => button(a, onAction, true))),
   );

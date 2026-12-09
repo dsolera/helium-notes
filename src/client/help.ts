@@ -146,7 +146,12 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
       rows(settingRows("tags")),
       note("While editing, type ```q or ```t for a widget; on its first line, a space offers the settings and = their values. Configure…, at the end of that list (Ctrl+Space anywhere on the line), opens a dialog with every setting and a preview."),
     ),
-    section("Templates", open === "templates", note("Placeholders in a template, filled when the note is created:"), rows(PLACEHOLDERS)),
+    section(
+      "Templates",
+      open === "templates",
+      note("Templates are edited under Settings, Templates. Placeholders in a template, filled when the note is created (type {{ for the list):"),
+      rows(PLACEHOLDERS),
+    ),
     section(
       "Keyboard",
       open === "keyboard",
