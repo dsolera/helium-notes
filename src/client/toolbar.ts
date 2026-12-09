@@ -1,7 +1,7 @@
 import { h, isIOS } from "./dom";
 import type { EditorAction } from "./editor";
 import { canLocate } from "./geolocation";
-import { ATTACH_ICON, icon, LOCATION_ICON } from "./header";
+import { ATTACH_ICON, icon, LOCATION_ICON, SEARCH_ICON } from "./header";
 
 const UNDO_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
@@ -62,12 +62,13 @@ const ACTIONS: Record<EditorAction, { name: string; label: Label; keys?: string 
   // Code's label is drawn like inline code: in a grey box.
   code: { name: "Code", label: { text: "a", class: "tb-code" }, keys: "Mod+E" },
   codeblock: { name: "Code block", label: { svg: CODE_BLOCK_ICON } },
+  find: { name: "Find and replace", label: { svg: SEARCH_ICON }, keys: "Mod+F" },
 };
 
 /**
  * The phone's buttons, in order. Eight fit on a phone, Undo last, at the screen's right edge,
  * with Redo just beyond it, half shown; the rest are reached by scrolling the toolbar sideways
- * (decisions.md). No strikethrough: rare on a phone.
+ * (decisions.md). Find comes first after Redo. No strikethrough: rare on a phone.
  */
 const PHONE: EditorAction[] = [
   "task",
@@ -79,6 +80,7 @@ const PHONE: EditorAction[] = [
   "heading",
   "undo",
   "redo",
+  "find",
   "bullets",
   "numbers",
   "indent",
@@ -92,9 +94,9 @@ const PHONE: EditorAction[] = [
   "codeblock",
 ];
 
-/** The desktop's buttons, every one, in groups divided by a thin line. */
+/** The desktop's buttons, every one, in groups divided by a thin line; Find is editing, not formatting. */
 const DESKTOP: EditorAction[][] = [
-  ["undo", "redo"],
+  ["undo", "redo", "find"],
   ["heading", "bold", "italic", "strike", "highlight"],
   ["bullets", "numbers", "task", "indent", "outdent", "quote", "code", "codeblock"],
   ["wikilink", "link", "tag", "due", "location", "attach"],
@@ -117,6 +119,8 @@ function button(action: EditorAction, onAction: (action: EditorAction) => void, 
   const el = h("button", { type: "button", tabindex: "-1", "aria-label": name, title, "data-action": action });
   // Only real shortcuts: `[[` and `#` are typed, not pressed.
   if (desktop && keys && /Mod|Tab/.test(keys)) el.setAttribute("aria-keyshortcuts", keys.replace("Mod", "Control"));
+  // Find stays pressed while its bar is open (setPressed).
+  if (action === "find") el.setAttribute("aria-pressed", "false");
   el.append("svg" in label ? icon(label.svg) : h("span", { class: `toolbar-label ${label.class}`, "aria-hidden": "true" }, label.text));
   // Not `disabled`, which would let a click on it take the focus from the editor.
   if (action === "undo" || action === "redo") el.setAttribute("aria-disabled", "true");
@@ -136,10 +140,22 @@ function keepFocus(el: HTMLElement): void {
   el.addEventListener("mousedown", (e) => e.preventDefault());
 }
 
+/** Marks a button as on (Find, while its bar is open). */
+function markPressed(bar: HTMLElement, action: EditorAction, pressed: boolean): void {
+  bar.querySelector(`[data-action="${action}"]`)?.setAttribute("aria-pressed", String(pressed));
+}
+
 export interface Toolbar {
   el: HTMLElement;
+  /**
+   * Where the editor's Find bar goes (editor-find.ts): on a computer, a row of the top bar under
+   * the buttons; on a touch screen, just above this toolbar, so above the keyboard.
+   */
+  findHost: HTMLElement;
   /** Marks a button as working (the location being found): drawn pulsing, `aria-pressed`. */
   setBusy(action: EditorAction, busy: boolean): void;
+  /** Marks a button as on (Find, while its bar is open). */
+  setPressed(action: EditorAction, pressed: boolean): void;
   /** Undo and Redo: dimmed, and doing nothing, while there is nothing to undo or redo. */
   setHistory(undo: boolean, redo: boolean): void;
   destroy(): void;
@@ -186,7 +202,8 @@ export function formattingToolbar(shell: Element, onAction: (action: EditorActio
 
   const root = document.documentElement;
   root.classList.add("editing");
-  shell.append(el);
+  const findHost = h("div", { class: "find-host" });
+  shell.append(findHost, el);
 
   const viewport = isIOS() ? window.visualViewport : null;
   const fit = () => {
@@ -200,13 +217,16 @@ export function formattingToolbar(shell: Element, onAction: (action: EditorActio
 
   return {
     el,
+    findHost,
     setHistory: (undo, redo) => markHistory(el, undo, redo),
     setBusy(action, busy) {
       const button = el.querySelector(`[data-action="${action}"]`);
       button?.classList.toggle("busy", busy);
       button?.setAttribute("aria-pressed", String(busy));
     },
+    setPressed: (action, pressed) => markPressed(el, action, pressed),
     destroy() {
+      findHost.remove();
       resized.disconnect();
       viewport?.removeEventListener("resize", fit);
       viewport?.removeEventListener("scroll", fit);
@@ -231,16 +251,20 @@ function desktopToolbar(shell: Element, onAction: (action: EditorAction) => void
   // that starts a row (the first, or one wrapped) has its divider cut off.
   const el = h("div", { class: "desktop-toolbar", role: "toolbar", "aria-label": "Formatting" }, h("div", { class: "desktop-toolbar-groups" }, ...groups));
   keepFocus(el);
-  (shell.querySelector(".topbar") ?? shell).append(el);
+  const findHost = h("div", { class: "find-host" });
+  (shell.querySelector(".topbar") ?? shell).append(el, findHost);
   return {
     el,
+    findHost,
     setHistory: (undo, redo) => markHistory(el, undo, redo),
     setBusy(action, busy) {
       const b = el.querySelector(`[data-action="${action}"]`);
       b?.classList.toggle("busy", busy);
       b?.setAttribute("aria-pressed", String(busy));
     },
+    setPressed: (action, pressed) => markPressed(el, action, pressed),
     destroy() {
+      findHost.remove();
       el.remove();
     },
   };

@@ -99,7 +99,7 @@ const KEYS: Row[] = [
 
 /** While editing (editor.ts). */
 const EDITOR_KEYS: Row[] = [
-  ["Ctrl+Enter, Esc", "done (Esc first closes the suggestions)"],
+  ["Ctrl+Enter, Esc", "done (Esc first closes the suggestions, or Find)"],
   ["Ctrl+S", "save now (it saves as you type anyway)"],
   ["Ctrl+B", "bold"],
   ["Ctrl+I", "italic"],
@@ -107,6 +107,9 @@ const EDITOR_KEYS: Row[] = [
   ["Ctrl+Shift+X", "strikethrough"],
   ["Ctrl+K", "link"],
   ["Ctrl+Z, Ctrl+Shift+Z", "undo, redo"],
+  ["Ctrl+F", "find and replace in the note"],
+  ["Enter, Shift+Enter", "next, previous match (F3, Ctrl+G too)"],
+  ["Ctrl+Alt+Enter", "replace all"],
 ];
 
 /** A fenced block, shown as it is written in a note. */

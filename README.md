@@ -156,6 +156,8 @@ A note opens in view mode. The pencil in the top bar (or `e`) opens the editor; 
 
 On a phone, a toolbar above the keyboard adds a task, a link (`[[ ]]`), a tag, a due date, the device's location or an attachment, and undoes. Typing `[[` or `#` suggests notes, files and tags. Pasting from a web page or an office app keeps its formatting as Markdown (headings, bold, lists, links, tables); Ctrl+Shift+V pastes plain text.
 
+The magnifier in the editor's toolbar (or Ctrl+F) finds and replaces in the note. Its bar counts the matches; Enter and Shift+Enter go to the next and previous one. **Aa** matches case, **ab** whole words, **.\*** takes a regular expression (the replacement can use `$1`, `$&`, and `\n` for a line break), and the framed lines limit it to the text selected when Find opened, which is on by itself for a selection over several lines. The arrow shows the replace row: **Replace** replaces the current match and goes to the next, **All** replaces every one at once, undone by a single Undo. Escape closes the bar.
+
 `+` in the top bar (or `n`) creates a note: a name, a folder (the current note's at first) and a template. Opening a link to a note that does not exist yet opens it in the editor, empty but for its title; it is created when you write something.
 
 Tapping a note's name in the top bar renames it, moves it to another folder or deletes it. Links to it in other notes follow a rename or a move. When the folder changes, the attachments only that note uses move with it (ticked; untick to leave them). Deleting asks first, says how many notes link to it, and can also delete the attachments only it uses (unticked).
@@ -313,7 +315,7 @@ Installed on Android from Chrome (or another Chromium browser: Edge, Samsung Int
 
 ### Keyboard shortcuts
 
-With a keyboard: `/` search, `n` new note, `e` edit, `t` today's journal entry, `g h`, `g j`, `g s` go to Home, the journal and search, `?` Help. While editing: Ctrl+Enter or Escape for Done, Ctrl+S to save now, Ctrl+B, Ctrl+I, Ctrl+E and Ctrl+Shift+X for bold, italic, code and strikethrough, Ctrl+K for a link (⌘ on a Mac). The **Help** dialog, at the bottom of the menu, lists them with a summary of the syntax.
+With a keyboard: `/` search, `n` new note, `e` edit, `t` today's journal entry, `g h`, `g j`, `g s` go to Home, the journal and search, `?` Help. While editing: Ctrl+Enter or Escape for Done, Ctrl+S to save now, Ctrl+B, Ctrl+I, Ctrl+E and Ctrl+Shift+X for bold, italic, code and strikethrough, Ctrl+K for a link, Ctrl+F to find and replace (⌘ on a Mac). The **Help** dialog, at the bottom of the menu, lists them with a summary of the syntax.
 
 ## Development
 

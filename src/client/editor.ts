@@ -33,6 +33,7 @@ import {
   toggleTask,
   toggleWrap,
 } from "./editor-commands";
+import { closeFind, findExtension, findNext, findPrevious, openFind, searchPanelOpen } from "./editor-find";
 import { hangingIndentPlugin } from "./editor-indent";
 import { noteSpacingPlugin } from "./editor-spacing";
 import { htmlToMarkdown } from "./paste-html";
@@ -75,7 +76,8 @@ export type EditorAction =
   | "bullets"
   | "numbers"
   | "code"
-  | "codeblock";
+  | "codeblock"
+  | "find";
 
 /**
  * Where the links to files being attached go: a place in the text that follows the edits made
@@ -108,6 +110,10 @@ export interface EditorOptions {
   onSave?: () => void;
   /** The note being edited (its path, without `.md`): links are suggested as written from it. */
   path?: string;
+  /** Where the Find bar goes (toolbar.ts gives a place outside the note); in the editor without it. */
+  findHost?: HTMLElement;
+  /** The Find bar opened or closed (the toolbar's Find button shows it). */
+  onFind?: (open: boolean) => void;
 }
 
 /** Nests or un-nests the selected list items (nestList); false when it does not apply. */
@@ -121,14 +127,19 @@ function nest(view: EditorView, deeper: boolean): boolean {
 /**
  * The editor's own shortcuts, ahead of CodeMirror's defaults (whose Mod+I and Mod+Enter they
  * replace). Mod is Ctrl, or ⌘ on a Mac. Escape reaches Done only when the suggestions (tags, links) are
- * closed: their keymap comes first and closes them.
+ * closed, their keymap coming first and closing them, and Find is closed: it closes Find first.
+ * Mod+F, Mod+G and F3 are Find's here, not the browser's, whose find misses the lines of a long
+ * note that the editor has not drawn.
  */
 function shortcuts(options: EditorOptions): KeyBinding[] {
   const command = (spec: (state: EditorState) => TransactionSpec) => (view: EditorView) => (view.dispatch(spec(view.state)), true);
   const call = (fn?: () => void) => () => (fn?.(), Boolean(fn));
   return [
     { key: "Mod-Enter", run: call(options.onDone) },
-    { key: "Escape", run: call(options.onDone) },
+    { key: "Escape", run: (view) => closeFind(view) || call(options.onDone)() },
+    { key: "Mod-f", run: (view) => (openFind(view), true), preventDefault: true },
+    { key: "F3", run: findNext, shift: findPrevious, preventDefault: true },
+    { key: "Mod-g", run: findNext, shift: findPrevious, preventDefault: true },
     { key: "Mod-s", run: call(options.onSave), preventDefault: true },
     { key: "Mod-b", run: command((s) => toggleWrap(s, "**")) },
     { key: "Mod-i", run: command((s) => toggleWrap(s, "*")) },
@@ -206,6 +217,11 @@ const theme = EditorView.theme({
   ".cm-completionDetail": { fontStyle: "normal", color: "var(--muted)", fontSize: "0.875rem" },
   "li[aria-selected] .cm-completionDetail": { color: "inherit" },
   ".cm-completionMatchedText": { textDecoration: "none", fontWeight: "var(--weight-strong)" },
+  // Find (editor-find.ts): the matches, the current one, and the part "In selection" searches.
+  // A theme's rules take precedence over the base theme's, CodeMirror's own colours for these.
+  ".cm-searchMatch": { backgroundColor: "var(--find-bg)", borderRadius: "0.125rem" },
+  ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "var(--find-current-bg)", outline: "1px solid var(--accent)" },
+  ".cm-findScope": { backgroundColor: "var(--surface)" },
 });
 
 /**
@@ -335,6 +351,8 @@ export function createEditor(
         }),
         // Blank lines and headings spaced as in view mode (editor-spacing.ts).
         noteSpacingPlugin,
+        // Find and replace, its bar outside the note (editor-find.ts).
+        findExtension({ host: options.findHost, onToggle: options.onFind }),
         // List items wrap under their text, past the marker and task box (editor-indent.ts).
         hangingIndentPlugin,
         syntaxHighlighting(highlight),
@@ -424,6 +442,8 @@ export function createEditor(
       else if (action === "indent") nest(view, true) || indentMore(view);
       else if (action === "outdent") nest(view, false) || indentLess(view);
       else if (action === "attach") return pickFiles();
+      // Find takes the focus to its field; closing it gives it back to the note.
+      else if (action === "find") return void (searchPanelOpen(view.state) ? closeFind(view) : openFind(view));
       else if (action === "location") options.onLocate?.(insertion(view.state.selection.main.head));
       else {
         const command = {

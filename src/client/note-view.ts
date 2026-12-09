@@ -977,15 +977,18 @@ export function noteView(path: string, ctx: ViewContext): View {
       onState: showState,
       onConflict: showConflict,
     });
+    // The toolbar first: it gives the editor the place of its Find bar.
+    toolbar = formattingToolbar(content.closest(".shell") ?? document.body, (action) => editor?.run(action));
     editor = createEditor(host, text, (changed) => saver!.change(changed), {
       onFiles: attachFiles,
       onLocate: insertLocation,
       onHistory: (undo, redo) => toolbar?.setHistory(undo, redo),
       onDone: () => void done(),
       onSave: () => void saver?.flush(),
+      findHost: toolbar.findHost,
+      onFind: (open) => toolbar?.setPressed("find", open),
       path,
     });
-    toolbar = formattingToolbar(content.closest(".shell") ?? document.body, (action) => editor?.run(action));
     window.addEventListener("online", onOnline);
     // A restored draft, or edits whose base is unknown: save them now (or find the conflict).
     if (saved !== text) saver.change(text);
