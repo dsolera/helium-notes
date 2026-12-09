@@ -33,6 +33,12 @@ let render: ReturnType<typeof createRenderer> | null = null;
 /** How often an open note, while on screen, asks whether it was changed elsewhere (Requirements: 6). */
 const CHECK_MS = 60_000;
 
+/**
+ * How long the page must go untouched (no tap, click, key, wheel or scroll) before a note
+ * changed elsewhere is shown by itself, when nothing here is unsaved (Requirements: 6).
+ */
+const IDLE_MS = 30_000;
+
 /** A location found less precisely than this (metres) is written, with a toast saying so. */
 const POOR_ACCURACY_M = 100;
 
@@ -1190,9 +1196,44 @@ export function noteView(path: string, ctx: ViewContext): View {
   let noticed: string | null | undefined;
 
   /**
+   * When the page was last touched. Not set by coming back to the foreground: a note changed
+   * while the app was away is shown at once, before reading resumes.
+   */
+  let lastActive = Date.now();
+  const onActivity = () => void (lastActive = Date.now());
+  const activityEvents = ["pointerdown", "keydown", "wheel", "touchstart", "scroll"] as const;
+  for (const type of activityEvents) document.addEventListener(type, onActivity, { capture: true, passive: true });
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * Shows the other version `version` by itself once the page has been idle for a while, if it
+   * is still the one reported and nothing here is unsaved, nor open over the note (a dialog).
+   * Touching the page meanwhile only puts it off.
+   */
+  function showWhenIdle(version: string): void {
+    clearTimeout(idleTimer);
+    const s = saver;
+    idleTimer = setTimeout(
+      () => {
+        if (closed || noticed !== version || saver !== s) return;
+        if (Date.now() - lastActive < IDLE_MS || document.visibilityState !== "visible" || document.querySelector("dialog[open]")) {
+          return showWhenIdle(version);
+        }
+        if (s && (s.busy || !s.isSaved)) return; // Typed meanwhile: the banner stays, with its choice.
+        void showLatest().then(() => {
+          const shown = saver ? saver.version : note?.version;
+          if (!closed && shown === version) showToast("Updated to the version changed somewhere else.");
+        });
+      },
+      Math.max(0, lastActive + IDLE_MS - Date.now()),
+    );
+  }
+
+  /**
    * Asks the server for the note's version and compares it with the one shown or edited here.
-   * When it changed, says so and offers to show it, never replacing what is on screen by itself;
-   * while editing with unsaved changes, reports the conflict at once and saving pauses. Not
+   * When it changed, says so and offers to show it, and shows it by itself once the page has
+   * been idle for a while (at once, when it already is); while editing with unsaved changes,
+   * reports the conflict at once and saving pauses, and nothing is replaced by itself. Not
    * while hidden or offline, while a save is on its way, or for a note that does not exist yet
    * and is not being edited.
    */
@@ -1234,10 +1275,12 @@ export function noteView(path: string, ctx: ViewContext): View {
       return;
     }
     message("This note was changed somewhere else.", [["Show the latest", () => void showLatest()]]);
+    showWhenIdle(version);
   }
 
   /** Shows the latest version: in view mode, or in the editor when nothing here is unsaved. */
   async function showLatest(): Promise<void> {
+    clearTimeout(idleTimer);
     banner.replaceChildren();
     noticed = undefined;
     const s = saver;
@@ -1288,6 +1331,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     dispose() {
       closed = true;
       clearInterval(checkTimer);
+      clearTimeout(idleTimer);
+      for (const type of activityEvents) document.removeEventListener(type, onActivity, { capture: true });
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onBackOnline);
       if (saver) {

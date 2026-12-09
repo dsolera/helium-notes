@@ -36,6 +36,7 @@ import { noteSpacingPlugin } from "./editor-spacing";
 import { htmlToMarkdown } from "./paste-html";
 import { linkCompletion } from "./link-completion";
 import { tagCompletion, type TagCount } from "./tag-completion";
+import { changedRange } from "./text-diff";
 import {
   Attribute,
   attributeCloseTag,
@@ -382,7 +383,9 @@ export function createEditor(
   return {
     content: () => view.state.sliceDoc(),
     setContent(text) {
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+      // Only the part that differs: the cursor and the scroll stay where they are around it.
+      const change = changedRange(view.state.doc.toString(), text);
+      if (change) view.dispatch({ changes: change });
     },
     focus(atEnd = false) {
       if (atEnd) {
