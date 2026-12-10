@@ -29,7 +29,7 @@ import type { NoteIndex } from "./search-index";
 export function createRoutes(config: Config, auth: Auth, noteIndex: NoteIndex, notifier?: Notifier) {
   const api = createApi(config, auth, noteIndex, notifier);
   // OAuth's discovery documents (auth/oauth.ts): at places fixed by the standards, public settings only.
-  const wellKnown = wellKnownRoutes(config.dataDir);
+  const wellKnown = wellKnownRoutes(config.dataDir, auth.log);
   const discovery = (req: Request) => wellKnown.fetch(req);
   return {
     "/.well-known/oauth-protected-resource": discovery,

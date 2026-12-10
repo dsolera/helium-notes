@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { Auth } from "./auth/auth";
 import { authRoutes, requireSession, sameOrigin, type AuthEnv } from "./auth/routes";
 import { tokenRoutes } from "./auth/token-routes";
-import { OAUTH_CORS_HEADERS, OAUTH_CORS_PATHS, oauthRoutes } from "./auth/oauth";
+import { OAUTH_CORS_HEADERS, OAUTH_CORS_PATHS, oauthRoutes, publicOrigin } from "./auth/oauth";
 import type { Config } from "./config";
 import { configRoutes } from "./config-file";
 import { exportRoutes } from "./export";
@@ -41,6 +41,12 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
   // registers from the user's browser): they answer any site (CORS), preflight included, and skip
   // the same-site check. They take no cookie or session, so this opens nothing (auth/oauth.ts).
   api.use(async (c, next) => {
+    // Every OAuth request, and an MCP request without a token (how a client finds out it must
+    // sign in), in the log as it arrives, before anything can refuse it: a failed sign-in shows
+    // how far it got.
+    if (c.req.path.startsWith("/api/oauth/") || (c.req.path === "/api/mcp" && !c.req.header("authorization"))) {
+      auth.log(`OAuth: ${c.req.method} ${c.req.path} from ${c.env?.ip ?? "?"}${c.req.header("origin") ? `, Origin ${c.req.header("origin")}` : ""}, answering as ${publicOrigin(c.req.raw)}`);
+    }
     if (!OAUTH_CORS_PATHS.has(c.req.path)) return sameOrigin(c, next);
     if (c.req.method === "OPTIONS") return c.body(null, 204, OAUTH_CORS_HEADERS);
     await next();

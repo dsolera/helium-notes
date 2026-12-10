@@ -142,6 +142,13 @@ describe("discovery", () => {
     expect((await wellKnown("/.well-known/openid-configuration")).status).toBe(404);
   });
 
+  test("behind Cloudflare without X-Forwarded-Proto, CF-Visitor tells it was https", async () => {
+    const res = await wellKnownRoutes(dataDir).fetch(new Request("http://notes.example.com/.well-known/oauth-authorization-server", { headers: { "CF-Visitor": '{"scheme":"https"}' } }));
+    expect(((await res.json()) as { issuer: string }).issuer).toBe(ORIGIN);
+    const plain = await wellKnownRoutes(dataDir).fetch(new Request("http://notes.example.com/.well-known/oauth-authorization-server"));
+    expect(((await plain.json()) as { issuer: string }).issuer).toBe("http://notes.example.com");
+  });
+
   test("nothing while agent access is off", async () => {
     await writeFile(join(dataDir, "config.yaml"), "# off\n");
     expect((await wellKnown("/.well-known/oauth-authorization-server")).status).toBe(404);

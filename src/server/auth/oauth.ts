@@ -54,15 +54,18 @@ async function mcpEnabled(dataDir: string): Promise<boolean> {
 }
 
 /**
- * Markling's address as the client sees it: the scheme from `X-Forwarded-Proto` behind a reverse
- * proxy (which speaks plain HTTP to Markling), the host from the request. The issuer, the MCP
- * resource and every endpoint in the metadata are built on it, so they match the address the
- * client used.
+ * Markling's address as the client sees it: the host from the request, the scheme from what the
+ * reverse proxy in front says (it speaks plain HTTP to Markling): `X-Forwarded-Proto`, or
+ * Cloudflare's `CF-Visitor` (`{"scheme":"https"}`), which a Cloudflare Tunnel sends when the
+ * other may be missing. The issuer, the MCP resource and every endpoint in the metadata are built
+ * on it, so they match the address the client used: an `http://` one where the client used
+ * https makes clients give up after reading the metadata.
  */
 export function publicOrigin(req: Request): string {
   const url = new URL(req.url);
   const forwarded = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
-  const scheme = forwarded === "https" || forwarded === "http" ? forwarded : url.protocol.slice(0, -1);
+  const visitor = /"scheme"\s*:\s*"(https?)"/i.exec(req.headers.get("cf-visitor") ?? "")?.[1]?.toLowerCase();
+  const scheme = forwarded === "https" || forwarded === "http" ? forwarded : (visitor ?? url.protocol.slice(0, -1));
   return `${scheme}://${url.host}`.toLowerCase();
 }
 
@@ -385,8 +388,12 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
  * top-level routes OAuth adds; server.ts). Public settings only, never data; 404 while agent
  * access is off, and for anything else under `/.well-known/`.
  */
-export function wellKnownRoutes(dataDir: string) {
+export function wellKnownRoutes(dataDir: string, log: (message: string) => void = () => {}) {
   const r = new Hono();
+  r.use("*", async (c, next) => {
+    log(`OAuth: ${c.req.method} ${c.req.path}${c.req.header("origin") ? `, Origin ${c.req.header("origin")}` : ""}, answering as ${publicOrigin(c.req.raw)}`);
+    await next();
+  });
   const headers = { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" };
   // A page on another site may ask first (a preflight, when it sends MCP-Protocol-Version).
   r.options("*", (c) => c.body(null, 204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "MCP-Protocol-Version", "Access-Control-Max-Age": "86400" }));
