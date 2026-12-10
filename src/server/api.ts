@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Auth } from "./auth/auth";
 import { authRoutes, requireSession, sameOrigin, type AuthEnv } from "./auth/routes";
-import { tokenRoutes } from "./auth/token-routes";
+import { revokeInterface, tokenRoutes } from "./auth/token-routes";
 import { OAUTH_CORS_HEADERS, OAUTH_CORS_PATHS, oauthRoutes, publicOrigin } from "./auth/oauth";
 import type { Config } from "./config";
 import { configRoutes } from "./config-file";
@@ -65,7 +65,7 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
   api.route("/", storageRoutes(config.dataDir));
   api.route("/", exportRoutes(config.dataDir));
   api.route("/", pushRoutes(config.dataDir, auth, notifier));
-  api.route("/", configRoutes(config.dataDir, index));
+  api.route("/", configRoutes(config.dataDir, index, (iface) => revokeInterface(auth, iface)));
   api.route("/", tokenRoutes(config.dataDir, auth));
   api.route("/", mcpRoutes(config.dataDir, auth, store, config.version));
   api.route("/", restRoutes(config.dataDir, auth, store));

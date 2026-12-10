@@ -359,6 +359,20 @@ describe("tokens", () => {
     );
   });
 
+  test("turning the MCP server off in Settings disconnects every app", async () => {
+    const clientId = await register();
+    const tokens = (await exchange(clientId, await allow(clientId))).json;
+    const { etag } = (await call("GET", "/api/config", { session: true })).json;
+    expect((await call("PATCH", "/api/config", { session: true, json: { etag, reset: ["mcp.enabled"] } })).status).toBe(200);
+    expect(auth.oauth.grants()).toEqual([]);
+    const { etag: next } = (await call("GET", "/api/config", { session: true })).json;
+    await call("PATCH", "/api/config", { session: true, json: { etag: next, set: { "mcp.enabled": true } } });
+    expect((await mcpTools(tokens.access_token)).status).toBe(401);
+    expect((await call("POST", "/api/oauth/token", { form: { grant_type: "refresh_token", refresh_token: tokens.refresh_token, client_id: clientId } })).json.error).toBe(
+      "invalid_grant",
+    );
+  });
+
   test("reset-password revokes every app", async () => {
     const clientId = await register();
     const tokens = (await exchange(clientId, await allow(clientId))).json;

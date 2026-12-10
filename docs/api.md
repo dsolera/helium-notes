@@ -13,7 +13,7 @@ Markling has a REST API at `/api/v1`, for scripts, phone shortcuts and anything 
      enabled: true
    ```
 
-   While it is off, every `/api/v1` path answers 404, as if it did not exist.
+   While it is off, every `/api/v1` path answers 404, as if it did not exist. Turning it off on the Settings page asks first, then revokes its tokens (a token made for the MCP server too keeps working there); turning it off in the file only suspends them.
 
 2. **Account** → Agents and API access → **New…**: a name, the access (read only allows `GET` only; read and write allows everything, deleting included), **Works with: REST API** (shown when the MCP server is on too), an expiry, and your password. Copy the token (`mk_…`): it is shown once.
 

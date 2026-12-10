@@ -278,7 +278,12 @@ async function writeConfig(dataDir: string, text: string): Promise<void> {
  * made from (`etag`): if config.yaml changed since (edited by hand), it is refused with 409 and
  * the page shows the file as it is now. A changed `ignore` re-scans the notes at once.
  */
-export function configRoutes(dataDir: string, index?: { rescan(): Promise<void> }) {
+export function configRoutes(
+  dataDir: string,
+  index?: { rescan(): Promise<void> },
+  /** Called when the page turns agent access or the REST API off: their tokens are revoked (auth/token-routes.ts). */
+  accessOff?: (iface: "mcp" | "rest") => void,
+) {
   const r = new Hono<AuthEnv>();
   r.get("/config", async (c) => c.json(configState(await readConfigText(dataDir))));
   r.patch("/config", async (c) => {
@@ -295,6 +300,12 @@ export function configRoutes(dataDir: string, index?: { rescan(): Promise<void> 
         throw err;
       }
       if (out !== text) await writeConfig(dataDir, out);
+      // Agent access or the REST API turned off from the page: its tokens end (Requirements: 42).
+      // Turned off by hand in the file, they are only suspended until it is on again.
+      const before = parseConfig(text).options;
+      const after = parseConfig(out).options;
+      if (before["mcp.enabled"].value && !after["mcp.enabled"].value) accessOff?.("mcp");
+      if (before["rest.enabled"].value && !after["rest.enabled"].value) accessOff?.("rest");
       return { status: 200 as const, body: configState(out) };
     });
     queue = result;

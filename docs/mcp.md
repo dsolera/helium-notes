@@ -11,7 +11,7 @@ Markling has an MCP server built in, at `/api/mcp`: an AI agent (Claude Code, a 
      enabled: true
    ```
 
-   While it is off, `/api/mcp` answers 404 as if it did not exist, and no token works there.
+   While it is off, `/api/mcp` answers 404 as if it did not exist, and no token works there. Turning it off on the Settings page asks first, then revokes its tokens (a token made for the REST API too keeps working there) and disconnects the apps signed in with OAuth; turning it off in the file only suspends them.
 
 2. **Account** → Agents and API access → **New…**: a name (what will use it), the access (read only to search and read; read and write to also create, edit and rename), an expiry, and your password, asked again. Copy the token (`mk_…`): it is shown once. Make one token per agent or device, so each can be revoked alone; the list shows when and from where each was last used.
 

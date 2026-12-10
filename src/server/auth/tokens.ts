@@ -205,6 +205,24 @@ export class TokenStore {
     return this.db.query("DELETE FROM tokens WHERE id = $id").run({ id }).changes > 0;
   }
 
+  /**
+   * Takes an interface away from every token: a token made only for it is deleted, one made for
+   * it and the other keeps the other (agent access or the REST API turned off). How many were
+   * deleted and how many kept their other interface.
+   */
+  revokeInterface(iface: TokenInterface): { deleted: number; narrowed: number } {
+    const deleted = this.db.query("DELETE FROM tokens WHERE interfaces = $iface").run({ iface }).changes;
+    let narrowed = 0;
+    for (const row of this.db.query<{ id: string; interfaces: string }, []>("SELECT id, interfaces FROM tokens").all()) {
+      const list = row.interfaces.split(",");
+      if (!list.includes(iface)) continue;
+      const rest = list.filter((i) => i !== iface).join(",");
+      this.db.query("UPDATE tokens SET interfaces = $rest WHERE id = $id").run({ rest, id: row.id });
+      narrowed++;
+    }
+    return { deleted, narrowed };
+  }
+
   /** Revokes every token (`markling reset-password`). */
   deleteAll(): number {
     return this.db.query("DELETE FROM tokens").run().changes;

@@ -109,6 +109,34 @@ describe("turning agent access on from the Settings page", () => {
   });
 });
 
+describe("turning agent access off from the Settings page", () => {
+  test("revokes the tokens made only for it; those made for both keep the other", async () => {
+    await enable("mcp.enabled", "rest.enabled");
+    const mcpOnly = (await makeToken({ interfaces: ["mcp"] })).body.token;
+    const both = (await makeToken({ interfaces: ["mcp", "rest"] })).body.token;
+    const restOnly = (await makeToken({ interfaces: ["rest"] })).body.token;
+    const { etag } = await configState();
+    expect((await call("PATCH", "/api/config", { cookie, body: { etag, reset: ["mcp.enabled"] } })).status).toBe(200);
+    expect(logs.some((l) => l.includes("MCP server turned off: 1 token(s) and 0 connected app(s) revoked, 1 token(s) kept"))).toBe(true);
+
+    await enable("mcp.enabled");
+    expect((await ping("mcp", bearer(mcpOnly))).status).toBe(401);
+    expect((await ping("mcp", bearer(both))).status).toBe(401);
+    expect((await ping("rest", bearer(both))).status).toBe(200);
+    expect((await ping("rest", bearer(restOnly))).status).toBe(200);
+    expect((await call("GET", "/api/tokens", { cookie })).body.tokens.map((t: { interfaces: string[] }) => t.interfaces)).toEqual([["rest"], ["rest"]]);
+  });
+
+  test("turned off by hand in config.yaml, they are only suspended", async () => {
+    await enable("rest.enabled");
+    const token = (await makeToken({ interfaces: ["rest"] })).body.token;
+    await writeFile(join(dataDir, "config.yaml"), "rest:\n  enabled: false\n");
+    expect((await ping("rest", bearer(token))).status).toBe(404);
+    await writeFile(join(dataDir, "config.yaml"), "rest:\n  enabled: true\n");
+    expect((await ping("rest", bearer(token))).status).toBe(200);
+  });
+});
+
 describe("tokens on the Account page", () => {
   test("none is made while its interface is off", async () => {
     const res = await makeToken();

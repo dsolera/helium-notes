@@ -77,6 +77,23 @@ export function tokenRoutes(dataDir: string, auth: Auth) {
   return r;
 }
 
+/**
+ * Revokes what works on an interface turned off from the Settings page (Requirements: 42): the
+ * tokens made for it (those made for both keep the other), and for MCP the apps connected through
+ * OAuth, with their tokens. Logged, so it can be followed.
+ */
+export function revokeInterface(auth: Auth, iface: TokenInterface): void {
+  let apps = 0;
+  for (const grant of auth.oauth.grants()) {
+    if (!grant.interfaces.includes(iface)) continue;
+    auth.oauth.deleteGrant(grant.id);
+    auth.tokens.deleteForGrant(grant.id);
+    apps++;
+  }
+  const { deleted, narrowed } = auth.tokens.revokeInterface(iface);
+  auth.log(`${iface === "mcp" ? "MCP server" : "REST API"} turned off: ${deleted} token(s) and ${apps} connected app(s) revoked, ${narrowed} token(s) kept for the other interface`);
+}
+
 /** The token a request carries, `Authorization: Bearer …`; null without one. Cookies never count. */
 function bearer(header: string | undefined): string | null {
   const m = header ? /^Bearer +(\S+) *$/i.exec(header) : null;

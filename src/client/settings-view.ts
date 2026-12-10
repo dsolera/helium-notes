@@ -318,14 +318,53 @@ export function settingsView(): View {
   // --- Agents and API access ----------------------------------------------------------------------
 
   /**
+   * What turning an interface off revokes, as the confirmation says it: the tokens made only for
+   * it, those made for both (which keep the other), and for MCP the connected apps.
+   */
+  async function offMessage(iface: "mcp" | "rest", label: string): Promise<string> {
+    const [{ tokens }, { grants }] = await Promise.all([
+      api<{ tokens: { interfaces: string[] }[] }>("GET", "/api/tokens"),
+      api<{ grants: { interfaces: string[] }[] }>("GET", "/api/oauth/grants"),
+    ]);
+    const only = tokens.filter((t) => t.interfaces.length === 1 && t.interfaces[0] === iface).length;
+    const both = tokens.filter((t) => t.interfaces.length > 1 && t.interfaces.includes(iface)).length;
+    const apps = grants.filter((g) => g.interfaces.includes(iface)).length;
+    const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+    const gone = [only && count(only, "token", "tokens"), apps && count(apps, "connected app", "connected apps")].filter(Boolean).join(" and ");
+    const other = iface === "mcp" ? "REST API" : "MCP server";
+    return [
+      `Turn off the ${label}?`,
+      gone ? `${gone} will be revoked: turning it on again does not bring ${only + apps === 1 ? "it" : "them"} back.` : "",
+      both ? `${count(both, "token", "tokens")} also made for the ${other} will keep working there.` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
+
+  /**
    * A switch for agent access or the REST API, saved at once like the others: on, it opens nothing
-   * by itself, as access still needs a token or an app allowed, each with the password.
+   * by itself, as access still needs a token or an app allowed, each with the password. Off, after
+   * a confirmation, the server revokes the tokens and apps that worked there.
    */
   function accessRow(key: "mcp.enabled" | "rest.enabled", hint: string): Row<typeof key> {
     const label = configOption(key).label;
-    const on = toggle(label, () => save(key, on.checked));
+    const iface = key === "mcp.enabled" ? "mcp" : "rest";
+    const on = toggle(label, async () => {
+      if (on.checked) return save(key, true);
+      on.checked = true; // Until confirmed.
+      let message: string;
+      try {
+        message = await offMessage(iface, label);
+      } catch (err) {
+        showNote(row as Row, errorMessage(err), true);
+        return;
+      }
+      if (!confirm(message)) return;
+      on.checked = false;
+      save(key, false);
+    });
     const { el, note, saved } = rowFrame(label, null, on);
-    return {
+    const row: Row<typeof key> = {
       key,
       el,
       note,
@@ -336,6 +375,7 @@ export function settingsView(): View {
         on.checked = value;
       },
     };
+    return row;
   }
 
   // --- Files ---------------------------------------------------------------------------------------
