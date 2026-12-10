@@ -59,7 +59,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 ### Search
 
 22. Full-text search over contents, names, tags, attributes and attachment names.
-23. One query syntax for the search box and widgets: words, phrases, `#tag`, `#a,b`, attributes and comparisons, `is:` (task, open, done, doing, cancelled, note, tagged, broken, unresolved), `near:`, `folder:`, `-` to exclude, `OR` (binding tighter than the space) and parentheses.
+23. One query syntax for the search box and widgets: words, phrases, `#tag`, `#a,b`, attributes and comparisons, `is:` (task, open, done, doing, cancelled, note, tagged, broken, unresolved), `near:`, `folder:`, `-` to exclude, `OR` (binding tighter than the space) and parentheses. Terms suggested while typing a search (search box and Widget dialog): the syntax's and the notes' tags, folders, attributes and values; Ctrl+Space anywhere.
 24. Engine: SQLite FTS5, inside the container.
 
 ### Journal
@@ -139,4 +139,4 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ## Out of scope
 
-Multiple users in one instance (for now); custom CSS or themes; plugins or scripting; full offline editing and sync; search-syntax suggestions while typing a search (for now); the user's own Widget dialog presets (for now); real-time collaboration.
+Multiple users in one instance (for now); custom CSS or themes; plugins or scripting; full offline editing and sync; the user's own Widget dialog presets (for now); real-time collaboration.

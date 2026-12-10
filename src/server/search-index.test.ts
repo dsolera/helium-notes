@@ -531,6 +531,21 @@ describe("search examples", () => {
   });
 });
 
+describe("attribute names, for suggestions", () => {
+  test("every name, most used first, with its common text values but not dates or numbers", async () => {
+    const index = openIndex();
+    await index.ready;
+    const names = index.attributeNames();
+    const by = new Map(names.map((n) => [n.name, n]));
+    expect(by.get("status")).toEqual({ name: "status", notes: 1, values: [{ value: "active", notes: 1 }] });
+    expect(by.get("due")!.values).toEqual([]);
+    expect(by.get("servings")!.values).toEqual([]);
+    expect(by.get("time")!.values).toEqual([{ value: "30 min", notes: 1 }]);
+    expect(names[0]!.name).toBe("due");
+    for (let i = 1; i < names.length; i++) expect(names[i - 1]!.notes).toBeGreaterThanOrEqual(names[i]!.notes);
+  });
+});
+
 describe("attributes and tasks", () => {
   test("a task's own repeat comes with it, as written", async () => {
     await writeFile(

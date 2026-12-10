@@ -236,6 +236,16 @@ export interface SearchExamples {
   attribute: string | null;
 }
 
+/**
+ * An attribute name (lowercased) with how many notes have it, and its most common text values
+ * (not dates, numbers or places) with theirs, most used first: for search suggestions.
+ */
+export interface AttributeNames {
+  name: string;
+  notes: number;
+  values: { value: string; notes: number }[];
+}
+
 /** Open tasks due by a day (Requirements: 21, the due dot): before it, and on it. */
 export interface DueCounts {
   overdue: number;
@@ -838,6 +848,25 @@ export class NoteIndex {
       }
     }
     return [...notes].map(([tag, set]) => ({ tag, notes: set.size })).sort((a, b) => (a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
+  }
+
+  /**
+   * Every attribute name in the notes, most used first (then by name), each with its most
+   * common text values, at most `perName` (search suggestions, Requirements: 23).
+   */
+  attributeNames(perName = 10): AttributeNames[] {
+    this.noticeDeleted();
+    const names = this.db
+      .query<{ name: string; notes: number }, []>(
+        "SELECT name, count(DISTINCT note_id) AS notes FROM attributes GROUP BY name ORDER BY notes DESC, name",
+      )
+      .all();
+    const values = this.db.query<{ value: string; notes: number }, [string, number]>(
+      `SELECT min(value) AS value, count(DISTINCT note_id) AS notes FROM attributes
+       WHERE name = ? AND value_date IS NULL AND value_num IS NULL AND value_lat IS NULL AND value_key != ''
+       GROUP BY value_key ORDER BY notes DESC, value_key LIMIT ?`,
+    );
+    return names.map((n) => ({ ...n, values: values.all(n.name, perName) }));
   }
 
   /**

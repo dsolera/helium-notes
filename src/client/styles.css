@@ -3021,7 +3021,8 @@ button.danger {
 }
 
 /*
- * Folder suggestions under a Folder field (folder-suggest.ts), drawn like the editor's tag and
+ * Folder suggestions under a Folder field (folder-suggest.ts), and search terms under the search
+ * box and the Widget dialog's Search field (query-suggest.ts), drawn like the editor's tag and
  * link suggestions (editor.ts): fixed to the screen at the field, rows tall enough to tap, the
  * one chosen with the keys in the accent colour, the typed part in bold.
  */
@@ -3071,6 +3072,8 @@ button.danger {
 }
 
 .suggest-label b {
+  /* The row's colour, not the headings' (which b has elsewhere): white on the chosen row. */
+  color: inherit;
   font-weight: var(--weight-strong);
 }
 

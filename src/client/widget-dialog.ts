@@ -14,6 +14,7 @@
  *   be dropped.
  */
 import { h } from "./dom";
+import { suggestQuery } from "./query-suggest";
 import { fillWidgets } from "./widget-view";
 import { widgetBlock, WIDGET_KINDS, WIDGET_SETTINGS, writeInfo, keptSettings, type SettingSpec, type WidgetKind } from "../shared/widgets";
 
@@ -84,6 +85,7 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
     placeholder: "#garden is:open",
   });
   search.value = initial.kind === "query" ? initial.body : "";
+  suggestQuery(search);
   const include = h("input", { type: "text", name: "include", autocapitalize: "off", autocomplete: "off", placeholder: "#garden #work", value: tags.include });
   const exclude = h("input", { type: "text", name: "exclude", autocapitalize: "off", autocomplete: "off", placeholder: "#garden/archive", value: tags.exclude });
   const presets = h(

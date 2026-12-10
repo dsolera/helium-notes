@@ -130,7 +130,7 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
     section(
       "Search",
       open === "search",
-      note("The search box and query widgets share this syntax. Every term must match."),
+      note("The search box and query widgets share this syntax. Every term must match. While you type, terms are suggested (Ctrl+Space anywhere): tap one, or choose it with the arrows and Enter."),
       rows(SEARCH),
       note("Terms combine, each one narrowing the results:"),
       rows([

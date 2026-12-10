@@ -38,6 +38,12 @@ export function searchRoutes(index: NoteIndex) {
     return c.json({ ...found, examples, indexing: index.indexing }, 200, noStore);
   });
 
+  /**
+   * `GET /api/attributes`: every attribute name with its number of notes and its most common
+   * text values (search-index.ts `attributeNames`), for the suggestions while typing a search.
+   */
+  r.get("/attributes", (c) => c.json({ attributes: index.attributeNames(), indexing: index.indexing }, 200, noStore));
+
   /** `GET /api/tags`: every tag with its number of notes (search-index.ts `tagCounts`), for the Tags widget. */
   r.get("/tags", (c) => c.json({ tags: index.tagCounts(), indexing: index.indexing }, 200, noStore));
 

@@ -5,6 +5,7 @@ import { h } from "./dom";
 import { CHEVRON_ICON, icon, SEARCH_ICON } from "./header";
 import { fileUrl, noteUrl, attachmentUrl } from "../shared/links";
 import { parseSort } from "../shared/query";
+import { suggestQuery } from "./query-suggest";
 import { parseRepeat } from "../shared/repeat";
 import { isOpen, type TaskState } from "../shared/task-state";
 import { dueState, type DueState } from "../shared/values";
@@ -261,6 +262,7 @@ export function searchView(ctx: ViewContext): View {
     enterkeyhint: "search",
   });
   const status = h("p", { class: "muted search-status", role: "status" });
+  suggestQuery(input);
   // Shown while the box is empty: a few searches to try, each one a tap away, and the full
   // syntax in the Help dialog (help.ts), opened at its Search section, over this page.
   const tryExample = (q: string) => {
