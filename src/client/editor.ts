@@ -182,6 +182,12 @@ function shortcuts(options: EditorOptions): KeyBinding[] {
   ];
 }
 
+/** A place in the text: a line and a column, from 0. */
+export interface Cursor {
+  line: number;
+  column: number;
+}
+
 export interface Editor {
   /** The note's text, with its original line endings. */
   content(): string;
@@ -193,6 +199,10 @@ export interface Editor {
   focusLine(line: number, margin: number): void;
   /** The line (from 0) shown at `y` px from the top of the window, or the nearest one. */
   lineAt(y: number): number;
+  /** Where the cursor is: its line and column (from 0). */
+  cursor(): Cursor;
+  /** Puts the cursor back there (kept within the text), scrolled into view, and focuses. */
+  focusCursor(at: Cursor): void;
   /** Runs a toolbar action on the selection. */
   run(action: EditorAction): void;
   /** Opens the Widget dialog on the widget whose block starts on `line` (from 0); false when there is none. */
@@ -520,6 +530,17 @@ export function createEditor(
     configureWidget(line) {
       if (line < 0 || line >= view.state.doc.lines) return false;
       return configureWidget(view, view.state.doc.line(line + 1).from, options.path ?? "");
+    },
+    cursor() {
+      const head = view.state.selection.main.head;
+      const line = view.state.doc.lineAt(head);
+      return { line: line.number - 1, column: head - line.from };
+    },
+    focusCursor({ line, column }) {
+      const at = view.state.doc.line(Math.min(Math.max(line + 1, 1), view.state.doc.lines));
+      const pos = at.from + Math.min(Math.max(column, 0), at.length);
+      view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: "center" }) });
+      view.focus();
     },
     lineAt(y) {
       const box = view.contentDOM.getBoundingClientRect();

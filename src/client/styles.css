@@ -222,9 +222,9 @@ html:has(.menu:popover-open) {
 }
 
 /*
- * A note's name in the top bar is a button: tapping it renames or moves the note
- * (note-view.ts). It looks like the title; on a desktop a dotted underline on hover says it can
- * be clicked. While editing it does nothing, and looks it.
+ * A note's name in the top bar is a button: tapping it renames, moves or deletes the note
+ * (note-view.ts), in view mode and while editing. It looks like the title; on a desktop a
+ * dotted underline on hover says it can be clicked.
  */
 .title-button {
   max-width: 100%;
@@ -246,15 +246,6 @@ html:has(.menu:popover-open) {
     text-decoration: underline dotted;
     text-underline-offset: 0.2em;
   }
-}
-
-.is-editing .title-button {
-  pointer-events: none;
-}
-
-/* A template is always in the editor (template-view.ts): its name still renames or deletes it. */
-.is-editing:has(.template-page) .title-button {
-  pointer-events: auto;
 }
 
 .icon-button {

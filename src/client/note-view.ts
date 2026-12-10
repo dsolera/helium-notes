@@ -8,7 +8,7 @@ import { BIN_ICON, DONE_ICON, EDIT_ICON, icon } from "./header";
 import { HOME_CONTENT, HOME_PATH } from "../shared/home";
 import { entryDate, neighbourEntries } from "../shared/journal";
 import { journalInfo, knownJournal } from "./journal";
-import { editRequested, takeEditRequest } from "./edit-next";
+import { editRequested, editWhenOpened, takeEditRequest } from "./edit-next";
 import { takenMessage } from "./new-note";
 import { inTurn, isNoteFile, showNoteFromFileDialog } from "./note-drop";
 import { isZipFile, showZipDialog } from "./import-view";
@@ -345,6 +345,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     // Unsaved changes offered: the reader chooses first (restoring them opens the editor).
     if (note && editing && !(offered && !editing.fresh)) {
       showView();
+      resumeAt = editing.cursor ?? null;
       void edit(note.content, note.version, note.content, editing.fresh);
       return;
     }
@@ -492,14 +493,29 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   /**
+   * While editing: saves what is not saved yet (files still uploading first), then the version
+   * the editor saved last (null for a new note not created yet); undefined when the edits could
+   * not be saved (offline, refused, a conflict) within a moment, as Done waits.
+   */
+  async function savedVersion(): Promise<string | null | undefined> {
+    const s = saver;
+    if (!s) return undefined;
+    await Promise.allSettled([...uploads]);
+    await Promise.race([s.flush(), new Promise((r) => setTimeout(r, DONE_WAIT_MS))]);
+    return saver === s && s.isSaved && s.current !== "conflict" ? s.version : undefined;
+  }
+
+  /**
    * Renames or moves the note (Requirements: 15), from its name in the top bar. A dialog with
    * its name and folder (the existing folders suggested: folder-suggest.ts); the server renames the file and updates
    * the links to it (rename.ts). Then the note opens at its new address, which replaces the old
-   * one in the history, saying how many notes changed. Only in view mode: editing ends with Done
-   * first, so nothing unsaved is left behind.
+   * one in the history, saying how many notes changed. While editing too: the edits are saved
+   * first (it is refused while they cannot be), and the note opens again in the editor, at the
+   * same place, as the server has it (moving it may have changed its own links). A new note not
+   * created yet only changes its address.
    */
   function showRenameDialog(): void {
-    if (editor || !note || document.querySelector(".rename-dialog")) return;
+    if ((!editor && !note) || document.querySelector(".rename-dialog")) return;
     const current = note;
     const nameInput = h("input", { type: "text", name: "name", value: name, required: true, spellcheck: "false", autocapitalize: "sentences", enterkeyhint: "done" });
     const folderInput = h("input", {
@@ -573,11 +589,32 @@ export function noteView(path: string, ctx: ViewContext): View {
       if (to === path) return void dialog.close();
       submit.disabled = true;
       error.textContent = "";
+      // While editing: the version the editor saved last, once everything typed is saved.
+      const base = editor ? await savedVersion() : current!.version;
+      if (base === undefined) {
+        submit.disabled = false;
+        return void (error.textContent = "The latest changes are not saved yet, so the note cannot be renamed. Try again once they are.");
+      }
+      const fresh = !discardButton.hidden;
+      if (base === null) {
+        // A new note not created yet: nothing to rename on the server, only where it will be.
+        if (notes.some((p) => p.toLowerCase() === to.toLowerCase())) {
+          submit.disabled = false;
+          return void (error.textContent = takenMessage(notes.find((p) => p.toLowerCase() === to.toLowerCase())!));
+        }
+        dialog.close();
+        closeEditor();
+        drafts.remove(path);
+        editWhenOpened(to, { fresh });
+        history.replaceState(null, "", noteUrl(to));
+        ctx.restart();
+        return;
+      }
       try {
         const result = await api<{ path: string; updated: string[]; moved?: { from: string; to: string }[] }>("POST", "/api/note/rename", {
           path,
           to,
-          base: current.version,
+          base,
           attachments: newFolder !== folder && alongBox?.checked ? own : [],
         });
         // Unsaved edits kept on this device follow the note.
@@ -595,6 +632,12 @@ export function noteView(path: string, ctx: ViewContext): View {
           (m ? ` with ${m} ${m === 1 ? "attachment" : "attachments"}` : "");
         showToast(n ? `${what}. Links updated in ${n} ${n === 1 ? "note" : "notes"}.` : `${what}. No other note linked to it.`);
         dialog.close();
+        if (editor) {
+          // Everything was saved: the editor opens again on the note as it is now.
+          const cursor = editor.cursor();
+          closeEditor();
+          editWhenOpened(result.path, { fresh, cursor });
+        }
         // The old address no longer exists: replace it rather than adding a step to go back to.
         history.replaceState(null, "", noteUrl(result.path));
         ctx.restart();
@@ -625,10 +668,12 @@ export function noteView(path: string, ctx: ViewContext): View {
    * missing. Cancel is the default, so Enter or a stray tap deletes nothing. The server deletes
    * only the version shown here: a note changed elsewhere meanwhile is kept, and says so. Then
    * Home opens in place of the note's address (Back does not lead to it), with a notice; unsaved
-   * edits kept on this device for it go too.
+   * edits kept on this device for it go too. While editing, the version deleted is the one the
+   * editor saved last, once what is being saved has arrived; a new note not created yet is
+   * discarded.
    */
   function showDeleteDialog(): void {
-    if (editor || !note || document.querySelector(".delete-dialog")) return;
+    if ((!editor && !note) || document.querySelector(".delete-dialog")) return;
     const current = note;
     const linking = new Set((backlinks ?? []).map((b) => b.path)).size;
     const error = h("p", { class: "error", role: "alert" });
@@ -675,11 +720,36 @@ export function noteView(path: string, ctx: ViewContext): View {
     async function remove(): Promise<void> {
       submit.disabled = true;
       error.textContent = "";
+      let base = current?.version ?? null;
+      /** The editor stopped saving: created meanwhile after all, the note is deleted as saved. */
+      let stopped = false;
+      if (editor && saver) {
+        // What is on its way is saved first, so the version is the one on the server; edits
+        // that cannot be saved are deleted with the note anyway.
+        await Promise.race([saver.flush(), new Promise((r) => setTimeout(r, DONE_WAIT_MS))]);
+        base = saver.version;
+        // A new note not created yet: nothing to delete on the server, Home all the same.
+        if (base === null) {
+          base = await saver.discard();
+          stopped = true;
+          if (base === null) {
+            drafts.remove(path);
+            void forgetNote(path);
+            closeEditor();
+            dialog.close();
+            showToast(`Deleted "${name}"${where}.`);
+            history.replaceState(null, "", "/");
+            ctx.restart();
+            return;
+          }
+        }
+      }
       try {
         const result = await api<{ deleted?: string[]; kept?: string[] }>("DELETE", `/api/note?path=${enc}`, {
-          base: current.version,
+          base,
           attachments: extraBox?.checked ? own : [],
         });
+        closeEditor();
         drafts.remove(path);
         void forgetNote(path);
         dialog.close();
@@ -693,6 +763,8 @@ export function noteView(path: string, ctx: ViewContext): View {
         ctx.restart();
       } catch (err) {
         submit.disabled = false;
+        // No longer saving: out of the editor, as Discard does when it cannot delete.
+        if (stopped) leave();
         const code = err instanceof ApiError ? err.code : null;
         error.textContent =
           code === "conflict"
@@ -773,6 +845,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   /** Query widgets in view mode. A task ticked in one may be in this very note: show it as saved. */
   /** Fix… on a widget showing an error: the editor opens at its block, with the Widget dialog. */
   let fixLine: number | null = null;
+  /** Renamed while editing: where the cursor was, to put it back there (showRenameDialog). */
+  let resumeAt: { line: number; column: number } | null = null;
   const widgetOptions = {
     path,
     onNoteChanged: (changed: string) => void (changed === path && reloadNote()),
@@ -1000,6 +1074,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     // widget whose Fix… was tapped.
     const fix = fixLine;
     fixLine = null;
+    const resume = resumeAt;
+    resumeAt = null;
     const line = fix ?? (fresh ? null : lineInView());
     setBody(h("p", { class: "muted" }, "Loading the editor…"));
     let createEditor: typeof import("./editor").createEditor;
@@ -1045,7 +1121,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     // A new note: write after what its template put there (the heading), not before it.
     // Otherwise the cursor goes to the line that was at the top in view mode. On touch screens the
     // note scrolls in its own box under the top bar; elsewhere the page scrolls under it.
-    if (line === null) editor.focus(fresh);
+    if (resume) editor.focusCursor(resume);
+    else if (line === null) editor.focus(fresh);
     else editor.focusLine(line, (matchMedia("(pointer: coarse)").matches ? 0 : topBarBottom()) + 8);
     if (fix !== null) editor.configureWidget(fix);
   }
