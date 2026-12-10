@@ -70,6 +70,11 @@ export class NoteStore {
     return { ok: true, path, content, version: noteVersion(content), modified: info.mtimeMs };
   }
 
+  /** A note's path spelt as the note and folders there are, in their case (matchNote): `projects/plan` → `Projects/Plan`. */
+  match(path: string): Promise<string> {
+    return matchNote(this.notesDir, path);
+  }
+
   /** A note's version alone, or null when there is no such note. */
   async version(path: string): Promise<string | null> {
     const file = await resolveNotePath(this.notesDir, path + NOTE_EXT);

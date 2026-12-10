@@ -184,7 +184,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 
 ### Agent access
 
-*Agreed, being built: the switches and tokens are done (0.72.0), the MCP server is not yet. The design and its phases are in [decisions.md](decisions.md), "Agent access through MCP".*
+*Agreed, being built: the switches and tokens (0.72.0) and the MCP server with the read tools (search, read and list notes, tags; 0.73.0) are done; the write tools are not yet. How to connect an agent: [mcp.md](mcp.md). The design and its phases are in [decisions.md](decisions.md), "Agent access through MCP".*
 
 42. An AI agent can work with the notes through an **MCP server built into Markling** (`/api/mcp`, MCP's Streamable HTTP transport), never by reading or writing the notes folder directly. Through it the agent searches (the full query syntax of requirement 23), reads and lists notes and tags, creates notes, edits them (replacing a note needs the version it read, so an edit never overwrites a newer one, as in requirement 6), appends to today's journal entry and renames or moves notes (with their links updated, as in requirement 15). It cannot delete notes or change attachments.
     * **Off unless turned on** in `config.yaml` (`mcp.enabled: true`), read again at every use like the other options, or with its switch on the Settings page, which asks for the password again before turning it on. While it is off, `/api/mcp` and everything that serves it answers as if it did not exist, and no token works.

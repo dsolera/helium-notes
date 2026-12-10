@@ -15,7 +15,7 @@ import { createApi } from "./api";
 import { NoteIndex } from "./search-index";
 import { Auth } from "./auth/auth";
 import { TEST_HASH_COST } from "./auth/password";
-import { PUBLIC_PATHS } from "./auth/routes";
+import { PUBLIC_PATHS, TOKEN_PATHS } from "./auth/routes";
 import type { Config } from "./config";
 import { createRoutes, startServer } from "./server";
 
@@ -38,7 +38,8 @@ beforeAll(async () => {
   await writeFile(join(dataDir, "notes", "projects", "Plan.md"), `${MARKER} note in a subfolder\n`);
   await writeFile(join(dataDir, "notes", "projects", "attachments", "secret.txt"), `${MARKER} attachment\n`);
   await writeFile(join(dataDir, "notes", "projects", "deep", "attachments", "photo.jpg"), `${MARKER} photo\n`);
-  await writeFile(join(dataDir, "config.yaml"), `# ${MARKER} config\n`);
+  // Agent access on, so the probes reach /api/mcp rather than its 404 while off.
+  await writeFile(join(dataDir, "config.yaml"), `# ${MARKER} config\nmcp:\n  enabled: true\n`);
   await writeFile(join(dataDir, ".index.db"), `${MARKER} index\n`);
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
   await index.ready;
@@ -84,6 +85,18 @@ describe("API", () => {
       "/api/icon/maskable",
       "/api/icon/png",
     ]);
+  });
+
+  test("the endpoints guarded by a token instead of a session are exactly the expected ones", async () => {
+    expect([...TOKEN_PATHS].sort()).toEqual(["/api/mcp"]);
+    const api = createApi(config, auth, index);
+    for (const path of TOKEN_PATHS) {
+      for (const method of ["GET", "POST", "DELETE"]) {
+        const res = await api.fetch(new Request(`http://markling.test${path}`, { method }), {});
+        expect({ path, method, status: res.status }).toEqual({ path, method, status: 401 });
+        expect(await res.text()).not.toContain(MARKER);
+      }
+    }
   });
 
   test("every other route refuses a request without a session", async () => {
@@ -179,6 +192,12 @@ const PROBES = [
   "/api/notes/secret.md",
   "/api/notes/secret",
   "/api/attachments/secret.txt",
+  // Agent access answers only with a token.
+  "/api/mcp",
+  "/api/mcp/../notes/secret.md",
+  "/api/mcp/%2e%2e/notes/secret.md",
+  "/api/mcp?path=notes/secret.md",
+  "/api/mcp/secret",
   // The icon routes are public: nothing but the icon may be reachable through them.
   "/api/icon/../notes/secret.md",
   "/api/icon/%2e%2e/notes/secret.md",

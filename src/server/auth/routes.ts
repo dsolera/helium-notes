@@ -48,6 +48,13 @@ export const PUBLIC_PATHS = new Set([
   "/api/icon/maskable",
 ]);
 
+/**
+ * API paths guarded by an access token instead of a session (decisions.md, "Agent access through
+ * MCP"): requireSession lets them through, and the routes there check the token themselves
+ * (requireToken), so a session's cookie never works there and a token never works anywhere else.
+ */
+export const TOKEN_PATHS = new Set(["/api/mcp"]);
+
 type State = "setup" | "login" | "authenticated";
 
 /** Rejects state-changing requests sent by another site. Complements SameSite=Lax on the cookie. */
@@ -69,7 +76,7 @@ export const sameOrigin = createMiddleware<AuthEnv>(async (c, next) => {
 /** Requires a valid session on every API path except the public ones. */
 export function requireSession(auth: Auth) {
   return createMiddleware<AuthEnv>(async (c, next) => {
-    if (PUBLIC_PATHS.has(c.req.path)) return next();
+    if (PUBLIC_PATHS.has(c.req.path) || TOKEN_PATHS.has(c.req.path)) return next();
     const resolved = await resolveSession(c, auth);
     if (resolved.state !== "authenticated") {
       if (resolved.token) endDeviceSession(c);
