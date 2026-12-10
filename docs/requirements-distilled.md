@@ -97,9 +97,9 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 40. Help dialog in the menu: short references (writing, search, widgets, placeholders, shortcuts); the README is the full reference. Every dialog closes on a tap outside.
 41. Keyboard shortcuts: single keys away from fields (`/`, `?`, `n`, `e`, `t`, `g h|j|s`), Ctrl+K search; in the editor Ctrl+Enter/Escape, Ctrl+S, Ctrl+B/I/E, Ctrl+Shift+X, Ctrl+K, Ctrl+F/G; in tables Tab/Shift+Tab, Enter, Alt+↑/↓. None replaces a browser or system shortcut, except Ctrl+F and Ctrl+G while editing.
 
-### Agent access (built, without OAuth)
+### Agent access (built; OAuth later)
 
-42. MCP server at `/api/mcp`, opt-in (`mcp.enabled`, or its Settings switch, which asks for the password again; making a token asks for it too): search, read, list, tags, create, edit with the version, append to the journal, rename; no delete, no attachment changes. Bearer tokens (made by hand; OAuth not planned, as every Claude client, claude.ai's connectors included, can send one), hashed, per interface, revocable; cookies never work there; `reset-password` revokes them.
+42. MCP server at `/api/mcp`, opt-in (`mcp.enabled`, or its Settings switch, which asks for the password again; making a token asks for it too): search, read, list, tags, create, edit with the version, append to the journal, rename; no delete, no attachment changes. Bearer tokens (made by hand; OAuth later, after REST, as every Claude client, claude.ai's connectors included, can already send one), hashed, per interface, revocable; cookies never work there; `reset-password` revokes them.
 
 ### REST API (agreed, not built)
 
