@@ -59,11 +59,11 @@ async function configState() {
   return (await call("GET", "/api/config", { cookie })).body;
 }
 
-/** Turns agent access (and the REST API) on through the Settings page's route, with the password. */
+/** Turns agent access (and the REST API) on through the Settings page's route. */
 async function enable(...keys: ("mcp.enabled" | "rest.enabled")[]) {
   const { etag } = await configState();
   const set = Object.fromEntries(keys.map((k) => [k, true]));
-  const res = await call("PATCH", "/api/config", { cookie, body: { etag, set, password: PASSWORD } });
+  const res = await call("PATCH", "/api/config", { cookie, body: { etag, set } });
   expect(res.status).toBe(200);
 }
 
@@ -98,36 +98,14 @@ afterEach(async () => {
 });
 
 describe("turning agent access on from the Settings page", () => {
-  test("asks for the password, refuses a wrong one, and writes the option", async () => {
-    const { etag } = await configState();
-    const set = { "mcp.enabled": true };
-    expect((await call("PATCH", "/api/config", { cookie, body: { etag, set } })).body.error).toBe("password_required");
-    const wrong = await call("PATCH", "/api/config", { cookie, body: { etag, set, password: "battery staple" } });
-    expect(wrong.status).toBe(403);
-    expect(wrong.body.error).toBe("wrong_password");
-    expect((await configState()).options["mcp.enabled"].value).toBe(false);
-
-    await enable("mcp.enabled");
+  test("needs no password: access still needs a token, which does", async () => {
+    await enable("mcp.enabled", "rest.enabled");
     expect((await configState()).options["mcp.enabled"]).toEqual({ set: true, value: true, invalid: null });
     expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toContain("mcp:\n  enabled: true\n");
-  });
-
-  test("turning it off needs no password", async () => {
-    await enable("mcp.enabled", "rest.enabled");
     const { etag } = await configState();
     const res = await call("PATCH", "/api/config", { cookie, body: { etag, reset: ["mcp.enabled"] } });
-    expect(res.status).toBe(200);
     expect(res.body.options["mcp.enabled"].value).toBe(false);
     expect(res.body.options["rest.enabled"].value).toBe(true);
-  });
-
-  test("wrong passwords are rate-limited like logins", async () => {
-    const { etag } = await configState();
-    const statuses: number[] = [];
-    for (let i = 0; i < 8; i++) {
-      statuses.push((await call("PATCH", "/api/config", { cookie, body: { etag, set: { "rest.enabled": true }, password: "nope" } })).status);
-    }
-    expect(statuses).toContain(429);
   });
 });
 

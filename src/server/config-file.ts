@@ -19,14 +19,12 @@ import { isMap, isScalar, parseDocument, type Pair, type YAMLMap } from "yaml";
 import {
   CONFIG_OPTIONS,
   configOption,
-  GUARDED_OPTIONS,
   optionsFromYaml,
   type ConfigKey,
   type ConfigState,
   type ConfigValues,
 } from "../shared/config-options";
-import type { Auth } from "./auth/auth";
-import { confirmPassword, type AuthEnv } from "./auth/routes";
+import type { AuthEnv } from "./auth/routes";
 import { CONFIG_FILE, DEFAULT_CONFIG, parseConfig, readConfigText } from "./settings";
 
 /** Why config.yaml cannot be changed this way. */
@@ -279,23 +277,13 @@ async function writeConfig(dataDir: string, text: string): Promise<void> {
  * `GET /api/config` and `PATCH /api/config` (the Settings page). A `PATCH` names the file it was
  * made from (`etag`): if config.yaml changed since (edited by hand), it is refused with 409 and
  * the page shows the file as it is now. A changed `ignore` re-scans the notes at once.
- *
- * Turning on agent access or the REST API (GUARDED_OPTIONS) also needs the password, as
- * `password` in the body, checked and rate-limited like a login: a session left open on a lost
- * device must not be enough to open the notes to tokens (decisions.md, "Agent access through
- * MCP"). 403 `password_required` without it (or without `auth`), `wrong_password` when wrong.
  */
-export function configRoutes(dataDir: string, index?: { rescan(): Promise<void> }, auth?: Auth) {
+export function configRoutes(dataDir: string, index?: { rescan(): Promise<void> }) {
   const r = new Hono<AuthEnv>();
   r.get("/config", async (c) => c.json(configState(await readConfigText(dataDir))));
   r.patch("/config", async (c) => {
-    const sent = await c.req.json().catch(() => null);
-    const change = checkChange(sent);
+    const change = checkChange(await c.req.json().catch(() => null));
     if (!("etag" in change)) return c.json({ error: "invalid_value", ...change }, 400);
-    if (GUARDED_OPTIONS.some((key) => change.set[key] === true)) {
-      const refused = await confirmPassword(c, auth, (sent as { password?: unknown }).password);
-      if (refused) return refused;
-    }
     const result = queue.catch(() => {}).then(async () => {
       const text = await readConfigText(dataDir);
       if (configEtag(text) !== change.etag) return { status: 409 as const, body: { error: "config_changed", state: configState(text) } };

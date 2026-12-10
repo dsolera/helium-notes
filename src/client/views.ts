@@ -316,46 +316,6 @@ export function accountView(ctx: ViewContext): View {
   return { title: "Account", content };
 }
 
-/**
- * Asks for the password again before something that opens the notes to others (turning agent
- * access on, in Settings): a dialog with the password field, which runs `run` with it and stays
- * open showing the error when it fails (a wrong password), closing once it succeeds.
- */
-export function askPassword(options: { title: string; text: string; submit: string; run: (password: string) => Promise<void> }): void {
-  if (document.querySelector(".password-dialog")) return;
-  const input = passwordInput("current", "current-password");
-  const error = h("p", { class: "error", role: "alert" });
-  const submit = h("button", { type: "submit", class: "primary" }, options.submit);
-  const form = h(
-    "form",
-    { class: "form" },
-    h("h2", { id: "ask-password-title" }, options.title),
-    h("p", {}, options.text),
-    usernameHint(),
-    revealablePasswordField("Password", input),
-    error,
-    h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), submit),
-  );
-  const dialog = h("dialog", { class: "dialog password-dialog", "aria-labelledby": "ask-password-title" }, form);
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    error.textContent = "";
-    submit.disabled = true;
-    try {
-      await options.run(input.value);
-      dialog.close();
-    } catch (err) {
-      error.textContent = errorMessage(err);
-      submit.disabled = false;
-      input.select();
-    }
-  });
-  dialog.addEventListener("close", () => dialog.remove());
-  document.body.append(dialog);
-  dialog.showModal();
-  input.focus();
-}
-
 /** Change password, in a dialog over the Account page; `done` gets how many other devices were logged out. */
 function showPasswordDialog(done: (ended: number) => void): void {
   if (document.querySelector(".password-dialog")) return;

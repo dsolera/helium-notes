@@ -4,7 +4,7 @@ Markling has an MCP server built in, at `/api/mcp`: an AI agent (Claude Code, a 
 
 ## Turn it on
 
-1. **Settings** → Agents and API access → **MCP server**, and enter your password. Or by hand, in `/data/config.yaml` (read again at every request, no restart; the same for Docker Compose and `docker run`):
+1. **Settings** → Agents and API access → **MCP server**. Or by hand, in `/data/config.yaml` (read again at every request, no restart; the same for Docker Compose and `docker run`):
 
    ```yaml
    mcp:

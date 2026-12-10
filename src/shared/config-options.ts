@@ -195,8 +195,8 @@ const mcpEnabled: ConfigOption<"mcp.enabled"> = {
   label: "MCP server",
   hint: "Turn it on or off",
   doc: `# Agent access: an MCP server at /api/mcp, for AI agents (Claude Code, the
-# Claude API) using a token made in Account. Off unless turned on here or on
-# the Settings page, which asks for the password. While off, /api/mcp does not
+# Claude API) using a token made in Account, or signing in with OAuth. Off
+# unless turned on here or on the Settings page. While off, /api/mcp does not
 # exist and no token works there.
 #mcp:
 #  enabled: true
@@ -213,8 +213,8 @@ const restEnabled: ConfigOption<"rest.enabled"> = {
   label: "REST API",
   hint: "Turn it on or off",
   doc: `# REST API at /api/v1, for scripts and shortcuts using a token made in
-# Account. Off unless turned on here or on the Settings page, which asks for
-# the password. While off, /api/v1 does not exist.
+# Account. Off unless turned on here or on the Settings page. While off,
+# /api/v1 does not exist.
 #rest:
 #  enabled: true
 `,
@@ -223,8 +223,6 @@ const restEnabled: ConfigOption<"rest.enabled"> = {
 /** Every option, in the order of the file and of the Settings page. */
 export const CONFIG_OPTIONS: readonly ConfigOption[] = [journalFolder, ignore, maps, notificationsTime, mcpEnabled, restEnabled] as ConfigOption[];
 
-/** The options that open the notes to tokens: turning one on asks for the password again. */
-export const GUARDED_OPTIONS: readonly ConfigKey[] = ["mcp.enabled", "rest.enabled"];
 
 export function configOption<K extends ConfigKey>(key: K): ConfigOption<K> {
   return CONFIG_OPTIONS.find((o) => o.key === key) as unknown as ConfigOption<K>;

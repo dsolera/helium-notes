@@ -65,7 +65,7 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
   api.route("/", storageRoutes(config.dataDir));
   api.route("/", exportRoutes(config.dataDir));
   api.route("/", pushRoutes(config.dataDir, auth, notifier));
-  api.route("/", configRoutes(config.dataDir, index, auth));
+  api.route("/", configRoutes(config.dataDir, index));
   api.route("/", tokenRoutes(config.dataDir, auth));
   api.route("/", mcpRoutes(config.dataDir, auth, store, config.version));
   api.route("/", restRoutes(config.dataDir, auth, store));

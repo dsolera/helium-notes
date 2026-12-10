@@ -6,7 +6,7 @@ Markling has a REST API at `/api/v1`, for scripts, phone shortcuts and anything 
 
 ## Turn it on
 
-1. **Settings** → Agents and API access → **REST API**, and enter your password. Or in `/data/config.yaml` (read again at every request, no restart; the same for Docker Compose and `docker run`):
+1. **Settings** → Agents and API access → **REST API**. Or in `/data/config.yaml` (read again at every request, no restart; the same for Docker Compose and `docker run`):
 
    ```yaml
    rest:
