@@ -163,7 +163,7 @@ function showNewTokenDialog(enabled: Record<TokenInterface, boolean>, done: () =
         password: password.value,
       });
       done();
-      showSecret(token, interfaces.includes("mcp"));
+      showSecret(token);
     } catch (err) {
       error.textContent = errorMessage(err);
       submit.disabled = false;
@@ -171,11 +171,8 @@ function showNewTokenDialog(enabled: Record<TokenInterface, boolean>, done: () =
     }
   });
 
-  /**
-   * The token itself, once: to copy now, as it is never shown again. For the MCP server, also the
-   * command that adds Markling to Claude Code with it (docs/mcp.md), ready to paste.
-   */
-  function showSecret(token: string, mcp: boolean): void {
+  /** The token itself, once: to copy now, as it is never shown again. */
+  function showSecret(token: string): void {
     const field = h("input", { type: "text", readonly: true, value: token, class: "token-secret", "aria-label": "Token", spellcheck: "false" });
     const copy = h("button", { type: "button" }, "Copy");
     copy.addEventListener("click", async () => {
@@ -197,19 +194,10 @@ function showNewTokenDialog(enabled: Record<TokenInterface, boolean>, done: () =
         ". Revoke it here when it is no longer needed.",
       ),
       h("div", { class: "field" }, field),
-      ...(mcp ? [commandField()] : []),
       h("div", { class: "dialog-actions" }, copy, h("button", { type: "button", class: "primary", onclick: () => dialog.close() }, "Done")),
     );
     field.focus();
     field.select();
-
-    /** The `claude mcp add` command with this token and Markling's address. */
-    function commandField() {
-      const command = `claude mcp add --transport http markling ${location.origin}/api/mcp --header "Authorization: Bearer ${token}"`;
-      const box = h("textarea", { id: "token-claude-code", class: "token-command", readonly: true, rows: "4", spellcheck: "false" }, command);
-      box.addEventListener("focus", () => box.select());
-      return h("div", { class: "field" }, h("label", { for: "token-claude-code" }, "To add it to Claude Code"), box);
-    }
   }
 
   dialog.addEventListener("close", () => dialog.remove());

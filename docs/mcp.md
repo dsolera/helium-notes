@@ -28,7 +28,7 @@ claude mcp add --transport http markling https://notes.example.com/api/mcp \
   --header "Authorization: Bearer mk_…"
 ```
 
-The New token dialog shows this command with the token and your Markling's address already in it, for an MCP token. Then ask it, for example, "What open tasks do I have in my garden notes?". `claude mcp list` shows whether it connects.
+Then ask it, for example, "What open tasks do I have in my garden notes?". `claude mcp list` shows whether it connects.
 
 **A script on the Claude API** (the MCP connector: Anthropic's servers call your Markling, so it must be reachable from the internet over HTTPS):
 

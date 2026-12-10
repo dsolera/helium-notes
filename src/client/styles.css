@@ -503,13 +503,6 @@ a {
   gap: 0.25rem;
 }
 
-/* The Claude Code command shown with a new token: wraps anywhere, as it has no spaces to break at. */
-.token-command {
-  resize: none;
-  font-size: 0.85em;
-  word-break: break-all;
-}
-
 /* "Blank (no template)" in the New note dialog, where the browser styles options (desktop). */
 .template-blank {
   color: var(--muted);
@@ -517,8 +510,7 @@ a {
 }
 
 .field input,
-.field select,
-.field textarea.token-command {
+.field select {
   min-height: 44px;
   padding: 0.5rem 0.75rem;
   font: inherit;
