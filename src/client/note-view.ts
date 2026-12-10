@@ -146,6 +146,13 @@ const STATUS: Record<SaveState, string> = {
  */
 const DONE_WAIT_MS = 5000;
 
+/**
+ * How long a task ticked in a list with closed tasks last stays in place before the list is
+ * drawn again in order (Requirements: 45): long enough to see the tick, short enough for a
+ * shopping list. Widgets keep theirs longer (KEEP_MS), as the task leaves them.
+ */
+const DONE_LAST_MS = 1500;
+
 /** The save state, in short, next to the Done check mark. Saving shows as a dot on the icon. */
 const STATUS_LABEL: Partial<Record<SaveState, string>> = {
   offline: "Offline",
@@ -877,6 +884,25 @@ export function noteView(path: string, ctx: ViewContext): View {
     }
   }
 
+  let redrawTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * After a task was ticked in a list with closed tasks last (Requirements: 45): the note is
+   * drawn again, where it was, once nothing has been ticked for DONE_LAST_MS, so the task is
+   * seen ticked before it moves, and ticking several in a row does not move the next one away.
+   * Not while a tick is being saved, while editing or once the note is left.
+   */
+  function redrawLater(article: HTMLElement): void {
+    clearTimeout(redrawTimer);
+    redrawTimer = setTimeout(() => {
+      if (editor || closed || !article.isConnected) return;
+      if (article.querySelector(".task-checkbox:disabled")) return redrawLater(article);
+      const y = window.scrollY;
+      showView();
+      window.scrollTo(0, y);
+    }, DONE_LAST_MS);
+  }
+
   /** Checks or unchecks a task in view mode and saves the note (Requirements: 11). */
   async function toggleTask(article: HTMLElement, box: HTMLInputElement): Promise<void> {
     const next = note && setTask(note.content, Number(box.dataset.line), box.checked, localDate(new Date()));
@@ -892,7 +918,10 @@ export function noteView(path: string, ctx: ViewContext): View {
       const boxOnly = !box.dataset.state && next === setTask(note.content, Number(box.dataset.line), box.checked);
       note = { content: next, version, modified };
       void keepNote(path, note, false);
-      if (boxOnly) {
+      // In a list with closed tasks last, the task stays where it was a moment, then moves.
+      const moves = box.closest(".done-last") !== null;
+      if (moves) redrawLater(article);
+      if (boxOnly || moves) {
         // The note's own widgets may list this task: show them as saved (the index already is).
         fillWidgets(article, widgetOptions);
         boxes.forEach((b) => (b.disabled = false));

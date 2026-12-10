@@ -52,6 +52,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 21. Special attributes:
     * `due` sets a due date; suggestions in the editor (Today, Tomorrow, working days, In a week, In a month, Pick a date…), coloured by how soon outside the editor.
     * `repeat` (`daily`… `every N …`, `weekdays`, days of the week; suggestions and a Custom… dialog): ticking keeps the task and adds the next one under it.
+    * `tasks: done last` on a note: closed tasks shown last (45).
     * `location` (`lat, lon`, five decimals): the phone toolbar's pin writes the device's position (HTTPS only); in view mode it opens a map (Google Maps, or `maps` in settings).
     * Open tasks overdue or due today: a dot on the menu button and favicon, a Due item in the menu, the count in the title and the app badge. Tasks only, never a note's own due date; on the device's date.
     * Daily Web Push notification of tasks due at `notifications.time` (server's `TZ`), all in Settings → Notifications (the time, this device's switch, Send now); subscriptions end with the session.
@@ -108,6 +109,10 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 ### Frontmatter (built)
 
 44. YAML frontmatter at the very top (`---`, a mapping, errors allowed, `---` or `...`) is data only: its simple values shown at the top as one wrapping block of attribute and tag pills, the rest hidden; keys are note attributes (spaces as `-`, values as written), `tags`/`tag` its hashtags; other values hidden but searchable; values never parsed as Markdown; no key changes behaviour (special attributes keep theirs); never written by Markling; anything else stays Markdown. Built (0.78.0; one block, no fold, 0.78.1).
+
+### Closed tasks last (built)
+
+45. `[tasks: done last]` on a note (or `tasks: done last` in its frontmatter): every bulleted list shows its open items first (open, in progress, plain), then its done and cancelled tasks, each group in the note's order (unticking puts a task back in its place); items move with their sub-items, sub-lists ordered too; numbered lists unchanged; view mode and offline only, the file never reordered; a tick stays a moment, then moves (several ticks move together). Built (0.79.0).
 
 ## Technical requirements
 

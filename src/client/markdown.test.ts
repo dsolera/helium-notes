@@ -199,6 +199,45 @@ describe("rendering", () => {
     expect(html).toContain("<li>[?] not a task</li>");
   });
 
+  describe("closed tasks last, with [tasks: done last]", () => {
+    /** The items' text in the order shown, sub-items in brackets. */
+    const order = (html: string) => [...html.matchAll(/data-line="\d+"(?: data-state="\w+")?(?: checked)?> (?:<span class="task-cancelled-text">)?([\w ]+)|<li>([\w ]+)|(<ul|<\/ul>)/g)]
+      .map((m) => m[1]?.trim() ?? m[2]?.trim() ?? (m[3] === "<ul" ? "(" : ")"))
+      .join(" ");
+
+    test("done and cancelled tasks go after the others, each group in the note's order", () => {
+      const html = render("# Groceries [tasks: done last]\n\n- [x] Milk\n- [ ] Bread\n- [-] Eggs\n- [/] Apples\n- Plain item\n- [X] Tea", env);
+      expect(order(html)).toBe("( Bread Apples Plain item Milk Eggs Tea )");
+      expect(html).toContain('<ul class="contains-task-list done-last">');
+      // Each checkbox keeps its own line, so ticking changes the right one.
+      expect(html).toContain('data-line="2" checked> Milk');
+    });
+
+    test("without it, or on a task, the note's order stays", () => {
+      const source = "- [x] Milk\n- [ ] Bread";
+      expect(order(render(source, env))).toBe("( Milk Bread )");
+      expect(order(render(`${source} [tasks: done last]`, env))).toBe("( Milk Bread )");
+      expect(order(render(`[tasks: done-last]\n\n${source}`, env))).toBe("( Milk Bread )");
+      expect(render(source, env)).not.toContain("done-last");
+    });
+
+    test("in frontmatter, in any case and spacing", () => {
+      expect(order(render("---\ntasks: done last\n---\n- [x] Milk\n- [ ] Bread", env))).toBe("( Bread Milk )");
+      expect(order(render("- [x] Milk\n- [ ] Bread\n\nShopping [Tasks:  Done Last ]", env))).toBe("( Bread Milk )");
+    });
+
+    test("items move with their sub-items, which are ordered too", () => {
+      const html = render("[tasks: done last]\n\n- [x] Fruit\n  - [x] Pears\n  - [ ] Plums\n- [ ] Bakery\n  - [x] Rolls\n  - [ ] Bread", env);
+      expect(order(html)).toBe("( Bakery ( Bread Rolls ) Fruit ( Plums Pears ) )");
+    });
+
+    test("numbered lists, quotes and lists split by a blank line", () => {
+      expect(order(render("[tasks: done last]\n\n1. [x] First\n2. [ ] Second", env))).toBe("First Second");
+      expect(order(render("[tasks: done last]\n\n> - [x] Milk\n> - [ ] Bread", env))).toBe("( Bread Milk )");
+      expect(order(render("[tasks: done last]\n\n- [x] Milk\n- [ ] Bread\n\n- [x] Soap\n- [ ] Sponges", env))).toBe("( Bread Milk ) ( Sponges Soap )");
+    });
+  });
+
   test("GFM tables, strikethrough and bare URLs", () => {
     const html = render("| a |\n| - |\n| 1 |\n\n~~gone~~ https://commonmark.org", env);
     expect(html).toContain("<table>");

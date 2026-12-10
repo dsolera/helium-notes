@@ -215,6 +215,18 @@ A task that comes back has a `repeat` beside its due date. Ticking it adds the n
 
 The values: `daily`, `weekly`, `monthly`, `yearly`; `every 3 days` (or weeks, months, years); `weekdays` (Monday to Friday); a day of the week, or several (`monday, thursday`). The next date counts from the due date, not from the day it was ticked, and a time (`16:00`) is kept. Monthly on the 31st falls on the last day of shorter months. A task ticked late gets its next date after today, not a row of overdue ones. A value Markling does not understand is a plain attribute. The next one goes after the task's own sub-items, which it does not copy. Typing `[x]` in the editor adds nothing, as for the done date. In task lists (the search page and widgets), an open repeating task shows how it repeats after its due date: `due 2026-12-01 · monthly`.
 
+**Shopping lists.** With `[tasks: done last]` in a note (on a line of its own, in its heading, or `tasks: done last` in its frontmatter), its bulleted lists show the open items first and the done and cancelled tasks after them. A ticked item stays a moment, so you see which one it was, then moves down; untick it and it goes back to its own place, since the note itself is never reordered: write the list in the order of the shop's aisles and reuse it each week. An item moves with its sub-items, numbered lists keep their order, and the editor shows the note as written.
+
+```markdown
+# Groceries [tasks: done last]
+
+* [x] Milk
+* [ ] Bread
+* [ ] Apples
+```
+
+shows Bread, Apples, then Milk ticked. The sample notes have a fuller one, [Shopping list](samples/notes/Shopping%20list.md), with an aisle per heading.
+
 Open tasks that are overdue or due today put a dot on the menu button: red when any is overdue, amber when they are only due today. **Due**, at the top of the menu, shows both counts and opens those tasks (`is:open due<=` today's date). The same dot is drawn on the tab's icon, so it shows in pinned tabs too. Their number also shows before the page title, `(3) Home`, and on the installed app's icon in browsers that support it (Chrome and Edge on a computer, Safari on iPhone; Chrome on Android and Firefox do not). "Today" is the device's date, as for the colours of due dates; a note's own `[due: …]` is not counted.
 
 **Notifications.** Over HTTPS, a device can also get a notification once a day while tasks are overdue or due today: "1 overdue, 3 due today", with the first three tasks; tapping it opens them. Turn it on in **Settings** → Notifications → This device, on each device that should get it (on an iPhone or iPad, first add Markling to the Home Screen and open it from there). It is sent at 08:00 in `TZ`, on the server's date; set another time, or turn it off, in the same group (Daily notification), or in `/data/config.yaml`:

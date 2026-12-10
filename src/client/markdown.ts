@@ -156,6 +156,10 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     );
   };
 
+  md.core.ruler.push("done_last", (state) => {
+    if (hasDoneLast(state.tokens)) doneLast(state.tokens);
+  });
+
   // Every block (paragraph, heading, list item, table row, quote, code) carries the source line
   // it starts on, from 0, so a link to a line (`#L23`) can scroll to it (note-view.ts).
   md.core.ruler.push("source_lines", (state) => {
@@ -178,6 +182,61 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   });
 
   return (source, env) => md.render(source, { ...env });
+}
+
+/**
+ * Whether the note has `[tasks: done last]` (Requirements: 45): an attribute of the note, so
+ * outside list items (in the text, a heading or its frontmatter), any case, spaces as typed.
+ */
+function hasDoneLast(tokens: readonly Token[]): boolean {
+  let depth = 0;
+  for (const token of tokens) {
+    if (token.type === "list_item_open") depth++;
+    else if (token.type === "list_item_close") depth--;
+    else if (depth === 0 && token.type === "inline") {
+      for (const child of token.children ?? []) {
+        if (child.type !== "attribute") continue;
+        const { name, value } = child.meta as { name: string; value: string };
+        if (name.toLowerCase() === "tasks" && value.trim().replace(/\s+/g, " ").toLowerCase() === "done last") return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Closed tasks last (Requirements: 45): in every bulleted list, at every depth, the done and
+ * cancelled tasks move after the other items, each group keeping the note's order, so an item
+ * unticked goes back to its place. An item moves with its sub-items. Numbered lists keep their
+ * order, which their numbers tell; lists without tasks are left as they are. Only what is shown changes: each checkbox keeps its source
+ * line, so ticking still changes the right line, and the note itself is never reordered. Each
+ * list reordered is marked `done-last`, so a tick there draws the note again (note-view.ts).
+ */
+function doneLast(tokens: Token[]): void {
+  /** The index of the token closing the one opened at `i`. */
+  const closing = (i: number) => {
+    const type = tokens[i]!.type.replace(/_open$/, "_close");
+    let j = i + 1;
+    while (!(tokens[j]!.type === type && tokens[j]!.level === tokens[i]!.level)) j++;
+    return j;
+  };
+  const lists = tokens.flatMap((t, i) => (t.type === "bullet_list_open" && String(t.attrGet("class") ?? "").includes("contains-task-list") ? [i] : []));
+  // From the last: reordering a list moves only tokens inside it, so the lists before it keep
+  // their places, and the lists inside it, already done, move whole.
+  for (const start of lists.reverse()) {
+    const end = closing(start);
+    const open: Token[][] = [];
+    const closed: Token[][] = [];
+    for (let i = start + 1; i < end; ) {
+      const next = closing(i) + 1;
+      const box = tokens[i + 1]?.type === "paragraph_open" ? tokens[i + 2]?.children?.[0] : undefined;
+      const isClosed = box?.type === "html_inline" && box.content.startsWith('<input type="checkbox" class="task-checkbox"') && box.content.includes(" checked");
+      (isClosed ? closed : open).push(tokens.slice(i, next));
+      i = next;
+    }
+    tokens[start]!.attrJoin("class", "done-last");
+    if (closed.length && open.length) tokens.splice(start + 1, end - start - 1, ...open.flat(), ...closed.flat());
+  }
 }
 
 /** `slug`, or the first of `slug-1`, `slug-2`… not in `used` (which it joins), as GitHub numbers them. */
