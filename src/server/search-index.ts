@@ -8,7 +8,7 @@ import { parseLocation, type Location } from "../shared/location";
 import { parseDate, parseNumber, relativeDate } from "../shared/values";
 import { DEFAULT_IGNORE, ignoreTest, readIgnoreTest, type IgnoreTest } from "./settings";
 import { HOME_PATH } from "../shared/home";
-import { MAX_NOTE_BYTES, NOTE_EXT, walkNotesFolder, type NoteFile } from "./notes";
+import { MAX_NOTE_BYTES, NOTE_EXT, walkNotesFolder, type NoteFile } from "./note-files";
 import { NOTES_DIR } from "./storage";
 import type { TaskState } from "../shared/task-state";
 

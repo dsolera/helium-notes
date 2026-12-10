@@ -9,7 +9,7 @@ import { TEST_HASH_COST } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
 import { matchFolders } from "./folders";
-import { moveFile, noteVersion } from "./notes";
+import { moveFile, noteVersion } from "./note-files";
 import { NoteIndex } from "./search-index";
 import { copySamples } from "./test-samples";
 

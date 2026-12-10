@@ -50,7 +50,7 @@ import { attachmentName, isNoteName, validAttachmentPath } from "./attachments";
 import { AUTH_DIR } from "./auth/auth";
 import type { AuthEnv } from "./auth/routes";
 import { matchFolders, matchPath } from "./folders";
-import { NOTE_EXT, resolveWritablePath } from "./notes";
+import { NOTE_EXT, resolveWritablePath } from "./note-files";
 import { validNotePath } from "./rename";
 import type { NoteIndex } from "./search-index";
 import { CONFIG_FILE, readIgnoreTest, type IgnoreTest } from "./settings";

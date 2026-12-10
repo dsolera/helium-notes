@@ -1,16 +1,15 @@
 import { Hono } from "hono";
-import { parseQuery, parseSort } from "../shared/query";
+import { parseSort } from "../shared/query";
 import { parseDate } from "../shared/values";
 import type { AuthEnv } from "./auth/routes";
-import { QueryError, type NoteIndex } from "./search-index";
+import type { NoteStore } from "./note-store";
 
 const MAX_QUERY_CHARS = 500;
 const DEFAULT_LIMIT = 30;
-/** Enough for "Show more" several times over; each kind (notes, tasks, files) is limited apart. */
-const MAX_LIMIT = 1000;
 
 /** Search and backlinks, from the index. Mounted under /api, behind the session check. */
-export function searchRoutes(index: NoteIndex) {
+export function searchRoutes(store: NoteStore) {
+  const { index } = store;
   const r = new Hono<AuthEnv>();
   const noStore = { "Cache-Control": "no-store" };
 
@@ -25,17 +24,12 @@ export function searchRoutes(index: NoteIndex) {
    */
   r.get("/search", (c) => {
     const q = (c.req.query("q") ?? "").slice(0, MAX_QUERY_CHARS);
-    const limit = Math.min(Math.max(Number.parseInt(c.req.query("limit") ?? "", 10) || DEFAULT_LIMIT, 1), MAX_LIMIT);
+    const limit = Number.parseInt(c.req.query("limit") ?? "", 10) || DEFAULT_LIMIT;
     const sort = parseSort(c.req.query("sort")) ?? "relevance";
     const examples = q.trim() ? undefined : index.searchExamples();
-    let found;
-    try {
-      found = index.search(parseQuery(q), limit, new Date(), sort);
-    } catch (err) {
-      if (err instanceof QueryError) return c.json({ error: err.code }, 400, noStore);
-      throw err;
-    }
-    return c.json({ ...found, examples, indexing: index.indexing }, 200, noStore);
+    const { ok, ...found } = store.search(q, limit, sort);
+    if (!ok) return c.json(found, 400, noStore);
+    return c.json({ ...found, examples, indexing: store.indexing }, 200, noStore);
   });
 
   /**
@@ -45,7 +39,7 @@ export function searchRoutes(index: NoteIndex) {
   r.get("/attributes", (c) => c.json({ attributes: index.attributeNames(), indexing: index.indexing }, 200, noStore));
 
   /** `GET /api/tags`: every tag with its number of notes (search-index.ts `tagCounts`), for the Tags widget. */
-  r.get("/tags", (c) => c.json({ tags: index.tagCounts(), indexing: index.indexing }, 200, noStore));
+  r.get("/tags", (c) => c.json({ tags: store.tags(), indexing: store.indexing }, 200, noStore));
 
   /**
    * `GET /api/counts?today=YYYY-MM-DD`: the numbers the menu shows, asked on every page and after
@@ -64,7 +58,7 @@ export function searchRoutes(index: NoteIndex) {
   r.get("/backlinks", (c) => {
     const path = c.req.query("path") ?? "";
     if (!path) return c.json({ error: "invalid_request" }, 400);
-    return c.json({ backlinks: index.backlinks(path), indexing: index.indexing }, 200, noStore);
+    return c.json({ backlinks: store.backlinks(path), indexing: store.indexing }, 200, noStore);
   });
 
   return r;

@@ -6,7 +6,7 @@ import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { Hono } from "hono";
 import type { AuthEnv } from "./auth/routes";
-import { NOTE_EXT } from "./notes";
+import { NOTE_EXT } from "./note-files";
 import { readIgnoreTest, type IgnoreTest } from "./settings";
 import { NOTES_DIR } from "./storage";
 

@@ -8,7 +8,7 @@ import { Auth } from "./auth/auth";
 import { TEST_HASH_COST } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
-import { noteVersion, removeEmptyFolders } from "./notes";
+import { noteVersion, removeEmptyFolders } from "./note-files";
 import { NoteIndex } from "./search-index";
 import { copySamples } from "./test-samples";
 

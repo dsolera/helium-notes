@@ -6,12 +6,12 @@ import { configRoutes } from "./config-file";
 import { exportRoutes } from "./export";
 import { iconRoutes } from "./icon";
 import { importRoutes, MAX_IMPORT_BYTES } from "./import";
+import { NoteStore } from "./note-store";
 import { notesRoutes } from "./notes";
 import { Notifier, pushRoutes } from "./push";
 import { searchRoutes } from "./search";
 import type { NoteIndex } from "./search-index";
 import { storageRoutes } from "./usage";
-import { WriteQueue } from "./write-queue";
 
 /**
  * Largest body of any request but an import. The server accepts up to MAX_IMPORT_BYTES (server.ts)
@@ -38,10 +38,11 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
 
   api.get("/health", (c) => c.json({ status: "ok", version: config.version }));
   api.route("/", authRoutes(auth));
-  const queue = new WriteQueue();
-  api.route("/", notesRoutes(config.dataDir, index, queue));
-  api.route("/", importRoutes(config.dataDir, index, queue));
-  api.route("/", searchRoutes(index));
+  // The core every front end works through, with the one write queue (note-store.ts).
+  const store = new NoteStore(config.dataDir, index);
+  api.route("/", notesRoutes(store));
+  api.route("/", importRoutes(config.dataDir, index, store.queue));
+  api.route("/", searchRoutes(store));
   api.route("/", iconRoutes(config.dataDir));
   api.route("/", storageRoutes(config.dataDir));
   api.route("/", exportRoutes(config.dataDir));

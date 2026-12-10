@@ -9,7 +9,7 @@ import { Auth } from "./auth/auth";
 import { TEST_HASH_COST } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
-import { moveTarget, noteVersion } from "./notes";
+import { moveTarget, noteVersion } from "./note-files";
 import { BLANK_TEMPLATE, JOURNAL_TEMPLATE } from "./templates";
 import { localDate } from "../shared/values";
 import { copySamples } from "./test-samples";
