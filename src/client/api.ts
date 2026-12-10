@@ -109,6 +109,8 @@ export function errorMessage(err: unknown): string {
         return "Your session has ended. Log in again.";
       case "too_large":
         return "The file is too large (100 MB at most).";
+      case "notes_and_tasks":
+        return "A search finds notes or tasks, not both: is:note cannot be on one side of an OR with is:task, is:open and the like on the other.";
       case "note_file":
         return "Markdown files are notes: put them in the notes folder rather than attaching them.";
       default:

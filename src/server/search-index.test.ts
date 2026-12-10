@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rename, rm, symlink, utimes, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseQuery } from "../shared/query";
-import { deleteIndexFiles, INDEX_FILE, MARK_END, MARK_START, NoteIndex, SCHEMA, SCHEMA_VERSION } from "./search-index";
+import { deleteIndexFiles, INDEX_FILE, MARK_END, MARK_START, NoteIndex, QueryError, SCHEMA, SCHEMA_VERSION } from "./search-index";
 import { copySamples } from "./test-samples";
 
 
@@ -250,7 +250,7 @@ describe("search", () => {
     for (const q of [`NEAR(a b)`, `basil OR pasta`, `"unclosed`, `*`, `name:x`, `a"b`, `^`, `"" -`, `(((`]) {
       expect(() => index.search(parseQuery(q))).not.toThrow();
     }
-    expect(paths(index, "basil OR pasta")).toEqual([]); // "or" is a word that must match too.
+    expect(paths(index, "basil or pasta")).toEqual([]); // Lowercase "or" is a word that must match too.
   });
 
   test("limit, and whether there are more", async () => {
@@ -504,26 +504,26 @@ describe("is:note", () => {
 });
 
 describe("search examples", () => {
-  test("taken from the notes: a word and a phrase of their names, the top tag and attribute value", async () => {
+  test("taken from the notes: a word and a phrase of their names, the top two tags and attribute value", async () => {
     const index = openIndex();
     await index.ready;
-    expect(index.searchExamples()).toEqual({ word: "ideas", phrase: '"garden plan"', tag: "#garden", attribute: "status:active" });
+    expect(index.searchExamples()).toEqual({ word: "ideas", phrase: '"garden plan"', tag: "#garden", otherTag: "#journal", attribute: "status:active" });
   });
 
-  test("none from an empty notes folder; attribute values with spaces quoted; dated notes give no words", async () => {
+  test("none from an empty notes folder; attribute values with spaces quoted; dated notes give no words; the other tag not under the top one", async () => {
     const dir = await mkdtemp(join(tmpdir(), "markling-examples-"));
     try {
       await mkdir(join(dir, "notes", "Journal"), { recursive: true });
       const empty = new NoteIndex(dir, { watch: false, rescanMs: 0, log: () => {} });
       await empty.ready;
-      expect(empty.searchExamples()).toEqual({ word: null, phrase: null, tag: null, attribute: null });
+      expect(empty.searchExamples()).toEqual({ word: null, phrase: null, tag: null, otherTag: null, attribute: null });
       empty.close();
       await mkdir(join(dir, "notes", "My stuff"));
-      await writeFile(join(dir, "notes", "My stuff", "Trip planning.md"), "[with: Anna B] [due: 2026-12-01] [servings: 4]\n");
+      await writeFile(join(dir, "notes", "My stuff", "Trip planning.md"), "[with: Anna B] [due: 2026-12-01] [servings: 4]\n\n#journal/travel #trips\n");
       for (const day of ["2026-12-01", "2026-12-02", "2026-12-03"]) await writeFile(join(dir, "notes", "Journal", `${day}.md`), "#journal\n");
       const index = new NoteIndex(dir, { watch: false, rescanMs: 0, log: () => {} });
       await index.ready;
-      expect(index.searchExamples()).toEqual({ word: "planning", phrase: '"trip planning"', tag: "#journal", attribute: 'with:"Anna B"' });
+      expect(index.searchExamples()).toEqual({ word: "planning", phrase: '"trip planning"', tag: "#journal", otherTag: "#trips", attribute: 'with:"Anna B"' });
       index.close();
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -1000,5 +1000,96 @@ describe("broken and unresolved links", () => {
       },
     ]);
     expect(index.missingFileCount()).toBe(1);
+  });
+});
+
+describe("OR and parentheses", () => {
+  const sorted = (list: string[]) => [...new Set(list)].sort();
+  const union = (index: NoteIndex, ...queries: string[]) => sorted(queries.flatMap((q) => paths(index, q)));
+  const taskKeys = (index: NoteIndex, q: string) => index.search(parseQuery(q), 1000).tasks.map((t) => `${t.path}:${t.line}`);
+  const taskUnion = (index: NoteIndex, ...queries: string[]) => sorted(queries.flatMap((q) => taskKeys(index, q)));
+
+  test("notes with either term; OR joins only the terms beside it", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(sorted(paths(index, "#garden OR #recipe"))).toEqual(sorted(paths(index, "#garden,recipe")));
+    expect(sorted(paths(index, "basil OR marigolds"))).toEqual(union(index, "basil", "marigolds"));
+    expect(paths(index, "basil OR marigolds").length).toBeGreaterThan(1);
+    // The other terms apply to both.
+    expect(sorted(paths(index, "#journal basil OR marigolds"))).toEqual(union(index, "#journal basil", "#journal marigolds"));
+    expect(sorted(paths(index, "marigolds OR #recipe"))).toEqual(union(index, "marigolds", "#recipe"));
+    expect(sorted(paths(index, "status:active OR -is:tagged"))).toEqual(union(index, "status:active", "is:note -is:tagged"));
+  });
+
+  test("each note shows the line of the alternative it has", async () => {
+    const index = openIndex();
+    await index.ready;
+    const found = search(index, "marigolds OR #recipe");
+    const ideas = found.find((r) => r.path === "Projects/Ideas")!;
+    expect(ideas.snippet.toLowerCase()).toContain(`${MARK_START}marigolds${MARK_END}`);
+    expect(ideas.line).not.toBeNull();
+    const recipe = found.find((r) => r.path === paths(index, "#recipe")[0])!;
+    expect(recipe.snippet).toContain(`${MARK_START}#recipe${MARK_END}`);
+    // Words only: one full-text match, best first, its words marked.
+    for (const r of search(index, "basil OR marigolds")) expect(r.snippet).toContain(MARK_START);
+  });
+
+  test("parentheses: all the terms inside, on one side of an OR, or left out together", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(sorted(paths(index, "(#garden status:active) OR #recipe"))).toEqual(union(index, "#garden status:active", "#recipe"));
+    expect(sorted(paths(index, "(#garden status:active) #recipe"))).toEqual(sorted(paths(index, "#garden status:active #recipe")));
+    const all = paths(index, "is:note");
+    const left = paths(index, "#garden status:active");
+    expect(left.length).toBeGreaterThan(0);
+    expect(sorted(paths(index, "is:note -(#garden status:active)"))).toEqual(sorted(all.filter((p) => !left.includes(p))));
+    expect(sorted(paths(index, "-(#garden OR #recipe)"))).toEqual(sorted(paths(index, "-#garden -#recipe")));
+    expect(sorted(paths(index, "(basil OR marigolds) (#journal OR #garden)"))).toEqual(
+      union(index, "basil #journal", "basil #garden", "marigolds #journal", "marigolds #garden"),
+    );
+  });
+
+  test("files by their name and folder: never by a tag", async () => {
+    const index = openIndex();
+    await index.ready;
+    const files = (q: string) => index.search(parseQuery(q), 1000).files.map((f) => f.path).sort();
+    const named = files("hills");
+    expect(named.length).toBeGreaterThan(0);
+    expect(files("hills OR #recipe")).toEqual(named);
+    expect(files("#garden OR #recipe")).toEqual([]);
+    expect(files("hills OR zzzznothing")).toEqual(named);
+    // Every file lacks a tag.
+    expect(files("hills OR -#garden")).toEqual(files("-#garden"));
+    expect(files("hills OR -#garden").length).toBeGreaterThan(named.length);
+  });
+
+  test("tasks: alternatives of filters, of words, and of both; groups left out", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(sorted(taskKeys(index, "is:open #journal OR status:active"))).toEqual(taskUnion(index, "is:open #journal", "is:open status:active"));
+    expect(sorted(taskKeys(index, "is:open compost OR timber"))).toEqual(taskUnion(index, "is:open compost", "is:open timber"));
+    expect(sorted(taskKeys(index, "is:open compost OR #journal"))).toEqual(taskUnion(index, "is:open compost", "is:open #journal"));
+    expect(taskKeys(index, "is:open compost OR #journal").length).toBeGreaterThan(2);
+    const open = taskKeys(index, "is:open");
+    const out = taskUnion(index, "is:open due<today+30", "is:open #journal");
+    // Tasks without a due date are not left out by a due date they do not have.
+    expect(sorted(taskKeys(index, "is:open -(due<today+30 OR #journal)"))).toEqual(sorted(open.filter((k) => !out.includes(k))));
+    expect(sorted(taskKeys(index, "is:open -(compost OR #journal)"))).toEqual(
+      sorted(open.filter((k) => !taskUnion(index, "is:open compost", "is:open #journal").includes(k))),
+    );
+    // A task `is:` inside an OR makes it a search of tasks.
+    expect(sorted(taskKeys(index, "#garden OR is:open"))).toEqual(taskUnion(index, "is:task #garden", "is:open"));
+    expect(sorted(taskKeys(index, "is:done OR is:cancelled"))).toEqual(taskUnion(index, "is:done", "is:cancelled"));
+    const [marked] = index.search(parseQuery("is:open compost OR #journal")).tasks.filter((t) => t.text.includes("ompost"));
+    expect(marked!.text).toContain(`${MARK_START}compost${MARK_END}`);
+  });
+
+  test("notes and tasks in one OR: a QueryError", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(() => index.search(parseQuery("is:note OR is:open"))).toThrow(QueryError);
+    expect(() => index.search(parseQuery("is:open (#garden OR is:note)"))).toThrow(QueryError);
+    // Outside an OR, is:note is ignored with tasks, as before.
+    expect(() => index.search(parseQuery("is:note is:open"))).not.toThrow();
   });
 });

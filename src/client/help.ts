@@ -63,6 +63,8 @@ const SEARCH: Row[] = [
   ["is:tagged", "notes with at least one tag"],
   ["folder:Projects", "notes, files and tasks in the folder or one under it; folder:/ the top"],
   ["-compost", "without it; works with any term"],
+  ["#garden OR #work", "either term; OR (in capitals) joins only the terms beside it"],
+  ["(#garden is:open) OR #work", "parentheses: all the terms inside, as one term; -( … ) leaves them out together"],
 ];
 
 /** A widget's settings, as the parser reads them (shared/widgets.ts). */
@@ -131,7 +133,10 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
       note("The search box and query widgets share this syntax. Every term must match."),
       rows(SEARCH),
       note("Terms combine, each one narrowing the results:"),
-      rows([["is:open #garden due<today", "overdue tasks in notes tagged #garden"]]),
+      rows([
+        ["is:open #garden due<today", "overdue tasks in notes tagged #garden"],
+        ["is:open #garden OR #work due<today", "overdue tasks in notes tagged #garden or #work"],
+      ]),
     ),
     section(
       "Widgets",

@@ -14,4 +14,5 @@ test("the device's position goes in its place, the distance and minus kept", () 
   expect(fillHere("near:here", place)).toBe("near:45.46421,9.19003");
   expect(fillHere("is:open -near:here,2km #walk", place)).toBe("is:open -near:45.46421,9.19003,2km #walk");
   expect(fillHere("near:here,300 near:here,far", place)).toBe("near:45.46421,9.19003,300m near:here,far");
+  expect(fillHere("(near:here OR #home) (#walk -near:here,2km)", place)).toBe("(near:45.46421,9.19003 OR #home) (#walk -near:45.46421,9.19003,2km)");
 });

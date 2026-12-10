@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { parseQuery, parseSort } from "../shared/query";
 import { parseDate } from "../shared/values";
 import type { AuthEnv } from "./auth/routes";
-import type { NoteIndex } from "./search-index";
+import { QueryError, type NoteIndex } from "./search-index";
 
 const MAX_QUERY_CHARS = 500;
 const DEFAULT_LIMIT = 30;
@@ -21,13 +21,21 @@ export function searchRoutes(index: NoteIndex) {
    * `indexing` is true while the index is still being built after start-up.
    * With an empty query, nothing is found, and `examples` gives the searches the empty search
    * page offers, from the notes themselves (search-index.ts `searchExamples`).
+   * 400 `notes_and_tasks` for a query asking for notes and tasks at once (`is:note OR is:open`).
    */
   r.get("/search", (c) => {
     const q = (c.req.query("q") ?? "").slice(0, MAX_QUERY_CHARS);
     const limit = Math.min(Math.max(Number.parseInt(c.req.query("limit") ?? "", 10) || DEFAULT_LIMIT, 1), MAX_LIMIT);
     const sort = parseSort(c.req.query("sort")) ?? "relevance";
     const examples = q.trim() ? undefined : index.searchExamples();
-    return c.json({ ...index.search(parseQuery(q), limit, new Date(), sort), examples, indexing: index.indexing }, 200, noStore);
+    let found;
+    try {
+      found = index.search(parseQuery(q), limit, new Date(), sort);
+    } catch (err) {
+      if (err instanceof QueryError) return c.json({ error: err.code }, 400, noStore);
+      throw err;
+    }
+    return c.json({ ...found, examples, indexing: index.indexing }, 200, noStore);
   });
 
   /** `GET /api/tags`: every tag with its number of notes (search-index.ts `tagCounts`), for the Tags widget. */

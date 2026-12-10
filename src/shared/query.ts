@@ -24,7 +24,15 @@
  * - `-` before any of them: without it; alone, everything else (`-#tag`: every note without the
  *   tag, and every file; `-is:done`: every task not done; `-is:note` lists files);
  *
+ * - `OR` (in capitals, on its own) between two terms: either of them (`#garden OR #work`,
+ *   `status:waiting OR status:blocked`). It joins only the terms beside it, so the other terms
+ *   still apply to both: `is:open #garden OR #work` is the open tasks with either tag;
+ * - `( … )`: the terms inside, all of them, as one term, to put several on one side of an `OR`
+ *   (`(#garden is:open) OR #work`) or to leave them out together (`-(#garden is:done)`). A `(`
+ *   with no `)` to close it is part of a word.
+ *
  * Every term must match. A value starting with `//` is not an attribute: `https://…` is a word.
+ * Lowercase `or`, and `"OR"` in quotes, are words; an `OR` with no term on one side is dropped.
  */
 import { formatLocation, parseLocation, type Location } from "./location";
 
@@ -39,7 +47,11 @@ export type Term =
   /** Inside the notes folder, without slashes at the ends; "" for its top (`folder:/`). */
   | { kind: "folder"; folder: string; negated: boolean }
   /** A `location` attribute within `radius` metres of a place; `here`: this device, not known yet. */
-  | { kind: "near"; place: Location | "here"; radius: number; negated: boolean };
+  | { kind: "near"; place: Location | "here"; radius: number; negated: boolean }
+  /** Terms joined by `OR`: at least two, any of them (never another `any`: a chain is one). */
+  | { kind: "any"; terms: Term[]; negated: boolean }
+  /** `( … )`: at least two terms, all of them; only where it is not the same as its terms alone. */
+  | { kind: "all"; terms: Term[]; negated: boolean };
 
 /** What `is:` selects. */
 export const IS_VALUES = ["task", "open", "done", "doing", "cancelled", "note", "broken", "unresolved", "tagged"] as const;
@@ -114,11 +126,17 @@ function attributeTerm(text: string, negated: boolean): { term: Term; length: nu
 const TAG_CHARS = /^[\p{L}\p{N}_/-]+/u;
 
 export function parseQuery(input: string): Term[] {
-  const terms: Term[] = [];
+  const items: (Term | "OR")[] = [];
   let i = 0;
   while (i < input.length) {
     if (/\s/.test(input[i]!)) {
       i++;
+      continue;
+    }
+    // `OR` alone: joins the terms on either side.
+    if (/^OR(?=[\s(]|$)/.test(input.slice(i, i + 3))) {
+      items.push("OR");
+      i += 2;
       continue;
     }
     let negated = false;
@@ -126,10 +144,19 @@ export function parseQuery(input: string): Term[] {
       negated = true;
       i++;
     }
+    if (input[i] === "(") {
+      const close = closingParen(input, i);
+      if (close >= 0) {
+        const group = groupTerm(parseQuery(input.slice(i + 1, close)), negated);
+        if (group) items.push(group);
+        i = close + 1;
+        continue;
+      }
+    }
     if (input[i] === '"') {
       const end = input.indexOf('"', i + 1);
       const text = input.slice(i + 1, end < 0 ? input.length : end).trim();
-      if (text) terms.push({ kind: "phrase", text, negated });
+      if (text) items.push({ kind: "phrase", text, negated });
       i = end < 0 ? input.length : end + 1;
       continue;
     }
@@ -146,7 +173,7 @@ export function parseQuery(input: string): Term[] {
           if (!tags.includes(next.toLowerCase())) tags.push(next.toLowerCase());
           i += m[0].length;
         }
-        terms.push({ kind: "tag", tags, negated });
+        items.push({ kind: "tag", tags, negated });
         // Anything else glued to the tag (`#tag,` or `#tag.`) is dropped with it.
         while (i < input.length && !/\s/.test(input[i]!)) i++;
         continue;
@@ -154,14 +181,59 @@ export function parseQuery(input: string): Term[] {
     }
     const attribute = attributeTerm(input.slice(i), negated);
     if (attribute) {
-      terms.push(attribute.term);
+      items.push(attribute.term);
       i += attribute.length;
       continue;
     }
     let end = i;
     while (end < input.length && !/\s/.test(input[end]!)) end++;
-    terms.push({ kind: "word", text: input.slice(i, end), negated });
+    items.push({ kind: "word", text: input.slice(i, end), negated });
     i = end;
+  }
+  return joinAlternatives(items);
+}
+
+/**
+ * Where the `(` at `start` is closed, or -1 when it is not: nested parentheses counted, quoted
+ * text skipped (an unclosed quote runs to the end, as in a term).
+ */
+function closingParen(input: string, start: number): number {
+  let depth = 0;
+  for (let i = start; i < input.length; i++) {
+    const c = input[i]!;
+    if (c === '"') {
+      const end = input.indexOf('"', i + 1);
+      if (end < 0) return -1;
+      i = end;
+    } else if (c === "(") depth++;
+    else if (c === ")" && --depth === 0) return i;
+  }
+  return -1;
+}
+
+/** The terms of a `( … )` as one term: a single one as itself, none as nothing. */
+function groupTerm(terms: Term[], negated: boolean): Term | null {
+  if (!terms.length) return null;
+  if (terms.length > 1) return { kind: "all", terms, negated };
+  const only = terms[0]!;
+  return negated ? { ...only, negated: !only.negated } : only;
+}
+
+/** Terms with `OR` between them made one `any` term; an `OR` without a term on both sides is dropped. */
+function joinAlternatives(items: (Term | "OR")[]): Term[] {
+  const terms: Term[] = [];
+  let joining = false;
+  for (const item of items) {
+    if (item === "OR") {
+      joining = terms.length > 0;
+      continue;
+    }
+    const last = terms.at(-1);
+    if (joining && last) {
+      const alternatives = (t: Term) => (t.kind === "any" && !t.negated ? t.terms : [t]);
+      terms[terms.length - 1] = { kind: "any", terms: [...alternatives(last), ...alternatives(item)], negated: false };
+    } else terms.push(item);
+    joining = false;
   }
   return terms;
 }

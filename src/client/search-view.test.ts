@@ -10,11 +10,14 @@ describe("searchExamples", () => {
       "status:active",
       "is:open due<today",
       "is:done done>=today-7",
+      "#garden OR #work",
+      "(#garden status:active) OR #work",
+      "is:open due<=today+7 OR is:doing",
     ]);
   });
 
   test("the notes' own where they have one, the made-up ones elsewhere; tasks always", () => {
-    const found = { word: "trip", phrase: '"trip planning"', tag: "#travel", attribute: null };
+    const found = { word: "trip", phrase: '"trip planning"', tag: "#travel", otherTag: "#work", attribute: null };
     expect(searchExamples(found).map(([q]) => q)).toEqual([
       "trip",
       '"trip planning"',
@@ -22,6 +25,18 @@ describe("searchExamples", () => {
       "status:active",
       "is:open due<today",
       "is:done done>=today-7",
+      "#travel OR #work",
+      "(#travel status:active) OR #work",
+      "is:open due<=today+7 OR is:doing",
+    ]);
+  });
+
+  test("an OR of made-up tags while the notes have fewer than two", () => {
+    const found = { word: null, phrase: null, tag: "#travel", otherTag: null, attribute: "with:Anna" };
+    expect(searchExamples(found).slice(6).map(([q]) => q)).toEqual([
+      "#garden OR #work",
+      "(#garden with:Anna) OR #work",
+      "is:open due<=today+7 OR is:doing",
     ]);
   });
 });

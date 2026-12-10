@@ -8,8 +8,11 @@ import { MessageError } from "./api";
 import { canLocate, locate, type Fix } from "./geolocation";
 import { nearValue, parseNear } from "../shared/query";
 
-/** `near:here` with its distance, as a term of its own (not inside quotes or another word). */
-const HERE = /(^|\s)(-?near:)(here(?:,\S*)?)(?=\s|$)/gi;
+/**
+ * `near:here` with its distance, as a term of its own (not inside quotes or another word); in
+ * parentheses too (`(near:here OR #home)`).
+ */
+const HERE = /(^|[\s(])(-?near:)(here(?:,[^\s()]*)?)(?=[\s)]|$)/gi;
 /** Good enough for a search within a kilometre, and quick indoors. */
 const GOOD_M = 100;
 const TIMEOUT_MS = 10_000;

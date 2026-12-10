@@ -169,6 +169,8 @@ export interface SearchExamples {
   word: string | null;
   phrase: string | null;
   tag: string | null;
+  /** Missing from an older server's answer. */
+  otherTag?: string | null;
   attribute: string | null;
 }
 
@@ -176,16 +178,22 @@ export interface SearchExamples {
  * Searches offered while the box is empty, one of each kind of term, with what they find; a tap
  * runs them, and the Help dialog has the rest. A word, a phrase, a tag and an attribute come
  * from the notes themselves, so they find something; until the notes have one, a made-up
- * example stands in. The two about tasks work in any notes.
+ * example stands in (both tags of an `OR` made up, unless the notes have two). The ones about
+ * tasks work in any notes.
  */
 export function searchExamples(found: SearchExamples | null): [query: string, meaning: string][] {
+  const attribute = found?.attribute ?? "status:active";
+  const [tag, other] = found?.tag && found.otherTag ? [found.tag, found.otherTag] : ["#garden", "#work"];
   return [
     [found?.word ?? "garden", "words, and files by name"],
     [found?.phrase ?? '"raised beds"', "these words in this order"],
     [found?.tag ?? "#garden", "a tag, and the tags under it"],
-    [found?.attribute ?? "status:active", "an attribute's value"],
+    [attribute, "an attribute's value"],
     ["is:open due<today", "overdue tasks"],
     ["is:done done>=today-7", "tasks done this week"],
+    [`${tag} OR ${other}`, "either tag"],
+    [`(${tag} ${attribute}) OR ${other}`, "all in the parentheses, or the other"],
+    ["is:open due<=today+7 OR is:doing", "open tasks due within a week, or in progress"],
   ];
 }
 

@@ -222,7 +222,7 @@ notifications:
 
 ### Search and widgets
 
-Search is the magnifier in the top or bottom bar (or `/`). The search box and the query widgets share one syntax. Every term must match; any term can be negated with `-`. While the search box is empty, the search page offers a few searches to try with a tap, taken from your own notes (a word and a phrase of their names, your most used tag, a common attribute value) once there are some, and links to the Help dialog's Search section, a short version of this list; this is the full one.
+Search is the magnifier in the top or bottom bar (or `/`). The search box and the query widgets share one syntax. Every term must match; any term can be negated with `-`. While the search box is empty, the search page offers a few searches to try with a tap, taken from your own notes (a word and a phrase of their names, your two most used tags, a common attribute value) once there are some, with a few using `OR` and parentheses, and links to the Help dialog's Search section, a short version of this list; this is the full one.
 
 | Term | Finds |
 | --- | --- |
@@ -243,8 +243,12 @@ Search is the magnifier in the top or bottom bar (or `/`). The search box and th
 | `is:tagged` | notes with at least one tag; `-is:tagged` the notes without one |
 | `folder:Projects`, `folder:"My stuff"` | notes, files and tasks in the folder or a folder under it (`folder:Projects` also finds `Projects/Garden`); `folder:/` those at the top of the notes folder |
 | `-compost`, `-#garden`, `-is:done` | without it; alone, everything else (`-is:done` is every task not done: open, in progress or cancelled) |
+| `#garden OR #work`, `status:waiting OR status:blocked` | either term: `OR`, in capitals, joins the terms just beside it |
+| `(#garden is:open) OR #work`, `-(#garden is:done)` | the terms in parentheses, all of them, as one term: on one side of an `OR`, or left out together |
 
 Terms combine: `is:open #garden due<today` lists the overdue tasks of the notes tagged `#garden`.
+
+`OR` binds tighter than the space between terms, so the other terms still apply to both sides: `is:open #garden OR #work due<today` is the overdue tasks of the notes tagged `#garden` or `#work`, and `#a OR #b OR #c` any of the three. To put several terms on one side, use parentheses: `(#garden is:open) OR (#work due<today)` is the open garden tasks and the overdue work ones. Parentheses can nest; a `(` with no `)` to close it is part of a word. Lowercase `or`, and `"OR"` in quotes, are searched as words. A search finds notes and files or tasks, so `is:note` cannot be on one side of an `OR` with `is:open` (or another task term) on the other: the search says so. Elsewhere a task term inside an `OR` makes the search one of tasks: `#garden OR is:open` is the open tasks and every task of the notes tagged `#garden`. Files are found by their name and folder only, so `hills OR #garden` finds the files named with "hills", and `#garden OR #work` none. In a query widget, an `OR` can start a line of its own, since the lines are joined by spaces.
 
 A widget is a fenced code block in a note, shown in view mode and readable as code in other editors:
 

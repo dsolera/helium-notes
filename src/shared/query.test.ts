@@ -43,6 +43,61 @@ describe("query parser", () => {
     ]);
   });
 
+  test("OR joins the terms beside it; a chain is one term; stray, lowercase and quoted OR are not", () => {
+    const tag = (t: string, negated = false) => ({ kind: "tag" as const, tags: [t], negated });
+    expect(parseQuery("is:open #garden OR #work OR -#home due<today")).toEqual([
+      { kind: "is", what: "open", negated: false },
+      { kind: "any", terms: [tag("garden"), tag("work"), tag("home", true)], negated: false },
+      { kind: "attribute", name: "due", op: "<", value: "today", negated: false },
+    ]);
+    expect(parseQuery("OR #garden OR OR #work OR")).toEqual([{ kind: "any", terms: [tag("garden"), tag("work")], negated: false }]);
+    expect(parseQuery(`basil or pasta "OR" -OR ORegano`)).toEqual([
+      { kind: "word", text: "basil", negated: false },
+      { kind: "word", text: "or", negated: false },
+      { kind: "word", text: "pasta", negated: false },
+      { kind: "phrase", text: "OR", negated: false },
+      { kind: "word", text: "OR", negated: true },
+      { kind: "word", text: "ORegano", negated: false },
+    ]);
+    expect(parseQuery("OR")).toEqual([]);
+  });
+
+  test("parentheses: all the terms inside as one term; one term alone is itself", () => {
+    const tag = (t: string, negated = false) => ({ kind: "tag" as const, tags: [t], negated });
+    const open = { kind: "is" as const, what: "open" as const, negated: false };
+    expect(parseQuery("(#garden is:open) OR #work")).toEqual([
+      { kind: "any", terms: [{ kind: "all", terms: [tag("garden"), open], negated: false }, tag("work")], negated: false },
+    ]);
+    expect(parseQuery("-(#garden is:done) (#work) -(#home) -(#a OR #b) ()")).toEqual([
+      { kind: "all", terms: [tag("garden"), { kind: "is", what: "done", negated: false }], negated: true },
+      tag("work"),
+      tag("home", true),
+      { kind: "any", terms: [tag("a"), tag("b")], negated: true },
+    ]);
+    // Nested, joined to a chain, glued to OR, and with quoted parentheses inside.
+    expect(parseQuery(`(#a OR (#b with:"Anna (B)")) OR(#c)`)).toEqual([
+      {
+        kind: "any",
+        terms: [
+          tag("a"),
+          { kind: "all", terms: [tag("b"), { kind: "attribute", name: "with", op: "=", value: "Anna (B)", negated: false }], negated: false },
+          tag("c"),
+        ],
+        negated: false,
+      },
+    ]);
+  });
+
+  test("a parenthesis with nothing to close it is part of a word", () => {
+    expect(parseQuery("(draft f(x) x)")).toEqual([
+      { kind: "all", terms: [{ kind: "word", text: "draft", negated: false }, { kind: "word", text: "f(x)", negated: false }, { kind: "word", text: "x", negated: false }], negated: false },
+    ]);
+    expect(parseQuery("(draft :(")).toEqual([
+      { kind: "word", text: "(draft", negated: false },
+      { kind: "word", text: ":(", negated: false },
+    ]);
+  });
+
   test("is:tagged", () => {
     expect(parseQuery("is:tagged -is:Tagged")).toEqual([
       { kind: "is", what: "tagged", negated: false },
