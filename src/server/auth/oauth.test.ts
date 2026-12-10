@@ -149,6 +149,19 @@ describe("discovery", () => {
     expect(((await plain.json()) as { issuer: string }).issuer).toBe("http://notes.example.com");
   });
 
+  test("behind a proxy that forwards to Markling's own address, X-Forwarded-Host names the public one", async () => {
+    const res = await wellKnownRoutes(dataDir).fetch(
+      new Request("http://192.168.1.4:3000/.well-known/oauth-protected-resource/api/mcp", {
+        headers: { "X-Forwarded-Host": "notes.example.com", "X-Forwarded-Proto": "https" },
+      }),
+    );
+    expect(((await res.json()) as { resource: string }).resource).toBe(`${ORIGIN}/api/mcp`);
+    const odd = await wellKnownRoutes(dataDir).fetch(
+      new Request("http://192.168.1.4:3000/.well-known/oauth-authorization-server", { headers: { "X-Forwarded-Host": "evil/path?x", "X-Forwarded-Proto": "https" } }),
+    );
+    expect(((await odd.json()) as { issuer: string }).issuer).toBe("https://192.168.1.4:3000");
+  });
+
   test("nothing while agent access is off", async () => {
     await writeFile(join(dataDir, "config.yaml"), "# off\n");
     expect((await wellKnown("/.well-known/oauth-authorization-server")).status).toBe(404);

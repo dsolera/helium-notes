@@ -54,8 +54,10 @@ async function mcpEnabled(dataDir: string): Promise<boolean> {
 }
 
 /**
- * Markling's address as the client sees it: the host from the request, the scheme from what the
- * reverse proxy in front says (it speaks plain HTTP to Markling): `X-Forwarded-Proto`, or
+ * Markling's address as the client sees it: the host from `X-Forwarded-Host` behind a reverse
+ * proxy that forwards to Markling's own address (a Cloudflare Tunnel to `192.168.1.4:3000` sends
+ * that as `Host`), else from the request, as the same-site check reads it (auth/routes.ts); the
+ * scheme from what the reverse proxy in front says (it speaks plain HTTP to Markling): `X-Forwarded-Proto`, or
  * Cloudflare's `CF-Visitor` (`{"scheme":"https"}`), which a Cloudflare Tunnel sends when the
  * other may be missing. The issuer, the MCP resource and every endpoint in the metadata are built
  * on it, so they match the address the client used: an `http://` one where the client used
@@ -66,7 +68,11 @@ export function publicOrigin(req: Request): string {
   const forwarded = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
   const visitor = /"scheme"\s*:\s*"(https?)"/i.exec(req.headers.get("cf-visitor") ?? "")?.[1]?.toLowerCase();
   const scheme = forwarded === "https" || forwarded === "http" ? forwarded : (visitor ?? url.protocol.slice(0, -1));
-  return `${scheme}://${url.host}`.toLowerCase();
+  const forwardedHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost && /^[A-Za-z0-9.-]+(:\d{1,5})?$|^\[[0-9A-Fa-f:.]+\](:\d{1,5})?$/.test(forwardedHost) ? forwardedHost : url.host;
+  // The scheme's default port is no part of the address (https://notes.example.com, not …:443).
+  const bare = host.replace(scheme === "https" ? /:443$/ : /:80$/, "");
+  return `${scheme}://${bare}`.toLowerCase();
 }
 
 /** The MCP endpoint's address, the `resource` OAuth tokens are for. */
