@@ -91,7 +91,7 @@ function isInstalled(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches;
 }
 
-function passwordInput(name: string, autocomplete: string): HTMLInputElement {
+export function passwordInput(name: string, autocomplete: string): HTMLInputElement {
   return h("input", { type: "password", name, autocomplete, required: true });
 }
 
@@ -105,7 +105,7 @@ const EYE_OFF_ICON =
  * The button never takes the focus, so the caret (and a phone's keyboard) stays in the field.
  * The password is hidden again on submit, so password managers see a password field.
  */
-function revealablePasswordField(label: string, input: HTMLInputElement): HTMLElement {
+export function revealablePasswordField(label: string, input: HTMLInputElement): HTMLElement {
   input.id ||= `password-${input.name}`;
   const button = h("button", { type: "button", class: "icon-only password-toggle", "aria-label": "Show password", title: "Show password", "aria-pressed": "false" });
   const show = (visible: boolean) => {
@@ -166,7 +166,7 @@ function value(data: FormData, name: string): string {
 }
 
 /** Hidden username so password managers save and fill the password correctly. */
-function usernameHint(): HTMLInputElement {
+export function usernameHint(): HTMLInputElement {
   return h("input", { type: "text", name: "username", autocomplete: "username", value: "markling", hidden: true });
 }
 

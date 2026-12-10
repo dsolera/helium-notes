@@ -4,7 +4,7 @@ Markling has an MCP server built in, at `/api/mcp`: an AI agent (Claude Code, a 
 
 ## Turn it on
 
-1. **Settings** → Agent access → **MCP server**, and enter your password. Or by hand, in `/data/config.yaml` (read again at every request, no restart; the same for Docker Compose and `docker run`):
+1. **Settings** → Agents and API access → **MCP server**, and enter your password. Or by hand, in `/data/config.yaml` (read again at every request, no restart; the same for Docker Compose and `docker run`):
 
    ```yaml
    mcp:
@@ -13,7 +13,7 @@ Markling has an MCP server built in, at `/api/mcp`: an AI agent (Claude Code, a 
 
    While it is off, `/api/mcp` answers 404 as if it did not exist, and no token works there.
 
-2. **Account** → Agents and API access → **New…**: a name (what will use it), the access (read only is enough for now), and an expiry. Copy the token (`mk_…`): it is shown once. Make one token per agent or device, so each can be revoked alone; the list shows when and from where each was last used.
+2. **Account** → Agents and API access → **New…**: a name (what will use it), the access (read only is enough for now), an expiry, and your password, asked again. Copy the token (`mk_…`): it is shown once. Make one token per agent or device, so each can be revoked alone; the list shows when and from where each was last used.
 
 The agent sends the token in every request: `Authorization: Bearer mk_…`. Logging in to the app does not open `/api/mcp`, and a token does not open the app.
 

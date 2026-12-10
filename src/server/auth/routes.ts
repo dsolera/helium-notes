@@ -240,6 +240,27 @@ function endDeviceSession(c: Context<AuthEnv>): void {
   c.header("Clear-Site-Data", CLEAR_SITE_DATA);
 }
 
+/**
+ * Checks the password given again before something that opens the notes to others (turning agent
+ * access on, making a token): rate-limited with the logins from the same address. Null when it is
+ * right; otherwise the answer to send: 403 `password_required` without one (or without `auth`),
+ * 403 `wrong_password` (not 401, which would look like an ended session), 429 while blocked.
+ */
+export async function confirmPassword(c: Context<AuthEnv>, auth: Auth | undefined, password: unknown): Promise<Response | null> {
+  if (!auth || typeof password !== "string" || !password || password.length > 4096) return c.json({ error: "password_required" }, 403);
+  const key = `login:${clientKey(c)}`;
+  return auth.exclusive(async () => {
+    const wait = auth.throttle.retryAfterMs(key);
+    if (wait > 0) return tooManyAttempts(c, wait);
+    if (!(await auth.passwords.verify(password))) {
+      auth.throttle.recordFailure(key);
+      return c.json({ error: "wrong_password" }, 403);
+    }
+    auth.throttle.recordSuccess(key);
+    return null;
+  });
+}
+
 function tooManyAttempts(c: Context<AuthEnv>, waitMs: number) {
   const retryAfter = Math.ceil(waitMs / 1000);
   c.header("Retry-After", String(retryAfter));

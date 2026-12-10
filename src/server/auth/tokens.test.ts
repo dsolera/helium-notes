@@ -70,7 +70,7 @@ async function enable(...keys: ("mcp.enabled" | "rest.enabled")[]) {
 async function makeToken(body: Record<string, unknown> = {}) {
   return call("POST", "/api/tokens", {
     cookie,
-    body: { name: "Claude Code", scope: "read", interfaces: ["mcp"], expiresInDays: null, ...body },
+    body: { name: "Claude Code", scope: "read", interfaces: ["mcp"], expiresInDays: null, password: PASSWORD, ...body },
   });
 }
 
@@ -156,6 +156,18 @@ describe("tokens on the Account page", () => {
     expect((await call("DELETE", `/api/tokens/${made.body.info.id}`, { cookie })).status).toBe(200);
     expect((await call("GET", "/api/tokens", { cookie })).body.tokens).toEqual([]);
     expect((await call("DELETE", `/api/tokens/${made.body.info.id}`, { cookie })).status).toBe(404);
+  });
+
+  test("asks for the password again, and refuses a wrong one", async () => {
+    await enable("mcp.enabled");
+    const missing = await makeToken({ password: undefined });
+    expect(missing.status).toBe(403);
+    expect(missing.body.error).toBe("password_required");
+    const wrong = await makeToken({ password: "battery staple" });
+    expect(wrong.status).toBe(403);
+    expect(wrong.body.error).toBe("wrong_password");
+    expect(auth.tokens.list()).toEqual([]);
+    expect((await makeToken()).status).toBe(201);
   });
 
   test("refuses a bad name, scope, interface or expiry", async () => {

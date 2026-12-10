@@ -26,7 +26,7 @@ import {
   type ConfigValues,
 } from "../shared/config-options";
 import type { Auth } from "./auth/auth";
-import type { AuthEnv } from "./auth/routes";
+import { confirmPassword, type AuthEnv } from "./auth/routes";
 import { CONFIG_FILE, DEFAULT_CONFIG, parseConfig, readConfigText } from "./settings";
 
 /** Why config.yaml cannot be changed this way. */
@@ -293,24 +293,7 @@ export function configRoutes(dataDir: string, index?: { rescan(): Promise<void> 
     const change = checkChange(sent);
     if (!("etag" in change)) return c.json({ error: "invalid_value", ...change }, 400);
     if (GUARDED_OPTIONS.some((key) => change.set[key] === true)) {
-      const password = (sent as { password?: unknown }).password;
-      if (!auth || typeof password !== "string" || !password || password.length > 4096) return c.json({ error: "password_required" }, 403);
-      const key = `login:${c.env?.ip ?? "unknown"}`;
-      const refused = await auth.exclusive(async () => {
-        const wait = auth.throttle.retryAfterMs(key);
-        if (wait > 0) {
-          const retryAfter = Math.ceil(wait / 1000);
-          c.header("Retry-After", String(retryAfter));
-          return c.json({ error: "too_many_attempts", retryAfter }, 429);
-        }
-        // 403, not 401: a wrong password must not look like an ended session to the client.
-        if (!(await auth.passwords.verify(password))) {
-          auth.throttle.recordFailure(key);
-          return c.json({ error: "wrong_password" }, 403);
-        }
-        auth.throttle.recordSuccess(key);
-        return null;
-      });
+      const refused = await confirmPassword(c, auth, (sent as { password?: unknown }).password);
       if (refused) return refused;
     }
     const result = queue.catch(() => {}).then(async () => {

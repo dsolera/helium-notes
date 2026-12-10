@@ -1,6 +1,6 @@
 /**
  * The Settings page (`/settings/config`): the options of config.yaml, as rows in groups (Tasks,
- * Notes, Locations, Files, Agent access), each with its label, one short line saying what it does, and its
+ * Notes, Locations, Files, Agents and API access), each with its label, one short line saying what it does, and its
  * control on the right. The file stays the one place they are kept: the page reads it
  * (`GET /api/config`) and saves each change at once (`PATCH /api/config`), as notes are saved:
  * switches, choices and times when changed, text when Enter is pressed or the field is left. The
@@ -304,7 +304,7 @@ export function settingsView(): View {
     };
   }
 
-  // --- Agent access --------------------------------------------------------------------------------
+  // --- Agents and API access ----------------------------------------------------------------------
 
   /**
    * Turns on an option that opens the notes to tokens (agent access, the REST API), with the
@@ -435,7 +435,7 @@ export function settingsView(): View {
     group("Notes", templatesRow(), journal.el),
     group("Locations", maps.el),
     group("Files", ignore.el),
-    group("Agent access", mcp.el, rest.el),
+    group("Agents and API access", mcp.el, rest.el),
   );
 
   const loading = h("p", { class: "muted" }, "Loading…");

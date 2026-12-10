@@ -5,11 +5,11 @@
  * MCP server, the REST API); while both are off the group says so, and still lists the tokens
  * so they can be revoked.
  */
-import { api, errorMessage } from "./api";
+import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
 import { group, note, row } from "./rows";
 import { showToast } from "./toast";
-import { formatDate } from "./views";
+import { formatDate, passwordInput, revealablePasswordField, usernameHint } from "./views";
 
 type TokenInterface = "mcp" | "rest";
 
@@ -106,7 +106,10 @@ export function tokensSection(): HTMLElement {
   return section;
 }
 
-/** New token: its name, read only or read and write, where it works and its expiry; then its secret, once. */
+/**
+ * New token: its name, read only or read and write, where it works, its expiry and the password,
+ * asked again; then its secret, once.
+ */
 function showNewTokenDialog(enabled: Record<TokenInterface, boolean>, done: () => void): void {
   if (document.querySelector(".token-dialog")) return;
   const name = h("input", { type: "text", name: "name", required: true, maxlength: 100, autocomplete: "off", placeholder: "Claude Code on the laptop" });
@@ -121,6 +124,7 @@ function showNewTokenDialog(enabled: Record<TokenInterface, boolean>, done: () =
   const boxes = (["mcp", "rest"] as const)
     .filter((i) => enabled[i])
     .map((i, n) => ({ iface: i, box: h("input", { type: "checkbox", checked: n === 0 }) }));
+  const password = passwordInput("current", "current-password");
   const error = h("p", { class: "error", role: "alert" });
   const submit = h("button", { type: "submit", class: "primary" }, "Make token");
   const form = h(
@@ -137,6 +141,8 @@ function showNewTokenDialog(enabled: Record<TokenInterface, boolean>, done: () =
         ...boxes.map(({ iface, box }) => h("label", { class: "dialog-check" }, box, h("span", {}, INTERFACE_NAMES[iface]))),
       ),
     h("label", { class: "field" }, h("span", {}, "Expires after"), expiry),
+    usernameHint(),
+    revealablePasswordField("Your password", password),
     error,
     h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), submit),
   );
@@ -154,12 +160,14 @@ function showNewTokenDialog(enabled: Record<TokenInterface, boolean>, done: () =
         scope: scope.value,
         interfaces,
         expiresInDays: expiry.value === "null" ? null : Number(expiry.value),
+        password: password.value,
       });
       done();
       showSecret(token, interfaces.includes("mcp"));
     } catch (err) {
       error.textContent = errorMessage(err);
       submit.disabled = false;
+      if (err instanceof ApiError && err.code === "wrong_password") password.select();
     }
   });
 
