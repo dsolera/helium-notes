@@ -29,6 +29,17 @@ export const AUTHORIZE_PAGE = "/oauth/authorize";
 export const REGISTER_PATH = "/api/oauth/register";
 export const TOKEN_PATH = "/api/oauth/token";
 
+/** The endpoints a page on another site may call (CORS): they hold no session and take no cookie. */
+export const OAUTH_CORS_PATHS: ReadonlySet<string> = new Set([REGISTER_PATH, TOKEN_PATH]);
+
+/** Their CORS headers: any site, never with credentials (no cookie is ever sent to them). */
+export const OAUTH_CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, MCP-Protocol-Version",
+  "Access-Control-Max-Age": "86400",
+};
+
 /** An access token lasts an hour; the client refreshes it. */
 export const ACCESS_LIFETIME_MS = 60 * 60 * 1000;
 /** An authorization code must be exchanged within this time, once. */
@@ -377,6 +388,8 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
 export function wellKnownRoutes(dataDir: string) {
   const r = new Hono();
   const headers = { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" };
+  // A page on another site may ask first (a preflight, when it sends MCP-Protocol-Version).
+  r.options("*", (c) => c.body(null, 204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "MCP-Protocol-Version", "Access-Control-Max-Age": "86400" }));
 
   const resourceMetadata = (c: Context) => {
     const origin = publicOrigin(c.req.raw);

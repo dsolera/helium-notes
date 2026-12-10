@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { Auth } from "./auth/auth";
 import { authRoutes, requireSession, sameOrigin, type AuthEnv } from "./auth/routes";
 import { tokenRoutes } from "./auth/token-routes";
-import { oauthRoutes } from "./auth/oauth";
+import { OAUTH_CORS_HEADERS, OAUTH_CORS_PATHS, oauthRoutes } from "./auth/oauth";
 import type { Config } from "./config";
 import { configRoutes } from "./config-file";
 import { exportRoutes } from "./export";
@@ -37,7 +37,15 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
     if (chunked && limit !== MAX_IMPORT_BYTES) return c.json({ error: "length_required" }, 411);
     return next();
   });
-  api.use(sameOrigin);
+  // OAuth's registration and token endpoints may be called from a page on another site (claude.ai
+  // registers from the user's browser): they answer any site (CORS), preflight included, and skip
+  // the same-site check. They take no cookie or session, so this opens nothing (auth/oauth.ts).
+  api.use(async (c, next) => {
+    if (!OAUTH_CORS_PATHS.has(c.req.path)) return sameOrigin(c, next);
+    if (c.req.method === "OPTIONS") return c.body(null, 204, OAUTH_CORS_HEADERS);
+    await next();
+    for (const [name, value] of Object.entries(OAUTH_CORS_HEADERS)) c.res.headers.set(name, value);
+  });
   api.use(requireSession(auth));
 
   api.get("/health", (c) => c.json({ status: "ok", version: config.version }));

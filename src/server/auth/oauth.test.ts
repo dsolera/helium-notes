@@ -157,6 +157,40 @@ describe("discovery", () => {
   });
 });
 
+describe("from a page on another site (claude.ai registers from the browser)", () => {
+  test("registration and the token endpoint answer a preflight and any origin", async () => {
+    for (const path of ["/api/oauth/register", "/api/oauth/token"]) {
+      const pre = await call("OPTIONS", path, { headers: { Origin: "https://claude.ai", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type" } });
+      expect({ path, status: pre.status }).toEqual({ path, status: 204 });
+      expect(pre.headers.get("access-control-allow-origin")).toBe("*");
+      expect(pre.headers.get("access-control-allow-headers")).toContain("Content-Type");
+    }
+    const reg = await call("POST", "/api/oauth/register", { json: { client_name: "Claude", redirect_uris: [CALLBACK] }, headers: { Origin: "https://claude.ai" } });
+    expect(reg.status).toBe(201);
+    expect(reg.headers.get("access-control-allow-origin")).toBe("*");
+    const clientId = reg.json.client_id;
+    const tokens = await call("POST", "/api/oauth/token", {
+      form: { grant_type: "authorization_code", code: await allow(clientId), code_verifier: verifier, client_id: clientId, redirect_uri: CALLBACK },
+      headers: { Origin: "https://claude.ai" },
+    });
+    expect(tokens.status).toBe(200);
+    expect(tokens.headers.get("access-control-allow-origin")).toBe("*");
+  });
+
+  test("the rest of the API still refuses another site", async () => {
+    const res = await call("POST", "/api/oauth/authorize", { session: true, headers: { Origin: "https://claude.ai" }, json: {} });
+    expect(res.status).toBe(403);
+    expect(res.json.error).toBe("forbidden_origin");
+    expect((await call("OPTIONS", "/api/notes", { headers: { Origin: "https://claude.ai" } })).headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  test("the discovery documents answer a preflight", async () => {
+    const res = await wellKnownRoutes(dataDir).fetch(new Request("http://notes.example.com/.well-known/oauth-authorization-server", { method: "OPTIONS" }));
+    expect(res.status).toBe(204);
+    expect(res.headers.get("access-control-allow-origin")).toBe("*");
+  });
+});
+
 describe("registration", () => {
   test("public clients with https or loopback redirect addresses only", async () => {
     expect((await call("POST", "/api/oauth/register", { json: { redirect_uris: ["http://evil.example/cb"] } })).json.error).toBe("invalid_redirect_uri");
