@@ -168,6 +168,12 @@ describe("discovery", () => {
     expect((await wellKnown("/.well-known/oauth-protected-resource/api/mcp")).status).toBe(404);
     expect((await call("POST", "/api/oauth/register", { json: { redirect_uris: [CALLBACK] } })).status).toBe(404);
     expect((await call("POST", "/api/oauth/token", { form: { grant_type: "refresh_token" } })).status).toBe(404);
+    // Not even a preflight says they exist.
+    expect((await call("OPTIONS", "/api/oauth/register", { headers: { Origin: "https://claude.ai" } })).status).toBe(404);
+    expect((await call("OPTIONS", "/api/oauth/token", { headers: { Origin: "https://claude.ai" } })).status).toBe(404);
+    expect((await wellKnownRoutes(dataDir).fetch(new Request("http://notes.example.com/.well-known/oauth-authorization-server", { method: "OPTIONS" }))).status).toBe(404);
+    // The consent page's own requests, logged in, say why.
+    expect((await call("GET", "/api/oauth/request?client_id=x", { session: true })).json.error).toBe("mcp_off");
   });
 
   test("the MCP server's 401 points to the metadata", async () => {

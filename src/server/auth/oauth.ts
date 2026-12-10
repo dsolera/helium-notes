@@ -401,8 +401,6 @@ export function wellKnownRoutes(dataDir: string, log: (message: string) => void 
     await next();
   });
   const headers = { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" };
-  // A page on another site may ask first (a preflight, when it sends MCP-Protocol-Version).
-  r.options("*", (c) => c.body(null, 204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "MCP-Protocol-Version", "Access-Control-Max-Age": "86400" }));
 
   const resourceMetadata = (c: Context) => {
     const origin = publicOrigin(c.req.raw);
@@ -420,6 +418,8 @@ export function wellKnownRoutes(dataDir: string, log: (message: string) => void 
   };
 
   r.use("*", async (c, next) => ((await mcpEnabled(dataDir)) ? next() : c.json({ error: "Not found" }, 404)));
+  // Once on, a page on another site may ask first (a preflight, when it sends MCP-Protocol-Version).
+  r.options("*", (c) => c.body(null, 204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "MCP-Protocol-Version", "Access-Control-Max-Age": "86400" }));
   r.get("/.well-known/oauth-protected-resource", resourceMetadata);
   r.get("/.well-known/oauth-protected-resource/api/mcp", resourceMetadata);
   r.get("/.well-known/oauth-authorization-server", (c) => {

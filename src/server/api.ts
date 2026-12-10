@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { readSettings } from "./settings";
 import type { Auth } from "./auth/auth";
 import { authRoutes, requireSession, sameOrigin, type AuthEnv } from "./auth/routes";
 import { revokeInterface, tokenRoutes } from "./auth/token-routes";
@@ -48,7 +49,8 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
       auth.log(`OAuth: ${c.req.method} ${c.req.path} from ${c.env?.ip ?? "?"}${c.req.header("origin") ? `, Origin ${c.req.header("origin")}` : ""}, answering as ${publicOrigin(c.req.raw)}`);
     }
     if (!OAUTH_CORS_PATHS.has(c.req.path)) return sameOrigin(c, next);
-    if (c.req.method === "OPTIONS") return c.body(null, 204, OAUTH_CORS_HEADERS);
+    // Agent access off: nothing here exists, the preflight included.
+    if (c.req.method === "OPTIONS") return (await readSettings(config.dataDir)).mcpEnabled ? c.body(null, 204, OAUTH_CORS_HEADERS) : c.json({ error: "Not found" }, 404);
     await next();
     for (const [name, value] of Object.entries(OAUTH_CORS_HEADERS)) c.res.headers.set(name, value);
   });
