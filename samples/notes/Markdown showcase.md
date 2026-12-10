@@ -112,7 +112,31 @@ A block without a language stays plain.
 
 ## HTML
 
-Raw HTML is shown as text, never run: <b>not bold</b> <script>alert(1)</script>
+A few tags work: press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search. Water is H<sub>2</sub>O, the bed is 6 m<sup>2</sup>.
+Some <u>underlined</u>, <ins>inserted</ins>, <s>struck</s>, <del>deleted</del> and <small>small</small> text, and <abbr title="HyperText Markup Language">HTML</abbr> (hover it).
+A line break<br>inside a line, and **<kbd>Esc</kbd> inside bold**.
+<!-- This comment is hidden in view mode, but search finds it: showcase-comment -->
+
+| Key | Does |
+| --- | --- |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | done<br>(Escape too) |
+| <kbd>Ctrl</kbd>+<kbd>F</kbd> | find and replace |
+
+<details>
+<summary>A folded section with **Markdown** inside</summary>
+
+- Lists, `code` and [[Welcome|links]] work in here.
+- Tap the title again to fold it.
+
+</details>
+
+<details open><summary>Open from the start</summary>
+
+Written `<details open>`.
+
+</details>
+
+Everything else is shown as text, never run: <b>not bold</b> <span style="color: red">not red</span> <script>alert(1)</script>, and so is a tag left open: <u>not underlined.
 
 ## Heading levels
 
