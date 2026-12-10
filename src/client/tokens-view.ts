@@ -1,5 +1,5 @@
 /**
- * The Agent access group of the Account page (Requirements: 42): the access tokens, each with
+ * The Agents and API access group of the Account page (Requirements: 42): the access tokens, each with
  * what it may do, where it works and when it was last used, revoked with a tap; and New… to make
  * one, whose secret is shown once. Tokens are made only for what is turned on in Settings (the
  * MCP server, the REST API); while both are off the group says so, and still lists the tokens
@@ -56,7 +56,7 @@ export function tokensSection(): HTMLElement {
       const off = !on
         ? [
             row(
-              "Agent access is off",
+              "Turned off",
               note(
                 "Turn on the MCP server or the REST API in ",
                 h("a", { href: "/settings/config", "data-nav": true }, "Settings"),
@@ -100,7 +100,7 @@ export function tokensSection(): HTMLElement {
   create.addEventListener("click", () => showNewTokenDialog(enabled, () => void load()));
 
   void load();
-  const section = group("Agent access", [], create);
+  const section = group("Agents and API access", [], create);
   section.querySelector(".settings-rows")!.replaceWith(rows);
   section.append(message);
   return section;
