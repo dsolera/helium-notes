@@ -378,6 +378,63 @@ export class NoteStore {
   }
 
   /**
+   * Saves a file (an attachment) at exactly `rawPath` (with its extension), from a stream: never
+   * over a file there (`exists`, nothing renumbered, unlike `attach`), never a note (`note_file`).
+   * The bytes go to a hidden temporary file in the target folder first, outside the queue; only
+   * the check that the name is free and the move are in the queue. The REST API's upload.
+   */
+  async putFile(
+    rawPath: string,
+    body: ReadableStream<Uint8Array> | null,
+    size = 0,
+  ): Promise<{ ok: true; path: string } | Failure<"invalid_path" | "note_file" | "invalid_request" | "too_large" | "upload_failed" | "exists">> {
+    const { notesDir, index } = this;
+    const path = await matchFolders(notesDir, rawPath);
+    if (isNoteName(path)) return { ok: false, error: "note_file" };
+    if (!validAttachmentPath(path)) return { ok: false, error: "invalid_path" };
+    if (!body) return { ok: false, error: "invalid_request" };
+    if (size > MAX_ATTACHMENT_BYTES) return { ok: false, error: "too_large" };
+    const target = await resolveWritablePath(notesDir, path);
+    if (!target) return { ok: false, error: "invalid_path" };
+    if (await stat(target).catch(() => null)) return { ok: false, error: "exists" };
+    const dir = dirname(target);
+    let created: string | undefined;
+    const tmp = join(dir, `.markling-${randomBytes(6).toString("hex")}.tmp`);
+    const discard = async () => {
+      await rm(tmp, { force: true });
+      if (!created) return;
+      for (let d = dir; d.startsWith(created); d = dirname(d)) {
+        if (!(await rmdir(d).then(() => true, () => false))) break; // Not empty: in use.
+        if (d === created) break;
+      }
+    };
+    try {
+      created = await mkdir(dir, { recursive: true });
+      await Bun.write(tmp, new Response(body));
+      if ((await stat(tmp)).size > MAX_ATTACHMENT_BYTES) {
+        await discard();
+        return { ok: false, error: "too_large" };
+      }
+    } catch {
+      await discard();
+      return { ok: false, error: "upload_failed" };
+    }
+    return this.queue.run(async () => {
+      try {
+        if (await stat(target).catch(() => null)) {
+          await discard();
+          return { ok: false, error: "exists" } as const;
+        }
+        await moveFile(tmp, target);
+        await index.rescan().catch(() => {}); // The next re-scan catches up.
+        return { ok: true, path } as const;
+      } finally {
+        await rm(tmp, { force: true });
+      }
+    });
+  }
+
+  /**
    * Every file in the notes folder that is not a note, with its size and the notes using it, and
    * (`missing`) the files notes link to that are not there (Requirements: 30). The index is
    * brought up to date first, so a file just added or removed by another tool is listed as it

@@ -194,7 +194,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 
 ### REST API
 
-*Agreed, not built yet: the design is in [decisions.md](decisions.md), "REST API". It comes after agent access (42), on what that builds.*
+*Built (0.75.0), on what agent access (42) built. The design is in [decisions.md](decisions.md), "REST API"; the reference, with examples, in [api.md](api.md).*
 
 43. A public, documented, versioned **REST API** at `/api/v1`, for scripts, phone shortcuts and anything that cannot speak MCP: create, read, update, rename or move, and delete notes and attachments; search (the full query syntax of requirement 23), tags, backlinks; quick capture into a new note, appending to a note and to today's journal entry.
     * **Off unless turned on** in `config.yaml` (`rest.enabled: true`), separately from MCP, read again at every use, or with its own switch on the Settings page (the password asked again, as for MCP). While it is off, every `/api/v1` path answers as if it did not exist.

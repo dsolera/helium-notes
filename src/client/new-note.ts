@@ -1,4 +1,5 @@
 import { api, ApiError, errorMessage, NetworkError } from "./api";
+import { defaultNoteName } from "../shared/values";
 import { field, h } from "./dom";
 import { noteFolder, notePathFromUrl, noteUrl } from "../shared/links";
 import { folderOptions, suggestFolders } from "./folder-suggest";
@@ -117,11 +118,8 @@ export function showNewNoteDialog(ctx: ViewContext): void {
   nameInput.select();
 }
 
-/** The name suggested for a new note: the local date and time, as "2026-11-30 14.05". */
-export function defaultNoteName(now: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}.${pad(now.getMinutes())}`;
-}
+/** The name suggested for a new note: the local date and time, as "2026-11-30 14.05" (shared/values.ts). */
+export { defaultNoteName };
 
 /**
  * Why a name is taken, naming the note there as it is spelt: it may differ from the name typed

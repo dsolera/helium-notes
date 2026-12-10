@@ -8,6 +8,7 @@ import { exportRoutes } from "./export";
 import { iconRoutes } from "./icon";
 import { importRoutes, MAX_IMPORT_BYTES } from "./import";
 import { mcpRoutes } from "./mcp";
+import { restRoutes } from "./rest";
 import { NoteStore } from "./note-store";
 import { notesRoutes } from "./notes";
 import { Notifier, pushRoutes } from "./push";
@@ -52,6 +53,7 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
   api.route("/", configRoutes(config.dataDir, index, auth));
   api.route("/", tokenRoutes(config.dataDir, auth));
   api.route("/", mcpRoutes(config.dataDir, auth, store, config.version));
+  api.route("/", restRoutes(config.dataDir, auth, store));
 
   api.notFound((c) => c.json({ error: "Not found" }, 404));
 

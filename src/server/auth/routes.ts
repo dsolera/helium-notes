@@ -55,6 +55,14 @@ export const PUBLIC_PATHS = new Set([
  */
 export const TOKEN_PATHS = new Set(["/api/mcp"]);
 
+/** Path prefixes guarded the same way: the REST API (`/api/v1/…`). */
+export const TOKEN_PREFIXES: readonly string[] = ["/api/v1/"];
+
+/** Whether a path is guarded by a token rather than a session (TOKEN_PATHS, TOKEN_PREFIXES). */
+export function isTokenPath(path: string): boolean {
+  return TOKEN_PATHS.has(path) || path === "/api/v1" || TOKEN_PREFIXES.some((p) => path.startsWith(p));
+}
+
 type State = "setup" | "login" | "authenticated";
 
 /** Rejects state-changing requests sent by another site. Complements SameSite=Lax on the cookie. */
@@ -76,7 +84,7 @@ export const sameOrigin = createMiddleware<AuthEnv>(async (c, next) => {
 /** Requires a valid session on every API path except the public ones. */
 export function requireSession(auth: Auth) {
   return createMiddleware<AuthEnv>(async (c, next) => {
-    if (PUBLIC_PATHS.has(c.req.path) || TOKEN_PATHS.has(c.req.path)) return next();
+    if (PUBLIC_PATHS.has(c.req.path) || isTokenPath(c.req.path)) return next();
     const resolved = await resolveSession(c, auth);
     if (resolved.state !== "authenticated") {
       if (resolved.token) endDeviceSession(c);

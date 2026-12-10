@@ -15,7 +15,7 @@ import { createApi } from "./api";
 import { NoteIndex } from "./search-index";
 import { Auth } from "./auth/auth";
 import { TEST_HASH_COST } from "./auth/password";
-import { PUBLIC_PATHS, TOKEN_PATHS } from "./auth/routes";
+import { isTokenPath, PUBLIC_PATHS, TOKEN_PATHS, TOKEN_PREFIXES } from "./auth/routes";
 import type { Config } from "./config";
 import { createRoutes, startServer } from "./server";
 
@@ -38,8 +38,8 @@ beforeAll(async () => {
   await writeFile(join(dataDir, "notes", "projects", "Plan.md"), `${MARKER} note in a subfolder\n`);
   await writeFile(join(dataDir, "notes", "projects", "attachments", "secret.txt"), `${MARKER} attachment\n`);
   await writeFile(join(dataDir, "notes", "projects", "deep", "attachments", "photo.jpg"), `${MARKER} photo\n`);
-  // Agent access on, so the probes reach /api/mcp rather than its 404 while off.
-  await writeFile(join(dataDir, "config.yaml"), `# ${MARKER} config\nmcp:\n  enabled: true\n`);
+  // Agent access and the REST API on, so the probes reach them rather than their 404 while off.
+  await writeFile(join(dataDir, "config.yaml"), `# ${MARKER} config\nmcp:\n  enabled: true\nrest:\n  enabled: true\n`);
   await writeFile(join(dataDir, ".index.db"), `${MARKER} index\n`);
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
   await index.ready;
@@ -89,6 +89,7 @@ describe("API", () => {
 
   test("the endpoints guarded by a token instead of a session are exactly the expected ones", async () => {
     expect([...TOKEN_PATHS].sort()).toEqual(["/api/mcp"]);
+    expect([...TOKEN_PREFIXES]).toEqual(["/api/v1/"]);
     const api = createApi(config, auth, index);
     for (const path of TOKEN_PATHS) {
       for (const method of ["GET", "POST", "DELETE"]) {
@@ -99,9 +100,21 @@ describe("API", () => {
     }
   });
 
+  test("every REST route refuses a request without a token", async () => {
+    const api = createApi(config, auth, index);
+    const routes = api.routes.filter((r) => r.method !== "ALL" && r.path.startsWith("/api/v1"));
+    expect(routes.length).toBeGreaterThan(10);
+    for (const route of routes) {
+      const path = route.path.replace(/\*$/, "secret");
+      const res = await api.fetch(new Request(`http://markling.test${path}`, { method: route.method }), {});
+      expect({ route: `${route.method} ${route.path}`, status: res.status }).toEqual({ route: `${route.method} ${route.path}`, status: 401 });
+      expect(await res.text()).not.toContain(MARKER);
+    }
+  });
+
   test("every other route refuses a request without a session", async () => {
     const api = createApi(config, auth, index);
-    const routes = api.routes.filter((r) => r.method !== "ALL" && !PUBLIC_PATHS.has(r.path));
+    const routes = api.routes.filter((r) => r.method !== "ALL" && !PUBLIC_PATHS.has(r.path) && !isTokenPath(r.path));
     expect(routes.length).toBeGreaterThan(0);
     for (const route of routes) {
       const path = route.path.replace(/:[^/]+/g, "x");
@@ -198,6 +211,15 @@ const PROBES = [
   "/api/mcp/%2e%2e/notes/secret.md",
   "/api/mcp?path=notes/secret.md",
   "/api/mcp/secret",
+  // The REST API answers only with a token.
+  "/api/v1/notes/secret",
+  "/api/v1/notes/projects/Plan",
+  "/api/v1/notes/..%2Fsecret",
+  "/api/v1/notes/%2e%2e/secret",
+  "/api/v1/files/projects/attachments/secret.txt",
+  "/api/v1/files/../notes/secret.md",
+  "/api/v1/search?q=MARKLING",
+  "/api/v1",
   // The icon routes are public: nothing but the icon may be reachable through them.
   "/api/icon/../notes/secret.md",
   "/api/icon/%2e%2e/notes/secret.md",

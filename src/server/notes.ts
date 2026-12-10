@@ -42,7 +42,7 @@ function stringList(value: unknown): string[] | null {
  * Sent with every attachment: the browser must not guess another type, and a file opened on
  * its own (an HTML page or an SVG among the attachments) cannot run scripts or load anything.
  */
-const FILE_HEADERS = {
+export const FILE_HEADERS = {
   "X-Content-Type-Options": "nosniff",
   "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; media-src 'self'",
   "Cache-Control": "private, no-cache",

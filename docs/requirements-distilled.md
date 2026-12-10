@@ -101,9 +101,9 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 42. MCP server at `/api/mcp`, opt-in (`mcp.enabled`, or its Settings switch, which asks for the password again; making a token asks for it too): search, read, list, tags, create, edit with the version, append to the journal, rename; no delete, no attachment changes. Bearer tokens (made by hand; OAuth later, after REST, as every Claude client, claude.ai's connectors included, can already send one), hashed, per interface, revocable; cookies never work there; `reset-password` revokes them.
 
-### REST API (agreed, not built)
+### REST API (built)
 
-43. `/api/v1`, opt-in (`rest.enabled`, or its Settings switch with the password), same tokens: CRUD for notes and files, search, tags, backlinks, quick capture, append. `If-Match` for changes, never overwriting; documented in `docs/api.md`; `v1` only grows.
+43. `/api/v1`, opt-in (`rest.enabled`, or its Settings switch with the password), same tokens: CRUD for notes and files, search, tags, backlinks, quick capture, append. `If-Match` for changes, never overwriting; documented in `docs/api.md`; `v1` only grows. Built (0.75.0).
 
 ## Technical requirements
 

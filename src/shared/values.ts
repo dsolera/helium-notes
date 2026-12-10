@@ -27,6 +27,15 @@ export function parseNumber(text: string): number | null {
   return /^-?\d+(?:\.\d+)?$/.test(text.trim()) ? Number(text.trim()) : null;
 }
 
+/**
+ * The name a new note gets when none is given: the local date and time, as "2026-11-30 14.05"
+ * (the New note dialog's first suggestion, quick notes, shared pages, the REST API's quick capture).
+ */
+export function defaultNoteName(now: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}.${pad(now.getMinutes())}`;
+}
+
 /** The local date `days` from `now`, as `YYYY-MM-DD`. */
 export function localDate(now: Date, days = 0): string {
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);

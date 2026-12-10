@@ -1015,12 +1015,12 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
   2. **0.72.0** hand-made tokens (table, Account page, `reset-password`), the `mcp.enabled` and `rest.enabled` options and their Settings rows (an **Agent access** group, last) with the password asked again. Done.
   3. **0.73.0** `/api/mcp` with the read tools, `public-types.ts`, `docs/mcp.md` and the README. Done.
   4. **0.74.0** the write tools. Done.
-  5. **0.75.0** the REST API ("REST API" below).
+  5. **0.75.0** the REST API ("REST API" below). Done.
   6. OAuth, **after the REST API** (the user's decision, 2026-12-10: lower priority, not dropped). The first client is the Claude API or Claude Code with a token made by hand, which needs none; the same day the user found that claude.ai's connectors send a bearer token in a request header too (Anthropic's docs confirm it: "No sign in", then Request headers, in beta), so no Claude client needs OAuth to connect. It would still let a connector sign in without a token copied by hand, with short-lived tokens. They connect from Anthropic's cloud: Markling must be public (behind a Cloudflare Tunnel, Claude's calls went through with the default settings; a WAF rule skipping everything for `/api/mcp` was enough for a client that was refused, `docs/mcp.md`).
 
 ## REST API (2026-12-03)
 
-*Agreed, not built yet (Requirements: 43); step 5 of the phases above. It comes after agent access through MCP (Requirements: 42; "Agent access through MCP" above), on what that builds.*
+*Built in 0.75.0 (Requirements: 43), step 5 of the phases above, on what agent access through MCP built (Requirements: 42; "Agent access through MCP" above). How it was built is at the end of this entry.*
 
 * **Why.** Scripts, phone shortcuts (quick capture) and devices that cannot speak MCP need the notes too. The app's own `/api` is not for them: it takes only the login cookie and changes with the frontend.
 * **A thin front end** at `/api/v1` on what MCP is built on, so it adds routes and nothing else:
@@ -1073,6 +1073,17 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * Versions: `428` without `If-Match`, `409` with an old one, `If-None-Match: *` on an existing note; concurrent writes through the app and `/api/v1` on one note are serialised.
 * `docs/api.md`: every route with curl examples (a quick capture, an append to the journal, a search, an upload). README: how to turn it on and make a token, for both Compose and `docker run` (only `config.yaml` changes, no environment variable).
 * Its own minor version, after the MCP phases.
+
+**As built (0.75.0).** `src/server/rest.ts`, mounted under `/api` like the rest. Choices made while building:
+
+* **Guarded by prefix:** `TOKEN_PREFIXES` (`/api/v1/`, beside `TOKEN_PATHS` in auth/routes.ts) is let through by the session check for `requireToken` to guard; server.test.ts pins it, checks every `/api/v1` route answers 401 without a token, and probes it for the marker files with the API turned on. A read-only token gets `403 forbidden_scope` for anything but `GET` and `HEAD`. An unknown path is `404 not_found` once the token is checked, `401` before.
+* **Paths:** each segment is taken from the raw URL and decoded alone, so `%2F` stays inside one segment and is refused; `..` written plainly or as `%2e%2e` is resolved by the URL parser before any route sees it, and lands nowhere. Ignored names are refused at once (`400`); the store's own checks follow (no symbolic links out). Paths are matched to their spelling (`NoteStore.match`), as for MCP.
+* **Versions:** `ETag` is the version in quotes; `If-Match` accepts it with or without quotes or `W/`; `If-Match: *` counts as no version (428), so a script never replaces a note it has not read. `PUT` needs exactly one of `If-None-Match: *` and `If-Match`. A replace or rename of a note that is not there is `404`, not a conflict.
+* **Quick capture:** the name is the date and time as the app's New note suggests it (`defaultNoteName`, moved to shared/values.ts for this), numbered `2`, `3`… when taken, each try a save that refuses an existing note; the template is filled with that name, and the content follows it. A note's `tags` (in `GET /notes/{path}`) come from the note itself, lowercased.
+* **Append** (`/append/{path}`) creates a missing note with the text alone, unlike MCP's `edit_note` append, which refuses one: a script appending to a list expects it to start. Both are `NoteStore.append`.
+* **Uploads** (`PUT /files/{path}`): a new `NoteStore.putFile`, streamed to a hidden file beside the target, then in the queue checked free and moved, never renumbered (the app's `attach` renumbers).
+* **Search** filters the answer by `kind` rather than the query, and refuses an empty query, an unknown `kind` or `sort`, and a query asking for notes and tasks at once (`400`).
+* **Tests** (rest.test.ts): access (token kind, scope, cookie, 404 while off), path refusals and no way out of the notes folder, every route, and an app save racing a REST `PUT` from the same version.
 
 ## Notifications of tasks due (2026-12-04)
 
