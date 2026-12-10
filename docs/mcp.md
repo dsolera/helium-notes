@@ -1,6 +1,6 @@
 # Agent access (MCP)
 
-Markling has an MCP server built in, at `/api/mcp`: an AI agent (Claude Code, a script on the Claude API, any MCP client) searches and reads your notes through Markling, never by opening the notes folder. It uses MCP's Streamable HTTP transport, stateless, and answers both the current protocol and the 2025 one. Read tools only for now; editing comes next (see the phases in [decisions.md](decisions.md), "Agent access through MCP").
+Markling has an MCP server built in, at `/api/mcp`: an AI agent (Claude Code, a script on the Claude API, any MCP client) searches, reads and writes your notes through Markling, never by opening the notes folder. It uses MCP's Streamable HTTP transport, stateless, and answers both the current protocol and the 2025 one. It cannot delete notes or change attachments, so an agent that goes wrong leaves nothing an edit cannot repair (the design: [decisions.md](decisions.md), "Agent access through MCP").
 
 ## Turn it on
 
@@ -13,7 +13,7 @@ Markling has an MCP server built in, at `/api/mcp`: an AI agent (Claude Code, a 
 
    While it is off, `/api/mcp` answers 404 as if it did not exist, and no token works there.
 
-2. **Account** → Agents and API access → **New…**: a name (what will use it), the access (read only is enough for now), an expiry, and your password, asked again. Copy the token (`mk_…`): it is shown once. Make one token per agent or device, so each can be revoked alone; the list shows when and from where each was last used.
+2. **Account** → Agents and API access → **New…**: a name (what will use it), the access (read only to search and read; read and write to also create, edit and rename), an expiry, and your password, asked again. Copy the token (`mk_…`): it is shown once. Make one token per agent or device, so each can be revoked alone; the list shows when and from where each was last used.
 
 The agent sends the token in every request: `Authorization: Bearer mk_…`. Logging in to the app does not open `/api/mcp`, and a token does not open the app.
 
@@ -60,7 +60,18 @@ Paths are from the top of the notes folder, with `/`; a note's without `.md` (`P
 | `list_notes` | `folder` (optional) | every note, or those in the folder and below: path, name, folder, modified |
 | `list_tags` | none | every tag (without `#`, lowercase) with its number of notes |
 
-A note's `version` changes with its content; the edit tools to come will need it back, so they never overwrite a change made meanwhile. Refusals (no such note, an empty search, a search asking for notes and tasks at once) come back as tool errors with a sentence saying what to do.
+With a **read-and-write** token the agent also sees (a read-only token does not even list them):
+
+| Tool | Arguments | Does |
+|---|---|---|
+| `create_note` | `path`, `content` | Creates the note, and its folders. Refused when a note is there (in any case), and for a hidden, skipped or `..` path |
+| `edit_note` | `path` and either `content` with `version`, or `append` | Replaces the whole note, only from the version read: if it changed meanwhile, in the app or elsewhere, nothing is written and the agent is told to read it again. Or adds `append` at the end, on a line of its own, without a version (an append loses nothing) |
+| `append_to_journal` | `text` | Adds to today's journal entry (the server's date), creating it from the journal template (`templates/Journal.md`) as the app does. Refused while the journal is off |
+| `rename_note` | `path`, `to`, `version`, `move_attachments` | Renames or moves the note from the version read, rewriting the links to it as the app does; with `move_attachments`, the files only it uses go to its new folder's attachments folder. Home stays where it is |
+
+Each answers the note's path and its new `version`. Every change goes through the same queue as the app's saves, so an agent and the app can never both change a note from the same version: one goes through, the other is refused.
+
+A note's `version` changes with its content; `edit_note` and `rename_note` need it back, so they never overwrite a change made meanwhile. Refusals (no such note, an empty search, a search asking for notes and tasks at once) come back as tool errors with a sentence saying what to do.
 
 The search syntax is the one in the README ("Search and widgets") and in the `search` tool's description, which agents read: words, `"phrases"`, `#tags`, `attribute:value`, comparisons (`due<today`), `is:open` and the other task states, `folder:`, `-` to leave out, `OR` and parentheses.
 

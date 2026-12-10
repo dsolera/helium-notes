@@ -30,7 +30,9 @@ import {
 } from "./note-files";
 import { rewriteFileLinks, rewriteLinks, validNotePath } from "./rename";
 import { QueryError, type NoteIndex } from "./search-index";
-import { readIgnoreTest } from "./settings";
+import { readIgnoreTest, readSettings } from "./settings";
+import { fillTemplate, readJournalTemplate } from "./templates";
+import { localDate } from "../shared/values";
 import { NOTES_DIR } from "./storage";
 import { WriteQueue } from "./write-queue";
 
@@ -118,6 +120,51 @@ export class NoteStore {
       const mtime = (await stat(file).catch(() => null))?.mtimeMs ?? Date.now();
       return { ok: true, path, version: noteVersion(content), modified: mtime } as const;
     });
+  }
+
+  /**
+   * Adds `text` at the end of a note, on a line of its own (a line break added before it when the
+   * note does not end with one, and after it), in the write queue: an append cannot lose anything,
+   * so it needs no version. A note not there is refused, or with `initial`, created from what it
+   * gives (a template filled) followed by the text. Answers the note's path, as spelt, its new
+   * version, and whether it was created.
+   */
+  async append(
+    rawPath: string,
+    text: string,
+    initial?: () => Promise<string>,
+  ): Promise<{ ok: true; path: string; version: string; modified: number; created: boolean } | Failure<"invalid_path" | "not_found" | "too_large">> {
+    const path = await matchNote(this.notesDir, rawPath);
+    if (!validNotePath(path)) return { ok: false, error: "invalid_path" };
+    const file = await resolveWritablePath(this.notesDir, path + NOTE_EXT);
+    if (!file) return { ok: false, error: "invalid_path" };
+    const line = text.endsWith("\n") ? text : text + "\n";
+    return this.queue.run(async () => {
+      const current = await Bun.file(file).text().catch(() => null);
+      if (current === null && !initial) return { ok: false, error: "not_found" } as const;
+      const start = current ?? (await initial!());
+      const content = start === "" || start.endsWith("\n") ? start + line : `${start}\n${line}`;
+      if (Buffer.byteLength(content) > MAX_NOTE_BYTES) return { ok: false, error: "too_large" } as const;
+      await writeAtomically(file, content);
+      await this.index.update(path, content).catch(() => {}); // The next re-scan catches up.
+      const modified = (await stat(file).catch(() => null))?.mtimeMs ?? Date.now();
+      return { ok: true, path, version: noteVersion(content), modified, created: current === null } as const;
+    });
+  }
+
+  /**
+   * Today's journal entry (Requirements: 25), by the server's date: its path, or null while the
+   * journal is off. `initial` is the text a new entry starts with: the journal template, filled
+   * for today, as the app fills it.
+   */
+  async journalToday(now = new Date()): Promise<{ path: string; initial: () => Promise<string> } | null> {
+    const { journalFolder } = await readSettings(this.dataDir);
+    if (!journalFolder) return null;
+    const day = localDate(now);
+    return {
+      path: `${journalFolder}/${day}`,
+      initial: async () => fillTemplate(await readJournalTemplate(this.dataDir), { title: day, now, day }),
+    };
   }
 
   /**

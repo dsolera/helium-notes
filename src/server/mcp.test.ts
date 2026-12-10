@@ -187,3 +187,123 @@ describe("access to /api/mcp", () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe("the write tools", () => {
+  const read = (path: string) => Bun.file(join(dataDir, "notes", path)).text();
+
+  async function login() {
+    const res = await app.fetch(
+      new Request("http://markling.test/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: "correct horse" }) }),
+      { ip: "192.0.2.6" },
+    );
+    return res.headers.get("set-cookie")!.split(";")[0]!;
+  }
+
+  test("only a read-and-write token sees them, and the instructions say how to edit", async () => {
+    const reader = await connect(makeToken("read"));
+    expect((await reader.listTools()).tools).toHaveLength(4);
+    expect(reader.getInstructions()).not.toContain("may also write");
+    await expect(reader.callTool({ name: "create_note", arguments: { path: "X", content: "x" } })).rejects.toThrow();
+    const writer = await connect(makeToken("write"));
+    expect((await writer.listTools()).tools.map((t) => t.name).sort()).toEqual([
+      "append_to_journal",
+      "create_note",
+      "edit_note",
+      "list_notes",
+      "list_tags",
+      "read_note",
+      "rename_note",
+      "search",
+    ]);
+    expect(writer.getInstructions()).toContain("may also write");
+  });
+
+  test("create_note makes a note and its folders, never over one, never outside the notes folder", async () => {
+    const client = await connect(makeToken("write"));
+    const made = await call(client, "create_note", { path: "Ideas/Compost bins.md", content: "# Compost bins\n\nThree bays. #garden\n" });
+    expect(made).toMatchObject({ path: "Ideas/Compost bins", version: expect.stringMatching(/^[0-9a-f]{32}$/) });
+    expect(await read("Ideas/Compost bins.md")).toBe("# Compost bins\n\nThree bays. #garden\n");
+    expect((await call(client, "search", { query: "bays" })).notes[0].path).toBe("Ideas/Compost bins");
+    expect((await call(client, "create_note", { path: "projects/garden plan", content: "x" })).error).toContain('already exists at "Projects/Garden plan"');
+    for (const path of ["../outside", "Ideas/../../outside", ".auth/x", "Ideas/.hidden", "Ideas/"]) {
+      expect((await call(client, "create_note", { path, content: "x" })).error).toContain("cannot be a note's path");
+    }
+    expect(await Bun.file(join(dataDir, "outside.md")).text()).toBe(`${MARKER}\n`);
+  });
+
+  test("edit_note replaces with the version read, refuses an old one, and appends without one", async () => {
+    const client = await connect(makeToken("write"));
+    const { version } = await call(client, "read_note", { path: "Projects/Work/Budget" });
+    const edited = await call(client, "edit_note", { path: "Projects/Work/Budget", content: "# Budget\n\nUpdated.\n", version });
+    expect(edited.version).not.toBe(version);
+    expect(await read("Projects/Work/Budget.md")).toBe("# Budget\n\nUpdated.\n");
+    expect((await call(client, "edit_note", { path: "Projects/Work/Budget", content: "# Lost\n", version })).error).toContain(`now at version ${edited.version}`);
+    expect(await read("Projects/Work/Budget.md")).toBe("# Budget\n\nUpdated.\n");
+
+    await writeFile(join(dataDir, "notes", "Projects/Work/Budget.md"), "# Budget\n\nNo newline at the end");
+    expect((await call(client, "edit_note", { path: "projects/work/budget", append: "- [ ] Check the totals" })).path).toBe("Projects/Work/Budget");
+    expect(await read("Projects/Work/Budget.md")).toBe("# Budget\n\nNo newline at the end\n- [ ] Check the totals\n");
+
+    expect((await call(client, "edit_note", { path: "Projects/Nothing", append: "x" })).error).toContain("create_note");
+    expect((await call(client, "edit_note", { path: "Projects/Nothing", content: "x", version })).error).toContain("create_note");
+    expect((await call(client, "edit_note", { path: "Projects/Work/Budget", content: "x" })).error).toContain("needs the version");
+    expect((await call(client, "edit_note", { path: "Projects/Work/Budget", content: "x", version, append: "y" })).error).toContain("either");
+  });
+
+  test("an edit through MCP and a save in the app from the same version: one goes through, the other is refused", async () => {
+    const client = await connect(makeToken("write"));
+    const cookie = await login();
+    const { version } = await call(client, "read_note", { path: "Home" });
+    const [app1, agent] = await Promise.all([
+      app.fetch(
+        new Request("http://markling.test/api/note?path=Home", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", Cookie: cookie },
+          body: JSON.stringify({ content: "# Home\n\nFrom the app.\n", base: version }),
+        }),
+        { ip: "192.0.2.6" },
+      ),
+      call(client, "edit_note", { path: "Home", content: "# Home\n\nFrom the agent.\n", version }),
+    ]);
+    const appWon = app1.status === 200;
+    expect(appWon || app1.status === 409).toBe(true);
+    expect(Boolean(agent.error)).toBe(appWon);
+    expect(await read("Home.md")).toBe(appWon ? "# Home\n\nFrom the app.\n" : "# Home\n\nFrom the agent.\n");
+  });
+
+  test("append_to_journal adds to today's entry, made from the journal template, and is refused while the journal is off", async () => {
+    const client = await connect(makeToken("write"));
+    expect((await call(client, "append_to_journal", { text: "Planted garlic." })).error).toContain("journal is off");
+    await writeFile(join(dataDir, "config.yaml"), "mcp:\n  enabled: true\njournal:\n  folder: Journal\n");
+    const first = await call(client, "append_to_journal", { text: "Planted garlic." });
+    const today = new Date();
+    const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    expect(first).toMatchObject({ path: `Journal/${day}`, created: true });
+    const second = await call(client, "append_to_journal", { text: "- [ ] Water the beds" });
+    expect(second.created).toBe(false);
+    const text = await read(`Journal/${day}.md`);
+    expect(text).toContain(day);
+    expect(text).toEndWith("Planted garlic.\n- [ ] Water the beds\n");
+  });
+
+  test("rename_note moves a note with its links rewritten, its own files when asked, and never Home", async () => {
+    const client = await connect(makeToken("write"));
+    await call(client, "create_note", { path: "Projects/Seeds", content: "# Seeds\n\n![[seedlings.png]]\n" });
+    const { version } = await call(client, "read_note", { path: "Projects/Garden plan" });
+    expect((await call(client, "rename_note", { path: "Projects/Garden plan", to: "Archive/Garden plan", version: "0".repeat(32) })).error).toContain("changed since");
+    const moved = await call(client, "rename_note", { path: "Projects/Garden plan", to: "Archive/Garden plan", version });
+    expect(moved.path).toBe("Archive/Garden plan");
+    expect(await Bun.file(join(dataDir, "notes", "Projects/Garden plan.md")).exists()).toBe(false);
+    expect(await read("Archive/Garden plan.md")).toStartWith("# Garden plan");
+
+    const seeds = await call(client, "read_note", { path: "Projects/Seeds" });
+    const along = await call(client, "rename_note", { path: "Projects/Seeds", to: "Archive/Seeds", version: seeds.version, move_attachments: true });
+    expect(along.attachmentsMoved).toEqual([{ from: "Projects/attachments/seedlings.png", to: expect.stringMatching(/^Archive\/[Aa]ttachments\/seedlings\.png$/) }]);
+    expect(await Bun.file(join(dataDir, "notes", along.attachmentsMoved[0].to)).exists()).toBe(true);
+
+    const home = await call(client, "read_note", { path: "Home" });
+    expect((await call(client, "rename_note", { path: "Home", to: "Start", version: home.version })).error).toContain("Home stays");
+    expect((await call(client, "rename_note", { path: "Archive/Seeds", to: "Archive/Garden plan", version: along.version })).error).toContain("already exists");
+    expect((await call(client, "rename_note", { path: "Archive/Seeds", to: "../Seeds", version: along.version })).error).toContain("cannot be");
+  });
+});
