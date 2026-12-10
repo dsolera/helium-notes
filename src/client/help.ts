@@ -40,7 +40,7 @@ const WRITING: Row[] = [
   ["- [-] task", "cancelled: closed but not done, grey and struck through. Unticking it opens it again"],
   ["[location: 45.46421, 9.19003]", "a place, latitude then longitude: the pin in the phone toolbar writes where you are (over HTTPS only). It opens the map chosen in Settings"],
   ["[repeat: monthly]", "with a due date: ticking the task adds the next one under it. Also daily, weekly, yearly, every 3 days, weekdays, or days of the week (monday, thursday). While editing, [repeat: offers them, and Custom… builds any other"],
-  ["---", "at the very top, between two --- lines: YAML frontmatter, as other apps write it. Shown folded under Properties; its keys are the note's attributes and tags: its tags. Data only: nothing in it changes how Markling works"],
+  ["---", "at the very top, between two --- lines: YAML frontmatter, as other apps write it. Its simple keys show as the note's attributes and tags: as its tags, all in one block at the top; the rest is hidden but found by a search. Data only: nothing in it changes how Markling works"],
   ["==text==", "highlighted"],
   ["```ts", "a code block in a language, coloured. While editing, a letter after ``` offers the language names that work (```jav: java, javascript) and closes the block"],
   ["Attachments", "while editing, paste, drop or pick files: they go to the Attachments folder next to the note"],

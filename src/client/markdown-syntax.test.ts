@@ -240,7 +240,7 @@ test("the editor finds the same frontmatter as view mode, its marks and keys dim
   for (const src of cases) {
     const tokens = view.parse(src, {});
     // Lines it takes in view mode: the map of its tokens, or of the first block after an empty one.
-    const front = tokens.find((t) => t.type === "frontmatter_open");
+    const front = tokens.find((t) => t.type === "frontmatter");
     const first = tokens[0]?.map?.[0] ?? 0;
     const viewLines = front ? front.map![1] : first > 0 ? first : 0;
     let editorLines = 0;

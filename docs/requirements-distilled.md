@@ -107,7 +107,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Frontmatter (built)
 
-44. YAML frontmatter at the very top (`---`, a mapping, errors allowed, `---` or `...`) is data only: folded under Properties as attribute pills; keys are note attributes (spaces as `-`, values as written), `tags`/`tag` its hashtags; other values hidden but searchable; values never parsed as Markdown; no key changes behaviour (special attributes keep theirs); never written by Markling; anything else stays Markdown. Built (0.78.0).
+44. YAML frontmatter at the very top (`---`, a mapping, errors allowed, `---` or `...`) is data only: its simple values shown at the top as one wrapping block of attribute and tag pills, the rest hidden; keys are note attributes (spaces as `-`, values as written), `tags`/`tag` its hashtags; other values hidden but searchable; values never parsed as Markdown; no key changes behaviour (special attributes keep theirs); never written by Markling; anything else stays Markdown. Built (0.78.0; one block, no fold, 0.78.1).
 
 ## Technical requirements
 

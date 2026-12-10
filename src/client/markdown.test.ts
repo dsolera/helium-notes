@@ -472,17 +472,17 @@ describe("frontmatter", () => {
   const render = createRenderer();
   const env = { path: "projects/Garden plan", notes: NOTES, now: new Date(2026, 11, 10) };
 
-  test("a folded section of pills, one line per property, values escaped; nothing when empty", () => {
-    const html = render("---\ntitle: <b>Plan</b>\ntags: [garden]\nrooms: [Kitchen, Hall]\n---\n# Plan", env);
+  test("one block of pills, as if written on a line, values escaped; the rest and empty ones not shown", () => {
+    const html = render("---\ntitle: <b>Plan</b>\ntags: [garden]\nrooms: [Kitchen, Hall]\nauthor:\n  name: Anna\n---\n# Plan", env);
     expect(html).toBe(
-      '<details class="frontmatter"><summary>Properties</summary>\n' +
-        '<p data-line="1"><a href="/search?q=title%3A%3Cb%3EPlan%3C%2Fb%3E" class="attribute" data-nav><span class="attribute-name">title:</span> <span class="attribute-value">&lt;b&gt;Plan&lt;/b&gt;</span></a></p>\n' +
-        '<p data-line="2"><a href="/search?q=%23garden" class="hashtag" data-nav>#garden</a></p>\n' +
-        '<p data-line="3"><a href="/search?q=rooms%3AKitchen" class="attribute" data-nav><span class="attribute-name">rooms:</span> <span class="attribute-value">Kitchen</span></a> ' +
+      '<p class="frontmatter" data-line="0"><a href="/search?q=title%3A%3Cb%3EPlan%3C%2Fb%3E" class="attribute" data-nav><span class="attribute-name">title:</span> <span class="attribute-value">&lt;b&gt;Plan&lt;/b&gt;</span></a> ' +
+        '<a href="/search?q=%23garden" class="hashtag" data-nav>#garden</a> ' +
+        '<a href="/search?q=rooms%3AKitchen" class="attribute" data-nav><span class="attribute-name">rooms:</span> <span class="attribute-value">Kitchen</span></a> ' +
         '<a href="/search?q=rooms%3AHall" class="attribute" data-nav><span class="attribute-name">rooms:</span> <span class="attribute-value">Hall</span></a></p>\n' +
-        '</details>\n<h1 data-line="5" data-anchor="plan">Plan</h1>\n',
+        '<h1 data-line="7" data-anchor="plan">Plan</h1>\n',
     );
     expect(render("---\n---\ntext", env)).toBe('<p data-line="2">text</p>\n');
+    expect(render("---\nauthor:\n  name: Anna\n---\ntext", env)).toBe('<p data-line="4">text</p>\n');
   });
 
   test("not one: a rule and a heading, as before", () => {
