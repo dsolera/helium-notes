@@ -75,9 +75,49 @@ A note's `version` changes with its content; `edit_note` and `rename_note` need 
 
 The search syntax is the one in the README ("Search and widgets") and in the `search` tool's description, which agents read: words, `"phrases"`, `#tags`, `attribute:value`, comparisons (`due<today`), `is:open` and the other task states, `folder:`, `-` to leave out, `OR` and parentheses.
 
+## Behind Cloudflare
+
+*Not tested yet: settings to try when Markling is published through a Cloudflare Tunnel and agents get a 403 while the browser works.*
+
+A browser passes Cloudflare's checks; an agent or a script (no cookies, no JavaScript, an unusual user agent) is often refused before the request reaches Markling. To tell which refused, send a request from outside your LAN:
+
+```sh
+curl -si -X POST https://notes.example.com/api/mcp \
+  -H "Authorization: Bearer mk_…" -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | head -30
+```
+
+| The answer | Refused by |
+|---|---|
+| A JSON body, `{"error": …}` | Markling: the error says why (a 401 is a missing or wrong token, a 404 the MCP server turned off) |
+| An HTML page with `server: cloudflare`, maybe `cf-mitigated: challenge`, "Sorry, you have been blocked", error 1010 or 1020 | Cloudflare's bot and security checks |
+| A redirect to `….cloudflareaccess.com`, or a page from Cloudflare Access | Cloudflare Access (Zero Trust) protecting the hostname |
+
+**Bot and security checks.** Let the token routes skip them; Markling itself requires a token there and rate-limits wrong ones:
+
+- *Security → WAF → Custom rules*: a rule matching `http.request.uri.path eq "/api/mcp" or starts_with(http.request.uri.path, "/api/v1/")` (the second part for the REST API to come), action **Skip**, with the managed rules, Super Bot Fight Mode (on plans that have it) and any challenge or block rules of your own ticked.
+- *Rules → Configuration Rules*: for the same expression, **Browser Integrity Check** off.
+- *Security → Bots*: **Bot Fight Mode** (the free plan's) cannot be skipped by a rule; if it is on, it has to be turned off for the whole site. Look also at **Block AI bots** and at rules that challenge by country or user agent.
+
+**Cloudflare Access.** Either of:
+
+- **A service token** (keeps Access in front of everything): *Zero Trust → Access → Service Auth*, create a service token; in the Markling application, a policy with the action **Service Auth** including it. Agents then send two more headers besides Markling's token:
+
+  ```sh
+  claude mcp add --transport http markling https://notes.example.com/api/mcp \
+    --header "Authorization: Bearer mk_…" \
+    --header "CF-Access-Client-Id: …" --header "CF-Access-Client-Secret: …"
+  ```
+
+  A script on the Claude API cannot send them (its MCP connector sends only the `authorization_token`): use the bypass for it.
+- **A bypass for the token routes**: a second Access application for `notes.example.com/api/mcp` (and `/api/v1` later) with a **Bypass** policy for everyone, so Markling's token is the only lock there. Clients that cannot add headers need this, such as claude.ai's connectors (should OAuth be added) and the Claude API's MCP connector.
+
+**The client's address.** Every request reaches Markling from the `cloudflared` connector, which puts the client's address in `X-Forwarded-For`. List the connector in `MARKLING_TRUSTED_PROXIES` (its address, or `172.16.0.0/12` when it runs in a container on the same Docker network; README, "Behind a reverse proxy"). Without it, every agent and device shares one rate limit, so a few wrong tokens from anyone block everyone for a while, and the Account page shows the connector's address as each token's and device's last.
+
 ## Security
 
 - Tokens are kept only as SHA-256 hashes, in `/data/.auth/sessions.db`. Revoke one on the Account page; `markling reset-password` revokes them all. Changing the password or logging out other devices does not.
-- Wrong tokens are rate-limited by client address, like logins. Behind a reverse proxy, set `MARKLING_TRUSTED_PROXIES` to it, or every request looks like the proxy's (one limit for everyone, and its address shown as each token's last).
+- Wrong tokens are rate-limited by client address, like logins. Behind a reverse proxy (a Cloudflare Tunnel's connector too: see Behind Cloudflare), set `MARKLING_TRUSTED_PROXIES` to it, or every request looks like the proxy's (one limit for everyone, and its address shown as each token's last).
 - Requests sent by a web page from another site are refused (`Origin` checked), and a session's cookie never works on `/api/mcp`.
 - Notes can hold text you did not write (pasted pages, shared messages) that tries to steer the agent. The server tells agents to treat notes as data; read-only tokens, and the version check on edits to come, limit what such text could make an agent do. What a cloud agent reads passes through its provider.

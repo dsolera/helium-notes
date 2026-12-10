@@ -12,7 +12,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Run the image | The `/data` volume, Settings saving into `config.yaml`, backup by ZIP download; Compose (`compose.image.yaml`) and `docker run` commands | Ports, volumes, env vars or startup change (both setups, always) |
 | First run and password | Setup code in the log; `reset-password` and `reindex` for both setups | The CLI commands change |
 | Environment variables table | `MARKLING_PORT`, `MARKLING_DATA_DIR`, `PUID`/`PGID`, `MARKLING_TRUSTED_PROXIES`, `TZ` | A variable is added or changes meaning |
-| Behind a reverse proxy | Which address to put in `MARKLING_TRUSTED_PROXIES` | Client-address handling changes |
+| Behind a reverse proxy | Which address to put in `MARKLING_TRUSTED_PROXIES`; a Cloudflare Tunnel's connector, pointing to docs/mcp.md for Cloudflare's settings | Client-address handling changes |
 | Custom icon | `icon.svg`, `icon.png` in `/data` | Icon routes or rules change |
 | Ignored files | Dot names, the `ignore` option, its default | Skipping rules change |
 | Several people, with shared notes | Compose and `docker run` with a shared mount; owners, first start, links, backups | Anything about mounts or moves across them |
