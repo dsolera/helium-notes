@@ -16,7 +16,16 @@ import { Hono } from "hono";
 import { rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isMap, isScalar, parseDocument, type Pair, type YAMLMap } from "yaml";
-import { CONFIG_OPTIONS, configOption, optionsFromYaml, type ConfigKey, type ConfigState, type ConfigValues } from "../shared/config-options";
+import {
+  CONFIG_OPTIONS,
+  configOption,
+  GUARDED_OPTIONS,
+  optionsFromYaml,
+  type ConfigKey,
+  type ConfigState,
+  type ConfigValues,
+} from "../shared/config-options";
+import type { Auth } from "./auth/auth";
 import type { AuthEnv } from "./auth/routes";
 import { CONFIG_FILE, DEFAULT_CONFIG, parseConfig, readConfigText } from "./settings";
 
@@ -52,6 +61,7 @@ function scalar(value: string, quote: boolean): string {
 /** An option's value as YAML text, after `key:` (a list starts on its own lines). */
 function render<K extends ConfigKey>(key: K, value: ConfigValues[K], indent: string): string {
   if (Array.isArray(value)) return value.length ? "\n" + value.map((v) => `${indent}  - ${scalar(v, true)}`).join("\n") : " []";
+  if (typeof value === "boolean") return ` ${value}`;
   // Times and addresses always in quotes, as the examples: an unquoted 07:30 is a number to YAML 1.1.
   return " " + scalar(String(value), key !== "journal.folder");
 }
@@ -242,7 +252,12 @@ function checkChange(body: unknown): { etag: string; set: Partial<ConfigValues>;
       out.reset.push(key);
       continue;
     }
-    const value = key === "ignore" && !Array.isArray(raw) ? null : typeof raw === "string" || Array.isArray(raw) ? option.parse(raw) : null;
+    const value =
+      key === "ignore" && !Array.isArray(raw)
+        ? null
+        : typeof raw === "string" || typeof raw === "boolean" || Array.isArray(raw)
+          ? option.parse(raw)
+          : null;
     if (value === null) return { key, message: option.invalid.split(";")[0]! };
     out.set[key] = value;
   }
@@ -264,13 +279,40 @@ async function writeConfig(dataDir: string, text: string): Promise<void> {
  * `GET /api/config` and `PATCH /api/config` (the Settings page). A `PATCH` names the file it was
  * made from (`etag`): if config.yaml changed since (edited by hand), it is refused with 409 and
  * the page shows the file as it is now. A changed `ignore` re-scans the notes at once.
+ *
+ * Turning on agent access or the REST API (GUARDED_OPTIONS) also needs the password, as
+ * `password` in the body, checked and rate-limited like a login: a session left open on a lost
+ * device must not be enough to open the notes to tokens (decisions.md, "Agent access through
+ * MCP"). 403 `password_required` without it (or without `auth`), `wrong_password` when wrong.
  */
-export function configRoutes(dataDir: string, index?: { rescan(): Promise<void> }) {
+export function configRoutes(dataDir: string, index?: { rescan(): Promise<void> }, auth?: Auth) {
   const r = new Hono<AuthEnv>();
   r.get("/config", async (c) => c.json(configState(await readConfigText(dataDir))));
   r.patch("/config", async (c) => {
-    const change = checkChange(await c.req.json().catch(() => null));
+    const sent = await c.req.json().catch(() => null);
+    const change = checkChange(sent);
     if (!("etag" in change)) return c.json({ error: "invalid_value", ...change }, 400);
+    if (GUARDED_OPTIONS.some((key) => change.set[key] === true)) {
+      const password = (sent as { password?: unknown }).password;
+      if (!auth || typeof password !== "string" || !password || password.length > 4096) return c.json({ error: "password_required" }, 403);
+      const key = `login:${c.env?.ip ?? "unknown"}`;
+      const refused = await auth.exclusive(async () => {
+        const wait = auth.throttle.retryAfterMs(key);
+        if (wait > 0) {
+          const retryAfter = Math.ceil(wait / 1000);
+          c.header("Retry-After", String(retryAfter));
+          return c.json({ error: "too_many_attempts", retryAfter }, 429);
+        }
+        // 403, not 401: a wrong password must not look like an ended session to the client.
+        if (!(await auth.passwords.verify(password))) {
+          auth.throttle.recordFailure(key);
+          return c.json({ error: "wrong_password" }, 403);
+        }
+        auth.throttle.recordSuccess(key);
+        return null;
+      });
+      if (refused) return refused;
+    }
     const result = queue.catch(() => {}).then(async () => {
       const text = await readConfigText(dataDir);
       if (configEtag(text) !== change.etag) return { status: 409 as const, body: { error: "config_changed", state: configState(text) } };

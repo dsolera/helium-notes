@@ -1,4 +1,5 @@
 import { Database } from "bun:sqlite";
+import { TOKENS_TABLE } from "./tokens";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -50,7 +51,8 @@ const COLUMNS = "id, created_at, last_used_at, user_agent, installed, last_ip, p
  * in a backup) cannot be used to log in.
  */
 export class SessionStore {
-  private readonly db: Database;
+  /** The database, which also holds the access tokens (tokens.ts). */
+  readonly db: Database;
 
   constructor(
     file: string,
@@ -90,6 +92,13 @@ export class SessionStore {
       this.db.exec(`
         ALTER TABLE sessions ADD COLUMN push TEXT;
         PRAGMA user_version = 3;
+      `);
+    }
+    if (version < 4) {
+      // Access tokens for agent access and the REST API (tokens.ts): beside the sessions, not in them.
+      this.db.exec(`
+        ${TOKENS_TABLE}
+        PRAGMA user_version = 4;
       `);
     }
   }

@@ -20,6 +20,10 @@ export interface ConfigValues {
   maps: string;
   /** When the daily notification of tasks due is sent, HH:MM in TZ, or `off`. */
   "notifications.time": string;
+  /** Whether the MCP server (`/api/mcp`) answers, for AI agents with a token (Requirements: 42). */
+  "mcp.enabled": boolean;
+  /** Whether the REST API (`/api/v1`) answers, for scripts with a token (Requirements: 43). */
+  "rest.enabled": boolean;
 }
 
 export type ConfigKey = keyof ConfigValues;
@@ -98,6 +102,14 @@ export function validTime(value: unknown): string | false | null {
   return `${m[1]!.padStart(2, "0")}:${m[2]}`;
 }
 
+/** A switch: `true` or `false` (YAML's `yes`/`no`, `on`/`off` read as those too), or null when invalid. */
+export function validSwitch(value: unknown): boolean | null {
+  if (typeof value === "boolean") return value;
+  if (typeof value !== "string") return null;
+  const v = value.trim().toLowerCase();
+  return ["true", "yes", "on"].includes(v) ? true : ["false", "no", "off"].includes(v) ? false : null;
+}
+
 const journalFolder: ConfigOption<"journal.folder"> = {
   key: "journal.folder",
   path: ["journal", "folder"],
@@ -173,8 +185,46 @@ const notificationsTime: ConfigOption<"notifications.time"> = {
 `,
 };
 
+const mcpEnabled: ConfigOption<"mcp.enabled"> = {
+  key: "mcp.enabled",
+  path: ["mcp", "enabled"],
+  nullIsUnset: true,
+  default: false,
+  parse: validSwitch,
+  invalid: "mcp.enabled must be true or false; agent access stays off",
+  label: "MCP server",
+  hint: "Turn it on or off",
+  doc: `# Agent access: an MCP server at /api/mcp, for AI agents (Claude Code, the
+# Claude API) using a token made in Account. Off unless turned on here or on
+# the Settings page, which asks for the password. While off, /api/mcp does not
+# exist and no token works there.
+#mcp:
+#  enabled: true
+`,
+};
+
+const restEnabled: ConfigOption<"rest.enabled"> = {
+  key: "rest.enabled",
+  path: ["rest", "enabled"],
+  nullIsUnset: true,
+  default: false,
+  parse: validSwitch,
+  invalid: "rest.enabled must be true or false; the REST API stays off",
+  label: "REST API",
+  hint: "Turn it on or off",
+  doc: `# REST API at /api/v1, for scripts and shortcuts using a token made in
+# Account. Off unless turned on here or on the Settings page, which asks for
+# the password. While off, /api/v1 does not exist.
+#rest:
+#  enabled: true
+`,
+};
+
 /** Every option, in the order of the file and of the Settings page. */
-export const CONFIG_OPTIONS: readonly ConfigOption[] = [journalFolder, ignore, maps, notificationsTime] as ConfigOption[];
+export const CONFIG_OPTIONS: readonly ConfigOption[] = [journalFolder, ignore, maps, notificationsTime, mcpEnabled, restEnabled] as ConfigOption[];
+
+/** The options that open the notes to tokens: turning one on asks for the password again. */
+export const GUARDED_OPTIONS: readonly ConfigKey[] = ["mcp.enabled", "rest.enabled"];
 
 export function configOption<K extends ConfigKey>(key: K): ConfigOption<K> {
   return CONFIG_OPTIONS.find((o) => o.key === key) as unknown as ConfigOption<K>;

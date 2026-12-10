@@ -90,14 +90,14 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 36. One user, one password.
 37. Session cookie; failed logins rate-limited per client address (`X-Forwarded-For` only from `MARKLING_TRUSTED_PROXIES`). Only an argon2id hash is stored. First run: a setup code in the log. `markling reset-password` ends every session. Nothing from the data folder is served without a session, except the custom icon. Sessions expire after 30 days unused.
 38. Several devices logged in at once, each its own session, stored in the data volume.
-39. Account page: devices (end one or all others), notifications, password (changing it ends other sessions), storage (space used, ZIP download without index and `.auth/` (a restored copy sets a new password), Import notes from a ZIP file with a question per conflicting file; a Markling download gives its notes and templates only; ZIP times kept, files owned by the server's user). An ended session wipes everything kept on that device.
+39. Account page: devices (end one or all others), notifications, password (changing it ends other sessions), agent access tokens (requirement 42), storage (space used, ZIP download without index and `.auth/` (a restored copy sets a new password), Import notes from a ZIP file with a question per conflicting file; a Markling download gives its notes and templates only; ZIP times kept, files owned by the server's user). An ended session wipes everything kept on that device.
 
 ### Help
 
 40. Help dialog in the menu: short references (writing, search, widgets, placeholders, shortcuts); the README is the full reference. Every dialog closes on a tap outside.
 41. Keyboard shortcuts: single keys away from fields (`/`, `?`, `n`, `e`, `t`, `g h|j|s`), Ctrl+K search; in the editor Ctrl+Enter/Escape, Ctrl+S, Ctrl+B/I/E, Ctrl+Shift+X, Ctrl+K, Ctrl+F/G; in tables Tab/Shift+Tab, Enter, Alt+↑/↓. None replaces a browser or system shortcut, except Ctrl+F and Ctrl+G while editing.
 
-### Agent access (agreed, not built)
+### Agent access (agreed; switches and tokens built, MCP server not yet)
 
 42. MCP server at `/api/mcp`, opt-in (`mcp.enabled`, or its Settings switch, which asks for the password again): search, read, list, tags, create, edit with the version, append to the journal, rename; no delete, no attachment changes. Bearer tokens (by hand or OAuth later), hashed, per interface, revocable; cookies never work there; `reset-password` revokes them.
 

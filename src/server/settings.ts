@@ -12,6 +12,10 @@
  * maps: "https://www.openstreetmap.org/?mlat={lat}&mlon={lon}#map=17/{lat}/{lon}"
  * notifications:
  *   time: "07:30"     # the daily notification of tasks due, in TZ; off stops it
+ * mcp:
+ *   enabled: true     # agent access (/api/mcp); off without it
+ * rest:
+ *   enabled: true     # the REST API (/api/v1); off without it
  * ```
  *
  * The journal is off unless `journal.folder` names a valid folder. Without `ignore`, the default
@@ -53,6 +57,10 @@ export interface Settings {
   mapsUrl: string;
   /** When the daily notification of tasks due is sent (`notifications.time`), HH:MM in TZ; null when off. */
   notifyTime: string | null;
+  /** Whether the MCP server answers (`mcp.enabled`). */
+  mcpEnabled: boolean;
+  /** Whether the REST API answers (`rest.enabled`). */
+  restEnabled: boolean;
 }
 
 /** A test of one file or folder name: whether it is skipped. */
@@ -132,5 +140,7 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
     ignore: options.ignore.value,
     mapsUrl: options.maps.value,
     notifyTime: time === "off" ? null : time,
+    mcpEnabled: options["mcp.enabled"].value,
+    restEnabled: options["rest.enabled"].value,
   };
 }

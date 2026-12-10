@@ -6,6 +6,7 @@ import { formatSize } from "./attachments-view";
 import { importRow } from "./import-view";
 import { notificationsSection } from "./notifications";
 import { group, note, row } from "./rows";
+import { tokensSection } from "./tokens-view";
 
 /** A screen: its title, shown in the header, and its content. */
 export interface View {
@@ -311,9 +312,50 @@ export function accountView(ctx: ViewContext): View {
     devicesGroup,
     notificationsSection(isInstalled(), () => void load()),
     group("Login", [row("Password", note("Changing it logs out every other device and wipes its Markling data."), changePassword)]),
+    tokensSection(),
     storageSection(),
   );
   return { title: "Account", content };
+}
+
+/**
+ * Asks for the password again before something that opens the notes to others (turning agent
+ * access on, in Settings): a dialog with the password field, which runs `run` with it and stays
+ * open showing the error when it fails (a wrong password), closing once it succeeds.
+ */
+export function askPassword(options: { title: string; text: string; submit: string; run: (password: string) => Promise<void> }): void {
+  if (document.querySelector(".password-dialog")) return;
+  const input = passwordInput("current", "current-password");
+  const error = h("p", { class: "error", role: "alert" });
+  const submit = h("button", { type: "submit", class: "primary" }, options.submit);
+  const form = h(
+    "form",
+    { class: "form" },
+    h("h2", { id: "ask-password-title" }, options.title),
+    h("p", {}, options.text),
+    usernameHint(),
+    revealablePasswordField("Password", input),
+    error,
+    h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), submit),
+  );
+  const dialog = h("dialog", { class: "dialog password-dialog", "aria-labelledby": "ask-password-title" }, form);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    error.textContent = "";
+    submit.disabled = true;
+    try {
+      await options.run(input.value);
+      dialog.close();
+    } catch (err) {
+      error.textContent = errorMessage(err);
+      submit.disabled = false;
+      input.select();
+    }
+  });
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+  input.focus();
 }
 
 /** Change password, in a dialog over the Account page; `done` gets how many other devices were logged out. */
@@ -358,7 +400,7 @@ function showPasswordDialog(done: (ended: number) => void): void {
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 const absolute = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-function formatDate(ms: number): string {
+export function formatDate(ms: number): string {
   const minutes = Math.round((ms - Date.now()) / 60_000);
   if (Math.abs(minutes) < 60) return relative.format(minutes, "minute");
   const hours = Math.round(minutes / 60);

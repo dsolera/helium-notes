@@ -39,7 +39,8 @@ test("PATCH writes config.yaml, keeping its comments, and the settings follow at
   const state = (await res.json()) as ConfigState;
   expect(state.options["notifications.time"]).toEqual({ set: true, value: "07:05", invalid: null });
   expect(state.etag).not.toBe(etag);
-  expect(await file()).toContain('#  time: "07:30"\nnotifications:\n  time: "07:05"\n\n# my own note\n');
+  expect(await file()).toContain('#  time: "07:30"\nnotifications:\n  time: "07:05"\n\n# Agent access');
+  expect(await file()).toEndWith("#  enabled: true\n\n# my own note\n");
   expect(await readSettings(dataDir)).toMatchObject({ journalFolder: "Journal", notifyTime: "07:05" });
   expect(await readdir(dataDir)).toEqual(["config.yaml"]);
   expect(rescans).toBe(0);

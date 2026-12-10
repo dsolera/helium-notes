@@ -1,6 +1,6 @@
 /**
  * The Settings page (`/settings/config`): the options of config.yaml, as rows in groups (Tasks,
- * Notes, Locations, Files), each with its label, one short line saying what it does, and its
+ * Notes, Locations, Files, Agent access), each with its label, one short line saying what it does, and its
  * control on the right. The file stays the one place they are kept: the page reads it
  * (`GET /api/config`) and saves each change at once (`PATCH /api/config`), as notes are saved:
  * switches, choices and times when changed, text when Enter is pressed or the field is left. The
@@ -18,7 +18,7 @@ import { folderOptions, suggestFolders } from "./folder-suggest";
 import { chevron } from "./header";
 import { journalInfo } from "./journal";
 import { TEMPLATES_PAGE } from "./template-view";
-import type { NoteEntry, View } from "./views";
+import { askPassword, type NoteEntry, type View } from "./views";
 import {
   configOption,
   MAP_CHOICES,
@@ -304,6 +304,57 @@ export function settingsView(): View {
     };
   }
 
+  // --- Agent access --------------------------------------------------------------------------------
+
+  /**
+   * Turns on an option that opens the notes to tokens (agent access, the REST API), with the
+   * password given in the dialog: refused with it wrong, which the dialog shows. Waits for the
+   * saves before it, as every save does.
+   */
+  async function enableGuarded(key: "mcp.enabled" | "rest.enabled", password: string): Promise<void> {
+    await saving;
+    const row = rows.find((r) => r.key === key)!;
+    const send = () => api<ConfigState>("PATCH", "/api/config", { etag: state!.etag, set: { [key]: true }, reset: [], password });
+    let next: ConfigState;
+    try {
+      next = await send();
+    } catch (err) {
+      // Another option changed in the file meanwhile: this one is still off, so turned on over that.
+      if (!(err instanceof ApiError && err.code === "config_changed")) throw err;
+      const now = err.data.state as ConfigState;
+      if (now.options[key].value) return show(now);
+      state = now;
+      next = await send();
+    }
+    show(next, key);
+    flashSaved(row);
+  }
+
+  /**
+   * A switch for agent access or the REST API. Turning it on asks for the password first
+   * (askPassword), and stays off until that is done; turning it off is saved at once.
+   */
+  function accessRow(key: "mcp.enabled" | "rest.enabled", hint: string, ask: string): Row<typeof key> {
+    const label = configOption(key).label;
+    const on = toggle(label, () => {
+      if (!on.checked) return save(key, false);
+      on.checked = false;
+      askPassword({ title: `Turn on the ${label}?`, text: ask, submit: "Turn on", run: (password) => enableGuarded(key, password) });
+    });
+    const { el, note, saved } = rowFrame(label, null, on);
+    return {
+      key,
+      el,
+      note,
+      hint: [hint, " Tokens are made in ", h("a", { href: "/settings/account", "data-nav": true }, "Account"), "."],
+      saved,
+      controls: [on],
+      fill(value) {
+        on.checked = value;
+      },
+    };
+  }
+
   // --- Files ---------------------------------------------------------------------------------------
 
   function ignoreRow(): Row<"ignore"> {
@@ -359,7 +410,17 @@ export function settingsView(): View {
   const journal = journalRow();
   const maps = mapsRow();
   const ignore = ignoreRow();
-  rows.push(...([notifications, journal, maps, ignore] as Row[]));
+  const mcp = accessRow(
+    "mcp.enabled",
+    "Lets an AI agent, such as Claude Code, search, read and edit your notes with a token.",
+    "An AI agent with a token will be able to search and read your notes, and edit them with a read-and-write token. Enter your password to turn it on.",
+  );
+  const rest = accessRow(
+    "rest.enabled",
+    "Lets scripts and shortcuts read and change your notes and files with a token.",
+    "Scripts with a token will be able to read your notes and files, and change or delete them with a read-and-write token. Enter your password to turn it on.",
+  );
+  rows.push(...([notifications, journal, maps, ignore, mcp, rest] as Row[]));
 
   const group = (title: string, ...items: HTMLElement[]) => {
     const id = nextId("group");
@@ -374,6 +435,7 @@ export function settingsView(): View {
     group("Notes", templatesRow(), journal.el),
     group("Locations", maps.el),
     group("Files", ignore.el),
+    group("Agent access", mcp.el, rest.el),
   );
 
   const loading = h("p", { class: "muted" }, "Loading…");

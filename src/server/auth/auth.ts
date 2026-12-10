@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { type HashCost, PasswordStore } from "./password";
 import { SessionStore } from "./sessions";
+import { TokenStore } from "./tokens";
 import { DEFAULT_THROTTLE, LoginThrottle, type ThrottleOptions } from "./throttle";
 
 /** Folder inside the data volume holding the password hash and the sessions database. */
@@ -37,6 +38,8 @@ export function passwordFile(dataDir: string): string {
 export class Auth {
   readonly passwords: PasswordStore;
   readonly sessions: SessionStore;
+  /** Access tokens for agent access and the REST API, in the sessions database. */
+  readonly tokens: TokenStore;
   readonly throttle: LoginThrottle;
   private readonly log: (message: string) => void;
   private setupCode: string | null = null;
@@ -47,6 +50,7 @@ export class Auth {
     const now = options.now ?? Date.now;
     this.passwords = new PasswordStore(join(dir, PASSWORD_FILE), options.hashCost);
     this.sessions = new SessionStore(join(dir, SESSIONS_FILE), now);
+    this.tokens = new TokenStore(this.sessions.db, now);
     this.throttle = new LoginThrottle(options.throttle ?? DEFAULT_THROTTLE, now);
     this.log = options.log ?? console.log;
   }
@@ -55,17 +59,20 @@ export class Auth {
     await mkdir(join(options.dataDir, AUTH_DIR), { recursive: true, mode: 0o700 });
     const auth = new Auth(options.dataDir, options);
     auth.sessions.prune();
+    auth.tokens.prune();
     await auth.passwordIsSet();
     return auth;
   }
 
   /**
    * Whether a password is set. When it is not (first run, or removed by `markling reset-password`),
-   * every session is ended and a setup code is made available.
+   * every session is ended, every access token revoked (a forgotten password may mean a lost
+   * device) and a setup code is made available.
    */
   async passwordIsSet(): Promise<boolean> {
     if (await this.passwords.isSet()) return true;
     this.sessions.deleteAll();
+    this.tokens.deleteAll();
     this.ensureSetupCode();
     return false;
   }
