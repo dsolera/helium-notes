@@ -1939,8 +1939,16 @@ button.danger {
   --gap: calc(max(var(--gap-above), var(--gap-below)) - var(--gap-inset));
 }
 
+/*
+ * A blank line takes only the gap's height, but holds a whole line of text, centred on the gap
+ * (overflowing it as much above as below), so the caret there is as tall as on any line: a browser
+ * draws it on an empty line as tall as the line. The line's box, where a tap lands, stays the gap,
+ * and a quote's `>` stays where a line height of the gap would put it.
+ */
 .cm-content .cm-line.cm-gap-blank {
-  line-height: var(--gap);
+  height: var(--gap);
+  line-height: 1.5rem;
+  align-content: unsafe center;
 }
 
 .cm-content .cm-line.cm-gap-start {
