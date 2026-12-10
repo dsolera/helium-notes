@@ -2,6 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <!--
+      The page's Content Security Policy, a second wall behind the renderer, which never inserts
+      a note's HTML (src/client/markdown.ts): scripts only from the app itself, no plugins, no
+      frames, no <base>. A meta tag rather than a header: Bun serves this page from its HTML
+      bundle, which takes no headers, and the service worker's kept copy carries it offline too.
+      It must come before the inline script below, whose hash it allows; the second hash is the
+      one Bun's development server adds. Change that script and csp.test.ts gives the new hash.
+      Images from anywhere, as Markdown links them; styles inline (CodeMirror adds its own).
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'sha256-ChvIGYCmJatMJrQqKyy5q+zeD8ypMSF98Jxt9A1jFEk=' 'sha256-ES8VF47udzjVFFPh4RhgcgjUrADRd1Ef0GD9UagS2mY='; style-src 'self' 'unsafe-inline'; img-src * data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"
+    />
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1c1d1f" media="(prefers-color-scheme: dark)" />
