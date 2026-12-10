@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { readSettings } from "../settings";
 import type { Auth } from "./auth";
+import { publicOrigin } from "./oauth";
 import { confirmPassword, type AuthEnv } from "./routes";
 import { MAX_TOKEN_NAME_LENGTH, MAX_TOKENS, TOKEN_INTERFACES, type TokenInfo, type TokenInterface, type TokenScope } from "./tokens";
 
@@ -105,9 +106,13 @@ export function requireToken(dataDir: string, auth: Auth, iface: TokenInterface)
     const token = sent ? auth.tokens.validate(sent, iface, c.env?.ip) : null;
     if (!token) {
       if (sent) auth.throttle.recordFailure(key);
-      c.header("WWW-Authenticate", sent ? 'Bearer error="invalid_token"' : "Bearer");
+      // For MCP, where to find how to sign in with OAuth (RFC 9728); clients with a fixed token ignore it.
+      const metadata = iface === "mcp" ? `resource_metadata="${publicOrigin(c.req.raw)}/.well-known/oauth-protected-resource/api/mcp"` : null;
+      const params = [sent ? 'error="invalid_token"' : null, metadata].filter(Boolean).join(", ");
+      c.header("WWW-Authenticate", params ? `Bearer ${params}` : "Bearer");
       return c.json({ error: "unauthenticated" }, 401);
     }
+    if (token.grantId) auth.oauth.touch(token.grantId, c.env?.ip);
     c.set("token", token);
     return next();
   });

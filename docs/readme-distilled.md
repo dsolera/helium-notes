@@ -26,7 +26,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Templates | Templates page, placeholder table, `Default.md` and Blank | Placeholders or template rules change |
 | Journal | Turning it on (`journal.folder`), Today, `/calendar`, `Journal.md` | Journal behaviour changes |
 | Installing, offline and sharing | PWA install, offline quick notes and recent notes, wipe on logout, Android share target | PWA or offline behaviour changes |
-| Account and devices | Devices (which get notifications), password, storage, download, Import notes; agent access (switches in Settings with the password, tokens made, listed and revoked; connecting an agent is in docs/mcp.md, the REST API in docs/api.md) | The Account page changes |
+| Account and devices | Devices (which get notifications), password, storage, download, Import notes; agent access (switches in Settings with the password, tokens made, listed and revoked, apps connected with OAuth listed and revoked; connecting an agent is in docs/mcp.md, the REST API in docs/api.md) | The Account page changes |
 | Keyboard shortcuts | All shortcuts | A shortcut is added or changed |
 | Development | Dev server (Compose and `docker run`), `TZ` via `.env`, dev `reset-password`/`reindex`, sample notes and templates, typecheck and tests, the index benchmark | Dev setup or scripts change (also docs/dev-environment.md) |
 | Build the image | `build-image.sh` options and pruning, platforms, `copy-image.sh` with `.env.copy`, `docker load` | Build or copy scripts change |

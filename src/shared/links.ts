@@ -30,10 +30,10 @@ export function attachmentsFolderOf(folder: string, dir = ATTACHMENTS_FOLDER): s
 
 /**
  * First path segments that are not notes: the server's own paths and the app's own pages
- * (settings, search, the journal calendar).
+ * (settings, search, the journal calendar, OAuth's consent page).
  * Lowercase and exact, so a note called "Settings" still gets `/Settings`.
  */
-export const RESERVED_SEGMENTS = new Set(["api", "fonts", "settings", "search", "calendar", "share", "_bun", "~"]);
+export const RESERVED_SEGMENTS = new Set(["api", "fonts", "settings", "search", "calendar", "share", "oauth", "_bun", "~"]);
 
 /** Prefix that always means "a note": used for notes whose first segment is reserved. */
 const EXPLICIT = "/~/";

@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { type HashCost, PasswordStore } from "./password";
 import { SessionStore } from "./sessions";
+import { OAuthStore } from "./oauth-store";
 import { TokenStore } from "./tokens";
 import { DEFAULT_THROTTLE, LoginThrottle, type ThrottleOptions } from "./throttle";
 
@@ -40,6 +41,8 @@ export class Auth {
   readonly sessions: SessionStore;
   /** Access tokens for agent access and the REST API, in the sessions database. */
   readonly tokens: TokenStore;
+  /** OAuth's clients and grants (oauth.ts), in the sessions database. */
+  readonly oauth: OAuthStore;
   readonly throttle: LoginThrottle;
   private readonly log: (message: string) => void;
   private setupCode: string | null = null;
@@ -51,6 +54,7 @@ export class Auth {
     this.passwords = new PasswordStore(join(dir, PASSWORD_FILE), options.hashCost);
     this.sessions = new SessionStore(join(dir, SESSIONS_FILE), now);
     this.tokens = new TokenStore(this.sessions.db, now);
+    this.oauth = new OAuthStore(this.sessions.db, now);
     this.throttle = new LoginThrottle(options.throttle ?? DEFAULT_THROTTLE, now);
     this.log = options.log ?? console.log;
   }
@@ -66,13 +70,14 @@ export class Auth {
 
   /**
    * Whether a password is set. When it is not (first run, or removed by `markling reset-password`),
-   * every session is ended, every access token revoked (a forgotten password may mean a lost
-   * device) and a setup code is made available.
+   * every session is ended, every access token and OAuth grant revoked (a forgotten password may
+   * mean a lost device) and a setup code is made available.
    */
   async passwordIsSet(): Promise<boolean> {
     if (await this.passwords.isSet()) return true;
     this.sessions.deleteAll();
     this.tokens.deleteAll();
+    this.oauth.deleteAll();
     this.ensureSetupCode();
     return false;
   }

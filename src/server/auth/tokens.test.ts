@@ -219,11 +219,11 @@ describe("requireToken", () => {
     await enable("mcp.enabled", "rest.enabled");
     const none = await ping("mcp");
     expect(none.status).toBe(401);
-    expect(none.headers.get("www-authenticate")).toBe("Bearer");
+    expect(none.headers.get("www-authenticate")).toStartWith("Bearer resource_metadata=");
     expect((await ping("mcp", {}, { cookie })).status).toBe(401);
     const wrong = await ping("mcp", bearer("mk_not-a-real-token"));
     expect(wrong.status).toBe(401);
-    expect(wrong.headers.get("www-authenticate")).toBe('Bearer error="invalid_token"');
+    expect(wrong.headers.get("www-authenticate")).toStartWith('Bearer error="invalid_token", resource_metadata=');
     const { token } = (await makeToken({ interfaces: ["rest"] })).body;
     expect((await ping("rest", bearer(token))).status).toBe(200);
     expect((await ping("mcp", bearer(token))).status).toBe(401);

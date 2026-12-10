@@ -50,10 +50,11 @@ curl https://api.anthropic.com/v1/messages \
 **claude.ai, Claude Desktop and the Claude phone app** (a custom connector: Customize → Connectors → Add → Custom → Web):
 
 1. A name, and the address `https://notes.example.com/api/mcp`.
-2. Authentication: **No sign in** (Markling has no OAuth).
-3. Under **Request headers** (or **API key**, sent as **Authorization: Bearer**): the token. Where the value is sent as typed, write it whole, `Bearer mk_…`, with the space.
+2. Authentication, either:
+   - **Sign in now** (OAuth, the simplest: no token to copy). Claude registers itself with Markling and opens Markling's **Connect an app** page: log in if asked, choose read only or read and write, enter your password and **Allow**. The connection then appears on the Account page, under Agents and API access, where Revoke ends it.
+   - **No sign in**, with a token made by hand under **Request headers** (or **API key**, sent as **Authorization: Bearer**). Where the value is sent as typed, write it whole, `Bearer mk_…`, with the space. Request headers is in beta in claude.ai, so it may not show yet on every account.
 
-The connector is the same in all three apps once added. It connects from Anthropic's cloud, not from your device, so Markling must be reachable from the internet over HTTPS (a LAN address does not work); a settings change needs the connector removed and added again. Request headers is in beta in claude.ai, so it may not show yet on every account.
+The connector is the same in all three apps once added. It connects from Anthropic's cloud, not from your device, so Markling must be reachable from the internet over HTTPS (a LAN address does not work); a settings change needs the connector removed and added again.
 
 **Claude Desktop on your LAN only**, without exposing Markling: a local bridge such as the community package `mcp-remote` (Node.js on that computer), in `claude_desktop_config.json`:
 
@@ -137,9 +138,19 @@ curl -si -X POST https://notes.example.com/api/mcp \
 
 **The client's address.** Every request reaches Markling from the `cloudflared` connector, which puts the client's address in `X-Forwarded-For`. List the connector in `MARKLING_TRUSTED_PROXIES` (its address, or `172.16.0.0/12` when it runs in a container on the same Docker network; README, "Behind a reverse proxy"). Without it, every agent and device shares one rate limit, so a few wrong tokens from anyone block everyone for a while, and the Account page shows the connector's address as each token's and device's last.
 
+## Signing in with OAuth
+
+Markling is its own OAuth authorization server, for its one user, while the MCP server is on (off, all of it answers 404):
+
+- **Discovery**: an MCP request without a token is answered 401 with `WWW-Authenticate: Bearer resource_metadata="https://notes.example.com/.well-known/oauth-protected-resource/api/mcp"`; that document names Markling as the authorization server, whose metadata is at `/.well-known/oauth-authorization-server`. Both are built on the address the client used (behind a reverse proxy, with `X-Forwarded-Proto`), so they work at a LAN address and a public one alike.
+- **Registration**: clients register themselves (Dynamic Client Registration) at `/api/oauth/register`, as public clients with PKCE, at most 10 an hour from one address and 50 in all; a registration never allowed is forgotten after a day. Redirect addresses are https, or http on a loopback address (`127.0.0.1`, `localhost`) for local clients such as Claude Code, whose port may change.
+- **Consent**: the app's `/oauth/authorize` page, logged in, with the password asked again. It names the app as it registered and the host it will return to; read only or read and write is chosen there, whatever the app asked. Deny sends the user back with `access_denied`. A request from an app or to an address not registered is shown as an error and never sent back.
+- **Tokens**: `/api/oauth/token` exchanges the code (once, within 5 minutes, with the PKCE verifier) for an access token (`mko_…`, one hour, MCP only) and a refresh token (`mkr_…`). Each refresh replaces both: the old ones stop working, and the connection lasts 90 days from its last use. Revoking it on the Account page, or `markling reset-password`, ends it at once.
+- Clients that publish a Client ID Metadata Document instead of registering are not supported yet: Claude falls back to registering.
+
 ## Security
 
-- Tokens are kept only as SHA-256 hashes, in `/data/.auth/sessions.db`. Revoke one on the Account page; `markling reset-password` revokes them all. Changing the password or logging out other devices does not.
+- Tokens, refresh tokens included, are kept only as SHA-256 hashes, in `/data/.auth/sessions.db`. Revoke one on the Account page; `markling reset-password` revokes them all. Changing the password or logging out other devices does not.
 - Wrong tokens are rate-limited by client address, like logins. Behind a reverse proxy (a Cloudflare Tunnel's connector too: see Behind Cloudflare), set `MARKLING_TRUSTED_PROXIES` to it, or every request looks like the proxy's (one limit for everyone, and its address shown as each token's last).
 - Requests sent by a web page from another site are refused (`Origin` checked), and a session's cookie never works on `/api/mcp`.
 - Notes can hold text you did not write (pasted pages, shared messages) that tries to steer the agent. The server tells agents to treat notes as data; read-only tokens, and the version check on edits to come, limit what such text could make an agent do. What a cloud agent reads passes through its provider.

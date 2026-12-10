@@ -1,0 +1,296 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createApi } from "../api";
+import type { Config } from "../config";
+import { NoteIndex } from "../search-index";
+import { Auth, passwordFile } from "./auth";
+import { wellKnownRoutes } from "./oauth";
+import { PasswordStore, TEST_HASH_COST } from "./password";
+
+const PASSWORD = "correct horse";
+const ORIGIN = "https://notes.example.com";
+const CALLBACK = "https://claude.ai/api/mcp/auth_callback";
+const config: Config = { port: 0, host: "127.0.0.1", dataDir: "", dev: true, version: "1.2.3", trustedProxies: [] };
+
+let dataDir: string;
+let auth: Auth;
+let index: NoteIndex;
+let app: ReturnType<typeof createApi>;
+let clock: number;
+let cookie: string;
+
+/** A request as it reaches Markling behind an HTTPS reverse proxy. */
+async function call(method: string, path: string, options: { json?: unknown; form?: Record<string, string>; headers?: Record<string, string>; session?: boolean; ip?: string } = {}) {
+  const headers: Record<string, string> = { "X-Forwarded-Proto": "https", ...options.headers };
+  let body: BodyInit | undefined;
+  if (options.json !== undefined) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(options.json);
+  } else if (options.form) {
+    headers["Content-Type"] = "application/x-www-form-urlencoded";
+    body = new URLSearchParams(options.form).toString();
+  }
+  if (options.session) headers.Cookie = cookie;
+  const res = await app.fetch(new Request(`http://notes.example.com${path}`, { method, headers, body }), { ip: options.ip ?? "192.0.2.9" });
+  const text = await res.text();
+  let json: any = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // An MCP answer as an event stream.
+  }
+  return { status: res.status, headers: res.headers, text, json };
+}
+
+const verifier = "v".repeat(20) + "erifier-0123456789-abcdefghijklmnop";
+const challenge = new Bun.CryptoHasher("sha256").update(verifier).digest("base64url");
+
+async function register(redirect = CALLBACK) {
+  const res = await call("POST", "/api/oauth/register", { json: { client_name: "Claude", redirect_uris: [redirect], token_endpoint_auth_method: "none" } });
+  expect(res.status).toBe(201);
+  return res.json.client_id as string;
+}
+
+function request(clientId: string, extra: Record<string, string> = {}) {
+  return {
+    client_id: clientId,
+    redirect_uri: CALLBACK,
+    response_type: "code",
+    state: "xyz",
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+    scope: "read write",
+    resource: `${ORIGIN}/api/mcp`,
+    ...extra,
+  };
+}
+
+/** Allows the request on the consent page and answers the code from the redirect. */
+async function allow(clientId: string, scope: "read" | "write" = "write", extra: Record<string, string> = {}) {
+  const res = await call("POST", "/api/oauth/authorize", { session: true, json: { request: request(clientId, extra), allow: true, scope, password: PASSWORD } });
+  expect(res.status).toBe(200);
+  const url = new URL(res.json.redirect);
+  expect(url.searchParams.get("state")).toBe("xyz");
+  expect(url.searchParams.get("iss")).toBe(ORIGIN);
+  return url.searchParams.get("code")!;
+}
+
+async function exchange(clientId: string, code: string, extra: Record<string, string> = {}) {
+  return call("POST", "/api/oauth/token", {
+    form: { grant_type: "authorization_code", code, code_verifier: verifier, client_id: clientId, redirect_uri: CALLBACK, resource: `${ORIGIN}/api/mcp`, ...extra },
+  });
+}
+
+/** A tools/list on the MCP server with this access token: its status, and the tools' names when it worked. */
+async function mcpTools(token: string) {
+  const res = await call("POST", "/api/mcp", {
+    json: { jsonrpc: "2.0", id: 1, method: "tools/list" },
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-06-18" },
+  });
+  const data = res.text.match(/^data: (.*)$/m)?.[1];
+  return { status: res.status, headers: res.headers, tools: data ? (JSON.parse(data).result.tools as { name: string }[]).map((t) => t.name) : [] };
+}
+
+beforeEach(async () => {
+  dataDir = await mkdtemp(join(tmpdir(), "markling-oauth-"));
+  await mkdir(join(dataDir, "notes"), { recursive: true });
+  await writeFile(join(dataDir, "notes", "Home.md"), "# Home\n");
+  await writeFile(join(dataDir, "config.yaml"), "mcp:\n  enabled: true\n");
+  clock = Date.now();
+  index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
+  await index.ready;
+  const logs: string[] = [];
+  auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, log: (m) => logs.push(m), now: () => clock });
+  app = createApi({ ...config, dataDir }, auth, index);
+  const code = logs.findLast((l) => l.includes("setup code"))!.split(": ").at(-1)!;
+  const setup = await call("POST", "/api/auth/setup", { json: { code, password: PASSWORD } });
+  cookie = setup.headers.get("set-cookie")!.split(";")[0]!;
+});
+
+afterEach(async () => {
+  index.close();
+  auth.close();
+  await rm(dataDir, { recursive: true, force: true });
+});
+
+describe("discovery", () => {
+  const wellKnown = (path: string) =>
+    wellKnownRoutes(dataDir).fetch(new Request(`http://notes.example.com${path}`, { headers: { "X-Forwarded-Proto": "https" } }));
+
+  test("the metadata names this Markling's address, as the client reached it", async () => {
+    for (const path of ["/.well-known/oauth-protected-resource/api/mcp", "/.well-known/oauth-protected-resource"]) {
+      expect(await (await wellKnown(path)).json()).toEqual({
+        resource: `${ORIGIN}/api/mcp`,
+        authorization_servers: [ORIGIN],
+        scopes_supported: ["read", "write"],
+        bearer_methods_supported: ["header"],
+        resource_name: "Markling",
+      });
+    }
+    const server = (await (await wellKnown("/.well-known/oauth-authorization-server")).json()) as Record<string, unknown>;
+    expect(server).toMatchObject({
+      issuer: ORIGIN,
+      authorization_endpoint: `${ORIGIN}/oauth/authorize`,
+      token_endpoint: `${ORIGIN}/api/oauth/token`,
+      registration_endpoint: `${ORIGIN}/api/oauth/register`,
+      code_challenge_methods_supported: ["S256"],
+      token_endpoint_auth_methods_supported: ["none"],
+    });
+    expect((await wellKnown("/.well-known/openid-configuration")).status).toBe(404);
+  });
+
+  test("nothing while agent access is off", async () => {
+    await writeFile(join(dataDir, "config.yaml"), "# off\n");
+    expect((await wellKnown("/.well-known/oauth-authorization-server")).status).toBe(404);
+    expect((await wellKnown("/.well-known/oauth-protected-resource/api/mcp")).status).toBe(404);
+    expect((await call("POST", "/api/oauth/register", { json: { redirect_uris: [CALLBACK] } })).status).toBe(404);
+    expect((await call("POST", "/api/oauth/token", { form: { grant_type: "refresh_token" } })).status).toBe(404);
+  });
+
+  test("the MCP server's 401 points to the metadata", async () => {
+    const res = await mcpTools("");
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toBe(`Bearer resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api/mcp"`);
+  });
+});
+
+describe("registration", () => {
+  test("public clients with https or loopback redirect addresses only", async () => {
+    expect((await call("POST", "/api/oauth/register", { json: { redirect_uris: ["http://evil.example/cb"] } })).json.error).toBe("invalid_redirect_uri");
+    expect((await call("POST", "/api/oauth/register", { json: { redirect_uris: ["https://x.example/cb#f"] } })).json.error).toBe("invalid_redirect_uri");
+    expect((await call("POST", "/api/oauth/register", { json: { redirect_uris: [CALLBACK], token_endpoint_auth_method: "client_secret_basic" } })).json.error).toBe(
+      "invalid_client_metadata",
+    );
+    const ok = await call("POST", "/api/oauth/register", { json: { client_name: "Claude Code", redirect_uris: ["http://localhost:4242/callback"] } });
+    expect(ok.json).toMatchObject({ client_name: "Claude Code", token_endpoint_auth_method: "none", redirect_uris: ["http://localhost:4242/callback"] });
+  });
+
+  test("is rate-limited by address", async () => {
+    const statuses: number[] = [];
+    for (let i = 0; i < 12; i++) statuses.push((await call("POST", "/api/oauth/register", { json: { redirect_uris: [CALLBACK] }, ip: "198.51.100.1" })).status);
+    expect(statuses.slice(0, 10).every((s) => s === 201)).toBe(true);
+    expect(statuses.slice(10)).toEqual([429, 429]);
+    expect((await call("POST", "/api/oauth/register", { json: { redirect_uris: [CALLBACK] }, ip: "198.51.100.2" })).status).toBe(201);
+  });
+});
+
+describe("the consent page", () => {
+  test("needs a session, and checks the client, its address, PKCE and the resource", async () => {
+    const clientId = await register();
+    const q = (extra: Record<string, string> = {}) => `/api/oauth/request?${new URLSearchParams(request(clientId, extra))}`;
+    expect((await call("GET", q())).status).toBe(401);
+    expect((await call("GET", q(), { session: true })).json).toEqual({ client: "Claude", redirectHost: "claude.ai", scope: "write" });
+    expect((await call("GET", q({ scope: "read" }), { session: true })).json.scope).toBe("read");
+    expect((await call("GET", q({ client_id: "nobody" }), { session: true })).json.error).toBe("invalid_client");
+    expect((await call("GET", q({ redirect_uri: "https://evil.example/cb" }), { session: true })).json.error).toBe("invalid_redirect");
+    expect((await call("GET", q({ code_challenge_method: "plain" }), { session: true })).json.error).toBe("invalid_request");
+    expect((await call("GET", q({ resource: "https://other.example/api/mcp" }), { session: true })).json.error).toBe("invalid_target");
+    // Claude's canonical form (no trailing slash, any case) is the same resource.
+    expect((await call("GET", q({ resource: "HTTPS://Notes.Example.com/api/mcp" }), { session: true })).status).toBe(200);
+  });
+
+  test("Deny sends the user back with access_denied; Allow needs the password", async () => {
+    const clientId = await register();
+    const denied = await call("POST", "/api/oauth/authorize", { session: true, json: { request: request(clientId), allow: false } });
+    expect(denied.json.redirect).toBe(`${CALLBACK}?error=access_denied&state=xyz&iss=${encodeURIComponent(ORIGIN)}`);
+    const wrong = await call("POST", "/api/oauth/authorize", { session: true, json: { request: request(clientId), allow: true, scope: "read", password: "nope" } });
+    expect(wrong.status).toBe(403);
+    expect(wrong.json.error).toBe("wrong_password");
+    expect((await call("POST", "/api/oauth/authorize", { json: { request: request(clientId), allow: true, scope: "read", password: PASSWORD } })).status).toBe(401);
+  });
+
+  test("a loopback redirect may come back on another port", async () => {
+    const clientId = await register("http://127.0.0.1:33418/callback");
+    const q = `/api/oauth/request?${new URLSearchParams(request(clientId, { redirect_uri: "http://127.0.0.1:51234/callback" }))}`;
+    expect((await call("GET", q, { session: true })).status).toBe(200);
+    const other = `/api/oauth/request?${new URLSearchParams(request(clientId, { redirect_uri: "http://127.0.0.1:51234/elsewhere" }))}`;
+    expect((await call("GET", other, { session: true })).json.error).toBe("invalid_redirect");
+  });
+});
+
+describe("tokens", () => {
+  test("a code becomes an access token for the MCP server and a refresh token, once", async () => {
+    const clientId = await register();
+    const code = await allow(clientId, "write");
+    const tokens = await exchange(clientId, code);
+    expect(tokens.status).toBe(200);
+    expect(tokens.headers.get("cache-control")).toBe("no-store");
+    expect(tokens.json).toMatchObject({ token_type: "Bearer", expires_in: 3600, scope: "write" });
+    expect(tokens.json.access_token).toStartWith("mko_");
+    expect(tokens.json.refresh_token).toStartWith("mkr_");
+    expect((await mcpTools(tokens.json.access_token)).tools).toContain("edit_note");
+    expect((await exchange(clientId, code)).json.error).toBe("invalid_grant");
+    // Never on the app's API.
+    expect((await call("GET", "/api/notes", { headers: { Authorization: `Bearer ${tokens.json.access_token}` } })).status).toBe(401);
+  });
+
+  test("a wrong verifier, client or redirect address gets no token, and the code is spent", async () => {
+    const clientId = await register();
+    const other = await register();
+    const code = await allow(clientId);
+    expect((await exchange(clientId, code, { code_verifier: "w".repeat(43) })).json.error).toBe("invalid_grant");
+    expect((await exchange(clientId, code)).json.error).toBe("invalid_grant");
+    const second = await allow(clientId);
+    expect((await exchange(other, second)).json.error).toBe("invalid_grant");
+    const third = await allow(clientId);
+    expect((await exchange(clientId, third, { redirect_uri: "https://claude.ai/other" })).json.error).toBe("invalid_grant");
+    expect((await exchange("nobody", await allow(clientId))).status).toBe(401);
+  });
+
+  test("read only: the write tools are not there", async () => {
+    const clientId = await register();
+    const tokens = await exchange(clientId, await allow(clientId, "read"));
+    const { tools } = await mcpTools(tokens.json.access_token);
+    expect(tools).toContain("search");
+    expect(tools).not.toContain("edit_note");
+  });
+
+  test("refreshing replaces both tokens; the old ones stop working", async () => {
+    const clientId = await register();
+    const first = (await exchange(clientId, await allow(clientId))).json;
+    const refresh = (token: string) => call("POST", "/api/oauth/token", { form: { grant_type: "refresh_token", refresh_token: token, client_id: clientId } });
+    const second = await refresh(first.refresh_token);
+    expect(second.status).toBe(200);
+    expect(second.json.refresh_token).not.toBe(first.refresh_token);
+    expect((await mcpTools(second.json.access_token)).status).toBe(200);
+    expect((await mcpTools(first.access_token)).status).toBe(401);
+    expect((await refresh(first.refresh_token)).json.error).toBe("invalid_grant");
+  });
+
+  test("an access token ends after an hour; refreshing goes on", async () => {
+    const clientId = await register();
+    const first = (await exchange(clientId, await allow(clientId))).json;
+    clock += 60 * 60 * 1000;
+    const expired = await mcpTools(first.access_token);
+    expect(expired.status).toBe(401);
+    expect(expired.headers.get("www-authenticate")).toContain('error="invalid_token"');
+    const next = await call("POST", "/api/oauth/token", { form: { grant_type: "refresh_token", refresh_token: first.refresh_token, client_id: clientId } });
+    expect((await mcpTools(next.json.access_token)).status).toBe(200);
+  });
+
+  test("the Account page lists the app, and revoking it ends its tokens", async () => {
+    const clientId = await register();
+    const tokens = (await exchange(clientId, await allow(clientId, "read"))).json;
+    await mcpTools(tokens.access_token);
+    const { grants } = (await call("GET", "/api/oauth/grants", { session: true })).json;
+    expect(grants).toEqual([expect.objectContaining({ clientName: "Claude", redirectHost: "claude.ai", scope: "read", interfaces: ["mcp"], lastIp: "192.0.2.9" })]);
+    // OAuth's access tokens are not among the tokens made by hand.
+    expect((await call("GET", "/api/tokens", { session: true })).json.tokens).toEqual([]);
+    expect((await call("DELETE", `/api/oauth/grants/${grants[0].id}`, { session: true })).status).toBe(200);
+    expect((await mcpTools(tokens.access_token)).status).toBe(401);
+    expect((await call("POST", "/api/oauth/token", { form: { grant_type: "refresh_token", refresh_token: tokens.refresh_token, client_id: clientId } })).json.error).toBe(
+      "invalid_grant",
+    );
+  });
+
+  test("reset-password revokes every app", async () => {
+    const clientId = await register();
+    const tokens = (await exchange(clientId, await allow(clientId))).json;
+    await new PasswordStore(passwordFile(dataDir)).remove();
+    expect((await call("GET", "/api/auth/status")).json.state).toBe("setup");
+    expect(auth.oauth.grants()).toEqual([]);
+    expect((await mcpTools(tokens.access_token)).status).toBe(401);
+  });
+});

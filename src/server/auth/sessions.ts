@@ -1,4 +1,5 @@
 import { Database } from "bun:sqlite";
+import { OAUTH_TABLES } from "./oauth-store";
 import { TOKENS_TABLE } from "./tokens";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -99,6 +100,15 @@ export class SessionStore {
       this.db.exec(`
         ${TOKENS_TABLE}
         PRAGMA user_version = 4;
+      `);
+    }
+    if (version < 5) {
+      // OAuth (oauth-store.ts): registered clients and the grants a user allowed, each with its
+      // refresh token's hash; access tokens issued through OAuth sit in `tokens`, tied to their grant.
+      this.db.exec(`
+        ALTER TABLE tokens ADD COLUMN grant_id TEXT;
+        ${OAUTH_TABLES}
+        PRAGMA user_version = 5;
       `);
     }
   }

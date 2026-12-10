@@ -1,4 +1,5 @@
 import { api, setSessionEndedHandler } from "./api";
+import { AUTHORIZE_PAGE, oauthView } from "./oauth-view";
 import { closeDialogsOnTapOutside, h } from "./dom";
 import { registerFonts } from "./fonts";
 import { bottomBar, header } from "./header";
@@ -46,6 +47,7 @@ const routes: Record<string, (ctx: ViewContext) => View> = {
   [TEMPLATE_PAGE]: templateView,
   [JOURNAL_PAGE]: journalView,
   [SHARE_PAGE]: shareView,
+  [AUTHORIZE_PAGE]: oauthView,
 };
 
 const ctx: ViewContext = {

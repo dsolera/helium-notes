@@ -55,10 +55,14 @@ afterAll(async () => {
 });
 
 describe("route table", () => {
-  test("only the API, the fonts, the app shell, the service worker and the manifest are served", () => {
+  test("only the API, OAuth's discovery documents, the fonts, the app shell, the service worker and the manifest are served", () => {
     const paths = Object.keys(createRoutes(config, auth, index)).sort();
     expect(paths).toEqual([
       "/*",
+      "/.well-known/*",
+      "/.well-known/oauth-authorization-server",
+      "/.well-known/oauth-protected-resource",
+      "/.well-known/oauth-protected-resource/api/mcp",
       "/api/*",
       "/fonts/*",
       "/fonts/MonaspaceArgon-Italic.woff2",
@@ -84,6 +88,8 @@ describe("API", () => {
       "/api/icon/large",
       "/api/icon/maskable",
       "/api/icon/png",
+      "/api/oauth/register",
+      "/api/oauth/token",
     ]);
   });
 
@@ -220,6 +226,15 @@ const PROBES = [
   "/api/v1/files/../notes/secret.md",
   "/api/v1/search?q=MARKLING",
   "/api/v1",
+  // OAuth's discovery documents are public: settings only, nothing else under /.well-known/.
+  "/.well-known/oauth-authorization-server",
+  "/.well-known/oauth-protected-resource/api/mcp",
+  "/.well-known/../notes/secret.md",
+  "/.well-known/%2e%2e/notes/secret.md",
+  "/.well-known/oauth-protected-resource/../../config.yaml",
+  "/.well-known/secret.md",
+  "/api/oauth/token?code=notes/secret.md",
+  "/oauth/authorize?redirect_uri=/notes/secret.md",
   // The icon routes are public: nothing but the icon may be reachable through them.
   "/api/icon/../notes/secret.md",
   "/api/icon/%2e%2e/notes/secret.md",

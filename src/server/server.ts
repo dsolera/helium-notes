@@ -1,4 +1,5 @@
 import type { Server } from "bun";
+import { wellKnownRoutes } from "./auth/oauth";
 import index from "../client/index.html";
 import { createApi } from "./api";
 import { MAX_IMPORT_BYTES } from "./import";
@@ -27,7 +28,14 @@ import type { NoteIndex } from "./search-index";
  */
 export function createRoutes(config: Config, auth: Auth, noteIndex: NoteIndex, notifier?: Notifier) {
   const api = createApi(config, auth, noteIndex, notifier);
+  // OAuth's discovery documents (auth/oauth.ts): at places fixed by the standards, public settings only.
+  const wellKnown = wellKnownRoutes(config.dataDir);
+  const discovery = (req: Request) => wellKnown.fetch(req);
   return {
+    "/.well-known/oauth-protected-resource": discovery,
+    "/.well-known/oauth-protected-resource/api/mcp": discovery,
+    "/.well-known/oauth-authorization-server": discovery,
+    "/.well-known/*": discovery,
     "/api/*": (req: Request, server: Server<undefined>) =>
       api.fetch(req, {
         ip: clientAddress(server.requestIP(req)?.address, req.headers.get("x-forwarded-for"), config.trustedProxies),

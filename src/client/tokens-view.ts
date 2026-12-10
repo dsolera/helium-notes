@@ -26,6 +26,19 @@ interface TokenInfo {
   lastIp: string | null;
 }
 
+/** An app allowed through OAuth (`GET /api/oauth/grants`, server/auth/oauth-store.ts). */
+interface Grant {
+  id: string;
+  clientName: string;
+  redirectHost: string;
+  scope: "read" | "write";
+  interfaces: TokenInterface[];
+  createdAt: number;
+  lastUsedAt: number | null;
+  lastIp: string | null;
+  expiresAt: number;
+}
+
 interface TokenList {
   tokens: TokenInfo[];
   enabled: Record<TokenInterface, boolean>;
@@ -49,7 +62,7 @@ export function tokensSection(): HTMLElement {
 
   async function load(): Promise<void> {
     try {
-      const list = await api<TokenList>("GET", "/api/tokens");
+      const [list, { grants }] = await Promise.all([api<TokenList>("GET", "/api/tokens"), api<{ grants: Grant[] }>("GET", "/api/oauth/grants")]);
       enabled = list.enabled;
       const on = enabled.mcp || enabled.rest;
       create.hidden = !on;
@@ -65,12 +78,36 @@ export function tokensSection(): HTMLElement {
             ),
           ]
         : [];
-      const none = on && !list.tokens.length ? [row("No tokens", note("Make one for each agent or script, with New…."))] : [];
-      rows.replaceChildren(...off, ...none, ...list.tokens.map(tokenRow));
+      const none = on && !list.tokens.length && !grants.length ? [row("No tokens", note("Make one for each agent or script, with New…."))] : [];
+      rows.replaceChildren(...off, ...none, ...grants.map(grantRow), ...list.tokens.map(tokenRow));
       message.textContent = "";
     } catch (err) {
       message.textContent = errorMessage(err);
     }
+  }
+
+  /** An app connected through OAuth: it renews its own access; Revoke ends it at once. */
+  function grantRow(g: Grant): HTMLElement {
+    const revoke = h("button", { type: "button", class: "small-button danger" }, "Revoke");
+    revoke.addEventListener("click", async () => {
+      if (!confirm(`Disconnect "${g.clientName}"? It can no longer reach your notes until it is connected again.`)) return;
+      revoke.disabled = true;
+      try {
+        await api("DELETE", `/api/oauth/grants/${encodeURIComponent(g.id)}`);
+        showToast("App disconnected.");
+        await load();
+      } catch (err) {
+        message.textContent = errorMessage(err);
+        revoke.disabled = false;
+      }
+    });
+    const where = g.interfaces.map((i) => INTERFACE_NAMES[i]).join(" and ");
+    const used = g.lastUsedAt === null ? "never used" : `last used ${formatDate(g.lastUsedAt)}${g.lastIp ? ` from ${g.lastIp}` : ""}`;
+    return row(
+      [g.clientName, h("span", { class: "badge" }, g.scope === "write" ? "Read and write" : "Read only")],
+      note(`Connected app (${g.redirectHost}), ${where}. Connected ${formatDate(g.createdAt)}, ${used}; ends ${formatDate(g.expiresAt)} unless used before.`),
+      revoke,
+    );
   }
 
   function tokenRow(t: TokenInfo): HTMLElement {

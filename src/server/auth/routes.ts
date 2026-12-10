@@ -46,6 +46,10 @@ export const PUBLIC_PATHS = new Set([
   "/api/icon/apple-touch",
   "/api/icon/large",
   "/api/icon/maskable",
+  // OAuth's client registration and token endpoint (oauth.ts): called by apps, not the browser,
+  // with no session; they answer 404 while agent access is off and hold no data.
+  "/api/oauth/register",
+  "/api/oauth/token",
 ]);
 
 /**

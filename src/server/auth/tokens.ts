@@ -22,6 +22,9 @@ export type TokenIssue = "manual" | "oauth";
 /** The prefix of a token made by hand, so it is recognised in logs and config files. */
 export const MANUAL_PREFIX = "mk_";
 
+/** The prefix of an access token issued through OAuth (oauth.ts). */
+export const OAUTH_PREFIX = "mko_";
+
 /** A token's name is shown on the Account page; enough for "Claude Code on the laptop". */
 export const MAX_TOKEN_NAME_LENGTH = 100;
 
@@ -48,6 +51,8 @@ export interface TokenInfo {
   /** Its last use, and from which address; null until used. */
   lastUsedAt: number | null;
   lastIp: string | null;
+  /** The OAuth grant it was issued for (oauth-store.ts); null for a token made by hand. */
+  grantId: string | null;
 }
 
 interface Row {
@@ -60,9 +65,10 @@ interface Row {
   expires_at: number | null;
   last_used_at: number | null;
   last_ip: string | null;
+  grant_id: string | null;
 }
 
-const COLUMNS = "id, name, scope, interfaces, issued, created_at, expires_at, last_used_at, last_ip";
+const COLUMNS = "id, name, scope, interfaces, issued, created_at, expires_at, last_used_at, last_ip, grant_id";
 
 /** The `tokens` table, created by SessionStore's migration to version 4. */
 export const TOKENS_TABLE = `
@@ -102,6 +108,7 @@ export class TokenStore {
       expiresAt: options.expiresInDays === null ? null : now + options.expiresInDays * DAY_MS,
       lastUsedAt: null,
       lastIp: null,
+      grantId: null,
     };
     const token = MANUAL_PREFIX + randomToken(32);
     this.db
@@ -120,6 +127,36 @@ export class TokenStore {
         expiresAt: info.expiresAt,
       });
     return { info, token };
+  }
+
+  /**
+   * Issues an access token through OAuth for a grant (oauth.ts): short-lived, named after the
+   * client, with the grant's scope and interfaces. Returned with its secret, never kept.
+   */
+  createForGrant(options: { grantId: string; name: string; scope: TokenScope; interfaces: TokenInterface[]; lifetimeMs: number }): string {
+    const now = this.now();
+    const token = OAUTH_PREFIX + randomToken(32);
+    this.db
+      .query(
+        `INSERT INTO tokens (id, token_hash, name, scope, interfaces, issued, created_at, expires_at, grant_id)
+         VALUES ($id, $tokenHash, $name, $scope, $interfaces, 'oauth', $createdAt, $expiresAt, $grantId)`,
+      )
+      .run({
+        id: randomToken(16),
+        tokenHash: hashToken(token),
+        name: options.name.slice(0, MAX_TOKEN_NAME_LENGTH),
+        scope: options.scope,
+        interfaces: TOKEN_INTERFACES.filter((i) => options.interfaces.includes(i)).join(","),
+        createdAt: now,
+        expiresAt: now + options.lifetimeMs,
+        grantId: options.grantId,
+      });
+    return token;
+  }
+
+  /** Revokes the access tokens of a grant: when it is revoked, or when its refresh token is used. */
+  deleteForGrant(grantId: string): number {
+    return this.db.query("DELETE FROM tokens WHERE grant_id = $grantId").run({ grantId }).changes;
   }
 
   /**
@@ -149,17 +186,18 @@ export class TokenStore {
     return info;
   }
 
-  /** Every token not expired, the most recently made first. */
+  /** Every token made by hand and not expired, the most recently made first (OAuth's are listed by grant). */
   list(): TokenInfo[] {
     this.prune();
     return this.db
-      .query<Row, []>(`SELECT ${COLUMNS} FROM tokens ORDER BY created_at DESC, rowid DESC`)
+      .query<Row, []>(`SELECT ${COLUMNS} FROM tokens WHERE grant_id IS NULL ORDER BY created_at DESC, rowid DESC`)
       .all()
       .map(toInfo);
   }
 
+  /** How many tokens were made by hand (the limit of MAX_TOKENS). */
   count(): number {
-    return this.db.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM tokens").get()!.n;
+    return this.db.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM tokens WHERE grant_id IS NULL").get()!.n;
   }
 
   /** Revokes one token. */
@@ -189,6 +227,7 @@ function toInfo(row: Row): TokenInfo {
     expiresAt: row.expires_at,
     lastUsedAt: row.last_used_at,
     lastIp: row.last_ip,
+    grantId: row.grant_id,
   };
 }
 
