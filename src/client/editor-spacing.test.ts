@@ -4,9 +4,9 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorState, Text } from "@codemirror/state";
 import { GFM, parser } from "@lezer/markdown";
 import { noteSpacing } from "./editor-spacing";
-import { Attribute, Embed, Hashtag, Highlight } from "./markdown-syntax";
+import { Attribute, Embed, Hashtag, Highlight, HtmlTags } from "./markdown-syntax";
 
-const md = parser.configure([GFM, Highlight, Hashtag, Attribute, Embed]);
+const md = parser.configure([GFM, Highlight, Hashtag, Attribute, Embed, HtmlTags]);
 const spacing = (src: string) => noteSpacing(md.parse(src), Text.of(src.split("\n")));
 const brief = (src: string) => spacing(src).gaps.map((g) => `${g.line} ${g.type} ${g.above}/${g.below}`);
 
@@ -65,4 +65,10 @@ test("code in a language coloured by an older-style mode stays code (```q)", () 
   const state = EditorState.create({ doc: src, extensions: markdown({ base: markdownLanguage, codeLanguages: [q] }) });
   const tree = ensureSyntaxTree(state, state.doc.length, 5000)!;
   expect(noteSpacing(tree, state.doc).gaps.map((g) => `${g.line} ${g.type}`)).toEqual(["2 blank", "8 blank"]);
+});
+
+test("HTML that is text, and comments, do not split a paragraph; a folded section's lines are blocks", () => {
+  expect(brief("text\n<div>\nmore\n</div>")).toEqual([]);
+  expect(brief("text\n<!-- note -->\nmore")).toEqual([]);
+  expect(brief("text\n<details>\n<summary>S</summary>\n\nin\n</details>")).toEqual(["2 start block/block", "4 blank block/block", "6 start block/block"]);
 });

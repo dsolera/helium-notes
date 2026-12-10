@@ -56,6 +56,7 @@ import {
   hashtagTag,
   PlainCodeBlocks,
   Highlight,
+  HtmlTags,
   highlightTag,
   TaskStates,
 } from "./markdown-syntax";
@@ -413,7 +414,14 @@ export function createEditor(
         ),
         // Code blocks are coloured by their language's grammar, loaded when first used, with the
         // same classes and colours as in view mode (code-highlight.ts).
-        markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [Highlight, Hashtag, Attribute, Embed, TaskStates, PlainCodeBlocks] }),
+        // HTML: only the tags view mode allows are marked, the rest is text (HtmlTags), and `<`
+        // offers no HTML tags.
+        markdown({
+          base: markdownLanguage,
+          codeLanguages: languages,
+          completeHTMLTags: false,
+          extensions: [Highlight, Hashtag, Attribute, Embed, TaskStates, PlainCodeBlocks, HtmlTags],
+        }),
         // After #, the tags of every note, most used first (tag-completion.ts). After [[ or ![[,
         // the notes and files (link-completion.ts). After a list marker and [, the task boxes
         // (task-completion.ts). In a [due: …] value, dates (due-completion.ts); in [repeat: …],

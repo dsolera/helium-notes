@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 import { GFM, parser } from "@lezer/markdown";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import { getStyleTags, tags } from "@lezer/highlight";
-import { Attribute, Embed, Hashtag, Highlight, PlainCodeBlocks, TaskStates } from "./markdown-syntax";
+import { Attribute, Embed, Hashtag, Highlight, HtmlTags, PlainCodeBlocks, TaskStates } from "./markdown-syntax";
 
-const md = parser.configure([GFM, Highlight, Hashtag, Attribute, Embed, TaskStates]);
+const md = parser.configure([GFM, Highlight, Hashtag, Attribute, Embed, TaskStates, HtmlTags]);
 
 /** The text of every Highlight node, as the editor would style it. */
 function highlights(src: string): string[] {
@@ -158,4 +158,66 @@ test("a code block's text is plain content, inline code stays monospace", () => 
   expect(tagsOf("```query\n#garden\n```", "CodeText")).toEqual(["content"]);
   expect(tagsOf("    indented code", "CodeText")).toEqual(["content"]);
   expect(tagsOf("a `code` b", "InlineCode")).toEqual(["monospace"]);
+});
+
+/** The editor's HTML nodes, as `name:text`. */
+function editorHtml(src: string): string[] {
+  const found: string[] = [];
+  md.parse(src).iterate({
+    enter(node) {
+      if (/HTML|Comment|AllowedTag|ProcessingInstruction/.test(node.name) && node.name !== "HTMLPair") found.push(`${node.name}:${src.slice(node.from, node.to)}`);
+    },
+  });
+  return found;
+}
+
+/** The inline tags view mode renders (html_tag tokens), as written. */
+function viewHtmlTags(src: string): string[] {
+  return viewParser
+    .parse(src, {})
+    .flatMap((t) => t.children ?? [])
+    .filter((t) => t.type === "html_tag")
+    .map((t) => `AllowedTag:${t.content}`);
+}
+
+test("the editor marks the same inline tags as view mode renders", () => {
+  const cases = [
+    "Press <kbd>Ctrl</kbd>+<KBD>K</kbd>, H<sub>2</sub>O and a<br>b<br/>c",
+    '<abbr title="HyperText">HTML</abbr> <u>open only',
+    "</kbd> stray, <u>a <kbd>b</u> c</kbd>",
+    "**<sup>1</sup>** <small>x</small> <s>y</s> <del>z</del> <ins>w</ins>",
+    "`<kbd>code</kbd>` \\<kbd>escaped</kbd>",
+    "<u>first\n\nsecond</u>",
+    '<kbd class="x">k</kbd> <abbr title=\'x\'>a</abbr>',
+  ];
+  for (const src of cases) {
+    expect({ src, tags: editorHtml(src).filter((n) => n.startsWith("AllowedTag")) }).toEqual({ src, tags: viewHtmlTags(src) });
+  }
+});
+
+test("other HTML gets no HTML node in the editor, so it is not coloured", () => {
+  for (const src of [
+    "<span style=\"color: red\">x</span> <b>y</b> <img src=x>",
+    "<div>\n**bold**\n</div>",
+    "<script>\nalert(1)\n</script>",
+    "<?php echo 1; ?> <![CDATA[x]]> <!DOCTYPE html>",
+    "<details ontoggle=x>\n</detail>",
+  ]) {
+    expect({ src, nodes: editorHtml(src) }).toEqual({ src, nodes: [] });
+  }
+});
+
+test("the editor marks comments, autolinks stay links, and a section's lines are marked", () => {
+  expect(editorHtml("a <!-- note --> b")).toEqual(["Comment:<!-- note -->"]);
+  expect(editorHtml("<https://a.b>").length).toBe(0);
+  const nodes: string[] = [];
+  md.parse("<https://a.b>").iterate({ enter: (n) => void nodes.push(n.name) });
+  expect(nodes).toContain("Autolink");
+  expect(editorHtml("<details open>\n<summary>Sum **b**</summary>\n\nx\n</details>")).toEqual([
+    "AllowedTag:<details open>",
+    "AllowedTag:<summary>",
+    "AllowedTag:</summary>",
+    "AllowedTag:</details>",
+  ]);
+  expect(editorHtml("<details><summary>S</summary>")).toEqual(["AllowedTag:<details>", "AllowedTag:<summary>", "AllowedTag:</summary>"]);
 });

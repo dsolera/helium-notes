@@ -1,6 +1,7 @@
 /** Markdown syntax the editor's parser (@lezer/markdown) needs on top of GFM. */
 import { styleTags, Tag, tags as t } from "@lezer/highlight";
-import type { MarkdownConfig } from "@lezer/markdown";
+import type { BlockContext, Element, MarkdownConfig } from "@lezer/markdown";
+import { commentLength, detailsOpenLine, INLINE_TAGS, inlineTag, isDetailsClose, summaryLine } from "../shared/html-tags";
 
 /** Text inside `==highlight==`. */
 export const highlightTag = Tag.define();
@@ -185,3 +186,92 @@ export const TaskStates: MarkdownConfig = {
 export const PlainCodeBlocks: MarkdownConfig = {
   props: [styleTags({ "FencedCode/CodeText CodeBlock/CodeText": t.content })],
 };
+
+/** One delimiter type per inline tag: Lezer pairs delimiters of the same type only. */
+const TAG_DELIMITERS = new Map(INLINE_TAGS.map((name) => [name, { resolve: "HTMLPair", mark: "AllowedTag" }]));
+
+/** An autolink, `<https://…>` or `<me@example.com>`: left to @lezer/markdown's own rule. */
+const AUTOLINK = /^<(?:[a-z][-\w+.]+:[^\s>]+|[a-z\d.!#$%&'*+/=?^_`{|}~-]+@[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?)*)>/i;
+
+/**
+ * HTML as view mode reads it (markdown-parse.ts, html-tags.ts): only the allowed tags are marked
+ * (dimmed, as Markdown's own markers), and only when they pair up within their paragraph, as
+ * delimiters (an opening tag left open is text); comments are marked as comments; `<details>`,
+ * `</details>` and `<summary>…</summary>` lines are marked. Any other HTML is plain text, so it
+ * is not coloured: @lezer/markdown's HTML blocks are removed, and its inline HTML rule only
+ * still sees autolinks. Without this, the HTML language coloured every tag, as if it would work.
+ */
+export const HtmlTags: MarkdownConfig = {
+  defineNodes: [
+    { name: "HTMLPair" },
+    { name: "AllowedTag", style: t.processingInstruction },
+    { name: "DetailsLine", block: true },
+  ],
+  remove: ["HTMLBlock"],
+  parseInline: [
+    {
+      name: "AllowedHTML",
+      parse(cx, next, pos) {
+        if (next !== 60 /* < */) return -1;
+        const rest = cx.slice(pos, cx.end);
+        if (AUTOLINK.test(rest)) return -1;
+        const comment = commentLength(rest);
+        if (comment) return cx.addElement(cx.elt("Comment", pos, pos + comment));
+        const tag = inlineTag(rest);
+        // Anything else: the `<` is text, and what follows is read as usual.
+        if (!tag) return pos + 1;
+        const end = pos + tag.length;
+        if (tag.name === "br") return cx.addElement(cx.elt("AllowedTag", pos, end));
+        return cx.addDelimiter(TAG_DELIMITERS.get(tag.name)!, pos, end, !tag.closing, tag.closing);
+      },
+      before: "HTMLTag",
+    },
+  ],
+  parseBlock: [
+    {
+      name: "DetailsLine",
+      parse(cx, line) {
+        if (line.next !== 60 /* < */ || line.indent - line.baseIndent >= 4) return false;
+        const text = line.text.slice(line.pos);
+        const from = cx.lineStart + line.pos;
+        const marks: Element[] = [];
+        let end = cx.lineStart + line.text.length;
+        if (isDetailsClose(text)) marks.push(cx.elt("AllowedTag", from, from + text.trimEnd().length));
+        else {
+          const open = detailsOpenLine(text);
+          if (!open) return false;
+          marks.push(cx.elt("AllowedTag", from, from + open.length));
+          if (open.summary !== undefined) marks.push(...summaryMarks(cx, from + open.length, text.slice(open.length)));
+          else if (cx.nextLine()) {
+            // Its summary may be the next line, as in view mode.
+            const next = line.text.slice(line.pos);
+            if (line.indent - line.baseIndent < 4 && summaryLine(next)) {
+              marks.push(...summaryMarks(cx, cx.lineStart + line.pos, next));
+              end = cx.lineStart + line.text.length;
+            } else {
+              cx.addElement(cx.elt("DetailsLine", from, end, marks));
+              return true;
+            }
+          } else {
+            cx.addElement(cx.elt("DetailsLine", from, end, marks));
+            return true;
+          }
+        }
+        cx.nextLine();
+        cx.addElement(cx.elt("DetailsLine", from, end, marks));
+        return true;
+      },
+    },
+  ],
+};
+
+/** `<summary>text</summary>` at `from`: its two tags dimmed, and its text parsed as Markdown. */
+function summaryMarks(cx: BlockContext, from: number, text: string): Element[] {
+  const s = summaryLine(text)!;
+  const close = text.lastIndexOf("</summary>");
+  return [
+    cx.elt("AllowedTag", from, from + s.textAt),
+    ...cx.parser.parseInline(s.text, from + s.textAt),
+    cx.elt("AllowedTag", from + close, from + close + "</summary>".length),
+  ];
+}

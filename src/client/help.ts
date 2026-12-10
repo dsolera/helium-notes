@@ -45,6 +45,17 @@ const WRITING: Row[] = [
   ["Attachments", "while editing, paste, drop or pick files: they go to the Attachments folder next to the note"],
 ];
 
+/** The HTML tags notes may use (shared/html-tags.ts). */
+const HTML: Row[] = [
+  ["<kbd>Ctrl</kbd>", "a key, drawn as a key cap"],
+  ["H<sub>2</sub>O, m<sup>2</sup>", "lowered and raised text"],
+  ["<u>text</u>", "underlined (<ins> too); <s> and <del> strike through, <small> is smaller"],
+  ['<abbr title="HyperText Markup Language">HTML</abbr>', "an abbreviation, with its meaning on hover"],
+  ["one<br>two", "a line break, in a table cell too"],
+  ["<details>", "a folded section, tapped to open: <summary>Title</summary> on the same line or the next, the contents after a blank line, then </details> on a line of its own. <details open> starts it open"],
+  ["<!-- text -->", "a comment: not shown, still found by search"],
+];
+
 const SEARCH: Row[] = [
   ["garden", "notes with a word starting with it, and files by name"],
   ['"raised beds"', "these words in this order"],
@@ -126,7 +137,13 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
     "dialog",
     { class: "dialog help-dialog", "aria-labelledby": "help-title" },
     h("h2", { id: "help-title" }, "Help"),
-    section("Writing", open === "writing", rows(WRITING)),
+    section(
+      "Writing",
+      open === "writing",
+      rows(WRITING),
+      note("HTML: only these tags work, without other attributes, and each closed in the same paragraph (a section anywhere in the same list item, quote or note). Any other HTML is shown as text."),
+      rows(HTML),
+    ),
     section(
       "Search",
       open === "search",

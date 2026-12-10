@@ -370,3 +370,100 @@ describe("heading anchors", () => {
     expect(html).not.toContain("data-nav");
   });
 });
+
+describe("HTML tags in notes", () => {
+  const render = withoutLines();
+  const env = { path: "Note", notes: NOTES };
+
+  test("the allowed inline tags are rendered, in lowercase", () => {
+    expect(render("Press <kbd>Ctrl</kbd>+<KBD>K</kbd>: H<sub>2</sub>O, m<sup>2</sup>", env)).toBe(
+      "<p>Press <kbd>Ctrl</kbd>+<kbd>K</kbd>: H<sub>2</sub>O, m<sup>2</sup></p>\n",
+    );
+    expect(render("<u>a</u> <ins>b</ins> <s>c</s> <del>d</del> <small>e</small> f<br>g<br/>h<br />i", env)).toBe(
+      "<p><u>a</u> <ins>b</ins> <s>c</s> <del>d</del> <small>e</small> f<br>g<br>h<br>i</p>\n",
+    );
+    expect(render('<abbr title="Tom & &quot;Jerry&quot;">TJ</abbr>', env)).toBe('<p><abbr title="Tom &amp; &amp;quot;Jerry&amp;quot;">TJ</abbr></p>\n');
+  });
+
+  test("Markdown inside them works, and they work inside Markdown", () => {
+    expect(render("<kbd>**b**</kbd> **<u>u</u>** [<sup>1</sup>](https://a.b)", env)).toBe(
+      '<p><kbd><strong>b</strong></kbd> <strong><u>u</u></strong> <a href="https://a.b" target="_blank" rel="noopener noreferrer"><sup>1</sup></a></p>\n',
+    );
+  });
+
+  test("a tag left open, or closing nothing, is text; tags opened inside a pair and left open too", () => {
+    expect(render("<u>open and </kbd> stray", env)).toBe("<p>&lt;u&gt;open and &lt;/kbd&gt; stray</p>\n");
+    expect(render("<u>a <kbd>b</u> c</kbd>", env)).toBe("<p><u>a &lt;kbd&gt;b</u> c&lt;/kbd&gt;</p>\n");
+    expect(render("<u>first\n\nsecond</u>", env)).toBe("<p>&lt;u&gt;first</p>\n<p>second&lt;/u&gt;</p>\n");
+  });
+
+  test("other HTML, attributes and malformed tags are text", () => {
+    expect(render("<span>x</span> <div>y</div> <b>z</b> <img src=x>", env)).toBe(
+      "<p>&lt;span&gt;x&lt;/span&gt; &lt;div&gt;y&lt;/div&gt; &lt;b&gt;z&lt;/b&gt; &lt;img src=x&gt;</p>\n",
+    );
+    for (const src of ['<kbd class="x">k</kbd>', "<kbd/>k</kbd>", "<abbr title='x'>a</abbr>", '<kbd title="x">k</kbd>', "</br>", '<br title="x">']) {
+      expect(render(src, env)).not.toMatch(/<(kbd|abbr)\b/);
+    }
+    expect(render("<kbd >k</kbd >", env)).toBe("<p><kbd>k</kbd></p>\n");
+    expect(render("<div>\n**bold**\n</div>", env)).toBe("<p>&lt;div&gt;<br>\n<strong>bold</strong><br>\n&lt;/div&gt;</p>\n");
+  });
+
+  test("not in code, nor escaped; autolinks still work", () => {
+    expect(render("`<kbd>x</kbd>` \\<kbd>y</kbd> <https://a.b>", env)).toBe(
+      '<p><code>&lt;kbd&gt;x&lt;/kbd&gt;</code> &lt;kbd&gt;y&lt;/kbd&gt; <a href="https://a.b" target="_blank" rel="noopener noreferrer">https://a.b</a></p>\n',
+    );
+    expect(render("```\n<kbd>x</kbd>\n```", env)).toContain("&lt;kbd&gt;x&lt;/kbd&gt;");
+  });
+
+  test("comments are not shown, and leave no empty line", () => {
+    expect(render("a <!-- b --> c", env)).toBe("<p>a  c</p>\n");
+    expect(render("text\n<!-- hidden\ncomment -->\nmore", env)).toBe("<p>text<br>\nmore</p>\n");
+    expect(render("<!-- alone -->\n\npara", env)).toBe("\n<p>para</p>\n");
+    expect(render("<!-- x -->\n<!-- y -->", env)).toBe("");
+  });
+
+  test("a folded section, its summary on the same line or the next, Markdown inside", () => {
+    expect(render("<details>\n<summary>More **info**</summary>\n\n- [ ] task\n\n</details>\n\nafter", env)).toBe(
+      '<details>\n<summary>More <strong>info</strong></summary>\n<ul class="contains-task-list">\n<li class="task-list-item"><input type="checkbox" class="task-checkbox" data-line="3"> task</li>\n</ul>\n</details>\n<p>after</p>\n',
+    );
+    expect(render("<details open><summary>Open</summary>\n\nx\n</details>", env)).toBe(
+      '<details open="">\n<summary>Open</summary>\n<p>x</p>\n</details>\n',
+    );
+  });
+
+  test("a section is closed at the end of its block, and a stray </details> is text", () => {
+    expect(render("> <details>\n> in the quote\n\nout", env)).toBe("<blockquote>\n<details>\n<p>in the quote</p>\n</details>\n</blockquote>\n<p>out</p>\n");
+    expect(render("</details>", env)).toBe("<p>&lt;/details&gt;</p>\n");
+    expect(render("<details ontoggle=alert(1)>\nx\n</details>", env)).toBe("<p>&lt;details ontoggle=alert(1)&gt;<br>\nx</p>\n<p>&lt;/details&gt;</p>\n");
+  });
+
+  test("nothing but the allowed elements and the renderer's own attributes reach the page", async () => {
+    const attacks = [
+      "<details open ontoggle=alert(1)>", '<summary onclick="x">s</summary>', "<kbd onclick=alert(1)>k</kbd>", "<kbd/onclick=alert(1)>k</kbd>",
+      "<kbd\tonclick=alert(1)>k</kbd>", '<abbr title="x" onmouseover="alert(1)">a</abbr>', '<abbr title="x"onmouseover="y">a</abbr>',
+      "<svg><script>alert(1)</script></svg>", "<math><mi>x</mi></math>", "<style>*{}</style>", "<noscript><p>x</p></noscript>",
+      "<template><img src=x onerror=alert(1)></template>", "<!--><img src=x onerror=alert(1)>-->", "<!---><img src=x onerror=alert(1)>",
+      "<!-- --!><img src=x onerror=alert(1)> -->", "<iframe src=javascript:alert(1)>", "<a href=javascript:alert(1)>x</a>",
+      '<abbr title="&quot; onclick=&quot;alert(1)">x</abbr>', "<sub><script>alert(1)</script></sub>", "<summary>outside</summary>",
+      "<details>\n<summary><img src=x onerror=alert(1)></summary>\n</details>", "<base href=//evil>", "<meta http-equiv=refresh>",
+      "<u>a <kbd>b</u> c</kbd>", "<details>\n- <details>\n</details>",
+    ];
+    const allowed = new Set(["p", "br", "kbd", "sub", "sup", "u", "ins", "s", "del", "small", "abbr", "details", "summary", "ul", "li", "strong", "em", "code", "a", "blockquote"]);
+    const allowedAttributes = new Set(["title", "open", "href", "target", "rel"]);
+    for (const src of attacks) {
+      const html = render(src, env);
+      const found: string[] = [];
+      new HTMLRewriter()
+        .on("*", {
+          element(el) {
+            if (!allowed.has(el.tagName)) found.push(`<${el.tagName}>`);
+            for (const [name, value] of el.attributes) {
+              if (!allowedAttributes.has(name) || (name === "href" && !/^https?:/.test(value))) found.push(`${el.tagName}[${name}=${value}]`);
+            }
+          },
+        })
+        .transform(html);
+      expect({ src, found }).toEqual({ src, found: [] });
+    }
+  });
+});

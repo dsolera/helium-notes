@@ -2452,6 +2452,44 @@ button.danger {
   border-radius: 0.2em;
 }
 
+/* The HTML tags notes may use (src/shared/html-tags.ts). A key is drawn as a small key cap. */
+.markdown kbd {
+  padding: 0 0.3em;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 0.25rem;
+  background: var(--surface);
+  font-size: 0.9em;
+}
+
+/* Raised and lowered text without spreading the lines apart. */
+.markdown :is(sub, sup) {
+  line-height: 0;
+}
+
+.markdown abbr[title] {
+  text-decoration: underline dotted;
+  cursor: help;
+}
+
+/* A folded section: its summary is the line to tap; open, its contents follow as usual. */
+.markdown details {
+  margin: 0 0 var(--space-block);
+}
+
+.markdown summary {
+  cursor: pointer;
+  font-weight: var(--weight-strong);
+}
+
+.markdown details[open] > summary {
+  margin-bottom: var(--space-block);
+}
+
+.markdown details > :last-child {
+  margin-bottom: 0;
+}
+
 /*
  * Code colours: token classes from @lezer/highlight's classHighlighter, used in view mode
  * (code-highlight.ts) and in the editor (editor.ts). Scoped to code blocks in view mode and to

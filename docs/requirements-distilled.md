@@ -27,7 +27,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 5. Explicit Edit; the place in the note is kept both ways between view mode and the editor.
 6. Autosave after a pause and on hide/close; never overwrites a newer version (conflict instead). Changes made elsewhere are noticed and offered; shown by themselves when the page is idle and nothing is unsaved; never replaced while there are unsaved changes.
 7. Unsaved changes survive a crash and are offered back. A new note can be discarded while editing.
-8. CommonMark + GFM, with: new lines kept as line breaks, `==highlight==`, code colouring in both modes (language names suggested after a fence), lists separated by a blank line stay separate, a Copy button on code blocks.
+8. CommonMark + GFM, with: new lines kept as line breaks, `==highlight==`, code colouring in both modes (language names suggested after a fence), lists separated by a blank line stay separate, a Copy button on code blocks; a few HTML tags (`kbd`, `sub`, `sup`, `u`, `ins`, `s`, `del`, `small`, `abbr title`, `br` inline, closed in their paragraph; `details`/`summary` lines; comments, hidden but searchable), anything else shown as text and not coloured in the editor.
 9. A well-known maintained editor component (CodeMirror 6). Find and replace (Ctrl+F while editing); column selection with Alt-drag on computers; rich text pasted becomes Markdown.
 10. External links of any protocol are clickable.
 11. Tasks are ticked in view mode. States `[ ]`, `[/]` in progress (counts as open), `[x]`, `[-]` cancelled (closed, not done), set in the editor. Ticking a task with a due date adds `[done: …]`; unticking removes it; typing `[x]` adds nothing.

@@ -1,4 +1,5 @@
-import MarkdownIt, { type Delimiter, type StateCore, type StateInline, type Token } from "markdown-it";
+import MarkdownIt, { type Delimiter, type StateBlock, type StateCore, type StateInline, type Token } from "markdown-it";
+import { commentLength, commentText, detailsOpenLine, inlineTag, isDetailsClose, summaryLine, type InlineTag } from "./html-tags";
 import { embedPath, resolveRelative, wikilinkPath } from "./links";
 import { parseDate } from "./values";
 import { widgetKind } from "./widgets";
@@ -9,7 +10,9 @@ import { taskState, type TaskState } from "./task-state";
  * CommonMark plus GFM (tables, strikethrough, autolinks, task lists), with wikilinks, embeds
  * (`![[file]]`), hashtags,
  * attributes (`[name: value]`) and `==highlights==`. A new line inside a paragraph is a line break (`breaks`). Raw HTML is
- * not parsed as HTML (`html: false`), so it is shown as text.
+ * not parsed as HTML (`html: false`), so it is shown as text, except a few tags (html-tags.ts):
+ * `html_tag` tokens for the inline ones, `details_*` and `summary_*` for folded sections, and
+ * `html_comment`. Each must be closed (inline ones in their paragraph) or it is text again.
  */
 export function createParser() {
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
@@ -19,8 +22,12 @@ export function createParser() {
   md.inline.ruler.before("link", "attribute", attributeRule);
   md.inline.ruler.before("emphasis", "mark", markTokenize);
   md.inline.ruler2.before("emphasis", "mark", markPostProcess);
+  md.inline.ruler.before("html_inline", "html_tag", htmlTagRule);
+  md.block.ruler.before("html_block", "details", detailsRule, { alt: ["paragraph", "reference", "blockquote", "list"] });
   md.core.ruler.after("block", "split_lists", splitListsRule);
+  md.core.ruler.after("split_lists", "details_balance", detailsBalanceRule);
   md.core.ruler.after("inline", "task_list", taskListRule);
+  md.core.ruler.after("inline", "html_balance", htmlBalanceRule);
   return md;
 }
 
@@ -179,7 +186,8 @@ export interface NoteText {
   textLines: number[];
   /**
    * What the note holds but does not show as text, still worth finding: the addresses of images
-   * and links (decoded, so `attachments/hills-at-sunset.png`, `seed-list.txt`). One per line.
+   * and links (decoded, so `attachments/hills-at-sunset.png`, `seed-list.txt`), and the text of
+   * comments (`<!-- … -->`). One per line.
    */
   hidden: string;
   links: NoteLink[];
@@ -263,9 +271,24 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
           break;
         case "softbreak":
         case "hardbreak":
+        case "comment_break":
           lines.push("");
           bare.push("");
           line++;
+          break;
+        case "html_tag":
+          // The allowed tags add no text; a line break inside a line (a table cell) separates words.
+          if (token.tag === "br") lines[at] += " ";
+          break;
+        case "html_comment":
+          // Not shown, so not in the text or a snippet, but still found by a search.
+          hidden.push(commentText(token.content));
+          // Its own lines are source lines too: empty ones in the text, which are left out.
+          for (let n = token.content.split("\n").length - 1; n > 0; n--) {
+            lines.push("");
+            bare.push("");
+            line++;
+          }
           break;
         case "attribute": {
           const { name, value } = token.meta as { name: string; value: string };
@@ -600,4 +623,163 @@ function boxState(html: string): TaskState {
 function addClass(token: Token, cls: string): void {
   const current = token.attrGet("class") === null ? null : String(token.attrGet("class"));
   if (!current?.split(" ").includes(cls)) token.attrSet("class", current ? `${current} ${cls}` : cls);
+}
+
+/** An allowed inline tag (`html_tag`, its InlineTag in `meta`) or a comment (`html_comment`); other HTML stays text. */
+function htmlTagRule(state: StateInline, silent: boolean): boolean {
+  if (state.src.charCodeAt(state.pos) !== 0x3c /* < */) return false;
+  const rest = state.src.slice(state.pos, state.posMax);
+  const comment = commentLength(rest);
+  const tag = comment ? null : inlineTag(rest);
+  const length = comment || tag?.length;
+  if (!length) return false;
+  if (!silent) {
+    const token = state.push(tag ? "html_tag" : "html_comment", tag?.name ?? "", 0);
+    token.content = rest.slice(0, length);
+    token.meta = tag;
+  }
+  state.pos += length;
+  return true;
+}
+
+/**
+ * Inline tags pair up within their paragraph, as delimiters do: a closing tag closes the last
+ * open one of its name, and the tags opened after that one and still open are text; a closing
+ * tag with nothing to close, and a tag left open, are text (as they are in the editor,
+ * markdown-syntax.ts). A paragraph of comments only is hidden, so it leaves no gap.
+ */
+function htmlBalanceRule(state: StateCore): void {
+  const asText = (t: Token) => {
+    t.type = "text";
+    t.tag = "";
+    t.meta = null;
+  };
+  state.tokens.forEach((block, i) => {
+    if (block.type !== "inline" || !block.children) return;
+    const open: Token[] = [];
+    for (const t of block.children) {
+      if (t.type !== "html_tag" || t.tag === "br") continue;
+      if (!(t.meta as InlineTag).closing) open.push(t);
+      else {
+        const at = open.findLastIndex((o) => o.tag === t.tag);
+        if (at < 0) asText(t);
+        else open.splice(at).slice(1).forEach(asText);
+      }
+    }
+    open.forEach(asText);
+    // A comment on lines of its own inside a paragraph hides one of the line breaks around it
+    // (`comment_break`, still a new line for the index), so it leaves no empty line.
+    const isBreak = (t?: Token) => t?.type === "softbreak" || t?.type === "hardbreak";
+    const children = block.children;
+    children.forEach((t, k) => {
+      const [before, after] = [children[k - 1], children[k + 1]];
+      if (t.type !== "html_comment" || !(before === undefined || isBreak(before)) || !(after === undefined || isBreak(after))) return;
+      const hide = after ?? before;
+      if (hide) hide.type = "comment_break";
+    });
+    const kinds = new Set(children.map((t) => t.type));
+    kinds.delete("softbreak");
+    kinds.delete("hardbreak");
+    kinds.delete("comment_break");
+    if (kinds.size === 1 && kinds.has("html_comment") && state.tokens[i - 1]?.type === "paragraph_open" && state.tokens[i + 1]?.type === "paragraph_close") {
+      for (const t of children) if (isBreak(t)) t.type = "comment_break";
+      state.tokens[i - 1]!.hidden = true;
+      state.tokens[i + 1]!.hidden = true;
+    }
+  });
+}
+
+/**
+ * A folded section: a `<details>` line (`<details open>` opens it unfolded), with its
+ * `<summary>…</summary>` on the same line or the next, and a `</details>` line. Markdown in
+ * between is parsed as usual. The tokens leave the nesting level alone (the list rules count on
+ * it), and detailsBalanceRule pairs them.
+ */
+function detailsRule(state: StateBlock, startLine: number, endLine: number, silent: boolean): boolean {
+  if (state.sCount[startLine]! - state.blkIndent >= 4) return false;
+  const lineText = (n: number) => state.src.slice(state.bMarks[n]! + state.tShift[n]!, state.eMarks[n]);
+  const text = lineText(startLine);
+  if (text.charCodeAt(0) !== 0x3c /* < */) return false;
+  const close = isDetailsClose(text);
+  const open = close ? null : detailsOpenLine(text);
+  if (!close && !open) return false;
+  if (silent) return true;
+  const push = (type: string, tag: string, nesting: 1 | 0 | -1, map: [number, number]) => {
+    const token = new state.Token(type, tag, nesting);
+    token.level = state.level;
+    token.block = true;
+    token.map = map;
+    state.tokens.push(token);
+    return token;
+  };
+  let next = startLine + 1;
+  if (close) push("details_close", "details", -1, [startLine, next]);
+  else {
+    let summary = open!.summary;
+    let summaryLineNo = startLine;
+    if (summary === undefined && next < endLine && state.sCount[next]! >= state.blkIndent && state.sCount[next]! - state.blkIndent < 4) {
+      const s = summaryLine(lineText(next));
+      if (s) {
+        summary = s.text;
+        summaryLineNo = next++;
+      }
+    }
+    const details = push("details_open", "details", 1, [startLine, next]);
+    if (open!.open) details.attrSet("open", "");
+    if (summary !== undefined) {
+      push("summary_open", "summary", 1, [summaryLineNo, summaryLineNo + 1]);
+      const inline = push("inline", "", 0, [summaryLineNo, summaryLineNo + 1]);
+      inline.block = false;
+      inline.content = summary.trim();
+      inline.children = [];
+      push("summary_close", "summary", -1, [summaryLineNo, summaryLineNo + 1]);
+    }
+  }
+  state.line = next;
+  return true;
+}
+
+/**
+ * `<details>` and `</details>` pair up inside the same block (the note, a list item, a quote):
+ * a section left open is closed at the end of that block, and a `</details>` with nothing to
+ * close is a paragraph showing it as text.
+ */
+function detailsBalanceRule(state: StateCore): void {
+  const out: Token[] = [];
+  /** For each block the tokens are in, innermost last, the sections open in it. */
+  const frames: Token[][] = [[]];
+  const closeAll = (frame: Token[], before: Token) => {
+    for (const open of frame.reverse()) {
+      const close = new state.Token("details_close", "details", -1);
+      close.level = before.level;
+      close.block = true;
+      close.map = open.map;
+      out.push(close);
+    }
+  };
+  for (const token of state.tokens) {
+    if (token.type === "details_open") frames.at(-1)!.push(token);
+    else if (token.type === "details_close") {
+      if (!frames.at(-1)!.pop()) {
+        const p = new state.Token("paragraph_open", "p", 1);
+        const inline = new state.Token("inline", "", 0);
+        const pc = new state.Token("paragraph_close", "p", -1);
+        for (const t of [p, inline, pc]) {
+          t.level = token.level;
+          t.map = token.map;
+          t.block = t !== inline;
+        }
+        inline.content = "</details>";
+        inline.children = [];
+        out.push(p, inline, pc);
+        continue;
+      }
+    } else if (token.type.startsWith("summary_")) {
+      // Part of its section's opening.
+    } else if (token.nesting === 1) frames.push([]);
+    else if (token.nesting === -1 && frames.length > 1) closeAll(frames.pop()!, token);
+    out.push(token);
+  }
+  closeAll(frames[0]!, out.at(-1) ?? new state.Token("", "", 0));
+  state.tokens = out;
 }

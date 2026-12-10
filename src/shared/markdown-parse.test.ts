@@ -184,3 +184,18 @@ describe("tasks", () => {
     expect(tasks[0]!.due).toBeNull();
   });
 });
+
+describe("HTML tags", () => {
+  test("the allowed tags add no text, a line break separates words, other HTML is text", () => {
+    const { text } = extract("Press <kbd>Ctrl</kbd>, H<sub>2</sub>O | x<br>y <span>z</span>");
+    expect(text).toBe("Press Ctrl, H2O | x y <span>z</span>");
+  });
+
+  test("a section's summary is text; comments are hidden but found, keeping the lines right", () => {
+    const note = extract("<details><summary>Fold **me**</summary>\n\nin\n</details>\na\n<!-- secret\nwords -->\nb #tag");
+    expect(note.text).toBe("Fold me\nin\na\nb #tag");
+    expect(note.textLines).toEqual([0, 2, 4, 7]);
+    expect(note.tags).toEqual([{ tag: "tag", line: 7, context: "b #tag" }]);
+    expect(note.hidden).toBe("secret\nwords");
+  });
+});

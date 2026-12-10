@@ -5,6 +5,7 @@ import { createParser, type EmbedMeta } from "../shared/markdown-parse";
 import { widgetKind } from "../shared/widgets";
 import { dueState } from "../shared/values";
 import type { Token } from "markdown-it";
+import type { InlineTag } from "../shared/html-tags";
 
 /** Whether text touches a hashtag's or attribute's pill (markdown-parse.ts, `touching`). */
 type Touching = { touchesStart?: boolean; touchesEnd?: boolean };
@@ -36,7 +37,8 @@ export interface RenderEnv {
  * wikilinks, embeds (`![[file]]`), hashtags and attributes (both links to their search) and `==highlights==`. A new
  * line inside a paragraph is shown as a line break, as typed (`breaks`), rather than joined into
  * one line as CommonMark does. Raw HTML in notes is shown as text, never inserted into the page,
- * so a note cannot run scripts; markdown-it also refuses `javascript:` and similar link targets.
+ * so a note cannot run scripts, except a few tags without attributes (html-tags.ts), which the
+ * renderer writes itself; markdown-it also refuses `javascript:` and similar link targets.
  */
 export function createRenderer(): (source: string, env: RenderEnv) => string {
   const md = createParser();
@@ -103,6 +105,16 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     const short = value.length <= 24 ? ' class="attribute-value"' : "";
     return `<a href="${e(attributeUrl(name, value))}" class="attribute${due ? ` due-${due}` : ""}${touchClasses(sides)}" data-nav><span class="attribute-name">${e(name)}:</span> <span${short}>${e(value)}</span></a>`;
   };
+
+  // The allowed HTML tags (html-tags.ts), written by the renderer from their name: nothing of
+  // what the note wrote goes through but `<abbr>`'s title, escaped. Comments are not shown.
+  md.renderer.rules.html_tag = (tokens, idx) => {
+    const { name, closing, title } = tokens[idx]!.meta as InlineTag;
+    if (closing) return `</${name}>`;
+    return title === undefined ? `<${name}>` : `<${name} title="${md.utils.escapeHtml(title)}">`;
+  };
+  md.renderer.rules.html_comment = () => "";
+  md.renderer.rules.comment_break = () => "";
 
   const defaultLinkOpen = md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
   md.renderer.rules.link_open = (tokens, idx, options, env, self) => {

@@ -44,11 +44,11 @@ function lineKind(tree: Tree, pos: number): BlockKind | "code" {
   return "block";
 }
 
-/** Where the top-level block holding a line starts: two lines in one block share it. */
-function topBlock(tree: Tree, pos: number): number {
+/** The top-level block holding a line: two lines in one block share its start. */
+function topBlock(tree: Tree, pos: number): { from: number; name: string } {
   let node: Node = tree.resolve(pos, 1);
   while (node.parent && node.parent.name !== "Document") node = node.parent;
-  return node.from;
+  return { from: node.from, name: node.name };
 }
 
 /** A blank line, or one holding only a quote's `>` marks. */
@@ -64,6 +64,7 @@ export function noteSpacing(tree: Tree, doc: Text): { gaps: Gap[]; headings: num
   const headings: number[] = [];
   let above: BlockKind | null = null;
   let aboveBlock = -1;
+  let aboveName = "";
   let pending: number[] = [];
   for (let n = 1; n <= doc.lines; n++) {
     const line = doc.line(n);
@@ -78,10 +79,14 @@ export function noteSpacing(tree: Tree, doc: Text): { gaps: Gap[]; headings: num
     const top = topBlock(tree, at);
     if (block === "heading") headings.push(n);
     for (const at of pending) gaps.push({ line: at, type: "blank", above: above!, below: block });
-    if (above && !pending.length && top !== aboveBlock) gaps.push({ line: n, type: "start", above, below: block });
+    // A paragraph right after another is one in view mode: the editor's parser ends a paragraph
+    // at a line that looks like an HTML block (`<div>`, `<!--`), which view mode shows as text.
+    const split = top.name === "Paragraph" && aboveName === "Paragraph";
+    if (above && !pending.length && top.from !== aboveBlock && !split) gaps.push({ line: n, type: "start", above, below: block });
     pending = [];
     above = block;
-    aboveBlock = top;
+    aboveBlock = top.from;
+    aboveName = top.name;
   }
   return { gaps, headings };
 }
