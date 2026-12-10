@@ -1,7 +1,7 @@
 /**
- * The Settings page (`/settings/config`): the options of config.yaml, as rows in groups (Tasks,
- * Notes, Locations, Files, Agents and API access), each with its label, one short line saying what it does, and its
- * control on the right. The file stays the one place they are kept: the page reads it
+ * The Settings page (`/settings/config`): the options of config.yaml, as rows in groups
+ * (Notifications, Notes, Locations, Files, Agents and API access), each with its label, one short
+ * line saying what it does, and its control on the right. The file stays the one place they are kept: the page reads it
  * (`GET /api/config`) and saves each change at once (`PATCH /api/config`), as notes are saved:
  * switches, choices and times when changed, text when Enter is pressed or the field is left. The
  * server changes only that option and keeps the file's comments (server/config-file.ts); a value
@@ -10,15 +10,17 @@
  * container's: not on the page. The page's words never name config.yaml or its option keys.
  *
  * Templates, files of their own rather than settings, have a row here opening their page
- * (template-view.ts).
+ * (template-view.ts). Notifications also has this device's switch and Send now (notifications.ts),
+ * which are not options of the file: they work even when it cannot be read.
  */
 import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
 import { folderOptions, suggestFolders } from "./folder-suggest";
 import { chevron } from "./header";
 import { journalInfo } from "./journal";
+import { notificationRows } from "./notifications";
 import { TEMPLATES_PAGE } from "./template-view";
-import { askPassword, type NoteEntry, type View } from "./views";
+import { askPassword, isInstalled, type NoteEntry, type View } from "./views";
 import {
   configOption,
   MAP_CHOICES,
@@ -172,7 +174,16 @@ export function settingsView(): View {
     }
   }
 
-  // --- Tasks ---------------------------------------------------------------------------------------
+  // --- Notifications -------------------------------------------------------------------------------
+
+  const device = notificationRows(isInstalled(), (zone) => {
+    notifications.hint = dailyHint(zone);
+    if (state) showNote(notifications as Row, null);
+  });
+
+  function dailyHint(zone?: string): (Node | string)[] {
+    return [`Tasks overdue or due today, once a day at this time${zone ? ` (${zone})` : ""}, to the devices that have them on.`];
+  }
 
   function notificationsRow(): Row<"notifications.time"> {
     const timeId = nextId("time");
@@ -183,19 +194,19 @@ export function settingsView(): View {
     });
     const time = h("input", { id: timeId, type: "time", class: "settings-time", onchange: () => time.value && save("notifications.time", time.value) });
     const timeRow = h("div", { class: "settings-sub settings-sub-inline" }, h("label", { for: timeId, class: "settings-sub-label" }, "Time"), time);
-    const hint = ["Tasks overdue or due today, sent to the devices turned on in ", h("a", { href: "/settings/account", "data-nav": true }, "Account"), "."];
     const { el, note, saved } = rowFrame("Daily notification", null, on, [timeRow]);
     return {
       key: "notifications.time",
       el,
       note,
-      hint,
+      hint: dailyHint(),
       saved,
       controls: [on, time],
       fill(value) {
         on.checked = value !== "off";
         time.value = value === "off" ? "" : value;
         timeRow.hidden = !on.checked;
+        device.dailyChanged(on.checked);
       },
     };
   }
@@ -431,7 +442,7 @@ export function settingsView(): View {
     "div",
     { class: "settings" },
     message,
-    group("Tasks", notifications.el),
+    group("Notifications", notifications.el, ...device.rows),
     group("Notes", templatesRow(), journal.el),
     group("Locations", maps.el),
     group("Files", ignore.el),

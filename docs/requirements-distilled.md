@@ -54,7 +54,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
     * `repeat` (`daily`… `every N …`, `weekdays`, days of the week; suggestions and a Custom… dialog): ticking keeps the task and adds the next one under it.
     * `location` (`lat, lon`, five decimals): the phone toolbar's pin writes the device's position (HTTPS only); in view mode it opens a map (Google Maps, or `maps` in settings).
     * Open tasks overdue or due today: a dot on the menu button and favicon, a Due item in the menu, the count in the title and the app badge. Tasks only, never a note's own due date; on the device's date.
-    * Daily Web Push notification of tasks due at `notifications.time` (server's `TZ`), turned on per device on the Account page, with Send now; subscriptions end with the session.
+    * Daily Web Push notification of tasks due at `notifications.time` (server's `TZ`), all in Settings → Notifications (the time, this device's switch, Send now); subscriptions end with the session.
 
 ### Search
 
@@ -90,7 +90,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 36. One user, one password.
 37. Session cookie; failed logins rate-limited per client address (`X-Forwarded-For` only from `MARKLING_TRUSTED_PROXIES`). Only an argon2id hash is stored. First run: a setup code in the log. `markling reset-password` ends every session. Nothing from the data folder is served without a session, except the custom icon. Sessions expire after 30 days unused.
 38. Several devices logged in at once, each its own session, stored in the data volume.
-39. Account page: devices (end one or all others), notifications, password (changing it ends other sessions), agent access tokens (requirement 42), storage (space used, ZIP download without index and `.auth/` (a restored copy sets a new password), Import notes from a ZIP file with a question per conflicting file; a Markling download gives its notes and templates only; ZIP times kept, files owned by the server's user). An ended session wipes everything kept on that device.
+39. Account page: devices (end one or all others; which get notifications), password (changing it ends other sessions), agent access tokens (requirement 42), storage (space used, ZIP download without index and `.auth/` (a restored copy sets a new password), Import notes from a ZIP file with a question per conflicting file; a Markling download gives its notes and templates only; ZIP times kept, files owned by the server's user). An ended session wipes everything kept on that device.
 
 ### Help
 

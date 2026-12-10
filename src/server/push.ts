@@ -1,6 +1,6 @@
 /**
  * Notifications of tasks due (Requirements: 21), sent with Web Push (the `web-push` package) to
- * the devices that turned them on, on the Account page: once a day at `notifications.time` in
+ * the devices that turned them on, on the Settings page: once a day at `notifications.time` in
  * `config.yaml` (in TZ) while open tasks are overdue or due today, and at once with Send now.
  *
  * Each device's subscription is kept with its login session (sessions.ts), so it goes when the

@@ -4,7 +4,6 @@ import { showToast } from "./toast";
 import { icon } from "./header";
 import { formatSize } from "./attachments-view";
 import { importRow } from "./import-view";
-import { notificationsSection } from "./notifications";
 import { group, note, row } from "./rows";
 import { tokensSection } from "./tokens-view";
 
@@ -87,7 +86,7 @@ interface SessionInfo {
 }
 
 /** Whether Markling runs as the installed PWA, shown on the Account page. */
-function isInstalled(): boolean {
+export function isInstalled(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches;
 }
 
@@ -234,8 +233,8 @@ export interface NoteEntry {
 /**
  * The Account page (Requirements: 39, 40), from Account in the menu, next to Log out, in the rows
  * of the Settings page (rows.ts): the devices logged in, each of which can be ended (a lost phone),
- * then the notifications of tasks due (notifications.ts), the password, changed in a dialog, and
- * the space used in the data folder.
+ * saying which get notifications (turned on in Settings), then the password, changed in a dialog,
+ * and the space used in the data folder.
  */
 export function accountView(ctx: ViewContext): View {
   const devices = h("div", { class: "settings-rows" }, row("Devices", note("Loading…")));
@@ -310,7 +309,6 @@ export function accountView(ctx: ViewContext): View {
     h("p", { class: "settings-intro" }, "End a session you do not recognize, or one on a lost device: it is logged out and its Markling data wiped."),
     message,
     devicesGroup,
-    notificationsSection(isInstalled(), () => void load()),
     group("Login", [row("Password", note("Changing it logs out every other device and wipes its Markling data."), changePassword)]),
     tokensSection(),
     storageSection(),

@@ -19,14 +19,14 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Notes and editing | Edit/Done, autosave, conflicts, toolbars, tables, Find and replace, column selection, New note, rename/move/delete, footer, TOC, code blocks | Editing or note-level actions change |
 | Tags and attributes | Tags, attributes, `location` and the `maps` option | Syntax or the map option changes |
 | Links and images | Table of link and embed syntax; resolution rules | Link syntax or resolution changes |
-| Tasks and due dates | Task states, due/repeat suggestions, date formats, `[done: …]`, repeats, the due dot, notifications (`notifications.time`) | Task behaviour or notifications change |
+| Tasks and due dates | Task states, due/repeat suggestions, date formats, `[done: …]`, repeats, the due dot, notifications (all in Settings → Notifications; `notifications.time`) | Task behaviour or notifications change |
 | Search and widgets | **The full query syntax table**; `query` and `tags` widget settings, suggestions, Widget dialog, Fix… | Any change to `query.ts` or widget settings (keep Help in step too) |
 | Attachments | Attaching, `.md` and ZIP drops, the attachment manager | Attaching or the manager change |
 | Home page | `Home.md` | Home behaviour changes |
 | Templates | Templates page, placeholder table, `Default.md` and Blank | Placeholders or template rules change |
 | Journal | Turning it on (`journal.folder`), Today, `/calendar`, `Journal.md` | Journal behaviour changes |
 | Installing, offline and sharing | PWA install, offline quick notes and recent notes, wipe on logout, Android share target | PWA or offline behaviour changes |
-| Account and devices | Devices, notifications, password, storage, download, Import notes; agent access (switches in Settings with the password, tokens made, listed and revoked; connecting an agent is in docs/mcp.md) | The Account page changes |
+| Account and devices | Devices (which get notifications), password, storage, download, Import notes; agent access (switches in Settings with the password, tokens made, listed and revoked; connecting an agent is in docs/mcp.md) | The Account page changes |
 | Keyboard shortcuts | All shortcuts | A shortcut is added or changed |
 | Development | Dev server (Compose and `docker run`), `TZ` via `.env`, dev `reset-password`/`reindex`, sample notes and templates, typecheck and tests, the index benchmark | Dev setup or scripts change (also docs/dev-environment.md) |
 | Build the image | `build-image.sh` options and pruning, platforms, `copy-image.sh` with `.env.copy`, `docker load` | Build or copy scripts change |

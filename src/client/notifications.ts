@@ -1,19 +1,18 @@
 /**
- * The Notifications group of the Account page (Requirements: 21): turns the notifications of
- * tasks due on or off for this device, and sends today's one now to every device that has them
- * on (Send now). The server sends them (server/push.ts); the service worker shows them (sw.ts).
+ * The device rows of the Notifications group of the Settings page (Requirements: 21), under the
+ * daily notification's time (settings-view.ts): turns the notifications of tasks due on or off for
+ * this device, and sends today's one now to every device that has them on (Send now). The server
+ * sends them (server/push.ts); the service worker shows them (sw.ts).
  */
 import { api, errorMessage, MessageError } from "./api";
 import { h } from "./dom";
-import { group, note, row } from "./rows";
+import { note, row } from "./rows";
 import { showToast } from "./toast";
 
 interface PushInfo {
   publicKey: string;
   /** This device's session has a subscription. */
   on: boolean;
-  /** The daily notification's time (HH:MM), null when off. */
-  time: string | null;
   timeZone: string;
   /** Devices with notifications on. */
   devices: number;
@@ -54,23 +53,48 @@ async function currentSubscription(): Promise<PushSubscription | null> {
   return (await reg?.pushManager.getSubscription()) ?? null;
 }
 
+/** The rows, and what the Settings page tells them. */
+export interface NotificationRows {
+  /** This device, with a switch (or why it cannot have them), then Send now. */
+  rows: HTMLElement[];
+  /** The daily notification was turned on or off (or the settings were read). */
+  dailyChanged: (on: boolean) => void;
+}
+
 /**
- * The Notifications group of the Account page: this device, with a switch (or why it cannot have
- * them), and Send now. `changed` is called after this device is turned on or off, so the device
- * list shows it.
+ * This device's row and Send now. `timeZone` is called with the server's time zone, in which the
+ * daily notification's time is.
  */
-export function notificationsSection(installed: boolean, changed: () => void): HTMLElement {
+export function notificationRows(installed: boolean, timeZone: (zone: string) => void): NotificationRows {
   const deviceNote = note("Loading…");
   const sendNote = note();
   const toggle = h("input", { type: "checkbox", role: "switch", class: "switch", "aria-label": "Notifications on this device", hidden: true });
   const sendNow = h("button", { type: "button", class: "small-button" }, "Send");
   let info: PushInfo | null = null;
   let on = false;
+  let daily = true;
+  let why: string | null = null;
 
   /** A row's muted line, or an error in its place. */
   function setNote(el: HTMLElement, children: (Node | string)[], error = false): void {
     el.replaceChildren(...children);
     el.classList.toggle("error", error);
+  }
+
+  /** This device's line: why it cannot have them, or whether it has them. */
+  function showDevice(): void {
+    if (!info) return;
+    setNote(
+      deviceNote,
+      [
+        why ??
+          (!on
+            ? "Off on this device."
+            : daily
+              ? "On: this device gets the daily notification."
+              : "On, but the daily notification is off: only Send now reaches this device."),
+      ],
+    );
   }
 
   async function load(): Promise<void> {
@@ -88,18 +112,12 @@ export function notificationsSection(installed: boolean, changed: () => void): H
           : `Today's notification, even with nothing due, to the ${info.devices === 1 ? "device" : `${info.devices} devices`} with them on.`,
       ],
     );
-    const why = unsupported(installed);
+    timeZone(info.timeZone);
+    why = unsupported(installed);
     on = info.on && !why && (await currentSubscription().catch(() => null)) !== null;
     toggle.hidden = Boolean(why);
     toggle.checked = on;
-    setNote(
-      deviceNote,
-      why
-        ? [why]
-        : info.time
-          ? [`Daily at ${info.time} (${info.timeZone}), while tasks are overdue or due today. Time in `, settingsLink(), "."]
-          : ["The daily notification is off in ", settingsLink(), ". Send still works."],
-    );
+    showDevice();
   }
 
   async function turnOn(publicKey: string): Promise<void> {
@@ -132,7 +150,6 @@ export function notificationsSection(installed: boolean, changed: () => void): H
     try {
       if (on) await turnOff();
       else await turnOn(info.publicKey);
-      changed();
       await load();
     } catch (err) {
       await load();
@@ -161,10 +178,11 @@ export function notificationsSection(installed: boolean, changed: () => void): H
   });
 
   void load();
-  return group("Notifications", [row("This device", deviceNote, toggle), row("Send now", sendNote, sendNow)]);
-}
-
-/** A link to the Settings page, where the notification's time is changed. */
-function settingsLink(): HTMLAnchorElement {
-  return h("a", { href: "/settings/config", "data-nav": true }, "Settings");
+  return {
+    rows: [row("This device", deviceNote, toggle), row("Send now", sendNote, sendNow)],
+    dailyChanged(value) {
+      daily = value;
+      showDevice();
+    },
+  };
 }
