@@ -82,7 +82,7 @@ Which address to list depends on how the proxy reaches the container:
 
 Only list addresses you control: a listed address can claim to be any client. With nothing listed, `X-Forwarded-For` is ignored.
 
-Through a Cloudflare Tunnel, the proxy is the `cloudflared` connector: list its address (or the Docker network's range when it runs in a container next to Markling). Cloudflare's bot checks and Cloudflare Access can also refuse agents and scripts while the browser works: a WAF custom rule skipping everything for `/api/mcp` was enough in the one setup tried; [docs/mcp.md](docs/mcp.md), "Behind Cloudflare", has it and the other settings to try.
+Through a Cloudflare Tunnel, the proxy is the `cloudflared` connector: list its address (or the Docker network's range when it runs in a container next to Markling). Claude's MCP calls went through a tunnel with Cloudflare's default settings; other agents and scripts may be refused by its bot checks or by Cloudflare Access while the browser works: [docs/mcp.md](docs/mcp.md), "Behind Cloudflare", has the settings to try (a WAF rule skipping everything for `/api/mcp` was enough when needed).
 
 ### Custom icon
 

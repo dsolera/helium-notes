@@ -99,7 +99,7 @@ The search syntax is the one in the README ("Search and widgets") and in the `se
 
 ## Behind Cloudflare
 
-*Published through a Cloudflare Tunnel, agents may get a 403 while the browser works. Tried once (2026-12-10): a WAF custom rule skipping everything for `/api/mcp` was enough. The rest of this section is not tested yet.*
+*Through a Cloudflare Tunnel, Claude's MCP calls went through with Cloudflare's default settings (tested 2026-12-10): nothing to change there. Other clients (a script, `curl`, an agent with an unusual user agent) may still get a 403 while the browser works; then a WAF custom rule skipping everything for `/api/mcp` was enough in an earlier test. The rest of this section is not tested.*
 
 A browser passes Cloudflare's checks; an agent or a script (no cookies, no JavaScript, an unusual user agent) is often refused before the request reaches Markling. To tell which refused, send a request from outside your LAN:
 
@@ -118,7 +118,7 @@ curl -si -X POST https://notes.example.com/api/mcp \
 
 **Bot and security checks.** Let the token routes skip them; Markling itself requires a token there and rate-limits wrong ones:
 
-- *Security → WAF → Custom rules* (**tested, and enough**): a rule matching `http.request.uri.path eq "/api/mcp"`, action **Skip**, with everything it offers to skip ticked (the remaining custom rules, rate limiting, managed rules, Super Bot Fight Mode where the plan has it, and the other components listed). For the REST API to come, add `or starts_with(http.request.uri.path, "/api/v1/")`.
+- *Security → WAF → Custom rules* (**enough when a client was refused**): a rule matching `http.request.uri.path eq "/api/mcp"`, action **Skip**, with everything it offers to skip ticked (the remaining custom rules, rate limiting, managed rules, Super Bot Fight Mode where the plan has it, and the other components listed). For the REST API to come, add `or starts_with(http.request.uri.path, "/api/v1/")`.
 - *Rules → Configuration Rules* (only if the rule above is not enough): for the same expression, **Browser Integrity Check** off.
 - *Security → Bots*: **Bot Fight Mode** (the free plan's) cannot be skipped by a rule; if it is on, it has to be turned off for the whole site. Look also at **Block AI bots** and at rules that challenge by country or user agent.
 

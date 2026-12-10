@@ -1016,7 +1016,7 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
   3. **0.73.0** `/api/mcp` with the read tools, `public-types.ts`, `docs/mcp.md` and the README. Done.
   4. **0.74.0** the write tools. Done.
   5. **0.75.0** the REST API ("REST API" below).
-  6. OAuth, **after the REST API** (the user's decision, 2026-12-10: lower priority, not dropped). The first client is the Claude API or Claude Code with a token made by hand, which needs none; the same day the user found that claude.ai's connectors send a bearer token in a request header too (Anthropic's docs confirm it: "No sign in", then Request headers, in beta), so no Claude client needs OAuth to connect. It would still let a connector sign in without a token copied by hand, with short-lived tokens. They connect from Anthropic's cloud: Markling must be public (behind Cloudflare, a WAF rule skipping everything for `/api/mcp` was enough, `docs/mcp.md`).
+  6. OAuth, **after the REST API** (the user's decision, 2026-12-10: lower priority, not dropped). The first client is the Claude API or Claude Code with a token made by hand, which needs none; the same day the user found that claude.ai's connectors send a bearer token in a request header too (Anthropic's docs confirm it: "No sign in", then Request headers, in beta), so no Claude client needs OAuth to connect. It would still let a connector sign in without a token copied by hand, with short-lived tokens. They connect from Anthropic's cloud: Markling must be public (behind a Cloudflare Tunnel, Claude's calls went through with the default settings; a WAF rule skipping everything for `/api/mcp` was enough for a client that was refused, `docs/mcp.md`).
 
 ## REST API (2026-12-03)
 
