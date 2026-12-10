@@ -178,8 +178,10 @@ function oauthError(c: Context<AuthEnv>, error: string, description: string, sta
  * The OAuth routes under `/api`: registration and the token endpoint (public, in PUBLIC_PATHS),
  * and the consent page's and Account page's (behind the session).
  */
-export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Date.now) {
+export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Date.now, log: (message: string) => void = console.log) {
   const r = new Hono<AuthEnv>();
+  /** Each step in the server's log, refusals with their reason, so a failed sign-in can be followed; never a secret. */
+  const note = (message: string) => log(`OAuth: ${message}`);
   const codes = new Map<string, PendingCode>();
   const registrations = new Map<string, number[]>();
 
@@ -192,19 +194,30 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
     if (!(await mcpEnabled(dataDir))) return c.json({ error: "Not found" }, 404);
     const ip = c.env?.ip ?? "unknown";
     const recent = (registrations.get(ip) ?? []).filter((t) => t > now() - 60 * 60 * 1000);
-    if (recent.length >= REGISTRATIONS_PER_HOUR) return oauthError(c, "too_many_requests", "Too many registrations from this address; try again later", 429);
+    if (recent.length >= REGISTRATIONS_PER_HOUR) {
+      note(`registration refused from ${ip}: too many in an hour (is the proxy in MARKLING_TRUSTED_PROXIES?)`);
+      return oauthError(c, "too_many_requests", "Too many registrations from this address; try again later", 429);
+    }
     registrations.set(ip, [...recent, now()]);
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body) return oauthError(c, "invalid_client_metadata", "Send the client's metadata as JSON");
+    if (!body) {
+      note("registration refused: the body is not JSON");
+      return oauthError(c, "invalid_client_metadata", "Send the client's metadata as JSON");
+    }
     const uris = body.redirect_uris;
     if (!Array.isArray(uris) || !uris.length || uris.length > 10 || !uris.every(validRedirect)) {
+      note(`registration refused: redirect_uris ${JSON.stringify(uris)?.slice(0, 300)}`);
       return oauthError(c, "invalid_redirect_uri", "redirect_uris: 1 to 10 addresses, https or http on a loopback address, without a fragment");
     }
-    const method = body.token_endpoint_auth_method ?? "none";
-    if (method !== "none") return oauthError(c, "invalid_client_metadata", "Only public clients (token_endpoint_auth_method none, with PKCE) are accepted");
+    // Every client is registered as a public one, with PKCE: a client asking for another method is
+    // told so in the answer (RFC 7591 lets the server choose), rather than refused.
     const name = typeof body.client_name === "string" && body.client_name.trim() ? body.client_name.trim().slice(0, 100) : "An app";
     const client = auth.oauth.register(name, uris as string[]);
-    if (!client) return oauthError(c, "temporarily_unavailable", "Too many apps are registered; revoke some in Markling first", 400);
+    if (!client) {
+      note("registration refused: 50 apps registered already");
+      return oauthError(c, "temporarily_unavailable", "Too many apps are registered; revoke some in Markling first", 400);
+    }
+    note(`registered "${name}" (${client.id}), returning to ${(uris as string[]).map((u) => new URL(u).host).join(", ")}; it asked for ${JSON.stringify(body.token_endpoint_auth_method ?? "none")}, answered "none"`);
     return c.json(
       {
         client_id: client.id,
@@ -223,8 +236,13 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
   /** `GET /api/oauth/request?…`: the consent page checks the request and learns what to show. */
   r.get("/oauth/request", async (c) => {
     if (!(await mcpEnabled(dataDir))) return c.json({ error: "mcp_off" }, 409);
-    const checked = checkRequest(auth, publicOrigin(c.req.raw), c.req.query() as AuthorizationRequest);
-    if (!checked.ok) return c.json({ error: checked.error, message: checked.message }, 400);
+    const query = c.req.query() as AuthorizationRequest;
+    const checked = checkRequest(auth, publicOrigin(c.req.raw), query);
+    if (!checked.ok) {
+      note(`consent page refused the request: ${checked.error} (client ${query.client_id}, redirect ${query.redirect_uri}, resource ${query.resource}, PKCE ${query.code_challenge_method})`);
+      return c.json({ error: checked.error, message: checked.message }, 400);
+    }
+    note(`consent page shown for "${checked.client.name}" (${checked.client.id}), scope asked ${JSON.stringify(query.scope ?? "")}`);
     return c.json({ client: checked.client.name, redirectHost: new URL(checked.redirectUri).host, scope: checked.scope });
   });
 
@@ -241,6 +259,7 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
     const checked = checkRequest(auth, origin, body.request);
     if (!checked.ok) return c.json({ error: checked.error, message: checked.message }, 400);
     if (body.allow !== true) {
+      note(`"${checked.client.name}" denied by the user`);
       return c.json({ redirect: redirectWith(checked.redirectUri, { error: "access_denied", state: checked.state, iss: origin }) });
     }
     const scope = body.scope === "write" ? "write" : body.scope === "read" ? "read" : null;
@@ -258,6 +277,7 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
       resource: checked.resource,
       expiresAt: now() + CODE_LIFETIME_MS,
     });
+    note(`"${checked.client.name}" allowed (${scope}); code sent to ${new URL(checked.redirectUri).host}, issuer ${origin}`);
     return c.json({ redirect: redirectWith(checked.redirectUri, { code, state: checked.state, iss: origin }) });
   });
 
@@ -278,10 +298,14 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
     const p = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
     const str = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : undefined);
     const fail = (error: string, description: string) => {
+      note(`token refused (${str("grant_type") ?? "no grant_type"}, client ${clientId ?? "none"}): ${error}, ${description}`);
       auth.throttle.recordFailure(key);
       return oauthError(c, error, description, error === "invalid_client" ? 401 : 400);
     };
-    const clientId = str("client_id");
+    // The client's id in the body, as public clients send it, or in a Basic header (with an empty secret).
+    const basic = /^Basic\s+(.+)$/i.exec(c.req.header("authorization") ?? "")?.[1];
+    const fromHeader = basic ? decodeURIComponent(Buffer.from(basic, "base64").toString().split(":")[0] ?? "") : undefined;
+    const clientId = str("client_id") ?? (fromHeader || undefined);
     const client = clientId ? auth.oauth.client(clientId) : null;
     if (!client) return fail("invalid_client", "Unknown client_id");
     const origin = publicOrigin(c.req.raw);
@@ -299,6 +323,7 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
       if (str("redirect_uri") !== pending.redirectUri) return fail("invalid_grant", "redirect_uri differs from the authorization request's");
       if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier) || sha256base64url(verifier) !== pending.challenge) return fail("invalid_grant", "The PKCE verifier does not match");
       auth.throttle.recordSuccess(key);
+      note(`tokens issued to "${client.name}" (${client.id})`);
       const { grant, refreshToken } = auth.oauth.createGrant({ client, redirectHost: pending.redirectHost, scope: pending.scope, interfaces: ["mcp"] });
       const accessToken = auth.tokens.createForGrant({ grantId: grant.id, name: client.name, scope: grant.scope, interfaces: grant.interfaces, lifetimeMs: ACCESS_LIFETIME_MS });
       return c.json(

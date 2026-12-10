@@ -20,6 +20,7 @@ let index: NoteIndex;
 let app: ReturnType<typeof createApi>;
 let clock: number;
 let cookie: string;
+let logs: string[];
 
 /** A request as it reaches Markling behind an HTTPS reverse proxy. */
 async function call(method: string, path: string, options: { json?: unknown; form?: Record<string, string>; headers?: Record<string, string>; session?: boolean; ip?: string } = {}) {
@@ -101,7 +102,7 @@ beforeEach(async () => {
   clock = Date.now();
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
   await index.ready;
-  const logs: string[] = [];
+  logs = [];
   auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, log: (m) => logs.push(m), now: () => clock });
   app = createApi({ ...config, dataDir }, auth, index);
   const code = logs.findLast((l) => l.includes("setup code"))!.split(": ").at(-1)!;
@@ -160,9 +161,10 @@ describe("registration", () => {
   test("public clients with https or loopback redirect addresses only", async () => {
     expect((await call("POST", "/api/oauth/register", { json: { redirect_uris: ["http://evil.example/cb"] } })).json.error).toBe("invalid_redirect_uri");
     expect((await call("POST", "/api/oauth/register", { json: { redirect_uris: ["https://x.example/cb#f"] } })).json.error).toBe("invalid_redirect_uri");
-    expect((await call("POST", "/api/oauth/register", { json: { redirect_uris: [CALLBACK], token_endpoint_auth_method: "client_secret_basic" } })).json.error).toBe(
-      "invalid_client_metadata",
-    );
+    // A client asking for a secret is registered as a public one, and told so.
+    const secret = await call("POST", "/api/oauth/register", { json: { redirect_uris: [CALLBACK], token_endpoint_auth_method: "client_secret_basic" } });
+    expect(secret.status).toBe(201);
+    expect(secret.json.token_endpoint_auth_method).toBe("none");
     const ok = await call("POST", "/api/oauth/register", { json: { client_name: "Claude Code", redirect_uris: ["http://localhost:4242/callback"] } });
     expect(ok.json).toMatchObject({ client_name: "Claude Code", token_endpoint_auth_method: "none", redirect_uris: ["http://localhost:4242/callback"] });
   });
@@ -224,6 +226,24 @@ describe("tokens", () => {
     expect((await exchange(clientId, code)).json.error).toBe("invalid_grant");
     // Never on the app's API.
     expect((await call("GET", "/api/notes", { headers: { Authorization: `Bearer ${tokens.json.access_token}` } })).status).toBe(401);
+  });
+
+  test("the client's id may come in a Basic header; each step is in the log, without secrets", async () => {
+    const clientId = await register();
+    const code = await allow(clientId);
+    const res = await call("POST", "/api/oauth/token", {
+      form: { grant_type: "authorization_code", code, code_verifier: verifier, redirect_uri: CALLBACK },
+      headers: { Authorization: `Basic ${Buffer.from(`${clientId}:`).toString("base64")}` },
+    });
+    expect(res.status).toBe(200);
+    const oauth = logs.filter((l) => l.startsWith("OAuth: "));
+    expect(oauth.some((l) => l.includes('registered "Claude"'))).toBe(true);
+    expect(oauth.some((l) => l.includes('"Claude" allowed (write)'))).toBe(true);
+    expect(oauth.some((l) => l.includes('tokens issued to "Claude"'))).toBe(true);
+    expect(oauth.join("\n")).not.toContain(code);
+    expect(oauth.join("\n")).not.toContain(res.json.access_token);
+    await exchange(clientId, code);
+    expect(logs.at(-1)).toContain("token refused (authorization_code");
   });
 
   test("a wrong verifier, client or redirect address gets no token, and the code is spent", async () => {

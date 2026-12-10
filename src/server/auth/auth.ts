@@ -44,7 +44,8 @@ export class Auth {
   /** OAuth's clients and grants (oauth.ts), in the sessions database. */
   readonly oauth: OAuthStore;
   readonly throttle: LoginThrottle;
-  private readonly log: (message: string) => void;
+  /** The server's log (the setup code, OAuth's steps). */
+  readonly log: (message: string) => void;
   private setupCode: string | null = null;
   private queue: Promise<unknown> = Promise.resolve();
 

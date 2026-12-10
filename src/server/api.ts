@@ -55,7 +55,7 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
   api.route("/", tokenRoutes(config.dataDir, auth));
   api.route("/", mcpRoutes(config.dataDir, auth, store, config.version));
   api.route("/", restRoutes(config.dataDir, auth, store));
-  api.route("/", oauthRoutes(config.dataDir, auth));
+  api.route("/", oauthRoutes(config.dataDir, auth, Date.now, auth.log));
 
   api.notFound((c) => c.json({ error: "Not found" }, 404));
 
