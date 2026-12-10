@@ -99,7 +99,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Agent access (built, without OAuth)
 
-42. MCP server at `/api/mcp`, opt-in (`mcp.enabled`, or its Settings switch, which asks for the password again; making a token asks for it too): search, read, list, tags, create, edit with the version, append to the journal, rename; no delete, no attachment changes. Bearer tokens (by hand or OAuth later), hashed, per interface, revocable; cookies never work there; `reset-password` revokes them.
+42. MCP server at `/api/mcp`, opt-in (`mcp.enabled`, or its Settings switch, which asks for the password again; making a token asks for it too): search, read, list, tags, create, edit with the version, append to the journal, rename; no delete, no attachment changes. Bearer tokens (made by hand; OAuth not planned, as every Claude client, claude.ai's connectors included, can send one), hashed, per interface, revocable; cookies never work there; `reset-password` revokes them.
 
 ### REST API (agreed, not built)
 

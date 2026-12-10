@@ -47,7 +47,29 @@ curl https://api.anthropic.com/v1/messages \
   }'
 ```
 
-Connectors added on claude.ai or in Claude Desktop sign in with OAuth, which Markling does not offer yet.
+**claude.ai, Claude Desktop and the Claude phone app** (a custom connector: Customize → Connectors → Add → Custom → Web):
+
+1. A name, and the address `https://notes.example.com/api/mcp`.
+2. Authentication: **No sign in** (Markling has no OAuth).
+3. Under **Request headers** (or **API key**, sent as **Authorization: Bearer**): the token. Where the value is sent as typed, write it whole, `Bearer mk_…`, with the space.
+
+The connector is the same in all three apps once added. It connects from Anthropic's cloud, not from your device, so Markling must be reachable from the internet over HTTPS (a LAN address does not work); a settings change needs the connector removed and added again. Request headers is in beta in claude.ai, so it may not show yet on every account.
+
+**Claude Desktop on your LAN only**, without exposing Markling: a local bridge such as the community package `mcp-remote` (Node.js on that computer), in `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "markling": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "https://notes.lan/api/mcp", "--header", "Authorization:${AUTH_HEADER}"],
+      "env": { "AUTH_HEADER": "Bearer mk_…" }
+    }
+  }
+}
+```
+
+The token goes in `env` to avoid quoting the space on Windows. With a certificate from your own authority, point `NODE_EXTRA_CA_CERTS` (in the same `env`) at its `.pem` file.
 
 ## Tools
 
@@ -77,7 +99,7 @@ The search syntax is the one in the README ("Search and widgets") and in the `se
 
 ## Behind Cloudflare
 
-*Not tested yet: settings to try when Markling is published through a Cloudflare Tunnel and agents get a 403 while the browser works.*
+*Published through a Cloudflare Tunnel, agents may get a 403 while the browser works. Tried once (2026-12-10): a WAF custom rule skipping everything for `/api/mcp` was enough. The rest of this section is not tested yet.*
 
 A browser passes Cloudflare's checks; an agent or a script (no cookies, no JavaScript, an unusual user agent) is often refused before the request reaches Markling. To tell which refused, send a request from outside your LAN:
 
@@ -96,8 +118,8 @@ curl -si -X POST https://notes.example.com/api/mcp \
 
 **Bot and security checks.** Let the token routes skip them; Markling itself requires a token there and rate-limits wrong ones:
 
-- *Security → WAF → Custom rules*: a rule matching `http.request.uri.path eq "/api/mcp" or starts_with(http.request.uri.path, "/api/v1/")` (the second part for the REST API to come), action **Skip**, with the managed rules, Super Bot Fight Mode (on plans that have it) and any challenge or block rules of your own ticked.
-- *Rules → Configuration Rules*: for the same expression, **Browser Integrity Check** off.
+- *Security → WAF → Custom rules* (**tested, and enough**): a rule matching `http.request.uri.path eq "/api/mcp"`, action **Skip**, with everything it offers to skip ticked (the remaining custom rules, rate limiting, managed rules, Super Bot Fight Mode where the plan has it, and the other components listed). For the REST API to come, add `or starts_with(http.request.uri.path, "/api/v1/")`.
+- *Rules → Configuration Rules* (only if the rule above is not enough): for the same expression, **Browser Integrity Check** off.
 - *Security → Bots*: **Bot Fight Mode** (the free plan's) cannot be skipped by a rule; if it is on, it has to be turned off for the whole site. Look also at **Block AI bots** and at rules that challenge by country or user agent.
 
 **Cloudflare Access.** Either of:
@@ -110,8 +132,8 @@ curl -si -X POST https://notes.example.com/api/mcp \
     --header "CF-Access-Client-Id: …" --header "CF-Access-Client-Secret: …"
   ```
 
-  A script on the Claude API cannot send them (its MCP connector sends only the `authorization_token`): use the bypass for it.
-- **A bypass for the token routes**: a second Access application for `notes.example.com/api/mcp` (and `/api/v1` later) with a **Bypass** policy for everyone, so Markling's token is the only lock there. Clients that cannot add headers need this, such as claude.ai's connectors (should OAuth be added) and the Claude API's MCP connector.
+  A script on the Claude API cannot send them (its MCP connector sends only the `authorization_token`), nor can a claude.ai connector unless Anthropic approves those header names: use the bypass for them.
+- **A bypass for the token routes**: a second Access application for `notes.example.com/api/mcp` (and `/api/v1` later) with a **Bypass** policy for everyone, so Markling's token is the only lock there. Clients that cannot add those headers need this: claude.ai's connectors (Claude Desktop's and the phone app's too) and the Claude API's MCP connector.
 
 **The client's address.** Every request reaches Markling from the `cloudflared` connector, which puts the client's address in `X-Forwarded-For`. List the connector in `MARKLING_TRUSTED_PROXIES` (its address, or `172.16.0.0/12` when it runs in a container on the same Docker network; README, "Behind a reverse proxy"). Without it, every agent and device shares one rate limit, so a few wrong tokens from anyone block everyone for a while, and the Account page shows the connector's address as each token's and device's last.
 
