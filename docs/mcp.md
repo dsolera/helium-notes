@@ -100,7 +100,7 @@ The search syntax is the one in the README ("Search and widgets") and in the `se
 
 ## Behind Cloudflare
 
-*Through a Cloudflare Tunnel, Claude's MCP calls went through with Cloudflare's default settings (tested 2026-12-10): nothing to change there. Other clients (a script, `curl`, an agent with an unusual user agent) may still get a 403 while the browser works; then a WAF custom rule skipping everything for `/api/mcp` was enough in an earlier test. The rest of this section is not tested.*
+*Through a Cloudflare Tunnel, Claude's MCP calls went through with Cloudflare's default settings (tested 2026-12-10). Signing in with OAuth worked too (tested the same day) once the discovery documents were let through: a WAF rule skipping everything for `/.well-known/` (and `/api/`), as below; Markling then names the public address from the tunnel's `X-Forwarded-Host` (0.76.4). Other clients (a script, `curl`, an agent with an unusual user agent) may still get a 403 while the browser works; then a WAF custom rule skipping everything for `/api/mcp` was enough in an earlier test. The rest of this section is not tested.*
 
 A browser passes Cloudflare's checks; an agent or a script (no cookies, no JavaScript, an unusual user agent) is often refused before the request reaches Markling. To tell which refused, send a request from outside your LAN:
 
@@ -119,7 +119,7 @@ curl -si -X POST https://notes.example.com/api/mcp \
 
 **Bot and security checks.** Let the token routes skip them; Markling itself requires a token there and rate-limits wrong ones:
 
-- *Security → WAF → Custom rules* (**enough when a client was refused**): a rule matching `http.request.uri.path eq "/api/mcp"`, action **Skip**, with everything it offers to skip ticked (the remaining custom rules, rate limiting, managed rules, Super Bot Fight Mode where the plan has it, and the other components listed). For the REST API to come, add `or starts_with(http.request.uri.path, "/api/v1/")`.
+- *Security → WAF → Custom rules* (**enough when a client was refused**): a rule matching `http.request.uri.path eq "/api/mcp"`, action **Skip**, with everything it offers to skip ticked (the remaining custom rules, rate limiting, managed rules, Super Bot Fight Mode where the plan has it, and the other components listed). For the REST API, add `or starts_with(http.request.uri.path, "/api/v1/")`; for signing in with OAuth, `or starts_with(http.request.uri.path, "/.well-known/") or starts_with(http.request.uri.path, "/api/oauth/")` (Cloudflare refused the discovery documents by default).
 - *Rules → Configuration Rules* (only if the rule above is not enough): for the same expression, **Browser Integrity Check** off.
 - *Security → Bots*: **Bot Fight Mode** (the free plan's) cannot be skipped by a rule; if it is on, it has to be turned off for the whole site. Look also at **Block AI bots** and at rules that challenge by country or user agent.
 
