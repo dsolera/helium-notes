@@ -13,7 +13,7 @@ async function put(path: string, content = "x"): Promise<void> {
   await writeFile(join(dataDir, path), content);
 }
 
-test("everything but the index, the login sessions, SQLite's -shm files and symbolic links", async () => {
+test("everything but the index, the auth folder (password, sessions, tokens, push keys), SQLite's -shm files and symbolic links", async () => {
   for (const path of [
     "notes/Home.md",
     "notes/.hidden/x.md",
@@ -25,6 +25,7 @@ test("everything but the index, the login sessions, SQLite's -shm files and symb
     ".auth/sessions.db",
     ".auth/sessions.db-wal",
     ".auth/sessions.db-shm",
+    ".auth/vapid.json",
     ".index.db",
     ".index.db-wal",
     ".index.db-shm",
@@ -32,7 +33,6 @@ test("everything but the index, the login sessions, SQLite's -shm files and symb
     await put(path);
   await symlink(join(dataDir, "config.yaml"), join(dataDir, "notes/link.yaml"));
   expect((await exportFiles(dataDir)).map((f) => f.name)).toEqual([
-    ".auth/password",
     "config.yaml",
     "notes/.hidden/x.md",
     "notes/Home.md",

@@ -90,7 +90,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 36. One user, one password.
 37. Session cookie; failed logins rate-limited per client address (`X-Forwarded-For` only from `MARKLING_TRUSTED_PROXIES`). Only an argon2id hash is stored. First run: a setup code in the log. `markling reset-password` ends every session. Nothing from the data folder is served without a session, except the custom icon. Sessions expire after 30 days unused.
 38. Several devices logged in at once, each its own session, stored in the data volume.
-39. Account page: devices (end one or all others), notifications, password (changing it ends other sessions), storage (space used, ZIP download without index and sessions, Import notes from a ZIP file with a question per conflicting file; a Markling download gives its notes and templates only; ZIP times kept, files owned by the server's user). An ended session wipes everything kept on that device.
+39. Account page: devices (end one or all others), notifications, password (changing it ends other sessions), storage (space used, ZIP download without index and `.auth/` (a restored copy sets a new password), Import notes from a ZIP file with a question per conflicting file; a Markling download gives its notes and templates only; ZIP times kept, files owned by the server's user). An ended session wipes everything kept on that device.
 
 ### Help
 

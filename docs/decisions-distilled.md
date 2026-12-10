@@ -86,7 +86,7 @@ The decisions that matter for everyday work, as short rules. Each one names its 
 * **Settings** are `config.yaml` options, read again at every use, changed on `/settings/config` through one list (`src/shared/config-options.ts`); written back with the `yaml` package by small text edits that keep comments, refused with 409 when the file changed since. The app never names config.yaml. Environment variables are not editable in the app. → "Settings page for config.yaml"
 * **Due counts** on the menu, title, favicon and app badge are for tasks only, never notes; missing files are counted on the menu's Attachments row only. → "The due dot: tasks only", "Missing files on the menu's Attachments row"
 * **Notifications:** one Web Push a day at `notifications.time` (server's `TZ`) via `web-push`; subscriptions live with the session; VAPID keys in `.auth/vapid.json`. → "Notifications of tasks due"
-* **Account page** `/settings/account`: devices (with last address), notifications, password, storage (download and import). → "Account page"
+* **Account page** `/settings/account`: devices (with last address), notifications, password, storage (download and import). The ZIP download leaves out the index and all of `.auth/`: a restored copy sets a new password. → "Account page", "The download leaves out the auth folder"
 * **Versioning:** semver in `package.json`, raised by hand, reported by `/api/health`, shown in the menu. → "Versioning"
 
 ## Agreed, not built yet

@@ -4,21 +4,21 @@
  * on disk, so it works on a small host and for a large folder.
  *
  * Left out: the search index, rebuilt from the notes at the next start without it, and which a
- * copy taken while it is written could leave inconsistent; the login sessions, which belong to
- * this installation (a restored copy logs every device in again); SQLite's `-shm` files, rebuilt
- * by SQLite; ZIP files uploaded for an import not finished yet (import.ts); symbolic links. The password hash stays, so a restored copy keeps the password.
+ * copy taken while it is written could leave inconsistent; the whole `.auth/` folder (password
+ * hash, login sessions, agent tokens, push keys), which belongs to this installation: a restored
+ * copy asks for a new password with a setup code, as on a first run; SQLite's `-shm` files,
+ * rebuilt by SQLite; ZIP files uploaded for an import not finished yet (import.ts); symbolic links.
  */
 import type { Dirent } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { Hono } from "hono";
-import { AUTH_DIR, SESSIONS_FILE } from "./auth/auth";
+import { AUTH_DIR } from "./auth/auth";
 import type { AuthEnv } from "./auth/routes";
 import { IMPORT_DIR } from "./import";
 import { INDEX_FILE } from "./search-index";
 import { fitsInZip, zipStream, type ZipSource } from "./zip";
 
-const SESSIONS = `${AUTH_DIR}/${SESSIONS_FILE}`;
 
 /** The files of the data folder to archive, sorted, with their sizes. */
 export async function exportFiles(dataDir: string): Promise<(ZipSource & { size: number })[]> {
@@ -35,7 +35,7 @@ export async function exportFiles(dataDir: string): Promise<(ZipSource & { size:
         const path = join(dir, entry.name);
         const name = prefix + entry.name;
         if (entry.isDirectory()) return walk(path, name + "/");
-        if (!entry.isFile() || name.startsWith(INDEX_FILE) || name.startsWith(SESSIONS) || name.startsWith(`${IMPORT_DIR}/`) || name.endsWith("-shm")) return;
+        if (!entry.isFile() || name.startsWith(INDEX_FILE) || name.startsWith(`${AUTH_DIR}/`) || name.startsWith(`${IMPORT_DIR}/`) || name.endsWith("-shm")) return;
         const info = await stat(path).catch(() => null);
         if (info) files.push({ name, path, size: info.size });
       }),

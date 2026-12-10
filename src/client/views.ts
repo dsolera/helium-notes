@@ -56,7 +56,7 @@ function storageSection(): HTMLElement {
   // A plain link, not fetch: the browser saves the file as it arrives, without holding it in memory.
   const download = row(
     "Download data folder",
-    note("A ZIP file, to keep a copy or move Markling. The search index and logins are left out."),
+    note("A ZIP file, to keep a copy or move Markling. The search index, password and logins are left out."),
     h("a", { href: "/api/export", download: "", class: "button-link small-button" }, "Download"),
   );
   const section = group("Storage", [measuring, download, importRow()]);
