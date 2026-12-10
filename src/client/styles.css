@@ -843,8 +843,8 @@ button.danger {
 }
 
 /*
- * Above a template being edited: one muted line (what it is for, how to add a placeholder) and its
- * actions as text, at the right on a wide screen, under the line on a phone.
+ * Above a template being edited: one muted line (what it is for, how to add a placeholder) and, for
+ * Default and Journal, Reset as text, at the right on a wide screen, under the line on a phone.
  */
 .template-bar {
   display: flex;

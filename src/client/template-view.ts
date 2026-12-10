@@ -171,7 +171,7 @@ export function templateView(ctx: ViewContext): View {
   const banner = h("div", { class: "banners" });
   const status = h("span", { class: "visually-hidden", role: "status" });
   const body = h("div", { class: "note-body" }, h("p", { class: "muted" }, "Loading…"));
-  /** Above the editor: what the template is for and the placeholders, then its actions. */
+  /** Above the editor: what the template is for and the placeholders, then Reset for Default and Journal. */
   const bar = h("div", { class: "template-bar" });
   const content = h("div", { class: "note template-page" }, bar, banner, body);
   const action = h("button", { type: "button", class: "icon-button", hidden: true, onclick: () => void done() });
@@ -238,16 +238,13 @@ export function templateView(ctx: ViewContext): View {
       templateDrafts.remove(name);
       await edit(source.content, source.version, source.content);
     }
-    const action = (label: string, run: () => void, cls = "") => h("button", { type: "button", class: `small-button ${cls}`.trim(), onclick: run }, label);
+    // Renaming and deleting are on the name in the top bar, as for a note; Default and Journal,
+    // which have neither, get Reset here instead.
     bar.replaceChildren(
       h("p", { class: "settings-note" }, USES[name] ? `${USES[name]} ` : "", "Type {{ for a placeholder."),
-      h(
-        "div",
-        { class: "template-actions" },
-        ...(builtIn !== null
-          ? [action("Reset to built-in…", confirmReset)]
-          : [action("Rename…", showRenameDialog), action("Delete…", showDeleteDialog, "danger")]),
-      ),
+      ...(builtIn !== null
+        ? [h("div", { class: "template-actions" }, h("button", { type: "button", class: "small-button", onclick: confirmReset }, "Reset to built-in…"))]
+        : []),
     );
   }
 

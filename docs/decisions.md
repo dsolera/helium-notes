@@ -1291,3 +1291,7 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **Drawn** as the folder suggestions (`.suggest-list`): fixed to the screen under the field, above it when there is more room there (a phone's keyboard), inside the dialog so the dialog's top layer does not hide it. The typed part in bold now keeps the row's colour (it took the headings' colour from the global `b` rule, grey on the chosen row, in the folder suggestions too).
 * **Not the editor's query blocks:** a ```` ```query ```` body in the editor gets no suggestions; the Widget dialog (Configure…) has them.
 
+## Template rename and delete from the name only (2026-12-10)
+
+* **What** (0.76.8, the user's request: decide which of the two to keep): a template's Rename… and Delete… buttons above the editor are gone; tapping its name in the top bar opens the "Rename or delete" dialog, as it already did. Once notes could be renamed and deleted while editing ("Renaming and deleting while editing"), the two did the same thing on the same page.
+* **Why the name:** it is how notes do it, in view mode and while editing, so one gesture works everywhere; the buttons were the template page's own way. Reset to built-in… stays above the editor for Default and Journal, which cannot be renamed or deleted and whose name in the top bar does nothing.

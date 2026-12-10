@@ -285,7 +285,7 @@ Home (`/`) shows the note `Home.md` at the top of `/data/notes/`. Edit it like a
 
 ### Templates
 
-New notes (the `+` in the top bar) can start from a template: a Markdown file in `/data/templates/`, named as it should appear (`Meeting.md` shows as "Meeting"). Tags written in a template are the new note's tags. **Settings** → **Templates** lists them, creates them (empty, or as a copy of another), and opens each in the note editor, without a view mode, saved as it is typed; Rename… and Delete…, above the editor, rename or delete it. Default and Journal are always listed, and can be edited but neither renamed nor deleted: their **Reset to built-in…** puts back what Markling started with. The files can still be edited with any editor. Placeholders, filled when the note is created (type `{{` in the editor for the list):
+New notes (the `+` in the top bar) can start from a template: a Markdown file in `/data/templates/`, named as it should appear (`Meeting.md` shows as "Meeting"). Tags written in a template are the new note's tags. **Settings** → **Templates** lists them, creates them (empty, or as a copy of another), and opens each in the note editor, without a view mode, saved as it is typed; tapping its name in the top bar renames or deletes it, as for a note. Default and Journal are always listed, and can be edited but neither renamed nor deleted: their **Reset to built-in…** puts back what Markling started with. The files can still be edited with any editor. Placeholders, filled when the note is created (type `{{` in the editor for the list):
 
 | Placeholder | Becomes |
 | --- | --- |
