@@ -28,7 +28,7 @@ export function deleteIndexFiles(dataDir: string): boolean {
 }
 
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 /** The schema. */
 export const SCHEMA = `

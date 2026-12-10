@@ -2491,6 +2491,19 @@ button.danger {
 }
 
 /*
+ * YAML frontmatter (shared/frontmatter.ts): folded under a dimmed Properties line, then one
+ * line of pills per property, close together as lines are rather than apart as paragraphs.
+ */
+.markdown details.frontmatter > summary {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.markdown details.frontmatter > p {
+  margin: 0;
+}
+
+/*
  * Code colours: token classes from @lezer/highlight's classHighlighter, used in view mode
  * (code-highlight.ts) and in the editor (editor.ts). Scoped to code blocks in view mode and to
  * the editor, and limited to code tokens, so Markdown text in the editor keeps its own styles.

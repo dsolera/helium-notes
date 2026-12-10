@@ -39,7 +39,8 @@ function lineKind(tree: Tree, pos: number): BlockKind | "code" {
   for (let node: Node | null = tree.resolve(pos, 1); node; node = node.parent) {
     if (/^(ATXHeading[1-6]|SetextHeading[12])$/.test(node.name)) return "heading";
     if (node.name === "HorizontalRule") return "rule";
-    if (node.name === "FencedCode" || node.name === "CodeBlock") return "code";
+    // A frontmatter's blank lines are part of its YAML, as a code block's are code.
+    if (node.name === "FencedCode" || node.name === "CodeBlock" || node.name === "Frontmatter") return "code";
   }
   return "block";
 }

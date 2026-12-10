@@ -203,6 +203,18 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * Changes never silently overwrite a newer version (requirement 6): changing, moving or deleting a note needs the version it was read at (`If-Match`), and creating one never replaces a note that exists. Renaming or moving a note or a file updates the links to it (requirement 15). Home cannot be renamed, moved or deleted (requirement 4).
     * Documented in `docs/api.md`, with examples. `v1` only grows; anything that would break a client waits for `v2`.
 
+### Frontmatter
+
+*Built (0.78.0). The design is in [decisions.md](decisions.md), "YAML frontmatter as data".*
+
+44. A note may start with **YAML frontmatter**, as Obsidian, Hugo, Jekyll and other tools write it: a `---` line at the very top, a YAML mapping, and a closing `---` (or `...`) line. Markling reads it as **data only**, mostly for notes brought in from elsewhere (an import, a synced folder):
+    * In view mode it is not drawn as a rule and a heading, as plain Markdown would draw it, nor listed in the table of contents: it is a folded section, **Properties**, closed, with one line per key holding its values as the attribute pills of requirement 19 (`created: 2025-03-14`), a list giving one pill per item.
+    * Each key is an **attribute of the note** (19, 20), its values as written (`1.50` stays `1.50`), searched as any other (`status:draft`, `created>2025-01-01`, `has:author`); a key with spaces is written with `-` instead (`Due date` is `due-date`). `tags` (or `tag`), a list or one string of words separated by commas or spaces, `#` or not, gives the note's **hashtags** (16, 17), found by `#tag` searches, counted by the tags widget and suggested while editing.
+    * Values that are neither (nested mappings, lists of them, keys that cannot be attribute names, words that cannot be tags) are not shown, but their words are found by a search, as comments are (8).
+    * Values are text: Markdown, links and tags inside them are not read (`related: "[[Ideas]]"` is not a link, and a rename does not update it).
+    * Nothing in it changes how Markling behaves: no key sets the title, aliases, a template or anything else. Attributes with a meaning of their own keep it, as they would anywhere in the note (a `due` key is the note's due date, a `location` opens a map). Markling never writes or rewrites it; it is edited as text in the editor, where its `---` lines and keys are dimmed.
+    * A block that does not qualify (not on the first line, not closed, not a YAML mapping) is Markdown, as before. A mapping with a mistake in it still qualifies, with what can be read of it, so a key being typed (its colon not there yet) does not turn the block into a heading for a moment.
+
 ## Technical requirements
 
 ### Packaging and deployment

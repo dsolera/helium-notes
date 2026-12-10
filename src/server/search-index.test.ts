@@ -48,7 +48,7 @@ test("the schema is pinned to its version: change one, change the other", () => 
   // would leave existing indexes without the change (tables or columns missing). When this
   // fails: bump SCHEMA_VERSION, then update both values here.
   const hash = new Bun.CryptoHasher("sha256").update(SCHEMA).digest("hex").slice(0, 16);
-  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 15, hash: "0b1042f57550afac" });
+  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 16, hash: "0b1042f57550afac" });
 });
 
 describe("building", () => {
@@ -600,6 +600,23 @@ describe("attributes and tasks", () => {
     expect(find(index, "status:active").results[0]!.snippet).toBe(`${MARK_START}status: active${MARK_END}`);
     // Files have no attributes.
     expect(find(index, "status:active").files).toEqual([]);
+  });
+
+  test("frontmatter: its keys are attributes and its tags hashtags; nested values found as text", async () => {
+    const file = join(notesDir, "Imported.md");
+    await writeFile(file, "---\ntitle: Seed swap\ntags: [garden, events/spring]\nstatus: planned\nhost:\n  name: Quillfeather\n---\nBring #seeds\n");
+    try {
+      const index = openIndex();
+      await index.ready;
+      expect(notes(index, "status:planned")).toEqual(["Imported"]);
+      expect(notes(index, `title:"Seed swap"`)).toEqual(["Imported"]);
+      expect(notes(index, "#events")).toEqual(["Imported"]);
+      expect(notes(index, "#garden #seeds")).toEqual(["Imported"]);
+      expect(notes(index, "quillfeather")).toEqual(["Imported"]);
+      expect(find(index, "status:planned").results[0]!.line).toBe(3);
+    } finally {
+      await rm(file);
+    }
   });
 
   test("near: notes and tasks with a location within a distance", async () => {

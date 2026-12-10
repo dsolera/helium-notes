@@ -1,6 +1,7 @@
 /** Markdown syntax the editor's parser (@lezer/markdown) needs on top of GFM. */
 import { styleTags, Tag, tags as t } from "@lezer/highlight";
 import type { BlockContext, Element, MarkdownConfig } from "@lezer/markdown";
+import { readFrontmatter } from "../shared/frontmatter";
 import { commentLength, detailsOpenLine, INLINE_TAGS, inlineTag, isDetailsClose, summaryLine } from "../shared/html-tags";
 
 /** Text inside `==highlight==`. */
@@ -275,3 +276,46 @@ function summaryMarks(cx: BlockContext, from: number, text: string): Element[] {
     cx.elt("AllowedTag", from + close, from + close + "</summary>".length),
   ];
 }
+
+/** The most of the note read to find where a frontmatter ends. */
+const FRONTMATTER_READ = 200_000;
+
+/**
+ * YAML frontmatter at the top of the note, found by view mode's rule (shared/frontmatter.ts),
+ * so a block that is not one stays Markdown in both: a `Frontmatter` block, its `---` lines
+ * (`FrontmatterMark`) and its top-level keys (`FrontmatterKey`) dimmed, its values plain text.
+ */
+export const Frontmatter: MarkdownConfig = {
+  defineNodes: [
+    { name: "Frontmatter", block: true },
+    { name: "FrontmatterMark", style: t.processingInstruction },
+    { name: "FrontmatterKey", style: t.meta },
+  ],
+  parseBlock: [
+    {
+      name: "Frontmatter",
+      before: "HorizontalRule",
+      parse(cx, line) {
+        // Depth 1: in the document itself, not in a quote or a list.
+        if (cx.lineStart !== 0 || cx.depth !== 1 || line.next !== 45 /* - */) return false;
+        // The parser's input is not public; the whole frontmatter is needed to know it is one.
+        const input = (cx as unknown as { input: { length: number; read(from: number, to: number): string } }).input;
+        const front = readFrontmatter(input.read(0, Math.min(input.length, FRONTMATTER_READ)));
+        if (!front) return false;
+        const marks: Element[] = [];
+        let end = 0;
+        for (let n = 0; n < front.lines; n++) {
+          if (n && !cx.nextLine()) break;
+          const from = cx.lineStart;
+          end = from + line.text.length;
+          const key = /^([^\s#:-][^:]*):(?=\s|$)/.exec(line.text);
+          if (n === 0 || n === front.lines - 1) marks.push(cx.elt("FrontmatterMark", from, end));
+          else if (key) marks.push(cx.elt("FrontmatterKey", from, from + key[0].length));
+        }
+        cx.nextLine();
+        cx.addElement(cx.elt("Frontmatter", 0, end, marks));
+        return true;
+      },
+    },
+  ],
+};

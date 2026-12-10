@@ -199,3 +199,35 @@ describe("HTML tags", () => {
     expect(note.hidden).toBe("secret\nwords");
   });
 });
+
+describe("frontmatter", () => {
+  test("its keys are the note's attributes, its tags hashtags, on their own lines; nested values hidden", () => {
+    const note = extract("---\ntitle: Garden plan\ntags: [garden, projects/veg]\ndue: 2027-01-10\nauthor:\n  name: Anna\n---\n# Plan\n\n- [ ] Dig #beds\n");
+    expect(note.attributes).toEqual([
+      { name: "title", value: "Garden plan", line: 1, itemLine: null, context: "title: Garden plan" },
+      { name: "due", value: "2027-01-10", line: 3, itemLine: null, context: "due: 2027-01-10" },
+    ]);
+    expect(note.tags).toEqual([
+      { tag: "garden", line: 2, context: "#garden #projects/veg" },
+      { tag: "projects/veg", line: 2, context: "#garden #projects/veg" },
+      { tag: "beds", line: 9, context: "Dig #beds" },
+    ]);
+    expect(note.text).toBe("title: Garden plan\n#garden #projects/veg\ndue: 2027-01-10\nPlan\nDig #beds");
+    expect(note.textLines).toEqual([1, 2, 3, 7, 9]);
+    expect(note.hidden).toBe("author\nname\nAnna");
+    expect(note.tasks.map((t) => t.due)).toEqual([null]);
+  });
+
+  test("its values are data: no links, tags or Markdown inside them", () => {
+    const note = extract("---\nrelated: '[[Ideas]]'\nnote: '**bold** #word'\n---\n");
+    expect(note.links).toEqual([]);
+    expect(note.tags).toEqual([]);
+    expect(note.attributes.map((a) => a.value)).toEqual(["[[Ideas]]", "**bold** #word"]);
+  });
+
+  test("not one: Markdown as before", () => {
+    const note = extract("---\n\nSome text #tag\n\n---\n");
+    expect(note.text).toBe("Some text #tag");
+    expect(note.tags.map((t) => t.tag)).toEqual(["tag"]);
+  });
+});

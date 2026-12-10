@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 import { GFM, parser } from "@lezer/markdown";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import { getStyleTags, tags } from "@lezer/highlight";
-import { Attribute, Embed, Hashtag, Highlight, HtmlTags, PlainCodeBlocks, TaskStates } from "./markdown-syntax";
+import { Attribute, Embed, Frontmatter, Hashtag, Highlight, HtmlTags, PlainCodeBlocks, TaskStates } from "./markdown-syntax";
 
-const md = parser.configure([GFM, Highlight, Hashtag, Attribute, Embed, TaskStates, HtmlTags]);
+const md = parser.configure([GFM, Frontmatter, Highlight, Hashtag, Attribute, Embed, TaskStates, HtmlTags]);
 
 /** The text of every Highlight node, as the editor would style it. */
 function highlights(src: string): string[] {
@@ -220,4 +220,43 @@ test("the editor marks comments, autolinks stay links, and a section's lines are
     "AllowedTag:</details>",
   ]);
   expect(editorHtml("<details><summary>S</summary>")).toEqual(["AllowedTag:<details>", "AllowedTag:<summary>", "AllowedTag:</summary>"]);
+});
+
+test("the editor finds the same frontmatter as view mode, its marks and keys dimmed", () => {
+  const view = createParser();
+  const cases = [
+    "---\ntitle: Plan\ntags: [a, b]\n\nauthor:\n  name: Anna\n---\n# Plan",
+    "---\n---\ntext",
+    "---\na: b\n...\n",
+    "---\n\nSome text\n\n---\n",
+    "---\na: b: c\n---",
+    "---\ntitle: Plan\nsta\n---\n# Plan",
+    "---\ntitle: Plan\nrooms: [Kitchen\n---",
+    "---\nSome text\n---",
+    "Intro\n---\na: b\n---",
+    "> ---\n> a: b\n> ---",
+    "---\na: b",
+  ];
+  for (const src of cases) {
+    const tokens = view.parse(src, {});
+    // Lines it takes in view mode: the map of its tokens, or of the first block after an empty one.
+    const front = tokens.find((t) => t.type === "frontmatter_open");
+    const first = tokens[0]?.map?.[0] ?? 0;
+    const viewLines = front ? front.map![1] : first > 0 ? first : 0;
+    let editorLines = 0;
+    md.parse(src).iterate({
+      enter(node) {
+        if (node.name === "Frontmatter") editorLines = src.slice(0, node.to).split("\n").length;
+      },
+    });
+    expect({ src, lines: editorLines }).toEqual({ src, lines: viewLines });
+  }
+  const marks: string[] = [];
+  const src = "---\ntitle: Plan\nlist:\n  - x: y\n---";
+  md.parse(src).iterate({
+    enter(node) {
+      if (node.name.startsWith("Frontmatter") && node.name !== "Frontmatter") marks.push(`${node.name} ${src.slice(node.from, node.to)}`);
+    },
+  });
+  expect(marks).toEqual(["FrontmatterMark ---", "FrontmatterKey title:", "FrontmatterKey list:", "FrontmatterMark ---"]);
 });

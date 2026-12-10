@@ -52,6 +52,7 @@ import {
   attributeOpenTag,
   attributeTag,
   Embed,
+  Frontmatter,
   Hashtag,
   hashtagTag,
   PlainCodeBlocks,
@@ -420,7 +421,7 @@ export function createEditor(
           base: markdownLanguage,
           codeLanguages: languages,
           completeHTMLTags: false,
-          extensions: [Highlight, Hashtag, Attribute, Embed, TaskStates, PlainCodeBlocks, HtmlTags],
+          extensions: [Frontmatter, Highlight, Hashtag, Attribute, Embed, TaskStates, PlainCodeBlocks, HtmlTags],
         }),
         // After #, the tags of every note, most used first (tag-completion.ts). After [[ or ![[,
         // the notes and files (link-completion.ts). After a list marker and [, the task boxes

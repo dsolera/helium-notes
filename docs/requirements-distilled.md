@@ -105,6 +105,10 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 43. `/api/v1`, opt-in (`rest.enabled`, or its Settings switch; off there, its tokens revoked), same tokens: CRUD for notes and files, search, tags, backlinks, quick capture, append. `If-Match` for changes, never overwriting; documented in `docs/api.md`; `v1` only grows. Built (0.75.0).
 
+### Frontmatter (built)
+
+44. YAML frontmatter at the very top (`---`, a mapping, errors allowed, `---` or `...`) is data only: folded under Properties as attribute pills; keys are note attributes (spaces as `-`, values as written), `tags`/`tag` its hashtags; other values hidden but searchable; values never parsed as Markdown; no key changes behaviour (special attributes keep theirs); never written by Markling; anything else stays Markdown. Built (0.78.0).
+
 ## Technical requirements
 
 ### Packaging and deployment

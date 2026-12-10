@@ -1,4 +1,5 @@
 import MarkdownIt, { type Delimiter, type StateBlock, type StateCore, type StateInline, type Token } from "markdown-it";
+import { readFrontmatter } from "./frontmatter";
 import { commentLength, commentText, detailsOpenLine, inlineTag, isDetailsClose, summaryLine, type InlineTag } from "./html-tags";
 import { embedPath, resolveRelative, wikilinkPath } from "./links";
 import { parseDate } from "./values";
@@ -13,6 +14,7 @@ import { taskState, type TaskState } from "./task-state";
  * not parsed as HTML (`html: false`), so it is shown as text, except a few tags (html-tags.ts):
  * `html_tag` tokens for the inline ones, `details_*` and `summary_*` for folded sections, and
  * `html_comment`. Each must be closed (inline ones in their paragraph) or it is text again.
+ * YAML frontmatter at the top (frontmatter.ts) is a folded section of attributes and hashtags.
  */
 export function createParser() {
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
@@ -23,6 +25,10 @@ export function createParser() {
   md.inline.ruler.before("emphasis", "mark", markTokenize);
   md.inline.ruler2.before("emphasis", "mark", markPostProcess);
   md.inline.ruler.before("html_inline", "html_tag", htmlTagRule);
+  md.block.ruler.before("table", "frontmatter", frontmatterRule);
+  md.renderer.rules.frontmatter_open = () => '<details class="frontmatter"><summary>Properties</summary>\n';
+  md.renderer.rules.frontmatter_close = () => "</details>\n";
+  md.renderer.rules.frontmatter_hidden = () => "";
   md.block.ruler.before("html_block", "details", detailsRule, { alt: ["paragraph", "reference", "blockquote", "list"] });
   md.core.ruler.after("block", "split_lists", splitListsRule);
   md.core.ruler.after("split_lists", "details_balance", detailsBalanceRule);
@@ -218,6 +224,7 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
   for (const block of md.parse(source, {})) {
     // Inline tokens in table cells have no line of their own: they use their row's.
     if (block.map) blockLine = block.map[0];
+    if (block.type === "frontmatter_hidden") hidden.push(block.content);
     if (block.type === "list_item_open") {
       items.push({ line: block.map?.[0] ?? blockLine, task: null });
       continue;
@@ -736,6 +743,51 @@ function detailsRule(state: StateBlock, startLine: number, endLine: number, sile
     }
   }
   state.line = next;
+  return true;
+}
+
+/**
+ * YAML frontmatter (frontmatter.ts), at the very top of the note: `frontmatter_open`, then a
+ * paragraph for each property, on its key's line, holding its values as `attribute` or
+ * `hashtag` tokens (so the index and the view read them as written in the note), then
+ * `frontmatter_hidden` with the values that are neither, and `frontmatter_close`. Nothing at
+ * all for one with nothing in it. Its values are data: never parsed as Markdown.
+ */
+function frontmatterRule(state: StateBlock, startLine: number, _endLine: number, silent: boolean): boolean {
+  if (startLine !== 0 || state.level !== 0 || state.bMarks[0] !== 0 || state.sCount[0] !== 0) return false;
+  const front = readFrontmatter(state.src);
+  if (!front) return false;
+  if (silent) return true;
+  const push = (type: string, nesting: 1 | 0 | -1, map: [number, number]) => {
+    const token = state.push(type, nesting ? "details" : "", nesting);
+    token.map = map;
+    token.block = true;
+    return token;
+  };
+  const all: [number, number] = [0, front.lines];
+  if (front.properties.length || front.hidden.length) {
+    push("frontmatter_open", 1, all);
+    const sides = { touchesStart: false, touchesEnd: false };
+    for (const property of front.properties) {
+      const map: [number, number] = [property.line, property.line + 1];
+      const open = state.push("paragraph_open", "p", 1);
+      open.map = map;
+      const inline = state.push("inline", "", 0);
+      inline.map = map;
+      inline.content = "";
+      inline.children = [];
+      property.values.forEach((value, i) => {
+        if (i) inline.children!.push(Object.assign(new state.Token("text", "", 0), { content: " " }));
+        const token = new state.Token(property.kind === "tags" ? "hashtag" : "attribute", "", 0);
+        token.meta = property.kind === "tags" ? { tag: value, ...sides } : { name: property.name, value, ...sides };
+        inline.children!.push(token);
+      });
+      state.push("paragraph_close", "p", -1);
+    }
+    if (front.hidden.length) push("frontmatter_hidden", 0, all).content = front.hidden.join("\n");
+    push("frontmatter_close", -1, all);
+  }
+  state.line = front.lines;
   return true;
 }
 
