@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 import { GFM, parser } from "@lezer/markdown";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import { getStyleTags, tags } from "@lezer/highlight";
-import { Attribute, Embed, Frontmatter, Hashtag, Highlight, HtmlTags, PlainCodeBlocks, TaskStates } from "./markdown-syntax";
+import { Attribute, Embed, Frontmatter, Hashtag, Highlight, HtmlTags, PlainCodeBlocks, TaskStates, Wikilink } from "./markdown-syntax";
 
-const md = parser.configure([GFM, Frontmatter, Highlight, Hashtag, Attribute, Embed, TaskStates, HtmlTags]);
+const md = parser.configure([GFM, Frontmatter, Highlight, Hashtag, Attribute, Wikilink, Embed, TaskStates, HtmlTags]);
 
 /** The text of every Highlight node, as the editor would style it. */
 function highlights(src: string): string[] {
@@ -95,41 +95,64 @@ test("the editor finds the same attributes as view mode", () => {
   for (const src of cases) expect(editorAttributes(src)).toEqual(viewAttributes(src));
 });
 
-/** What the editor marks as a link (`[x]` inside `[[x]]` or `![[x]]`), and its marks. */
+/** What the editor marks as a link or an image, with its marks in brackets. */
 function editorLinks(src: string): string[] {
   const found: string[] = [];
   md.parse(src).iterate({
     enter(node) {
       if (node.name === "Link" || node.name === "Image") found.push(`${node.name} ${src.slice(node.from, node.to)}`);
+      if (node.name === "LinkMark") found.push(`(${src.slice(node.from, node.to)})`);
     },
   });
   return found;
 }
 
-test("the editor marks embeds the way it marks wikilinks, where view mode finds them", () => {
-  expect(editorLinks("[[Ideas]] ![[seedlings.png]] ![[seed list.txt|the list]]")).toEqual([
-    "Link [Ideas]",
-    "Link [seedlings.png]",
-    "Link [seed list.txt|the list]",
+test("the editor marks a wikilink's and an embed's brackets as one pair", () => {
+  expect(editorLinks("[[Ideas]] ![[seedlings.png]] [[Garden plan#Seeds|seed #list]]")).toEqual([
+    "Link [[Ideas]]",
+    "([[)",
+    "(]])",
+    "Image ![[seedlings.png]]",
+    "(![[)",
+    "(]])",
+    "Link [[Garden plan#Seeds|seed #list]]",
+    "([[)",
+    "(]])",
   ]);
-  const cases = ["![[a.png]] and ![[b c.pdf|x]]", "`![[code.png]]`", "![[|x]] ![[a\nb.png]]", "- [ ] ![[task.png]]", "| ![[cell.png]] |\n| - |"];
-  // An embed: a link right after `![` that is not inside an image (lezer's own reading of `![[…]]`).
-  const embeds = (src: string) => {
+  // Not a tag inside, as in view mode.
+  expect(editorTags("[[Ideas|#x]]")).toEqual([]);
+  expect(editorLinks("![alt](x.png) [text](https://a.b)")).toEqual(["Image ![alt](x.png)", "(![)", "(])", "(()", "())", "Link [text](https://a.b)", "([)", "(])", "(()", "())"]);
+});
+
+test("the editor finds wikilinks and embeds where view mode does", () => {
+  const cases = [
+    "![[a.png]] and ![[b c.pdf|x]] and [[Note]] and [[Folder/Note|text]]",
+    "`![[code.png]]` `[[Code]]`",
+    "![[|x]] ![[a\nb.png]] [[a\nb]] [[]] [[ ]] [[|x]] [[a [b] c]]",
+    "- [ ] ![[task.png]] [[Task note]]",
+    "| ![[cell.png]] | [[Cell]] |\n| - | - |",
+    "[[Unclosed and [[Closed]]",
+  ];
+  const editor = (src: string) => {
     const found: string[] = [];
-    let image = -1;
     md.parse(src).iterate({
       enter(node) {
-        if (node.name === "Image") image = node.to;
-        else if (node.name === "Link" && node.from >= image && src.slice(node.from - 2, node.from) === "![") {
-          found.push(src.slice(node.from + 1, node.to - 1).split("|")[0]!.trim());
-        }
+        // Lezer's own reading of what is left (`![[|x]]`, an image of `[|x]`) has a one-bracket mark.
+        const mark = node.node.firstChild;
+        const open = mark?.name === "LinkMark" ? src.slice(mark.from, mark.to) : "";
+        const text = src.slice(node.from, node.to);
+        if (node.name === "Image" && open === "![[") found.push(`embed ${text.slice(3, -2).split("|")[0]!.trim()}`);
+        else if (node.name === "Link" && open === "[[") found.push(`wikilink ${text.slice(2, -2).split("|")[0]!.trim()}`);
       },
     });
-    return found;
+    // View mode reads `[[|x]]` as a wikilink too, but extractNote leaves out a link to no target.
+    return found.filter((f) => !f.endsWith(" "));
   };
-  const viewEmbeds = (src: string) => extractNote(viewParser, src, "Note").links.filter((l) => l.kind === "embed").map((l) => l.target);
-  for (const src of cases) expect(embeds(src)).toEqual(viewEmbeds(src));
-  expect(editorLinks("![alt](x.png)")).toEqual(["Image ![alt](x.png)"]);
+  const view = (src: string) =>
+    extractNote(viewParser, src, "Note")
+      .links.filter((l) => l.kind === "embed" || l.kind === "wiki")
+      .map((l) => `${l.kind === "wiki" ? "wikilink" : "embed"} ${l.target}`);
+  for (const src of cases) expect(editor(src)).toEqual(view(src));
 });
 
 test("tasks in progress and cancelled have task markers, like [ ] and [x]", () => {

@@ -4,7 +4,7 @@
  * blocks that name a language; each grammar is loaded the first time it is needed.
  *
  * Tokens get the `tok-*` classes of @lezer/highlight's classHighlighter, which the editor uses
- * too; the colours are in styles.css.
+ * too; the colours are in styles.css. Markdown is read as Markling reads notes (markdown-code.ts).
  */
 import { LanguageDescription } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
@@ -23,14 +23,15 @@ export async function highlightCodeBlocks(root: HTMLElement): Promise<void> {
       const name = blockLanguage(code);
       const description = name ? LanguageDescription.matchLanguageName(languages, name) : null;
       if (!description) return;
-      let support;
+      let language;
       try {
-        support = await description.load();
+        // Markdown as Markling reads it, with its wikilinks, embeds, tags and attributes.
+        language = description.name === "Markdown" ? (await import("./markdown-code")).noteMarkdown() : (await description.load()).language;
       } catch {
         return; // Offline or failed to load: the block stays plain.
       }
       const text = code.textContent ?? "";
-      const tree = support.language.parser.parse(text);
+      const tree = language.parser.parse(text);
       const out = document.createDocumentFragment();
       // Text is added as text nodes, never parsed as HTML.
       highlightCode(

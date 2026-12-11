@@ -14,7 +14,6 @@ import { repeatCompletion, repeatValueAt } from "./repeat-completion";
 import { configureWidget, widgetCompletion, widgetMistakesPlugin, widgetValueAt } from "./widget-completion";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, moveLineDown, moveLineUp, redo, redoDepth, simplifySelection, undo, undoDepth } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { languages } from "@codemirror/language-data";
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { EditorState, Prec, type TransactionSpec } from "@codemirror/state";
 import { crosshairCursor, drawSelection, EditorView, keymap, type KeyBinding } from "@codemirror/view";
@@ -46,22 +45,8 @@ import { linkCompletion } from "./link-completion";
 import { placeholderCompletion, placeholderMarks } from "./placeholder-completion";
 import { tagCompletion, type TagCount } from "./tag-completion";
 import { changedRange } from "./text-diff";
-import {
-  Attribute,
-  attributeCloseTag,
-  attributeNameTag,
-  attributeOpenTag,
-  attributeTag,
-  Embed,
-  Frontmatter,
-  Hashtag,
-  hashtagTag,
-  PlainCodeBlocks,
-  Highlight,
-  HtmlTags,
-  highlightTag,
-  TaskStates,
-} from "./markdown-syntax";
+import { fenceLanguage, NOTE_SYNTAX } from "./markdown-code";
+import { attributeCloseTag, attributeNameTag, attributeOpenTag, attributeTag, Frontmatter, hashtagTag, highlightTag } from "./markdown-syntax";
 
 /** The actions of the formatting toolbar. */
 export type EditorAction =
@@ -427,14 +412,15 @@ export function createEditor(
           ]),
         ),
         // Code blocks are coloured by their language's grammar, loaded when first used, with the
-        // same classes and colours as in view mode (code-highlight.ts).
+        // same classes and colours as in view mode (code-highlight.ts); Markdown by Markling's own
+        // (markdown-code.ts).
         // HTML: only the tags view mode allows are marked, the rest is text (HtmlTags), and `<`
         // offers no HTML tags.
         markdown({
           base: markdownLanguage,
-          codeLanguages: languages,
+          codeLanguages: fenceLanguage,
           completeHTMLTags: false,
-          extensions: [Frontmatter, Highlight, Hashtag, Attribute, Embed, TaskStates, PlainCodeBlocks, HtmlTags],
+          extensions: [Frontmatter, ...NOTE_SYNTAX],
         }),
         // After #, the tags of every note, most used first (tag-completion.ts). After [[ or ![[,
         // the notes and files (link-completion.ts). After a list marker and [, the task boxes
