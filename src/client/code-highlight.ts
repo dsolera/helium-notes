@@ -7,7 +7,7 @@
  * too; the colours are in styles.css. Markdown is read as Markling reads notes (markdown-code.ts).
  */
 import { LanguageDescription } from "@codemirror/language";
-import { languages } from "@codemirror/language-data";
+import { codeLanguages as languages } from "./code-language-list";
 import { classHighlighter, highlightCode } from "@lezer/highlight";
 
 /** The language named by a `language-xxx` class (markdown-it sets it from the fence's info). */

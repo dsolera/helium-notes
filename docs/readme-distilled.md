@@ -8,7 +8,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 
 | Section | Holds | Update when |
 |---|---|---|
-| Intro | Feature list; links to Requirements and the decisions | A major feature lands |
+| Intro | Feature list (diagrams included); links to Requirements and the decisions | A major feature lands |
 | Run the image | The `/data` volume, Settings saving into `config.yaml`, backup by ZIP download; Compose (`compose.image.yaml`) and `docker run` commands | Ports, volumes, env vars or startup change (both setups, always) |
 | First run and password | Setup code in the log; `reset-password` and `reindex` for both setups | The CLI commands change |
 | Environment variables table | `MARKLING_PORT`, `MARKLING_DATA_DIR`, `PUID`/`PGID`, `MARKLING_TRUSTED_PROXIES`, `TZ` | A variable is added or changes meaning |
@@ -19,6 +19,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Notes and editing | Edit/Done, autosave, conflicts, toolbars, moving list items, tables, Find and replace, column selection, New note, rename/move/delete, footer, TOC, code blocks, HTML tags | Editing or note-level actions change |
 | Tags and attributes | Tags, attributes, YAML frontmatter (read as attributes and tags), `location` and the `maps` option | Syntax, frontmatter or the map option changes |
 | Links and images | Table of link and embed syntax; resolution rules | Link syntax or resolution changes |
+| Diagrams | Mermaid blocks, turning them on (Settings → Notes, `mermaid.enabled`), how they look, errors and offline, agents' diagrams checked | Diagram behaviour or the option changes |
 | Tasks and due dates | Task states, due/repeat suggestions, date formats, `[done: …]`, repeats, shopping lists (`[tasks: done last]`), the due dot, notifications (all in Settings → Notifications; `notifications.time`) | Task behaviour or notifications change |
 | Search and widgets | **The full query syntax table**; `query` and `tags` widget settings, suggestions, Widget dialog, Fix… | Any change to `query.ts` or widget settings (keep Help in step too) |
 | Attachments | Attaching, `.md` and ZIP drops, the attachment manager | Attaching or the manager change |

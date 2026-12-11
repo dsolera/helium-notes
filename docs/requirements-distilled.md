@@ -114,6 +114,10 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 45. `[tasks: done last]` on a note (or `tasks: done last` in its frontmatter): every bulleted list shows its open items first (open, in progress, plain), then its done and cancelled tasks, each group in the note's order (unticking puts a task back in its place); items move with their sub-items, sub-lists ordered too; numbered lists unchanged; view mode and offline only, the file never reordered; a tick stays a moment, then moves (several ticks move together); from five closed items they fold under `N done`, closed at first, kept open once opened, opened by a link to a line in it. Built (0.79.0; fold 0.79.1).
 
+### Diagrams (built)
+
+46. ```` ```mermaid ```` blocks drawn as Mermaid diagrams in view mode, opt-in (`mermaid.enabled`, or its Settings switch; off, code blocks; the files the same): app colours by theme, the one font, own size scrolling sideways; unreadable or offline, the code with Mermaid's message; no HTML, styles or scripts from a diagram, its settings unable to change labels, theme or font; source coloured in the editor. Through MCP, instructions say how, and writes answer `warnings` (fence line, message), saving anyway. Built (0.82.0).
+
 ## Technical requirements
 
 ### Packaging and deployment

@@ -1,5 +1,6 @@
 import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { addCopyButtons } from "./code-copy";
+import { drawDiagramsWhenOn } from "./diagram-switch";
 import { field, h } from "./dom";
 import { folderOptions, suggestFolders } from "./folder-suggest";
 import { drafts, type Draft } from "./drafts";
@@ -505,6 +506,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         (m) => m.highlightCodeBlocks(article),
         () => {}, // Offline: code stays plain.
       );
+      drawDiagramsWhenOn(article);
     }
   }
 

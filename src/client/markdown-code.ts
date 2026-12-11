@@ -6,7 +6,7 @@
  * Frontmatter is left out: a code block's first line is not the top of a note.
  */
 import { LanguageDescription, type Language } from "@codemirror/language";
-import { languages } from "@codemirror/language-data";
+import { codeLanguages as languages } from "./code-language-list";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { Attribute, Embed, Hashtag, Highlight, HtmlTags, PlainCodeBlocks, TaskStates, Wikilink } from "./markdown-syntax";
 

@@ -96,6 +96,15 @@ Each answers the note's path and its new `version`. Every change goes through th
 
 A note's `version` changes with its content; `edit_note` and `rename_note` need it back, so they never overwrite a change made meanwhile. Refusals (no such note, an empty search, a search asking for notes and tasks at once) come back as tool errors with a sentence saying what to do.
 
+**Diagrams.** While diagrams are on (Settings → Notes → Diagrams, or `mermaid.enabled` in `config.yaml`; README, "Diagrams"), the server's instructions tell the agent to write Mermaid diagrams in ```` ```mermaid ```` blocks, with plain-text labels, and that Markling sets their theme and font. `create_note`, `edit_note` and `append_to_journal` then check each diagram in what they write, and when Mermaid cannot read one, the answer adds `warnings`: one sentence per diagram, with the line of its opening fence (in the note, or in the text added for an append) and Mermaid's message, which quotes the place.
+
+```json
+{ "path": "Plan", "version": "…", "modified": "…",
+  "warnings": ["Diagram at line 5: Parse error on line 3: | ...rt LR A --> B B -> C | ---------------------^ | Expecting 'SEMI', 'NEWLINE', … got 'MINUS'"] }
+```
+
+The note is saved anyway, so the agent fixes the diagram with `edit_note` from the version answered. Only the syntax is checked: a few mistakes (a gantt task's date) show only when the note is drawn. While diagrams are off, nothing is said about them and nothing is checked.
+
 The search syntax is the one in the README ("Search and widgets") and in the `search` tool's description, which agents read: words, `"phrases"`, `#tags`, `attribute:value`, comparisons (`due<today`), `is:open` and the other task states, `folder:`, `-` to leave out, `OR` and parentheses.
 
 ## Behind Cloudflare

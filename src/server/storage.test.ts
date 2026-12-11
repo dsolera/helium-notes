@@ -67,7 +67,7 @@ test("config.yaml: written again when missing, as the default changes nothing: t
   await ensureDataDirs(dataDir);
   expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe(DEFAULT_CONFIG);
   const warnings: string[] = [];
-  expect(await readSettings(dataDir, (m) => warnings.push(m))).toEqual({ journalFolder: null, ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", mcpEnabled: false, restEnabled: false });
+  expect(await readSettings(dataDir, (m) => warnings.push(m))).toEqual({ journalFolder: null, ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", mermaidEnabled: false, mcpEnabled: false, restEnabled: false });
   expect(warnings).toEqual([]);
 });
 
@@ -75,17 +75,17 @@ test("config.yaml: an existing one is never overwritten", async () => {
   await writeFile(join(dataDir, "config.yaml"), "journal:\n  folder: Diary\n");
   await ensureDataDirs(dataDir);
   expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe("journal:\n  folder: Diary\n");
-  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Diary", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", mcpEnabled: false, restEnabled: false });
+  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Diary", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", mermaidEnabled: false, mcpEnabled: false, restEnabled: false });
 });
 
 test("config.yaml: the commented-out journal lines, uncommented, turn the journal on", async () => {
   await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(journal:|  folder:)/gm, "$1"));
-  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Journal", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", mcpEnabled: false, restEnabled: false });
+  expect(await readSettings(dataDir)).toEqual({ journalFolder: "Journal", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", mermaidEnabled: false, mcpEnabled: false, restEnabled: false });
 });
 
 test("config.yaml: the commented-out ignore lines, uncommented, replace the default list", async () => {
   await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(ignore:|  - )/gm, "$1"));
-  expect(await readSettings(dataDir)).toEqual({ journalFolder: null, ignore: ["@eaDir", "#recycle", "*.tmp"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", mcpEnabled: false, restEnabled: false });
+  expect(await readSettings(dataDir)).toEqual({ journalFolder: null, ignore: ["@eaDir", "#recycle", "*.tmp"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", mermaidEnabled: false, mcpEnabled: false, restEnabled: false });
 });
 
 test("config.yaml: ignore, set empty, skips only dot names; invalid, keeps the default with a warning", async () => {
@@ -141,9 +141,10 @@ test("config.yaml: notifications.time, the commented-out example works; off stop
   expect(warnings).toEqual(['config.yaml: notifications.time must be a time such as "07:30", or off; using 08:00']);
 });
 
-test("config.yaml: the commented-out mcp and rest lines, uncommented, turn agent access and the REST API on", async () => {
-  await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(mcp:|rest:|  enabled:)/gm, "$1"));
+test("config.yaml: the commented-out mcp, rest and mermaid lines, uncommented, turn agent access, the REST API and diagrams on", async () => {
+  await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(mcp:|rest:|mermaid:|  enabled:)/gm, "$1"));
   const settings = await readSettings(dataDir);
+  expect(settings.mermaidEnabled).toBe(true);
   expect(settings.mcpEnabled).toBe(true);
   expect(settings.restEnabled).toBe(true);
 });

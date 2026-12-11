@@ -1,5 +1,6 @@
 import { api } from "./api";
 import { setMapsUrl } from "./maps";
+import { setDiagramsOn } from "./diagram-switch";
 import { noteUrl } from "../shared/links";
 import { editWhenOpened } from "./edit-next";
 import { localDate } from "../shared/values";
@@ -20,6 +21,8 @@ export interface JournalInfo {
   today: string;
   /** Where locations open (`maps` in config.yaml), kept by maps.ts. */
   maps?: string;
+  /** Whether diagrams are drawn (`mermaid.enabled`), kept by diagram-switch.ts. */
+  mermaid?: boolean;
 }
 
 /** The last answer, for the Today button's highlight, and if the server cannot be asked. */
@@ -60,6 +63,7 @@ export async function journalInfo(): Promise<JournalInfo> {
   try {
     known = await api<JournalInfo>("GET", "/api/journal");
     setMapsUrl(known.maps);
+    setDiagramsOn(known.mermaid);
   } catch {
     known = { folder: known?.folder ?? null, today: localDate(new Date()) };
   }

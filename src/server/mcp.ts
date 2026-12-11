@@ -10,6 +10,10 @@
  * read-and-write token, which alone sees them: create_note, edit_note, append_to_journal,
  * rename_note. No tool deletes a note or changes an attachment, so an agent that goes wrong
  * leaves nothing an edit cannot repair; an edit never overwrites a newer version.
+ *
+ * With `mermaid.enabled` on, the instructions say how to write a diagram, and the writes check the
+ * diagrams they hold (diagram-check.ts), answering what Mermaid cannot read as `warnings`: the
+ * note is saved anyway (Requirements: 46).
  */
 import { createMcpHandler, McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import { Hono } from "hono";
@@ -21,6 +25,8 @@ import type { Auth } from "./auth/auth";
 import type { AuthEnv } from "./auth/routes";
 import { requireToken } from "./auth/token-routes";
 import type { TokenInfo } from "./auth/tokens";
+import { checkDiagrams } from "./diagram-check";
+import { readSettings } from "./settings";
 
 /** The path agents connect to. Guarded by a token, not a session (auth/routes.ts, TOKEN_PATHS). */
 export const MCP_PATH = "/api/mcp";
@@ -46,6 +52,9 @@ const SEARCH_SYNTAX = `Searches notes, tasks and files with Markling's query syn
 Example: is:open due<today #garden lists the overdue tasks in notes tagged #garden.
 A search returns notes and files, or tasks (when it has a task term); not notes and tasks at once.`;
 
+const DIAGRAM_INSTRUCTIONS = `
+Diagrams: Markling draws a Mermaid diagram written in a fenced code block that starts with \`\`\`mermaid (flowchart, sequenceDiagram, classDiagram, stateDiagram-v2, erDiagram, gantt, pie, mindmap, timeline, gitGraph, journey, quadrantChart, xychart-beta, sankey-beta, block-beta, architecture-beta, kanban, packet-beta, radar-beta, requirementDiagram, C4Context, treemap-beta). Labels are plain text: HTML in them is shown as written. Put labels with punctuation or brackets in double quotes (A["Seed (big)"]). Markling sets the theme, the font and the layout options, so %%{init}%% and config: settings for them are ignored. A write that holds a diagram Mermaid cannot read answers "warnings", naming the line of its opening fence: the note is saved anyway, so fix the diagram with edit_note.`;
+
 /** A tool's answer: the value as JSON text. */
 function json(value: unknown): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
@@ -60,9 +69,10 @@ function refusal(message: string): CallToolResult {
 const tidyFolder = (folder: string) => folder.trim().replace(/^\/+|\/+$/g, "");
 
 /** The MCP server for one request, its tools working on `store`. */
-export function mcpServer(store: NoteStore, version: string, token: TokenInfo): McpServer {
+export function mcpServer(store: NoteStore, version: string, token: TokenInfo, diagrams = false): McpServer {
   const canWrite = token.scope === "write";
-  const server = new McpServer({ name: "markling", version }, { instructions: INSTRUCTIONS + (canWrite ? WRITE_INSTRUCTIONS : "") });
+  const instructions = INSTRUCTIONS + (canWrite ? WRITE_INSTRUCTIONS : "") + (diagrams ? DIAGRAM_INSTRUCTIONS : "");
+  const server = new McpServer({ name: "markling", version }, { instructions });
   const readOnly = { readOnlyHint: true, openWorldHint: false };
 
   server.registerTool(
@@ -147,7 +157,7 @@ export function mcpServer(store: NoteStore, version: string, token: TokenInfo): 
     async () => json({ tags: tags(store.tags()), indexing: store.indexing }),
   );
 
-  if (canWrite) registerWriteTools(server, store);
+  if (canWrite) registerWriteTools(server, store, diagrams);
   return server;
 }
 
@@ -158,7 +168,16 @@ const CHANGED = (version: string) =>
   `The note changed since you read it (it is now at version ${version}). Read it again with read_note, then redo the change on what it says now.`;
 
 /** The tools that change notes, for a read-and-write token. */
-function registerWriteTools(server: McpServer, store: NoteStore): void {
+function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boolean): void {
+  /**
+   * A write's answer, with `warnings` for the diagrams in `text` Mermaid cannot read, while
+   * diagrams are on: lines counted in `text`, which for an append is the text added.
+   */
+  const written = async (answer: Record<string, unknown>, text: string, added = false): Promise<CallToolResult> => {
+    let warnings = diagrams ? await checkDiagrams(text).catch(() => []) : [];
+    if (added) warnings = warnings.map((w) => w.replace(/^Diagram at line (\d+)/, "Diagram at line $1 of the text added"));
+    return json(warnings.length ? { ...answer, warnings } : answer);
+  };
   const pathField = z.string().min(1).max(1000).describe('The note\'s path, without ".md": "Projects/Garden plan"');
   const content = z.string().max(5 * 1024 * 1024);
 
@@ -175,7 +194,7 @@ function registerWriteTools(server: McpServer, store: NoteStore): void {
       const clean = tidyPath(path);
       if (!validNotePath(clean)) return refusal(`"${clean}" cannot be a note's path: no empty, hidden (starting with a dot) or ".." parts.`);
       const saved = await store.save(clean, text, null);
-      if (saved.ok) return json({ path: saved.path, version: saved.version, modified: iso(saved.modified) });
+      if (saved.ok) return written({ path: saved.path, version: saved.version, modified: iso(saved.modified) }, text);
       if (saved.error === "conflict") return refusal(`A note already exists at "${saved.path}". Read it with read_note, then change it with edit_note.`);
       if (saved.error === "too_large") return refusal("The content is too large: 5 MB at most.");
       return refusal(`"${clean}" cannot be a note's path here (a skipped or hidden name, or outside the notes folder).`);
@@ -201,14 +220,14 @@ function registerWriteTools(server: McpServer, store: NoteStore): void {
       if ((text === undefined) === (append === undefined)) return refusal("Give either content (with version) to replace the note, or append to add to its end.");
       if (append !== undefined) {
         const added = await store.append(clean, append);
-        if (added.ok) return json({ path: added.path, version: added.version, modified: iso(added.modified) });
+        if (added.ok) return written({ path: added.path, version: added.version, modified: iso(added.modified) }, append, true);
         if (added.error === "not_found") return refusal(`There is no note at "${clean}". Use create_note to make it.`);
         if (added.error === "too_large") return refusal("The note would be too large: 5 MB at most.");
         return refusal(`"${clean}" is not a note's path.`);
       }
       if (version === undefined) return refusal("Replacing a note needs the version read_note gave you. Read it first.");
       const saved = await store.save(clean, text!, version);
-      if (saved.ok) return json({ path: saved.path, version: saved.version, modified: iso(saved.modified) });
+      if (saved.ok) return written({ path: saved.path, version: saved.version, modified: iso(saved.modified) }, text!);
       if (saved.error === "conflict") {
         return refusal(saved.version === null ? `There is no note at "${clean}". Use create_note to make it.` : CHANGED(saved.version));
       }
@@ -230,7 +249,7 @@ function registerWriteTools(server: McpServer, store: NoteStore): void {
       const today = await store.journalToday();
       if (!today) return refusal("The journal is off. It is turned on in Markling's Settings, by the user.");
       const added = await store.append(today.path, text, today.initial);
-      if (added.ok) return json({ path: added.path, version: added.version, created: added.created, modified: iso(added.modified) });
+      if (added.ok) return written({ path: added.path, version: added.version, created: added.created, modified: iso(added.modified) }, text, true);
       if (added.error === "too_large") return refusal("Today's entry would be too large: 5 MB at most.");
       return refusal(`Today's entry cannot be written at "${today.path}".`);
     },
@@ -281,12 +300,16 @@ function registerWriteTools(server: McpServer, store: NoteStore): void {
  */
 export function mcpRoutes(dataDir: string, auth: Auth, store: NoteStore, version: string) {
   const r = new Hono<AuthEnv & { Variables: { token: TokenInfo } }>();
-  const handler = createMcpHandler((ctx) => mcpServer(store, version, ctx.authInfo?.extra?.token as TokenInfo));
+  const handler = createMcpHandler((ctx) =>
+    mcpServer(store, version, ctx.authInfo?.extra?.token as TokenInfo, ctx.authInfo?.extra?.diagrams === true),
+  );
   r.use("/mcp", requireToken(dataDir, auth, "mcp"));
-  r.all("/mcp", (c) => {
+  r.all("/mcp", async (c) => {
     const token = c.var.token;
+    // Read at every request, as every setting: a change in config.yaml applies at once.
+    const diagrams = (await readSettings(dataDir)).mermaidEnabled;
     return handler.fetch(c.req.raw, {
-      authInfo: { token: "", clientId: token.id, scopes: [token.scope], extra: { token } },
+      authInfo: { token: "", clientId: token.id, scopes: [token.scope], extra: { token, diagrams } },
     });
   });
   return r;

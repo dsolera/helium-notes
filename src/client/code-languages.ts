@@ -1,11 +1,11 @@
 /**
  * The languages a fenced code block can name (```` ```ts ````) and get colours for, in view mode
- * and in the editor (Requirements: 8): those of @codemirror/language-data, found by their name or
+ * and in the editor (Requirements: 8): those of code-language-list.ts, found by their name or
  * an alias (`LanguageDescription.matchLanguageName`). For the editor's suggestions after a fence
  * (widget-completion.ts), so the exact name need not be known.
  */
 import type { LanguageDescription } from "@codemirror/language";
-import { languages } from "@codemirror/language-data";
+import { codeLanguages as languages } from "./code-language-list";
 
 /** A language, and the words that name it after a fence, shortest first. */
 export interface FenceLanguage {

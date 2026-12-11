@@ -21,3 +21,7 @@ test("languages named so first, then those with another name starting so", () =>
   expect(words.indexOf("java")).toBeLessThan(words.indexOf("jade"));
   expect(words.indexOf("js")).toBeLessThan(words.indexOf("jruby"));
 });
+
+test("Mermaid is among them, for diagrams (Requirements: 46)", () => {
+  expect(languagesFor("mer")).toEqual([{ word: "mermaid", name: "Mermaid", others: [] }]);
+});

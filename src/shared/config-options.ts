@@ -20,6 +20,8 @@ export interface ConfigValues {
   maps: string;
   /** When the daily notification of tasks due is sent, HH:MM in TZ, or `off`. */
   "notifications.time": string;
+  /** Whether ```mermaid blocks are drawn as diagrams in view mode, and agents' diagrams checked (Requirements: 46). */
+  "mermaid.enabled": boolean;
   /** Whether the MCP server (`/api/mcp`) answers, for AI agents with a token (Requirements: 42). */
   "mcp.enabled": boolean;
   /** Whether the REST API (`/api/v1`) answers, for scripts with a token (Requirements: 43). */
@@ -185,6 +187,25 @@ const notificationsTime: ConfigOption<"notifications.time"> = {
 `,
 };
 
+const mermaidEnabled: ConfigOption<"mermaid.enabled"> = {
+  key: "mermaid.enabled",
+  path: ["mermaid", "enabled"],
+  nullIsUnset: true,
+  default: false,
+  parse: validSwitch,
+  invalid: "mermaid.enabled must be true or false; diagrams stay off",
+  label: "Diagrams",
+  hint: "Turn it on or off",
+  doc: `# Diagrams: a fenced code block starting with \`\`\`mermaid is drawn as a Mermaid
+# diagram (flowcharts, sequence diagrams, timelines, mind maps…) when reading
+# a note, and the diagrams AI agents write through MCP are checked for
+# mistakes. Off unless turned on here or on the Settings page: the blocks are
+# then shown as code. The notes are the same either way.
+#mermaid:
+#  enabled: true
+`,
+};
+
 const mcpEnabled: ConfigOption<"mcp.enabled"> = {
   key: "mcp.enabled",
   path: ["mcp", "enabled"],
@@ -221,7 +242,7 @@ const restEnabled: ConfigOption<"rest.enabled"> = {
 };
 
 /** Every option, in the order of the file and of the Settings page. */
-export const CONFIG_OPTIONS: readonly ConfigOption[] = [journalFolder, ignore, maps, notificationsTime, mcpEnabled, restEnabled] as ConfigOption[];
+export const CONFIG_OPTIONS: readonly ConfigOption[] = [journalFolder, ignore, maps, notificationsTime, mcpEnabled, restEnabled, mermaidEnabled] as ConfigOption[];
 
 
 export function configOption<K extends ConfigKey>(key: K): ConfigOption<K> {

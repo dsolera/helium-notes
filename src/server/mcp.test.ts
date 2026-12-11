@@ -307,3 +307,32 @@ describe("the write tools", () => {
     expect((await call(client, "rename_note", { path: "Archive/Seeds", to: "../Seeds", version: along.version })).error).toContain("cannot be");
   });
 });
+
+describe("diagrams", () => {
+  const BROKEN = "# Plan\n\nIntro.\n\n```mermaid\nflowchart LR\n  A --> B\n  B -> C\n```\n";
+  const GOOD = "# Flow\n\n```mermaid\nsequenceDiagram\n  Alice->>Bob: Hello\n```\n";
+
+  test("off: no word about them, and writes are not checked", async () => {
+    const client = await connect(makeToken("write"));
+    expect(client.getInstructions()).not.toContain("mermaid");
+    const made = await call(client, "create_note", { path: "Plan", content: BROKEN });
+    expect(made.warnings).toBeUndefined();
+  });
+
+  test("on: the instructions say how to write one, and a write answers what Mermaid cannot read, saving the note anyway", async () => {
+    await writeFile(join(dataDir, "config.yaml"), "mcp:\n  enabled: true\nmermaid:\n  enabled: true\n");
+    expect((await connect(makeToken("read"))).getInstructions()).toContain("```mermaid");
+    const client = await connect(makeToken("write"));
+    const made = await call(client, "create_note", { path: "Plan", content: BROKEN });
+    expect(made.warnings).toHaveLength(1);
+    expect(made.warnings[0]).toMatch(/^Diagram at line 5: Parse error on line 3:/);
+    expect(await Bun.file(join(dataDir, "notes", "Plan.md")).text()).toBe(BROKEN);
+    // A good diagram, or none: no warnings at all.
+    expect((await call(client, "create_note", { path: "Flow", content: GOOD })).warnings).toBeUndefined();
+    const fixed = await call(client, "edit_note", { path: "Plan", content: BROKEN.replace("B -> C", "B --> C"), version: made.version });
+    expect(fixed.warnings).toBeUndefined();
+    // Appended text: its lines counted in the text added.
+    const added = await call(client, "edit_note", { path: "Flow", append: "More:\n```mermaid\nflowchat LR\n```\n" });
+    expect(added.warnings).toEqual([expect.stringMatching(/^Diagram at line 2 of the text added: No diagram type detected/)]);
+  });
+});

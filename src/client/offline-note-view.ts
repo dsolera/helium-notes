@@ -3,6 +3,7 @@
  * shown read only when the server cannot be reached, and the list of the notes kept.
  */
 import { addCopyButtons } from "./code-copy";
+import { drawDiagramsWhenOn } from "./diagram-switch";
 import { changedWhen } from "./changed-when";
 import { h } from "./dom";
 import { noteFolder, noteName } from "../shared/links";
@@ -37,6 +38,7 @@ export async function keptNoteBody(path: string, retry: () => void): Promise<HTM
       (m) => m.highlightCodeBlocks(article),
       () => {}, // Not kept by the service worker: code stays plain.
     );
+    drawDiagramsWhenOn(article);
   }
   const body = h(
     "div",

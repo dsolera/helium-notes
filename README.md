@@ -6,6 +6,7 @@ A personal, mobile-first note-taking app that stores notes as plain Markdown fil
 * links between notes (`[[Note]]`) that follow renames and moves, backlinks, and files by name (`![[photo.jpg]]`);
 * tags, attributes (`[status: active]`), tasks with due dates that can repeat;
 * full-text search, and widgets that put a search's results or the tags inside a note;
+* Mermaid diagrams, if turned on, which AI agents can draw into notes too;
 * a daily journal, templates, an attachment manager;
 * an installable app that opens offline, takes quick notes without a connection and receives what other apps share on Android.
 
@@ -195,6 +196,25 @@ A note may also start with YAML frontmatter, as Obsidian, Hugo, Jekyll and other
 | `![Tray](Attachments/seedlings.png)`, `[list](Attachments/seed%20list.txt)` | standard Markdown, relative to the note: what attaching a file inserts, and what other editors read |
 
 An embed's name is matched as a wikilink's is: exact case first, then any case. When several files have it, the one in the note's folder wins, then the one in its `Attachments/` folder (`attachments/` too), then the one nearest the top of the notes folder. A wikilink whose target has an extension (`[[report.pdf]]`) links to the file of that name when there is one, even over a note named `report.pdf` (`[[report.pdf.md]]` still reaches the note); otherwise it is a link to a note. Renaming or moving a file or a note in Markling updates `![[…]]` embeds and `[[file]]` links as it does the other links. A note cannot be embedded in another (`![[Note]]` shows as a missing file).
+
+### Diagrams
+
+With diagrams on, a code block whose language is `mermaid` is drawn as a [Mermaid](https://mermaid.js.org/) diagram when you read the note: flowcharts, sequence, class, state and entity diagrams, gantt charts, pies, mind maps, timelines, git graphs and Mermaid's other types.
+
+````markdown
+```mermaid
+flowchart LR
+  Seed --> Sprout --> Harvest
+```
+````
+
+They are off until turned on in **Settings** → Notes → Diagrams, or in `/data/config.yaml` (`mermaid:` / `enabled: true`; no restart, the same for Docker Compose and `docker run`). The notes are the same either way: off, the blocks are shown as code, and GitHub, GitLab and Obsidian draw them as well.
+
+* Diagrams take the app's colours, light or dark, and its font, at their own size: on a phone, a wide one scrolls sideways inside its block.
+* A diagram with a mistake stays code, with Mermaid's message under it; Edit to fix it. Offline, diagrams are shown as code.
+* Labels are text: HTML in them is shown as written. Settings written in a diagram (`%%{init: …}%%`, a `config:` header) cannot change its theme, colours, font or labels: Markling sets those.
+* While editing, the diagram's source is coloured, and `mermaid` is suggested after ```` ``` ````.
+* An AI agent connected through MCP ([docs/mcp.md](docs/mcp.md)) is told how to write diagrams while they are on, and each diagram it writes is checked: what Mermaid cannot read comes back to it as a warning, with the line, so it can fix it. The note is saved either way.
 
 ### Tasks and due dates
 

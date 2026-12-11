@@ -1829,6 +1829,34 @@ button.danger {
   outline-offset: -2px;
 }
 
+/*
+ * Mermaid diagrams (diagrams.ts): at their own size, scrolling sideways inside the block when wider
+ * than the column, so the text in them stays readable on a phone. No frame: the diagram's own
+ * boxes and lines are drawn in the app's colours.
+ */
+.markdown .diagram {
+  margin: 0 0 var(--space-block);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.markdown .diagram > svg {
+  display: block;
+  max-width: none;
+  height: auto;
+}
+
+/* The one font, in every diagram type: a few draw titles in a font of their own. */
+.markdown .diagram > svg :is(text, tspan, div, span, p) {
+  font-family: var(--font-mono) !important;
+}
+
+/* Why a diagram is not drawn, under its code. */
+.markdown .diagram-error {
+  margin: calc(0.25rem - var(--space-block)) 0 var(--space-block);
+  font-size: 0.875rem;
+}
+
 /* The text area copied from where the Clipboard API is missing (plain HTTP): off screen. */
 .copy-buffer {
   position: fixed;

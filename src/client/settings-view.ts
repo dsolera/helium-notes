@@ -267,6 +267,23 @@ export function settingsView(): View {
     };
   }
 
+  /** Mermaid diagrams (Requirements: 46): a switch, saved at once; off loses nothing, the blocks show as code. */
+  function diagramsRow(): Row<"mermaid.enabled"> {
+    const on = toggle("Diagrams", () => save("mermaid.enabled", on.checked));
+    const { el, note, saved } = rowFrame("Diagrams", null, on);
+    return {
+      key: "mermaid.enabled",
+      el,
+      note,
+      hint: ["Draws ```mermaid code blocks as diagrams when reading a note. Off, they show as code."],
+      saved,
+      controls: [on],
+      fill(value) {
+        on.checked = value;
+      },
+    };
+  }
+
   // --- Locations -----------------------------------------------------------------------------------
 
   function mapsRow(): Row<"maps"> {
@@ -431,6 +448,7 @@ export function settingsView(): View {
 
   const notifications = notificationsRow();
   const journal = journalRow();
+  const diagrams = diagramsRow();
   const maps = mapsRow();
   const ignore = ignoreRow();
   const mcp = accessRow(
@@ -441,7 +459,7 @@ export function settingsView(): View {
     "rest.enabled",
     "Lets scripts and shortcuts read and change your notes and files with a token.",
   );
-  rows.push(...([notifications, journal, maps, ignore, mcp, rest] as Row[]));
+  rows.push(...([notifications, journal, diagrams, maps, ignore, mcp, rest] as Row[]));
 
   const group = (title: string, ...items: HTMLElement[]) => {
     const id = nextId("group");
@@ -453,7 +471,7 @@ export function settingsView(): View {
     { class: "settings" },
     message,
     group("Notifications", notifications.el, ...device.rows),
-    group("Notes", templatesRow(), journal.el),
+    group("Notes", templatesRow(), journal.el, diagrams.el),
     group("Locations", maps.el),
     group("Files", ignore.el),
     group("Agents and API access", mcp.el, rest.el),

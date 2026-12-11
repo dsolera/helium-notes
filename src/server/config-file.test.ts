@@ -9,7 +9,8 @@ test("the first config.yaml has only the header changed from before, and sets no
   expect(DEFAULT_CONFIG).toStartWith("# Markling configuration.");
   expect(DEFAULT_CONFIG).toContain('#journal:\n#  folder: Journal\n\n# Files and folders');
   expect(DEFAULT_CONFIG).toContain('#notifications:\n#  time: "07:30"\n\n# Agent access');
-  expect(DEFAULT_CONFIG).toEndWith("#rest:\n#  enabled: true\n");
+  expect(DEFAULT_CONFIG).toContain("#rest:\n#  enabled: true\n\n# Diagrams");
+  expect(DEFAULT_CONFIG).toEndWith("#mermaid:\n#  enabled: true\n");
   const { error, options } = parseConfig(DEFAULT_CONFIG);
   expect(error).toBeNull();
   expect(Object.values(options).every((o) => !o.set && !o.invalid)).toBe(true);
@@ -22,7 +23,7 @@ test("an option missing goes under its commented-out example, the rest of the fi
 });
 
 test("each option set in the first config.yaml reads back, and back to the default gives the file again", () => {
-  const set = { "journal.folder": "Journal", ignore: ["@eaDir", "*.tmp"], maps: OSM, "notifications.time": "07:30", "mcp.enabled": true, "rest.enabled": true };
+  const set = { "journal.folder": "Journal", ignore: ["@eaDir", "*.tmp"], maps: OSM, "notifications.time": "07:30", "mcp.enabled": true, "rest.enabled": true, "mermaid.enabled": true };
   const out = editConfig(DEFAULT_CONFIG, set, []);
   const { options } = parseConfig(out);
   expect(options.ignore.value).toEqual(["@eaDir", "*.tmp"]);
@@ -32,7 +33,9 @@ test("each option set in the first config.yaml reads back, and back to the defau
   expect(out).toContain('ignore:\n  - "@eaDir"\n  - "*.tmp"\n');
   expect(out).toContain("#mcp:\n#  enabled: true\nmcp:\n  enabled: true\n");
   expect(options["rest.enabled"].value).toBe(true);
-  expect(editConfig(out, {}, ["journal.folder", "ignore", "maps", "notifications.time", "mcp.enabled", "rest.enabled"])).toBe(DEFAULT_CONFIG);
+  expect(out).toContain("#mermaid:\n#  enabled: true\nmermaid:\n  enabled: true\n");
+  expect(options["mermaid.enabled"].value).toBe(true);
+  expect(editConfig(out, {}, ["journal.folder", "ignore", "maps", "notifications.time", "mcp.enabled", "rest.enabled", "mermaid.enabled"])).toBe(DEFAULT_CONFIG);
 });
 
 test("a value already there is replaced in place, keeping the comment after it", () => {
