@@ -37,8 +37,8 @@
   --hover-bg: light-dark(#e6e8eb, #2c2f33);
   /* Code, inline and in blocks (and the editor's): in the light theme a lighter grey than --surface. */
   --code-bg: light-dark(#f8f9fa, #1d1f21);
-  /* Table header rows: a grey band, a darker line under it. */
-  --table-head-bg: light-dark(#eceef0, #26282b);
+  /* Table header rows: the code blocks' background, a darker line under it. */
+  --table-head-bg: var(--code-bg);
   --table-head-line: light-dark(#a3a7ad, #55595e);
   /* ==Highlighted== text. */
   --mark-bg: light-dark(#faf0b4, rgb(240 210 100 / 0.26));
