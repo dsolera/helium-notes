@@ -297,7 +297,7 @@ While editing, paste or drop a file into the note, or pick one (the paperclip: o
 
 ### Home page
 
-Home (`/`) shows the note `Home.md` at the top of `/data/notes/`. Edit it like any other note, for example to add query widgets; it cannot be renamed or deleted from Markling. On the first start, Markling creates it with the recently changed notes and the tags. If it goes missing, Home offers to create it again.
+Home (`/`) shows the note `Home.md` at the top of `/data/notes/`. Edit it like any other note, for example to add query widgets; it cannot be renamed or deleted from Markling. On the first start, Markling creates it with a short guide: a few tasks to tick that try the app, and habits that keep Markdown readable in any other app, each shown in use: press Edit to see how it is written. Delete the guide once read; below it are the recently changed notes and the tags. If Home goes missing, it offers to create it again, with the recently changed notes and the tags only.
 
 ### Templates
 

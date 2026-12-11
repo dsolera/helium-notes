@@ -1,7 +1,7 @@
 import { constants } from "node:fs";
 import { access, mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { HOME_CONTENT, HOME_PATH } from "../shared/home";
+import { HOME_GUIDE, HOME_PATH } from "../shared/home";
 import { CONFIG_FILE, DEFAULT_CONFIG } from "./settings";
 import { BLANK_TEMPLATE, DEFAULT_NAME, JOURNAL_NAME, JOURNAL_TEMPLATE, TEMPLATES_DIR } from "./templates";
 
@@ -22,8 +22,8 @@ export const NOTES_DIR = "notes";
  *
  * Without a notes folder, it is created. On a first start (no notes folder, or no templates
  * folder: Docker may have made the notes folder, as root, for a volume mounted in it), the home
- * note, `Home.md` (shared/home.ts), is written if missing. Only then: after that, `/` offers to
- * create a missing one. A notes folder the server cannot write to is refused (EACCES).
+ * note, `Home.md`, is written if missing, with its guide (HOME_GUIDE in shared/home.ts). Only
+ * then: after that, `/` offers to create a missing one, with the widgets alone. A notes folder the server cannot write to is refused (EACCES).
  *
  * Without `config.yaml`, at any start, it is written with every option commented out
  * (settings.ts): it changes nothing, so writing it again after a deletion is harmless, and it
@@ -40,7 +40,7 @@ export async function ensureDataDirs(dataDir: string): Promise<void> {
   // Refused at once, with the startup message saying how to fix it, rather than at the first save.
   await access(notes, constants.W_OK);
   if (firstStart) {
-    await writeFile(join(notes, HOME_PATH + ".md"), HOME_CONTENT, { flag: "wx" }).catch((err: NodeJS.ErrnoException) => {
+    await writeFile(join(notes, HOME_PATH + ".md"), HOME_GUIDE, { flag: "wx" }).catch((err: NodeJS.ErrnoException) => {
       if (err.code !== "EEXIST") throw err;
     });
   }

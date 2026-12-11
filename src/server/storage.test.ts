@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ensureDataDirs } from "./storage";
-import { HOME_CONTENT } from "../shared/home";
+import { HOME_GUIDE } from "../shared/home";
 import { BLANK_TEMPLATE, JOURNAL_TEMPLATE } from "./templates";
 import { DEFAULT_CONFIG, ignoreTest, readSettings } from "./settings";
 import { DEFAULT_MAPS_URL } from "../shared/location";
@@ -16,7 +16,7 @@ test("first start: the notes folder with Home.md, and templates with Default.md 
   await ensureDataDirs(dataDir);
   expect((await readdir(dataDir)).sort()).toEqual(["config.yaml", "notes", "templates"]);
   expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe(DEFAULT_CONFIG);
-  expect(await readFile(join(dataDir, "notes", "Home.md"), "utf8")).toBe(HOME_CONTENT);
+  expect(await readFile(join(dataDir, "notes", "Home.md"), "utf8")).toBe(HOME_GUIDE);
   expect(await readFile(join(dataDir, "templates", "Default.md"), "utf8")).toBe(BLANK_TEMPLATE);
   expect(await readFile(join(dataDir, "templates", "Journal.md"), "utf8")).toBe(JOURNAL_TEMPLATE);
 });
@@ -40,7 +40,7 @@ test("first start with a notes folder Docker made for a mounted volume: Home.md 
   await mkdir(join(dataDir, "notes", "Shared"), { recursive: true });
   await writeFile(join(dataDir, "notes", "Shared", "Groceries.md"), "Milk.\n");
   await ensureDataDirs(dataDir);
-  expect(await readFile(join(dataDir, "notes", "Home.md"), "utf8")).toBe(HOME_CONTENT);
+  expect(await readFile(join(dataDir, "notes", "Home.md"), "utf8")).toBe(HOME_GUIDE);
 });
 
 test("a notes folder the server cannot write to is refused at once", async () => {
