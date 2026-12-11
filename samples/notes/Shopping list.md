@@ -2,7 +2,7 @@
 
 [tasks: done last]
 
-Written in the order of the shop's aisles: ticked items move to the end of their list, and go back to their place when unticked, ready for next week.
+Written in the order of the shop's aisles: ticked items move to the end of their list, and go back to their place when unticked, ready for next week. From five, they fold under their count, as in the pantry.
 
 ## Fruit and vegetables
 
@@ -23,8 +23,12 @@ Written in the order of the shop's aisles: ticked items move to the end of their
 ## Pantry
 
 * [ ] Spaghetti, 400 g
+* [x] Rice
 * [ ] Peeled tomatoes, 800 g
 * [x] Olive oil
+* [x] Salt
 * [ ] Coffee
+* [x] Sugar
+* [x] Flour
 
 #home

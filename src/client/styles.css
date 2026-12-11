@@ -1624,6 +1624,32 @@ button.danger {
   content: none;
 }
 
+/*
+ * Closed tasks folded (Requirements: 45): the last item of the list, without a bullet, its
+ * summary a dimmed count in the text's column; open, its tasks line up with the open ones above.
+ */
+.markdown ul > li.done-fold::before {
+  content: none;
+}
+
+.markdown li.done-fold > details {
+  margin: 0;
+}
+
+.markdown li.done-fold > details > summary {
+  color: var(--muted);
+  font-weight: 400;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.markdown li.done-fold > details[open] > summary {
+  margin-bottom: 0;
+}
+
+.markdown li.done-fold > details > ul {
+  padding-left: 0;
+}
+
 .markdown ol:has(> li:nth-child(10)) {
   padding-left: 4ch;
 }

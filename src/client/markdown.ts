@@ -7,6 +7,9 @@ import { dueState } from "../shared/values";
 import type { Token } from "markdown-it";
 import type { InlineTag } from "../shared/html-tags";
 
+/** A token's nesting: 1 opens, -1 closes, 0 neither. */
+type Nesting = 1 | 0 | -1;
+
 /** Whether text touches a hashtag's or attribute's pill (markdown-parse.ts, `touching`). */
 type Touching = { touchesStart?: boolean; touchesEnd?: boolean };
 
@@ -157,7 +160,7 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   };
 
   md.core.ruler.push("done_last", (state) => {
-    if (hasDoneLast(state.tokens)) doneLast(state.tokens);
+    if (hasDoneLast(state.tokens)) doneLast(state.tokens, state.Token);
   });
 
   // Every block (paragraph, heading, list item, table row, quote, code) carries the source line
@@ -204,6 +207,9 @@ function hasDoneLast(tokens: readonly Token[]): boolean {
   return false;
 }
 
+/** How many closed tasks a list shows before folding them (doneLast). */
+const DONE_FOLD_MIN = 5;
+
 /**
  * Closed tasks last (Requirements: 45): in every bulleted list, at every depth, the done and
  * cancelled tasks move after the other items, each group keeping the note's order, so an item
@@ -211,8 +217,12 @@ function hasDoneLast(tokens: readonly Token[]): boolean {
  * order, which their numbers tell; lists without tasks are left as they are. Only what is shown changes: each checkbox keeps its source
  * line, so ticking still changes the right line, and the note itself is never reordered. Each
  * list reordered is marked `done-last`, so a tick there draws the note again (note-view.ts).
+ *
+ * From DONE_FOLD_MIN closed items in a list, they are folded: a last item (`done-fold`, not a
+ * list item for the token stream, so the lists around it still pair their items) holding a
+ * closed `<details>`, its summary their count (`5 done`), and a list of them inside.
  */
-function doneLast(tokens: Token[]): void {
+function doneLast(tokens: Token[], TokenClass: new (type: string, tag: string, nesting: Nesting) => Token): void {
   /** The index of the token closing the one opened at `i`. */
   const closing = (i: number) => {
     const type = tokens[i]!.type.replace(/_open$/, "_close");
@@ -235,7 +245,21 @@ function doneLast(tokens: Token[]): void {
       i = next;
     }
     tokens[start]!.attrJoin("class", "done-last");
-    if (closed.length && open.length) tokens.splice(start + 1, end - start - 1, ...open.flat(), ...closed.flat());
+    if (closed.length >= DONE_FOLD_MIN) {
+      const level = tokens[start]!.level;
+      const token = (type: string, tag: string, nesting: Nesting, depth: number) =>
+        Object.assign(new TokenClass(type, tag, nesting), { level: level + depth, block: true });
+      const count = Object.assign(new TokenClass("text", "", 0), { content: `${closed.length} done` });
+      const summary = Object.assign(token("inline", "", 0, 4), { content: count.content, children: [count] });
+      const fold = token("done_fold_open", "li", 1, 1);
+      fold.attrSet("class", "done-fold");
+      const list = token("done_fold_list_open", "ul", 1, 3);
+      list.attrSet("class", "contains-task-list");
+      // The closed items sit two levels deeper, inside the fold's list.
+      for (const t of closed.flat()) t.level += 3;
+      tokens.splice(start + 1, end - start - 1, ...open.flat(), fold, token("details_open", "details", 1, 2), token("summary_open", "summary", 1, 3), summary,
+        token("summary_close", "summary", -1, 3), list, ...closed.flat(), token("done_fold_list_close", "ul", -1, 3), token("details_close", "details", -1, 2), token("done_fold_close", "li", -1, 1));
+    } else if (closed.length && open.length) tokens.splice(start + 1, end - start - 1, ...open.flat(), ...closed.flat());
   }
 }
 

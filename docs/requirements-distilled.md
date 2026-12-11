@@ -112,7 +112,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Closed tasks last (built)
 
-45. `[tasks: done last]` on a note (or `tasks: done last` in its frontmatter): every bulleted list shows its open items first (open, in progress, plain), then its done and cancelled tasks, each group in the note's order (unticking puts a task back in its place); items move with their sub-items, sub-lists ordered too; numbered lists unchanged; view mode and offline only, the file never reordered; a tick stays a moment, then moves (several ticks move together). Built (0.79.0).
+45. `[tasks: done last]` on a note (or `tasks: done last` in its frontmatter): every bulleted list shows its open items first (open, in progress, plain), then its done and cancelled tasks, each group in the note's order (unticking puts a task back in its place); items move with their sub-items, sub-lists ordered too; numbered lists unchanged; view mode and offline only, the file never reordered; a tick stays a moment, then moves (several ticks move together); from five closed items they fold under `N done`, closed at first, kept open once opened, opened by a link to a line in it. Built (0.79.0; fold 0.79.1).
 
 ## Technical requirements
 

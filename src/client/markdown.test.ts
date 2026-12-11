@@ -231,6 +231,24 @@ describe("rendering", () => {
       expect(order(html)).toBe("( Bakery ( Bread Rolls ) Fruit ( Plums Pears ) )");
     });
 
+    test("from five closed items, they are folded under their count", () => {
+      const five = ["A", "B", "C", "D", "E"].map((t) => `- [x] ${t}`).join("\n");
+      const html = render(`[tasks: done last]\n\n- [x] Z\n  - [x] Sub\n${five.replace("- [x] E", "- [-] E")}\n- [ ] Open`, env);
+      // Six closed (Z with its sub-item counts once, cancelled E too), after the open one.
+      expect(html).toContain('> Open</li>\n<li class="done-fold">\n<details>\n<summary>6 done</summary>\n<ul class="contains-task-list">\n<li class="task-list-item">');
+      expect(order(html)).toBe("( Open ( Z ( Sub ) A B C D E ) )");
+      expect(html).toMatch(/E<\/span><\/li>\n<\/ul>\n<\/details>\n<\/li>\n<\/ul>\n$/);
+      // Four stay in sight.
+      expect(render(`[tasks: done last]\n\n${five.replace("- [x] E\n", "").replace("\n- [x] E", "")}\n- [ ] Open`, env)).not.toContain("done-fold");
+    });
+
+    test("a fold inside an item leaves the list around it ordered as before", () => {
+      const five = ["A", "B", "C", "D", "E"].map((t) => `  - [x] ${t}`).join("\n");
+      const html = render(`[tasks: done last]\n\n- [x] Done\n- [ ] Fruit\n${five}\n  - [ ] Plums\n- [ ] Bread`, env);
+      expect(order(html)).toBe("( Fruit ( Plums ( A B C D E ) ) Bread Done )");
+      expect(html.match(/done-fold/g)?.length).toBe(1);
+    });
+
     test("numbered lists, quotes and lists split by a blank line", () => {
       expect(order(render("[tasks: done last]\n\n1. [x] First\n2. [ ] Second", env))).toBe("First Second");
       expect(order(render("[tasks: done last]\n\n> - [x] Milk\n> - [ ] Bread", env))).toBe("( Bread Milk )");

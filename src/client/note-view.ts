@@ -218,6 +218,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   /** The table of contents, in view mode only (toc.ts). */
   let toc: Toc | null = null;
   let closed = false;
+  /** The source lines of the lists whose folded closed tasks the reader opened (showView). */
+  const openFolds = new Set<string>();
   /** The version drawn from the copy kept on this device while the server is asked (drawKept), else null. */
   let provisional: string | null = null;
   /** Whether the server has answered for the note (load). */
@@ -473,6 +475,13 @@ export function noteView(path: string, ctx: ViewContext): View {
     article.addEventListener("change", (event) => {
       const box = event.target;
       if (box instanceof HTMLInputElement && box.classList.contains("task-checkbox")) void toggleTask(article, box);
+    });
+    // Folded closed tasks (Requirements: 45) opened by the reader stay open when the note is drawn
+    // again, after a tick: known by their list's source line. `toggle` does not bubble.
+    article.querySelectorAll<HTMLDetailsElement>(".done-fold > details").forEach((fold) => {
+      const list = fold.closest<HTMLElement>("ul[data-line]")?.dataset.line ?? "";
+      fold.open = openFolds.has(list);
+      fold.addEventListener("toggle", () => (fold.open ? openFolds.add(list) : openFolds.delete(list)));
     });
     const linked = kept ? null : backlinksSection();
     const footer = noteFooter(note!.modified);
@@ -811,6 +820,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     const m = /^#L(\d+)$/.exec(location.hash);
     const block = m && blockAt(Number(m[1]) - 1);
     if (!block) return;
+    // A line inside a folded section, or among folded closed tasks, is shown opened.
+    for (let fold = block.closest("details"); fold; fold = fold.parentElement?.closest("details") ?? null) fold.open = true;
     block.scrollIntoView({ block: "center" });
     block.classList.add("line-target");
     block.addEventListener("animationend", () => block.classList.remove("line-target"), { once: true });

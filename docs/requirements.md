@@ -218,13 +218,14 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 
 ### Closed tasks last
 
-*Built (0.79.0). The design is in [decisions.md](decisions.md), "Closed tasks last".*
+*Built (0.79.0; folded from five, 0.79.1). The design is in [decisions.md](decisions.md), "Closed tasks last".*
 
 45. A note can show its **closed tasks last**, as a shopping list does: with the note attribute `[tasks: done last]` (on a line of its own, in a heading, anywhere outside a list item, or `tasks: done last` in its frontmatter, 44; any case), every bulleted list in it shows its open items first, then its done and cancelled tasks, in view mode and offline.
     * Each group keeps the note's order, so a task unticked goes back to its place: a list written in the order of the shop's aisles stays in that order, week after week.
     * Open items are open tasks, tasks in progress and plain items; an item moves with its sub-items, and the lists inside it are ordered too. Numbered lists keep their order, as their numbers tell one.
     * Only what is shown is ordered: the note itself is never reordered, and the editor shows it as written.
     * A task ticked or unticked in view mode stays where it is for a moment, then moves; ticking several in a row moves them together after the last.
+    * From five closed items in a list (an item with its sub-items counting once), they are folded under one line with their count, `5 done` (cancelled ones included), closed at first. Opened, the fold stays open while the note is shown, ticks included; a link to a line inside it opens it.
     * The attribute is a note attribute like any other: shown as a pill, searchable (`tasks:"done last"`). On a list item it does nothing.
 
 ## Technical requirements

@@ -38,7 +38,7 @@ const WRITING: Row[] = [
   ["- [ ] task", "a task, ticked in view mode; ticking one with a due date adds [done: today's date]. Typing [ after a list marker offers the four boxes"],
   ["- [/] task", "in progress (partly done): still open, in the Todo widget and the menu's dot. Ticking it makes it done"],
   ["- [-] task", "cancelled: closed but not done, grey and struck through. Unticking it opens it again"],
-  ["[tasks: done last]", "on a note: its bulleted lists show done and cancelled tasks after the others, as a shopping list; unticked, a task goes back to its place. The note itself keeps its order"],
+  ["[tasks: done last]", "on a note: its bulleted lists show done and cancelled tasks after the others, as a shopping list, folded under their count from five; unticked, a task goes back to its place. The note itself keeps its order"],
   ["[location: 45.46421, 9.19003]", "a place, latitude then longitude: the pin in the phone toolbar writes where you are (over HTTPS only). It opens the map chosen in Settings"],
   ["[repeat: monthly]", "with a due date: ticking the task adds the next one under it. Also daily, weekly, yearly, every 3 days, weekdays, or days of the week (monday, thursday). While editing, [repeat: offers them, and Custom… builds any other"],
   ["---", "at the very top, between two --- lines: YAML frontmatter, as other apps write it. Its simple keys show as the note's attributes and tags: as its tags, all in one block at the top; the rest is hidden but found by a search. Data only: nothing in it changes how Markling works"],
