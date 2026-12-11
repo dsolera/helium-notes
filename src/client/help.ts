@@ -121,7 +121,7 @@ const EDITOR_KEYS: Row[] = [
   ["Ctrl+Alt+↑, ↓", "add a cursor above, below"],
   ["Tab, Shift+Tab", "in a table: next, previous cell (Tab in the last one adds a row)"],
   ["Enter", "in a table: new row (on an empty last row: out of the table)"],
-  ["Alt+↑, ↓", "in a table: move the row up, down"],
+  ["Alt+↑, ↓", "move the list item, with its sub-items, up or down among its own; in a table the row, elsewhere the line (the toolbar's move up and down)"],
 ];
 
 /** A fenced block, shown as it is written in a note. */

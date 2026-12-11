@@ -82,6 +82,7 @@ The decisions that matter for everyday work, as short rules. Each one names its 
 * **Find and replace:** `@codemirror/search` with our own panel; Ctrl+F and Ctrl+G are Find's while editing only. → "Find and replace in the editor"
 * **Keyboard shortcuts:** never one the browser or system keeps, never Alt/Option; single keys away from fields; Mod+B/I/E/K/S, Mod+Shift+X, Mod+Enter and Escape in the editor. → "Keyboard shortcuts"
 * **New bulleted items and tasks** are written with `*`. → "Phone formatting toolbar"
+* **Move up/down** (toolbar after Outdent, Alt+↑/↓): `move` in editor.ts tries `moveRow`, then `moveItem` (the item with its lines past its sibling, same level and list via `listOf`, nothing at the ends, sequential numbered lists renumbered), then CodeMirror's line move. The desktop table group has the same two buttons, keeping it as wide as the blocks group. → "Moving list items"
 * **Tables** are edited as Markdown (`editor-table.ts`). On computers, a Table button, and in a table the table controls take the blocks group's place, as many buttons, so nothing moves; Heading dimmed. Only Tidy pads cells (the user's choice); new rows copy their row's widths. Tab/Shift+Tab, Enter and Alt+↑/↓ (CodeMirror's own line move, kept inside the table) work in tables on every device; phones get no table controls, Indent/Outdent standing for Tab. Cells split on unescaped pipes, as GFM. → "Table editing"
 
 ## Server, API and routes

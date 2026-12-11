@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { EditorSelection, EditorState, type Extension, type TransactionSpec } from "@codemirror/state";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { continueList, nestList, cycleHeading, insertCodeBlock, insertDue, insertLink, insertTag, insertWikilink, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
+import { continueList, moveItem, nestList, cycleHeading, insertCodeBlock, insertDue, insertLink, insertTag, insertWikilink, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
 
 /** Applies a command to `doc`, where `|` marks the cursor and `^…^` a selection. */
 function run(doc: string, command: (s: EditorState) => TransactionSpec | null, extensions: Extension = []): string {
@@ -275,6 +275,58 @@ describe("nesting list items", () => {
     expect(nestList(EditorState.create({ doc: "1. One" }), true)).toBeNull();
     expect(nestList(EditorState.create({ doc: "Text" }), true)).toBeNull();
     expect(nestList(EditorState.create({ doc: "* One" }), false)).toBeNull();
+  });
+});
+
+describe("moving list items", () => {
+  const up = (doc: string) => run(doc, (s) => moveItem(s, true));
+  const down = (doc: string) => run(doc, (s) => moveItem(s, false));
+
+  test("an item changes places with the one above or below, the cursor on its text", () => {
+    expect(up("* Milk\n* Br|ead\n* Eggs")).toBe("* Br|ead\n* Milk\n* Eggs");
+    expect(down("* Milk\n* Br|ead\n* Eggs")).toBe("* Milk\n* Eggs\n* Br|ead");
+    expect(down("* [x] Mi|lk [due: 2026-12-11] [done: 2026-12-11]\n* [ ] Bread")).toBe("* [ ] Bread\n* [x] Mi|lk [due: 2026-12-11] [done: 2026-12-11]");
+    expect(up("> - A\n> - |B")).toBe("> - |B\n> - A");
+  });
+
+  test("with its sub-items and the lines under it, past the other's", () => {
+    const doc = "* Fruit\n  * Pears\n  continued\n* Ba|kery\n  * Rolls\n\n    More rolls";
+    expect(up(doc)).toBe("* Ba|kery\n  * Rolls\n\n    More rolls\n* Fruit\n  * Pears\n  continued");
+    expect(down("* Fr|uit\n  * Pears\n* Bakery\n  * Rolls\n\nAfter")).toBe("* Bakery\n  * Rolls\n* Fr|uit\n  * Pears\n\nAfter");
+    // A line run on from the last item's text is its own; a heading after it is not.
+    expect(down("* A|\n* B\nrun on\n## Next")).toBe("* B\nrun on\n* A|\n## Next");
+  });
+
+  test("from a line under an item, or a sub-item, that item moves", () => {
+    expect(up("* A\n* B\n  more |text")).toBe("* B\n  more |text\n* A");
+    expect(up("* A\n  * x\n  * |y")).toBe("* A\n  * |y\n  * x");
+  });
+
+  test("at the first or last item, or across a blank line, nothing moves", () => {
+    expect(up("* |A\n* B")).toBe("* |A\n* B");
+    expect(down("* A\n* |B")).toBe("* A\n* |B");
+    expect(down("* |A\n\n* B")).toBe("* |A\n\n* B");
+    expect(up("* A\n  * |x")).toBe("* A\n  * |x");
+    expect(moveItem(EditorState.create({ doc: "* |A\n* B".replace("|", "") }), true)).toEqual({});
+  });
+
+  test("selected items move together", () => {
+    expect(up("* A\n* ^B\n* C^\n* D")).toBe("* ^B\n* C^\n* A\n* D");
+    expect(down("* ^A\n  * sub\n* B^\n* C")).toBe("* C\n* ^A\n  * sub\n* B^");
+  });
+
+  test("numbered lists are numbered again, nested lines kept under their item", () => {
+    expect(up("1. One\n2. Tw|o\n3. Three")).toBe("1. Tw|o\n2. One\n3. Three");
+    expect(down("3. Th|ree\n4. Four")).toBe("3. Four\n4. Th|ree");
+    const ten = Array.from({ length: 9 }, (_, i) => `${i + 1}. Item ${i + 1}`).join("\n");
+    expect(down(`${ten.replace("9. Item 9", "9. Ni|ne\n   * sub")}\n10. Ten`)).toBe(`${ten.replace("9. Item 9", "9. Ten")}\n10. Ni|ne\n    * sub`);
+    // Not numbered in sequence: left as written.
+    expect(down("1. |A\n1. B")).toBe("1. B\n1. |A");
+  });
+
+  test("outside a list, for CodeMirror's line move", () => {
+    expect(moveItem(EditorState.create({ doc: "Text\nMore" }), true)).toBeNull();
+    expect(moveItem(EditorState.create({ doc: "* A\n\nText", selection: { anchor: 6 } }), false)).toBeNull();
   });
 });
 

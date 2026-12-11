@@ -363,8 +363,100 @@ export function nestList(state: EditorState, deeper: boolean): TransactionSpec |
   return { changes: changeSet, selection: state.selection.map(changeSet, 1), scrollIntoView: true, userEvent: "input.indent" };
 }
 
+/**
+ * The last line (0-based) of the item starting on line `n`: up to the line before its next
+ * sibling (`siblings`, listOf), or for the last one, the lines that still belong to it: deeper
+ * ones (sub-items, continued paragraphs, a blank line between them) and lines run on from its
+ * text, not a heading or a fence; never the blank lines after it.
+ */
+function itemEnd(lines: string[], n: number, siblings: number[]): number {
+  const next = siblings.find((s) => s > n);
+  if (next !== undefined) return next - 1;
+  const at = nestLine(lines[n]!);
+  let end = n;
+  for (let i = n + 1; i < lines.length; i++) {
+    const line = nestLine(lines[i]!);
+    if (line.quote.trimEnd() !== at.quote.trimEnd()) break;
+    if (line.blank) continue;
+    const deeper = line.indent > at.indent;
+    // A blank line ends the item unless a deeper line follows; without one, an unindented line runs on its text.
+    if (!deeper && (i > end + 1 || line.marker || /^\s*(?:>\s*)*(?:#{1,6}(?:\s|$)|```|~~~)/.test(lines[i]!))) break;
+    end = i;
+  }
+  return end;
+}
+
+/**
+ * The toolbar's Move up and Move down, and Alt+↑/↓: the list item the cursor is in, with its
+ * sub-items and the lines under it, changes places with the item above or below it at the same
+ * level, in the same list (listOf: never across a blank line that splits two lists, nor out to
+ * another level, which Indent and Outdent do). Selected items move together. A numbered list is
+ * numbered again from its first number. The cursor stays on the same text. Does nothing at the
+ * first or last item (but takes the key); null outside a list item, for CodeMirror's line move.
+ */
+export function moveItem(state: EditorState, up: boolean): TransactionSpec | null {
+  const doc = state.doc;
+  const lines: string[] = [];
+  for (let n = 1; n <= doc.lines; n++) lines.push(doc.line(n).text);
+  const { from, to } = state.selection.main;
+  const first = doc.lineAt(from).number - 1;
+  // A selection ending at the start of a line does not take that line.
+  const last = Math.max(first, doc.lineAt(to).number - 1 - (to > from && doc.lineAt(to).from === to ? 1 : 0));
+  /** The item holding line `n`: the nearest item above (or on) it whose lines reach it. */
+  const owner = (n: number): number | null => {
+    for (let i = n; i >= 0; i--) {
+      if (nestLine(lines[i]!).marker && !nestLine(lines[i]!).blank && itemEnd(lines, i, listOf(lines, i)) >= n) return i;
+    }
+    return null;
+  };
+  const item = owner(first);
+  if (item === null) return null;
+  const siblings = listOf(lines, item);
+  // The selected items: from the cursor's to the last one the selection reaches.
+  const chosen = siblings.filter((s) => s >= item && s <= last);
+  const top = chosen[0]!;
+  const bottom = itemEnd(lines, chosen.at(-1)!, siblings);
+  const k = siblings.indexOf(top);
+  const other = up ? siblings[k - 1] : siblings[k + chosen.length];
+  if (other === undefined) return {};
+  const [start, end] = up ? [other, bottom] : [top, itemEnd(lines, other, siblings)];
+  const moved = lines.slice(top, bottom + 1);
+  const neighbour = up ? lines.slice(other, top) : lines.slice(bottom + 1, end + 1);
+  const next = [...lines.slice(0, start), ...(up ? [...moved, ...neighbour] : [...neighbour, ...moved]), ...lines.slice(end + 1)];
+  // Numbered again from the list's first number, the items now in their new order; a list not
+  // numbered in sequence (every item `1.`) keeps its numbers as written.
+  const number = (n: number) => Number(nestLine(lines[n]!).marker!.slice(0, -1));
+  if (/^\d/.test(nestLine(lines[top]!).marker!) && siblings.every((s, i) => number(s) === number(siblings[0]!) + i)) {
+    renumber(next, listOf(next, start), number(siblings[0]!));
+  }
+  // Where a position goes: its line moved by the other block's height, the same distance from
+  // its end (renumbering changes only the start of a line).
+  const shift = (up ? -1 : 1) * neighbour.length;
+  const map = (pos: number) => {
+    const line = doc.lineAt(pos);
+    const n = line.number - 1;
+    const to = n >= top && n <= bottom ? n + shift : n;
+    return lineStart(next, to) + Math.max(0, next[to]!.length - (line.to - pos));
+  };
+  const range = { from: doc.line(start + 1).from, to: doc.line(end + 1).to };
+  const insert = next.slice(start, start + (end - start + 1)).join(state.lineBreak);
+  return {
+    changes: { ...range, insert },
+    selection: EditorSelection.range(map(state.selection.main.anchor), map(state.selection.main.head)),
+    scrollIntoView: true,
+    userEvent: "move.line",
+  };
+}
+
+/** Where line `n` (0-based) of `lines` starts, joined by line breaks of one character. */
+function lineStart(lines: string[], n: number): number {
+  let at = 0;
+  for (let i = 0; i < n; i++) at += lines[i]!.length + 1;
+  return at;
+}
+
 /** A line's text up to the start of an item's text: quoting, the marker, a task box, and the spaces. */
-const ITEM_START = /^\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+(?:\[[ xX/-]\]\s+)?$/;
+const ITEM_START =/^\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+(?:\[[ xX/-]\]\s+)?$/;
 
 /**
  * Enter: CodeMirror's list continuation (insertNewlineContinueMarkup). At the start of an item's

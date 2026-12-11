@@ -12,7 +12,7 @@ import { taskCompletion } from "./task-completion";
 import { dueCompletion, dueValueAt } from "./due-completion";
 import { repeatCompletion, repeatValueAt } from "./repeat-completion";
 import { configureWidget, widgetCompletion, widgetMistakesPlugin, widgetValueAt } from "./widget-completion";
-import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, redo, redoDepth, simplifySelection, undo, undoDepth } from "@codemirror/commands";
+import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, moveLineDown, moveLineUp, redo, redoDepth, simplifySelection, undo, undoDepth } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
@@ -23,6 +23,7 @@ import { api } from "./api";
 import { h } from "./dom";
 import {
   continueList,
+  moveItem,
   nestList,
   cycleHeading,
   insertCodeBlock,
@@ -72,6 +73,8 @@ export type EditorAction =
   | "due"
   | "indent"
   | "outdent"
+  | "moveUp"
+  | "moveDown"
   | "location"
   | "attach"
   | "heading"
@@ -146,6 +149,15 @@ function tableCommand(view: EditorView, command: (state: EditorState) => Transac
   const spec = command(view.state);
   if (spec) view.dispatch(spec);
   return Boolean(spec);
+}
+
+/**
+ * Move up and Move down (Alt+↑/↓ and the toolbar): a table's rows (moveRow), else list items with
+ * their sub-items (moveItem), else lines (CodeMirror's own).
+ */
+function move(view: EditorView, up: boolean): boolean {
+  if (view.state.readOnly) return false;
+  return tableCommand(view, (s) => moveRow(s, up)) || tableCommand(view, (s) => moveItem(s, up)) || (up ? moveLineUp : moveLineDown)(view);
 }
 
 /** Nests or un-nests the selected list items (nestList); false when it does not apply. */
@@ -391,11 +403,12 @@ export function createEditor(
         columnSelection(),
         // In a table, Tab and Shift+Tab go from cell to cell, and Alt+↑/↓ move rows, never out of
         // it (editor-table.ts). Elsewhere Tab and Shift+Tab nest list items under their parent's
-        // text (editor-commands.ts), else indent as CodeMirror does (indentWithTab).
+        // text (editor-commands.ts), else indent as CodeMirror does (indentWithTab); Alt+↑/↓
+        // move list items with their sub-items, else lines (move).
         keymap.of([
           ...shortcuts(options),
-          { key: "Alt-ArrowUp", run: (view) => tableCommand(view, (s) => moveRow(s, true)) },
-          { key: "Alt-ArrowDown", run: (view) => tableCommand(view, (s) => moveRow(s, false)) },
+          { key: "Alt-ArrowUp", run: (view) => move(view, true) },
+          { key: "Alt-ArrowDown", run: (view) => move(view, false) },
           ...defaultKeymap,
           ...historyKeymap,
           { key: "Tab", run: (view) => tableCommand(view, (s) => moveCell(s, true)) || nest(view, true) },
@@ -563,6 +576,7 @@ export function createEditor(
       // In a table, the next or previous cell.
       else if (action === "indent") tableCommand(view, (s) => moveCell(s, true)) || nest(view, true) || indentMore(view);
       else if (action === "outdent") tableCommand(view, (s) => moveCell(s, false)) || nest(view, false) || indentLess(view);
+      else if (action === "moveUp" || action === "moveDown") move(view, action === "moveUp");
       else if (action === "attach") return pickFiles();
       // Find takes the focus to its field; closing it gives it back to the note.
       else if (action === "find") return void (searchPanelOpen(view.state) ? closeFind(view) : openFind(view));
