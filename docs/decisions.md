@@ -148,8 +148,6 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 
 **Requests have a time limit.** A server whose machine does not answer at all (rather than refusing the connection) used to keep a request waiting until the browser gave up, often 20 seconds or more. Every API request now fails after 8 seconds, plus about 1 second per 20 KB sent so large notes on a slow connection are not cut off, and at once when the device knows it is offline (`navigator.onLine`). Either way it counts as offline, and saving is retried. A save can time out after the server has written it; the retry then finds the note "changed elsewhere" with exactly its own content, which is taken as saved rather than shown as a conflict.
 
-Later, saving could continue in the background instead (Done always leaves); see [later.md](later.md).
-
 **New notes.** Opening a note that does not exist (a dimmed link) opens the editor with a `# Name` heading. The file is created by the first save, so nothing is created if nothing is typed.
 
 **Tasks in view mode.** Checking a task changes only the `[ ]`/`[x]` character on that line of the file and saves with the same version check. If the note changed meanwhile, the latest version is shown instead.
@@ -666,7 +664,6 @@ Requirements 6: a note open here and changed on another device, or by another to
 * **Editing, unsaved changes:** the conflict banner at once (Keep my version, Use the other version), as if a save had found it, instead of waiting for the next save. Saving pauses meanwhile (`NoteSaver.reportConflict`). A note deleted elsewhere while editing is that same conflict, whether or not anything was typed. Keeping my version without having typed anything saves what the editor shows (it used to save an empty note in that case, which no save could reach before).
 * **Each other version is reported once**, not at every check; a further change is reported again.
 * **Widgets** in view mode refresh when the app returns to the foreground: with the app left open on Home or a dashboard, their results stay current. Not every minute: results moving under the reader's finger would be worse. They refresh again when the connection comes back. **A refresh that fails keeps the results shown** and tries once more three seconds later (0.10.2): Firefox for Android fires the return to the foreground before its network is usable, so every widget showed "The server cannot be reached" for a moment. Only a widget that has never shown results shows the error.
-* Shared later with the service worker's background sync (later.md, "Save unsaved edits in the background").
 
 ## Widget rows open notes at the top (2026-11-27)
 
@@ -779,7 +776,7 @@ Requirements 31. Tested on the staging container on the NAS, over HTTPS.
 * **Heading marked** (since 0.49.2, the user's request): the first heading on screen, its top below the top bar; with none on screen, the last one above it (the section being read); none above the first. At first it was the last heading that had passed a line just under the top bar, and at the end of the page the last one on screen: the mark then fell on a heading further down than the one the reader saw first.
 * **Anchors:** every heading gets one from its text, as GitHub does (lowercase, spaces to `-`, only letters, digits, `-` and `_`, any script; `-1`, `-2` for repeats; "section" when nothing is left). Stored as `data-anchor`, not `id`: a heading could otherwise take the id of one of the app's elements (`backlinks-title`). So the browser's own fragment scrolling does not apply; the note view scrolls to `#anchor` itself, under the top bar, on opening a note and for in-page links. Choosing a heading puts its anchor in the address with `replaceState`: jumping around adds no history entries, and Back still leaves the note (and a fragment navigation would fire `popstate`, which re-renders the screen).
 * **Links to sections:** `[[Note#Heading]]` now opens the note at that heading (the `#heading` was kept by renames but ignored), `[[#Heading]]` and `[](#anchor)` scroll in place.
-* **View mode only, for now.** The editor could list the same headings from its syntax tree and jump to their lines; left for later (docs/later.md).
+* **View mode only, for now.** The editor could list the same headings from its syntax tree and jump to their lines.
 
 ## Same spacing in the editor (2026-12-01)
 
@@ -920,12 +917,12 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **Banners stay** for what must be read or decided: unsaved edits to restore, conflicts, "Cannot save", and every error. A toast goes by itself, so an error in one could be missed.
 * **Look and place:** bottom centre, at most 28rem wide, above the bottom bar on phones, under the top bar while the keyboard or the formatting toolbar takes the bottom (touch screens only: on a computer, which has neither, it stays at the bottom while editing too, since 0.46.16). Inverted colours (the text colour as background), so it never reads as part of the note; a × to dismiss, 44px targets. It slides up and fades in, and appears without motion with reduced motion.
 * **Behaviour:** gone after 4 seconds (6 with a button), paused while the pointer or the focus is on it; swiped sideways on a touch screen to dismiss. One at a time: a new one replaces the one shown. It lives outside the page, so it stays while the app moves on (a rename opens the note at its new address, a delete opens Home). Announced by screen readers through a polite live region that is always in the page.
-* **No Undo yet:** see later.md.
+* **No Undo:** left out on purpose (a trash folder would be a feature of its own).
 
 
 ## Paths from the top of the notes folder: not built (2026-12-02)
 
-* **What it was:** links and images with a path from the top of the notes folder, such as `![](/projects/attachments/seedlings.png)`, resolved against `notes/` instead of the note's folder. Kept in later.md since 2026-11-26.
+* **What it was:** links and images with a path from the top of the notes folder, such as `![](/projects/attachments/seedlings.png)`, resolved against `notes/` instead of the note's folder.
 * **Decided not to build it** (the user's decision). Every file can already be reached from any note in two ways: a relative path, which is what attaching inserts, and by name with `![[…]]` or `[[file]]`, wherever the file is. A path from the top would only help when typing links by hand, and most of its cost is keeping those links right when files are renamed or moved (Requirements: 15).
 * **So:** a path starting with `/` is not a link into the notes folder (`resolveRelative` in links.ts returns null for it). An image shows as broken, and nothing like it reaches `/api/file`.
 
@@ -943,7 +940,7 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **The copy** (tasks.ts, `setTask`): the task's own line, open, without `[done: …]`, its due value replaced in the style it was written (`/`, a time, `T`), every other attribute and tag kept where it was. It goes after the item's continuation lines and sub-items (those indented more than its marker), at the item's indentation; sub-items are not copied. In a blockquote, on the next line. When that line already is the copy (ticked, unticked, ticked again), no second one; unticking never removes it, since it may have been edited since.
 * **The next date** (`nextDue`): one step after the due date, not after the day it was ticked; when that is not after the tick's day, the first step that is, so a task ticked weeks late gets one next occurrence, not a trail of overdue ones. Month and year steps past a month's end land on its last day, each counted from the due date (Jan 31, ticked in March: March 31, not March 28). A time is kept. The tick's day is the device's, as for `[done: …]`.
 * **In task lists** (search page and widgets, 0.40.1): an open task that repeats shows how, as written, after its due date: `Bills · due 2026-12-01 · monthly`, kept on one line; the value alone, without "repeats" (the user's choice, 0.40.2), since it follows the due date. The index finds the item's own `repeat` attribute when listing tasks (a subquery on `attributes`, no schema change); a sub-item does not take its parent's. Not on tasks done, nor for a value Markling does not read.
-* **Where:** the same ticks as the done date, in view mode and in widgets. Not the editor's `[x]`, nor a tick made in another app: Markling never writes a file on its own while scanning. See later.md, "More for recurring due dates".
+* **Where:** the same ticks as the done date, in view mode and in widgets. Not the editor's `[x]`, nor a tick made in another app: Markling never writes a file on its own while scanning. Left as it is.
 
 
 ## Tasks in progress and cancelled (2026-12-03)
@@ -1116,7 +1113,7 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **Library:** `web-push` (the user's choice, for less code), for the VAPID signature and the payload encryption (RFC 8291). Routes: `GET`, `PUT` and `DELETE /api/push` and `POST /api/push/send`, behind the session like the rest of `/api`; the route table itself is unchanged.
 * **Firefox for Android (known limitation, 2026-12-09):** tapping the notification brings Firefox's own window to the front, not the installed app's, which is left where it was, though it does go to the search (found on the user's phone). Firefox installs a web app as a shortcut that opens the site in a Firefox window without the address bar, not as an Android app of its own, so the notification is Firefox's and the service worker's `focus()` of the app's window does not switch to it. Opening the app shows the tasks. Chromium browsers on Android (Chrome, Edge, Samsung Internet) install a real Android app, whose notifications open it. Opening a new Firefox tab when the window cannot be brought forward was considered and left out: it adds a tab on every tap, and whether the failure can even be detected is uncertain. README says so, as for the share sheet.
 * **Testing:** Web Push needs HTTPS, so it is tried on the NAS staging container; the tests check the message, the API, Send now and the daily timer with a stand-in for the push service, and the service worker's handlers.
-* **Later:** a notification per task with a time (later.md).
+* **Left out:** a notification per task with a time.
 
 
 ## Shared notes between instances (2026-12-04)

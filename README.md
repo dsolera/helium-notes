@@ -502,7 +502,7 @@ src/server/     Bun + Hono server: API, files, index
 src/client/     Frontend, bundled by Bun (fonts/: bundled Monaspace Argon)
 src/shared/     Used by both: note paths and link resolution, the Markdown parser, the query parser
 docker/         Container entrypoint
-docs/           Development environment, design decisions, known issues, ideas for later, distilled versions of the large docs
+docs/           Development environment, design decisions, known issues, distilled versions of the large docs
 samples/notes/  Example notes and attachments, for trying Markling and for tests
 samples/templates/  Example note templates
 scripts/        Build scripts
