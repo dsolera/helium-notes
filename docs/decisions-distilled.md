@@ -95,6 +95,7 @@ The decisions that matter for everyday work, as short rules. Each one names its 
 * **Due counts** on the menu, title, favicon and app badge are for tasks only, never notes; missing files are counted on the menu's Attachments row only. → "The due dot: tasks only", "Missing files on the menu's Attachments row"
 * **Notifications:** one Web Push a day at `notifications.time` (server's `TZ`) via `web-push`; subscriptions live with the session; VAPID keys in `.auth/vapid.json`. Turned on, timed and sent now from one Notifications group on the Settings page (moved from Account, 0.74.2); the title is generic for other kinds later. → "Notifications of tasks due"
 * **Account page** `/settings/account`: devices (with last address, and which get notifications), password, agent access tokens, storage (download and import). The ZIP download leaves out the index and all of `.auth/`: a restored copy sets a new password. → "Account page", "The download leaves out the auth folder"
+* **Caching:** in a compiled build the server serves the page and each `chunk-<hash>.js`/`.css` itself (`chunks.ts`): chunks `immutable` for a year, the page `no-cache` with an ETag, so a release shows at once; outside it Bun's HTML bundle as before. No other route for them. → "Long caching for the app's hashed files"
 * **Versioning:** semver in `package.json`, raised by hand, reported by `/api/health`, shown in the menu. → "Versioning"
 
 ## Agreed, not built yet
