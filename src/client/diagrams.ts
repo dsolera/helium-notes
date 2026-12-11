@@ -5,20 +5,24 @@
  * first time it is drawn. A block Mermaid cannot read stays code, with its message under it;
  * offline, without this chunk, every block stays code.
  *
- * Nothing in a diagram may put markup or styles of its own into the page (decisions.md, "Mermaid
- * diagrams"): `securityLevel: "strict"` (no scripts, no `javascript:` links), labels as SVG text
- * (`htmlLabels: false`), and the settings a diagram could change with `%%{init}%%` or `config:`
- * locked (`secure`): labels, CSS, theme and font are Markling's. The SVG Mermaid answers is
- * sanitized by Mermaid itself (DOMPurify), as nowhere else in the app; the note's own HTML never
- * reaches it as markup.
+ * Nothing in a diagram may put styles, scripts or requests of its own into the page (decisions.md,
+ * "Mermaid diagrams"): `securityLevel: "strict"` (no scripts, no `javascript:` links); labels in
+ * HTML, which Font Awesome icons need (diagram-icons.ts), but sanitized by Mermaid's DOMPurify with
+ * our allowlist (LABEL_HTML: a few formatting tags and an icon's SVG paths; no `style`, `src` or
+ * `href`); and the settings a diagram could change with `%%{init}%%` or `config:` locked
+ * (`secure`): labels, sanitizing, CSS, theme and font are Markling's. The SVG Mermaid answers is
+ * sanitized by Mermaid itself, as nowhere else in the app; the note's own HTML never reaches the
+ * page but through that allowlist.
  *
  * The colours are the app's, read from styles.css for the theme in use, and the font is the one
  * font, loaded before drawing since Mermaid measures text to size its boxes. A diagram keeps its
  * own size; a wider one scrolls sideways inside its block, so its text stays readable on a phone.
  */
+import DOMPurify from "dompurify";
 import mermaid from "mermaid";
 import { blockLanguage } from "./code-highlight";
 import { diagramError, isDiagramFence } from "../shared/diagrams";
+import { ICON_PREFIXES, iconSet } from "../shared/diagram-icons";
 
 /** Settings a diagram cannot change: Mermaid's own list, then those that would let it restyle the page or carry HTML. */
 const SECURE = [
@@ -29,6 +33,7 @@ const SECURE = [
   "suppressErrorRendering",
   "maxEdges",
   "htmlLabels",
+  "dompurifyConfig",
   "flowchart",
   "themeCSS",
   "themeVariables",
@@ -38,7 +43,44 @@ const SECURE = [
   "darkMode",
 ];
 
+/**
+ * What a label may hold (DOMPurify's settings, given to Mermaid): the formatting tags notes may use
+ * (shared/html-tags.ts), those Mermaid's own Markdown labels make (`strong`, `em`, `p`), its line
+ * breaks and wrappers, and an icon (an `svg` of `path`s). Any other tag is removed, its text kept;
+ * no `style` (CSS could load addresses), `src`, `href` or event attribute.
+ */
+/** In the label allowlists, so the hooks below know a label is being sanitized; as a tag or an attribute it does nothing. */
+const LABEL_MARK = "markling-label";
+
+const LABEL_HTML = {
+  ALLOWED_TAGS: ["b", "strong", "i", "em", "u", "ins", "s", "del", "small", "sub", "sup", "kbd", "code", "br", "p", "span", "div", "svg", "path", LABEL_MARK],
+  ALLOWED_ATTR: ["class", "xmlns", "width", "height", "viewBox", "d", "fill", LABEL_MARK],
+  ALLOW_DATA_ATTR: false,
+  ALLOW_ARIA_ATTR: false,
+};
+
 const FONT = '"Monaspace Argon", ui-monospace, monospace';
+
+/*
+ * What the allowlist cannot say, as DOMPurify's hooks, for labels only (LABEL_MARK): Mermaid also
+ * sanitizes its whole SVG, whose classes and `url(#marker)` arrows must stay. Mermaid's copy of
+ * DOMPurify is the one imported here, which nothing else in the app uses. In a label: `class` only
+ * as Mermaid's icons carry it (a label could otherwise take the app's classes); no value with
+ * `url(` (a fill could name another document); and an `svg` without a size gets the text's, as
+ * icons have (the browser's default is 300 by 150 pixels).
+ */
+DOMPurify.addHook("uponSanitizeElement", (node, data) => {
+  if (!data.allowedTags[LABEL_MARK] || data.tagName !== "svg" || !(node instanceof Element)) return;
+  if (!node.getAttribute("width")) node.setAttribute("width", "1em");
+  if (!node.getAttribute("height")) node.setAttribute("height", "1em");
+});
+DOMPurify.addHook("uponSanitizeAttribute", (_node, data) => {
+  if (!data.allowedAttributes[LABEL_MARK]) return;
+  if ((data.attrName === "class" && data.attrValue !== "label-icon") || /url\s*\(/i.test(data.attrValue)) data.keepAttr = false;
+});
+
+// Font Awesome Free, each set loaded the first time a diagram names one of its icons.
+mermaid.registerIconPacks(ICON_PREFIXES.map((name) => ({ name, loader: () => iconSet(name) })));
 
 /** The app's colours (styles.css), resolved for the theme in use: `light-dark()` read through an element. */
 function colours() {
@@ -99,8 +141,9 @@ function configure(): string {
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: "strict",
-    htmlLabels: false,
-    flowchart: { htmlLabels: false },
+    htmlLabels: true,
+    flowchart: { htmlLabels: true },
+    dompurifyConfig: LABEL_HTML,
     suppressErrorRendering: true,
     secure: SECURE,
     theme: "base",

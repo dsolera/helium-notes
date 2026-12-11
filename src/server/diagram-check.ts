@@ -2,7 +2,8 @@
  * Checks the Mermaid diagrams an agent writes (Requirements: 46), so it hears of a mistake in the
  * same answer and can fix it: it cannot see the note drawn. Only the syntax is checked, with
  * Mermaid's own parser; a few mistakes show only when a diagram is drawn (a gantt task's date),
- * and some draw wrongly without any error. A note is always saved, checked or not: the file is
+ * and some draw wrongly without any error. Icons are checked too: a name not in Font Awesome Free
+ * is drawn as nothing (diagram-icons.ts). A note is always saved, checked or not: the file is
  * the source of truth, and the diagram shows as code until it is fixed.
  *
  * Mermaid is loaded the first time a write holds a diagram while `mermaid.enabled` is on (about
@@ -14,6 +15,7 @@
 import DOMPurify from "dompurify";
 import { createParser } from "../shared/markdown-parse";
 import { diagramBlocks, diagramError } from "../shared/diagrams";
+import { iconNames, iconProblem } from "../shared/diagram-icons";
 
 type Mermaid = (typeof import("mermaid"))["default"];
 
@@ -63,6 +65,13 @@ export async function checkDiagrams(text: string): Promise<string[]> {
       await serially(() => mermaid.parse(block.source));
     } catch (err) {
       out.push(`Diagram at line ${block.line}: ${diagramError(err)}`);
+    }
+    const seen = new Set<string>();
+    for (const icon of iconNames(block.source)) {
+      if (seen.has(icon.text)) continue;
+      seen.add(icon.text);
+      const problem = await iconProblem(icon);
+      if (problem) out.push(`Diagram at line ${block.line}: ${problem}.`);
     }
   }
   return out;

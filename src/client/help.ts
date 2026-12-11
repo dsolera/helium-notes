@@ -44,7 +44,7 @@ const WRITING: Row[] = [
   ["---", "at the very top, between two --- lines: YAML frontmatter, as other apps write it. Its simple keys show as the note's attributes and tags: as its tags, all in one block at the top; the rest is hidden but found by a search. Data only: nothing in it changes how Markling works"],
   ["==text==", "highlighted"],
   ["```ts", "a code block in a language, coloured. While editing, a letter after ``` offers the language names that work (```jav: java, javascript) and closes the block"],
-  ["```mermaid", "a Mermaid diagram (flowchart, sequenceDiagram, mindmap, gantt, pie…), drawn when reading the note once Diagrams is on in Settings; otherwise, or with a mistake in it, shown as code"],
+  ["```mermaid", "a Mermaid diagram (flowchart, sequenceDiagram, mindmap, gantt, pie…), drawn when reading the note once Diagrams is on in Settings; otherwise, or with a mistake in it, shown as code. Icons: fa:fa-car in a label (fab: brands, far: regular)"],
   ["Attachments", "while editing, paste, drop or pick files: they go to the Attachments folder next to the note"],
 ];
 

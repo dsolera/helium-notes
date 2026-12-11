@@ -96,7 +96,7 @@ Each answers the note's path and its new `version`. Every change goes through th
 
 A note's `version` changes with its content; `edit_note` and `rename_note` need it back, so they never overwrite a change made meanwhile. Refusals (no such note, an empty search, a search asking for notes and tasks at once) come back as tool errors with a sentence saying what to do.
 
-**Diagrams.** While diagrams are on (Settings → Notes → Diagrams, or `mermaid.enabled` in `config.yaml`; README, "Diagrams"), the server's instructions tell the agent to write Mermaid diagrams in ```` ```mermaid ```` blocks, with plain-text labels, and that Markling sets their theme and font. `create_note`, `edit_note` and `append_to_journal` then check each diagram in what they write, and when Mermaid cannot read one, the answer adds `warnings`: one sentence per diagram, with the line of its opening fence (in the note, or in the text added for an append) and Mermaid's message, which quotes the place.
+**Diagrams.** While diagrams are on (Settings → Notes → Diagrams, or `mermaid.enabled` in `config.yaml`; README, "Diagrams"), the server's instructions tell the agent to write Mermaid diagrams in ```` ```mermaid ```` blocks, which tags labels keep, how to write Font Awesome icons (`fa:fa-car`), and that Markling sets their theme and font. `create_note`, `edit_note` and `append_to_journal` then check each diagram in what they write, and when Mermaid cannot read one, or an icon does not exist, the answer adds `warnings`: one sentence per problem, with the line of its opening fence (in the note, or in the text added for an append) and what is wrong; Mermaid's message quotes the place.
 
 ```json
 { "path": "Plan", "version": "…", "modified": "…",

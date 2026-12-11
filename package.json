@@ -1,6 +1,6 @@
 {
   "name": "markling",
-  "version": "0.82.0",
+  "version": "0.82.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -21,6 +21,9 @@
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
+    "@iconify-json/fa7-brands": "^1.2.4",
+    "@iconify-json/fa7-regular": "^1.2.3",
+    "@iconify-json/fa7-solid": "^1.2.5",
     "@lezer/common": "^1.5.7",
     "@lezer/highlight": "^1.2.5",
     "@lezer/markdown": "^1.8.3",
@@ -35,6 +38,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@iconify/types": "^2.0.0",
     "@modelcontextprotocol/client": "^2.5.0",
     "@types/bun": "^1.4.5",
     "@types/turndown": "^5.0.6",

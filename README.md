@@ -212,9 +212,10 @@ They are off until turned on in **Settings** → Notes → Diagrams, or in `/dat
 
 * Diagrams take the app's colours, light or dark, and its font, at their own size: on a phone, a wide one scrolls sideways inside its block.
 * A diagram with a mistake stays code, with Mermaid's message under it; Edit to fix it. Offline, diagrams are shown as code.
-* Labels are text: HTML in them is shown as written. Settings written in a diagram (`%%{init: …}%%`, a `config:` header) cannot change its theme, colours, font or labels: Markling sets those.
+* **Icons** from [Font Awesome Free](https://fontawesome.com/search?ic=free) (CC BY 4.0), bundled: `fa:fa-car` in a label (`fa` and `fas` for the solid icons, `far` regular, `fab` brands; `fa` finds brands too, as in `fa:fa-github`), or an icon of its own, `A@{ icon: "fa:car", label: "Car" }`. An icon name that does not exist shows nothing.
+* Labels may use `<b>`, `<i>`, `<br>` and the other tags notes allow, and Mermaid's Markdown strings (`` A["`**bold**`"] ``); any other HTML is removed, its text kept. Settings written in a diagram (`%%{init: …}%%`, a `config:` header) cannot change its theme, colours, font or labels: Markling sets those.
 * While editing, the diagram's source is coloured, and `mermaid` is suggested after ```` ``` ````.
-* An AI agent connected through MCP ([docs/mcp.md](docs/mcp.md)) is told how to write diagrams while they are on, and each diagram it writes is checked: what Mermaid cannot read comes back to it as a warning, with the line, so it can fix it. The note is saved either way.
+* An AI agent connected through MCP ([docs/mcp.md](docs/mcp.md)) is told how to write diagrams while they are on, and each diagram it writes is checked: what Mermaid cannot read, and an icon that does not exist, comes back to it as a warning, with the line, so it can fix it. The note is saved either way.
 
 ### Tasks and due dates
 

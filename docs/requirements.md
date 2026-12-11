@@ -231,15 +231,16 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 
 ### Diagrams
 
-*Built (0.82.0). The design is in [decisions.md](decisions.md), "Mermaid diagrams".*
+*Built (0.82.0; icons 0.82.1). The design is in [decisions.md](decisions.md), "Mermaid diagrams".*
 
 46. A fenced code block starting with ```` ```mermaid ```` holds a **Mermaid diagram** (flowcharts, sequence, class, state and entity diagrams, gantt charts, pies, mind maps, timelines, git graphs and the other types Mermaid draws), mostly so that AI agents (42) can draw diagrams and keep them in notes. GitHub, GitLab and Obsidian draw the same blocks, so the note stays readable elsewhere.
     * **Off unless turned on** in `config.yaml` (`mermaid.enabled: true`), read again at every use, or with its switch on the Settings page. The notes are the same either way: off, the blocks are code blocks.
     * On, view mode draws each block as its diagram, in the app's colours for the theme in use (drawn again when it changes) and in its one font, at its own size: a diagram wider than the column scrolls sideways inside its block. Mermaid's code is loaded only for a note with a diagram.
     * A diagram Mermaid cannot read stays a code block, with Mermaid's message under it. Offline, without Mermaid's code, every diagram is a code block.
-    * Nothing in a diagram puts HTML, styles or scripts into the page (8): labels are text, links cannot run scripts, and the settings a diagram may carry (`%%{init}%%`, `config:`) cannot change the labels, the theme, the colours or the font. An image a diagram names is loaded as a Markdown image would be.
+    * **Icons:** Font Awesome Free (solid, regular and brands), bundled, in Mermaid's syntax: `fa:fa-car` in a label (`fa` and `fas` solid, `far` regular, `fab` brands; `fa` also finds a brand, `fa:fa-github`), or an icon shape, `A@{ icon: "fa:car", label: "Car" }`. An icon that does not exist is left out.
+    * Nothing in a diagram puts styles or scripts into the page, or loads anything but an image it names, as a Markdown image would (8): labels keep only a few formatting tags (`<b>`, `<i>`, `<br>` and the like, and Mermaid's Markdown strings) and icons, any other HTML being removed with its text kept; links cannot run scripts; and the settings a diagram may carry (`%%{init}%%`, `config:`) cannot change the labels, what they may hold, the theme, the colours or the font.
     * The source is coloured in the editor's fences and in a code block not drawn (8), and `mermaid` is suggested after a fence.
-    * Through MCP (42), while on, the instructions say how to write a diagram, and creating, replacing or adding to a note answers `warnings` for each diagram Mermaid cannot read: the line of its opening fence and Mermaid's message. The note is saved anyway. Only the syntax is checked; a few mistakes show only when the diagram is drawn.
+    * Through MCP (42), while on, the instructions say how to write a diagram and its icons, and creating, replacing or adding to a note answers `warnings` for each diagram Mermaid cannot read, and for each icon that does not exist: the line of its opening fence and what is wrong. The note is saved anyway. Only the syntax is checked; a few mistakes show only when the diagram is drawn.
 
 ## Technical requirements
 

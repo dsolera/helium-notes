@@ -116,7 +116,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Diagrams (built)
 
-46. ```` ```mermaid ```` blocks drawn as Mermaid diagrams in view mode, opt-in (`mermaid.enabled`, or its Settings switch; off, code blocks; the files the same): app colours by theme, the one font, own size scrolling sideways; unreadable or offline, the code with Mermaid's message; no HTML, styles or scripts from a diagram, its settings unable to change labels, theme or font; source coloured in the editor. Through MCP, instructions say how, and writes answer `warnings` (fence line, message), saving anyway. Built (0.82.0).
+46. ```` ```mermaid ```` blocks drawn as Mermaid diagrams in view mode, opt-in (`mermaid.enabled`, or its Settings switch; off, code blocks; the files the same): app colours by theme, the one font, own size scrolling sideways; Font Awesome Free icons (`fa:fa-car`, `fab:`, `far:`, icon shapes); unreadable or offline, the code with Mermaid's message; labels keep a few formatting tags and icons, no styles, scripts or loads from a diagram, its settings unable to change labels, theme or font; source coloured in the editor. Through MCP, instructions say how, and writes answer `warnings` (fence line, message; unknown icons too), saving anyway. Built (0.82.0; icons 0.82.1).
 
 ## Technical requirements
 
