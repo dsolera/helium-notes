@@ -5,7 +5,6 @@ import { createApi } from "./api";
 import { MAX_IMPORT_BYTES } from "./import";
 import type { Auth } from "./auth/auth";
 import type { Config } from "./config";
-import { bundledAppRoutes } from "./chunks";
 import { fontRoutes } from "./fonts";
 import { clientAddress } from "./net";
 import type { Notifier } from "./push";
@@ -19,8 +18,6 @@ import type { NoteIndex } from "./search-index";
  * - `/api/*`: the API. Every route requires a session except the few in PUBLIC_PATHS
  *   (auth/routes.ts). Notes, attachments and any other content must only ever be served here.
  * - `/fonts/*`: the bundled font files, from a fixed list compiled into the executable.
- * - `/chunk-<hash>.js` and `.css`: the app's bundled files in the compiled executable, one route
- *   each (chunks.ts), only to give them a long cache. None outside a compiled build.
  * - `/sw.js` and `/manifest.webmanifest`: the service worker and the web app manifest (pwa.ts),
  *   at the top so the worker controls every page. Fixed app files, never content.
  * - `/*`: the client app shell (HTML, JS, CSS bundled from src/client), the same for every path.
@@ -46,7 +43,7 @@ export function createRoutes(config: Config, auth: Auth, noteIndex: NoteIndex, n
       }),
     ...fontRoutes,
     ...pwaRoutes(config),
-    ...(bundledAppRoutes() ?? { "/*": index }),
+    "/*": index,
   };
 }
 
