@@ -317,12 +317,16 @@ describe("diagrams", () => {
     expect(client.getInstructions()).not.toContain("mermaid");
     const made = await call(client, "create_note", { path: "Plan", content: BROKEN });
     expect(made.warnings).toBeUndefined();
+    expect((await client.listTools()).tools.some((t) => t.description?.includes("Font Awesome"))).toBe(false);
   });
 
   test("on: the instructions say how to write one, and a write answers what Mermaid cannot read, saving the note anyway", async () => {
     await writeFile(join(dataDir, "config.yaml"), "mcp:\n  enabled: true\nmermaid:\n  enabled: true\n");
     expect((await connect(makeToken("read"))).getInstructions()).toContain("```mermaid");
     const client = await connect(makeToken("write"));
+    // Said in the write tools too, for clients that do not show the instructions: icons included.
+    const described = (await client.listTools()).tools.filter((t) => t.description?.includes("fa:fa-car")).map((t) => t.name);
+    expect(described.sort()).toEqual(["append_to_journal", "create_note", "edit_note"]);
     const made = await call(client, "create_note", { path: "Plan", content: BROKEN });
     expect(made.warnings).toHaveLength(1);
     expect(made.warnings[0]).toMatch(/^Diagram at line 5: Parse error on line 3:/);

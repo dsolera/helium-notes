@@ -194,6 +194,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * **Tokens**: the agent sends `Authorization: Bearer …`. A token is either made by hand on the Account page (a name, read or read-write, an optional expiry, and the password asked again; shown once) or issued through OAuth, for clients that sign in that way (a connector added on claude.ai with "Sign in"): the user allows the app on a consent page in Markling, logged in, with the password asked again and the access chosen there; it then works on the MCP server, renewing itself, until revoked. Both kinds are kept in the same place, only as hashes, are listed on the Account page with when and from where they were last used, and can be revoked at once. Read only is the default.
     * A token works only where it was made for: `/api/mcp`, the REST API (requirement 43), or both. A login session's cookie works on neither, and a token gives no access to the app's own API.
     * `markling reset-password` revokes every token. Changing the password, or logging out other devices, does not.
+    * **Diagrams** (requirement 46): while they are on, the agent is told, in the server's instructions and in each tool that writes, that it can draw Mermaid diagrams in ```` ```mermaid ```` blocks with **Font Awesome Free icons** (`fa:fa-car`, `fab:fa-github`, `far:fa-bell`, or an icon shape); a write answers `warnings` for a diagram Mermaid cannot read or an icon that does not exist, and saves the note anyway.
 
 ### REST API
 

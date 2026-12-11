@@ -55,6 +55,10 @@ A search returns notes and files, or tasks (when it has a task term); not notes 
 const DIAGRAM_INSTRUCTIONS = `
 Diagrams: Markling draws a Mermaid diagram written in a fenced code block that starts with \`\`\`mermaid (flowchart, sequenceDiagram, classDiagram, stateDiagram-v2, erDiagram, gantt, pie, mindmap, timeline, gitGraph, journey, quadrantChart, xychart-beta, sankey-beta, block-beta, architecture-beta, kanban, packet-beta, radar-beta, requirementDiagram, C4Context, treemap-beta). Labels may use <b>, <i>, <br> and Mermaid's Markdown strings; other HTML is removed. Icons are Font Awesome Free 7, in a label as fa:fa-car (fa and fas solid, far regular, fab brands; fa also finds brands) or as an icon shape, A@{ icon: "fa:car", label: "Car" }. Put labels with punctuation or brackets in double quotes (A["Seed (big)"]). Markling sets the theme, the font and the layout options, so %%{init}%% and config: settings for them are ignored. A write that holds a diagram Mermaid cannot read, or an icon that does not exist, answers "warnings", naming the line of its opening fence: the note is saved anyway, so fix the diagram with edit_note.`;
 
+/** The same in a sentence, added to the write tools' descriptions while diagrams are on. */
+const DIAGRAM_TOOL_NOTE =
+  " Diagrams: the Markdown may hold Mermaid diagrams in ```mermaid blocks, with Font Awesome Free 7 icons (fa:fa-car in a label, fab:fa-github for brands, far:fa-bell for regular, or an icon shape A@{ icon: \"fa:car\" }); the answer's warnings name a diagram Mermaid cannot read or an icon that does not exist (the server's instructions say more).";
+
 /** A tool's answer: the value as JSON text. */
 function json(value: unknown): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(value, null, 2) }] };
@@ -178,6 +182,11 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
     if (added) warnings = warnings.map((w) => w.replace(/^Diagram at line (\d+)/, "Diagram at line $1 of the text added"));
     return json(warnings.length ? { ...answer, warnings } : answer);
   };
+  /**
+   * While diagrams are on, said in each write tool's description too: some clients do not show the
+   * server's instructions to the model, and every client shows the tools.
+   */
+  const diagramNote = diagrams ? DIAGRAM_TOOL_NOTE : "";
   const pathField = z.string().min(1).max(1000).describe('The note\'s path, without ".md": "Projects/Garden plan"');
   const content = z.string().max(5 * 1024 * 1024);
 
@@ -186,7 +195,8 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
     {
       title: "Create a note",
       description:
-        "Creates a note with this Markdown content. Folders are created as needed. Refused when a note is already there: read it and use edit_note instead. Names start with a capital letter by convention (\"Projects/Garden plan\").",
+        "Creates a note with this Markdown content. Folders are created as needed. Refused when a note is already there: read it and use edit_note instead. Names start with a capital letter by convention (\"Projects/Garden plan\")." +
+        diagramNote,
       inputSchema: z.object({ path: pathField, content: content.describe("The note's Markdown, usually starting with a # heading") }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
@@ -206,7 +216,8 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
     {
       title: "Edit a note",
       description:
-        "Changes a note in one of two ways. Replace it whole: give `content` and the `version` read_note gave you; refused if the note changed since, so nothing is overwritten. Or add to its end: give `append` alone (a new line, no version needed). Keep the rest of the note as it was when replacing: this replaces everything.",
+        "Changes a note in one of two ways. Replace it whole: give `content` and the `version` read_note gave you; refused if the note changed since, so nothing is overwritten. Or add to its end: give `append` alone (a new line, no version needed). Keep the rest of the note as it was when replacing: this replaces everything." +
+        diagramNote,
       inputSchema: z.object({
         path: pathField,
         content: content.optional().describe("The whole new Markdown of the note (with version)"),
@@ -241,7 +252,8 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
     {
       title: "Add to today's journal entry",
       description:
-        "Adds Markdown at the end of today's journal entry (by the server's date), on a line of its own, creating the entry from the journal template when there is none yet. Refused while the journal is off.",
+        "Adds Markdown at the end of today's journal entry (by the server's date), on a line of its own, creating the entry from the journal template when there is none yet. Refused while the journal is off." +
+        diagramNote,
       inputSchema: z.object({ text: content.min(1).describe("Markdown to add, such as a line, a list item or a task (- [ ] …)") }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },

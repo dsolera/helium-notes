@@ -96,14 +96,40 @@ Each answers the note's path and its new `version`. Every change goes through th
 
 A note's `version` changes with its content; `edit_note` and `rename_note` need it back, so they never overwrite a change made meanwhile. Refusals (no such note, an empty search, a search asking for notes and tasks at once) come back as tool errors with a sentence saying what to do.
 
-**Diagrams.** While diagrams are on (Settings → Notes → Diagrams, or `mermaid.enabled` in `config.yaml`; README, "Diagrams"), the server's instructions tell the agent to write Mermaid diagrams in ```` ```mermaid ```` blocks, which tags labels keep, how to write Font Awesome icons (`fa:fa-car`), and that Markling sets their theme and font. `create_note`, `edit_note` and `append_to_journal` then check each diagram in what they write, and when Mermaid cannot read one, or an icon does not exist, the answer adds `warnings`: one sentence per problem, with the line of its opening fence (in the note, or in the text added for an append) and what is wrong; Mermaid's message quotes the place.
+### Diagrams and icons
+
+While diagrams are on (Settings → Notes → Diagrams, or `mermaid.enabled` in `config.yaml`; README, "Diagrams"), an agent can draw **Mermaid diagrams** in the notes it writes, with **Font Awesome Free icons**. The server's instructions say how (the diagram types, which tags labels keep, how to write icons, that Markling sets the theme and font), and so do the descriptions of `create_note`, `edit_note` and `append_to_journal`, as some clients do not show the instructions to the model. While diagrams are off, nothing is said about them.
+
+Icons are Font Awesome Free 7, bundled in Markling, in Mermaid's own syntax:
+
+| Write | Draws |
+|---|---|
+| `fa:fa-car`, `fas:fa-car` | a solid icon, in a label (`fa` also finds brands: `fa:fa-github`) |
+| `far:fa-bell` | a regular (outlined) icon |
+| `fab:fa-github` | a brand's icon |
+| `A@{ icon: "fa:tree", label: "Tree" }` | a node that is the icon, with its label under it |
+
+````markdown
+```mermaid
+flowchart LR
+  Me[fa:fa-user Me] -->|pushes| Repo[fab:fa-github Repository]
+  Repo --> CI@{ icon: "fa:gears", label: "Build" }
+  CI --> Bell[far:fa-bell Notification]
+```
+````
+
+The names are Font Awesome's ([the free icons](https://fontawesome.com/search?ic=free)). The Pro sets (`fal:`, `fak:`) and other icon sets (`logos:`) are not available.
+
+`create_note`, `edit_note` and `append_to_journal` check each diagram in what they write, and when Mermaid cannot read one, or an icon does not exist (a misspelt name, a Pro or other set), the answer adds `warnings`: one sentence per problem, with the line of its opening fence (in the note, or in the text added for an append) and what is wrong; Mermaid's message quotes the place.
 
 ```json
 { "path": "Plan", "version": "…", "modified": "…",
   "warnings": ["Diagram at line 5: Parse error on line 3: | ...rt LR A --> B B -> C | ---------------------^ | Expecting 'SEMI', 'NEWLINE', … got 'MINUS'"] }
 ```
 
-The note is saved anyway, so the agent fixes the diagram with `edit_note` from the version answered. Only the syntax is checked: a few mistakes (a gantt task's date) show only when the note is drawn. While diagrams are off, nothing is said about them and nothing is checked.
+The note is saved anyway, so the agent fixes the diagram with `edit_note` from the version answered. Only the syntax and the icon names are checked: a few mistakes (a gantt task's date) show only when the note is drawn. While diagrams are off, nothing is checked.
+
+### Search syntax
 
 The search syntax is the one in the README ("Search and widgets") and in the `search` tool's description, which agents read: words, `"phrases"`, `#tags`, `attribute:value`, comparisons (`due<today`), `is:open` and the other task states, `folder:`, `-` to leave out, `OR` and parentheses.
 

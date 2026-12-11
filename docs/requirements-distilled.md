@@ -100,7 +100,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Agent access (built)
 
-42. MCP server at `/api/mcp`, opt-in (`mcp.enabled`, or its Settings switch; making a token and allowing an app ask for the password; turning it off there asks for confirmation and revokes its tokens and apps, a both-interface token keeping the other): search, read, list, tags, create, edit with the version, append to the journal, rename; no delete, no attachment changes. Bearer tokens (made by hand, or through OAuth: a consent page with the password, MCP only, renewing, revocable), hashed, per interface, revocable; cookies never work there; `reset-password` revokes them.
+42. MCP server at `/api/mcp`, opt-in (`mcp.enabled`, or its Settings switch; making a token and allowing an app ask for the password; turning it off there asks for confirmation and revokes its tokens and apps, a both-interface token keeping the other): search, read, list, tags, create, edit with the version, append to the journal, rename; no delete, no attachment changes. Bearer tokens (made by hand, or through OAuth: a consent page with the password, MCP only, renewing, revocable), hashed, per interface, revocable; cookies never work there; `reset-password` revokes them. While diagrams (46) are on, the instructions and the write tools say it can draw Mermaid diagrams with Font Awesome Free icons (`fa:fa-car`), and writes answer `warnings`.
 
 ### REST API (built)
 
