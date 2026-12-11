@@ -119,6 +119,13 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   md.renderer.rules.html_comment = () => "";
   md.renderer.rules.comment_break = () => "";
 
+  // Bold written with `**` is in full black or white (styles.css); `__` keeps the softer colour.
+  md.renderer.rules.strong_open = (tokens, idx, options, _env, self) => {
+    const token = tokens[idx]!;
+    if (token.markup === "**") token.attrJoin("class", "bold");
+    return self.renderToken(tokens, idx, options);
+  };
+
   const defaultLinkOpen = md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
   md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
     const token = tokens[idx]!;

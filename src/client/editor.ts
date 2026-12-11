@@ -42,6 +42,7 @@ import { hangingIndentPlugin } from "./editor-indent";
 import { noteSpacingPlugin } from "./editor-spacing";
 import { htmlToMarkdown } from "./paste-html";
 import { linkCompletion } from "./link-completion";
+import { boldMarks } from "./editor-bold";
 import { placeholderCompletion, placeholderMarks } from "./placeholder-completion";
 import { tagCompletion, type TagCount } from "./tag-completion";
 import { changedRange } from "./text-diff";
@@ -447,6 +448,8 @@ export function createEditor(
         // Blank lines and headings spaced as in view mode (editor-spacing.ts).
         noteSpacingPlugin,
         options.template ? placeholderMarks : [],
+        // Bold written with `**` in full black or white, as in view mode (editor-bold.ts).
+        boldMarks,
         // Find and replace, its bar outside the note (editor-find.ts).
         findExtension({ host: options.findHost, onToggle: options.onFind }),
         // List items wrap under their text, past the marker and task box (editor-indent.ts).

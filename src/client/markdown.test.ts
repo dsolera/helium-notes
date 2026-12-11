@@ -105,7 +105,7 @@ describe("rendering", () => {
     const html = render("Plan #Garden/veg, and **#work**.", env);
     // The comma touches the tag: its pill keeps within it on that side (styles.css).
     expect(html).toContain('<a href="/search?q=%23Garden%2Fveg" class="hashtag touches-end" data-nav>#Garden/veg</a>,');
-    expect(html).toContain('<strong><a href="/search?q=%23work" class="hashtag" data-nav>#work</a></strong>');
+    expect(html).toContain('<strong class="bold"><a href="/search?q=%23work" class="hashtag" data-nav>#work</a></strong>');
   });
 
   test("a pill with text right against it is marked on that side, so it covers none of it", () => {
@@ -265,8 +265,10 @@ describe("rendering", () => {
 
   test("==highlight==, nested with other inline syntax", () => {
     expect(render("a ==marked== b", env)).toContain("a <mark>marked</mark> b");
-    expect(render("==**bold** and *italic*==", env)).toContain("<mark><strong>bold</strong> and <em>italic</em></mark>");
-    expect(render("**==both==**", env)).toContain("<strong><mark>both</mark></strong>");
+    expect(render("==**bold** and *italic*==", env)).toContain("<mark><strong class=\"bold\">bold</strong> and <em>italic</em></mark>");
+    expect(render("**==both==**", env)).toContain("<strong class=\"bold\"><mark>both</mark></strong>");
+    // Only bold written with ** is in full black or white.
+    expect(render("__lines__", env)).toBe("<p><strong>lines</strong></p>\n");
     expect(render("==[[Ideas]]==", env)).toContain('<mark><a href="/projects/Ideas"');
     expect(render("===a==", env)).toContain("=<mark>a</mark>");
   });
@@ -444,7 +446,7 @@ describe("HTML tags in notes", () => {
 
   test("Markdown inside them works, and they work inside Markdown", () => {
     expect(render("<kbd>**b**</kbd> **<u>u</u>** [<sup>1</sup>](https://a.b)", env)).toBe(
-      '<p><kbd><strong>b</strong></kbd> <strong><u>u</u></strong> <a href="https://a.b" target="_blank" rel="noopener noreferrer"><sup>1</sup></a></p>\n',
+      '<p><kbd><strong class="bold">b</strong></kbd> <strong class="bold"><u>u</u></strong> <a href="https://a.b" target="_blank" rel="noopener noreferrer"><sup>1</sup></a></p>\n',
     );
   });
 
@@ -462,7 +464,7 @@ describe("HTML tags in notes", () => {
       expect(render(src, env)).not.toMatch(/<(kbd|abbr)\b/);
     }
     expect(render("<kbd >k</kbd >", env)).toBe("<p><kbd>k</kbd></p>\n");
-    expect(render("<div>\n**bold**\n</div>", env)).toBe("<p>&lt;div&gt;<br>\n<strong>bold</strong><br>\n&lt;/div&gt;</p>\n");
+    expect(render("<div>\n**bold**\n</div>", env)).toBe("<p>&lt;div&gt;<br>\n<strong class=\"bold\">bold</strong><br>\n&lt;/div&gt;</p>\n");
   });
 
   test("not in code, nor escaped; autolinks still work", () => {
@@ -481,7 +483,7 @@ describe("HTML tags in notes", () => {
 
   test("a folded section, its summary on the same line or the next, Markdown inside", () => {
     expect(render("<details>\n<summary>More **info**</summary>\n\n- [ ] task\n\n</details>\n\nafter", env)).toBe(
-      '<details>\n<summary>More <strong>info</strong></summary>\n<ul class="contains-task-list">\n<li class="task-list-item"><input type="checkbox" class="task-checkbox" data-line="3"> task</li>\n</ul>\n</details>\n<p>after</p>\n',
+      '<details>\n<summary>More <strong class="bold">info</strong></summary>\n<ul class="contains-task-list">\n<li class="task-list-item"><input type="checkbox" class="task-checkbox" data-line="3"> task</li>\n</ul>\n</details>\n<p>after</p>\n',
     );
     expect(render("<details open><summary>Open</summary>\n\nx\n</details>", env)).toBe(
       '<details open="">\n<summary>Open</summary>\n<p>x</p>\n</details>\n',

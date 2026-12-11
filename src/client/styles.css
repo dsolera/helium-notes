@@ -14,6 +14,8 @@
   --fg: light-dark(#25272a, #e3e4e6);
   /* Headings and the top bar's title: greyer than the text (8.4:1 / 9.6:1). Toolbar icons: softer still, still well readable. */
   --heading: light-dark(#4a4e54, #babdc2);
+  /* Bold written with `**`, in view mode and the editor: full black or white, above the text. */
+  --bold: light-dark(#000000, #ffffff);
   --icon: light-dark(#575c63, #a9adb3);
   /* Keep the dark value in sync with BAR_COLOR in theme.ts and theme-color in index.html. */
   --bar-bg: light-dark(#ffffff, #1c1d1f);
@@ -144,6 +146,11 @@ h5,
 h6 {
   font-weight: var(--weight-strong);
   color: var(--heading);
+}
+
+strong.bold,
+.cm-content .bold {
+  color: var(--bold);
 }
 
 
