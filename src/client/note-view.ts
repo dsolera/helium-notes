@@ -47,6 +47,10 @@ const IDLE_MS = 30_000;
 const POOR_ACCURACY_M = 100;
 
 
+/** A small clock before the date under a note: when it last changed. */
+const CLOCK_ICON =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+
 const FOLDER_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
 
@@ -842,7 +846,14 @@ export function noteView(path: string, ctx: ViewContext): View {
    */
   function noteFooter(ms: number | undefined): HTMLElement | null {
     const when = ms ? new Date(ms) : null;
-    const changed = when && h("p", { class: "note-changed" }, "Last changed ", h("time", { datetime: when.toISOString() }, lastChangedText(when)));
+    const changed =
+      when &&
+      h(
+        "p",
+        { class: "note-changed", title: "Last changed" },
+        icon(CLOCK_ICON),
+        h("time", { datetime: when.toISOString() }, lastChangedText(when)),
+      );
     if (!changed && !folder) return null;
     return h("footer", { class: "note-footer" }, ...(changed ? [changed] : []), ...(folder ? [folderLabel(folder)] : []));
   }
