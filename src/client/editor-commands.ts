@@ -4,7 +4,7 @@
  * state to a transaction, so they are tested without a browser (editor-commands.test.ts).
  */
 import { insertNewlineContinueMarkup } from "@codemirror/lang-markdown";
-import { ChangeSet, EditorSelection, type EditorState, type Transaction, type TransactionSpec } from "@codemirror/state";
+import { ChangeSet, EditorSelection, type EditorState, type Text, type Transaction, type TransactionSpec } from "@codemirror/state";
 
 /** A task item: optional indent and blockquote, a list marker, `[ ]`, `[x]`, `[/]` or `[-]`. */
 const TASK = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+)\[[ xX/-]\] ?/;
@@ -284,6 +284,22 @@ function renumber(lines: string[], items: number[], start: number): void {
   });
 }
 
+/** Each line of `lines` that differs from `old` (the lines of `doc`), as the smallest change: the cursor stays with the text around it. */
+function lineChanges(doc: Text, old: string[], lines: string[]): { from: number; to: number; insert: string }[] {
+  const changes: { from: number; to: number; insert: string }[] = [];
+  lines.forEach((text, n) => {
+    const was = old[n]!;
+    if (text === was) return;
+    let head = 0;
+    while (head < text.length && head < was.length && text[head] === was[head]) head++;
+    let tail = 0;
+    while (tail < text.length - head && tail < was.length - head && text[text.length - 1 - tail] === was[was.length - 1 - tail]) tail++;
+    const from = doc.line(n + 1).from;
+    changes.push({ from: from + head, to: from + was.length - tail, insert: text.slice(head, text.length - tail) });
+  });
+  return changes;
+}
+
 /**
  * Tab and Shift+Tab, and the toolbar's indent and outdent, on list items: an item nests under
  * the item above it at its text's column, as Markdown needs (3 spaces under `1. `, 2 under
@@ -346,21 +362,67 @@ export function nestList(state: EditorState, deeper: boolean): TransactionSpec |
     const start = moved.has(first) ? 1 : Number(nestLine(old[listOf(old, first)[0]!]!).marker!.slice(0, -1));
     renumber(lines, items, start);
   }
-  // Each changed line, as the smallest change: the cursor stays with the text around it.
-  const changes: { from: number; to: number; insert: string }[] = [];
-  lines.forEach((text, n) => {
-    const was = old[n]!;
-    if (text === was) return;
-    let head = 0;
-    while (head < text.length && head < was.length && text[head] === was[head]) head++;
-    let tail = 0;
-    while (tail < text.length - head && tail < was.length - head && text[text.length - 1 - tail] === was[was.length - 1 - tail]) tail++;
-    const from = doc.line(n + 1).from;
-    changes.push({ from: from + head, to: from + was.length - tail, insert: text.slice(head, text.length - tail) });
-  });
+  const changes = lineChanges(doc, old, lines);
   if (!changes.length) return null;
   const changeSet = state.changes(changes);
   return { changes: changeSet, selection: state.selection.map(changeSet, 1), scrollIntoView: true, userEvent: "input.indent" };
+}
+
+/**
+ * After an edit that deletes lines (a selection deleted or cut, a line deleted): the numbered list
+ * it left is numbered again when it was numbered in sequence before, from the number it started
+ * with, so removing an item that is not the last leaves no gap (1, 2, 4 becomes 1, 2, 3). A list
+ * that was not in sequence (every item `1.`, or numbers chosen by hand) keeps its numbers.
+ * Returns the extra change, to apply after the transaction's own, or null when there is none.
+ */
+export function renumberAfterDelete(tr: Transaction): TransactionSpec | null {
+  if (!tr.docChanged || !tr.isUserEvent("delete")) return null;
+  const before = tr.startState.doc;
+  const after = tr.newDoc;
+  if (after.lines >= before.lines) return null;
+  const oldLines = docLines(before);
+  const lines = docLines(after);
+  const numbered = (text: string) => /^\d/.test(nestLine(text).marker ?? "");
+  const number = (text: string) => Number(nestLine(text).marker!.slice(0, -1));
+  const start = new Set<number>();
+  /**
+   * Numbers again the list of the item on line `n` of the new text, if each item was in a list in
+   * sequence before the edit, from the number that list started with. Lists can join: an empty
+   * line between two removed, the items below it are the first list's now, not a list of their own.
+   */
+  const fix = (n: number) => {
+    const items = listOf(lines, n);
+    let first: number | undefined;
+    for (const item of items) {
+      // The same item before the edit, and the list it was in.
+      const was = before.lineAt(tr.changes.invertedDesc.mapPos(after.line(item + 1).from, 1)).number - 1;
+      if (!numbered(oldLines[was]!)) return;
+      const old = listOf(oldLines, was);
+      const from = number(oldLines[old[0]!]!);
+      if (!old.every((o, i) => number(oldLines[o]!) === from + i)) return;
+      first ??= from;
+    }
+    if (first === undefined || start.has(items[0]!)) return;
+    if (items.every((o, i) => numbered(lines[o]!) && number(lines[o]!) === first! + i)) return;
+    start.add(items[0]!);
+    renumber(lines, items, first);
+  };
+  // The lines around each change: the one it ends on, and the neighbours. All of them, not the
+  // first that is numbered: an item deleted just below a sub-item leaves that sub-item on the
+  // changed line, and its own list is not the one with the gap (the next line's is).
+  tr.changes.iterChangedRanges((_fromA, _toA, fromB) => {
+    const at = after.lineAt(fromB).number - 1;
+    for (const n of [at, at + 1, at - 1]) if (n >= 0 && n < lines.length && numbered(lines[n]!)) fix(n);
+  });
+  const changes = lineChanges(after, docLines(after), lines);
+  return changes.length ? { changes, sequential: true } : null;
+}
+
+/** The lines of a document, as plain strings. */
+function docLines(doc: Text): string[] {
+  const lines: string[] = [];
+  for (let n = 1; n <= doc.lines; n++) lines.push(doc.line(n).text);
+  return lines;
 }
 
 /**

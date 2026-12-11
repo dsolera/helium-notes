@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { EditorSelection, EditorState, type Extension, type TransactionSpec } from "@codemirror/state";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { continueList, moveItem, nestList, cycleHeading, insertCodeBlock, insertDue, insertLink, insertTag, insertWikilink, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
+import { continueList, moveItem, nestList, renumberAfterDelete, cycleHeading, insertCodeBlock, insertDue, insertLink, insertTag, insertWikilink, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
 
 /** Applies a command to `doc`, where `|` marks the cursor and `^…^` a selection. */
 function run(doc: string, command: (s: EditorState) => TransactionSpec | null, extensions: Extension = []): string {
@@ -338,5 +338,79 @@ describe("code block", () => {
 
   test("the selected lines go between fences", () => {
     expect(run("a ^b\nc^ d", insertCodeBlock)).toBe("```\n^a b\nc d^\n```");
+  });
+});
+
+describe("numbers after deleting list items", () => {
+  /** Deletes the text between `^` marks (as a selection deleted would) and gives the text after. */
+  const del = (doc: string, event = "delete.selection") => {
+    const from = doc.indexOf("^");
+    const to = doc.indexOf("^", from + 1) - 1;
+    const state = EditorState.create({ doc: doc.replaceAll("^", "") });
+    const tr = state.update({ changes: { from, to }, userEvent: event });
+    const extra = renumberAfterDelete(tr);
+    return (extra ? tr.state.update(extra).state : tr.state).doc.toString();
+  };
+
+  test("removing an item that is not the last numbers the rest again", () => {
+    expect(del("1. One\n^2. Two\n^3. Three\n4. Four")).toBe("1. One\n2. Three\n3. Four");
+    expect(del("1. One\n2. Two\n^3. Three\n^4. Four")).toBe("1. One\n2. Two\n3. Four");
+    expect(del("1. One\n^2. Two\n3. Three\n^4. Four\n5. Five")).toBe("1. One\n2. Four\n3. Five");
+  });
+
+  test("from the number the list started with, and when the first item goes", () => {
+    expect(del("5. One\n^6. Two\n^7. Three")).toBe("5. One\n6. Three");
+    expect(del("^1. One\n^2. Two\n3. Three")).toBe("1. Two\n2. Three");
+    expect(del("1) One\n^2) Two\n^3) Three")).toBe("1) One\n2) Three");
+  });
+
+  test("the lines under an item move with its number, and a nested list is its own", () => {
+    expect(del("9. Nine\n^10. Ten\n^11. Eleven\n    * sub")).toBe("9. Nine\n10. Eleven\n    * sub");
+    expect(del("1. One\n   1. Sub\n   ^2. Sub two\n   ^3. Sub three\n2. Two")).toBe("1. One\n   1. Sub\n   2. Sub three\n2. Two");
+  });
+
+  test("an item removed right below a sub-item numbers its own list, not the sub-list", () => {
+    // Selected from the end of the line above, as Shift+Down from there or a drag does.
+    expect(del("1. One\n   1. Sub^\n2. Two^\n3. Three\n4. Four")).toBe("1. One\n   1. Sub\n2. Three\n3. Four");
+    expect(del("1. One\n   1. Sub\n   2. Sub two^\n2. Two\n3. Three^\n4. Four")).toBe("1. One\n   1. Sub\n   2. Sub two\n2. Four");
+    expect(del("1. One\n   1. Sub\n^2. Two\n^3. Three")).toBe("1. One\n   1. Sub\n2. Three");
+  });
+
+  test("lists that join keep the first one's numbers", () => {
+    // The item's text and number deleted first (an empty line splits the list in two), then that line.
+    const doc = "1. First\n2. New second\n   * Indented\n3. Second\n   * Fixed\n4. Still another\n5. Some tests\n6. Third";
+    const emptied = doc.replace("4. Still another", "");
+    const state = EditorState.create({ doc: emptied });
+    const at = emptied.indexOf("\n\n") + 1;
+    const tr = state.update({ changes: { from: at, to: at + 1 }, userEvent: "delete.backward" });
+    const extra = renumberAfterDelete(tr);
+    expect((extra ? tr.state.update(extra).state : tr.state).doc.toString()).toBe(
+      "1. First\n2. New second\n   * Indented\n3. Second\n   * Fixed\n4. Some tests\n5. Third",
+    );
+  });
+
+  test("an item removed from the middle of a list with sub-items", () => {
+    const doc = "1. First\n2. New second\n   * Indented\n3. Second\n   * Fixed\n^4. Still another\n^5. Some tests\n6. Third";
+    expect(del(doc)).toBe("1. First\n2. New second\n   * Indented\n3. Second\n   * Fixed\n4. Some tests\n5. Third");
+  });
+
+  test("a sub-list loses an item and its numbers close up too", () => {
+    expect(del("1. One\n   1. A\n   ^2. B\n   ^3. C\n2. Two")).toBe("1. One\n   1. A\n   2. C\n2. Two");
+  });
+
+  test("a list not in sequence keeps its numbers", () => {
+    expect(del("1. One\n^1. Two\n^1. Three")).toBe("1. One\n1. Three");
+    expect(del("1. One\n^3. Three\n^7. Seven\n9. Nine")).toBe("1. One\n7. Seven\n9. Nine");
+  });
+
+  test("nothing to do for deleting the last item, other lists, or text inside a line", () => {
+    expect(del("1. One\n2. Two\n^3. Three^")).toBe("1. One\n2. Two\n");
+    expect(del("* a\n^* b\n^* c")).toBe("* a\n* c");
+    expect(del("1. One\n2. T^w^o\n3. Three")).toBe("1. One\n2. To\n3. Three");
+  });
+
+  test("only deleting does it: typing, pasting or cutting a gap by hand leaves numbers alone", () => {
+    expect(del("1. One\n^2. Two\n^3. Three", "input.type")).toBe("1. One\n3. Three");
+    expect(del("1. One\n^2. Two\n^3. Three", "delete.cut")).toBe("1. One\n2. Three");
   });
 });

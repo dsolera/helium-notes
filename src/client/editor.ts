@@ -24,6 +24,7 @@ import {
   continueList,
   moveItem,
   nestList,
+  renumberAfterDelete,
   cycleHeading,
   insertCodeBlock,
   insertDue,
@@ -401,6 +402,12 @@ export function createEditor(
       extensions: [
         crlf ? EditorState.lineSeparator.of("\r\n") : [],
         history(),
+        // Deleting an item that is not the last of a numbered list numbers the rest again, in the
+        // same change, so one Undo brings both back (editor-commands.ts).
+        EditorState.transactionFilter.of((tr) => {
+          const renumber = renumberAfterDelete(tr);
+          return renumber ? [tr, renumber] : tr;
+        }),
         columnSelection(),
         // In a table, Tab and Shift+Tab go from cell to cell, and Alt+↑/↓ move rows, never out of
         // it (editor-table.ts). Elsewhere Tab and Shift+Tab nest list items under their parent's
