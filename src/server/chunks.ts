@@ -19,7 +19,7 @@ type Handler = (req: Request) => Response;
  * The routes of the client app in a compiled executable, from `Bun.embeddedFiles`: one per
  * `chunk-<hash>.js` and `.css` (named after a hash of their content, never reused for other
  * content, so cached for a year) and `/*` for the page, which answers every unknown path as
- * before but is checked again on each load (`no-cache`, with an ETag from its own hash). A new
+ * before (except a missing script or style: 404) but is checked again on each load (`no-cache`, with an ETag from its own hash). A new
  * release therefore shows at once: its page links to new chunk names, which no cache holds yet,
  * and the service worker (sw.ts) fetches the page from the network first.
  *
@@ -45,6 +45,13 @@ export function bundledAppRoutes(files: readonly Blob[] = Bun.embeddedFiles): ({
   if (!page) return null;
   const { file, etag } = page;
   const answer: Handler = (req) => {
+    // A script or style that is not there (a page kept from an older version, asking for the
+    // names it knew) is a 404, not the page: as a script, the page is refused by the browser as
+    // corrupted content (Firefox: NS_ERROR_CORRUPTED_CONTENT), and a service worker would keep it
+    // in place of the file.
+    if (/\.(?:m?js|css|map)$/.test(new URL(req.url).pathname)) {
+      return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain;charset=utf-8", "Cache-Control": "no-store" } });
+    }
     const headers = { ETag: etag, "Cache-Control": REVALIDATE };
     if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
     return new Response(file, { headers: { ...headers, "Content-Type": file.type } });

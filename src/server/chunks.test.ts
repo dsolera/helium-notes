@@ -8,9 +8,10 @@ const files = [
   new File(["<!doctype html>"], "index-p4g3h4sh.html", { type: "text/html;charset=utf-8" }),
   new File(["x"], "other.txt"),
 ];
-const get = (path: string, headers: Record<string, string> = {}) => {
+/** The answer to the route `path`, for a request to `url` (the same, unless the route is `/*`). */
+const get = (path: string, headers: Record<string, string> = {}, url = path) => {
   const routes = bundledAppRoutes(files)!;
-  return routes[path]!(new Request(`http://x${path}`, { headers }));
+  return routes[path]!(new Request(`http://x${url}`, { headers }));
 };
 
 describe("bundledAppRoutes", () => {
@@ -36,6 +37,15 @@ describe("bundledAppRoutes", () => {
     const res = get("/*", { "if-none-match": '"p4g3h4sh"' });
     expect(res.status).toBe(304);
     expect(await res.text()).toBe("");
+  });
+
+  test("a script or style that does not exist is a 404, not the page", async () => {
+    for (const path of ["/index-2bvf97pz.js", "/chunk-old.js", "/chunk-old.css", "/chunk-abc123.js.map"]) {
+      const res = get("/*", {}, path);
+      expect(res.status).toBe(404);
+      expect(res.headers.get("content-type")).toBe("text/plain;charset=utf-8");
+    }
+    expect(get("/*", {}, "/Projects/Garden%20plan").status).toBe(200);
   });
 
   test("none outside a compiled build", () => {

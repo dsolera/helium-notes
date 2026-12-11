@@ -134,7 +134,13 @@ export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string, ext
     const network = fetch(req);
     // Registered before anything reads the response, so the copy is taken first.
     const kept = network
-      .then((res) => (res.ok && res.type === "basic" ? caches.open(CACHE).then((c) => c.put(key, res.clone())) : undefined))
+      // Not the page in place of a script or style: a file the server no longer has must not be
+      // kept as one, to be served again as corrupted content.
+      .then((res) =>
+        res.ok && res.type === "basic" && (key === SHELL || !/^text\/html/.test(res.headers.get("content-type") ?? ""))
+          ? caches.open(CACHE).then((c) => c.put(key, res.clone()))
+          : undefined,
+      )
       .catch(() => undefined);
     event.waitUntil(kept);
 
