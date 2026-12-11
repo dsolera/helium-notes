@@ -11,7 +11,7 @@ import { autocompletion, completionStatus, startCompletion } from "@codemirror/a
 import { taskCompletion } from "./task-completion";
 import { dueCompletion, dueValueAt } from "./due-completion";
 import { repeatCompletion, repeatValueAt } from "./repeat-completion";
-import { configureWidget, widgetCompletion, widgetMistakesPlugin, widgetValueAt } from "./widget-completion";
+import { configureWidget, insertWidget, widgetCompletion, widgetMistakesPlugin, widgetValueAt } from "./widget-completion";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, moveLineDown, moveLineUp, redo, redoDepth, simplifySelection, undo, undoDepth } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree, HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
@@ -76,6 +76,7 @@ export type EditorAction =
   | "numbers"
   | "code"
   | "codeblock"
+  | "widget"
   | "find"
   | "table"
   | "rowAbove"
@@ -613,6 +614,8 @@ export function createEditor(
       // Find takes the focus to its field; closing it gives it back to the note.
       else if (action === "find") return void (searchPanelOpen(view.state) ? closeFind(view) : openFind(view));
       else if (action === "location") options.onLocate?.(insertion(view.state.selection.main.head));
+      // The dialog takes the focus; it gives it back when it closes.
+      else if (action === "widget") return insertWidget(view, options.path ?? "");
       else {
         const command = {
           task: toggleTask,

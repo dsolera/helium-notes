@@ -197,23 +197,80 @@ export function writeWidget(open: Opening, draft: WidgetDraft): string {
   return lines.map((line, i) => (i === 0 ? open.prefix : line ? inner : inner.trimEnd()) + line).join("\n");
 }
 
-/** Configure… (and Fix… in view mode): the Widget dialog on the block at `at`, written back as one change. */
-export function configureWidget(view: EditorView, at: number, path: string): boolean {
+/**
+ * The toolbar's Widget button: an empty `query` block on an empty line, or after the cursor's
+ * line (the selection is left alone), and where its opening line starts.
+ */
+export function widgetInsertion(state: EditorState): { from: number; to: number; insert: string; block: number } {
+  const line = state.doc.lineAt(state.selection.main.head);
+  const blank = !line.text.trim();
+  const from = blank ? line.from : line.to;
+  const lead = blank ? "" : "\n";
+  return { from, to: line.to, insert: `${lead}\`\`\`query\n\n\`\`\``, block: from + lead.length };
+}
+
+/**
+ * Where the widget's block starts when `pos` is on any of its lines (the opening line, the body
+ * or the closing fence), or null. A block left open has no body of its own, so only its opening
+ * line counts: the rest of the note is not its.
+ */
+export function widgetBlockAt(state: EditorState, pos: number): number | null {
+  const line = state.doc.lineAt(pos);
+  for (let node: SyntaxNode | null = tree(state, line.to).resolveInner(line.to, -1); node; node = node.parent) {
+    if (node.name !== "FencedCode") continue;
+    const open = opening(state, node);
+    if (!open || !widgetKind(state.sliceDoc(open.infoFrom, open.infoTo))) return null;
+    if (!closed(state, open) && state.doc.lineAt(node.from).number !== line.number) return null;
+    return node.from;
+  }
+  return null;
+}
+
+/**
+ * The toolbar's Widget button: with the cursor on a line of a widget, the Widget dialog on that
+ * widget; else it writes an empty block (widgetInsertion) and opens the dialog on it, as Configure… does.
+ * Insert writes the widget into it; closing the dialog any other way takes the empty block out
+ * again, so nothing is left behind.
+ */
+export function insertWidget(view: EditorView, path: string): void {
+  const existing = widgetBlockAt(view.state, view.state.selection.main.head);
+  if (existing !== null) {
+    configureWidget(view, existing, path);
+    return;
+  }
+  const { from, to, insert, block } = widgetInsertion(view.state);
+  view.dispatch({ changes: { from, to, insert }, selection: { anchor: block }, userEvent: "input" });
+  configureWidget(view, block, path, { from, insert });
+}
+
+/**
+ * Configure… (and Fix… in view mode): the Widget dialog on the block at `at`, written back as one
+ * change. With `fresh`, the block was just written (insertWidget) and goes again when the dialog
+ * is closed without Insert.
+ */
+export function configureWidget(view: EditorView, at: number, path: string, fresh?: { from: number; insert: string }): boolean {
   const read = readWidget(view.state, at);
   if (!read) return false;
+  let written = false;
   showWidgetDialog(read.draft, {
     path,
     above: headingAbove(view.state, read.from),
     dropped: read.dropped,
     fence: read.open.fence,
     onSet: (draft) => {
+      written = true;
       // The block where it is now: the note may have changed under the dialog (a save, a reload).
       const now = readWidget(view.state, Math.min(read.from, view.state.doc.length));
       if (!now) return;
       const text = writeWidget(now.open, draft);
       view.dispatch({ changes: { from: now.from, to: now.to, insert: text }, selection: { anchor: now.from + text.length }, userEvent: "input", scrollIntoView: true });
     },
-    onClose: () => view.focus(),
+    onClose: () => {
+      if (fresh && !written && view.state.sliceDoc(fresh.from, fresh.from + fresh.insert.length) === fresh.insert) {
+        view.dispatch({ changes: { from: fresh.from, to: fresh.from + fresh.insert.length }, selection: { anchor: fresh.from }, userEvent: "delete" });
+      }
+      view.focus();
+    },
   });
   return true;
 }

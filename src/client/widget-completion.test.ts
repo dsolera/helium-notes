@@ -3,7 +3,7 @@ import { CompletionContext, type Completion } from "@codemirror/autocomplete";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorState, type TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
-import { readWidget, widgetCompletion, widgetMistakes, widgetValueAt, writeWidget } from "./widget-completion";
+import { readWidget, widgetCompletion, widgetBlockAt, widgetInsertion, widgetMistakes, widgetValueAt, writeWidget } from "./widget-completion";
 
 function at(text: string) {
   const pos = text.indexOf("|");
@@ -188,5 +188,65 @@ describe("a widget's block read for the dialog, and written back", () => {
     const quote = read("> ~~~tags|\n> #a -#b\n> ~~~");
     expect(quote.draft.body).toBe("#a -#b");
     expect(writeWidget(quote.open, { kind: "tags", settings: {}, body: "" })).toBe("> ~~~tags\n> ~~~");
+  });
+});
+
+describe("the toolbar's Widget button", () => {
+  /** Applies the insertion at the cursor of `text` (a `|`), and gives the note and where the block opens. */
+  function insert(text: string) {
+    const doc = text.replace("|", "");
+    const state = EditorState.create({ doc, selection: { anchor: text.indexOf("|") }, extensions: markdown({ base: markdownLanguage }) });
+    const { from, to, insert: add, block } = widgetInsertion(state);
+    const next = state.update({ changes: { from, to, insert: add } }).state;
+    return { doc: next.doc.toString(), block, read: readWidget(next, block) };
+  }
+
+  test("an empty query block on an empty line", () => {
+    const { doc, block, read } = insert("Intro\n\n|\nAfter");
+    expect(doc).toBe("Intro\n\n```query\n\n```\nAfter");
+    expect(block).toBe(7);
+    expect(read?.draft).toEqual({ kind: "query", settings: {}, body: "" });
+  });
+
+  test("after the cursor's line when it has text, the line left whole", () => {
+    const { doc, block, read } = insert("Intro| text\nAfter");
+    expect(doc).toBe("Intro text\n```query\n\n```\nAfter");
+    expect(doc.slice(block, block + 8)).toBe("```query");
+    expect(read?.draft.kind).toBe("query");
+  });
+
+  test("at the end of the note", () => {
+    expect(insert("Last line|").doc).toBe("Last line\n```query\n\n```");
+    expect(insert("|").doc).toBe("```query\n\n```");
+  });
+});
+
+describe("the widget the cursor is in", () => {
+  /** The start of the widget block the `|` is in, or null. */
+  function block(text: string): number | null {
+    const doc = text.replace("|", "");
+    const state = EditorState.create({ doc, extensions: markdown({ base: markdownLanguage }) });
+    return widgetBlockAt(state, text.indexOf("|"));
+  }
+
+  test("any line of a widget's block: opening, body or closing fence", () => {
+    const note = "Intro\n\n```query title=Todo\nis:open\n```\n\nAfter";
+    for (const mark of ["`|``query title=Todo", "```query title=Todo|", "is:|open", "|is:open", "``|`\n\nAfter"]) {
+      const text = note.replace(mark.replace("|", ""), mark);
+      expect(block(text)).toBe(7);
+    }
+  });
+
+  test("a Tags widget too, and one in a list item or a quote", () => {
+    expect(block("```tags\n#a|\n```")).toBe(0);
+    expect(block("> ```query\n> is:o|pen\n> ```")).toBe(2);
+  });
+
+  test("not outside it, in another code block, or after one left open", () => {
+    expect(block("Intro|\n\n```query\nis:open\n```")).toBeNull();
+    expect(block("```query\nis:open\n```\n\nAfter|")).toBeNull();
+    expect(block("```ts\nlet a|\n```")).toBeNull();
+    expect(block("```query\n\nSome text|")).toBeNull();
+    expect(block("```query|\n\nSome text")).toBe(0);
   });
 });

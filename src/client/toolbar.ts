@@ -18,6 +18,9 @@ const INDENT_ICON =
 /** Lines, the arrow pointing back left: un-nest the list item (Shift+Tab). */
 const OUTDENT_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M11 10h9M11 14h9M4 19h16"/><path d="M7 9l-3 3 3 3"/></svg>';
+/** Four tiles, one of them lifted out: a widget. */
+const WIDGET_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" fill="currentColor"/></svg>';
 /** Lines, an arrow beside them pointing up or down: move the list item (Alt+↑/↓). */
 const MOVE_UP_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6h9M11 12h9M11 18h9"/><path d="M6 19V5M3 8l3-3 3 3"/></svg>';
@@ -96,6 +99,7 @@ const ACTIONS: Record<EditorAction, { name: string; label: Label; keys?: string 
   // Code's label is drawn like inline code: in a grey box.
   code: { name: "Code", label: { text: "a", class: "tb-code" }, keys: "Mod+E" },
   codeblock: { name: "Code block", label: { svg: CODE_BLOCK_ICON } },
+  widget: { name: "Widget", label: { svg: WIDGET_ICON } },
   find: { name: "Find and replace", label: { svg: SEARCH_ICON }, keys: "Mod+F" },
   table: { name: "Table", label: { svg: TABLE_ICON } },
   rowAbove: { name: "Row above", label: { svg: ROW_ABOVE_ICON } },
@@ -137,6 +141,7 @@ const PHONE: EditorAction[] = [
   "quote",
   "code",
   "codeblock",
+  "widget",
 ];
 
 /**
@@ -147,7 +152,7 @@ const DESKTOP: EditorAction[][] = [
   ["undo", "redo", "find"],
   ["heading", "bold", "italic", "strike", "highlight"],
   ["bullets", "numbers", "task", "indent", "outdent", "moveUp", "moveDown", "quote", "code", "codeblock", "table"],
-  ["wikilink", "link", "tag", "due", "location", "attach"],
+  ["wikilink", "link", "tag", "due", "location", "attach", "widget"],
 ];
 
 /**
