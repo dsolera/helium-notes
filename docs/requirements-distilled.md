@@ -23,7 +23,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Viewing and editing
 
-4. View mode by default. Home (`/`) is `Home.md`, not renamed, moved or deleted from Markling; a new instance's starts with a guide (tasks to try the app, Markdown habits, Help) above the widgets; recreated on request with the widgets only. Table of contents (dashes at the right, from three headings, view mode only). "Last changed" under the note from the file's modification time.
+4. View mode by default. Home (`/`) is `Home.md`, not renamed, moved or deleted from Markling; a new instance's starts with a guide (tasks to try the app, Markdown habits, Help) above the widgets; recreated on request with the widgets only. Table of contents (dashes at the right, from three headings, in view mode and while editing). "Last changed" under the note from the file's modification time.
 5. Explicit Edit; the place in the note is kept both ways between view mode and the editor.
 6. Autosave after a pause and on hide/close; never overwrites a newer version (conflict instead). Changes made elsewhere are noticed and offered; shown by themselves when the page is idle and nothing is unsaved; never replaced while there are unsaved changes.
 7. Unsaved changes survive a crash and are offered back. A new note can be discarded while editing.

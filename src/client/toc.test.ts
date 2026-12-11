@@ -63,3 +63,15 @@ describe("the heading marked", () => {
     expect(currentIndex([900, 1200], 60, 800)).toBe(-1);
   });
 });
+
+describe("entries keep their place among all the headings", () => {
+  test("`at` counts the title and the headings left out", () => {
+    const entries = tocEntries([{ ...heading(1, "Plan"), top: true }, heading(2, "A"), heading(3, "B"), heading(5, "D"), heading(6, "too deep"), heading(3, "C")]);
+    expect(entries.map((e) => [e.text, e.at])).toEqual([
+      ["A", 1],
+      ["B", 2],
+      ["D", 3],
+      ["C", 5],
+    ]);
+  });
+});

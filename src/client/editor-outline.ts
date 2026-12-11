@@ -1,0 +1,50 @@
+import { ensureSyntaxTree } from "@codemirror/language";
+import type { EditorState } from "@codemirror/state";
+
+/**
+ * The headings of the note being edited, from the editor's syntax tree, for the table of contents
+ * in edit mode (decisions.md, "Table of contents while editing"). A `#` inside a code block or a
+ * widget is not a heading there, as in view mode.
+ */
+export interface OutlineHeading {
+  level: number;
+  text: string;
+  /** The line it starts on, from 0. */
+  line: number;
+  /** Whether it is the first thing in the note, where its title goes. */
+  top: boolean;
+}
+
+/** The heading's text as view mode shows it: without its marks, emphasis, code and link syntax. */
+export function plainHeadingText(source: string): string {
+  return source
+    .replace(/^\s*#{1,6}(?:[ \t]+|$)/, "")
+    .replace(/(?:^|[ \t]+)#+[ \t]*$/, "")
+    .replace(/!?\[\[([^\]|]*)\|([^\]]*)\]\]/g, "$2")
+    .replace(/!?\[\[([^\]]*)\]\]/g, "$1")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/(\*\*|__|~~|==|\*|`)/g, "")
+    .trim();
+}
+
+/** All the headings of the note, in order (empty ones left out). */
+export function outline(state: EditorState): OutlineHeading[] {
+  const { doc } = state;
+  // A long note may not be parsed to its end yet: give it a moment, then use what there is.
+  const tree = ensureSyntaxTree(state, doc.length, 50);
+  if (!tree) return [];
+  const headings: OutlineHeading[] = [];
+  const firstText = doc.toString().search(/\S/);
+  tree.iterate({
+    enter(node) {
+      const match = /^(?:ATXHeading|SetextHeading)([1-6])$/.exec(node.name);
+      if (!match) return;
+      const first = doc.lineAt(node.from);
+      // A Setext heading's text is its first line; the underline is the second.
+      const text = plainHeadingText(first.text);
+      if (text) headings.push({ level: Number(match[1]), text, line: first.number - 1, top: node.from === firstText });
+      return false;
+    },
+  });
+  return headings;
+}

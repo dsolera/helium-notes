@@ -14,7 +14,7 @@ import { repeatCompletion, repeatValueAt } from "./repeat-completion";
 import { configureWidget, widgetCompletion, widgetMistakesPlugin, widgetValueAt } from "./widget-completion";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, moveLineDown, moveLineUp, redo, redoDepth, simplifySelection, undo, undoDepth } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
+import { ensureSyntaxTree, HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { EditorState, Prec, type TransactionSpec } from "@codemirror/state";
 import { crosshairCursor, drawSelection, EditorView, keymap, type KeyBinding } from "@codemirror/view";
 import { classHighlighter, tags as t } from "@lezer/highlight";
@@ -36,6 +36,7 @@ import {
   toggleWrap,
 } from "./editor-commands";
 import { screenColumnSelection } from "./editor-columns";
+import { outline, type OutlineHeading } from "./editor-outline";
 import { addColumn, addRow, cycleAlign, deleteColumn, deleteRow, insertTable, moveCell, moveRow, tableContext, tableEnter, tidyTable, type TableContext } from "./editor-table";
 import { closeFind, findExtension, findNext, findPrevious, openFind, searchPanelOpen } from "./editor-find";
 import { hangingIndentPlugin } from "./editor-indent";
@@ -199,6 +200,12 @@ export interface Editor {
   focusLine(line: number, margin: number): void;
   /** The line (from 0) shown at `y` px from the top of the window, or the nearest one. */
   lineAt(y: number): number;
+  /** The note's headings, for the table of contents. */
+  headings(): OutlineHeading[];
+  /** Where a line (from 0) starts, in px from the top of the window (estimated for lines not drawn). */
+  lineTop(line: number): number;
+  /** Scrolls a line (from 0) to `y` px from the top of the window, leaving the cursor and the focus where they are. */
+  scrollToLine(line: number, y: number): void;
   /** Where the cursor is: its line and column (from 0). */
   cursor(): Cursor;
   /** Puts the cursor back there (kept within the text), scrolled into view, and focuses. */
@@ -323,6 +330,14 @@ function pastedMarkdown(data: DataTransfer | null, state: EditorState): string |
   // A column (several selections): CodeMirror pastes the plain text, a line in each.
   if (!html || state.selection.ranges.length > 1 || inCode(state, state.selection.main.head)) return null;
   return htmlToMarkdown(html);
+}
+
+/** The nearest ancestor that scrolls (the note's box while editing on a touch screen), or null: the page. */
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let node = el.parentElement; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(node).overflowY) && node.scrollHeight > node.clientHeight) return node;
+  }
+  return null;
 }
 
 export function createEditor(
@@ -537,6 +552,27 @@ export function createEditor(
       const { from } = view.state.doc.line(Math.min(Math.max(line + 1, 1), view.state.doc.lines));
       view.dispatch({ selection: { anchor: from }, effects: EditorView.scrollIntoView(from, { y: "start", yMargin: margin }) });
       view.focus();
+    },
+    headings() {
+      return outline(view.state);
+    },
+    lineTop(line) {
+      const at = view.state.doc.line(Math.min(Math.max(line + 1, 1), view.state.doc.lines)).from;
+      return view.documentTop + view.lineBlockAt(at).top;
+    },
+    scrollToLine(line, y) {
+      const at = view.state.doc.line(Math.min(Math.max(line + 1, 1), view.state.doc.lines)).from;
+      const scroller = scrollParent(view.dom);
+      // Not CodeMirror's own scrollIntoView, which left the line about a top bar's height too low
+      // (and the cursor and focus are not to move). Lines far from the screen were only estimated:
+      // once drawn they measure differently, so look again until the line is where it should be.
+      let tries = 12;
+      const step = () => {
+        const delta = view.documentTop + view.lineBlockAt(at).top - y;
+        if (Math.abs(delta) > 1) (scroller ?? window).scrollBy(0, delta);
+        if (tries-- > 0 && Math.abs(delta) > 1) requestAnimationFrame(step);
+      };
+      step();
     },
     configureWidget(line) {
       if (line < 0 || line >= view.state.doc.lines) return false;

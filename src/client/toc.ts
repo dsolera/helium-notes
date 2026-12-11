@@ -1,5 +1,6 @@
 import { h } from "./dom";
 import { headingSlug } from "../shared/links";
+import type { Editor } from "./editor";
 import { uniqueAnchor } from "./markdown";
 
 /**
@@ -8,7 +9,10 @@ import { uniqueAnchor } from "./markdown";
  * levels, the section being read in the accent colour. With a mouse it opens into the list of
  * headings on hover (or a click, or the keyboard); on touch screens it shows while the page
  * scrolls, and a tap opens the list as a sheet at the bottom. A heading in the list scrolls the
- * page to it and puts its anchor in the address.
+ * page to it and puts its anchor in the address. While editing (Requirements: 4; decisions.md,
+ * "Table of contents while editing") the same table lists the headings of the text being written,
+ * and choosing one scrolls the editor to its line. Where the headings come from, and how to get
+ * to one, is a TocSource.
  */
 
 /** A heading of the note, as the table of contents lists it. */
@@ -20,9 +24,10 @@ export interface TocHeading {
   top?: boolean;
 }
 
-/** A listed heading and how far it is indented: 0, 1 or 2. */
+/** A listed heading and how far it is indented: 0, 1 or 2; `at` is its place among all the headings. */
 export interface TocEntry extends TocHeading {
   depth: number;
+  at: number;
 }
 
 /** Fewer headings than this: no table of contents, the note is short enough to see whole. */
@@ -37,7 +42,7 @@ export const TOC_MIN = 3;
 export function tocEntries(headings: readonly TocHeading[]): TocEntry[] {
   const first = headings[0];
   const titled = first?.level === 1 && (first.top || headings.filter((x) => x.level === 1).length === 1);
-  const rest = titled ? headings.slice(1) : headings;
+  const rest = headings.map((x, at) => ({ ...x, at })).slice(titled ? 1 : 0);
   const levels = [...new Set(rest.map((x) => x.level))].sort((a, b) => a - b).slice(0, 3);
   const entries = rest.filter((x) => levels.includes(x.level)).map((x) => ({ ...x, depth: levels.indexOf(x.level) }));
   return entries.length >= TOC_MIN ? entries : [];
@@ -73,18 +78,64 @@ export function scrollToHeading(heading: HTMLElement, topBarBottom: number, smoo
   if (location.hash !== hash) history.replaceState(history.state, "", location.pathname + location.search + hash);
 }
 
+/** Where a table of contents gets its headings from, and how it gets to one. */
+export interface TocSource {
+  /** All the headings now, in order. */
+  headings(): TocHeading[];
+  /** How far down the window each heading of `headings()` starts, in px, in the same order. */
+  tops(): number[];
+  /** Goes to the heading at this place among `headings()`. */
+  goTo(index: number): void;
+  /** Calls `changed` whenever the headings may have changed; returns what stops it. */
+  watch?(changed: () => void): () => void;
+}
+
 /** The headings of the note on the page, widget titles included (they get an anchor here). */
-function pageHeadings(article: HTMLElement): [TocHeading, HTMLElement][] {
-  const els = [...article.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")];
-  const used = new Set(els.map((el) => el.dataset.anchor).filter((a): a is string => !!a));
-  return els.map((el) => {
-    const text = (el.textContent ?? "").trim();
-    el.dataset.anchor ??= uniqueAnchor(headingSlug(text), used);
-    return [{ level: Number(el.tagName[1]), text, anchor: el.dataset.anchor, top: el === article.firstElementChild }, el];
-  });
+export function articleSource(article: HTMLElement, topBarBottom: () => number): TocSource {
+  let els: HTMLElement[] = [];
+  return {
+    headings() {
+      els = [...article.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")];
+      const used = new Set(els.map((el) => el.dataset.anchor).filter((a): a is string => !!a));
+      return els.map((el) => {
+        const text = (el.textContent ?? "").trim();
+        el.dataset.anchor ??= uniqueAnchor(headingSlug(text), used);
+        return { level: Number(el.tagName[1]), text, anchor: el.dataset.anchor, top: el === article.firstElementChild };
+      });
+    },
+    tops: () => els.map((el) => el.getBoundingClientRect().top),
+    goTo(index) {
+      if (els[index]) scrollToHeading(els[index], topBarBottom(), true);
+    },
+    // Widget titles are headings too, added once their widget is filled.
+    watch(changed) {
+      const observer = new MutationObserver(changed);
+      observer.observe(article, { childList: true, subtree: true });
+      return () => observer.disconnect();
+    },
+  };
+}
+
+/** The headings of the text in the editor; its changes are told to `Toc.refresh`. */
+export function editorSource(editor: Pick<Editor, "headings" | "lineTop" | "scrollToLine">, topBarBottom: () => number): TocSource {
+  let found: ReturnType<Editor["headings"]> = [];
+  return {
+    headings() {
+      found = editor.headings();
+      const used = new Set<string>();
+      return found.map((x) => ({ level: x.level, text: x.text, anchor: uniqueAnchor(headingSlug(x.text), used), top: x.top }));
+    },
+    tops: () => found.map((x) => editor.lineTop(x.line)),
+    goTo(index) {
+      const target = found[index];
+      if (target) editor.scrollToLine(target.line, topBarBottom() + 8);
+    },
+  };
 }
 
 export interface Toc {
+  /** The headings may have changed: look again soon. */
+  refresh(): void;
   destroy(): void;
 }
 
@@ -94,10 +145,10 @@ const SHOW_AFTER_SCROLL_MS = 1500;
 const CLOSE_DELAY_MS = 250;
 
 /**
- * Shows the table of contents of the note in `article`, in `container`, and keeps it up to date
- * with the page: the section being read, and headings added later (widget titles).
+ * Shows the table of contents of the headings of `source`, in `container`, and keeps it up to
+ * date: the section being read, and headings added or changed later.
  */
-export function createToc(article: HTMLElement, container: HTMLElement, topBarBottom: () => number): Toc {
+export function createToc(source: TocSource, container: HTMLElement, topBarBottom: () => number): Toc {
   const hover = matchMedia("(hover: hover) and (pointer: fine)");
   const rail = h("button", {
     type: "button",
@@ -112,7 +163,6 @@ export function createToc(article: HTMLElement, container: HTMLElement, topBarBo
   container.append(nav);
 
   let entries: TocEntry[] = [];
-  let elements: HTMLElement[] = [];
   let links: HTMLAnchorElement[] = [];
   let signature = "";
   let current = -1;
@@ -122,14 +172,11 @@ export function createToc(article: HTMLElement, container: HTMLElement, topBarBo
   let frame = 0;
 
   function build(): void {
-    const found = pageHeadings(article);
-    const next = tocEntries(found.map(([x]) => x));
+    const next = tocEntries(source.headings());
     const sig = JSON.stringify(next);
     if (sig === signature) return;
     signature = sig;
     entries = next;
-    const byAnchor = new Map(found.map(([x, el]) => [x.anchor, el]));
-    elements = entries.map((e) => byAnchor.get(e.anchor)!);
     nav.hidden = entries.length === 0;
     rail.style.setProperty("--toc-count", String(entries.length));
     rail.replaceChildren(...entries.map((e) => h("span", { class: "toc-dash", "data-depth": e.depth })));
@@ -149,10 +196,9 @@ export function createToc(article: HTMLElement, container: HTMLElement, topBarBo
         title: e.text,
         onclick: (event: MouseEvent) => {
           event.preventDefault();
-          const el = headingAt(article, e.anchor);
           sheet?.close();
           close(false);
-          if (el) scrollToHeading(el, topBarBottom(), true);
+          source.goTo(e.at);
         },
       },
       e.text,
@@ -162,8 +208,9 @@ export function createToc(article: HTMLElement, container: HTMLElement, topBarBo
   /** Marks the first heading on screen (or the section being read), in the dashes and the list. */
   function update(): void {
     frame = 0;
+    const tops = source.tops();
     const next = currentIndex(
-      elements.map((el) => el.getBoundingClientRect().top),
+      entries.map((e) => tops[e.at]!),
       topBarBottom(),
       window.innerHeight,
     );
@@ -252,25 +299,26 @@ export function createToc(article: HTMLElement, container: HTMLElement, topBarBo
     links[Math.max(0, Math.min(links.length - 1, at < 0 ? 0 : at + step))]?.focus();
   });
 
-  window.addEventListener("scroll", onScroll, { passive: true });
+  // In the capture phase, to hear the box the note scrolls in too, while editing on a touch screen.
+  document.addEventListener("scroll", onScroll, { passive: true, capture: true });
   window.addEventListener("resize", onScroll, { passive: true });
-  // Widget titles are headings too, added once their widget is filled.
   let rebuild = 0;
-  const observer = new MutationObserver(() => {
+  const refresh = () => {
     clearTimeout(rebuild);
     rebuild = window.setTimeout(build, 100);
-  });
-  observer.observe(article, { childList: true, subtree: true });
+  };
+  const unwatch = source.watch?.(refresh);
   build();
 
   return {
+    refresh,
     destroy() {
-      observer.disconnect();
+      unwatch?.();
       clearTimeout(rebuild);
       clearTimeout(closeTimer);
       clearTimeout(scrollTimer);
       cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("scroll", onScroll, { capture: true });
       window.removeEventListener("resize", onScroll);
       sheet?.remove();
       nav.remove();

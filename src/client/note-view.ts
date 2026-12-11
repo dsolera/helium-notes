@@ -23,7 +23,7 @@ import { attachmentsOption, loadAttachments } from "./note-attachments";
 import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, type SaveState } from "./saver";
 import { setTask } from "./tasks";
 import { localDate } from "../shared/values";
-import { createToc, headingAt, scrollToHeading, type Toc } from "./toc";
+import { articleSource, createToc, editorSource, headingAt, scrollToHeading, type Toc } from "./toc";
 import { fillWidgets } from "./widget-view";
 import { keptWidgetsLoaded, loadKeptWidgets } from "./widget-cache";
 import { locate, type Locating } from "./geolocation";
@@ -216,7 +216,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   let editor: Editor | null = null;
   let saver: NoteSaver | null = null;
   let toolbar: Toolbar | null = null;
-  /** The table of contents, in view mode only (toc.ts). */
+  /** The table of contents, in view mode and while editing (toc.ts). */
   let toc: Toc | null = null;
   let closed = false;
   /** The source lines of the lists whose folded closed tasks the reader opened (showView). */
@@ -499,7 +499,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       showTarget(true);
     });
     fillWidgets(article, kept ? { ...widgetOptions, keptOnly: true } : widgetOptions);
-    toc = createToc(article, content, topBarBottom);
+    toc = createToc(articleSource(article, topBarBottom), content, topBarBottom);
     addCopyButtons(article);
     if (article.querySelector("pre > code[class*='language-']")) {
       import("./code-highlight").then(
@@ -1146,7 +1146,10 @@ export function noteView(path: string, ctx: ViewContext): View {
     });
     // The toolbar first: it gives the editor the place of its Find bar.
     toolbar = formattingToolbar(content.closest(".shell") ?? document.body, (action) => editor?.run(action));
-    editor = createEditor(host, text, (changed) => saver!.change(changed), {
+    editor = createEditor(host, text, (changed) => {
+      saver!.change(changed);
+      toc?.refresh();
+    }, {
       onFiles: attachFiles,
       onLocate: insertLocation,
       onHistory: (undo, redo) => toolbar?.setHistory(undo, redo),
@@ -1157,6 +1160,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       onFind: (open) => toolbar?.setPressed("find", open),
       path,
     });
+    toc = createToc(editorSource(editor, topBarBottom), content, topBarBottom);
     window.addEventListener("online", onOnline);
     // A restored draft, or edits whose base is unknown: save them now (or find the conflict).
     if (saved !== text) saver.change(text);
