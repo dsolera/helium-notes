@@ -910,6 +910,10 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 
 * Dimmer than the text around it, in view mode and in the editor: `--strike`, a quarter of the way from `--muted` to the text colour (`#575c62` on white, 6.7:1; `#adb0b6` on the dark background, 8.3:1; halfway at first, which was too close to the text), the line in the same colour. Still easy to read, but it no longer looks current. Ticked tasks in search results and widgets stay fully muted, as before. Since 0.44.2 it is `--muted` itself, the colour of cancelled tasks, which read better: the same grey for everything struck through.
 
+## Muted list bullets and numbers (2026-12-11)
+
+* In view mode, list bullets (all three levels) and numbers are `--list-marker`, which is `--muted`, as struck-through text is: the items' text stands out, the markers only show the structure. Numbers are coloured through `::marker` (its colour works in Safari, unlike moving it). The editor already showed `-`, `*` and `1.` in `--muted`, like every Markdown mark, so both modes match.
+
 ## Toasts for confirmations (2026-12-02)
 
 * **Toasts** (toast.ts) for what just happened and needs nothing more: renamed or moved (with the links updated), note deleted, attachment renamed, moved or deleted, password changed, devices logged out, quick notes written offline saved (with Open, or Show for several in one folder), and "Attaching…" while a file uploads. Before, each was a banner at the top of the page, pushing the note down; the delete's banner had to be carried to Home (`noticeOnHome`, gone).
