@@ -1462,8 +1462,16 @@ button.history-back {
   font-size: 1.125rem;
 }
 
+/* The two choices share the width, never wider than the screen. */
 .history-body .segmented {
+  display: flex;
+  max-width: 24rem;
   margin: 0.75rem 0;
+}
+
+.history-body .segmented button {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .history-shown {

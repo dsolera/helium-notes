@@ -257,7 +257,8 @@ export function historyView(ctx: ViewContext): View {
     // What the changes are counted from: the note now, or in the bin its latest version.
     const latest = current?.content ?? (v === versions[0] ? null : await api<{ content: string }>("GET", versionUrl(versions[0]!.id)).then((r) => r.content, () => null));
     const viewButton = h("button", { type: "button", "aria-pressed": "true" }, "Version");
-    const changesButton = h("button", { type: "button", "aria-pressed": "false" }, current ? "Changes from now" : "Changes from the latest");
+    // Short labels: two longer ones are wider than a phone (the key under them says what is compared).
+    const changesButton = h("button", { type: "button", "aria-pressed": "false" }, "Changes");
     const shown = h("div", { class: "history-shown" });
 
     function showRendered(): void {
@@ -280,7 +281,13 @@ export function historyView(ctx: ViewContext): View {
       // From this version to the note now: what restoring it would take away (−) and bring back (+) reversed.
       const lines = diffLines(latest, text);
       shown.replaceChildren(
-        h("p", { class: "muted history-diff-key" }, "Lines marked + are in this version and not in the note now; lines marked − are in the note now and not in this version."),
+        h(
+          "p",
+          { class: "muted history-diff-key" },
+          current
+            ? "Lines marked + are in this version and not in the note now; lines marked − are in the note now and not in this version."
+            : "Lines marked + are in this version and not in the latest one; lines marked − are in the latest version and not in this one.",
+        ),
         h(
           "pre",
           { class: "history-diff" },
