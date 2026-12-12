@@ -132,7 +132,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 4. Configuration: environment variables and `/data/config.yaml` (created commented out). The Settings page edits the file's options in place (keeping comments, refusing when the file changed since, never writing invalid YAML), as rows in groups, each change saved at once.
 5. Runs as a non-root user with configurable `PUID`/`PGID`.
 6. Multi-stage Dockerfile, small image.
-7. Shared notes: one host folder mounted in each person's container (`/data/notes/Shared`); moves across mounts work.
+7. Shared notes: one host folder mounted in each person's container (`/data/notes/Shared`); moves across mounts work. History and bin per instance: a shared note's history is incomplete (others' changes are `outside` versions; their deletes are orphans here).
 
 ### Data folder
 

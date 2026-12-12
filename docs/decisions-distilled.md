@@ -36,7 +36,7 @@ The decisions that matter for everyday work, as short rules. Each one names its 
 * **Paths from the top of the notes folder** (`/projects/…`) are not links, deliberately. → "Paths from the top of the notes folder: not built"
 * **Renaming and moving** a note (tap its name, in view mode or while editing: the edits are saved first, then the editor opens again at the new address with the cursor where it was; deleting while editing goes Home, as in view mode; → "Renaming and deleting while editing") rewrites the links to it in every note, and its own relative links, from the shortest target that still reaches it; code is never rewritten (`rename.ts`, pure functions). Attachments are renamed, moved and deleted in the attachment manager (`/settings/attachments`), which rewrites their links the same way. Files have no version check. → "Renaming and moving notes", "Attachment manager"
 * **A note's attachments** that only it uses are offered in the Delete dialog (unticked) and the Rename dialog when the folder changes (ticked); the server checks that the note uses them. → "Deleting or moving a note's attachments with it"
-* **Shared notes** between people: one host folder mounted at `/data/notes/Shared` in each container; no multi-user code. The entrypoint chowns root-owned folders Docker made on the way to mount points. → "Shared notes between instances"
+* **Shared notes** between people: one host folder mounted at `/data/notes/Shared` in each container; no multi-user code. The entrypoint chowns root-owned folders Docker made on the way to mount points. History and bin stay per instance: a shared note's history is incomplete, never shared. → "Shared notes between instances"
 
 ## Markdown, links and syntax
 
