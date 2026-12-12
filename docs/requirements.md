@@ -245,6 +245,21 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * The source is coloured in the editor's fences and in a code block not drawn (8), and `mermaid` is suggested after a fence.
     * Through MCP (42), while on, the instructions say how to write a diagram and its icons, and creating, replacing or adding to a note answers `warnings` for each diagram Mermaid cannot read, and for each icon that does not exist: the line of its opening fence and what is wrong. The note is saved anyway. Only the syntax is checked; a few mistakes show only when the diagram is drawn.
 
+### History and the bin
+
+*Agreed, not built yet. The design is in [decisions.md](decisions.md), "Note history and the bin".*
+
+47. Markling keeps **earlier versions of notes** and a **bin** for deleted notes and attachments, so a bad edit, an agent's change or a delete can be taken back.
+    * **Only what Markling does is recorded.** Changes made outside it (another editor, a file manager, a sync tool) are not watched for history: a note renamed or deleted outside Markling keeps its history where it was, until it expires. Before Markling writes or deletes a note, though, the file on disk is kept as a version first when it differs from the latest one kept, marked as changed outside Markling, so the change made elsewhere can be gone back to.
+    * **Versions are plain files**, one per version, not compressed: `/data/history/<the note's path>.md/<time>_<source>.md` (`/data/history/Projects/Garden plan.md/2026-12-12T10-30-05Z_phone.md`). The time is UTC, with `-` for colons; the source is the device, the agent's token name or `outside`. A note and its history are matched by path: renaming or moving a note in Markling moves its history with it; a note that appears again at a path keeps the history there.
+    * **Not every save is a version:** a save within 10 minutes of the latest version from the same source replaces it. A new version is always started by leaving the editor, a rename, a delete, a restore, an import replacing the note, a conflict, a change outside Markling or another source; an agent's changes (42, 43) are never merged with the user's.
+    * **Thinning:** every version is kept for a day, then one an hour for a week, one a day for a month, one a week up to the maximum age (1 year), after which versions are deleted. A note's latest version is kept while the note exists. There is no size limit; the Account page shows the space history and the bin take.
+    * **History** opens from the dialog of the note's name: versions grouped by day, each with its time, its source and how much changed. A version is shown rendered, or as the changes from the current note. **Restore** saves it as a new version, so a restore can be undone too. **Delete this version** removes one (to remove something from history for good).
+    * **The bin** (`/data/bin/`, a page reached from the menu, with no count): each delete is a folder named by its time, holding the deleted note's history (its last content included) and the attachments deleted with it, at their paths; an attachment deleted alone gets a folder too. Deleted attachments have no history of their own, only the bin. The bin lists, newest first, the deleted notes and files, who deleted them and the days left; it also lists, as "Removed outside Markling", every history with no note at its path (found when the bin is opened; nothing is moved). A deleted note opens read-only, with its history. Items are emptied after 30 days, or at once with Delete forever, which deletes a note's history too.
+    * **Restore** puts a note or file back at its path, creating its folders again. When a note or file now has that path: same content, nothing to restore; otherwise the user chooses **Keep both** (the restored one numbered, and the restored note's links to its numbered attachments rewritten) or **Replace** (the current one goes to the bin; the dialog says how many notes link to it), neither chosen beforehand. A restored file that changes what links by name (`![[photo.jpg]]`) show elsewhere is restored with a warning saying how many notes it affects.
+    * **Deleting** (15, 30, 43) moves to the bin instead, and the toast after it offers **Undo**. A link to a note in the bin opens a page offering to restore it, create a new note or open it in the bin. Discarding a new note or journal entry (7, 25) does not go to the bin. Through MCP (42) an agent can delete a note, to the bin, its token's name kept as the source.
+    * The settings are in `config.yaml`, with examples: `history.interval` (10 minutes), `history.max-age` (1 year), `bin.keep-days` (30). Templates have no history for now. The ZIP download (39) leaves out history and the bin; copying `/data/history` and `/data/bin` keeps them.
+
 ## Technical requirements
 
 ### Packaging and deployment
@@ -275,6 +290,8 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
   icon.png        optional custom app icon (PNG: home screens, older browsers), square, 512px or more
   .auth/          password hash, login sessions with their notification subscriptions, the push keys (not rebuildable: deleting it logs out every device)
   .index.db       search index, can be deleted and rebuilt at any time
+  history/        earlier versions of notes, one file each, by the note's path (requirement 47, not built yet)
+  bin/            deleted notes' histories and deleted attachments, one folder per delete (requirement 47, not built yet)
 ```
 
 ### Stack
