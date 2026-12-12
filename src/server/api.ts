@@ -13,6 +13,7 @@ import { mcpRoutes } from "./mcp";
 import { restRoutes } from "./rest";
 import { NoteStore } from "./note-store";
 import { notesRoutes } from "./notes";
+import { historyRoutes } from "./history-routes";
 import { Notifier, pushRoutes } from "./push";
 import { searchRoutes } from "./search";
 import type { NoteIndex } from "./search-index";
@@ -24,6 +25,10 @@ import { storageRoutes } from "./usage";
  * is held to what Bun allows by default, so nothing else reads a huge body into memory.
  */
 export const MAX_BODY_BYTES = 128 * 1024 * 1024;
+
+/** When history and bin upkeep first runs after start, then how often (NoteStore.maintain). */
+const MAINTAIN_FIRST_MS = 5 * 60 * 1000;
+const MAINTAIN_EVERY_MS = 24 * 60 * 60 * 1000;
 
 /** Internal API used by Markling's own frontend. Not a public, stable interface. */
 export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier = new Notifier(config.dataDir, auth, index)) {
@@ -61,7 +66,13 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
   // The core every front end works through, with the one write queue (note-store.ts).
   const store = new NoteStore(config.dataDir, index);
   api.route("/", notesRoutes(store));
-  api.route("/", importRoutes(config.dataDir, index, store.queue));
+  api.route("/", historyRoutes(store));
+  api.route("/", importRoutes(config.dataDir, index, store.queue, store.history));
+  // History thinned and the bin emptied of what is past its time: soon after start, then daily.
+  // In development, `bun --hot` makes the API again on every change: the previous timers go.
+  const hot = globalThis as { marklingUpkeep?: Timer[] };
+  for (const t of hot.marklingUpkeep ?? []) clearTimeout(t);
+  hot.marklingUpkeep = [setTimeout(() => void store.maintain(), MAINTAIN_FIRST_MS).unref(), setInterval(() => void store.maintain(), MAINTAIN_EVERY_MS).unref()];
   api.route("/", searchRoutes(store));
   api.route("/", iconRoutes(config.dataDir));
   api.route("/", storageRoutes(config.dataDir));

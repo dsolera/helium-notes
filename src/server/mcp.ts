@@ -25,6 +25,7 @@ import type { Auth } from "./auth/auth";
 import type { AuthEnv } from "./auth/routes";
 import { requireToken } from "./auth/token-routes";
 import type { TokenInfo } from "./auth/tokens";
+import { tokenSource } from "./history";
 import { checkDiagrams } from "./diagram-check";
 import { readSettings } from "./settings";
 
@@ -161,7 +162,7 @@ export function mcpServer(store: NoteStore, version: string, token: TokenInfo, d
     async () => json({ tags: tags(store.tags()), indexing: store.indexing }),
   );
 
-  if (canWrite) registerWriteTools(server, store, diagrams);
+  if (canWrite) registerWriteTools(server, store, diagrams, token);
   return server;
 }
 
@@ -172,7 +173,9 @@ const CHANGED = (version: string) =>
   `The note changed since you read it (it is now at version ${version}). Read it again with read_note, then redo the change on what it says now.`;
 
 /** The tools that change notes, for a read-and-write token. */
-function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boolean): void {
+function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boolean, token: TokenInfo): void {
+  /** Who the changes are from, in the notes' history (Requirements: 47). */
+  const source = tokenSource(token, "MCP");
   /**
    * A write's answer, with `warnings` for the diagrams in `text` Mermaid cannot read, while
    * diagrams are on: lines counted in `text`, which for an append is the text added.
@@ -203,7 +206,7 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
     async ({ path, content: text }) => {
       const clean = tidyPath(path);
       if (!validNotePath(clean)) return refusal(`"${clean}" cannot be a note's path: no empty, hidden (starting with a dot) or ".." parts.`);
-      const saved = await store.save(clean, text, null);
+      const saved = await store.save(clean, text, null, undefined, source);
       if (saved.ok) return written({ path: saved.path, version: saved.version, modified: iso(saved.modified) }, text);
       if (saved.error === "conflict") return refusal(`A note already exists at "${saved.path}". Read it with read_note, then change it with edit_note.`);
       if (saved.error === "too_large") return refusal("The content is too large: 5 MB at most.");
@@ -230,14 +233,14 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
       const clean = await store.match(tidyPath(path));
       if ((text === undefined) === (append === undefined)) return refusal("Give either content (with version) to replace the note, or append to add to its end.");
       if (append !== undefined) {
-        const added = await store.append(clean, append);
+        const added = await store.append(clean, append, undefined, source);
         if (added.ok) return written({ path: added.path, version: added.version, modified: iso(added.modified) }, append, true);
         if (added.error === "not_found") return refusal(`There is no note at "${clean}". Use create_note to make it.`);
         if (added.error === "too_large") return refusal("The note would be too large: 5 MB at most.");
         return refusal(`"${clean}" is not a note's path.`);
       }
       if (version === undefined) return refusal("Replacing a note needs the version read_note gave you. Read it first.");
-      const saved = await store.save(clean, text!, version);
+      const saved = await store.save(clean, text!, version, undefined, source);
       if (saved.ok) return written({ path: saved.path, version: saved.version, modified: iso(saved.modified) }, text!);
       if (saved.error === "conflict") {
         return refusal(saved.version === null ? `There is no note at "${clean}". Use create_note to make it.` : CHANGED(saved.version));
@@ -260,7 +263,7 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
     async ({ text }) => {
       const today = await store.journalToday();
       if (!today) return refusal("The journal is off. It is turned on in Markling's Settings, by the user.");
-      const added = await store.append(today.path, text, today.initial);
+      const added = await store.append(today.path, text, today.initial, source);
       if (added.ok) return written({ path: added.path, version: added.version, created: added.created, modified: iso(added.modified) }, text, true);
       if (added.error === "too_large") return refusal("Today's entry would be too large: 5 MB at most.");
       return refusal(`Today's entry cannot be written at "${today.path}".`);
@@ -286,7 +289,7 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
       const own = move_attachments
         ? (await store.attachments(from)).files.filter((f) => f.usedIn.length === 1).map((f) => f.path)
         : [];
-      const renamed = await store.rename(from, tidyPath(to), version, own);
+      const renamed = await store.rename(from, tidyPath(to), version, own, source);
       if (renamed.ok) {
         return json({ path: renamed.path, version: renamed.version, linksUpdatedIn: renamed.updated, attachmentsMoved: renamed.moved });
       }

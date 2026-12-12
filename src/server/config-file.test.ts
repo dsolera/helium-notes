@@ -10,7 +10,11 @@ test("the first config.yaml has only the header changed from before, and sets no
   expect(DEFAULT_CONFIG).toContain('#journal:\n#  folder: Journal\n\n# Files and folders');
   expect(DEFAULT_CONFIG).toContain('#notifications:\n#  time: "07:30"\n\n# Agent access');
   expect(DEFAULT_CONFIG).toContain("#rest:\n#  enabled: true\n\n# Diagrams");
-  expect(DEFAULT_CONFIG).toEndWith("#mermaid:\n#  enabled: true\n");
+  expect(DEFAULT_CONFIG).toContain("#mermaid:\n#  enabled: true\n\n# History");
+  // Both history options in one example: uncommented, `history:` is there once.
+  expect(DEFAULT_CONFIG).toContain("#history:\n#  interval: 10\n#  max-age: 365\n\n# The bin");
+  expect(DEFAULT_CONFIG.match(/^#history:/gm)).toHaveLength(1);
+  expect(DEFAULT_CONFIG).toEndWith("#bin:\n#  keep-days: 30\n");
   const { error, options } = parseConfig(DEFAULT_CONFIG);
   expect(error).toBeNull();
   expect(Object.values(options).every((o) => !o.set && !o.invalid)).toBe(true);

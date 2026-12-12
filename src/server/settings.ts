@@ -18,6 +18,11 @@
  *   enabled: true     # agent access (/api/mcp); off without it
  * rest:
  *   enabled: true     # the REST API (/api/v1); off without it
+ * history:
+ *   interval: 10      # minutes: saves from one source within it make one version
+ *   max-age: 365      # days: earlier versions are deleted after it
+ * bin:
+ *   keep-days: 30     # days deleted notes and files stay in the bin
  * ```
  *
  * The journal is off unless `journal.folder` names a valid folder. Without `ignore`, the default
@@ -45,7 +50,7 @@ export const DEFAULT_CONFIG = `# Markling configuration. Read again at every use
 # trusted proxies are environment variables of the container, not set here.
 # The Settings page, in the menu, changes this file too, keeping its comments.
 
-${CONFIG_OPTIONS.map((o) => o.doc).join("\n")}`;
+${CONFIG_OPTIONS.filter((o) => o.doc).map((o) => o.doc).join("\n")}`;
 
 export interface Settings {
   /**
@@ -65,6 +70,12 @@ export interface Settings {
   mcpEnabled: boolean;
   /** Whether the REST API answers (`rest.enabled`). */
   restEnabled: boolean;
+  /** Saves from one source within this long make one version (`history.interval`), in ms. */
+  historyIntervalMs: number;
+  /** Earlier versions older than this are deleted (`history.max-age`), in ms. */
+  historyMaxAgeMs: number;
+  /** Bin entries older than this are deleted (`bin.keep-days`), in ms. */
+  binKeepMs: number;
 }
 
 /** A test of one file or folder name: whether it is skipped. */
@@ -147,5 +158,8 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
     mermaidEnabled: options["mermaid.enabled"].value,
     mcpEnabled: options["mcp.enabled"].value,
     restEnabled: options["rest.enabled"].value,
+    historyIntervalMs: options["history.interval"].value * 60_000,
+    historyMaxAgeMs: options["history.max-age"].value * 86_400_000,
+    binKeepMs: options["bin.keep-days"].value * 86_400_000,
   };
 }

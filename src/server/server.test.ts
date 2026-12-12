@@ -41,6 +41,11 @@ beforeAll(async () => {
   // Agent access and the REST API on, so the probes reach them rather than their 404 while off.
   await writeFile(join(dataDir, "config.yaml"), `# ${MARKER} config\nmcp:\n  enabled: true\nrest:\n  enabled: true\n`);
   await writeFile(join(dataDir, ".index.db"), `${MARKER} index\n`);
+  // History and the bin hold notes too (Requirements: 47).
+  await mkdir(join(dataDir, "history", "secret.md"), { recursive: true });
+  await writeFile(join(dataDir, "history", "secret.md", "2026-12-12T10-00-00Z_outside.md"), `${MARKER} version\n`);
+  await mkdir(join(dataDir, "bin", "2026-12-12T10-00-00Z_x", "files"), { recursive: true });
+  await writeFile(join(dataDir, "bin", "2026-12-12T10-00-00Z_x", "files", "gone.txt"), `${MARKER} binned\n`);
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
   await index.ready;
   auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, log: () => {} });

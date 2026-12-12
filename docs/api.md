@@ -44,7 +44,7 @@ T="Authorization: Bearer mk_…"
 | PUT | `/notes/{path}` | write | Creates it (`If-None-Match: *`; `201`, `Location`) or replaces it (`If-Match`); answers `{path, version, modified}` |
 | POST | `/notes` | write | Quick capture: `{content?, folder?, name?, template?}`, or the Markdown as the body. Named by the date and time ("2026-12-10 14.05") unless `name` is given, `2`, `3`… added when taken; from the template (Default when none is given), `content` after it. `201`, `Location` |
 | PATCH | `/notes/{path}` | write | Renames or moves it: `{path: "new/path", moveAttachments?}` with `If-Match`; links to it rewritten as in the app; `moveAttachments` moves the files only it uses. Answers `{path, version, linksUpdatedIn, attachmentsMoved}`, `Location` |
-| DELETE | `/notes/{path}` | write | Deletes it, with `If-Match`; `?attachments=delete-unused` also deletes the files only it used. `204` |
+| DELETE | `/notes/{path}` | write | Deletes it, with `If-Match`, into the bin with its history (the app's Bin page restores it); `?attachments=delete-unused` also deletes the files only it used, into the same bin entry. `204` |
 | POST | `/append/{path}` | write | Adds the body at the end, on a line of its own, creating the note when missing (`201`, else `200`). No `If-Match`: an append loses nothing |
 | POST | `/journal/today` | write | Adds the body to today's journal entry (the server's date), creating it from the journal template. `409 journal_off` while the journal is off |
 | GET | `/journal` | read | `{folder, today}`: the journal folder (null while off) and the server's date |
@@ -53,7 +53,7 @@ T="Authorization: Bearer mk_…"
 | GET | `/files/{path}` | read | The file's bytes, with `nosniff` and a sandboxing `Content-Security-Policy` |
 | PUT | `/files/{path}` | write | Uploads the raw body (streamed, 100 MB at most) under exactly that name: a taken name is `409 exists`, never overwritten or renumbered; `.md` is `400 note_file`. `201`, `Location` |
 | PATCH | `/files/{path}` | write | Renames or moves it: `{path: "new/path.ext"}`; links to it rewritten in every note. Answers `{path, linksUpdatedIn}` |
-| DELETE | `/files/{path}` | write | Deletes it and the folders left empty; `?ifUnused=1` refuses one a note uses (`409 in_use`, with `usedIn`). `204` |
+| DELETE | `/files/{path}` | write | Deletes it, into the bin, and the folders left empty; `?ifUnused=1` refuses one a note uses (`409 in_use`, with `usedIn`). `204` |
 | GET | `/search?q=&limit=&sort=&kind=` | read | The full query syntax (README, "Search and widgets"); `limit` per kind (default 30, up to 1000), `sort` `relevance`, `name` or `modified`, `kind` any of `notes,tasks,files`. Answers `notes`, `tasks`, `files` (plain-text snippets with their line), `more` per kind, and `indexing` while the index is being built |
 | GET | `/tags` | read | `{tags: [{tag, notes}]}` |
 

@@ -719,7 +719,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       h(
         "div",
         { id: "delete-text" },
-        h("p", {}, `"${name}"${where} will be deleted. This cannot be undone.`),
+        h("p", {}, `"${name}"${where} will be moved to the bin.`),
         linking > 0 &&
           h(
             "p",
@@ -1422,7 +1422,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     const version = await saver.discard();
     if (version !== null) {
       try {
-        await api("DELETE", `/api/note?path=${enc}`, { base: version });
+        // A new note given up: deleted with its history, not put in the bin.
+        await api("DELETE", `/api/note?path=${enc}`, { base: version, discard: true });
       } catch (err) {
         discardButton.disabled = action.disabled = false;
         const code = err instanceof ApiError ? err.code : null;

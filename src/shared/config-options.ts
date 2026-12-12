@@ -26,6 +26,12 @@ export interface ConfigValues {
   "mcp.enabled": boolean;
   /** Whether the REST API (`/api/v1`) answers, for scripts with a token (Requirements: 43). */
   "rest.enabled": boolean;
+  /** Minutes within which saves from one source replace the latest version of a note instead of adding one (Requirements: 47). */
+  "history.interval": number;
+  /** Days after which a note's earlier versions are deleted (Requirements: 47). */
+  "history.max-age": number;
+  /** Days deleted notes and files stay in the bin (Requirements: 47). */
+  "bin.keep-days": number;
 }
 
 export type ConfigKey = keyof ConfigValues;
@@ -45,7 +51,10 @@ export interface ConfigOption<K extends ConfigKey = ConfigKey> {
   label: string;
   /** What the Settings page asks for when a value is refused: the user's words, no option names. */
   hint: string;
-  /** The explanation, then the examples, commented out, as written above it in config.yaml. */
+  /**
+   * The explanation, then the examples, commented out, as written above it in config.yaml. Empty
+   * for an option explained with another under the same key (`history.max-age`): docOf.
+   */
   doc: string;
 }
 
@@ -241,9 +250,94 @@ const restEnabled: ConfigOption<"rest.enabled"> = {
 `,
 };
 
-/** Every option, in the order of the file and of the Settings page. */
-export const CONFIG_OPTIONS: readonly ConfigOption[] = [journalFolder, ignore, maps, notificationsTime, mcpEnabled, restEnabled, mermaidEnabled] as ConfigOption[];
+/** A whole number from `min` to `max` (a number, or a string of digits), or null when invalid. */
+export function validCount(min: number, max: number): (value: unknown) => number | null {
+  return (value) => {
+    const n = typeof value === "number" ? value : typeof value === "string" && /^\s*\d+\s*$/.test(value) ? Number(value) : NaN;
+    return Number.isInteger(n) && n >= min && n <= max ? n : null;
+  };
+}
 
+/** Saves within this many minutes, from one source, make one version (Requirements: 47). */
+export const DEFAULT_HISTORY_INTERVAL = 10;
+/** Earlier versions are deleted after this many days (Requirements: 47). */
+export const DEFAULT_HISTORY_MAX_AGE = 365;
+/** Deleted notes and files stay this many days in the bin (Requirements: 47). */
+export const DEFAULT_BIN_KEEP_DAYS = 30;
+
+const historyInterval: ConfigOption<"history.interval"> = {
+  key: "history.interval",
+  path: ["history", "interval"],
+  nullIsUnset: true,
+  default: DEFAULT_HISTORY_INTERVAL,
+  parse: validCount(1, 1440),
+  invalid: `history.interval must be a number of minutes from 1 to 1440; using ${DEFAULT_HISTORY_INTERVAL}`,
+  label: "Versions while editing",
+  hint: "Give a number of minutes, from 1 to 1440",
+  doc: `# History: Markling keeps earlier versions of notes in /data/history.
+# interval: saves made within this many minutes, from the same device or
+# agent, replace the latest version instead of adding one (default 10).
+# max-age: versions are thinned out as they age (all for a day, then one an
+# hour for a week, one a day for a month, one a week), and deleted after this
+# many days; a note's latest version stays while the note exists (default 365).
+#history:
+#  interval: 10
+#  max-age: 365
+`,
+};
+
+const historyMaxAge: ConfigOption<"history.max-age"> = {
+  key: "history.max-age",
+  path: ["history", "max-age"],
+  nullIsUnset: true,
+  default: DEFAULT_HISTORY_MAX_AGE,
+  parse: validCount(1, 36500),
+  invalid: `history.max-age must be a number of days from 1 to 36500; using ${DEFAULT_HISTORY_MAX_AGE}`,
+  label: "Keep versions for",
+  hint: "Give a number of days, from 1 to 36500",
+  // Explained, with its example, in history.interval's part of the file (docOf).
+  doc: "",
+};
+
+const binKeepDays: ConfigOption<"bin.keep-days"> = {
+  key: "bin.keep-days",
+  path: ["bin", "keep-days"],
+  nullIsUnset: true,
+  default: DEFAULT_BIN_KEEP_DAYS,
+  parse: validCount(1, 36500),
+  invalid: `bin.keep-days must be a number of days from 1 to 36500; using ${DEFAULT_BIN_KEEP_DAYS}`,
+  label: "Keep deleted notes and files for",
+  hint: "Give a number of days, from 1 to 36500",
+  doc: `# The bin: deleted notes (with their history) and files are kept in
+# /data/bin for this many days, then deleted for good. Without this option, 30.
+#bin:
+#  keep-days: 30
+`,
+};
+
+/** Every option, in the order of the file and of the Settings page. */
+export const CONFIG_OPTIONS: readonly ConfigOption[] = [
+  journalFolder,
+  ignore,
+  maps,
+  notificationsTime,
+  mcpEnabled,
+  restEnabled,
+  mermaidEnabled,
+  historyInterval,
+  historyMaxAge,
+  binKeepDays,
+] as ConfigOption[];
+
+
+/**
+ * The part of config.yaml explaining an option: its own, or for one explained with another under
+ * the same top-level key, that one's (a second `#history:` example would give, uncommented, the
+ * key twice).
+ */
+export function docOf(option: ConfigOption): string {
+  return option.doc || CONFIG_OPTIONS.find((o) => o.path[0] === option.path[0] && o.doc)?.doc || "";
+}
 
 export function configOption<K extends ConfigKey>(key: K): ConfigOption<K> {
   return CONFIG_OPTIONS.find((o) => o.key === key) as unknown as ConfigOption<K>;

@@ -17,6 +17,7 @@ import type { Auth } from "./auth/auth";
 import type { AuthEnv } from "./auth/routes";
 import { requireToken } from "./auth/token-routes";
 import type { TokenInfo } from "./auth/tokens";
+import { tokenSource } from "./history";
 import type { Failure, NoteStore } from "./note-store";
 import { FILE_HEADERS } from "./notes";
 import { backlinks, iso, noteSummary, searchAnswer, splitPath, tags } from "./public-types";
@@ -169,7 +170,7 @@ export function restRoutes(dataDir: string, auth: Auth, store: NoteStore) {
     if (creating === (version !== null)) return fail(c, "precondition_required", { message: "Send If-None-Match: * to create, or If-Match: <version> to replace" });
     const content = await bodyContent(c);
     if (content === null) return fail(c, "invalid_request", { message: "Send the Markdown as text/markdown, or JSON {content}" });
-    const saved = await store.save(creating ? path : await store.match(path), content, creating ? null : version);
+    const saved = await store.save(creating ? path : await store.match(path), content, creating ? null : version, undefined, tokenSource(c.var.token, "REST"));
     if (!saved.ok) {
       if (saved.error !== "conflict") return refuse(c, saved);
       if (creating) return fail(c, "exists", { path: saved.path });
@@ -204,7 +205,7 @@ export function restRoutes(dataDir: string, auth: Auth, store: NoteStore) {
       const title = n === 1 ? base : `${base} ${n}`;
       const start = fillTemplate(text, { title, now });
       const full = !content ? start : !start ? content : start.endsWith("\n") ? start + content : `${start}\n${content}`;
-      const saved = await store.save(dir ? `${dir}/${title}` : title, full.endsWith("\n") || !full ? full : `${full}\n`, null);
+      const saved = await store.save(dir ? `${dir}/${title}` : title, full.endsWith("\n") || !full ? full : `${full}\n`, null, undefined, tokenSource(c.var.token, "REST"));
       if (saved.ok) {
         c.header("ETag", etag(saved.version));
         c.header("Location", `${BASE}/notes/${encodePath(saved.path)}`);
@@ -231,7 +232,7 @@ export function restRoutes(dataDir: string, auth: Auth, store: NoteStore) {
     const to = body.path.trim().replace(/^\/+/, "").replace(/\.md$/i, "");
     const from = await store.match(path);
     const own = body.moveAttachments ? (await store.attachments(from)).files.filter((f) => f.usedIn.length === 1).map((f) => f.path) : [];
-    const renamed = await store.rename(from, to, version, own);
+    const renamed = await store.rename(from, to, version, own, tokenSource(c.var.token, "REST"));
     if (!renamed.ok) {
       if (renamed.error === "conflict") return renamed.version === null ? fail(c, "not_found") : fail(c, "conflict", { version: renamed.version, content: renamed.content });
       return refuse(c, renamed);
@@ -249,7 +250,7 @@ export function restRoutes(dataDir: string, auth: Auth, store: NoteStore) {
     if (version === null) return fail(c, "precondition_required", { message: "Send If-Match: <version>" });
     const real = await store.match(path);
     const own = c.req.query("attachments") === "delete-unused" ? (await store.attachments(real)).files.filter((f) => f.usedIn.length === 1).map((f) => f.path) : [];
-    const deleted = await store.delete(real, version, own);
+    const deleted = await store.delete(real, version, own, tokenSource(c.var.token, "REST"));
     if (!deleted.ok) {
       if (deleted.error === "conflict") return fail(c, "conflict", { version: deleted.version, content: deleted.content });
       return refuse(c, deleted);
@@ -263,7 +264,7 @@ export function restRoutes(dataDir: string, auth: Auth, store: NoteStore) {
     if (!path || !validNotePath(path)) return fail(c, "invalid_path");
     const text = await bodyContent(c);
     if (text === null || !text) return fail(c, "invalid_request", { message: "Send the Markdown to add as text/markdown, or JSON {content}" });
-    const added = await store.append(await store.match(path), text, async () => "");
+    const added = await store.append(await store.match(path), text, async () => "", tokenSource(c.var.token, "REST"));
     if (!added.ok) return refuse(c, added);
     c.header("ETag", etag(added.version));
     return c.json({ path: added.path, version: added.version, modified: iso(added.modified), created: added.created }, added.created ? 201 : 200);
@@ -275,7 +276,7 @@ export function restRoutes(dataDir: string, auth: Auth, store: NoteStore) {
     if (!today) return fail(c, "journal_off");
     const text = await bodyContent(c);
     if (text === null || !text) return fail(c, "invalid_request", { message: "Send the Markdown to add as text/markdown, or JSON {content}" });
-    const added = await store.append(today.path, text, today.initial);
+    const added = await store.append(today.path, text, today.initial, tokenSource(c.var.token, "REST"));
     if (!added.ok) return refuse(c, added);
     c.header("ETag", etag(added.version));
     return c.json({ path: added.path, version: added.version, modified: iso(added.modified), created: added.created }, added.created ? 201 : 200);
@@ -339,7 +340,7 @@ export function restRoutes(dataDir: string, auth: Auth, store: NoteStore) {
     if (!path) return fail(c, "invalid_path");
     const body = await bodyJson(c);
     if (!body || typeof body.path !== "string") return fail(c, "invalid_request", { message: 'Send JSON {"path": "new/path.ext"}' });
-    const renamed = await store.renameAttachment(path, body.path.trim().replace(/^\/+/, ""));
+    const renamed = await store.renameAttachment(path, body.path.trim().replace(/^\/+/, ""), tokenSource(c.var.token, "REST"));
     if (!renamed.ok) return refuse(c, renamed);
     c.header("Location", `${BASE}/files/${encodePath(renamed.path)}`);
     return c.json({ path: renamed.path, linksUpdatedIn: renamed.updated });
@@ -353,7 +354,7 @@ export function restRoutes(dataDir: string, auth: Auth, store: NoteStore) {
       const used = (await store.attachments()).files.find((f) => f.path === path)?.usedIn ?? [];
       if (used.length) return fail(c, "in_use", { usedIn: used.map((u) => u.path) });
     }
-    const deleted = await store.deleteAttachment(path);
+    const deleted = await store.deleteAttachment(path, tokenSource(c.var.token, "REST"));
     if (!deleted.ok) return refuse(c, deleted);
     return c.body(null, 204);
   });

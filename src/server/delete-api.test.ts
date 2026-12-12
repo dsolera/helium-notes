@@ -58,7 +58,7 @@ describe("deleting", () => {
     expect(index.allPaths()).toContain("Projects/Garden plan");
     const res = await remove("Projects/Garden plan");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ path: "Projects/Garden plan", deleted: [], kept: [] });
+    expect(await res.json()).toEqual({ path: "Projects/Garden plan", deleted: [], kept: [], bin: expect.any(String) });
     expect(await exists("Projects/Garden plan.md")).toBe(false);
     expect(index.allPaths()).not.toContain("Projects/Garden plan");
     expect(index.search(parseQuery("wheelbarrow")).results).toEqual([]);
@@ -127,6 +127,7 @@ describe("with its attachments", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       path: "Projects/Garden plan",
+      bin: expect.any(String),
       deleted: ["Projects/Attachments/garden-layout.svg", "Projects/Attachments/seedlings.png"],
       kept: ["Projects/Attachments/seed-list.txt"],
     });

@@ -19,6 +19,7 @@ import { isMap, isScalar, parseDocument, type Pair, type YAMLMap } from "yaml";
 import {
   CONFIG_OPTIONS,
   configOption,
+  docOf,
   optionsFromYaml,
   type ConfigKey,
   type ConfigState,
@@ -106,7 +107,7 @@ const splice = (text: string, from: number, to: number, insert: string) => text.
 function removeLines(text: string, [from, to]: [number, number], key: ConfigKey): string {
   const lines = text.slice(from, to);
   const commented = lines.replace(/^(?=.)/gm, "#");
-  const own = configOption(key).doc.includes(commented) && !text.includes(commented);
+  const own = docOf(configOption(key)).includes(commented) && !text.includes(commented);
   if (!own && exampleLines(text, configOption(key).path[0])) return splice(text, from, to, "");
   return splice(text, from, to, commented);
 }
@@ -131,7 +132,7 @@ function setOption<K extends ConfigKey>(text: string, key: K, value: ConfigValue
     let example = exampleLines(text, top);
     if (!example) {
       const end = text === "" || text.endsWith("\n\n") ? text : text.endsWith("\n") ? text + "\n" : text + "\n\n";
-      text = end + option.doc;
+      text = end + docOf(option);
       example = exampleLines(text, top)!;
     }
     return splice(text, example[1], example[1], block(key, value));

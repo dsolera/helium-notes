@@ -384,7 +384,7 @@ export function attachmentsView(): View {
       h(
         "div",
         { id: "delete-file-text" },
-        h("p", {}, `"${file.name}"${file.folder ? ` in ${file.folder}` : ""} will be deleted. This cannot be undone.`),
+        h("p", {}, `"${file.name}"${file.folder ? ` in ${file.folder}` : ""} will be moved to the bin.`),
         used > 0 &&
           h(
             "p",

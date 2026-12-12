@@ -3,6 +3,8 @@ import type { Context } from "hono";
 import { realpath, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { AuthEnv } from "./auth/routes";
+import { describeDevice } from "./auth/device";
+import { appSource, type Source } from "./history";
 import { moveFile, noteVersion, writeAtomically } from "./note-files";
 import type { Failure, NoteStore } from "./note-store";
 import {
@@ -29,6 +31,11 @@ import { localDate } from "../shared/values";
 export interface NoteEntry {
   path: string;
   modified: number;
+}
+
+/** Who changes notes through this request: the device (`edit`: the editor whose saves make one version). */
+export function sourceOf(c: Context<AuthEnv>, edit?: unknown): Source {
+  return appSource(c.get("session"), describeDevice, typeof edit === "string" && edit.length <= 64 ? edit : undefined);
 }
 
 /** A list of paths sent by the client: missing is none, anything but strings is refused (null). */
@@ -282,17 +289,18 @@ export function notesRoutes(store: NoteStore) {
   });
 
   /**
-   * Saves a note: `PUT /api/note?path=…` with `{content, base, modified?}` (NoteStore.save).
+   * Saves a note: `PUT /api/note?path=…` with `{content, base, modified?, edit?}` (NoteStore.save);
+   * `edit` names the editor saving, whose saves within `history.interval` make one version.
    * `base` null creates a new note. 409 `conflict` with the current version, content and path
    * when the note changed since `base`, or exists already for a new note.
    */
   r.put("/note", async (c) => {
-    const body = (await c.req.json().catch(() => null)) as { content?: unknown; base?: unknown; modified?: unknown } | null;
+    const body = (await c.req.json().catch(() => null)) as { content?: unknown; base?: unknown; modified?: unknown; edit?: unknown } | null;
     if (!body || typeof body.content !== "string" || !(typeof body.base === "string" || body.base === null)) {
       return c.json({ error: "invalid_request" }, 400);
     }
     const modified = typeof body.modified === "number" ? body.modified : undefined;
-    const saved = await store.save(c.req.query("path") ?? "", body.content, body.base, modified);
+    const saved = await store.save(c.req.query("path") ?? "", body.content, body.base, modified, sourceOf(c, body.edit));
     return saved.ok ? answer(c, saved) : refuse(c, saved);
   });
 
@@ -309,20 +317,21 @@ export function notesRoutes(store: NoteStore) {
     }
     const along = stringList(body.attachments);
     if (!along) return c.json({ error: "invalid_request" }, 400);
-    const renamed = await store.rename(body.path, body.to, body.base, along);
+    const renamed = await store.rename(body.path, body.to, body.base, along, sourceOf(c));
     return renamed.ok ? answer(c, renamed) : refuse(c, renamed);
   });
 
   /**
-   * Deletes a note: `DELETE /api/note?path=…` with `{base, attachments?}` (NoteStore.delete):
-   * 409 when the note changed since `base`, 403 for Home. Answers what was deleted.
+   * Deletes a note: `DELETE /api/note?path=…` with `{base, attachments?, discard?}`
+   * (NoteStore.delete), into the bin unless `discard` (a new note given up): 409 when the note
+   * changed since `base`, 403 for Home. Answers what was deleted and the bin entry.
    */
   r.delete("/note", async (c) => {
-    const body = (await c.req.json().catch(() => null)) as { base?: unknown; attachments?: unknown } | null;
+    const body = (await c.req.json().catch(() => null)) as { base?: unknown; attachments?: unknown; discard?: unknown } | null;
     if (!body || typeof body.base !== "string") return c.json({ error: "invalid_request" }, 400);
     const asked = stringList(body.attachments);
     if (!asked) return c.json({ error: "invalid_request" }, 400);
-    const deleted = await store.delete(c.req.query("path") ?? "", body.base, asked);
+    const deleted = await store.delete(c.req.query("path") ?? "", body.base, asked, sourceOf(c), body.discard === true);
     return deleted.ok ? answer(c, deleted) : refuse(c, deleted);
   });
 
@@ -353,13 +362,13 @@ export function notesRoutes(store: NoteStore) {
   r.post("/attachment/rename", async (c) => {
     const body = (await c.req.json().catch(() => null)) as { path?: unknown; to?: unknown } | null;
     if (!body || typeof body.path !== "string" || typeof body.to !== "string") return c.json({ error: "invalid_request" }, 400);
-    const renamed = await store.renameAttachment(body.path, body.to);
+    const renamed = await store.renameAttachment(body.path, body.to, sourceOf(c));
     return renamed.ok ? answer(c, renamed) : refuse(c, renamed);
   });
 
   /** Deletes an attachment: `DELETE /api/attachment?path=…` (NoteStore.deleteAttachment). */
   r.delete("/attachment", async (c) => {
-    const deleted = await store.deleteAttachment(c.req.query("path") ?? "");
+    const deleted = await store.deleteAttachment(c.req.query("path") ?? "", sourceOf(c));
     return deleted.ok ? answer(c, deleted) : refuse(c, deleted);
   });
 

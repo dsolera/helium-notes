@@ -13,6 +13,8 @@ import { createParser, extractNote } from "../shared/markdown-parse";
 import { HOME_PATH } from "../shared/home";
 import { attachmentsFolderOf, noteFolder } from "../shared/links";
 import { parseQuery, type Sort } from "../shared/query";
+import { Bin, type BinEntry } from "./bin";
+import { History, validVersionId, type Source, type Version } from "./history";
 import { attachmentName, attachmentsDirName, isNoteName, MAX_ATTACHMENT_BYTES, numberedName, validAttachmentPath } from "./attachments";
 import { matchFolders } from "./folders";
 import {
@@ -42,19 +44,60 @@ export type Failure<E extends string = string, Extra = {}> = { ok: false; error:
 /** A version check that failed: the note as it is now (null when there is none), so nothing is lost. */
 export type Conflict = Failure<"conflict", { version: string | null; content: string | null }>;
 
+/** The source of a change when the caller names none (tests). */
+export const UNKNOWN_SOURCE: Source = { name: "unknown", key: "unknown" };
+
+/** A note or file of a bin entry restored onto a path that is taken: what the user must choose. */
+export interface Clash {
+  path: string;
+  kind: "note" | "file";
+  /** How many notes link to the one there now (those that a Replace would show the restored one). */
+  links: number;
+}
+
+/** What to do with a restored note or file whose path is taken: number it, or put the current one in the bin. */
+export type ClashChoice = "keep" | "replace";
+
 /** Largest search limit, per kind (notes, tasks, files): enough for "Show more" several times over. */
 export const MAX_SEARCH_LIMIT = 1000;
 
 export class NoteStore {
   readonly notesDir: string;
+  /** Earlier versions of notes (Requirements: 47). */
+  readonly history: History;
+  /** Deleted notes and files (Requirements: 47). */
+  readonly bin: Bin;
   private readonly md = createParser();
+  private readonly log: (message: string) => void;
 
   constructor(
     readonly dataDir: string,
     readonly index: NoteIndex,
     readonly queue = new WriteQueue(),
+    options: { now?: () => number; log?: (message: string) => void } = {},
   ) {
     this.notesDir = join(dataDir, NOTES_DIR);
+    this.log = options.log ?? console.warn;
+    this.history = new History(dataDir, { now: options.now, settings: () => readSettings(dataDir), log: this.log });
+    this.bin = new Bin(dataDir, options.now);
+  }
+
+  /**
+   * Keeps a version (history.ts) without letting a failure stop the change itself: a save that
+   * cannot write its version still saves, with a warning in the log (decisions.md, "Note history
+   * and the bin"). Deletes do not use this: one that cannot put the note in the bin fails.
+   */
+  private async versioned(what: string, fn: () => Promise<void>): Promise<void> {
+    try {
+      await fn();
+    } catch (err) {
+      this.log(`History: could not keep a version of ${what}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /** The file on disk's modification time, in ms, if there is one. */
+  private async mtime(file: string): Promise<number | undefined> {
+    return (await stat(file).catch(() => null))?.mtimeMs;
   }
 
   /** Every note (path without `.md`, `mtime` in ms) and every other file (attachments), by path. */
@@ -97,6 +140,7 @@ export class NoteStore {
     content: string,
     base: string | null,
     modified?: number,
+    source: Source = UNKNOWN_SOURCE,
   ): Promise<
     | { ok: true; path: string; version: string; modified: number }
     | Failure<"too_large" | "invalid_path">
@@ -114,8 +158,11 @@ export class NoteStore {
       const current = await Bun.file(file).text().catch(() => null);
       const currentVersion = current === null ? null : noteVersion(current);
       if (currentVersion !== base) return { ok: false, error: "conflict", version: currentVersion, content: current, path } as const;
+      const before = current === null ? undefined : await this.mtime(file);
+      await this.versioned(path, () => this.history.keep(path, current, before));
       await writeAtomically(file, content);
       if (givenTime) await utimes(file, givenTime, givenTime).catch(() => {});
+      await this.versioned(path, () => this.history.record(path, content, source));
       await this.index.update(path, content).catch(() => {}); // The next re-scan catches up.
       const mtime = (await stat(file).catch(() => null))?.mtimeMs ?? Date.now();
       return { ok: true, path, version: noteVersion(content), modified: mtime } as const;
@@ -133,6 +180,7 @@ export class NoteStore {
     rawPath: string,
     text: string,
     initial?: () => Promise<string>,
+    source: Source = UNKNOWN_SOURCE,
   ): Promise<{ ok: true; path: string; version: string; modified: number; created: boolean } | Failure<"invalid_path" | "not_found" | "too_large">> {
     const path = await matchNote(this.notesDir, rawPath);
     if (!validNotePath(path)) return { ok: false, error: "invalid_path" };
@@ -145,7 +193,10 @@ export class NoteStore {
       const start = current ?? (await initial!());
       const content = start === "" || start.endsWith("\n") ? start + line : `${start}\n${line}`;
       if (Buffer.byteLength(content) > MAX_NOTE_BYTES) return { ok: false, error: "too_large" } as const;
+      const before = current === null ? undefined : await this.mtime(file);
+      await this.versioned(path, () => this.history.keep(path, current, before));
       await writeAtomically(file, content);
+      await this.versioned(path, () => this.history.record(path, content, source));
       await this.index.update(path, content).catch(() => {}); // The next re-scan catches up.
       const modified = (await stat(file).catch(() => null))?.mtimeMs ?? Date.now();
       return { ok: true, path, version: noteVersion(content), modified, created: current === null } as const;
@@ -180,6 +231,7 @@ export class NoteStore {
     rawTo: string,
     base: string,
     attachments: string[] = [],
+    source: Source = UNKNOWN_SOURCE,
   ): Promise<
     | { ok: true; path: string; version: string; updated: string[]; moved: { from: string; to: string }[] }
     | Failure<"home" | "invalid_name" | "not_found">
@@ -197,16 +249,16 @@ export class NoteStore {
     if (!validNotePath(to)) return { ok: false, error: "invalid_name" };
 
     return this.queue.run(async () => {
-      const source = await resolveNotePath(notesDir, path + NOTE_EXT);
-      if (!source) return { ok: false, error: "not_found" } as const;
-      const content = await Bun.file(source).text();
+      const sourceFile = await resolveNotePath(notesDir, path + NOTE_EXT);
+      if (!sourceFile) return { ok: false, error: "not_found" } as const;
+      const content = await Bun.file(sourceFile).text();
       if (noteVersion(content) !== base) return { ok: false, error: "conflict", version: noteVersion(content), content } as const;
       if (to === path) return { ok: true, path, version: base, updated: [], moved: [] } as const;
       const target = await resolveWritablePath(notesDir, to + NOTE_EXT);
       if (!target) return { ok: false, error: "invalid_name" } as const;
       // Another note there; but a change of case only, on a file system that ignores case, finds
       // the note itself.
-      const sameFile = (await realpath(target).catch(() => null)) === source;
+      const sameFile = (await realpath(target).catch(() => null)) === sourceFile;
       if (!sameFile && (await stat(target).catch(() => null))) return { ok: false, error: "exists", path: to } as const;
 
       // Every note whose links may change, read as they are now (the index is brought up to
@@ -217,7 +269,7 @@ export class NoteStore {
       const renamed = { from: path, to };
       const writes = new Map<string, string>();
       for (const p of new Set([path, ...index.linkCandidates(path, to)])) {
-        const file = p === path ? source : await resolveNotePath(notesDir, p + NOTE_EXT);
+        const file = p === path ? sourceFile : await resolveNotePath(notesDir, p + NOTE_EXT);
         if (!file) continue;
         const text = p === path ? content : await Bun.file(file).text();
         // The lines the parser finds links on (rewriteLinks also reads the two after each).
@@ -226,23 +278,31 @@ export class NoteStore {
         if (next !== null) writes.set(p, next);
       }
 
-      await moveFile(source, target);
-      if (!sameFile) await removeEmptyFolders(notesDir, source); // The folder it leaves, if left empty.
+      // The note as it is on disk stays in its history, which moves with it.
+      const sourceTime = await this.mtime(sourceFile);
+      await this.versioned(path, () => this.history.keep(path, content, sourceTime));
+      await moveFile(sourceFile, target);
+      if (!sameFile) await removeEmptyFolders(notesDir, sourceFile); // The folder it leaves, if left empty.
+      await this.versioned(to, () => this.history.move(path, to));
       const rewritten = writes.get(path);
-      if (rewritten !== undefined) await writeAtomically(target, rewritten);
+      if (rewritten !== undefined) {
+        await writeAtomically(target, rewritten);
+        this.history.close(to);
+        await this.versioned(to, () => this.history.record(to, rewritten, source));
+      }
       const updated = new Set<string>();
       for (const [p, text] of writes) {
         if (p === path) continue;
         const file = await resolveNotePath(notesDir, p + NOTE_EXT);
         if (!file) continue;
-        await writeAtomically(file, text);
+        await this.writeLinks(p, file, text, source);
         updated.add(p);
       }
       await index.rescan();
       // Its attachments, when asked and its folder changed; its links to them change too.
       const carried =
         attachments.length && noteFolder(path) !== noteFolder(to)
-          ? await this.moveAttachmentsAlong(attachments, to, noteFolder(path))
+          ? await this.moveAttachmentsAlong(attachments, to, noteFolder(path), source)
           : { moved: [], updated: [] };
       for (const p of carried.updated) updated.add(p);
       const final = carried.moved.length ? await Bun.file(target).text() : (rewritten ?? content);
@@ -258,17 +318,22 @@ export class NoteStore {
 
   /**
    * Deletes a note, with `base` the version the caller has: when the note changed since, nothing
-   * is deleted, as for a save, so changes made elsewhere are never lost unseen. The note's file
-   * goes, and the folders that leaves empty; the links to it in other notes stay (shown as
-   * missing from then on). Its attachments stay too, except those listed in `attachments` that it
-   * uses and that no other note uses once it is gone: checked here, in the queue, so a file
-   * another note started using meanwhile is kept (`kept`). Home cannot be deleted.
+   * is deleted, as for a save, so changes made elsewhere are never lost unseen. The note goes to
+   * the bin (Requirements: 47) with its history, its content on disk kept in it first, and the
+   * folders it leaves empty are removed; the links to it in other notes stay (shown as missing
+   * from then on). Its attachments stay too, except those listed in `attachments` that it uses
+   * and that no other note uses once it is gone: checked here, in the queue, so a file another
+   * note started using meanwhile is kept (`kept`); they go to the bin with it. Home cannot be
+   * deleted. `discard`: a new note given up while being written (Requirements: 7, 25) is deleted
+   * with its history, not put in the bin. Answers the bin entry (null when discarded).
    */
   async delete(
     path: string,
     base: string,
     attachments: string[] = [],
-  ): Promise<{ ok: true; path: string; deleted: string[]; kept: string[] } | Failure<"home" | "not_found"> | Conflict> {
+    source: Source = UNKNOWN_SOURCE,
+    discard = false,
+  ): Promise<{ ok: true; path: string; deleted: string[]; kept: string[]; bin: string | null } | Failure<"home" | "not_found"> | Conflict> {
     const { notesDir, index } = this;
     if (path === HOME_PATH) return { ok: false, error: "home" };
 
@@ -280,8 +345,16 @@ export class NoteStore {
       // Only files this note uses, as the index has them now.
       if (attachments.length) await index.rescan();
       const own = attachments.filter((f) => !isNoteName(f) && index.fileUsers(f).includes(path));
-      await rm(file);
-      await removeEmptyFolders(notesDir, file);
+      if (discard) {
+        await rm(file);
+        await removeEmptyFolders(notesDir, file);
+        await this.versioned(path, () => this.history.remove(path));
+        await index.rescan().catch(() => {});
+        return { ok: true, path, deleted: [], kept: own, bin: null } as const;
+      }
+      // Into the bin, in this order: the note as it is on disk, its history, then the note.
+      const id = await this.bin.create(source.name);
+      await this.binNote(id, path, file, content);
       await index.rescan().catch(() => {}); // The next re-scan catches up.
       const deleted: string[] = [];
       const kept: string[] = [];
@@ -291,13 +364,48 @@ export class NoteStore {
           kept.push(f);
           continue;
         }
-        await rm(target);
-        await removeEmptyFolders(notesDir, target);
+        await this.binFile(id, f, target);
         deleted.push(f);
       }
       if (deleted.length) await index.rescan().catch(() => {});
-      return { ok: true, path, deleted, kept } as const;
+      return { ok: true, path, deleted, kept, bin: id } as const;
     });
+  }
+
+  /**
+   * Puts the note at `path` (its file `file`, holding `content`) into the bin entry `id`: its
+   * content kept as a version when the history lacks it, its history moved into the entry, then
+   * the file deleted with the folders that leaves empty. In the queue. Throws when the history
+   * cannot be kept or moved: the note then stays.
+   */
+  private async binNote(id: string, path: string, file: string, content: string): Promise<void> {
+    await this.history.keep(path, content, await this.mtime(file));
+    const folder = await this.history.release(path);
+    const target = this.bin.noteFolder(id, path);
+    if (!folder || !target) throw new Error(`no history for ${path}`);
+    await moveFile(folder, target);
+    await this.history.remove(path); // Its parents left empty.
+    await rm(file);
+    await removeEmptyFolders(this.notesDir, file);
+  }
+
+  /** Moves the file at `path` (on disk `file`) into the bin entry `id`, removing the folders it leaves empty. In the queue. */
+  private async binFile(id: string, path: string, file: string): Promise<void> {
+    const target = this.bin.file(id, path);
+    if (!target) throw new Error(`cannot put ${path} in the bin`);
+    await moveFile(file, target);
+    await removeEmptyFolders(this.notesDir, file);
+  }
+
+  /** Writes a note's links rewritten by a rename, with its versions: the one on disk kept first, then the new one. In the queue. */
+  private async writeLinks(path: string, file: string, text: string, source: Source): Promise<void> {
+    const before = await Bun.file(file).text().catch(() => null);
+    const time = await this.mtime(file);
+    await this.versioned(path, () => this.history.keep(path, before, time));
+    await writeAtomically(file, text);
+    // Its own version: never merged into an edit of that note under way.
+    this.history.close(path);
+    await this.versioned(path, () => this.history.record(path, text, { name: source.name, key: `${source.key}:links` }));
   }
 
   /**
@@ -455,29 +563,267 @@ export class NoteStore {
   async renameAttachment(
     path: string,
     rawTo: string,
+    source: Source = UNKNOWN_SOURCE,
   ): Promise<{ ok: true; path: string; updated: string[] } | Failure<"note_file" | "invalid_name" | "not_found" | "exists">> {
     const to = await matchFolders(this.notesDir, rawTo);
     if (isNoteName(to)) return { ok: false, error: "note_file" };
     if (!validAttachmentPath(to)) return { ok: false, error: "invalid_name" };
     return this.queue.run(async () => {
-      const moved = await this.moveAttachment(path, to);
+      const moved = await this.moveAttachment(path, to, source);
       return "error" in moved ? ({ ok: false, error: moved.error } as const) : ({ ok: true, path: to, updated: moved.updated } as const);
     });
   }
 
   /**
-   * Deletes an attachment: only that file goes, and the folders that leaves empty; links to it
-   * stay and show as missing. Never a note: notes are deleted with `delete`, which checks their
-   * version.
+   * Deletes an attachment: only that file goes, to the bin (Requirements: 47), and the folders
+   * that leaves empty are removed; links to it stay and show as missing. Never a note: notes are
+   * deleted with `delete`, which checks their version. Answers the bin entry.
    */
-  async deleteAttachment(path: string): Promise<{ ok: true; path: string } | Failure<"not_found">> {
+  async deleteAttachment(path: string, source: Source = UNKNOWN_SOURCE): Promise<{ ok: true; path: string; bin: string } | Failure<"not_found">> {
     return this.queue.run(async () => {
       const file = isNoteName(path) ? null : await resolveNotePath(this.notesDir, path);
       if (!file) return { ok: false, error: "not_found" } as const;
-      await rm(file);
-      await removeEmptyFolders(this.notesDir, file);
+      const id = await this.bin.create(source.name);
+      await this.binFile(id, path, file);
       await this.index.rescan().catch(() => {});
-      return { ok: true, path } as const;
+      return { ok: true, path, bin: id } as const;
+    });
+  }
+
+  /** A note's earlier versions, newest first (Requirements: 47); none for a note without history. */
+  async versions(rawPath: string): Promise<Version[]> {
+    return this.history.versions(await matchNote(this.notesDir, rawPath));
+  }
+
+  /** One earlier version of a note, or null. */
+  async readVersion(rawPath: string, id: string): Promise<string | null> {
+    return this.history.read(await matchNote(this.notesDir, rawPath), id);
+  }
+
+  /** Deletes one earlier version of a note (to take something out of its history for good). */
+  async deleteVersion(rawPath: string, id: string): Promise<{ ok: true } | Failure<"not_found">> {
+    const path = await matchNote(this.notesDir, rawPath);
+    return this.queue.run(async () => ((await this.history.deleteVersion(path, id)) ? ({ ok: true } as const) : ({ ok: false, error: "not_found" } as const)));
+  }
+
+  /**
+   * The bin (Requirements: 47): every delete, newest first, and the histories with no note at
+   * their path (deleted or renamed outside Markling), with when their latest version was kept.
+   * `keepMs`: how long entries stay, for the days left.
+   */
+  async binList(): Promise<{ entries: BinEntry[]; orphans: { path: string; modified: number; versions: number }[]; keepMs: number }> {
+    const entries = await this.bin.list();
+    const orphans: { path: string; modified: number; versions: number }[] = [];
+    for (const path of await this.history.paths()) {
+      if (await resolveNotePath(this.notesDir, path + NOTE_EXT)) continue;
+      const versions = await this.history.versions(path);
+      if (versions.length) orphans.push({ path, modified: versions[0]!.time, versions: versions.length });
+    }
+    orphans.sort((a, b) => b.modified - a.modified);
+    return { entries, orphans, keepMs: (await readSettings(this.dataDir)).binKeepMs };
+  }
+
+  /** The versions of a note in the bin, newest first. */
+  binVersions(id: string, path: string): Promise<Version[]> {
+    return this.bin.versions(id, path);
+  }
+
+  /** One version of a note in the bin, or null. */
+  async binReadVersion(id: string, path: string, version: string): Promise<string | null> {
+    const folder = this.bin.noteFolder(id, path);
+    if (!folder || !validVersionId(version)) return null;
+    return Bun.file(join(folder, version))
+      .text()
+      .catch(() => null);
+  }
+
+  /** Where a file in the bin is on disk, or null. */
+  async binFilePath(id: string, path: string): Promise<string | null> {
+    const file = this.bin.file(id, path);
+    return file && (await stat(file).catch(() => null))?.isFile() ? file : null;
+  }
+
+  /** Deletes a bin entry for good, a note's history with it. */
+  async binDelete(id: string): Promise<{ ok: true } | Failure<"not_found">> {
+    return this.queue.run(async () => ((await this.bin.remove(id)) ? ({ ok: true } as const) : ({ ok: false, error: "not_found" } as const)));
+  }
+
+  /**
+   * Restores a bin entry (Requirements: 47): its note and files back at their paths (`only`: just
+   * those paths), their folders created again, the note's history back in place. A path taken by
+   * the same content needs nothing; taken by anything else, it needs a choice in `choices`
+   * (keyed by the entry's path): `keep` numbers the restored one (and the restored note's links to
+   * a numbered file are rewritten), `replace` puts the current one in the bin first. Without
+   * every choice needed, nothing is done and the clashes come back. `warnings`: restored files
+   * that notes linking by name now reach instead of another file of that name.
+   */
+  async restore(
+    id: string,
+    choices: Record<string, ClashChoice> = {},
+    only?: string[],
+    source: Source = UNKNOWN_SOURCE,
+  ): Promise<
+    | { ok: true; notes: { from: string; to: string }[]; files: { from: string; to: string }[]; warnings: { path: string; notes: number }[] }
+    | Failure<"not_found">
+    | Failure<"clash", { clashes: Clash[] }>
+  > {
+    const { notesDir, index, md } = this;
+    return this.queue.run(async () => {
+      const entry = await this.bin.read(id);
+      if (!entry) return { ok: false, error: "not_found" } as const;
+      const wanted = (path: string) => !only || only.includes(path);
+      await index.rescan().catch(() => {});
+      const clashes: Clash[] = [];
+
+      type FilePlan = { from: string; at: string; spelt: string; existing: string | null; action: "move" | "drop" | "keep" | "replace" };
+      const files: FilePlan[] = [];
+      for (const f of entry.files.filter((f) => wanted(f.path))) {
+        const at = this.bin.file(id, f.path)!;
+        const spelt = await matchFolders(notesDir, f.path);
+        const existing = await resolveNotePath(notesDir, spelt);
+        if (!existing) files.push({ from: f.path, at, spelt, existing, action: "move" });
+        else if (await sameBytes(existing, at)) files.push({ from: f.path, at, spelt, existing, action: "drop" });
+        else if (choices[f.path]) files.push({ from: f.path, at, spelt, existing, action: choices[f.path]! });
+        else clashes.push({ path: f.path, kind: "file", links: index.fileUsers(spelt).length });
+      }
+
+      type NotePlan = { from: string; folder: string; content: string; spelt: string; existing: string | null; action: "write" | "drop" | "keep" | "replace" };
+      const notes: NotePlan[] = [];
+      for (const n of entry.notes.filter((n) => wanted(n.path))) {
+        const folder = this.bin.noteFolder(id, n.path)!;
+        const [newest] = await this.bin.versions(id, n.path);
+        const content = newest ? await this.binReadVersion(id, n.path, newest.id) : null;
+        if (content === null) continue;
+        const spelt = await matchNote(notesDir, n.path);
+        const existing = await resolveNotePath(notesDir, spelt + NOTE_EXT);
+        const current = existing ? await Bun.file(existing).text() : null;
+        if (!existing) notes.push({ from: n.path, folder, content, spelt, existing, action: "write" });
+        else if (current === content) notes.push({ from: n.path, folder, content, spelt, existing, action: "drop" });
+        else if (choices[n.path]) notes.push({ from: n.path, folder, content, spelt, existing, action: choices[n.path]! });
+        else clashes.push({ path: n.path, kind: "note", links: index.backlinks(spelt).length });
+      }
+      if (clashes.length) return { ok: false, error: "clash", clashes } as const;
+
+      // What notes linking by name reach now, for every name a restored file has.
+      const names = new Set(files.map((f) => baseName(f.spelt)));
+      const reachedBefore = new Map<string, Set<string>>();
+      for (const file of index.allFiles()) {
+        if (!names.has(baseName(file))) continue;
+        for (const user of index.fileUsers(file)) reachedBefore.set(user, (reachedBefore.get(user) ?? new Set()).add(file));
+      }
+
+      // The ones there now that are replaced go to a bin entry of their own.
+      let replaced: string | null = null;
+      const replacedEntry = async () => (replaced ??= await this.bin.create(source.name));
+      for (const f of files) if (f.action === "replace") await this.binFile(await replacedEntry(), f.spelt, f.existing!);
+      for (const n of notes) {
+        if (n.action !== "replace") continue;
+        await this.binNote(await replacedEntry(), n.spelt, n.existing!, await Bun.file(n.existing!).text());
+      }
+
+      const restoredFiles: { from: string; to: string }[] = [];
+      for (const f of files) {
+        if (f.action === "drop") {
+          await rm(f.at, { force: true });
+          restoredFiles.push({ from: f.from, to: f.spelt });
+          continue;
+        }
+        let to = f.spelt;
+        if (f.action === "keep") to = await this.freeName(f.spelt, (p) => resolveNotePath(notesDir, p));
+        const target = await resolveWritablePath(notesDir, to);
+        if (!target) continue;
+        await moveFile(f.at, target);
+        restoredFiles.push({ from: f.from, to });
+      }
+      await index.rescan().catch(() => {});
+
+      const restoredNotes: { from: string; to: string }[] = [];
+      for (const n of notes) {
+        if (n.action === "drop") {
+          await this.history.adopt(n.spelt, n.folder);
+          restoredNotes.push({ from: n.from, to: n.spelt });
+          continue;
+        }
+        const to = n.action === "keep" ? (await this.freeName(n.spelt + NOTE_EXT, (p) => resolveNotePath(notesDir, p))).slice(0, -NOTE_EXT.length) : n.spelt;
+        // Its links to files restored under another name reach them.
+        let text = n.content;
+        for (const f of restoredFiles) {
+          if (f.to === f.from || f.to === (files.find((p) => p.from === f.from)?.spelt ?? f.from)) continue;
+          const all = index.allFiles();
+          const lines = new Set(extractNote(md, text, to).links.map((l) => l.line));
+          text = rewriteFileLinks(text, to, lines, files.find((p) => p.from === f.from)!.spelt, f.to, all.filter((x) => x !== f.to), all) ?? text;
+        }
+        const target = await resolveWritablePath(notesDir, to + NOTE_EXT);
+        if (!target) continue;
+        await writeAtomically(target, text);
+        await this.history.adopt(to, n.folder);
+        this.history.close(to);
+        await this.versioned(to, () => this.history.record(to, text, source));
+        restoredNotes.push({ from: n.from, to });
+      }
+      await this.bin.removeIfEmpty(id);
+      await index.rescan().catch(() => {});
+
+      const warnings: { path: string; notes: number }[] = [];
+      const restoredNotePaths = new Set(restoredNotes.map((n) => n.to));
+      for (const f of restoredFiles) {
+        const taken = index.fileUsers(f.to).filter((u) => !restoredNotePaths.has(u) && [...(reachedBefore.get(u) ?? [])].some((x) => x !== f.to));
+        if (taken.length) warnings.push({ path: f.to, notes: taken.length });
+      }
+      return { ok: true, notes: restoredNotes, files: restoredFiles, warnings } as const;
+    });
+  }
+
+  /** The first of `path`, `path 2`, `path 3`… (numbered before the extension) that `exists` does not find. */
+  private async freeName(path: string, exists: (path: string) => Promise<string | null>): Promise<string> {
+    const slash = path.lastIndexOf("/");
+    for (let n = 2; ; n++) {
+      const candidate = path.slice(0, slash + 1) + numberedName(path.slice(slash + 1), n);
+      if (!(await exists(candidate))) return candidate;
+    }
+  }
+
+  /** Restores a note from a history with no note at its path: its latest version written back. */
+  async restoreOrphan(rawPath: string, source: Source = UNKNOWN_SOURCE): Promise<{ ok: true; path: string; version: string } | Failure<"not_found" | "exists" | "invalid_path">> {
+    const path = await matchNote(this.notesDir, rawPath);
+    return this.queue.run(async () => {
+      if (await resolveNotePath(this.notesDir, path + NOTE_EXT)) return { ok: false, error: "exists" } as const;
+      const [newest] = await this.history.versions(path);
+      const content = newest ? await this.history.read(path, newest.id) : null;
+      if (content === null) return { ok: false, error: "not_found" } as const;
+      const target = await resolveWritablePath(this.notesDir, path + NOTE_EXT);
+      if (!target) return { ok: false, error: "invalid_path" } as const;
+      await writeAtomically(target, content);
+      await this.versioned(path, () => this.history.record(path, content, source));
+      await this.index.update(path, content).catch(() => {});
+      return { ok: true, path, version: noteVersion(content) } as const;
+    });
+  }
+
+  /** Deletes for good a history with no note at its path. */
+  async deleteOrphan(rawPath: string): Promise<{ ok: true } | Failure<"not_found" | "exists">> {
+    const path = await matchNote(this.notesDir, rawPath);
+    return this.queue.run(async () => {
+      if (await resolveNotePath(this.notesDir, path + NOTE_EXT)) return { ok: false, error: "exists" } as const;
+      if (!(await this.history.versions(path)).length) return { ok: false, error: "not_found" } as const;
+      await this.history.remove(path);
+      return { ok: true } as const;
+    });
+  }
+
+  /**
+   * Thins the history out and empties the bin of what is older than `bin.keep-days`, in the
+   * queue (decisions.md, "Note history and the bin"). Run once a day, and soon after start.
+   */
+  async maintain(): Promise<void> {
+    await this.queue.run(async () => {
+      try {
+        await this.history.thin(async (path) => (await resolveNotePath(this.notesDir, path + NOTE_EXT)) !== null);
+        const removed = await this.bin.expire((await readSettings(this.dataDir)).binKeepMs);
+        if (removed) this.log(`Bin: ${removed} deleted item${removed === 1 ? "" : "s"} emptied after their time`);
+      } catch (err) {
+        this.log(`History and bin upkeep failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
     });
   }
 
@@ -522,14 +868,14 @@ export class NoteStore {
    * leaves when left empty. Called inside the write queue. The notes whose links changed, sorted,
    * or why nothing was done.
    */
-  private async moveAttachment(path: string, to: string): Promise<{ updated: string[] } | { error: "not_found" | "invalid_name" | "exists" }> {
+  private async moveAttachment(path: string, to: string, source: Source = UNKNOWN_SOURCE): Promise<{ updated: string[] } | { error: "not_found" | "invalid_name" | "exists" }> {
     const { notesDir, index, md } = this;
-    const source = isNoteName(path) ? null : await resolveNotePath(notesDir, path);
-    if (!source) return { error: "not_found" };
+    const sourceFile = isNoteName(path) ? null : await resolveNotePath(notesDir, path);
+    if (!sourceFile) return { error: "not_found" };
     if (to === path) return { updated: [] };
     const target = await resolveWritablePath(notesDir, to);
     if (!target) return { error: "invalid_name" };
-    const sameFile = (await realpath(target).catch(() => null)) === source;
+    const sameFile = (await realpath(target).catch(() => null)) === sourceFile;
     if (!sameFile && (await stat(target).catch(() => null))) return { error: "exists" };
 
     await index.rescan();
@@ -545,13 +891,13 @@ export class NoteStore {
       if (next !== null) writes.set(p, next);
     }
 
-    await moveFile(source, target);
-    if (!sameFile) await removeEmptyFolders(notesDir, source);
+    await moveFile(sourceFile, target);
+    if (!sameFile) await removeEmptyFolders(notesDir, sourceFile);
     const updated: string[] = [];
     for (const [p, text] of writes) {
       const file = await resolveNotePath(notesDir, p + NOTE_EXT);
       if (!file) continue;
-      await writeAtomically(file, text);
+      await this.writeLinks(p, file, text, source);
       updated.push(p);
     }
     await index.rescan();
@@ -569,6 +915,7 @@ export class NoteStore {
     files: string[],
     note: string,
     oldFolder: string,
+    source: Source = UNKNOWN_SOURCE,
   ): Promise<{ moved: { from: string; to: string }[]; updated: string[] }> {
     const { notesDir, index } = this;
     const moved: { from: string; to: string }[] = [];
@@ -585,7 +932,7 @@ export class NoteStore {
       for (let n = 1; n < 1000; n++) {
         to = wanted.slice(0, slash + 1) + numberedName(wanted.slice(slash + 1), n);
         if (to === file) break;
-        result = await this.moveAttachment(file, to);
+        result = await this.moveAttachment(file, to, source);
         if (!("error" in result) || result.error !== "exists") break;
       }
       if (to === file || !result || "error" in result) continue;
@@ -594,4 +941,16 @@ export class NoteStore {
     }
     return { moved, updated: [...updated].sort((a, b) => a.localeCompare(b)) };
   }
+}
+
+/** The last segment of a path. */
+function baseName(path: string): string {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+
+/** Whether two files hold the same bytes. */
+async function sameBytes(a: string, b: string): Promise<boolean> {
+  const [x, y] = [Bun.file(a), Bun.file(b)];
+  if (x.size !== y.size) return false;
+  return Buffer.from(await x.arrayBuffer()).equals(Buffer.from(await y.arrayBuffer()));
 }

@@ -58,6 +58,7 @@ import { NOTES_DIR } from "./storage";
 import { fixedNameLike, listTemplates, MAX_TEMPLATE_BYTES, templateFile, TEMPLATES_DIR, validName } from "./templates";
 import { entryStream, readable, readZipEntries, ZipError, type ZipEntry } from "./unzip";
 import { WriteQueue } from "./write-queue";
+import type { History, Source } from "./history";
 
 /** Folder of the data folder holding uploaded ZIP files until they are imported or cancelled. */
 export const IMPORT_DIR = ".import";
@@ -344,7 +345,9 @@ async function extract(zip: string, entry: ZipEntry, target: string, previous: S
  * writes the new files, replaces the conflicting ones listed in `replace` (their `id`), and
  * keeps the others. Run inside the write queue.
  */
-export async function applyImport(dataDir: string, zip: string, replace: Set<string>): Promise<ImportResult> {
+export async function applyImport(dataDir: string, zip: string, replace: Set<string>, history?: History): Promise<ImportResult> {
+  // One import's notes each get a version of their own, never merged with another change (Requirements: 47).
+  const source: Source = { name: "import", key: `import:${Date.now()}` };
   const notesDir = join(dataDir, NOTES_DIR);
   const plan = await planImport(dataDir, await readZipEntries(zip));
   const result: ImportResult = { added: 0, replaced: 0, kept: 0, unchanged: 0, skipped: plan.skipped };
@@ -359,9 +362,13 @@ export async function applyImport(dataDir: string, zip: string, replace: Set<str
       continue;
     }
     const { target } = item;
+    const note = history && item.area === "notes" && isNoteName(item.path) ? item.path.slice(0, -NOTE_EXT.length) : null;
     try {
       const previous = item.state === "conflict" ? await stat(target).catch(() => null) : null;
+      // A note replaced keeps what it was in its history.
+      if (note && previous) await history!.keep(note, await Bun.file(target).text(), previous.mtimeMs).catch(() => {});
       const made = await extract(zip, item.entry, target, previous);
+      if (note) await history!.record(note, await Bun.file(target).text(), source).catch(() => {});
       // Every folder created for it, from the first one down to the file's.
       if (made) for (let d = dirname(target); d.length >= made.length; d = dirname(d)) created.add(d);
       if (item.state === "new") result.added++;
@@ -406,12 +413,12 @@ function summary(plan: ImportPlan) {
   };
 }
 
-export function importRoutes(dataDir: string, index: NoteIndex, queue: WriteQueue) {
+export function importRoutes(dataDir: string, index: NoteIndex, queue: WriteQueue, history?: History) {
   const dir = join(dataDir, IMPORT_DIR);
   const r = new Hono<AuthEnv>();
 
   async function run(zip: string, replace: Set<string>) {
-    const result = await queue.run(() => applyImport(dataDir, zip, replace));
+    const result = await queue.run(() => applyImport(dataDir, zip, replace, history));
     await rm(zip, { force: true });
     if (result.added + result.replaced > 0) await index.rescan().catch(() => {});
     return result;
