@@ -69,6 +69,17 @@ describe("options", () => {
     expect(options.find((o) => o.label === "Welcome")).toMatchObject({ type: "note", detail: undefined });
   });
 
+  test("journal entries rank after the other notes and the files, other notes in the journal folder do not", () => {
+    const boost = (journal: string | null, label: string) =>
+      linkOptions({ ...TARGETS, notes: [...TARGETS.notes, "Journal/Ideas for the year"], journal }, "Welcome", false).find((o) => o.label === label)!.boost;
+    expect(boost("Journal", "2026-11-24")).toBe(-1);
+    expect(boost("Journal", "Ideas for the year")).toBe(1);
+    expect(boost("Journal", "work/Ideas")).toBe(1);
+    // Journal off, or another folder: an ordinary note.
+    expect(boost(null, "2026-11-24")).toBe(1);
+    expect(boost("Diary", "2026-11-24")).toBe(1);
+  });
+
   test("an embed offers files only", () => {
     expect(linkOptions(TARGETS, "Welcome", true).every((o) => o.type === "file")).toBe(true);
   });

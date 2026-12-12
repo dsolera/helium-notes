@@ -116,6 +116,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * Unlike other new notes, created only once something is written, a new entry is saved with its template as soon as it opens, however it is opened, even when nothing is typed in it. Discard, while editing, deletes it again.
 26. Journal notes are ordinary notes, stored one per day in the journal folder of the notes (for example `notes/Journal/2026-11-24.md`), set by `journal.folder` in `config.yaml`.
     * Not every day has an entry. An entry links to the previous and the next entries that exist, skipping the days without one.
+    * Entries come **after the other notes** in search results in relevance order (the search page, query widgets, MCP and REST), and in the link suggestions while editing (`[[`), silently: nothing is hidden or added to the query. A note named exactly as searched still comes first, and a sort asked for (by name, most recently changed) is kept as it is.
     * **Journal** in the menu opens a calendar of the month (`/calendar`, a page of its own), the days with an entry highlighted and today marked, with the previous and next months. Any day opens its entry (a day without one starts it, as Today does). With the journal off, the page only says how to turn it on.
 
 ### Widgets

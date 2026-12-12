@@ -22,12 +22,12 @@ export function searchRoutes(store: NoteStore) {
    * page offers, from the notes themselves (search-index.ts `searchExamples`).
    * 400 `notes_and_tasks` for a query asking for notes and tasks at once (`is:note OR is:open`).
    */
-  r.get("/search", (c) => {
+  r.get("/search", async (c) => {
     const q = (c.req.query("q") ?? "").slice(0, MAX_QUERY_CHARS);
     const limit = Number.parseInt(c.req.query("limit") ?? "", 10) || DEFAULT_LIMIT;
     const sort = parseSort(c.req.query("sort")) ?? "relevance";
     const examples = q.trim() ? undefined : index.searchExamples();
-    const { ok, ...found } = store.search(q, limit, sort);
+    const { ok, ...found } = await store.search(q, limit, sort);
     if (!ok) return c.json(found, 400, noStore);
     return c.json({ ...found, examples, indexing: store.indexing }, 200, noStore);
   });

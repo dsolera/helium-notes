@@ -849,12 +849,14 @@ export class NoteStore {
   /**
    * Searches with the full query syntax (query.ts): the notes, tasks and files matching, best
    * first or in `sort` order, at most `limit` of each kind (1 to MAX_SEARCH_LIMIT). Refused with
-   * the query's error code (`notes_and_tasks` for notes and tasks asked at once).
+   * the query's error code (`notes_and_tasks` for notes and tasks asked at once). In relevance
+   * order, journal entries come after the other notes (config.yaml read again, as for Today).
    */
-  search(q: string, limit: number, sort: Sort = "relevance") {
+  async search(q: string, limit: number, sort: Sort = "relevance") {
     const n = Math.min(Math.max(Math.trunc(limit) || 1, 1), MAX_SEARCH_LIMIT);
+    const { journalFolder } = await readSettings(this.dataDir);
     try {
-      return { ok: true, ...this.index.search(parseQuery(q), n, new Date(), sort) } as const;
+      return { ok: true, ...this.index.search(parseQuery(q), n, new Date(), sort, journalFolder) } as const;
     } catch (err) {
       if (err instanceof QueryError) return { ok: false, error: err.code } as const;
       throw err;

@@ -376,6 +376,8 @@ journal:
 
 Then Today (the calendar page showing today's day of the month, in the top or bottom bar) opens today's journal entry, `/data/notes/Journal/2026-11-27.md`, and Journal in the menu shows a calendar of the month (`/calendar`), the days with an entry highlighted; any day opens its entry. When there is none yet, it starts from the template `Journal.md`: the day as a level-2 heading (`## Friday 2026-11-27`), the `#journal` tag and a Notes section under it (`###`) (the tasks due are under Due in the menu). The entry is saved as soon as it opens, even if you write nothing; Discard (the bin beside Done) deletes it again. Each entry links to the previous and next entries that exist. A missing `Journal.md` means the built-in one, with the same content; Markling writes `Journal.md` on the first start, like `Default.md`.
 
+Entries come after the other notes in search results (sorted by relevance, the default) and in the suggestions after `[[`, so a journal does not crowd out the rest; they are still all found, and a search for an entry's date shows that entry first. Sorting by name or by date changed keeps them in their usual place.
+
 While the journal is off, Today and Journal are hidden, and dated notes are ordinary notes.
 
 ### Installing, offline and sharing

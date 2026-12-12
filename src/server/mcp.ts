@@ -94,7 +94,7 @@ export function mcpServer(store: NoteStore, version: string, token: TokenInfo, d
     },
     async ({ query, limit, sort }) => {
       if (!query.trim()) return refusal("Give a search: an empty one finds nothing.");
-      const found = store.search(query, limit ?? 20, sort ?? "relevance");
+      const found = await store.search(query, limit ?? 20, sort ?? "relevance");
       // The one refusal a query can get (notes_and_tasks).
       if (!found.ok) {
         return refusal("A search finds notes or tasks, not both: is:note cannot be on one side of an OR with a task term (is:task, is:open, …) on the other.");

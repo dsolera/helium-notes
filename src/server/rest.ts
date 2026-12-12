@@ -362,7 +362,7 @@ export function restRoutes(dataDir: string, auth: Auth, store: NoteStore) {
   // --- Search and tags ----------------------------------------------------------------------------
 
   /** `GET /search?q=&limit=&sort=&kind=`: the full query syntax; `kind` any of notes,tasks,files. */
-  r.get("/v1/search", (c) => {
+  r.get("/v1/search", async (c) => {
     const q = (c.req.query("q") ?? "").slice(0, 500);
     if (!q.trim()) return fail(c, "invalid_request", { message: "Give a search in q" });
     const sortText = c.req.query("sort");
@@ -370,7 +370,7 @@ export function restRoutes(dataDir: string, auth: Auth, store: NoteStore) {
     if (!sort) return fail(c, "invalid_request", { message: "sort is relevance, name or modified" });
     const kinds = (c.req.query("kind") ?? "notes,tasks,files").split(",").map((k) => k.trim());
     if (!kinds.every((k) => ["notes", "tasks", "files"].includes(k))) return fail(c, "invalid_request", { message: "kind is any of notes, tasks, files" });
-    const found = store.search(q, Number.parseInt(c.req.query("limit") ?? "", 10) || DEFAULT_SEARCH_LIMIT, sort);
+    const found = await store.search(q, Number.parseInt(c.req.query("limit") ?? "", 10) || DEFAULT_SEARCH_LIMIT, sort);
     if (!found.ok) return fail(c, "invalid_request", { message: "A search finds notes or tasks, not both (is:note OR is:open)" });
     const answer = searchAnswer(found, store.indexing);
     return c.json({

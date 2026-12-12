@@ -138,6 +138,8 @@ export const MARK_END = "";
 
 const CONTEXT_CHARS = 200;
 const SNIPPET_TOKENS = 14;
+/** A journal entry's name in SQL (shared/journal.ts's `isEntryName`, without checking the date exists). */
+const ENTRY_GLOB = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]";
 
 export interface SearchResult {
   path: string;
@@ -984,10 +986,11 @@ export class NoteIndex {
    * What matches every term (see query.ts): notes, best first, and attachments by name; or, with
    * `is:task`, `is:open` or `is:done`, tasks. In notes, names count most, then folders, then the
    * text; a note whose name is exactly the query comes first. At most `limit` of each, and
-   * whether there are more. `now` gives `today` in dates (the server's local date). A
+   * whether there are more. `now` gives `today` in dates (the server's local date). In relevance
+   * order, the entries of the journal in `journalFolder` (when on) come after the other notes. A
    * QueryError for a query asking for notes and tasks at once (`is:note OR is:open`).
    */
-  search(terms: Term[], limit = 30, now = new Date(), sort: Sort = "relevance"): SearchResults {
+  search(terms: Term[], limit = 30, now = new Date(), sort: Sort = "relevance", journalFolder: string | null = null): SearchResults {
     this.noticeDeleted();
     const q = classify(terms);
     const none: SearchResults = { results: [], more: false, files: [], moreFiles: false, tasks: [], moreTasks: false };
@@ -1031,13 +1034,24 @@ export class NoteIndex {
     }
     for (const t of [...q.tags, ...q.attributes, ...q.has, ...q.links, ...q.folders, ...q.compound]) add(this.noteCondition(t, now));
     const exact = positive.map((t) => t.text).join(" ").toLowerCase();
-    // Best match first only when there are words to match; by name otherwise.
+    // Best match first only when there are words to match; by name otherwise. In relevance order
+    // (the default), journal entries come after the other notes, silently: they flood results
+    // and are rarely what is looked for; a note named exactly as the query still comes first.
+    const orderParams: string[] = [];
+    let entriesLast = "";
+    if (sort === "relevance" && journalFolder) {
+      entriesLast = `(n.folder = ? AND n.name GLOB '${ENTRY_GLOB}'), `;
+      orderParams.push(journalFolder);
+    }
+    if (sort === "relevance" && match.length) orderParams.unshift(exact);
     const order =
       sort === "modified"
         ? "n.mtime DESC, n.path"
-        : sort === "name" || !match.length
+        : sort === "name"
           ? "n.name_key, n.path"
-          : "n.name_key = ? DESC, bm25(notes_fts, 10.0, 4.0, 1.0, 0.5), n.path";
+          : !match.length
+            ? `${entriesLast}n.name_key, n.path`
+            : `n.name_key = ? DESC, ${entriesLast}bm25(notes_fts, 10.0, 4.0, 1.0, 0.5), n.path`;
     const sql = match.length
       ? `SELECT n.id, n.path, n.name, n.folder, n.text_lines, n.mtime, notes_fts.body,
            snippet(notes_fts, 2, '${MARK_START}', '${MARK_END}', '…', ${SNIPPET_TOKENS}) AS snippet
@@ -1048,8 +1062,7 @@ export class NoteIndex {
       : `SELECT n.id, n.path, n.name, n.folder, n.text_lines, n.mtime, NULL AS body, NULL AS snippet
          FROM notes n WHERE ${where.join(" AND ") || "1"}
          ORDER BY ${order} LIMIT ?`;
-    if (order.includes("?")) params.push(exact);
-    params.push(limit + 1);
+    params.push(...orderParams, limit + 1);
 
     let rows: {
       id: number;

@@ -26,7 +26,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | History and the bin | Versions (from the name dialog: view, changes, restore, copy, delete one), how often versions are made, outside changes, thinning, the Bin page, restore clashes, the options, the folders on disk | History, bin or their options change |
 | Home page | `Home.md` | Home behaviour changes |
 | Templates | Templates page, placeholder table, `Default.md` and Blank | Placeholders or template rules change |
-| Journal | Turning it on (`journal.folder`), Today, `/calendar`, `Journal.md` | Journal behaviour changes |
+| Journal | Turning it on (`journal.folder`), Today, `/calendar`, `Journal.md`, entries last in search and `[[` suggestions | Journal behaviour changes |
 | Installing, offline and sharing | PWA install, offline quick notes and recent notes, wipe on logout, Android share target | PWA or offline behaviour changes |
 | Account and devices | Devices (which get notifications), password, storage, download, Import notes; agent access (switches in Settings, tokens made, listed and revoked, apps connected with OAuth listed and revoked; connecting an agent is in docs/mcp.md, the REST API in docs/api.md) | The Account page changes |
 | Keyboard shortcuts | All shortcuts | A shortcut is added or changed |

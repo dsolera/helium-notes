@@ -8,12 +8,17 @@
 import type { Completion, CompletionContext, CompletionResult, CompletionSource } from "@codemirror/autocomplete";
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState, TransactionSpec } from "@codemirror/state";
+import { entryDate } from "../shared/journal";
 import { noteFolder, noteName, resolveEmbed, shortestWikilink } from "../shared/links";
 
-/** The notes (paths without `.md`) and the other files (paths with their extension). */
+/**
+ * The notes (paths without `.md`), the other files (paths with their extension), and the journal
+ * folder (null or absent when the journal is off).
+ */
 export interface LinkTargets {
   notes: readonly string[];
   files: readonly string[];
+  journal?: string | null;
 }
 
 /** `[[` or `![[` and the target typed so far, right before the cursor: up to `|` or `#`. */
@@ -55,14 +60,23 @@ export function linkBeforeCursor(state: EditorState, pos: number): LinkTyping | 
 
 /**
  * The suggestions for a link in the note at `path`: its notes (not itself) and files, each as its
- * shortest link, its folder as the detail. For an embed, files only. Notes rank before files.
+ * shortest link, its folder as the detail. For an embed, files only. Notes rank before files, and
+ * journal entries after both: they are rarely linked to, and their dates would come first.
  */
 export function linkOptions(targets: LinkTargets, path: string, embed: boolean): Completion[] {
+  const journal = targets.journal;
   const notes = embed
     ? []
     : targets.notes
         .filter((n) => n !== path)
-        .map((n): Completion => ({ label: shortestWikilink(n, path, targets.notes), detail: noteFolder(n) || undefined, type: "note", boost: 1 }));
+        .map(
+          (n): Completion => ({
+            label: shortestWikilink(n, path, targets.notes),
+            detail: noteFolder(n) || undefined,
+            type: "note",
+            boost: journal && entryDate(n, journal) ? -1 : 1,
+          }),
+        );
   const files = targets.files.map(
     (f): Completion => ({ label: shortestWikilink(f, path, targets.files, resolveEmbed), detail: noteFolder(f) || undefined, type: "file" }),
   );

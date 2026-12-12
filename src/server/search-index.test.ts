@@ -850,6 +850,43 @@ describe("changes", () => {
   });
 });
 
+describe("journal entries", () => {
+  test("come after the other notes in relevance order, exact names first, other sorts unchanged", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "markling-journal-"));
+    try {
+      await mkdir(join(dir, "notes", "Journal"), { recursive: true });
+      const notes: [string, string, number][] = [
+        ["Journal/2026-11-01", "#garden compost compost compost compost\n", 3],
+        ["Journal/2026-11-02", "#garden compost compost compost\n", 4],
+        ["Journal/Ideas", "#garden compost\n", 1],
+        ["Compost bins", "#garden compost\n", 2],
+      ];
+      for (const [name, text, day] of notes) {
+        const file = join(dir, "notes", name + ".md");
+        await writeFile(file, text);
+        await utimes(file, new Date(2026, 10, day), new Date(2026, 10, day));
+      }
+      const index = new NoteIndex(dir, { watch: false, rescanMs: 0, log: () => {} });
+      open.push(index);
+      await index.ready;
+      const order = (q: string, sort: "relevance" | "name" | "modified" = "relevance", journal: string | null = "Journal") =>
+        index.search(parseQuery(q), 30, new Date(), sort, journal).results.map((r) => r.path);
+      // With words: best match first, then the entries, best first.
+      expect(order("compost")).toEqual(["Compost bins", "Journal/Ideas", "Journal/2026-11-01", "Journal/2026-11-02"]);
+      // Without words, by name: the dates would come first.
+      expect(order("#garden")).toEqual(["Compost bins", "Journal/Ideas", "Journal/2026-11-01", "Journal/2026-11-02"]);
+      expect(order("#garden", "relevance", null)).toEqual(["Journal/2026-11-01", "Journal/2026-11-02", "Compost bins", "Journal/Ideas"]);
+      // A note named exactly as searched still comes first, even an entry.
+      expect(order("2026-11-02")[0]).toBe("Journal/2026-11-02");
+      // A sort asked for is kept as it is.
+      expect(order("#garden", "name")).toEqual(["Journal/2026-11-01", "Journal/2026-11-02", "Compost bins", "Journal/Ideas"]);
+      expect(order("compost", "modified")).toEqual(["Journal/2026-11-02", "Journal/2026-11-01", "Compost bins", "Journal/Ideas"]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("sorting notes", () => {
   test("by relevance, by name, or the most recently changed first", async () => {
     const dir = await mkdtemp(join(tmpdir(), "markling-sort-"));

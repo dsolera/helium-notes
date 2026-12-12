@@ -45,6 +45,7 @@ import { noteSpacingPlugin } from "./editor-spacing";
 import { htmlToMarkdown } from "./paste-html";
 import { linkCompletion } from "./link-completion";
 import { boldMarks } from "./editor-bold";
+import { knownJournal } from "./journal";
 import { placeholderCompletion, placeholderMarks } from "./placeholder-completion";
 import { tagCompletion, type TagCount } from "./tag-completion";
 import { changedRange } from "./text-diff";
@@ -463,6 +464,7 @@ export function createEditor(
               api<{ notes: { path: string }[]; files?: string[] }>("GET", "/api/notes").then((r) => ({
                 notes: r.notes.map((n) => n.path),
                 files: r.files ?? [],
+                journal: knownJournal()?.folder ?? null,
               })),
             ),
           ],
