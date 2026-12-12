@@ -3338,7 +3338,7 @@ button.history-back {
   align-items: center;
   gap: 1rem;
   min-height: 44px;
-  padding: 0 0.75rem;
+  padding: 0.25rem 0.75rem;
   color: var(--tag-fg);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -3355,9 +3355,15 @@ button.history-back {
   background: var(--accent);
 }
 
+/*
+ * On a narrow screen the term keeps its width (wrapping only past 60 % of the row, a long folder
+ * name), and the explanation wraps beside it: neither runs over the other (`is:unresolved` and
+ * "a link to a note not there yet" did at 360 px, the explanation never shrinking).
+ */
 .suggest-label {
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 auto;
+  max-width: 60%;
+  overflow-wrap: anywhere;
 }
 
 .suggest-label b {
@@ -3367,7 +3373,9 @@ button.history-back {
 }
 
 .suggest-detail {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  text-align: right;
   font-size: 0.875rem;
   color: var(--muted);
 }
