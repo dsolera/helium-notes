@@ -52,9 +52,10 @@ const clock = (ms: number) => {
   return `${two(d.getHours())}:${two(d.getMinutes())}`;
 };
 
-/** Who made a version, in words: "outside" is a change made outside Markling. */
+/** Who made a version, in words: "outside" is a change made outside Markling, "existing" the note before it had a history. */
 export function sourceText(source: string): string {
   if (source === "outside") return "Changed outside Markling";
+  if (source === "existing") return "Already there";
   if (source === "import") return "Imported";
   return source;
 }

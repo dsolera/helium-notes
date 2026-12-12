@@ -69,12 +69,12 @@ describe("names", () => {
 });
 
 describe("versions", () => {
-  test("a note's first save in Markling keeps what was on disk, from outside, then the new content", async () => {
+  test("a note's first save in Markling keeps what was on disk, as already there, then the new content", async () => {
     const before = await read("Projects/Ideas");
     await save("Projects/Ideas", "# Ideas\n\nOne.\n");
     expect(await versions("Projects/Ideas")).toEqual([
       { source: "Chrome on Android", content: "# Ideas\n\nOne.\n" },
-      { source: "outside", content: before },
+      { source: "existing", content: before },
     ]);
     const folder = join(dataDir, "history", "Projects", "Ideas.md");
     expect((await readdir(folder)).every((n) => n.endsWith(".md"))).toBe(true);
@@ -135,7 +135,7 @@ describe("versions", () => {
   test("appending keeps versions too", async () => {
     await store.append("Projects/Ideas", "- one more", undefined, PHONE);
     const list = await versions("Projects/Ideas");
-    expect(list.map((v) => v.source)).toEqual(["Chrome on Android", "outside"]);
+    expect(list.map((v) => v.source)).toEqual(["Chrome on Android", "existing"]);
     expect(list[0]!.content).toEndWith("- one more\n");
   });
 
@@ -156,11 +156,11 @@ describe("renaming", () => {
     const renamed = await store.rename("Projects/Garden plan", "Projects/Vegetable garden", noteVersion(await read("Projects/Garden plan")), [], LAPTOP);
     expect(renamed.ok).toBe(true);
     expect(await store.versions("Projects/Garden plan")).toEqual([]);
-    expect((await versions("Projects/Vegetable garden")).map((v) => v.source)).toEqual(["outside"]);
+    expect((await versions("Projects/Vegetable garden")).map((v) => v.source)).toEqual(["existing"]);
     // Welcome links to it: what it was, then the rewritten link, from the device that renamed.
     if (renamed.ok && renamed.updated.includes("Welcome")) {
       const list = await versions("Welcome");
-      expect(list.map((v) => v.source)).toEqual(["Firefox on Linux", "outside"]);
+      expect(list.map((v) => v.source)).toEqual(["Firefox on Linux", "existing"]);
       expect(list[1]!.content).toBe(welcome);
       expect(list[0]!.content).toContain("Vegetable garden");
     }
@@ -219,7 +219,7 @@ describe("the bin", () => {
       warnings: [],
     });
     expect(await read("Projects/Garden plan")).toBe(content + "\nMore.\n");
-    expect((await versions("Projects/Garden plan")).map((v) => v.source)).toEqual(["Chrome on Android", "outside"]);
+    expect((await versions("Projects/Garden plan")).map((v) => v.source)).toEqual(["Chrome on Android", "existing"]);
     for (const f of GARDEN_FILES) expect(await exists(f)).toBe(true);
     expect((await store.binList()).entries).toEqual([]);
   });

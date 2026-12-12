@@ -25,6 +25,12 @@ export const HISTORY_DIR = "history";
 export const OUTSIDE = "outside";
 
 /**
+ * The source of a note's first version when it was there before it had a history (written
+ * before history existed, or by another tool): what it was, not a change made elsewhere.
+ */
+export const EXISTING = "existing";
+
+/**
  * Who made a change: `name` is written in the version's file name and shown (the device, an
  * agent's token name); `key` tells apart the changes that may be merged into one version (the
  * same device and editor, the same token), never shown.
@@ -180,7 +186,7 @@ export class History {
   /**
    * Before Markling writes over or deletes the note at `path`: its content on disk (`disk`, null
    * when there is none) is kept as a version from `outside` when it differs from the latest
-   * version, or when there is none yet (a note never changed in Markling). `modified` is the
+   * version, or from `existing` when there is none yet (a note never changed in Markling). `modified` is the
    * file's modification time, used as the version's time when it falls after the latest one and
    * not in the future. Ends any version that could still be replaced.
    */
@@ -191,7 +197,7 @@ export class History {
     const now = this.now();
     const [newest] = await this.versions(path);
     const time = modified !== undefined && modified <= now && (!newest || modified >= newest.time + 1000) ? modified : now;
-    await this.write(path, disk, OUTSIDE, time);
+    await this.write(path, disk, newest ? OUTSIDE : EXISTING, time);
   }
 
   /**
