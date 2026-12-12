@@ -37,7 +37,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 12. Wikilinks `[[Name]]`, `[[Name|text]]`, with the folder when names clash; `![[file]]` embeds a file by name (`|alt`, `|300`); `[[file.ext]]` links a file by name; `[[Note#Heading]]` and `[[#Heading]]` link sections. Notes and files are suggested after `[[` and `![[`, written as their shortest link.
 13. A link to a missing note is shown as such; opening it creates the note. New note: a name (date and time at first), a folder and a template; `Default.md` is the default. Templates are managed on `/settings/templates` and edited in the note editor (renamed or deleted from the name in the top bar); Default and Journal always listed, never renamed or deleted, with Reset to built-in (enforced by the server).
 14. Backlinks under each note, with the linking line.
-15. Renaming or moving a note updates the links to it everywhere, and its own relative links and by-name links; renaming or moving a file updates links to it. Rename, move and delete from the note's name, in view mode or while editing (saved first; renaming keeps the editor open at the new address, deleting goes Home); moving offers its own attachments (ticked), deleting offers them (unticked). Empty folders left behind are removed.
+15. Renaming or moving a note updates the links to it everywhere, and its own relative links and by-name links; renaming or moving a file updates links to it. Rename, move and delete from the note's name, in view mode or while editing (saved first; renaming keeps the editor open at the new address, deleting goes Home, to the bin with Undo, 47); moving offers its own attachments (ticked), deleting offers them (unticked). Empty folders left behind are removed.
 
 ### Hashtags
 
@@ -76,7 +76,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 ### Attachments
 
 29. Attach by paste, drop or picker (camera on phones): saved in `Attachments/` next to the note (an existing `attachments` in any case is used), numbered when the name is taken, a relative link inserted; nameless files get `img-`/`file-` date names. Dropped or picked `.md` files are offered as new notes ("New note from file": numbered when taken, file's date kept; in the editor Create and link, or Insert here). Dropped ZIP files offer Import (or Attach while editing).
-30. Attachment manager: every non-note file, its users, unused and missing files; rename, move, delete with links updated. The menu shows the number of missing files; unused files are not flagged.
+30. Attachment manager: every non-note file, its users, unused and missing files; rename, move, delete (to the bin, with Undo) with links updated. The menu shows the number of missing files; unused files are not flagged.
 
 ### Mobile, PWA and offline
 
@@ -118,7 +118,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 46. ```` ```mermaid ```` blocks drawn as Mermaid diagrams in view mode, opt-in (`mermaid.enabled`, or its Settings switch; off, code blocks; the files the same): app colours by theme, the one font, own size scrolling sideways; Font Awesome Free icons (`fa:fa-car`, `fab:`, `far:`, icon shapes); unreadable or offline, the code with Mermaid's message; labels keep a few formatting tags and icons, no styles, scripts or loads from a diagram, its settings unable to change labels, theme or font; source coloured in the editor. Through MCP, instructions say how, and writes answer `warnings` (fence line, message; unknown icons too), saving anyway. Built (0.82.0; icons 0.82.1).
 
-### History and the bin (server built, pages not yet)
+### History and the bin (built but MCP delete and Settings rows)
 
 47. Versions of notes and a bin, recording only what Markling does (outside changes not watched; the file on disk kept first as `outside` when it differs from the latest version). Plain files `/data/history/<path>.md/<UTC time>_<source>.md`, matched by path, moved with renames in Markling. A save within 10 min from the same source replaces the latest version; leaving the editor, rename, delete, restore, import, conflict, outside change or another source starts one; agents never merged with the user. Thinned (all for a day, hourly a week, daily a month, weekly to 1 year), then deleted; a live note's latest kept; no size cap. History from the name dialog: view, diff, Restore (a new version), Delete this version. Bin (`/data/bin/<time>_<source>/notes/…` and `…/files/…`, menu, no count): deleted notes' histories and attachments (attachments: bin only, no history), plus histories with no note ("Removed outside Markling"); 30 days; Delete forever. Restore clash: same content does nothing, else Keep both (numbered, links rewritten in the restored note) or Replace (current to the bin), neither preselected; warning when by-name links change. Delete toast has Undo; a link to a binned note offers Restore; Discard skips the bin; MCP gets delete, to the bin. `history.interval`, `history.max-age`, `bin.keep-days`. No template history yet; ZIP download leaves both out.
 

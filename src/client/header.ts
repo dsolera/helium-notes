@@ -55,9 +55,13 @@ const HELP_ICON =
 
 export const EDIT_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';
-/** A bin: Delete, in the Rename dialogs of notes and attachments. */
+/** A bin: Delete, in the Rename dialogs of notes and attachments, and the Bin in the menu. */
 export const BIN_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5"/><path d="M14 11v5"/></svg>';
+
+/** A clock with an arrow going back: a note's History, in its Rename dialog. */
+export const HISTORY_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>';
 
 /** A chevron pointing right: on a list that opens (`<summary>`), turned down while it is open. */
 export const CHEVRON_ICON =
@@ -129,6 +133,7 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
     h("hr", { role: "separator" }),
     menuLink(JOURNAL_PAGE, JOURNAL_ICON, "Journal", "needs-journal"),
     attachmentsMenuItem(icon, ATTACH_ICON),
+    menuLink("/settings/bin", BIN_ICON, "Bin"),
     h("hr", { role: "separator" }),
     themeChoice(),
     h("hr", { role: "separator" }),

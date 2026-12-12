@@ -5,7 +5,9 @@ import { field, h } from "./dom";
 import { folderOptions, suggestFolders } from "./folder-suggest";
 import { drafts, type Draft } from "./drafts";
 import type { Editor, Insertion } from "./editor";
-import { BIN_ICON, DONE_ICON, EDIT_ICON, icon } from "./header";
+import { BIN_ICON, DONE_ICON, EDIT_ICON, HISTORY_ICON, icon } from "./header";
+import { historyUrl } from "./history-view";
+import { restoreError, restoreFromBin, restoredText, restoreOrphan } from "./bin-restore";
 import { HOME_CONTENT, HOME_PATH } from "../shared/home";
 import { entryDate, neighbourEntries } from "../shared/journal";
 import { journalInfo, knownJournal } from "./journal";
@@ -219,6 +221,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   let lastSaved: number | null = null;
   let editor: Editor | null = null;
   let saver: NoteSaver | null = null;
+  /** Names this editor's saves, so they make one version together, apart from another editor's. */
+  let editId = "";
   let toolbar: Toolbar | null = null;
   /** The table of contents, in view mode and while editing (toc.ts). */
   let toc: Toc | null = null;
@@ -392,7 +396,11 @@ export function noteView(path: string, ctx: ViewContext): View {
     // A journal entry is saved at once with its template, so the day has its entry even when
     // nothing is typed (its saved content unknown: the editor saves what it opened with).
     // Discard still deletes it. Not without the template: that would save the name alone.
-    else void edit(blank, null, isEntry && template !== null ? null : blank);
+    else {
+      const start = () => void edit(blank, null, isEntry && template !== null ? null : blank);
+      // A note deleted or removed outside Markling: offered back first, unless asked to edit.
+      if (editing || !(await offerDeleted(start))) start();
+    }
   }
 
   /**
@@ -585,13 +593,27 @@ export function noteView(path: string, ctx: ViewContext): View {
             "button",
             {
               type: "button",
-              class: "danger icon-only dialog-aside",
+              // History beside it, set apart with it (only for a note saved already).
+              class: current ? "danger icon-only" : "danger icon-only dialog-aside",
               "aria-label": "Delete note…",
               title: "Delete note…",
               onclick: () => (dialog.close(), showDeleteDialog()),
             },
             icon(BIN_ICON),
           ),
+          // Its earlier versions (Requirements: 47).
+          current &&
+            h(
+              "button",
+              {
+                type: "button",
+                class: "icon-only dialog-aside",
+                "aria-label": "History",
+                title: "History",
+                onclick: () => (dialog.close(), ctx.navigate(historyUrl(path))),
+              },
+              icon(HISTORY_ICON),
+            ),
           h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"),
           submit,
         ),
@@ -767,7 +789,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         }
       }
       try {
-        const result = await api<{ deleted?: string[]; kept?: string[] }>("DELETE", `/api/note?path=${enc}`, {
+        const result = await api<{ deleted?: string[]; kept?: string[]; bin?: string | null }>("DELETE", `/api/note?path=${enc}`, {
           base,
           attachments: extraBox?.checked ? own : [],
         });
@@ -780,6 +802,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         showToast(
           `Deleted "${name}"${where}${d ? ` and ${d} ${d === 1 ? "attachment" : "attachments"}` : ""}.` +
             (k ? ` ${k} ${k === 1 ? "attachment was" : "attachments were"} kept: another note uses ${k === 1 ? "it" : "them"} now.` : ""),
+          result.bin ? { action: { label: "Undo", run: () => void undoDelete(result.bin!) } } : {},
         );
         history.replaceState(null, "", "/");
         ctx.restart();
@@ -799,6 +822,75 @@ export function noteView(path: string, ctx: ViewContext): View {
 
     content.append(dialog);
     dialog.showModal();
+  }
+
+  /** Undo of a delete: the note back from the bin (Requirements: 47), then opened. */
+  async function undoDelete(id: string): Promise<void> {
+    try {
+      const result = await restoreFromBin(id);
+      if (!result) return;
+      showToast(restoredText(result));
+      const restored = result.notes[0];
+      ctx.navigate(restored ? noteUrl(restored.to) : "/settings/bin");
+    } catch (err) {
+      showToast(restoreError(err), { action: { label: "Bin", href: "/settings/bin" } });
+    }
+  }
+
+  /**
+   * A link to a note that was deleted (in the bin) or removed outside Markling (its history
+   * kept): offers it back, a new note in its place, or its history (Requirements: 47). False when
+   * there is nothing to offer (offline too): the new note opens as before.
+   */
+  async function offerDeleted(start: () => void): Promise<boolean> {
+    const found = await api<{ id?: string; orphan?: boolean }>("GET", `/api/bin/find?path=${enc}`).catch(() => null);
+    if (closed || !found) return false;
+    action.hidden = true;
+    const restore = h("button", { type: "button", class: "primary" }, "Restore");
+    const create = h("button", { type: "button" }, "Create a new note");
+    const problem = h("p", { class: "error", role: "alert" });
+    restore.addEventListener("click", async () => {
+      restore.disabled = true;
+      problem.textContent = "";
+      try {
+        if (found.orphan) {
+          const restored = await restoreOrphan(path);
+          showToast(`Restored "${noteName(restored)}".`);
+          ctx.navigate(noteUrl(restored));
+          return;
+        }
+        const result = await restoreFromBin(found.id!);
+        restore.disabled = false;
+        if (!result) return;
+        showToast(restoredText(result));
+        const restored = result.notes[0];
+        if (restored && restored.to !== path) ctx.navigate(noteUrl(restored.to));
+        else ctx.restart();
+      } catch (err) {
+        restore.disabled = false;
+        problem.textContent = restoreError(err);
+      }
+    });
+    create.addEventListener("click", () => {
+      action.hidden = false;
+      start();
+    });
+    setBody(
+      h(
+        "div",
+        { class: "deleted-note" },
+        h("p", {}, found.orphan ? `"${name}" was removed outside Markling. Its history is kept.` : `"${name}" is in the bin.`),
+        h(
+          "div",
+          { class: "deleted-actions" },
+          restore,
+          create,
+          h("a", { href: historyUrl(path, found.id), "data-nav": true }, found.orphan ? "Open its history" : "Open in the bin"),
+        ),
+        problem,
+      ),
+    );
+    return true;
   }
 
   /**
@@ -969,7 +1061,8 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   const save: SaveFn = async (text, base, keepalive) => {
     try {
-      const saved = await api<{ version: string; modified?: number }>("PUT", `/api/note?path=${enc}`, { content: text, base }, { keepalive });
+      // `edit`: this editor's saves within history.interval make one version (Requirements: 47).
+      const saved = await api<{ version: string; modified?: number }>("PUT", `/api/note?path=${enc}`, { content: text, base, edit: editId }, { keepalive });
       lastSaved = saved.modified ?? Date.now();
       void keepNote(path, { content: text, version: saved.version, modified: saved.modified }, false);
       return saved;
@@ -1123,6 +1216,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   /** `fresh`: a new note, which Discard deletes (a note that does not exist yet is always one). */
   async function edit(text: string, base: string | null, saved: string | null, fresh = base === null): Promise<void> {
     if (editor) return;
+    editId = Math.random().toString(36).slice(2, 12);
     // Where the reader was, to open the editor there (before the note is replaced), or the
     // widget whose Fix… was tapped.
     const fix = fixLine;

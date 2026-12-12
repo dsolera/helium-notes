@@ -7,7 +7,9 @@
  * copy taken while it is written could leave inconsistent; the whole `.auth/` folder (password
  * hash, login sessions, agent tokens, push keys), which belongs to this installation: a restored
  * copy asks for a new password with a setup code, as on a first run; SQLite's `-shm` files,
- * rebuilt by SQLite; ZIP files uploaded for an import not finished yet (import.ts); symbolic links.
+ * rebuilt by SQLite; ZIP files uploaded for an import not finished yet (import.ts); symbolic links;
+ * the history and the bin (Requirements: 47), which can be large: copying `history/` and `bin/`
+ * keeps them.
  */
 import type { Dirent } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
@@ -15,6 +17,8 @@ import { join } from "node:path";
 import { Hono } from "hono";
 import { AUTH_DIR } from "./auth/auth";
 import type { AuthEnv } from "./auth/routes";
+import { BIN_DIR } from "./bin";
+import { HISTORY_DIR } from "./history";
 import { IMPORT_DIR } from "./import";
 import { INDEX_FILE } from "./search-index";
 import { fitsInZip, zipStream, type ZipSource } from "./zip";
@@ -35,7 +39,7 @@ export async function exportFiles(dataDir: string): Promise<(ZipSource & { size:
         const path = join(dir, entry.name);
         const name = prefix + entry.name;
         if (entry.isDirectory()) return walk(path, name + "/");
-        if (!entry.isFile() || name.startsWith(INDEX_FILE) || name.startsWith(`${AUTH_DIR}/`) || name.startsWith(`${IMPORT_DIR}/`) || name.endsWith("-shm")) return;
+        if (!entry.isFile() || name.startsWith(INDEX_FILE) || name.startsWith(`${AUTH_DIR}/`) || name.startsWith(`${IMPORT_DIR}/`) || name.startsWith(`${HISTORY_DIR}/`) || name.startsWith(`${BIN_DIR}/`) || name.endsWith("-shm")) return;
         const info = await stat(path).catch(() => null);
         if (info) files.push({ name, path, size: info.size });
       }),

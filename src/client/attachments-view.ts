@@ -12,6 +12,7 @@ import { api, ApiError, errorMessage } from "./api";
 import { field, h } from "./dom";
 import { count, suggestFolders, type FolderOption } from "./folder-suggest";
 import { showToast } from "./toast";
+import { restoreError, restoreFromBin, restoredText } from "./bin-restore";
 import { BIN_ICON, icon } from "./header";
 import { attachmentsFolderOf, attachmentUrl, fileUrl, isAttachmentsFolder, isImageName, noteFolder, noteUrl } from "../shared/links";
 import type { NoteEntry, View } from "./views";
@@ -372,6 +373,18 @@ export function attachmentsView(): View {
     dialog.showModal();
   }
 
+  /** Puts a deleted file back from the bin. */
+  async function undo(id: string): Promise<void> {
+    try {
+      const result = await restoreFromBin(id);
+      if (!result) return;
+      notice(restoredText(result));
+      await load();
+    } catch (err) {
+      notice(restoreError(err), "error");
+    }
+  }
+
   /** Asks before deleting, saying how many notes will show a missing link. Cancel is the default. */
   function confirmDelete(file: Attachment): void {
     const used = file.usedIn.length;
@@ -399,9 +412,11 @@ export function attachmentsView(): View {
       remove.disabled = true;
       error.textContent = "";
       try {
-        await api("DELETE", "/api/attachment?path=" + encodeURIComponent(file.path));
+        const { bin } = await api<{ bin?: string }>("DELETE", "/api/attachment?path=" + encodeURIComponent(file.path));
         dialog.close();
-        notice(`Deleted "${file.name}".`);
+        banner.replaceChildren();
+        // Undo: back from the bin (Requirements: 47).
+        showToast(`Deleted "${file.name}".`, bin ? { action: { label: "Undo", run: () => void undo(bin) } } : {});
         await load();
       } catch (err) {
         remove.disabled = false;

@@ -637,6 +637,20 @@ export class NoteStore {
       .catch(() => null);
   }
 
+  /**
+   * Where a deleted note at `rawPath` can be found again (Requirements: 47): the newest bin entry
+   * holding it, or its history when it was removed outside Markling; null when neither.
+   */
+  async binFind(rawPath: string): Promise<{ id: string } | { orphan: true } | null> {
+    const wanted = rawPath.toLowerCase();
+    for (const entry of await this.bin.list()) {
+      if (entry.notes.some((n) => n.path.toLowerCase() === wanted)) return { id: entry.id };
+    }
+    const path = await matchNote(this.notesDir, rawPath);
+    if (await resolveNotePath(this.notesDir, path + NOTE_EXT)) return null;
+    return (await this.history.versions(path)).length ? { orphan: true } : null;
+  }
+
   /** Where a file in the bin is on disk, or null. */
   async binFilePath(id: string, path: string): Promise<string | null> {
     const file = this.bin.file(id, path);

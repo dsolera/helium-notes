@@ -16,7 +16,7 @@ The full specification is [docs/requirements.md](docs/requirements.md); why thin
 
 Both setups below are supported and run the same container. Put a reverse proxy with HTTPS in front of it.
 
-All application data (notes, journal, attachments, the search index, `config.yaml`, the password hash and login sessions) lives in the single `/data` volume. Markling creates what is missing on the first start: the notes and templates folders, and `config.yaml` with its options commented out. **Settings**, in the menu, changes those options from the app, each saved as soon as it is changed: it saves them to `config.yaml`, touching only the options changed and keeping the file's comments, so the file can still be edited by hand (a page opened before a hand edit refuses to save over it, and shows the file as it is). Environment variables (port, user and group, `TZ`, trusted proxies) are not on that page. Back up that folder and nothing else; the container itself holds no state. The Account page also downloads it as a ZIP file named with the date and time, without the search index (Markling rebuilds it) and `/data/.auth/` (password, login sessions, agent tokens, push keys): unzip it into an empty data folder to restore it, then choose a new password with the setup code, as on a first run, and log in again on every device.
+All application data (notes, journal, attachments, earlier versions of notes and the bin, the search index, `config.yaml`, the password hash and login sessions) lives in the single `/data` volume. Markling creates what is missing on the first start: the notes and templates folders, and `config.yaml` with its options commented out. **Settings**, in the menu, changes those options from the app, each saved as soon as it is changed: it saves them to `config.yaml`, touching only the options changed and keeping the file's comments, so the file can still be edited by hand (a page opened before a hand edit refuses to save over it, and shows the file as it is). Environment variables (port, user and group, `TZ`, trusted proxies) are not on that page. Back up that folder and nothing else; the container itself holds no state. The Account page also downloads it as a ZIP file named with the date and time, without the search index (Markling rebuilds it), `/data/history/` and `/data/bin/` (copy those two folders as well for a complete backup) and `/data/.auth/` (password, login sessions, agent tokens, push keys): unzip it into an empty data folder to restore it, then choose a new password with the setup code, as on a first run, and log in again on every device.
 
 With Docker Compose, using [compose.image.yaml](compose.image.yaml) (copy it next to the data folder, or set the variables listed at its top):
 
@@ -167,7 +167,7 @@ On a computer, Alt-drag (Option-drag on a Mac) selects a column of text across l
 
 `+` in the top bar (or `n`) creates a note: a name, a folder (the current note's at first) and a template. Opening a link to a note that does not exist yet opens it in the editor, empty but for its title; it is created when you write something.
 
-Tapping a note's name in the top bar renames it, moves it to another folder or deletes it, also while editing: what you typed is saved first, and after a rename or a move the note stays in the editor, with the cursor where it was (deleting opens Home). Links to it in other notes follow a rename or a move. When the folder changes, the attachments only that note uses move with it (ticked; untick to leave them). Deleting asks first, says how many notes link to it, and can also delete the attachments only it uses (unticked).
+Tapping a note's name in the top bar renames it, moves it to another folder or deletes it, also while editing: what you typed is saved first, and after a rename or a move the note stays in the editor, with the cursor where it was (deleting opens Home). Links to it in other notes follow a rename or a move. When the folder changes, the attachments only that note uses move with it (ticked; untick to leave them). Deleting asks first, says how many notes link to it, and can also delete the attachments only it uses (unticked); the note goes to the bin, and the message after it has **Undo**. The clock beside the bin in the same dialog opens the note's **History** (see History and the bin).
 
 Under each note: when it last changed and its folder, then the notes that link to it, each with its line. A note with three headings or more shows a table of contents as short dashes at the right edge: hover or tap them for the list, also while editing, where it follows what you write. Code blocks have a Copy button, and those that name their language (```` ```ts ````) are coloured, in view mode and in the editor alike. While editing, a letter after an opening fence offers the names that work, with each language's other names (```` ```jav ````: `java`, `javascript`; `js` and `node` work too), and closes the block when it is not closed yet. A file extension is not always a name: `py` is not, `python` is.
 
@@ -315,7 +315,38 @@ is:open due<=today+7
 
 While editing, paste or drop a file into the note, or pick one (the paperclip: on a phone, at the end of the toolbar, with the camera; on a computer, beside Done). It is saved in the `Attachments` folder next to the note (or in an `attachments` folder already there, so there are never two), under its own name (`photo 2.jpg` when the name is taken, never overwriting), and a link is inserted where the cursor was: an image is shown, any other file is linked. 100 MB per file at most. A Markdown file (`.md`) is not attached: dropped there, or anywhere in the app, it is offered as a new note named as the file, in the open note's folder, keeping the file's date; in the editor, Create and link also puts a wikilink to the new note where it was dropped, and Insert here puts its text into the note instead. A ZIP file dropped anywhere asks whether to import it (as Import notes on the Account page); in the editor it can be attached instead.
 
-**Attachments** in the menu lists every file in the notes folder that is not a note, with the notes using each one: filter by name, show only the unused ones, sort by folder, size or date. A file opens a dialog to open, rename, move or delete it; renaming or moving updates the links to it in every note. The same list shows the missing files: those notes link to that are not there. While there are some, the menu says how many on the Attachments row ("2 missing", in red), which then opens on them. Unused files are not counted: they may be kept on purpose.
+**Attachments** in the menu lists every file in the notes folder that is not a note, with the notes using each one: filter by name, show only the unused ones, sort by folder, size or date. A file opens a dialog to open, rename, move or delete it (to the bin, with Undo); renaming or moving updates the links to it in every note. The same list shows the missing files: those notes link to that are not there. While there are some, the menu says how many on the Attachments row ("2 missing", in red), which then opens on them. Unused files are not counted: they may be kept on purpose.
+
+### History and the bin
+
+Markling keeps earlier versions of every note it changes, and a bin for what is deleted.
+
+* **History**: tap a note's name, then the clock. Versions are listed newest first, by day, each with its time, who made it (the device, as on the Account page; an agent's token name with MCP or REST; "Changed outside Markling"; "Imported") and how many lines it added and removed. A version opens as the note would look, or as the changes from the note now; **Restore this version** saves it as a new version (so a restore can be undone too), **Copy text** copies it, and **Delete this version** takes it out of the history for good (to remove something you did not mean to keep).
+* **Not every save is a version.** Saves made within 10 minutes from the same editor replace the latest version; leaving the editor, renaming, deleting, restoring, an import or a change from another device or agent starts a new one. An agent's changes are never mixed with yours.
+* **Changes made outside Markling** (another editor, a sync tool) are not watched for, but before Markling writes over a note, the file as it is on disk is kept first when it differs from the latest version, as "Changed outside Markling". A note renamed or deleted outside Markling keeps its history where it was.
+* **Thinning**: every version is kept for a day, then one an hour for a week, one a day for a month, one a week up to a year, then deleted. A note's latest version stays as long as the note.
+* **The bin**: **Bin** in the menu lists deleted notes (with their history) and files, newest first, with who deleted them and the days left (30): filter by name, or show only notes or files. A row opens Restore (a note with the files deleted with it, ticked), Open (the note's history, read-only) and Delete forever. Notes removed outside Markling are listed too, from their history. Opening a link to a deleted note offers Restore, Create a new note, or Open in the bin. Discarding a new note while writing it does not go to the bin.
+* **A name taken since**: restoring asks, for each note or file that has been replaced meanwhile, **Keep both** (the restored one gets a number, `Garden plan 2`, and a restored note's links follow its numbered files) or **Replace** (the one there now goes to the bin). Restoring a file that notes link to by name (`![[photo.jpg]]`) can change what those links show elsewhere: the message says how many notes.
+* **Settings** in `config.yaml`, with commented examples:
+
+  ```yaml
+  history:
+    interval: 10    # minutes: saves from one editor within it make one version
+    max-age: 365    # days: earlier versions are deleted after it
+  bin:
+    keep-days: 30   # days deleted notes and files stay in the bin
+  ```
+
+* **On disk**, plain files to read or copy by hand:
+
+  ```
+  /data/history/Projects/Garden plan.md/2026-12-12T10-30-05Z_Chrome on Android.md   one file per version (UTC time, who)
+  /data/bin/2026-12-12T10-35-00Z_Chrome on Android/                                one folder per delete (time, who)
+    notes/Projects/Garden plan.md/…                                               the note's history, its last content included
+    files/Projects/Attachments/seedlings.png                                       the files deleted with it
+  ```
+
+  Copy a version back into `/data/notes` to recover it without the app. The ZIP download leaves both folders out; the space they take is on the Account page.
 
 ### Home page
 

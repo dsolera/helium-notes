@@ -74,6 +74,9 @@
   --due-tomorrow-bg: light-dark(#f4eed0, #2d2a19);
   --due-soon-fg: light-dark(#467548, #9fbf93);
   --due-soon-bg: light-dark(#e5efe2, #1f2a1f);
+  /* A note's history (history-view.ts): lines a version has and the note does not, and the reverse. */
+  --diff-added-bg: var(--due-soon-bg);
+  --diff-removed-bg: var(--due-overdue-bg);
   /*
    * Code colours, shared by view mode and the editor. Colour and italic only, never weight.
    * Softened to sit with the palette; each at least 4.5:1 on the code background (--code-bg).
@@ -1345,6 +1348,153 @@ button.danger {
 
 .attachment-dialog {
   width: min(28rem, calc(100% - 2rem));
+}
+
+/* The bin (bin-view.ts): its dialog, with the files deleted with a note, ticked. */
+.bin-dialog {
+  width: min(28rem, calc(100% - 2rem));
+}
+
+.bin-files,
+.clash {
+  margin: 0.75rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.bin-files legend,
+.clash legend {
+  padding: 0;
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.clash p {
+  margin: 0.25rem 0;
+}
+
+.clash-dialog {
+  width: min(30rem, calc(100% - 2rem));
+}
+
+/* A deleted note's link (note-view.ts): Restore, a new note, or its history. */
+.deleted-note .deleted-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.deleted-note .deleted-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* A note's history (history-view.ts). */
+.history-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  align-items: baseline;
+  margin: 0 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.history-note .item-name {
+  color: inherit;
+}
+
+.history-day-title {
+  margin: 1.25rem 0 0.25rem;
+  font-size: 1rem;
+  font-weight: var(--weight-strong);
+  color: var(--heading);
+}
+
+.item-list li a.history-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1rem;
+}
+
+.history-time {
+  flex: none;
+  min-width: 3rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.history-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.history-latest {
+  margin-left: 0.5rem;
+  padding: 0 0.375rem;
+  color: var(--tag-fg);
+  background: var(--tag-bg);
+  border-radius: 0.25rem;
+}
+
+button.history-back {
+  margin: 0 0 0.75rem;
+  padding: 0 0.75rem;
+}
+
+.history-version-title {
+  margin: 0 0 0.25rem;
+  font-size: 1.125rem;
+}
+
+.history-body .segmented {
+  margin: 0.75rem 0;
+}
+
+.history-shown {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.history-diff-key {
+  margin: 0 0 0.5rem;
+}
+
+.history-diff {
+  margin: 0;
+  padding: 0.5rem 0;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--code-bg);
+  border-radius: 0.5rem;
+}
+
+/* Each line, its wrapped part hanging under its text, not under its + or −. */
+.history-diff span {
+  display: block;
+  padding: 0 0.75rem 0 calc(0.75rem + 2ch);
+  text-indent: -2ch;
+}
+
+.history-diff .diff-added {
+  background: var(--diff-added-bg);
+}
+
+.history-diff .diff-removed {
+  background: var(--diff-removed-bg);
+}
+
+.history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
 }
 
 .attachment-dialog h2 {

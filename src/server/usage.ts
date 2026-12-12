@@ -9,6 +9,8 @@ import type { AuthEnv } from "./auth/routes";
 import { NOTE_EXT } from "./note-files";
 import { readIgnoreTest, type IgnoreTest } from "./settings";
 import { NOTES_DIR } from "./storage";
+import { HISTORY_DIR } from "./history";
+import { BIN_DIR } from "./bin";
 
 /** Bytes and files in one part of the data folder. */
 export interface StoragePart {
@@ -22,6 +24,8 @@ export interface StorageUsage {
   notes: StoragePart;
   /** Every other file of the notes folder that Markling lists. */
   attachments: StoragePart;
+  /** Earlier versions of notes and the bin (Requirements: 47): `history/` and `bin/`. */
+  history: StoragePart;
   /**
    * Everything else: the index, templates, config.yaml, the icons, `.auth`, and the files of the
    * notes folder Markling skips (dot files and folders, the names `ignore` skips).
@@ -35,13 +39,21 @@ export interface StorageUsage {
  * walkNotesFolder (notes.ts), so the counts match what Markling lists.
  */
 export async function storageUsage(dataDir: string, ignored: IgnoreTest): Promise<StorageUsage> {
-  const usage: StorageUsage = { notes: { bytes: 0, files: 0 }, attachments: { bytes: 0, files: 0 }, other: { bytes: 0, files: 0 } };
+  const usage: StorageUsage = {
+    notes: { bytes: 0, files: 0 },
+    attachments: { bytes: 0, files: 0 },
+    history: { bytes: 0, files: 0 },
+    other: { bytes: 0, files: 0 },
+  };
   const add = (part: StoragePart, bytes: number) => {
     part.bytes += bytes;
     part.files++;
   };
-  /** `listed`: a folder of the notes folder whose files Markling lists; false for any other. */
-  async function walk(dir: string, listed: boolean): Promise<void> {
+  /**
+   * `listed`: a folder of the notes folder whose files Markling lists; false for any other.
+   * `kept`: a folder of the history or the bin.
+   */
+  async function walk(dir: string, listed: boolean, kept = false): Promise<void> {
     let entries: Dirent[];
     try {
       entries = await readdir(dir, { withFileTypes: true });
@@ -52,12 +64,13 @@ export async function storageUsage(dataDir: string, ignored: IgnoreTest): Promis
       entries.map(async (entry) => {
         const full = join(dir, entry.name);
         const shown = listed && !ignored(entry.name);
-        if (entry.isDirectory()) return walk(full, shown || (dir === dataDir && entry.name === NOTES_DIR));
+        const top = dir === dataDir;
+        if (entry.isDirectory()) return walk(full, shown || (top && entry.name === NOTES_DIR), kept || (top && (entry.name === HISTORY_DIR || entry.name === BIN_DIR)));
         if (!entry.isFile()) return;
         const info = await stat(full).catch(() => null);
         if (!info) return;
         const note = entry.name.endsWith(NOTE_EXT) && entry.name.length > NOTE_EXT.length;
-        add(!shown ? usage.other : note ? usage.notes : usage.attachments, info.size);
+        add(kept ? usage.history : !shown ? usage.other : note ? usage.notes : usage.attachments, info.size);
       }),
     );
   }

@@ -4,16 +4,30 @@
  */
 import { Hono } from "hono";
 import type { AuthEnv } from "./auth/routes";
+import type { Version } from "./history";
 import type { ClashChoice, NoteStore } from "./note-store";
+import { changeCount } from "../shared/line-diff";
 import { FILE_HEADERS, sourceOf } from "./notes";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
+/** Each version with the lines it added and removed, from the version before it (the oldest from nothing). */
+async function withChanges(versions: Version[], read: (id: string) => Promise<string | null>) {
+  const texts = await Promise.all(versions.map((v) => read(v.id)));
+  return versions.map((v, i) => ({ ...v, ...changeCount(texts[i + 1] ?? "", texts[i] ?? "") }));
+}
+
 export function historyRoutes(store: NoteStore) {
   const r = new Hono<AuthEnv>();
 
-  /** `GET /api/history?path=…`: the note's earlier versions, newest first: `{versions: [{id, time, source, size}]}`. */
-  r.get("/history", async (c) => c.json({ versions: await store.versions(c.req.query("path") ?? "") }, 200, NO_STORE));
+  /**
+   * `GET /api/history?path=…`: the note's earlier versions, newest first: `{versions: [{id, time,
+   * source, size, added, removed}]}`, with the lines each added and removed.
+   */
+  r.get("/history", async (c) => {
+    const path = c.req.query("path") ?? "";
+    return c.json({ versions: await withChanges(await store.versions(path), (id) => store.readVersion(path, id)) }, 200, NO_STORE);
+  });
 
   /** `GET /api/history/version?path=…&id=…`: one version, `{content}`; 404 when there is none. */
   r.get("/history/version", async (c) => {
@@ -33,8 +47,18 @@ export function historyRoutes(store: NoteStore) {
    */
   r.get("/bin", async (c) => c.json(await store.binList(), 200, NO_STORE));
 
-  /** `GET /api/bin/versions?id=…&path=…`: the versions of a note in the bin, newest first. */
-  r.get("/bin/versions", async (c) => c.json({ versions: await store.binVersions(c.req.query("id") ?? "", c.req.query("path") ?? "") }, 200, NO_STORE));
+  /** `GET /api/bin/versions?id=…&path=…`: the versions of a note in the bin, newest first, as `/api/history`. */
+  r.get("/bin/versions", async (c) => {
+    const id = c.req.query("id") ?? "";
+    const path = c.req.query("path") ?? "";
+    return c.json({ versions: await withChanges(await store.binVersions(id, path), (v) => store.binReadVersion(id, path, v)) }, 200, NO_STORE);
+  });
+
+  /** `GET /api/bin/find?path=…`: where a deleted note is: `{id}` (a bin entry), `{orphan: true}`, or 404. */
+  r.get("/bin/find", async (c) => {
+    const found = await store.binFind(c.req.query("path") ?? "");
+    return found ? c.json(found, 200, NO_STORE) : c.json({ error: "not_found" }, 404);
+  });
 
   /** `GET /api/bin/version?id=…&path=…&version=…`: one version of a note in the bin, `{content}`. */
   r.get("/bin/version", async (c) => {

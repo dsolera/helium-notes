@@ -40,6 +40,7 @@ interface StoragePart {
 interface StorageUsage {
   notes: StoragePart;
   attachments: StoragePart;
+  history: StoragePart;
   other: StoragePart;
 }
 
@@ -56,17 +57,18 @@ function storageSection(): HTMLElement {
   // A plain link, not fetch: the browser saves the file as it arrives, without holding it in memory.
   const download = row(
     "Download data folder",
-    note("A ZIP file, to keep a copy or move Markling. The search index, password and logins are left out."),
+    note("A ZIP file, to keep a copy or move Markling. The search index, password, logins, history and bin are left out."),
     h("a", { href: "/api/export", download: "", class: "button-link small-button" }, "Download"),
   );
   const section = group("Storage", [measuring, download, importRow()]);
   void api<StorageUsage>("GET", "/api/storage").then(
-    ({ notes, attachments, other }) =>
+    ({ notes, attachments, history, other }) =>
       measuring.replaceWith(
         row("Notes", note(plural(notes.files, "note", "notes")), size(notes.bytes)),
         row("Attachments", note(plural(attachments.files, "file", "files")), size(attachments.bytes)),
+        row("History and bin", note("Earlier versions of notes, deleted notes and files"), size(history.bytes)),
         row("Other", note("Index, templates, settings, sessions"), size(other.bytes)),
-        row("Total", null, size(notes.bytes + attachments.bytes + other.bytes, "storage-total")),
+        row("Total", null, size(notes.bytes + attachments.bytes + history.bytes + other.bytes, "storage-total")),
       ),
     (err) => measuring.querySelector(".settings-note")!.replaceChildren(h("span", { class: "error" }, errorMessage(err))),
   );

@@ -9,7 +9,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Section | Holds | Update when |
 |---|---|---|
 | Intro | Feature list (diagrams included); links to Requirements and the decisions | A major feature lands |
-| Run the image | The `/data` volume, Settings saving into `config.yaml`, backup by ZIP download; Compose (`compose.image.yaml`) and `docker run` commands | Ports, volumes, env vars or startup change (both setups, always) |
+| Run the image | The `/data` volume, Settings saving into `config.yaml`, backup by ZIP download (without history and bin); Compose (`compose.image.yaml`) and `docker run` commands | Ports, volumes, env vars or startup change (both setups, always) |
 | First run and password | Setup code in the log; `reset-password` and `reindex` for both setups | The CLI commands change |
 | Environment variables table | `MARKLING_PORT`, `MARKLING_DATA_DIR`, `PUID`/`PGID`, `MARKLING_TRUSTED_PROXIES`, `TZ` | A variable is added or changes meaning |
 | Behind a reverse proxy | Which address to put in `MARKLING_TRUSTED_PROXIES`; a Cloudflare Tunnel's connector, pointing to docs/mcp.md for Cloudflare's settings | Client-address handling changes |
@@ -23,6 +23,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Tasks and due dates | Task states, due/repeat suggestions, date formats, `[done: …]`, repeats, shopping lists (`[tasks: done last]`), the due dot, notifications (all in Settings → Notifications; `notifications.time`) | Task behaviour or notifications change |
 | Search and widgets | **The full query syntax table**; `query` and `tags` widget settings, suggestions, Widget dialog, Fix… | Any change to `query.ts` or widget settings (keep Help in step too) |
 | Attachments | Attaching, `.md` and ZIP drops, the attachment manager | Attaching or the manager change |
+| History and the bin | Versions (from the name dialog: view, changes, restore, copy, delete one), how often versions are made, outside changes, thinning, the Bin page, restore clashes, the options, the folders on disk | History, bin or their options change |
 | Home page | `Home.md` | Home behaviour changes |
 | Templates | Templates page, placeholder table, `Default.md` and Blank | Placeholders or template rules change |
 | Journal | Turning it on (`journal.folder`), Today, `/calendar`, `Journal.md` | Journal behaviour changes |

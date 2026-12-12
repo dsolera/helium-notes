@@ -13,7 +13,7 @@ async function put(path: string, content = "x"): Promise<void> {
   await writeFile(join(dataDir, path), content);
 }
 
-test("everything but the index, the auth folder (password, sessions, tokens, push keys), SQLite's -shm files and symbolic links", async () => {
+test("everything but the index, the auth folder (password, sessions, tokens, push keys), the history and the bin, SQLite's -shm files and symbolic links", async () => {
   for (const path of [
     "notes/Home.md",
     "notes/.hidden/x.md",
@@ -29,6 +29,9 @@ test("everything but the index, the auth folder (password, sessions, tokens, pus
     ".index.db",
     ".index.db-wal",
     ".index.db-shm",
+    "history/Home.md/2026-12-12T10-00-00Z_outside.md",
+    "bin/2026-12-12T10-00-00Z_x/files/a.png",
+    "notes/history/Kept.md",
   ])
     await put(path);
   await symlink(join(dataDir, "config.yaml"), join(dataDir, "notes/link.yaml"));
@@ -37,6 +40,7 @@ test("everything but the index, the auth folder (password, sessions, tokens, pus
     "notes/.hidden/x.md",
     "notes/Home.md",
     "notes/attachments/a.pdf",
+    "notes/history/Kept.md",
     "notes/sessions.db",
     "templates/Default.md",
   ]);

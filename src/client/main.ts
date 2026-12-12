@@ -21,6 +21,8 @@ import { searchView } from "./search-view";
 import { applyTheme } from "./theme";
 import { clearDue, reflectDue, refreshDue, setPageTitle, watchDue } from "./due";
 import { attachmentsView } from "./attachments-view";
+import { BIN_PAGE, binView } from "./bin-view";
+import { HISTORY_PAGE, historyView } from "./history-view";
 import { settingsView } from "./settings-view";
 import { TEMPLATE_PAGE, TEMPLATES_PAGE, templatesView, templateView } from "./template-view";
 import { accountView, loginView, setupView, type View, type ViewContext } from "./views";
@@ -41,6 +43,8 @@ keepQuickDraft();
 const routes: Record<string, (ctx: ViewContext) => View> = {
   "/search": searchView,
   "/settings/attachments": attachmentsView,
+  [BIN_PAGE]: binView,
+  [HISTORY_PAGE]: historyView,
   "/settings/account": accountView,
   "/settings/config": settingsView,
   [TEMPLATES_PAGE]: templatesView,

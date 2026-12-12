@@ -27,17 +27,20 @@ test("notes, attachments and everything else, split as Markling lists them", asy
   await put(".index.db", 64);
   await put(".auth/sessions.json", 128);
   await put("elsewhere/Note.md", 256); // a note only inside the notes folder
+  await put("history/Home.md/2026-12-12T10-00-00Z_outside.md", 512);
+  await put("bin/2026-12-12T10-00-00Z_x/files/a.png", 1024);
   await symlink(join(dataDir, "notes/projects/attachments/photo.jpg"), join(dataDir, "notes/link.jpg"));
 
   const usage = await storageUsage(dataDir, ignoreTest(["node_modules", "*~"]));
   expect(usage).toEqual({
     notes: { bytes: 30, files: 2 },
     attachments: { bytes: 300, files: 1 },
+    history: { bytes: 512 + 1024, files: 2 },
     other: { bytes: 1 + 2 + 4 + 8 + 16 + 32 + 64 + 128 + 256, files: 9 },
   });
 });
 
 test("an empty or missing data folder uses nothing", async () => {
   const empty = { bytes: 0, files: 0 };
-  expect(await storageUsage(join(dataDir, "missing"), ignoreTest([]))).toEqual({ notes: empty, attachments: empty, other: empty });
+  expect(await storageUsage(join(dataDir, "missing"), ignoreTest([]))).toEqual({ notes: empty, attachments: empty, history: empty, other: empty });
 });
