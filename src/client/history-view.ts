@@ -136,7 +136,8 @@ export function historyView(ctx: ViewContext): View {
   }
 
   function confirmForever(orphan: boolean): void {
-    const remove = h("button", { type: "button", class: "danger" }, "Delete forever");
+    // "Delete", as the title asks "Delete forever?": the longer label breaks beside Cancel on a phone.
+    const remove = h("button", { type: "button", class: "danger" }, "Delete");
     const problem = h("p", { class: "error", role: "alert" });
     const dialog = h(
       "dialog",

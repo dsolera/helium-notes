@@ -3448,6 +3448,25 @@ button.icon-only {
   }
 }
 
+/* A row leading elsewhere inside a dialog (History, in the Rename dialog): icon, name, chevron. */
+.dialog-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  margin: 0.25rem 0 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.dialog-link-text {
+  flex: 1;
+}
+
+.dialog-link svg {
+  color: var(--icon);
+}
+
 /* A secondary action set apart at the left of the row (the bin, in the Rename dialog). */
 .dialog-actions .dialog-aside {
   margin-right: auto;

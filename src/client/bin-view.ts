@@ -9,6 +9,7 @@
 import { api, errorMessage } from "./api";
 import { restoreError, restoreFromBin, restoredText } from "./bin-restore";
 import { h } from "./dom";
+import { BIN_ICON, icon } from "./header";
 import { formatSize } from "./attachments-view";
 import { dayLabel, historyUrl, sourceText } from "./history-view";
 import { showToast } from "./toast";
@@ -229,7 +230,18 @@ export function binView(): View {
         h(
           "div",
           { class: "dialog-actions" },
-          h("button", { type: "button", class: "danger dialog-aside", onclick: () => (dialog.close(), confirmForever(e)) }, "Delete forever…"),
+          // The bin's icon, as Delete elsewhere: a label this long leaves Cancel and Restore no room on a phone.
+          h(
+            "button",
+            {
+              type: "button",
+              class: "danger icon-only dialog-aside",
+              "aria-label": "Delete forever…",
+              title: "Delete forever…",
+              onclick: () => (dialog.close(), confirmForever(e)),
+            },
+            icon(BIN_ICON),
+          ),
           h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"),
           restore,
         ),
@@ -263,7 +275,8 @@ export function binView(): View {
 
   function confirmForever(e: Entry): void {
     const note = e.notes[0];
-    const remove = h("button", { type: "button", class: "danger" }, "Delete forever");
+    // "Delete", as the title asks "Delete forever?": the longer label breaks beside Cancel on a phone.
+    const remove = h("button", { type: "button", class: "danger" }, "Delete");
     const problem = h("p", { class: "error", role: "alert" });
     const what = note
       ? `"${noteName(note.path)}", all its versions${e.files.length ? ` and the ${e.files.length} ${e.files.length === 1 ? "file" : "files"} deleted with it` : ""}`

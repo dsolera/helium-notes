@@ -5,7 +5,7 @@ import { field, h } from "./dom";
 import { folderOptions, suggestFolders } from "./folder-suggest";
 import { drafts, type Draft } from "./drafts";
 import type { Editor, Insertion } from "./editor";
-import { BIN_ICON, DONE_ICON, EDIT_ICON, HISTORY_ICON, icon } from "./header";
+import { BIN_ICON, chevron, DONE_ICON, EDIT_ICON, HISTORY_ICON, icon } from "./header";
 import { historyUrl } from "./history-view";
 import { restoreError, restoreFromBin, restoredText, restoreOrphan } from "./bin-restore";
 import { HOME_CONTENT, HOME_PATH } from "../shared/home";
@@ -584,6 +584,16 @@ export function noteView(path: string, ctx: ViewContext): View {
         field("Name", nameInput),
         field("Folder", folderInput),
         along,
+        // Its earlier versions (Requirements: 47), only for a note saved already: a row of its
+        // own, as the action row on a phone has room for the bin, Cancel and Rename only.
+        current &&
+          h(
+            "a",
+            { href: historyUrl(path), "data-nav": true, class: "dialog-link", onclick: () => dialog.close() },
+            icon(HISTORY_ICON),
+            h("span", { class: "dialog-link-text" }, "History"),
+            chevron(),
+          ),
         error,
         h(
           "div",
@@ -593,27 +603,13 @@ export function noteView(path: string, ctx: ViewContext): View {
             "button",
             {
               type: "button",
-              // History beside it, set apart with it (only for a note saved already).
-              class: current ? "danger icon-only" : "danger icon-only dialog-aside",
+              class: "danger icon-only dialog-aside",
               "aria-label": "Delete note…",
               title: "Delete note…",
               onclick: () => (dialog.close(), showDeleteDialog()),
             },
             icon(BIN_ICON),
           ),
-          // Its earlier versions (Requirements: 47).
-          current &&
-            h(
-              "button",
-              {
-                type: "button",
-                class: "icon-only dialog-aside",
-                "aria-label": "History",
-                title: "History",
-                onclick: () => (dialog.close(), ctx.navigate(historyUrl(path))),
-              },
-              icon(HISTORY_ICON),
-            ),
           h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"),
           submit,
         ),
