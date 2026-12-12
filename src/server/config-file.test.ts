@@ -42,6 +42,19 @@ test("each option set in the first config.yaml reads back, and back to the defau
   expect(editConfig(out, {}, ["journal.folder", "ignore", "maps", "notifications.time", "mcp.enabled", "rest.enabled", "mermaid.enabled"])).toBe(DEFAULT_CONFIG);
 });
 
+test("history and bin: numbers written plain, the two history options under one key, back to the file again", () => {
+  const out = editConfig(DEFAULT_CONFIG, { "history.interval": 15, "history.max-age": 400, "bin.keep-days": 60 }, []);
+  expect(out).toContain("#history:\n#  interval: 10\n#  max-age: 365\nhistory:\n  interval: 15\n  max-age: 400\n");
+  expect(out).toContain("#bin:\n#  keep-days: 30\nbin:\n  keep-days: 60\n");
+  const { options } = parseConfig(out);
+  expect([options["history.interval"].value, options["history.max-age"].value, options["bin.keep-days"].value]).toEqual([15, 400, 60]);
+  // One at a time, the other already there.
+  const one = editConfig(editConfig(DEFAULT_CONFIG, { "history.max-age": 400 }, []), { "history.interval": 15 }, []);
+  expect(parseConfig(one).options["history.interval"].value).toBe(15);
+  expect(editConfig(out, {}, ["history.interval", "history.max-age", "bin.keep-days"])).toBe(DEFAULT_CONFIG);
+  expect(editConfig(one, {}, ["history.max-age"])).toContain("history:\n  interval: 15\n");
+});
+
 test("a value already there is replaced in place, keeping the comment after it", () => {
   const text = "# mine\njournal:\n  folder: Diary   # where I write\n\nmaps: 'http://x/{lat}/{lon}' # old\n";
   const out = editConfig(text, { "journal.folder": "Days", maps: OSM }, []);

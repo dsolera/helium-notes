@@ -327,7 +327,7 @@ Markling keeps earlier versions of every note it changes, and a bin for what is 
 * **Thinning**: every version is kept for a day, then one an hour for a week, one a day for a month, one a week up to a year, then deleted. A note's latest version stays as long as the note.
 * **The bin**: **Bin** in the menu lists deleted notes (with their history) and files, newest first, with who deleted them and the days left (30): filter by name, or show only notes or files. A row opens Restore (a note with the files deleted with it, ticked), Open (the note's history, read-only) and Delete forever. Notes removed outside Markling are listed too, from their history. Opening a link to a deleted note offers Restore, Create a new note, or Open in the bin. Discarding a new note while writing it does not go to the bin.
 * **A name taken since**: restoring asks, for each note or file that has been replaced meanwhile, **Keep both** (the restored one gets a number, `Garden plan 2`, and a restored note's links follow its numbered files) or **Replace** (the one there now goes to the bin). Restoring a file that notes link to by name (`![[photo.jpg]]`) can change what those links show elsewhere: the message says how many notes.
-* **Settings** in `config.yaml`, with commented examples:
+* **Settings** on the Settings page (History and bin), or in `config.yaml`, with commented examples:
 
   ```yaml
   history:

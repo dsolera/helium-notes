@@ -60,7 +60,7 @@ function scalar(value: string, quote: boolean): string {
 /** An option's value as YAML text, after `key:` (a list starts on its own lines). */
 function render<K extends ConfigKey>(key: K, value: ConfigValues[K], indent: string): string {
   if (Array.isArray(value)) return value.length ? "\n" + value.map((v) => `${indent}  - ${scalar(v, true)}`).join("\n") : " []";
-  if (typeof value === "boolean") return ` ${value}`;
+  if (typeof value === "boolean" || typeof value === "number") return ` ${value}`;
   // Times and addresses always in quotes, as the examples: an unquoted 07:30 is a number to YAML 1.1.
   return " " + scalar(String(value), key !== "journal.folder");
 }
@@ -254,7 +254,7 @@ function checkChange(body: unknown): { etag: string; set: Partial<ConfigValues>;
     const value =
       key === "ignore" && !Array.isArray(raw)
         ? null
-        : typeof raw === "string" || typeof raw === "boolean" || Array.isArray(raw)
+        : typeof raw === "string" || typeof raw === "boolean" || typeof raw === "number" || Array.isArray(raw)
           ? option.parse(raw)
           : null;
     if (value === null) return { key, message: option.invalid.split(";")[0]! };

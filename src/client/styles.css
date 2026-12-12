@@ -739,6 +739,17 @@ button.danger {
 .settings-sub input,
 .settings-sub textarea,
 .settings select,
+/* A number with its unit after it (history and bin, settings-view.ts). */
+.settings-number-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.settings-number {
+  width: 7ch;
+}
+
 .settings-time {
   min-height: 44px;
   padding: 0.5rem 0.75rem;

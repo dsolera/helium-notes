@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApi } from "./api";
@@ -208,6 +208,7 @@ describe("the write tools", () => {
     expect((await writer.listTools()).tools.map((t) => t.name).sort()).toEqual([
       "append_to_journal",
       "create_note",
+      "delete_note",
       "edit_note",
       "list_notes",
       "list_tags",
@@ -305,6 +306,24 @@ describe("the write tools", () => {
     expect((await call(client, "rename_note", { path: "Home", to: "Start", version: home.version })).error).toContain("Home stays");
     expect((await call(client, "rename_note", { path: "Archive/Seeds", to: "Archive/Garden plan", version: along.version })).error).toContain("already exists");
     expect((await call(client, "rename_note", { path: "Archive/Seeds", to: "../Seeds", version: along.version })).error).toContain("cannot be");
+  });
+});
+
+describe("deleting", () => {
+  test("delete_note moves a note to the bin with the version read, named by the token, never Home", async () => {
+    const client = await connect(makeToken("write"));
+    const { version } = await call(client, "read_note", { path: "Projects/Garden plan" });
+    expect((await call(client, "delete_note", { path: "Projects/Garden plan", version: "0".repeat(32) })).error).toContain("changed since");
+    expect(await call(client, "delete_note", { path: "Projects/Garden plan", version })).toEqual({ path: "Projects/Garden plan", inBin: true });
+    expect(await Bun.file(join(dataDir, "notes", "Projects/Garden plan.md")).exists()).toBe(false);
+    const [entry] = await readdir(join(dataDir, "bin"));
+    expect(entry).toMatch(/_.+ \(MCP\)$/);
+    expect(await readdir(join(dataDir, "bin", entry!, "notes", "Projects"))).toEqual(["Garden plan.md"]);
+    // Its attachments stay where they are.
+    expect(await Bun.file(join(dataDir, "notes", "Projects/attachments/seedlings.png")).exists()).toBe(true);
+    const home = await call(client, "read_note", { path: "Home" });
+    expect((await call(client, "delete_note", { path: "Home", version: home.version })).error).toContain("Home cannot");
+    expect((await call(client, "delete_note", { path: "Nowhere", version })).error).toContain("no note");
   });
 });
 

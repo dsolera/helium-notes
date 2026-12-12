@@ -1,6 +1,6 @@
 /**
  * The Settings page (`/settings/config`): the options of config.yaml, as rows in groups
- * (Notifications, Notes, Locations, Files, Agents and API access), each with its label, one short
+ * (Notifications, Notes, Locations, Files, History and bin, Agents and API access), each with its label, one short
  * line saying what it does, and its control on the right. The file stays the one place they are kept: the page reads it
  * (`GET /api/config`) and saves each change at once (`PATCH /api/config`), as notes are saved:
  * switches, choices and times when changed, text when Enter is pressed or the field is left. The
@@ -446,6 +446,37 @@ export function settingsView(): View {
     return row;
   }
 
+  // --- History and bin ---------------------------------------------------------------------------
+
+  /**
+   * A whole number of minutes or days (Requirements: 47), saved when the field is left or Enter is
+   * pressed; a number out of range is refused in the row, with its hint.
+   */
+  function numberRow(key: "history.interval" | "history.max-age" | "bin.keep-days", unit: string, hint: string, min: number, max: number): Row<typeof key> {
+    const id = nextId("number");
+    const input = h("input", { id, type: "number", inputmode: "numeric", min, max, step: 1, class: "settings-time settings-number" });
+    const read = () => {
+      const n = Number(input.value);
+      return input.value.trim() !== "" && Number.isInteger(n) && n >= min && n <= max ? n : null;
+    };
+    const row: Row<typeof key> = {
+      key,
+      ...rowFrame(configOption(key).label, id, h("span", { class: "settings-number-field" }, input, h("span", { class: "muted" }, unit))),
+      hint: [hint],
+      controls: [input],
+      pending: () => (document.activeElement === input && read() !== null ? read()! : undefined),
+      fill(value) {
+        input.value = String(value);
+      },
+    };
+    commitOnEnter(input, () => {
+      const n = read();
+      if (n === null) showNote(row as Row, `${configOption(key).hint}.`, true);
+      else save(key, n);
+    });
+    return row;
+  }
+
   const notifications = notificationsRow();
   const journal = journalRow();
   const diagrams = diagramsRow();
@@ -459,7 +490,10 @@ export function settingsView(): View {
     "rest.enabled",
     "Lets scripts and shortcuts read and change your notes and files with a token.",
   );
-  rows.push(...([notifications, journal, diagrams, maps, ignore, mcp, rest] as Row[]));
+  const interval = numberRow("history.interval", "minutes", "Saves from one device or agent within this time make one version of a note.", 1, 1440);
+  const maxAge = numberRow("history.max-age", "days", "Earlier versions are thinned out as they age, then deleted after this.", 1, 36500);
+  const keepDays = numberRow("bin.keep-days", "days", "Deleted notes and files stay in the bin this long.", 1, 36500);
+  rows.push(...([notifications, journal, diagrams, maps, ignore, mcp, rest, interval, maxAge, keepDays] as Row[]));
 
   const group = (title: string, ...items: HTMLElement[]) => {
     const id = nextId("group");
@@ -474,6 +508,7 @@ export function settingsView(): View {
     group("Notes", templatesRow(), journal.el, diagrams.el),
     group("Locations", maps.el),
     group("Files", ignore.el),
+    group("History and bin", interval.el, maxAge.el, keepDays.el),
     group("Agents and API access", mcp.el, rest.el),
   );
 

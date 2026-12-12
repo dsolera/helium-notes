@@ -1,6 +1,6 @@
 # Agent access (MCP)
 
-Markling has an MCP server built in, at `/api/mcp`: an AI agent (Claude Code, a script on the Claude API, any MCP client) searches, reads and writes your notes through Markling, never by opening the notes folder. It uses MCP's Streamable HTTP transport, stateless, and answers both the current protocol and the 2025 one. It cannot delete notes or change attachments, so an agent that goes wrong leaves nothing an edit cannot repair (the design: [decisions.md](decisions.md), "Agent access through MCP").
+Markling has an MCP server built in, at `/api/mcp`: an AI agent (Claude Code, a script on the Claude API, any MCP client) searches, reads and writes your notes through Markling, never by opening the notes folder. It uses MCP's Streamable HTTP transport, stateless, and answers both the current protocol and the 2025 one. It cannot change attachments, and deleting a note moves it to the bin, where it can be restored with its history, so an agent that goes wrong leaves nothing that cannot be repaired; every change it makes is a version of its own in the note's history, named by its token (the design: [decisions.md](decisions.md), "Agent access through MCP").
 
 ## Turn it on
 
@@ -91,10 +91,11 @@ With a **read-and-write** token the agent also sees (a read-only token does not 
 | `edit_note` | `path` and either `content` with `version`, or `append` | Replaces the whole note, only from the version read: if it changed meanwhile, in the app or elsewhere, nothing is written and the agent is told to read it again. Or adds `append` at the end, on a line of its own, without a version (an append loses nothing) |
 | `append_to_journal` | `text` | Adds to today's journal entry (the server's date), creating it from the journal template (`templates/Journal.md`) as the app does. Refused while the journal is off |
 | `rename_note` | `path`, `to`, `version`, `move_attachments` | Renames or moves the note from the version read, rewriting the links to it as the app does; with `move_attachments`, the files only it uses go to its new folder's attachments folder. Home stays where it is |
+| `delete_note` | `path`, `version` | Moves the note, from the version read, to the bin (the app's Bin page restores it, with its history); its attachments stay. Home cannot be deleted |
 
 Each answers the note's path and its new `version`. Every change goes through the same queue as the app's saves, so an agent and the app can never both change a note from the same version: one goes through, the other is refused.
 
-A note's `version` changes with its content; `edit_note` and `rename_note` need it back, so they never overwrite a change made meanwhile. Refusals (no such note, an empty search, a search asking for notes and tasks at once) come back as tool errors with a sentence saying what to do.
+A note's `version` changes with its content; `edit_note`, `rename_note` and `delete_note` need it back, so they never overwrite a change made meanwhile. Refusals (no such note, an empty search, a search asking for notes and tasks at once) come back as tool errors with a sentence saying what to do.
 
 ### Diagrams and icons
 
