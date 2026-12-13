@@ -9,6 +9,9 @@
  * - `name:value`: an attribute with this value (`status:waiting`, `with:"Anna B"`);
  * - `name<value`, `<=`, `>`, `>=`: an attribute compared with the value, as a date, a number or
  *   text (`due<2026-12-31`, `due<today+7`, `due:tomorrow`, `servings>2`);
+ * - `changed:today`, `changed>today-7`, `changed<2026-01-01`: notes (and the tasks in them) whose
+ *   file last changed on, after or before a date, by the file's modification time; a built-in,
+ *   not an attribute (a note's own `[changed: …]` cannot be searched);
  * - `has:name`: an attribute with any value;
  * - `is:task`, `is:open`, `is:done`: tasks instead of notes (open or done ones); `is:doing`: in
  *   progress (`[/]`, also open), `is:cancelled` (`[-]`);

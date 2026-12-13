@@ -71,6 +71,7 @@ const SEARCH: Row[] = [
   ["status:active", "notes with the attribute [status: active]"],
   ['with:"Anna B"', "an attribute value with spaces"],
   ["due<=today+7", "compare with < <= > >=: dates (today, tomorrow, yesterday, today+7), numbers or text"],
+  ["changed>today-7", "notes (and the tasks in them) last changed after a date: changed:today, changed<2026-01-01"],
   ["has:due", "notes with the attribute, whatever its value"],
   ["near:here,2km", "notes and tasks with a [location: …] within 2 km of this device (over HTTPS); 1 km without a distance. near:45.46,9.19,500m around a place"],
   ["is:task", "all tasks; is:open by due date (in progress too), is:done completed"],

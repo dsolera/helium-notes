@@ -573,6 +573,17 @@ describe("attributes and tasks", () => {
   /** Task texts, without the marks around matching words. */
   const tasks = (index: NoteIndex, q: string) => find(index, q).tasks.map((t) => t.text.replace(/[\uE000\uE001]/g, ""));
 
+  test("changed: tasks take their note's time; not a date matches nothing", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(notes(index, "changed>2000-01-01").length).toBeGreaterThan(0);
+    expect(notes(index, "changed<2000-01-01")).toEqual([]);
+    expect(notes(index, "changed:nonsense")).toEqual([]);
+    expect(notes(index, "-changed>2000-01-01")).toEqual([]);
+    expect(tasks(index, "is:open changed>2000-01-01").length).toBeGreaterThan(0);
+    expect(tasks(index, "is:open changed<2000-01-01")).toEqual([]);
+  });
+
   test("notes by attributes anywhere in them: text, numbers and dates, has:, minus", async () => {
     const index = openIndex();
     await index.ready;
@@ -916,6 +927,20 @@ describe("sorting notes", () => {
       expect(order("#pinned", "modified")).toEqual(["Beta", "Gamma", "Alpha"]);
       expect(order("compost", "modified")).toEqual(["Beta", "Alpha"]);
       expect(index.search(parseQuery("#pinned"), 1, new Date(), "modified").more).toBe(true);
+      // changed: the file's time, a day (local) or a minute; today is 4 November at noon.
+      const at = new Date(2026, 10, 4, 12);
+      const changed = (q: string) => index.search(parseQuery(q), 30, at).results.map((r) => r.path);
+      expect(changed("changed:2026-11-02")).toEqual(["Gamma"]);
+      expect(changed("changed:today")).toEqual(["Delta"]);
+      expect(changed("changed>today-2")).toEqual(["Beta", "Delta"]);
+      expect(changed("#pinned changed>2026-11-02")).toEqual(["Beta"]);
+      expect(changed("#pinned changed>=2026-11-02")).toEqual(["Beta", "Gamma"]);
+      expect(changed("#pinned changed<2026-11-02")).toEqual(["Alpha"]);
+      expect(changed("#pinned changed<=2026-11-02")).toEqual(["Alpha", "Gamma"]);
+      expect(changed("#pinned -changed<=2026-11-02")).toEqual(["Beta"]);
+      expect(changed('changed:"2026-11-03 00:00"')).toEqual(["Beta"]);
+      expect(changed('changed:"2026-11-03 00:01"')).toEqual([]);
+      expect(changed("compost changed>2026-11-01")).toEqual(["Beta"]); // With words too.
       expect(index.search(parseQuery("gamma")).results[0]!.modified).toBe(new Date(2026, 10, 2).getTime());
     } finally {
       await rm(dir, { recursive: true, force: true });

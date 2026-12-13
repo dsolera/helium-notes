@@ -7,7 +7,7 @@
  * - A word being typed: the terms it starts (`i` → `is:`, `fo` → `folder:`, `st` → `status:`
  *   from the notes' attributes), and `OR` after a term (typed in capitals);
  * - after `is:`: what it selects; `has:`: the attribute names; `folder:`: the folders (quoted
- *   with spaces); `near:`: `here`; `due:`, `done:` and comparisons on them: `today`,
+ *   with spaces); `near:`: `here`; `due:`, `done:`, `changed:` and comparisons on them: `today`,
  *   `tomorrow`, `today+7`…; another attribute's name: its common values (quoted with spaces);
  * - `#` and a tag's start: the tags, nested ones too, also after a comma (`#garden,wo`);
  * - nothing inside a quoted phrase, and nothing for a word no term starts.
@@ -67,11 +67,12 @@ const IS_DETAIL: Record<IsWhat, string> = {
 const KEYWORDS: [string, string][] = [
   ["is:", "tasks, notes, links"],
   ["has:", "an attribute, any value"],
+  ["changed:", "when a note last changed"],
   ["folder:", "in a folder or one under it"],
   ["near:", "with a location nearby"],
 ];
 
-/** Dates for `due`, `done` and comparisons with them. */
+/** Dates for `due`, `done`, `changed` and comparisons with them. */
 const DATES: [string, string][] = [
   ["today", ""],
   ["tomorrow", ""],
@@ -81,7 +82,7 @@ const DATES: [string, string][] = [
 ];
 
 /** Attributes whose values are dates by their meaning (Requirements: 21). */
-const DATE_NAMES = new Set(["due", "done"]);
+const DATE_NAMES = new Set(["due", "done", "changed"]);
 
 const MAX_ITEMS = 30;
 

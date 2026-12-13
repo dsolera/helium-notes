@@ -1119,6 +1119,7 @@ export class NoteIndex {
       case "attribute":
       case "near": {
         const a: AttributeTerm = t.kind === "near" ? { ...t, name: "location" } : t;
+        if (a.kind === "attribute" && a.name === CHANGED) return changedCondition(a, now);
         const cond = attributeCondition(a, now);
         return { sql: `n.id ${op} (SELECT a.note_id FROM attributes a WHERE a.name = ? AND ${cond.sql})`, params: [a.name, ...cond.params] };
       }
@@ -1652,6 +1653,8 @@ function fileCondition(t: Term): Cond {
  * never NULL, so that it can be left out inside a group.
  */
 function taskAttributeCondition(t: AttributeTerm | HasTerm, now: Date): Cond {
+  // `changed`: when the task's note changed (the row's note is `n`).
+  if (t.name === CHANGED && t.kind === "attribute") return changedCondition(t, now);
   if (t.name === "due") {
     if (t.kind === "has") return { sql: `t.due IS ${t.negated ? "" : "NOT "}NULL`, params: [] };
     const date = relativeDate(t.value, now) ?? parseDate(t.value);
@@ -1734,6 +1737,32 @@ function nearCondition(place: Location | "here", radius: number): { sql: string;
     sql: `a.value_lat BETWEEN ? AND ? AND (a.value_lat - ?) * (a.value_lat - ?) + (a.value_lon - ?) * (a.value_lon - ?) * ? <= ?`,
     params: [place.lat - band, place.lat + band, place.lat, place.lat, place.lon, place.lon, shrink * shrink, band * band],
   };
+}
+
+/** The name of the built-in term on a note's modification time: `changed>today-7`. */
+const CHANGED = "changed";
+
+/**
+ * `changed<op>date` on a note `n` (a task's note too): when the note's file last changed, by
+ * the server's local time. A date without a time means the whole day (`changed:today`), one with
+ * a time (`2026-12-15 14:30`) that minute. A value that is not a date matches nothing. It takes
+ * the place of an attribute of the same name, which can then not be searched.
+ */
+function changedCondition(t: Extract<Term, { kind: "attribute" }>, now: Date): Cond {
+  const date = relativeDate(t.value, now) ?? parseDate(t.value);
+  if (!date) return { sql: t.negated ? "1" : "0", params: [] };
+  const [y, m, d] = date.slice(0, 10).split("-").map(Number);
+  const [h, min] = date.length > 10 ? date.slice(11).split(":").map(Number) : [0, 0];
+  const lo = new Date(y!, m! - 1, d!, h, min).getTime();
+  const hi = date.length > 10 ? lo + 60_000 : new Date(y!, m! - 1, d! + 1).getTime();
+  const cond: Cond = {
+    "=": { sql: "n.mtime >= ? AND n.mtime < ?", params: [lo, hi] },
+    "<": { sql: "n.mtime < ?", params: [lo] },
+    "<=": { sql: "n.mtime < ?", params: [hi] },
+    ">": { sql: "n.mtime >= ?", params: [hi] },
+    ">=": { sql: "n.mtime >= ?", params: [lo] },
+  }[t.op];
+  return t.negated ? { sql: `NOT (${cond.sql})`, params: cond.params } : cond;
 }
 
 /**

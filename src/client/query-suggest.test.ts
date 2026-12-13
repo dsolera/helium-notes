@@ -34,7 +34,7 @@ describe("search suggestions", () => {
     expect(at("garden")).toBeNull();
     expect(at("")).toBeNull();
     // Asked for: every term, OR only after one.
-    expect(at("", true)?.inserts).toEqual(["is:", "has:", "folder:", "near:", "due:", "status:", "with:"]);
+    expect(at("", true)?.inserts).toEqual(["is:", "has:", "changed:", "folder:", "near:", "due:", "status:", "with:"]);
     expect(at("#garden ", true)?.inserts[0]).toBe("OR");
   });
 

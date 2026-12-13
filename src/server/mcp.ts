@@ -50,6 +50,7 @@ const SEARCH_SYNTAX = `Searches notes, tasks and files with Markling's query syn
 - is:task, is:open, is:done, is:doing, is:cancelled: tasks instead of notes. is:note: every note.
 - folder:Projects: in that folder or below; folder:/ at the top only.
 - is:broken: notes with a link to a missing target; is:unresolved: notes with a [[link]] to a note not written yet.
+- changed>today-7, changed:today, changed<2026-01-01: notes (and their tasks) whose file last changed on, after or before a date.
 - near:45.4642,9.19,500m: notes and tasks with a [location: …] within that distance.
 - #garden OR #work: either term (OR in capitals binds the terms beside it). (#garden is:open) OR #work: parentheses group terms.
 Example: is:open due<today #garden lists the overdue tasks in notes tagged #garden.
