@@ -121,6 +121,21 @@
   line-height: 1.5;
 }
 
+/*
+ * Task checkboxes (in notes, widgets, lists and search results) are a quarter larger on phones,
+ * where they are tapped with a finger, often on the move: every size and offset of a box and its
+ * mark is multiplied by this.
+ */
+:root {
+  --box-scale: 1;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --box-scale: 1.25;
+  }
+}
+
 /* A theme chosen in the menu, for this device only. */
 :root[data-theme="light"] {
   color-scheme: light;
@@ -980,10 +995,10 @@ button.danger {
   position: relative;
   flex: none;
   box-sizing: border-box;
-  width: 0.875em;
-  height: 0.875em;
-  /* On the first line of the text, as in notes. */
-  margin-top: 0.3125em;
+  width: calc(0.875em * var(--box-scale));
+  height: calc(0.875em * var(--box-scale));
+  /* On the first line of the text, as in notes: its middle where a 0.875em box's is. */
+  margin-top: calc(0.75em - 0.4375em * var(--box-scale));
   background: var(--bg);
   border: 2px solid var(--muted);
   border-radius: 0.2em;
@@ -1000,8 +1015,8 @@ button.danger {
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 0.6em;
-  height: 0.6em;
+  width: calc(0.6em * var(--box-scale));
+  height: calc(0.6em * var(--box-scale));
   background: var(--accent-fg);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 12.5 5 5 11-11'/%3E%3C/svg%3E")
     center / contain no-repeat;
@@ -1838,7 +1853,7 @@ button.history-back {
 .markdown ul > li.task-list-item > p:first-child > .task-checkbox:first-child {
   margin-left: -3ch;
   /* The renderer puts a space after the checkbox (markdown.ts): 1ch less to take it back. */
-  margin-right: calc(2ch - 0.875em);
+  margin-right: calc(2ch - 0.875em * var(--box-scale));
 }
 
 /*
@@ -1857,10 +1872,11 @@ button.history-back {
   position: relative;
   display: inline-block;
   font-size: inherit;
-  width: 0.875em;
-  height: 0.875em;
+  width: calc(0.875em * var(--box-scale));
+  height: calc(0.875em * var(--box-scale));
   margin: 0 0.25rem 0 0;
-  vertical-align: -0.0625em;
+  /* Its middle on the capitals' (0.375em up), whatever its size: -0.0625em at 0.875em. */
+  vertical-align: calc(0.375em - 0.4375em * var(--box-scale));
   background: var(--bg);
   border: 2px solid var(--muted);
   border-radius: 0.2em;
@@ -1872,8 +1888,8 @@ button.history-back {
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 0.6em;
-  height: 0.6em;
+  width: calc(0.6em * var(--box-scale));
+  height: calc(0.6em * var(--box-scale));
   background: var(--accent-fg);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 12.5 5 5 11-11'/%3E%3C/svg%3E")
     center / contain no-repeat;
@@ -3819,8 +3835,8 @@ button.icon-only {
   align-items: center;
   justify-content: center;
   width: 44px;
-  /* The checkbox (0.875em, centred) starts at the text's left edge. */
-  margin-left: calc(0.4375em - 22px);
+  /* The checkbox (0.875em, scaled, centred) starts at the text's left edge. */
+  margin-left: calc(0.4375em * var(--box-scale) - 22px);
   cursor: pointer;
 }
 
@@ -3828,8 +3844,8 @@ button.icon-only {
   appearance: none;
   position: relative;
   font-size: inherit;
-  width: 0.875em;
-  height: 0.875em;
+  width: calc(0.875em * var(--box-scale));
+  height: calc(0.875em * var(--box-scale));
   margin: 0;
   background: var(--bg);
   border: 2px solid var(--muted);
@@ -3842,8 +3858,8 @@ button.icon-only {
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 0.6em;
-  height: 0.6em;
+  width: calc(0.6em * var(--box-scale));
+  height: calc(0.6em * var(--box-scale));
   background: var(--accent-fg);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 12.5 5 5 11-11'/%3E%3C/svg%3E")
     center / contain no-repeat;
@@ -4698,8 +4714,8 @@ body:has(.toc) .markdown .list-widget .list-add {
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 0.6em;
-  height: 0.6em;
+  width: calc(0.6em * var(--box-scale));
+  height: calc(0.6em * var(--box-scale));
   background: var(--bg);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E") center / contain no-repeat;
   visibility: visible;
