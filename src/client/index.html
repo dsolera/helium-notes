@@ -44,10 +44,59 @@
       })();
     </script>
     <title>Markling</title>
+    <!--
+      The loading spinner, styled here so it shows before styles.css and the scripts arrive (on a
+      slow connection the page would stay blank). It appears after a short delay, so a fast load
+      never flashes it, and goes when the app draws into #app (main.ts). The page colours are
+      repeated from styles.css (--bg, --muted); the theme chosen on this device is set above.
+    -->
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        background: light-dark(#ffffff, #151617);
+      }
+      .boot-spinner {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        width: 2rem;
+        height: 2rem;
+        margin: -1rem 0 0 -1rem;
+        border: 3px solid light-dark(#d4d7db, #3a3d41);
+        border-top-color: light-dark(#6b7280, #9aa0a8);
+        border-radius: 50%;
+        opacity: 0;
+        animation: boot-fade 0.2s 0.4s forwards, boot-spin 0.8s linear infinite;
+      }
+      @keyframes boot-fade {
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes boot-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-spinner {
+          animation: boot-fade 0.2s 0.4s forwards, boot-spin 3s linear infinite;
+        }
+      }
+    </style>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><div class="boot-spinner" role="status" aria-label="Loading"></div></div>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
