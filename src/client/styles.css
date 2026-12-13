@@ -3874,6 +3874,11 @@ button.icon-only {
  * checkbox (a 44px target, as in query widgets), × at the end to remove it. Ticked items are
  * struck through and dimmed, after the open ones; from five, folded under their count.
  */
+/* Items are short: on a wide screen, × and + stay near them rather than at the column's far edge. */
+.markdown .list-widget {
+  max-width: 40rem;
+}
+
 .markdown .list-widget .list-item {
   display: flex;
   align-items: stretch;
@@ -3911,8 +3916,12 @@ button.icon-only {
   cursor: pointer;
 }
 
-/* With a table of contents, its rail (44px wide on phones) covers the column's last 1.75rem. */
-body:has(.toc) .markdown .list-widget .list-remove {
+/*
+ * With a table of contents, its rail (44px wide on phones) covers the column's last 1.75rem: ×
+ * keeps clear of it, and the add row with it, so + (44px too) stays in line with the ×s.
+ */
+body:has(.toc) .markdown .list-widget .list-remove,
+body:has(.toc) .markdown .list-widget .list-add {
   margin-right: 1.75rem;
 }
 
@@ -4083,12 +4092,12 @@ body:has(.toc) .markdown .list-widget .list-remove {
 
 /*
  * On wider screens the rows of widgets and backlinks fill two columns, left to right then down,
- * so the rows are not mostly empty space. The two rows side by side share their height (the
+ * so the rows are not mostly empty space (not a list block's: one column, in the order written). The two rows side by side share their height (the
  * link fills its row), so their hover backgrounds line up. A tag with nested tags keeps them in
  * its cell, under it.
  */
 @media (min-width: 768px) {
-  .markdown .widget ul.widget-list,
+  .markdown .widget:not(.list-widget) ul.widget-list,
   .markdown .widget > ul.widget-tags,
   .backlinks .item-list {
     display: grid;
@@ -4101,7 +4110,7 @@ body:has(.toc) .markdown .list-widget .list-remove {
     grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
   }
 
-  .markdown .widget ul.widget-list > li:not(.widget-task),
+  .markdown .widget:not(.list-widget) ul.widget-list > li:not(.widget-task),
   .backlinks .item-list > li {
     display: flex;
     flex-direction: column;
@@ -4112,7 +4121,7 @@ body:has(.toc) .markdown .list-widget .list-remove {
    * space above is what centres one line in the 44px row, so a row holding only a name is
    * centred too.
    */
-  .markdown .widget ul.widget-list > li:not(.widget-task) > a,
+  .markdown .widget:not(.list-widget) ul.widget-list > li:not(.widget-task) > a,
   .backlinks .item-list > li > a {
     flex: 1;
     justify-content: flex-start;
