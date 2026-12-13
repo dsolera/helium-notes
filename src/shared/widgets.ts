@@ -5,7 +5,7 @@
  * and the client code that fills them (widget-view.ts). Each kind's settings are described once
  * (WIDGET_SETTINGS), for the parser, the Help dialog and the editor's widget tools.
  *
- *     ```query title="This week" limit=5 show=tasks sort=name open=line changed=no
+ *     ```query title="This week" limit=5 show=tasks sort=name open=line changed=no group=note
  *     is:open due<=today+7
  *     ```
  *
@@ -43,6 +43,8 @@ export interface QueryWidget {
    * setting, only when sorted by it (`sort=modified`).
    */
   changed: boolean;
+  /** `group=note`: the tasks under a heading for each note they are in, instead of one list. */
+  group: "note" | null;
 }
 
 export const OPENS = ["top", "line"] as const;
@@ -173,6 +175,14 @@ const QUERY_SETTINGS: readonly SettingSpec[] = [
     ],
     unset: "Default",
     help: "whether notes say when they last changed; yes with sort=modified",
+  },
+  {
+    name: "group",
+    label: "Group tasks",
+    type: "choice",
+    values: [{ value: "note", label: "By note" }],
+    unset: "No",
+    help: "tasks under a heading for each note",
   },
 ];
 
@@ -313,6 +323,7 @@ export function parseWidget(info: string, body: string): { widget: QueryWidget }
     sort,
     open: OPENS.find((v) => v === s.open) ?? "top",
     changed: s.changed ? s.changed === "yes" : sort === "modified",
+    group: s.group === "note" ? "note" : null,
   };
   if (!widget.query) return { error: "No query: write it on the lines inside the block" };
   return { widget };

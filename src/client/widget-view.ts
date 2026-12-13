@@ -284,31 +284,40 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, ret
 }
 
 function drawQuery(el: HTMLElement, w: QueryWidget, options: WidgetOptions, title: HTMLElement | null, body: SearchResponse): void {
-  const groups: [string, HTMLLIElement[], boolean][] = [];
+  /** Each group: its name, its lists (one, or one per note), how many rows, and whether more were found. */
+  const groups: { name: string; lists: HTMLElement[]; count: number; more: boolean }[] = [];
+  const list = (name: string, rows: HTMLLIElement[]) => h("ul", { class: "item-list widget-list", "aria-label": name }, ...rows);
   if (w.show === null || w.show === "notes") {
     const notes = rowsShown(body.results, body.more, w.limit, options.path);
     const rows = notes.rows.map((r) => noteItem(r, w.changed ? [changedLabel(r.modified)] : [], w.open === "line" ? (r.line ?? undefined) : undefined));
-    groups.push(["Notes", rows, notes.more]);
+    groups.push({ name: "Notes", lists: [list("Notes", rows)], count: rows.length, more: notes.more });
   }
   if (w.show === null || w.show === "tasks") {
     const tasks = rowsShown(body.tasks, body.moreTasks, w.limit, null);
-    groups.push(["Tasks", tasks.rows.map((t) => taskRow(t, el, w, options)), tasks.more]);
+    // With group=note, a heading and a list for each note, in the order its first task was found.
+    const byNote = new Map<string, TaskResult[]>();
+    for (const t of tasks.rows) byNote.set(t.path, [...(byNote.get(t.path) ?? []), t]);
+    const lists =
+      w.group === "note"
+        ? [...byNote.values()].flatMap((rows) => [
+            h("p", { class: "widget-note" }, h("a", { href: noteUrl(rows[0]!.path), "data-nav": true, title: rows[0]!.folder ? `${rows[0]!.folder}/${rows[0]!.name}` : rows[0]!.name }, rows[0]!.name)),
+            list(rows[0]!.name, rows.map((t) => taskRow(t, el, w, options))),
+          ])
+        : [list("Tasks", tasks.rows.map((t) => taskRow(t, el, w, options)))];
+    groups.push({ name: "Tasks", lists, count: tasks.rows.length, more: tasks.more });
   }
   if (w.show === null || w.show === "files") {
     const files = rowsShown(body.files, body.moreFiles, w.limit, null);
-    groups.push(["Files", files.rows.map(fileItem), files.more]);
+    groups.push({ name: "Files", lists: [list("Files", files.rows.map(fileItem))], count: files.rows.length, more: files.more });
   }
 
-  const shown = groups.filter(([, rows]) => rows.length > 0);
+  const shown = groups.filter((g) => g.count > 0);
   const onlySelf = (w.show === null || w.show === "notes") && body.results.some((r) => r.path === options.path);
   const empty = onlySelf ? "Only this note matches" : "Nothing matches";
-  const more = groups.some(([, , m]) => m);
+  const more = groups.some((g) => g.more);
   el.replaceChildren(
     ...(title ? [title] : []),
-    ...shown.flatMap(([name, rows]) => [
-      ...(shown.length > 1 ? [h("p", { class: "widget-group" }, name)] : []),
-      h("ul", { class: "item-list widget-list", "aria-label": name }, ...rows),
-    ]),
+    ...shown.flatMap((g) => [...(shown.length > 1 ? [h("p", { class: "widget-group" }, g.name)] : []), ...g.lists]),
     // Without a title, the query says what found nothing. When the note the widget sits in was
     // the only match, left out, it says so: "Nothing" would be wrong.
     ...(shown.length === 0 ? [h("p", { class: "widget-status muted" }, ...(title ? [`${empty}.`] : [`${empty} `, h("code", {}, w.query), "."]))] : []),
@@ -342,7 +351,7 @@ function taskRow(task: TaskResult, el: HTMLElement, w: QueryWidget, options: Wid
       "a",
       { href: noteUrl(task.path) + lineAnchor(w.open === "line" ? task.line : undefined), "data-nav": true, class: taskResultClass(task.state) },
       h("span", { class: "item-head" }, h("span", { class: "task-text" }, ...markedText(task.text))),
-      taskDetails(task),
+      taskDetails(task, w.group !== "note"),
     ),
   );
 }

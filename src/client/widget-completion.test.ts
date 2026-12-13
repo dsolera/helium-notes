@@ -90,7 +90,7 @@ describe("widget kinds and languages after a fence", () => {
 
 describe("settings on a widget's opening line", () => {
   const C = "Configure…";
-  const query = ["title=", "limit=", "show=", "sort=", "open=", "changed="];
+  const query = ["title=", "limit=", "show=", "sort=", "open=", "changed=", "group="];
 
   test("after a space, the ones not written yet; a word narrows them", () => {
     expect(suggest("```query |\n#x\n```")).toEqual([...query, C]);

@@ -210,15 +210,15 @@ const DUE_LABEL: Record<DueState, string> = { overdue: " (overdue)", today: " (t
  * task that repeats (a due date and a `repeat` Markling reads: shared/repeat.ts), how it repeats,
  * as written: ticking it adds the next one.
  */
-export function taskDetails(task: TaskResult): HTMLElement {
+export function taskDetails(task: TaskResult, withNote = true): HTMLElement {
   const due = !isOpen(task.state) || task.due === null ? null : dueState(task.due, new Date());
   const repeats = isOpen(task.state) && task.due && task.repeat && parseRepeat(task.repeat) ? task.repeat : null;
   return h(
     "span",
     { class: "item-text" },
-    task.name,
-    task.folder && ` · ${task.folder}`,
-    task.due && " · ",
+    withNote && task.name,
+    withNote && task.folder && ` · ${task.folder}`,
+    withNote && task.due && " · ",
     task.due && h("span", { class: due ? `task-due due-${due}` : "task-due" }, `due ${task.due}${due ? DUE_LABEL[due] : ""}`),
     repeats && " · ",
     repeats && h("span", { class: "task-repeat" }, repeats),

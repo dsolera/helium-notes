@@ -3787,6 +3787,18 @@ button.icon-only {
   font-size: 0.875rem;
 }
 
+/* group=note: the note's name above its tasks. */
+.markdown .widget .widget-note {
+  margin: 0;
+  padding: 0.5rem 0 0.125rem;
+  font-weight: var(--weight-strong);
+}
+
+.markdown .widget .widget-note a {
+  color: inherit;
+  text-decoration: none;
+}
+
 .markdown .widget .widget-status {
   padding: 0.5rem 0;
 }
