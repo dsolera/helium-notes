@@ -223,6 +223,52 @@ describe("saving", () => {
   });
 });
 
+describe("list blocks (POST /api/note/list)", () => {
+  function post(path: string, body: unknown, withSession = true): Promise<Response> {
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (withSession) headers.Cookie = cookie;
+    return Promise.resolve(api.fetch(new Request(`http://markling.test/api/note/list?path=${q(path)}`, { method: "POST", headers, body: JSON.stringify(body) }), {}));
+  }
+  const LIST = "# Groceries\n\n```list\n- [ ] Milk\n- [x] Bread\n```\n";
+
+  test("ticks, adds and removes items on the note as it is, without a version", async () => {
+    await writeFile(join(dataDir, "notes", "Groceries.md"), LIST);
+    let res = await post("Groceries", { block: 0, op: "check", item: 0, text: "Milk" });
+    expect(res.status).toBe(200);
+    let body = (await res.json()) as { content: string; version: string };
+    expect(body.content).toBe(LIST.replace("- [ ] Milk", "- [x] Milk"));
+    expect(body.version).toBe(noteVersion(body.content));
+    expect(await readFile(join(dataDir, "notes", "Groceries.md"), "utf8")).toBe(body.content);
+    // Changed elsewhere meanwhile: the change is still made, on the file as it is.
+    await writeFile(join(dataDir, "notes", "Groceries.md"), `Shopping on Saturday\n${body.content}`);
+    res = await post("groceries", { block: 0, op: "add", text: "Eggs" });
+    body = (await res.json()) as { content: string; version: string };
+    expect(body.content).toBe(`Shopping on Saturday\n${LIST.replace("- [ ] Milk", "- [x] Milk").replace("- [x] Bread\n", "- [x] Bread\n- [ ] Eggs\n")}`);
+    res = await post("Groceries", { block: 0, op: "clear" });
+    expect(((await res.json()) as { removed: unknown }).removed).toEqual([{ at: 0, line: "- [x] Milk" }, { at: 1, line: "- [x] Bread" }]);
+    expect(await readFile(join(dataDir, "notes", "Groceries.md"), "utf8")).toBe("Shopping on Saturday\n# Groceries\n\n```list\n- [ ] Eggs\n```\n");
+    // Its words are found; it has no tasks.
+    const found = (await (await get("/api/search?q=eggs")).json()) as { results: { path: string; line: number }[]; tasks: unknown[] };
+    expect(found.results.map((n) => [n.path, n.line])).toEqual([["Groceries", 4]]);
+    expect(found.tasks).toEqual([]);
+  });
+
+  test("refuses an item gone (with the note), a block or note not there, bad bodies, and no session", async () => {
+    await writeFile(join(dataDir, "notes", "Groceries.md"), LIST);
+    const gone = await post("Groceries", { block: 0, op: "check", item: 0, text: "Cheese" });
+    expect(gone.status).toBe(409);
+    expect(((await gone.json()) as { content: string }).content).toBe(LIST);
+    expect((await post("Groceries", { block: 1, op: "clear" })).status).toBe(404);
+    expect((await post("Nowhere", { block: 0, op: "clear" })).status).toBe(404);
+    expect((await post("Groceries", { block: 0, op: "add", text: " " })).status).toBe(400);
+    expect((await post("Groceries", { block: -1, op: "clear" })).status).toBe(400);
+    expect((await post("Groceries", { op: "clear" })).status).toBe(400);
+    expect((await post("Groceries", { block: 0, op: "clear" }, false)).status).toBe(401);
+    expect((await post("../outside", { block: 0, op: "clear" })).status).toBe(404);
+    expect(await readFile(join(dataDir, "notes", "Groceries.md"), "utf8")).toBe(LIST);
+  });
+});
+
 describe("files", () => {
   test("serves an attachment with its type and protective headers", async () => {
     const res = await get(`/api/file?path=${q("Projects/Attachments/seedlings.png")}`);

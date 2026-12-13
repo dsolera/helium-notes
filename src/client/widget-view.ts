@@ -1,12 +1,14 @@
 /**
  * Widgets in view mode (Requirements: 27–28): each placeholder the renderer leaves for a
- * ```query or ```tags block (markdown.ts) is filled once the note is on the page.
+ * ```query, ```tags or ```list block (markdown.ts) is filled once the note is on the page.
  *
  * - Query: the results of its query, from the same search API and in the same rows as the
  *   search page, compact: no snippets. The note it sits in is left out of its notes (Home is not
  *   listed in its own "Recently changed"); that note's tasks are not. Open tasks can be ticked from the widget; the task's
  *   note is saved with the same version check as any save.
  * - Tags: every tag with its number of notes, nested tags under their parents.
+ * - List: a list block's items, to tick, add and remove (list-view.ts); drawn at once from the
+ *   block itself, nothing fetched.
  *
  * A widget is drawn at once from its last results on this device (widget-cache.ts), or as grey
  * bars the first time, then filled with fresh results, redrawn only when they changed, so the
@@ -31,6 +33,7 @@ import { fileItem, lineAnchor, markedText, noteItem, taskDetails, taskResultClas
 import { isOpen } from "../shared/task-state";
 import { setTask } from "./tasks";
 import { localDate } from "../shared/values";
+import { drawList, type ListViewOptions } from "./list-view";
 
 let parser: ReturnType<typeof createParser> | null = null;
 
@@ -53,6 +56,8 @@ export interface WidgetOptions {
    * line (from 0): the note view opens the editor there, with the Widget dialog.
    */
   onFix?: (line: number) => void;
+  /** Applies a change to a list block of the note shown (list-view.ts); without it, lists are read only. */
+  onListOp?: ListViewOptions["onListOp"];
 }
 
 /** The results each widget shows, as the server answered them: unchanged results are not drawn again. */
@@ -141,7 +146,7 @@ function failed(el: HTMLElement, title: HTMLElement | null, kind: string, err: u
  * the widget sits under (h2 with none above it, the level after a note's title; h6 at most), so
  * it fits the note's outline. Its text links to `href`, the widget's search.
  */
-function widgetTitle(el: HTMLElement, text: string | null, href: string): HTMLElement | null {
+function widgetTitle(el: HTMLElement, text: string | null, href: string | null): HTMLElement | null {
   if (text === null) return null;
   const root = el.closest(".markdown") ?? el.parentElement;
   // The preview, away from the note, is told the level of the heading above (`data-above`).
@@ -153,7 +158,7 @@ function widgetTitle(el: HTMLElement, text: string | null, href: string): HTMLEl
     above = Number(heading.tagName[1]);
   }
   const level = Math.min(6, above + 1) as 2 | 3 | 4 | 5 | 6;
-  return h(`h${level}` as const, { class: "widget-title" }, h("a", { href, "data-nav": true }, text));
+  return h(`h${level}` as const, { class: "widget-title" }, href === null ? text : h("a", { href, "data-nav": true }, text));
 }
 
 /** Fills every widget placeholder in `root`, each on its own. */
@@ -163,6 +168,10 @@ export function fillWidgets(root: HTMLElement, options: WidgetOptions): void {
   for (const el of widgets) {
     const info = el.dataset.info ?? "";
     const text = el.dataset.query ?? "";
+    if (el.dataset.kind === "list") {
+      drawListWidget(el, options);
+      continue;
+    }
     if (el.dataset.kind === "tags") {
       const parsed = parseTagsWidget(info, text);
       if ("error" in parsed) showError(el, "Tags widget", parsed.error, options);
@@ -173,6 +182,11 @@ export function fillWidgets(root: HTMLElement, options: WidgetOptions): void {
     if ("error" in parsed) showError(el, "Query widget", parsed.error, options);
     else void fill(el, parsed.widget, options);
   }
+}
+
+/** A list block (list-view.ts), drawn from the block itself: at once, and again after each change. */
+export function drawListWidget(el: HTMLElement, options: WidgetOptions): void {
+  drawList(el, { ...options, onError: (e, kind, error) => showError(e, kind, error, options), title: (e, title) => widgetTitle(e, title, null)! });
 }
 
 /** A block the widget cannot read: what is wrong, and Fix… to open it in the Widget dialog. */

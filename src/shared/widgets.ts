@@ -1,6 +1,6 @@
 /**
- * Widgets (Requirements: 27–28): fenced code blocks in the `query` or `tags` language, with a
- * few settings on the opening line. In other Markdown editors they stay readable code blocks.
+ * Widgets (Requirements: 27–28, 49): fenced code blocks in the `query`, `tags` or `list` language,
+ * with a few settings on the opening line. In other Markdown editors they stay readable code blocks.
  * Shared by the renderer (which leaves a placeholder), the index (which leaves their text out)
  * and the client code that fills them (widget-view.ts). Each kind's settings are described once
  * (WIDGET_SETTINGS), for the parser, the Help dialog and the editor's widget tools.
@@ -15,7 +15,7 @@
  */
 import { parseSort, type Sort } from "./query";
 
-export const WIDGET_KINDS = ["query", "tags"] as const;
+export const WIDGET_KINDS = ["query", "tags", "list"] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
 /** What a query widget shows: one group of results, or (null) every group the search page would. */
@@ -202,8 +202,47 @@ const TAGS_SETTINGS: readonly SettingSpec[] = [
   },
 ];
 
+/** From this many ticked items, a list block (`done=fold`) folds them under their count. */
+export const DONE_FOLD_MIN = 5;
+
+/** A list block's settings (list-block.ts). */
+export const LIST_SETTINGS: readonly SettingSpec[] = [
+  { name: "title", label: "Title", type: "text", example: "Groceries", help: "a title: a heading one level below the one above the list" },
+  {
+    name: "done",
+    label: "Ticked",
+    type: "choice",
+    values: [
+      { value: "fold", label: "Folded from five" },
+      { value: "show", label: "Shown" },
+      { value: "hide", label: "Hidden" },
+    ],
+    default: "fold",
+    help: `ticked items, after the open ones: folded under their count from ${DONE_FOLD_MIN}, all shown, or only counted`,
+  },
+  {
+    name: "add",
+    label: "Add field",
+    type: "choice",
+    values: [
+      { value: "yes", label: "Yes" },
+      { value: "no", label: "No" },
+    ],
+    default: "yes",
+    help: "a field to add items",
+  },
+  {
+    name: "sort",
+    label: "Sort",
+    type: "choice",
+    values: [{ value: "name", label: "Name" }],
+    unset: "As written",
+    help: "items by name; as written otherwise",
+  },
+];
+
 /** Each kind's settings, in the order they are written. */
-export const WIDGET_SETTINGS: Record<WidgetKind, readonly SettingSpec[]> = { query: QUERY_SETTINGS, tags: TAGS_SETTINGS };
+export const WIDGET_SETTINGS: Record<WidgetKind, readonly SettingSpec[]> = { query: QUERY_SETTINGS, tags: TAGS_SETTINGS, list: LIST_SETTINGS };
 
 /** A setting as Help shows it: `title="This week"`, `limit=10`, `sort=relevance|name|modified`. */
 export function settingExample(spec: SettingSpec): string {
@@ -237,7 +276,11 @@ function settingValue(spec: SettingSpec, value: string): { value: string } | { e
  * text that is not a setting, an unknown setting, a bad value.
  */
 export function readSettings(kind: WidgetKind, info: string): { settings: Record<string, string> } | { error: string } {
-  const specs = WIDGET_SETTINGS[kind];
+  return readSettingsFrom(WIDGET_SETTINGS[kind], info);
+}
+
+/** readSettings, with the settings described by `specs`. */
+export function readSettingsFrom(specs: readonly SettingSpec[], info: string): { settings: Record<string, string> } | { error: string } {
   const settings: Record<string, string> = {};
   let rest = info.trim().replace(/^\S+\s*/, "");
   while (rest) {

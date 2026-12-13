@@ -1,27 +1,21 @@
 # Shopping list
 
-[tasks: done last]
+Each aisle is a list block: tick items in view mode and they move under the open ones at once; add one in the field under its list, or remove it with ×. Written in the order of the shop's aisles, so unticked items go back to their place, ready for next week. From five, ticked items fold under their count, as in the pantry.
 
-Written in the order of the shop's aisles: ticked items move to the end of their list, and go back to their place when unticked, ready for next week. From five, they fold under their count, as in the pantry.
-
-## Fruit and vegetables
-
-* [x] Basil, for the [[Pasta al pomodoro]]
+```list title="Fruit and vegetables"
+* [x] Basil, for the pasta al pomodoro
 * [ ] Lemons
-* [ ] Apples
-  * [x] Two green
-  * [ ] Four red
+* [ ] Apples, four red
 * [x] Garlic
+```
 
-## Bakery and dairy
-
+```list title="Bakery and dairy"
 * [ ] Bread
 * [x] Milk
 * [ ] Butter
-* [-] Cream: still some at home
+```
 
-## Pantry
-
+```list title="Pantry"
 * [ ] Spaghetti, 400 g
 * [x] Rice
 * [ ] Peeled tomatoes, 800 g
@@ -30,5 +24,6 @@ Written in the order of the shop's aisles: ticked items move to the end of their
 * [ ] Coffee
 * [x] Sugar
 * [x] Flour
+```
 
 #home

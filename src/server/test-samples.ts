@@ -1,8 +1,8 @@
 /**
  * The sample notes (samples/notes) as a test fixture. Tests pin names, tasks and dates in them,
  * so two samples are left out: the Widget playground, whose tasks are meant to be overdue or due
- * soon and whose widgets are for trying things by hand, and the Shopping list, a list of tasks to
- * tick by hand (closed tasks last) that would change the counts pinned. Home, whose guide holds
+ * soon and whose widgets are for trying things by hand, and the Shopping list, list blocks to
+ * tick by hand, whose words would change the counts pinned. Home, whose guide holds
  * tasks to try and a link to a missing note, is replaced with the widgets alone (HOME_CONTENT).
  */
 import { cp, writeFile } from "node:fs/promises";

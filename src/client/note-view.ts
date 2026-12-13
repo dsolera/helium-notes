@@ -27,7 +27,9 @@ import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, typ
 import { setTask } from "./tasks";
 import { localDate } from "../shared/values";
 import { articleSource, createToc, editorSource, headingAt, scrollToHeading, type Toc } from "./toc";
-import { fillWidgets } from "./widget-view";
+import { drawListWidget, fillWidgets } from "./widget-view";
+import { applyListOp, listBlocks, type ListOp, type ListOpResult } from "../shared/list-block";
+import { createParser, type Parser } from "../shared/markdown-parse";
 import { keptWidgetsLoaded, loadKeptWidgets } from "./widget-cache";
 import { locate, type Locating } from "./geolocation";
 import { formatLocation } from "../shared/location";
@@ -36,6 +38,7 @@ import { showToast, type Toast } from "./toast";
 import type { NoteEntry, View, ViewContext } from "./views";
 
 let render: ReturnType<typeof createRenderer> | null = null;
+let listParser: Parser | null = null;
 
 /** How often an open note, while on screen, asks whether it was changed elsewhere (Requirements: 6). */
 const CHECK_MS = 60_000;
@@ -154,13 +157,6 @@ const STATUS: Record<SaveState, string> = {
  */
 const DONE_WAIT_MS = 5000;
 
-/**
- * How long a task ticked in a list with closed tasks last stays in place before the list is
- * drawn again in order (Requirements: 45): long enough to see the tick, short enough for a
- * shopping list. Widgets keep theirs longer (KEEP_MS), as the task leaves them.
- */
-const DONE_LAST_MS = 1500;
-
 /** The save state, in short, next to the Done check mark. Saving shows as a dot on the icon. */
 const STATUS_LABEL: Partial<Record<SaveState, string>> = {
   offline: "Offline",
@@ -228,8 +224,6 @@ export function noteView(path: string, ctx: ViewContext): View {
   /** The table of contents, in view mode and while editing (toc.ts). */
   let toc: Toc | null = null;
   let closed = false;
-  /** The source lines of the lists whose folded closed tasks the reader opened (showView). */
-  const openFolds = new Set<string>();
   /** The version drawn from the copy kept on this device while the server is asked (drawKept), else null. */
   let provisional: string | null = null;
   /** Whether the server has answered for the note (load). */
@@ -262,7 +256,10 @@ export function noteView(path: string, ctx: ViewContext): View {
     delete action.dataset.state;
     status.textContent = "";
     action.onclick =
-      kind === "edit" ? () => void edit(note?.content ?? blank, note?.version ?? null, note?.content ?? blank) : () => void done();
+      kind === "edit"
+        ? // After the list changes on their way (changeList): the editor starts from the version they make.
+          () => void listQueue.then(() => edit(note?.content ?? blank, note?.version ?? null, note?.content ?? blank))
+        : () => void done();
   }
 
   function message(text: string, buttons: [string, () => void][] = [], kind = "notice"): void {
@@ -489,13 +486,6 @@ export function noteView(path: string, ctx: ViewContext): View {
     article.addEventListener("change", (event) => {
       const box = event.target;
       if (box instanceof HTMLInputElement && box.classList.contains("task-checkbox")) void toggleTask(article, box);
-    });
-    // Folded closed tasks (Requirements: 45) opened by the reader stay open when the note is drawn
-    // again, after a tick: known by their list's source line. `toggle` does not bubble.
-    article.querySelectorAll<HTMLDetailsElement>(".done-fold > details").forEach((fold) => {
-      const list = fold.closest<HTMLElement>("ul[data-line]")?.dataset.line ?? "";
-      fold.open = openFolds.has(list);
-      fold.addEventListener("toggle", () => (fold.open ? openFolds.add(list) : openFolds.delete(list)));
     });
     const linked = kept ? null : backlinksSection();
     const footer = noteFooter(note!.modified);
@@ -977,7 +967,101 @@ export function noteView(path: string, ctx: ViewContext): View {
       fixLine = line;
       action.click();
     },
+    onListOp: (el: HTMLElement, block: number, op: ListOp) => changeList(el, block, op),
   };
+
+  /** Changes to list blocks sent and not answered yet, sent one after the other (changeList). */
+  let listQueue: Promise<void> = Promise.resolve();
+  let listPending = 0;
+  /** The note as the server last had it, before the changes being sent; null when none are. */
+  let listConfirmed: Note | null = null;
+  /** Whether a change in the current run failed: the note goes back to listConfirmed. */
+  let listFailed: unknown = null;
+  /** Names this view's list changes, so a run of them makes one version in the history. */
+  const listEditId = "list-" + Math.random().toString(36).slice(2, 12);
+
+  /**
+   * A change to a list block from view mode (Requirements: 49): made at once on the note shown,
+   * the list drawn again in place (a ticked item moves at once; the add field keeps the focus),
+   * then sent to the server, which makes it on the file as it is then (list-block.ts). Changes are
+   * sent in order; once all are answered, a note the server has otherwise (changed elsewhere
+   * meanwhile) is drawn again, and a failed run puts the note back as the server has it, with why.
+   * Null (nothing done) while editing or before the server has answered for the note.
+   */
+  function changeList(el: HTMLElement, block: number, op: ListOp): ListOpResult | null {
+    if (!note || editor || closed || provisional !== null) return null;
+    listParser ??= createParser();
+    const before = note.content;
+    const result = applyListOp(listParser, before, block, op);
+    if (!result.ok) {
+      void reloadNote();
+      return null;
+    }
+    if (result.content === before) return result;
+    listConfirmed ??= note;
+    note = { ...note, content: result.content };
+    redrawList(el, block, before, result.content);
+    listPending++;
+    listQueue = listQueue.then(async () => {
+      try {
+        const saved = await api<{ content: string; version: string; modified: number }>("POST", `/api/note/list?path=${enc}`, { block, edit: listEditId, ...op });
+        if (--listPending > 0 || listFailed) return finishList();
+        const shown = note!.content;
+        note = { content: saved.content, version: saved.version, modified: saved.modified };
+        listConfirmed = null;
+        void keepNote(path, note, false);
+        // Changed elsewhere too: the note as the server has it.
+        if (saved.content !== shown && !editor && !closed) redraw();
+      } catch (err) {
+        listPending--;
+        listFailed ??= err;
+        finishList();
+      }
+    });
+    return result;
+  }
+
+  /** At the end of a run of list changes where one failed: the note as the server has it, and why. */
+  function finishList(): void {
+    if (listPending > 0 || !listFailed) return;
+    const err = listFailed;
+    listFailed = null;
+    if (listConfirmed) note = listConfirmed;
+    listConfirmed = null;
+    if (!editor && !closed) redraw();
+    if (err instanceof ApiError && (err.status === 409 || err.status === 404)) showToast("The list changed somewhere else: here it is as it is now.");
+    else message(`The list could not be saved: ${errorMessage(err)}`, [], "error");
+    // Changes sent after the one that failed may have been made: the note as the server has it.
+    void reloadNote();
+  }
+
+  /** The note drawn again where the reader is. */
+  function redraw(): void {
+    const y = window.scrollY;
+    showView();
+    window.scrollTo(0, y);
+  }
+
+  /**
+   * A list block drawn again after a change, in place, and the source lines of what follows it
+   * in the note moved by the lines it gained or lost, so ticking a task below it, or a link to a
+   * line, still finds the right line.
+   */
+  function redrawList(el: HTMLElement, block: number, before: string, after: string): void {
+    const token = listBlocks(listParser!.parse(after, {}))[block];
+    if (!token) return redraw();
+    el.dataset.query = token.content;
+    const delta = after.split("\n").length - before.split("\n").length;
+    const from = Number(el.dataset.line);
+    const article = el.closest("article");
+    if (delta && article) {
+      for (const node of article.querySelectorAll<HTMLElement>("[data-line]")) {
+        const line = Number(node.dataset.line);
+        if (Number.isInteger(line) && line > from) node.dataset.line = String(line + delta);
+      }
+    }
+    drawListWidget(el, widgetOptions);
+  }
 
   /**
    * Shows the note's latest version where the reader is, after a task in it was ticked from a
@@ -998,27 +1082,10 @@ export function noteView(path: string, ctx: ViewContext): View {
     }
   }
 
-  let redrawTimer: ReturnType<typeof setTimeout> | undefined;
-
-  /**
-   * After a task was ticked in a list with closed tasks last (Requirements: 45): the note is
-   * drawn again, where it was, once nothing has been ticked for DONE_LAST_MS, so the task is
-   * seen ticked before it moves, and ticking several in a row does not move the next one away.
-   * Not while a tick is being saved, while editing or once the note is left.
-   */
-  function redrawLater(article: HTMLElement): void {
-    clearTimeout(redrawTimer);
-    redrawTimer = setTimeout(() => {
-      if (editor || closed || !article.isConnected) return;
-      if (article.querySelector(".task-checkbox:disabled")) return redrawLater(article);
-      const y = window.scrollY;
-      showView();
-      window.scrollTo(0, y);
-    }, DONE_LAST_MS);
-  }
-
   /** Checks or unchecks a task in view mode and saves the note (Requirements: 11). */
   async function toggleTask(article: HTMLElement, box: HTMLInputElement): Promise<void> {
+    // After the list changes on their way (changeList), so the save starts from their version.
+    if (listPending > 0) await listQueue;
     const next = note && setTask(note.content, Number(box.dataset.line), box.checked, localDate(new Date()));
     if (!note || next === null) {
       box.checked = !box.checked;
@@ -1032,10 +1099,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       const boxOnly = !box.dataset.state && next === setTask(note.content, Number(box.dataset.line), box.checked);
       note = { content: next, version, modified };
       void keepNote(path, note, false);
-      // In a list with closed tasks last, the task stays where it was a moment, then moves.
-      const moves = box.closest(".done-last") !== null;
-      if (moves) redrawLater(article);
-      if (boxOnly || moves) {
+      if (boxOnly) {
         // The note's own widgets may list this task: show them as saved (the index already is).
         fillWidgets(article, widgetOptions);
         boxes.forEach((b) => (b.disabled = false));
@@ -1605,7 +1669,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   async function checkForChanges(): Promise<void> {
     const s = saver;
     if (closed || checking || document.visibilityState !== "visible" || navigator.onLine === false) return;
-    if (s ? s.busy || s.current === "conflict" : !note) return;
+    // List changes on their way: the version known is about to change.
+    if (s ? s.busy || s.current === "conflict" : !note || listPending > 0) return;
     const known = s ? s.version : note!.version;
     checking = true;
     let version: string | null;
@@ -1623,7 +1688,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       checking = false;
     }
     // Saved, edited or reloaded here meanwhile: this answer may be about an older state.
-    if (closed || saver !== s || (s ? s.busy || s.version !== known : note?.version !== known)) return;
+    if (closed || saver !== s || (s ? s.busy || s.version !== known : note?.version !== known || listPending > 0)) return;
     if (version === known || version === noticed) return;
     noticed = version;
     if (s && !s.isSaved) {

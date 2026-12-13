@@ -52,7 +52,6 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 21. Special attributes:
     * `due` sets a due date; suggestions in the editor (Today, Tomorrow, working days, In a week, In a month, Pick a date…), coloured by how soon outside the editor.
     * `repeat` (`daily`… `every N …`, `weekdays`, days of the week; suggestions and a Custom… dialog): ticking keeps the task and adds the next one under it.
-    * `tasks: done last` on a note: closed tasks shown last (45).
     * `location` (`lat, lon`, five decimals): the phone toolbar's pin writes the device's position (HTTPS only); in view mode it opens a map (Google Maps, or `maps` in settings).
     * Open tasks overdue or due today: a dot on the menu button and favicon, a Due item in the menu, the count in the title and the app badge. Tasks only, never a note's own due date; on the device's date.
     * Daily Web Push notification of tasks due at `notifications.time` (server's `TZ`), all in Settings → Notifications (the time, this device's switch, Send now); subscriptions end with the session.
@@ -70,7 +69,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Widgets
 
-27. Fenced blocks rendered in view mode: `query` (any search; settings for title, limit, group, sort, where rows open, whether rows say when they changed, tasks grouped by note; tasks tickable, staying a few seconds after ticking; its own note left out), Todo (`is:open`), `tags` (counts, nested, include/exclude, title linking to their search). No frame; title only when set, one heading level below. Drawn at once from their last results on the device. One description of the settings feeds the parser, Help, editor suggestions (never on a bare fence) and the Widget dialog with a live preview; Fix… on a widget with an error.
+27. Fenced blocks rendered in view mode: `query` (any search; settings for title, limit, group, sort, where rows open, whether rows say when they changed, tasks grouped by note; tasks tickable, staying a few seconds after ticking; its own note left out), Todo (`is:open`), `tags` (counts, nested, include/exclude, title linking to their search), `list` (49). No frame; title only when set, one heading level below. Drawn at once from their last results on the device. One description of the settings feeds the parser, Help, editor suggestions (never on a bare fence) and the Widget dialog with a live preview (query and tags only); Fix… on a widget with an error.
 28. Widgets are fixed, built-in features with parameters, not scripts.
 
 ### Attachments
@@ -110,9 +109,9 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 44. YAML frontmatter at the very top (`---`, a mapping, errors allowed, `---` or `...`) is data only: its simple values shown at the top as one wrapping block of attribute and tag pills, the rest hidden; keys are note attributes (spaces as `-`, values as written), `tags`/`tag` its hashtags; other values hidden but searchable; values never parsed as Markdown; no key changes behaviour (special attributes keep theirs); never written by Markling; anything else stays Markdown. Built (0.78.0; one block, no fold, 0.78.1).
 
-### Closed tasks last (built)
+### Closed tasks last (withdrawn)
 
-45. `[tasks: done last]` on a note (or `tasks: done last` in its frontmatter): every bulleted list shows its open items first (open, in progress, plain), then its done and cancelled tasks, each group in the note's order (unticking puts a task back in its place); items move with their sub-items, sub-lists ordered too; numbered lists unchanged; view mode and offline only, the file never reordered; a tick stays a moment, then moves (several ticks move together); from five closed items they fold under `N done`, closed at first, kept open once opened, opened by a link to a line in it. Built (0.79.0; fold 0.79.1).
+45. Withdrawn (0.93.0): `[tasks: done last]` is an attribute like any other, changing nothing; replaced by list blocks (49).
 
 ### Diagrams (built)
 
@@ -125,6 +124,10 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 ### Math and calculations (built)
 
 48. Math, opt-in (`math.enabled`, or its Settings switch; off, shown as written; the files the same): LaTeX formulas `$…$` (a `$` before a non-space, closed by the next `$`, after a non-space, not before a digit, same line, else text; `\$` a dollar), `$$ … $$` lines and ```` ```math ```` typeset as MathML (the one font, symbols from the device's math font; no links, styles, scripts; macros per note; unreadable, as written with the reason); ```` ```calc ```` lines evaluated in order (mathjs syntax, units, `%`, variables and functions through the note, `#` comments, `precision=2`), each typeset with its result, errors per line; `` `=expr` `` inline values; numeric attributes as variables. Results never written. Editor colours both. MCP: instructions, and `warnings` for formulas Temml cannot read and calc lines that do not parse, saving anyway. Built (0.90.0).
+
+### Lists (built)
+
+49. ```` ```list ```` blocks, used in view mode without the editor: one item per line (`- [ ]`, `- [x]`, `- text` or bare text), plain text, never tasks (no due or done dates; words searchable); open items first, ticked after, struck, each as written; a tick moves at once; × removes (Undo), a field adds at the end (focus kept; an item there already unticked), Remove ticked (Undo), Untick all; settings `title`, `done=fold|show|hide` (fold from five), `add=no`, `sort=name`. Each change shown at once, saved alone on the file as it is (no version; only a gone item refused), in order, one history version per run. Top-level blocks only; read only offline, kept copy, preview, quotes and list items. MCP `edit_list`. Built (0.93.0).
 
 ## Technical requirements
 

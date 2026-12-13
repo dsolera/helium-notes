@@ -26,6 +26,7 @@ import {
 import { readSettings } from "./settings";
 import { entryDate } from "../shared/journal";
 import { localDate } from "../shared/values";
+import { readListOp } from "../shared/list-block";
 
 /** A note in the listing. `path` is relative to the notes folder, with `/` and without `.md`. */
 export interface NoteEntry {
@@ -303,6 +304,23 @@ export function notesRoutes(store: NoteStore) {
     const modified = typeof body.modified === "number" ? body.modified : undefined;
     const saved = await store.save(c.req.query("path") ?? "", body.content, body.base, modified, sourceOf(c, body.edit));
     return saved.ok ? answer(c, saved) : refuse(c, saved);
+  });
+
+  /**
+   * Changes a list block in a note from view mode (Requirements: 49): `POST /api/note/list?path=…`
+   * with `{block, edit?, op, …}` (list-block.ts, ListOp: `add` with `text`; `check`, `uncheck`,
+   * `remove` with `item` and `text`; `clear`; `reset`; `restore` with `items`). No version: the
+   * change is made on the note as it is (NoteStore.editList). Answers the note's content and
+   * version after it, and `removed` (for Undo) or `existing`; 404 without such a note or block,
+   * 409 `conflict` with the note when the item is gone.
+   */
+  r.post("/note/list", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    const op = readListOp(body);
+    const block = body?.block;
+    if (!op || typeof block !== "number" || !Number.isSafeInteger(block) || block < 0) return c.json({ error: "invalid_request" }, 400);
+    const changed = await store.editList(c.req.query("path") ?? "", block, op, sourceOf(c, body?.edit));
+    return changed.ok ? answer(c, changed) : refuse(c, changed);
   });
 
   /**

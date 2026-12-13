@@ -1813,32 +1813,6 @@ button.history-back {
   content: none;
 }
 
-/*
- * Closed tasks folded (Requirements: 45): the last item of the list, without a bullet, its
- * summary a dimmed count in the text's column; open, its tasks line up with the open ones above.
- */
-.markdown ul > li.done-fold::before {
-  content: none;
-}
-
-.markdown li.done-fold > details {
-  margin: 0;
-}
-
-.markdown li.done-fold > details > summary {
-  color: var(--muted);
-  font-weight: 400;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.markdown li.done-fold > details[open] > summary {
-  margin-bottom: 0;
-}
-
-.markdown li.done-fold > details > ul {
-  padding-left: 0;
-}
-
 .markdown ol:has(> li:nth-child(10)) {
   padding-left: 4ch;
 }
@@ -3893,6 +3867,109 @@ button.icon-only {
 .markdown .widget .widget-checkbox:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+/*
+ * List blocks (Requirements: 49, list-view.ts): each item a row, its whole text a label for its
+ * checkbox (a 44px target, as in query widgets), × at the end to remove it. Ticked items are
+ * struck through and dimmed, after the open ones; from five, folded under their count.
+ */
+.markdown .list-widget .list-item {
+  display: flex;
+  align-items: stretch;
+  min-height: 44px;
+}
+
+.markdown .list-widget .list-label {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.markdown .list-widget .list-label .task-text {
+  overflow-wrap: anywhere;
+}
+
+.markdown .list-widget .list-item.done .task-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.markdown .list-widget .list-remove {
+  flex: none;
+  width: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* With a table of contents, its rail (44px wide on phones) covers the column's last 1.75rem. */
+body:has(.toc) .markdown .list-widget .list-remove {
+  margin-right: 1.75rem;
+}
+
+.markdown .list-widget .list-remove:hover,
+.markdown .list-widget .list-remove:focus-visible {
+  color: var(--danger);
+}
+
+.markdown .list-widget .list-fold > summary,
+.markdown .list-widget .list-count {
+  padding: 0.5rem 0;
+  color: var(--muted);
+  font-weight: 400;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.markdown .list-widget .list-fold > summary {
+  min-height: 44px;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.markdown .list-widget .list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+}
+
+.markdown .list-widget .list-actions button {
+  min-height: 44px;
+}
+
+.markdown .list-widget .list-add {
+  display: flex;
+  gap: 0.5rem;
+  padding-top: 0.25rem;
+}
+
+.markdown .list-widget .list-add-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.markdown .list-widget .list-add-button {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.25rem;
 }
 
 .markdown .widget .widget-more {

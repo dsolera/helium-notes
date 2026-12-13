@@ -1,0 +1,122 @@
+import { describe, expect, test } from "bun:test";
+import { createParser, extractNote } from "./markdown-parse";
+import { applyListOp, parseListItems, parseListLine, parseListSettings, readListOp, shownOrder, type ListOp } from "./list-block";
+
+const md = createParser();
+const apply = (source: string, op: ListOp, block = 0) => applyListOp(md, source, block, op);
+const content = (source: string, op: ListOp, block = 0) => {
+  const r = apply(source, op, block);
+  if (!r.ok) throw new Error(r.error);
+  return r.content;
+};
+
+const NOTE = "# Shop\n\n```list\n- [ ] Milk\n* [x] Bread\nApples\n\n- Tea\n```\n\nAfter\n";
+
+describe("list items", () => {
+  test("a line is an item: boxed, marked or bare; blank lines are not", () => {
+    expect(parseListLine("- [ ] Milk")).toEqual({ text: "Milk", checked: false });
+    expect(parseListLine("  * [X] Bread ")).toEqual({ text: "Bread", checked: true });
+    expect(parseListLine("+ Tea")).toEqual({ text: "Tea", checked: false });
+    expect(parseListLine("Apples")).toEqual({ text: "Apples", checked: false });
+    expect(parseListLine("- [x]")).toBeNull();
+    expect(parseListLine("   ")).toBeNull();
+    // Attributes are words: never a due date, never a done date.
+    expect(parseListLine("- [ ] Milk [due: 2026-12-15]")).toEqual({ text: "Milk [due: 2026-12-15]", checked: false });
+    expect(parseListItems("- [ ] Milk\n\n- [x] Bread\n").map((i) => i.text)).toEqual(["Milk", "Bread"]);
+  });
+
+  test("shown: open first, then ticked, as written or by name", () => {
+    const items = parseListItems("- [x] b\n- [ ] C\n- [ ] a\n- [x] A");
+    expect(shownOrder(items, null)).toEqual({ open: [1, 2], done: [0, 3] });
+    expect(shownOrder(items, "name")).toEqual({ open: [2, 1], done: [3, 0] });
+  });
+
+  test("settings, with their defaults, or an error", () => {
+    expect(parseListSettings("list")).toEqual({ settings: { title: null, done: "fold", add: true, sort: null } });
+    expect(parseListSettings('list title="Dairy" done=hide add=no sort=name')).toEqual({ settings: { title: "Dairy", done: "hide", add: false, sort: "name" } });
+    expect(parseListSettings("list done=later")).toEqual({ error: "done must be fold, show or hide" });
+    expect(parseListSettings("list qty=yes")).toHaveProperty("error");
+  });
+});
+
+describe("changes to a list block", () => {
+  test("ticking changes only the box, or writes one on an item without", () => {
+    expect(content(NOTE, { op: "check", item: 0, text: "Milk" })).toBe(NOTE.replace("- [ ] Milk", "- [x] Milk"));
+    expect(content(NOTE, { op: "uncheck", item: 1, text: "Bread" })).toBe(NOTE.replace("* [x] Bread", "* [ ] Bread"));
+    // A bare item gets the marker of the block's last item.
+    expect(content(NOTE, { op: "check", item: 2, text: "Apples" })).toBe(NOTE.replace("\nApples\n", "\n- [x] Apples\n"));
+    expect(content(NOTE, { op: "check", item: 3, text: "Tea" })).toBe(NOTE.replace("- Tea", "- [x] Tea"));
+    // Never a done date, even with a due date in the text.
+    expect(content("```list\n- [ ] Pay [due: 2026-12-01]\n```", { op: "check", item: 0, text: "Pay [due: 2026-12-01]" })).toBe("```list\n- [x] Pay [due: 2026-12-01]\n```");
+  });
+
+  test("an item moved since is found by its text; one gone is refused", () => {
+    const moved = NOTE.replace("- [ ] Milk\n", "- [ ] Eggs\n- [ ] Milk\n");
+    expect(content(moved, { op: "check", item: 0, text: "Milk" })).toBe(moved.replace("- [ ] Milk", "- [x] Milk"));
+    expect(apply(NOTE, { op: "check", item: 0, text: "Cheese" })).toEqual({ ok: false, error: "gone" });
+    expect(apply(NOTE, { op: "check", item: 0, text: "Milk" }, 1)).toEqual({ ok: false, error: "not_found" });
+  });
+
+  test("adding: at the end of the block, as its last item is written; an item there already is unticked", () => {
+    expect(content(NOTE, { op: "add", text: "  Rice\n 1 kg " })).toBe(NOTE.replace("- Tea\n", "- Tea\n- [ ] Rice 1 kg\n"));
+    expect(content(NOTE, { op: "add", text: "bread" })).toBe(NOTE.replace("* [x] Bread", "* [ ] Bread"));
+    expect(apply(NOTE, { op: "add", text: "milk" })).toEqual({ ok: true, content: NOTE, existing: true });
+    expect(content("```list\n```", { op: "add", text: "Rice" })).toBe("```list\n- [ ] Rice\n```");
+    expect(content("```list\n  * [ ] Eggs\n```", { op: "add", text: "Rice" })).toBe("```list\n  * [ ] Eggs\n  * [ ] Rice\n```");
+  });
+
+  test("a block left open, a note without a final line break, CRLF", () => {
+    expect(content("```list\n- [ ] A", { op: "add", text: "B" })).toBe("```list\n- [ ] A\n- [ ] B");
+    expect(content("```list\n- [ ] A\n", { op: "add", text: "B" })).toBe("```list\n- [ ] A\n- [ ] B\n");
+    expect(content("```list", { op: "add", text: "B" })).toBe("```list\n- [ ] B");
+    expect(content("```list\r\n- [ ] A\r\n```\r\n", { op: "add", text: "B" })).toBe("```list\r\n- [ ] A\r\n- [ ] B\r\n```\r\n");
+    expect(content("```list\r\n- [ ] A\r\n```\r\n", { op: "check", item: 0, text: "A" })).toBe("```list\r\n- [x] A\r\n```\r\n");
+  });
+
+  test("removing, clearing the ticked ones, and putting them back", () => {
+    const one = apply(NOTE, { op: "remove", item: 2, text: "Apples" });
+    expect(one).toEqual({ ok: true, content: NOTE.replace("Apples\n", ""), removed: [{ at: 2, line: "Apples" }] });
+    const note = NOTE.replace("- Tea", "- [x] Tea");
+    const cleared = apply(note, { op: "clear" });
+    expect(cleared).toEqual({ ok: true, content: NOTE.replace("* [x] Bread\n", "").replace("- Tea\n", ""), removed: [{ at: 1, line: "* [x] Bread" }, { at: 3, line: "- [x] Tea" }] });
+    if (!cleared.ok) return;
+    // Undo: each back at its place, the last one after the blank line, as it was.
+    expect(content(cleared.content, { op: "restore", items: cleared.removed! })).toBe(note);
+  });
+
+  test("unticking every ticked item", () => {
+    expect(content(NOTE.replace("- Tea", "- [x] Tea"), { op: "reset" })).toBe(NOTE.replace("* [x] Bread", "* [ ] Bread").replace("- Tea", "- [ ] Tea"));
+  });
+
+  test("blocks are numbered among those at the top of the note; quoted ones are not changed", () => {
+    const source = "> ```list\n> - [ ] Soap\n> ```\n\n```list\n- [ ] Milk\n```\n\n```list\n- [ ] Nails\n```\n";
+    expect(content(source, { op: "check", item: 0, text: "Nails" }, 1)).toBe(source.replace("- [ ] Nails", "- [x] Nails"));
+    expect(content(source, { op: "check", item: 0, text: "Milk" }, 0)).toBe(source.replace("- [ ] Milk", "- [x] Milk"));
+    expect(apply(source, { op: "check", item: 0, text: "Milk" }, 2)).toEqual({ ok: false, error: "not_found" });
+    // A ```list inside another code block is text.
+    expect(apply("````md\n```list\n- [ ] A\n```\n````", { op: "add", text: "B" })).toEqual({ ok: false, error: "not_found" });
+  });
+
+  test("what a client sends is checked", () => {
+    expect(readListOp({ op: "add", text: "Milk" })).toEqual({ op: "add", text: "Milk" });
+    expect(readListOp({ op: "add", text: "  " })).toBeNull();
+    expect(readListOp({ op: "check", item: 2, text: "Milk", extra: 1 })).toEqual({ op: "check", item: 2, text: "Milk" });
+    expect(readListOp({ op: "check", item: -1, text: "Milk" })).toBeNull();
+    expect(readListOp({ op: "remove", item: 1.5, text: "Milk" })).toBeNull();
+    expect(readListOp({ op: "clear" })).toEqual({ op: "clear" });
+    expect(readListOp({ op: "restore", items: [{ at: 0, line: "- [x] Milk" }] })).toEqual({ op: "restore", items: [{ at: 0, line: "- [x] Milk" }] });
+    expect(readListOp({ op: "restore", items: [{ at: 0, line: "- [x] Milk\n```" }] })).toBeNull();
+    expect(readListOp({ op: "restore", items: [] })).toBeNull();
+    expect(readListOp({ op: "delete-note" })).toBeNull();
+    expect(readListOp(null)).toBeNull();
+  });
+});
+
+test("the index: a list block's items are the note's words, never tasks", () => {
+  const note = extractNote(md, "# Shop\n\n```list\n- [ ] Milk [due: 2026-12-01]\n- [x] #bread\n```\n", "Shop");
+  expect(note.text.split("\n")).toEqual(["Shop", "Milk [due: 2026-12-01]", "#bread"]);
+  expect(note.textLines).toEqual([0, 3, 4]);
+  expect(note.tasks).toEqual([]);
+  expect(note.attributes).toEqual([]);
+  expect(note.tags).toEqual([]);
+});

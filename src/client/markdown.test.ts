@@ -199,61 +199,21 @@ describe("rendering", () => {
     expect(html).toContain("<li>[?] not a task</li>");
   });
 
-  describe("closed tasks last, with [tasks: done last]", () => {
-    /** The items' text in the order shown, sub-items in brackets. */
-    const order = (html: string) => [...html.matchAll(/data-line="\d+"(?: data-state="\w+")?(?: checked)?> (?:<span class="task-cancelled-text">)?([\w ]+)|<li>([\w ]+)|(<ul|<\/ul>)/g)]
-      .map((m) => m[1]?.trim() ?? m[2]?.trim() ?? (m[3] === "<ul" ? "(" : ")"))
-      .join(" ");
+  test("[tasks: done last] no longer reorders anything: lists keep the note's order", () => {
+    const html = render("# Groceries [tasks: done last]\n\n- [x] Milk\n- [ ] Bread", env);
+    expect(html.indexOf("Milk")).toBeLessThan(html.indexOf("Bread"));
+    expect(html).toContain('<ul class="contains-task-list">');
+  });
 
-    test("done and cancelled tasks go after the others, each group in the note's order", () => {
-      const html = render("# Groceries [tasks: done last]\n\n- [x] Milk\n- [ ] Bread\n- [-] Eggs\n- [/] Apples\n- Plain item\n- [X] Tea", env);
-      expect(order(html)).toBe("( Bread Apples Plain item Milk Eggs Tea )");
-      expect(html).toContain('<ul class="contains-task-list done-last">');
-      // Each checkbox keeps its own line, so ticking changes the right one.
-      expect(html).toContain('data-line="2" checked> Milk');
-    });
-
-    test("without it, or on a task, the note's order stays", () => {
-      const source = "- [x] Milk\n- [ ] Bread";
-      expect(order(render(source, env))).toBe("( Milk Bread )");
-      expect(order(render(`${source} [tasks: done last]`, env))).toBe("( Milk Bread )");
-      expect(order(render(`[tasks: done-last]\n\n${source}`, env))).toBe("( Milk Bread )");
-      expect(render(source, env)).not.toContain("done-last");
-    });
-
-    test("in frontmatter, in any case and spacing", () => {
-      expect(order(render("---\ntasks: done last\n---\n- [x] Milk\n- [ ] Bread", env))).toBe("( Bread Milk )");
-      expect(order(render("- [x] Milk\n- [ ] Bread\n\nShopping [Tasks:  Done Last ]", env))).toBe("( Bread Milk )");
-    });
-
-    test("items move with their sub-items, which are ordered too", () => {
-      const html = render("[tasks: done last]\n\n- [x] Fruit\n  - [x] Pears\n  - [ ] Plums\n- [ ] Bakery\n  - [x] Rolls\n  - [ ] Bread", env);
-      expect(order(html)).toBe("( Bakery ( Bread Rolls ) Fruit ( Plums Pears ) )");
-    });
-
-    test("from five closed items, they are folded under their count", () => {
-      const five = ["A", "B", "C", "D", "E"].map((t) => `- [x] ${t}`).join("\n");
-      const html = render(`[tasks: done last]\n\n- [x] Z\n  - [x] Sub\n${five.replace("- [x] E", "- [-] E")}\n- [ ] Open`, env);
-      // Six closed (Z with its sub-item counts once, cancelled E too), after the open one.
-      expect(html).toContain('> Open</li>\n<li class="done-fold">\n<details>\n<summary>6 done</summary>\n<ul class="contains-task-list">\n<li class="task-list-item">');
-      expect(order(html)).toBe("( Open ( Z ( Sub ) A B C D E ) )");
-      expect(html).toMatch(/E<\/span><\/li>\n<\/ul>\n<\/details>\n<\/li>\n<\/ul>\n$/);
-      // Four stay in sight.
-      expect(render(`[tasks: done last]\n\n${five.replace("- [x] E\n", "").replace("\n- [x] E", "")}\n- [ ] Open`, env)).not.toContain("done-fold");
-    });
-
-    test("a fold inside an item leaves the list around it ordered as before", () => {
-      const five = ["A", "B", "C", "D", "E"].map((t) => `  - [x] ${t}`).join("\n");
-      const html = render(`[tasks: done last]\n\n- [x] Done\n- [ ] Fruit\n${five}\n  - [ ] Plums\n- [ ] Bread`, env);
-      expect(order(html)).toBe("( Fruit ( Plums ( A B C D E ) ) Bread Done )");
-      expect(html.match(/done-fold/g)?.length).toBe(1);
-    });
-
-    test("numbered lists, quotes and lists split by a blank line", () => {
-      expect(order(render("[tasks: done last]\n\n1. [x] First\n2. [ ] Second", env))).toBe("First Second");
-      expect(order(render("[tasks: done last]\n\n> - [x] Milk\n> - [ ] Bread", env))).toBe("( Bread Milk )");
-      expect(order(render("[tasks: done last]\n\n- [x] Milk\n- [ ] Bread\n\n- [x] Soap\n- [ ] Sponges", env))).toBe("( Bread Milk ) ( Sponges Soap )");
-    });
+  test("a list block is a widget placeholder, numbered when at the top of the note", () => {
+    const html = withLines('# Shop\n\n```list title="Dairy"\n- [ ] Milk\n```\n\n> ```list\n> - [ ] Soap\n> ```\n\n```list\nTea\n```', env);
+    const blocks = [...html.matchAll(/<div class="widget list-widget" data-kind="list" data-line="(\d+)" data-info="([^"]*)"(?: data-block="(\d+)")? data-query="([^"]*)"><\/div>/g)];
+    expect(blocks.map((m) => [m[1], m[2], m[3], m[4]])).toEqual([
+      ["2", "list title=&quot;Dairy&quot;", "0", "- [ ] Milk\n"],
+      // In a quote: read only, no number; the next one at the top is number 1.
+      ["6", "list", undefined, "- [ ] Soap\n"],
+      ["10", "list", "1", "Tea\n"],
+    ]);
   });
 
   test("GFM tables, strikethrough and bare URLs", () => {

@@ -3,7 +3,7 @@
  * from the settings' one description (shared/widgets.ts), and the mistakes marked there.
  *
  * - A letter typed after an opening fence (```` ```q ````, ```` ```ta ````, ```` ```py ````)
- *   offers `query` and `tags`, then the languages code blocks are coloured in; a bare fence
+ *   offers `query`, `tags` and `list`, then the languages code blocks are coloured in; a bare fence
  *   offers nothing, so a plain code block is not in the way of Enter. Picking one in a block not
  *   yet closed closes it, the cursor on the empty line inside.
  * - On the opening line of a `query` or `tags` block: after a space, the settings not yet
@@ -26,7 +26,7 @@ import { showWidgetDialog, type WidgetDraft } from "./widget-dialog";
 import { languagesFor } from "./code-languages";
 
 /** What each kind shows, beside it in the list. */
-const KIND_DETAIL: Record<WidgetKind, string> = { query: "widget: a search's results", tags: "widget: the tags" };
+const KIND_DETAIL: Record<WidgetKind, string> = { query: "widget: a search's results", tags: "widget: the tags", list: "a list to tick, add to and clear in view mode" };
 
 /** The parsed tree up to `pos`: the opening line just typed must be in it. */
 function tree(state: EditorState, pos: number) {
@@ -136,6 +136,8 @@ function suggestions(context: CompletionContext, path: string): CompletionResult
   const kind = widgetKind(info);
   if (!kind) return null;
   const result = settingOptions(state, kind, tokens(state.sliceDoc(kindTo, open.infoTo), kindTo), pos, explicit);
+  // A list block has no dialog: its items are written in the note.
+  if (kind === "list") return result;
   // Configure… ends the list; alone, only when asked for (Ctrl+Space, a tap).
   if (!result && !explicit) return null;
   const configure: Completion = {
@@ -173,7 +175,7 @@ export function readWidget(state: EditorState, at: number): { draft: WidgetDraft
   if (!open) return null;
   const info = state.sliceDoc(open.infoFrom, open.infoTo);
   const kind = widgetKind(info);
-  if (!kind) return null;
+  if (!kind || kind === "list") return null;
   const first = state.doc.lineAt(open.block.from);
   let to = first.to;
   const body: string[] = [];
@@ -219,7 +221,8 @@ export function widgetBlockAt(state: EditorState, pos: number): number | null {
   for (let node: SyntaxNode | null = tree(state, line.to).resolveInner(line.to, -1); node; node = node.parent) {
     if (node.name !== "FencedCode") continue;
     const open = opening(state, node);
-    if (!open || !widgetKind(state.sliceDoc(open.infoFrom, open.infoTo))) return null;
+    const kind = open && widgetKind(state.sliceDoc(open.infoFrom, open.infoTo));
+    if (!open || !kind || kind === "list") return null;
     if (!closed(state, open) && state.doc.lineAt(node.from).number !== line.number) return null;
     return node.from;
   }

@@ -16,11 +16,15 @@
 import { h } from "./dom";
 import { suggestQuery } from "./query-suggest";
 import { fillWidgets } from "./widget-view";
-import { widgetBlock, WIDGET_KINDS, WIDGET_SETTINGS, writeInfo, keptSettings, type SettingSpec, type WidgetKind } from "../shared/widgets";
+import { widgetBlock, WIDGET_SETTINGS, writeInfo, keptSettings, type SettingSpec } from "../shared/widgets";
+
+/** The widgets the dialog builds: a list block's body is its items, written in the note. */
+export const DIALOG_KINDS = ["query", "tags"] as const;
+export type DialogKind = (typeof DIALOG_KINDS)[number];
 
 /** A widget as the dialog reads and writes it. */
 export interface WidgetDraft {
-  kind: WidgetKind;
+  kind: DialogKind;
   settings: Record<string, string>;
   /** The block's lines inside: the search, or the tags. */
   body: string;
@@ -47,7 +51,7 @@ const PRESETS: { label: string; body: string; settings: Record<string, string> }
   { label: "Recently changed", body: "is:note", settings: { title: "Recently changed", show: "notes", sort: "modified" } },
 ];
 
-const KIND_LABELS: Record<WidgetKind, string> = { query: "Query", tags: "Tags" };
+const KIND_LABELS: Record<DialogKind, string> = { query: "Query", tags: "Tags" };
 
 /** How long the form rests before the preview is drawn again. */
 const PREVIEW_DELAY_MS = 300;
@@ -75,7 +79,7 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   let settings: Record<string, string> = { ...initial.settings };
   const tags = splitTags(initial.kind === "tags" ? initial.body : "");
 
-  const kindButtons = WIDGET_KINDS.map((k) => h("button", { type: "button", onclick: () => setKind(k) }, KIND_LABELS[k]));
+  const kindButtons = DIALOG_KINDS.map((k) => h("button", { type: "button", onclick: () => setKind(k) }, KIND_LABELS[k]));
   const search = h("textarea", {
     name: "search",
     rows: 2,
@@ -165,7 +169,7 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
     return { kind, settings, body: kind === "query" ? search.value : joinTags(include.value, exclude.value) };
   }
 
-  function setKind(next: WidgetKind): void {
+  function setKind(next: DialogKind): void {
     if (next === kind) return;
     // Settings the other kind has too stay (a title, a number of rows); the rest go.
     settings = keptSettings(next, writeInfo(kind, settings)).settings;
@@ -231,7 +235,7 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   }
 
   function update(): void {
-    kindButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(WIDGET_KINDS[i] === kind)));
+    kindButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(DIALOG_KINDS[i] === kind)));
     presets.hidden = !isNew || kind !== "query";
     queryFields.hidden = kind !== "query";
     tagsFields.hidden = kind !== "tags";

@@ -3,13 +3,11 @@ import { knownMapsUrl } from "./maps";
 import { attributeUrl, fileUrl, headingSlug, isImageName, noteUrl, resolveEmbed, resolveRelative, resolveWikilink, resolveWikilinkFile, tagUrl, wikilinkHeading, wikilinkPath } from "../shared/links";
 import { createParser, type EmbedMeta } from "../shared/markdown-parse";
 import { widgetKind } from "../shared/widgets";
+import { listBlocks } from "../shared/list-block";
 import { isCalcFence } from "../shared/math";
 import { dueState } from "../shared/values";
 import type { Token } from "markdown-it";
 import type { InlineTag } from "../shared/html-tags";
-
-/** A token's nesting: 1 opens, -1 closes, 0 neither. */
-type Nesting = 1 | 0 | -1;
 
 /** Whether text touches a hashtag's or attribute's pill (markdown-parse.ts, `touching`). */
 type Touching = { touchesStart?: boolean; touchesEnd?: boolean };
@@ -166,8 +164,10 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     return defaultImage(tokens, idx, options, env, self);
   };
 
-  // A ```query or ```tags block is a widget (widgets.ts): a placeholder carrying its kind,
-  // settings and text, filled once the note is on the page (widget-view.ts). Other blocks are code.
+  // A ```query, ```tags or ```list block is a widget (widgets.ts): a placeholder carrying its
+  // kind, settings and text, filled once the note is on the page (widget-view.ts). Other blocks
+  // are code. A list block at the top of the note has its number (list-block.ts, listBlocks), to
+  // be changed from view mode; elsewhere it is drawn read only.
   const defaultFence = md.renderer.rules.fence!;
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const token = tokens[idx]!;
@@ -176,15 +176,12 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     if (!kind && isCalcFence(token.info)) token.attrSet("data-info", token.info.trim());
     if (!kind) return defaultFence(tokens, idx, options, env, self);
     const e = md.utils.escapeHtml;
+    const block = kind === "list" ? listBlocks(tokens).indexOf(token) : -1;
     return (
-      `<div class="widget" data-kind="${kind}" data-line="${e(String(token.attrGet("data-line") ?? ""))}" data-info="${e(token.info.trim())}"` +
-      ` data-query="${e(token.content)}"><p class="muted widget-status">Loading…</p></div>\n`
+      `<div class="widget${kind === "list" ? " list-widget" : ""}" data-kind="${kind}" data-line="${e(String(token.attrGet("data-line") ?? ""))}" data-info="${e(token.info.trim())}"` +
+      `${block >= 0 ? ` data-block="${block}"` : ""} data-query="${e(token.content)}">${kind === "list" ? "" : '<p class="muted widget-status">Loading…</p>'}</div>\n`
     );
   };
-
-  md.core.ruler.push("done_last", (state) => {
-    if (hasDoneLast(state.tokens)) doneLast(state.tokens, state.Token);
-  });
 
   // Every block (paragraph, heading, list item, table row, quote, code) carries the source line
   // it starts on, from 0, so a link to a line (`#L23`) can scroll to it (note-view.ts).
@@ -208,82 +205,6 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   });
 
   return (source, env) => md.render(source, { ...env });
-}
-
-/**
- * Whether the note has `[tasks: done last]` (Requirements: 45): an attribute of the note, so
- * outside list items (in the text, a heading or its frontmatter), any case, spaces as typed.
- */
-function hasDoneLast(tokens: readonly Token[]): boolean {
-  let depth = 0;
-  for (const token of tokens) {
-    if (token.type === "list_item_open") depth++;
-    else if (token.type === "list_item_close") depth--;
-    else if (depth === 0 && token.type === "inline") {
-      for (const child of token.children ?? []) {
-        if (child.type !== "attribute") continue;
-        const { name, value } = child.meta as { name: string; value: string };
-        if (name.toLowerCase() === "tasks" && value.trim().replace(/\s+/g, " ").toLowerCase() === "done last") return true;
-      }
-    }
-  }
-  return false;
-}
-
-/** How many closed tasks a list shows before folding them (doneLast). */
-const DONE_FOLD_MIN = 5;
-
-/**
- * Closed tasks last (Requirements: 45): in every bulleted list, at every depth, the done and
- * cancelled tasks move after the other items, each group keeping the note's order, so an item
- * unticked goes back to its place. An item moves with its sub-items. Numbered lists keep their
- * order, which their numbers tell; lists without tasks are left as they are. Only what is shown changes: each checkbox keeps its source
- * line, so ticking still changes the right line, and the note itself is never reordered. Each
- * list reordered is marked `done-last`, so a tick there draws the note again (note-view.ts).
- *
- * From DONE_FOLD_MIN closed items in a list, they are folded: a last item (`done-fold`, not a
- * list item for the token stream, so the lists around it still pair their items) holding a
- * closed `<details>`, its summary their count (`5 done`), and a list of them inside.
- */
-function doneLast(tokens: Token[], TokenClass: new (type: string, tag: string, nesting: Nesting) => Token): void {
-  /** The index of the token closing the one opened at `i`. */
-  const closing = (i: number) => {
-    const type = tokens[i]!.type.replace(/_open$/, "_close");
-    let j = i + 1;
-    while (!(tokens[j]!.type === type && tokens[j]!.level === tokens[i]!.level)) j++;
-    return j;
-  };
-  const lists = tokens.flatMap((t, i) => (t.type === "bullet_list_open" && String(t.attrGet("class") ?? "").includes("contains-task-list") ? [i] : []));
-  // From the last: reordering a list moves only tokens inside it, so the lists before it keep
-  // their places, and the lists inside it, already done, move whole.
-  for (const start of lists.reverse()) {
-    const end = closing(start);
-    const open: Token[][] = [];
-    const closed: Token[][] = [];
-    for (let i = start + 1; i < end; ) {
-      const next = closing(i) + 1;
-      const box = tokens[i + 1]?.type === "paragraph_open" ? tokens[i + 2]?.children?.[0] : undefined;
-      const isClosed = box?.type === "html_inline" && box.content.startsWith('<input type="checkbox" class="task-checkbox"') && box.content.includes(" checked");
-      (isClosed ? closed : open).push(tokens.slice(i, next));
-      i = next;
-    }
-    tokens[start]!.attrJoin("class", "done-last");
-    if (closed.length >= DONE_FOLD_MIN) {
-      const level = tokens[start]!.level;
-      const token = (type: string, tag: string, nesting: Nesting, depth: number) =>
-        Object.assign(new TokenClass(type, tag, nesting), { level: level + depth, block: true });
-      const count = Object.assign(new TokenClass("text", "", 0), { content: `${closed.length} done` });
-      const summary = Object.assign(token("inline", "", 0, 4), { content: count.content, children: [count] });
-      const fold = token("done_fold_open", "li", 1, 1);
-      fold.attrSet("class", "done-fold");
-      const list = token("done_fold_list_open", "ul", 1, 3);
-      list.attrSet("class", "contains-task-list");
-      // The closed items sit two levels deeper, inside the fold's list.
-      for (const t of closed.flat()) t.level += 3;
-      tokens.splice(start + 1, end - start - 1, ...open.flat(), fold, token("details_open", "details", 1, 2), token("summary_open", "summary", 1, 3), summary,
-        token("summary_close", "summary", -1, 3), list, ...closed.flat(), token("done_fold_list_close", "ul", -1, 3), token("details_close", "details", -1, 2), token("done_fold_close", "li", -1, 1));
-    } else if (closed.length && open.length) tokens.splice(start + 1, end - start - 1, ...open.flat(), ...closed.flat());
-  }
 }
 
 /** `slug`, or the first of `slug-1`, `slug-2`… not in `used` (which it joins), as GitHub numbers them. */

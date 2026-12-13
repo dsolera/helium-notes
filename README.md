@@ -276,17 +276,7 @@ A task that comes back has a `repeat` beside its due date. Ticking it adds the n
 
 The values: `daily`, `weekly`, `monthly`, `yearly`; `every 3 days` (or weeks, months, years); `weekdays` (Monday to Friday); a day of the week, or several (`monday, thursday`). The next date counts from the due date, not from the day it was ticked, and a time (`16:00`) is kept. Monthly on the 31st falls on the last day of shorter months. A task ticked late gets its next date after today, not a row of overdue ones. A value Markling does not understand is a plain attribute. The next one goes after the task's own sub-items, which it does not copy. Typing `[x]` in the editor adds nothing, as for the done date. In task lists (the search page and widgets), an open repeating task shows how it repeats after its due date: `due 2026-12-01 · monthly`.
 
-**Shopping lists.** With `[tasks: done last]` in a note (on a line of its own, in its heading, or `tasks: done last` in its frontmatter), its bulleted lists show the open items first and the done and cancelled tasks after them. A ticked item stays a moment, so you see which one it was, then moves down; untick it and it goes back to its own place, since the note itself is never reordered: write the list in the order of the shop's aisles and reuse it each week. An item moves with its sub-items, numbered lists keep their order, and the editor shows the note as written. From five ticked items in a list, they fold under one line, **5 done**: tap it to see them, and it stays open while you tick.
-
-```markdown
-# Groceries [tasks: done last]
-
-* [x] Milk
-* [ ] Bread
-* [ ] Apples
-```
-
-shows Bread, Apples, then Milk ticked. The sample notes have a fuller one, [Shopping list](samples/notes/Shopping%20list.md), with an aisle per heading.
+**Shopping lists** are list blocks: see [Lists](#lists).
 
 Open tasks that are overdue or due today put a dot on the menu button: red when any is overdue, amber when they are only due today. **Due**, at the top of the menu, shows both counts and opens those tasks (`is:open due<=` today's date). The same dot is drawn on the tab's icon, so it shows in pinned tabs too. Their number also shows before the page title, `(3) Home`, and on the installed app's icon in browsers that support it (Chrome and Edge on a computer, Safari on iPhone; Chrome on Android and Firefox do not). "Today" is the device's date, as for the colours of due dates; a note's own `[due: …]` is not counted.
 
@@ -347,10 +337,35 @@ is:open due<=today+7
 * `query` shows a search's results. Settings on its first line: `title="…"`, `limit=10` (1 to 100), `show=notes|tasks|files` (one group only), `sort=relevance|name|modified`, `open=top|line` (a row opens its note at the top, the default, or at the line found: the task, the matching words), `changed=yes|no` (whether a note's row says when it last changed, "2 hours ago"; by default only with `sort=modified`), `group=note` (tasks under a heading for each note they are in, in the order the first of each was found, instead of one list with the note under each task). The note the widget sits in is not listed among its notes; when it is the only one found, the widget says "Only this note matches".
 * Widgets look like the rest of the note, without a frame. A widget has a title only when `title="…"` is set: a heading one level below the heading the widget sits under (`h2` under the note's `#` title or with no heading above), linking to the widget's search. For another level, leave out `title` and write a heading above the block.
 * `tags` lists the tags with their number of notes, nested tags under their parent. Settings: `title="…"`, `limit=20`, `sort=count|name`. Inside the block, zero or more tags, separated by spaces or lines: `#garden` shows only that tag and the ones under it (with several, any of them), `-#garden/archive` leaves that tag and the ones under it out, even inside an included one. Empty, every tag. Numbers stay as counted: a parent still counts the notes of a child left out. The title, when set, opens the search for the notes with those tags: `#garden,work -#garden/archive`, or `is:tagged` for every tag.
-* While editing, a letter after an opening fence (```` ```q ````, ```` ```t ````) offers `query` and `tags`, and closes the block when it is not closed yet; a bare ```` ``` ```` offers nothing, so plain code blocks are left alone. On a widget's first line, a space offers the settings not yet written, with what they do, and `=` the values of one that has a list of them; a value already whole offers nothing, so Enter ends the line. Ctrl+Space, or a tap on a value, offers them anywhere on that line. A setting the widget would refuse is underlined, with the reason after it, once the cursor leaves the line.
-* **Configure…**, at the end of those lists (Ctrl+Space on the line offers it anywhere), opens the Widget dialog on the block: the kind, the search (or the tags to show and to leave out) and each setting as buttons or a field, with what it does, and a preview of the widget as the note will show it, drawn again a moment after each change. In the preview tasks cannot be ticked and links do not open. A new, empty query widget can start from Todo, This week, Pinned or Recently changed. Insert (or Update) writes the block, as one change to undo, leaving out what the widget does anyway; what the first line had that is not a setting, or not a valid value, is named in the dialog and dropped.
+* `list` is a list to tick and add to in view mode: see [Lists](#lists).
+* While editing, a letter after an opening fence (```` ```q ````, ```` ```t ````, ```` ```l ````) offers `query`, `tags` and `list`, and closes the block when it is not closed yet; a bare ```` ``` ```` offers nothing, so plain code blocks are left alone. On a widget's first line, a space offers the settings not yet written, with what they do, and `=` the values of one that has a list of them; a value already whole offers nothing, so Enter ends the line. Ctrl+Space, or a tap on a value, offers them anywhere on that line. A setting the widget would refuse is underlined, with the reason after it, once the cursor leaves the line.
+* **Configure…**, at the end of those lists for `query` and `tags` (Ctrl+Space on the line offers it anywhere), opens the Widget dialog on the block: the kind, the search (or the tags to show and to leave out) and each setting as buttons or a field, with what it does, and a preview of the widget as the note will show it, drawn again a moment after each change. In the preview tasks cannot be ticked and links do not open. A new, empty query widget can start from Todo, This week, Pinned or Recently changed. Insert (or Update) writes the block, as one change to undo, leaving out what the widget does anyway; what the first line had that is not a setting, or not a valid value, is named in the dialog and dropped.
 * The **Widget** button of the editor's toolbar (the last one on a phone, scrolled to; the last of the insert group on a computer) with the cursor in a widget opens the same dialog on it; elsewhere it writes an empty `query` block and opens the dialog on that, so no backticks need typing. Closing the dialog without Insert takes a new block out again.
 * A widget whose first line cannot be read shows what is wrong, and **Fix…**: it opens the editor at the block, with the Widget dialog on it.
+
+### Lists
+
+A list block is a list you use without opening the editor, such as a shopping list: tick and untick items, add them and remove them, right in the note. It is a fenced code block in the `list` language, so other editors show its lines as written:
+
+````markdown
+```list title="Groceries"
+- [ ] Milk
+- [x] Bread
+Apples
+```
+````
+
+* **One item per line:** `- [ ] text` (open), `- [x] text` (ticked), `- text` or just the text (open). Blank lines are skipped; there are no sub-items. An item is **plain text**: no formatting, links, tags or attributes, so no due dates, and ticking never adds `[done: …]`. Items are not tasks: a search finds their words in the note, but the Todo widget, `is:open` and the Due dot leave them out.
+* **Tap an item** to tick it: it moves under the open ones at once, struck through. Untick it and it goes back to its place, since the list keeps the order you wrote: write it in the order of the shop's aisles and reuse it each week.
+* **×** at the end of a row removes the item; the message at the bottom has **Undo**, which puts it back where it was.
+* **The field under the list** adds an item (Enter, or +) at the end of the block, written like its last item. The field stays ready, keyboard open, for the next one. An item already on the list (in any case) is unticked instead, so it keeps its place.
+* Under a list with ticked items: **Remove ticked** (with Undo) for the end of the shopping trip, and **Untick all** to start again with the same list.
+* Settings on its first line, suggested while editing as for widgets: `title="…"` (a heading one level below the one above, as for widgets, but not a link), `done=fold|show|hide` (ticked items folded under their count, **5 done**, once there are five, the default; always shown; or only counted), `add=no` (no field), `sort=name` (each group by name rather than as written).
+* Each change is saved by itself, on the note as it is then, so the same list used on two phones in the shop never conflicts: an item ticked on one shows on the other the next time it loads the note. Only a change to an item removed meanwhile is refused, and the list then shows as it is now. A shopping trip of changes makes one version in the note's history.
+* A list works this way only at the top level of a note, not inside a quote or a list item, where it is shown read only. Offline, lists are shown read only too.
+* An agent can change lists too, with MCP's `edit_list` (docs/mcp.md).
+
+The sample notes have one, [Shopping list](samples/notes/Shopping%20list.md), with a list per aisle.
 
 ### Attachments
 

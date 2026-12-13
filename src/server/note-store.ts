@@ -10,6 +10,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, realpath, rm, rmdir, stat, utimes } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createParser, extractNote } from "../shared/markdown-parse";
+import { applyListOp, type ListOp, type RemovedItem } from "../shared/list-block";
 import { HOME_PATH } from "../shared/home";
 import { attachmentsFolderOf, noteFolder } from "../shared/links";
 import { parseQuery, type Sort } from "../shared/query";
@@ -200,6 +201,52 @@ export class NoteStore {
       await this.index.update(path, content).catch(() => {}); // The next re-scan catches up.
       const modified = (await stat(file).catch(() => null))?.mtimeMs ?? Date.now();
       return { ok: true, path, version: noteVersion(content), modified, created: current === null } as const;
+    });
+  }
+
+  /**
+   * Changes a list block of a note (Requirements: 49): `block` is its number among the note's
+   * list blocks at the top (list-block.ts, listBlocks), `op` the change, made on the file as it is
+   * now, in the write queue, so it needs no version. Nothing is written when nothing changes.
+   * Answers the note as it is then (with the change), its version and what was removed (for
+   * Undo); `not_found` for no such note or block, `conflict` (with the note as it is) when the
+   * item is not there any more.
+   */
+  async editList(
+    rawPath: string,
+    block: number,
+    op: ListOp,
+    source: Source = UNKNOWN_SOURCE,
+  ): Promise<
+    | { ok: true; path: string; content: string; version: string; modified: number; removed?: RemovedItem[]; existing?: boolean }
+    | Failure<"not_found" | "too_large">
+    | (Conflict & { path: string })
+  > {
+    const path = await matchNote(this.notesDir, rawPath);
+    const file = await resolveNotePath(this.notesDir, path + NOTE_EXT);
+    if (!file) return { ok: false, error: "not_found" };
+    return this.queue.run(async () => {
+      const current = await Bun.file(file).text().catch(() => null);
+      if (current === null) return { ok: false, error: "not_found" } as const;
+      const result = applyListOp(this.md, current, block, op);
+      if (!result.ok) {
+        if (result.error === "not_found") return { ok: false, error: "not_found" } as const;
+        return { ok: false, error: "conflict", version: noteVersion(current), content: current, path } as const;
+      }
+      const { content, removed, existing } = result;
+      const extra = { ...(removed ? { removed } : {}), ...(existing ? { existing } : {}) };
+      if (content === current) {
+        const modified = (await this.mtime(file)) ?? Date.now();
+        return { ok: true, path, content, version: noteVersion(content), modified, ...extra } as const;
+      }
+      if (Buffer.byteLength(content) > MAX_NOTE_BYTES) return { ok: false, error: "too_large" } as const;
+      const before = await this.mtime(file);
+      await this.versioned(path, () => this.history.keep(path, current, before));
+      await writeAtomically(file, content);
+      await this.versioned(path, () => this.history.record(path, content, source));
+      await this.index.update(path, content).catch(() => {}); // The next re-scan catches up.
+      const modified = (await this.mtime(file)) ?? Date.now();
+      return { ok: true, path, content, version: noteVersion(content), modified, ...extra } as const;
     });
   }
 

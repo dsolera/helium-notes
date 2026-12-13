@@ -209,6 +209,7 @@ describe("the write tools", () => {
       "append_to_journal",
       "create_note",
       "delete_note",
+      "edit_list",
       "edit_note",
       "list_notes",
       "list_tags",
@@ -270,6 +271,24 @@ describe("the write tools", () => {
     expect(appWon || app1.status === 409).toBe(true);
     expect(Boolean(agent.error)).toBe(appWon);
     expect(await read("Home.md")).toBe(appWon ? "# Home\n\nFrom the app.\n" : "# Home\n\nFrom the agent.\n");
+  });
+
+  test("edit_list adds, ticks and clears items in a list block by their text, without a version", async () => {
+    const client = await connect(makeToken("write"));
+    await call(client, "create_note", { path: "Groceries", content: "# Groceries\n\n```list\n- [ ] Milk\n- [x] Bread\n```\n" });
+    const added = await call(client, "edit_list", { path: "groceries", action: "add", items: ["Eggs", "bread"] });
+    expect(added.items).toEqual([
+      { text: "Milk", checked: false },
+      { text: "Bread", checked: false },
+      { text: "Eggs", checked: false },
+    ]);
+    const ticked = await call(client, "edit_list", { path: "Groceries", action: "check", items: ["Eggs", "Cheese"] });
+    expect(ticked.notFound).toEqual(["Cheese"]);
+    expect(ticked.items[2]).toEqual({ text: "Eggs", checked: true });
+    expect((await call(client, "edit_list", { path: "Groceries", action: "clear" })).items.map((i: { text: string }) => i.text)).toEqual(["Milk", "Bread"]);
+    expect(await read("Groceries.md")).toBe("# Groceries\n\n```list\n- [ ] Milk\n- [ ] Bread\n```\n");
+    expect((await call(client, "edit_list", { path: "Groceries", block: 1, action: "clear" })).error).toContain("no list block 1");
+    expect((await call(client, "edit_list", { path: "Groceries", action: "add" })).error).toContain("needs the items");
   });
 
   test("append_to_journal adds to today's entry, made from the journal template, and is refused while the journal is off", async () => {

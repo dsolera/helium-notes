@@ -4,6 +4,7 @@ import { commentLength, commentText, detailsOpenLine, inlineTag, isDetailsClose,
 import { embedPath, resolveRelative, wikilinkPath } from "./links";
 import { parseDate } from "./values";
 import { widgetKind } from "./widgets";
+import { isListFence, parseListLine } from "./list-block";
 import { taskState, type TaskState } from "./task-state";
 import { mathBlockRule, mathInlineRule } from "./math";
 
@@ -242,6 +243,13 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
     } else if (block.type === "tr_close" && row) {
       out.push({ text: row.filter(Boolean).join("  "), line: rowLine });
       row = null;
+    } else if (block.type === "fence" && isListFence(block.info)) {
+      // A list block's items are the note's words, found by a search, but not tasks: no state,
+      // no due date (list-block.ts). One line each, at its source line.
+      block.content.split("\n").forEach((text, i) => {
+        const item = parseListLine(text);
+        if (item) out.push({ text: item.text, line: blockLine + 1 + i });
+      });
     } else if (block.type === "fence" && widgetKind(block.info)) {
       // A widget's text is a search or a setting, not the note's content: searching for its
       // words must not find the note that holds it (widgets.ts).
