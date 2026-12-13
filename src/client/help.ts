@@ -181,7 +181,7 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
       note(
         "A ",
         code("list"),
-        " block is a list to use in view mode. Tick an item and it moves under the open ones at once; untick it and it goes back to its place. × removes one (Undo in the message), the field under the list adds one (an item there already is unticked instead), and Remove ticked or Untick all act on every ticked item. One item per line, as - [ ] text, - [x] text, or the text alone; it is plain text, not a task: no links, tags or due dates. Settings:",
+        " block is a list to use in view mode. Tick an item and it moves under the open ones at once; untick it and it goes back to its place. × removes one (Undo in the message), the field under the open items adds one (an item there already is unticked instead), and Remove ticked or Untick all, at the end of the ticked items, act on all of them. One item per line, as - [ ] text, - [x] text, or the text alone; it is plain text, not a task: no links, tags or due dates. Settings:",
       ),
       rows(settingRows("list")),
       note("While editing, type ```q, ```t or ```l for a widget; on its first line, a space offers the settings and = their values. For query and tags, Configure…, at the end of that list (Ctrl+Space anywhere on the line), opens a dialog with every setting and a preview."),

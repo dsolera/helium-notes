@@ -3923,27 +3923,53 @@ body:has(.toc) .markdown .list-widget .list-remove {
 
 .markdown .list-widget .list-fold > summary,
 .markdown .list-widget .list-count {
-  padding: 0.5rem 0;
   color: var(--muted);
   font-weight: 400;
   -webkit-tap-highlight-color: transparent;
 }
 
+/* A 44px target, keeping its disclosure triangle (a flex summary loses it). */
 .markdown .list-widget .list-fold > summary {
-  min-height: 44px;
-  box-sizing: border-box;
+  padding: 0.625rem 0;
   cursor: pointer;
 }
 
-.markdown .list-widget .list-actions {
+/* The ticked items come after the add field. */
+.markdown .list-widget .list-done {
+  margin-top: 0.25rem;
+}
+
+/*
+ * Remove ticked and Untick all: small muted text at the end of the ticked items, not buttons
+ * competing with the add field; each still a 44px tall target.
+ */
+.markdown .list-widget .list-done-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  padding: 0.5rem 0;
+  align-items: center;
+  gap: 0 1rem;
+}
+
+/* At the left, the first one's text in line with the items' checkboxes (its padding taken back). */
+.markdown .list-widget .list-actions {
+  display: flex;
+  gap: 0.25rem;
+  margin-left: -0.5rem;
 }
 
 .markdown .list-widget .list-actions button {
   min-height: 44px;
+  padding: 0 0.5rem;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.markdown .list-widget .list-actions button:hover,
+.markdown .list-widget .list-actions button:focus-visible {
+  color: var(--fg);
+  text-decoration: underline;
 }
 
 .markdown .list-widget .list-add {

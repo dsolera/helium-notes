@@ -127,7 +127,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Lists (built)
 
-49. ```` ```list ```` blocks, used in view mode without the editor: one item per line (`- [ ]`, `- [x]`, `- text` or bare text), plain text, never tasks (no due or done dates; words searchable); open items first, ticked after, struck, each as written; a tick moves at once; × removes (Undo), a field adds at the end (focus kept; an item there already unticked), Remove ticked (Undo), Untick all; settings `title`, `done=fold|show|hide` (fold from five), `add=no`, `sort=name`. Each change shown at once, saved alone on the file as it is (no version; only a gone item refused), in order, one history version per run. Top-level blocks only; read only offline, kept copy, preview, quotes and list items. MCP `edit_list`. Built (0.93.0).
+49. ```` ```list ```` blocks, used in view mode without the editor: one item per line (`- [ ]`, `- [x]`, `- text` or bare text), plain text, never tasks (no due or done dates; words searchable); open items, then the add field, then ticked items, struck, each as written; a tick moves at once; × removes (Undo), the field adds at the end of the block (focus kept; an item there already unticked); Remove ticked (Undo) and Untick all as small text at the end of the ticked items (in the fold); settings `title`, `done=fold|show|hide` (fold from five), `add=no`, `sort=name`. Each change shown at once, saved alone on the file as it is (no version; only a gone item refused), in order, one history version per run. Top-level blocks only; read only offline, kept copy, preview, quotes and list items. MCP `edit_list`. Built (0.93.0).
 
 ## Technical requirements
 

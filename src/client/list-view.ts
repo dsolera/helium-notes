@@ -37,7 +37,8 @@ const openFolds = new Set<string>();
 /**
  * Draws a list block in its placeholder, from its settings (`data-info`) and body
  * (`data-query`). Drawn again after each change: the add field, made once, stays where it is, so
- * it keeps the focus and the keyboard stays open while items are added one after the other.
+ * it keeps the focus and the keyboard stays open while items are added one after the other. The
+ * field sits under the open items, the ticked ones below it.
  */
 export function drawList(el: HTMLElement, options: ListViewOptions): void {
   const parsed = parseListSettings(el.dataset.info ?? "");
@@ -80,43 +81,51 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
   };
 
   const { open, done } = shownOrder(items, settings.sort);
-  const parts: HTMLElement[] = [];
-  if (settings.title) parts.push(options.title(el, settings.title));
-  if (!items.length) parts.push(h("p", { class: "widget-status muted" }, "Nothing on the list."));
-  if (open.length) parts.push(h("ul", { class: "widget-list list-items" }, ...open.map(row)));
+  const head: HTMLElement[] = [];
+  if (settings.title) head.push(options.title(el, settings.title));
+  if (!items.length) head.push(h("p", { class: "widget-status muted" }, "Nothing on the list."));
+  if (open.length) head.push(h("ul", { class: "widget-list list-items" }, ...open.map(row)));
+
+  // The ticked items, under the add field, and at their end the two actions on them, small and
+  // in text: inside the fold when folded, beside the count when only counted.
+  const tail: HTMLElement[] = [];
   if (done.length) {
     const count = `${done.length} done`;
-    if (settings.done === "hide") parts.push(h("p", { class: "list-count muted" }, count));
-    else if (settings.done === "show" || done.length < DONE_FOLD_MIN) parts.push(h("ul", { class: "widget-list list-items" }, ...done.map(row)));
-    else {
-      const fold = h("details", { class: "list-fold", open: openFolds.has(foldKey) }, h("summary", {}, count), h("ul", { class: "widget-list list-items" }, ...done.map(row)));
-      fold.addEventListener("toggle", () => (fold.open ? openFolds.add(foldKey) : openFolds.delete(foldKey)));
-      parts.push(fold);
-    }
-    if (live) {
-      parts.push(
-        h(
-          "div",
-          { class: "list-actions" },
-          h("button", { type: "button", onclick: () => removed(null, change({ op: "clear" }), change) }, "Remove ticked"),
-          h("button", { type: "button", onclick: () => change({ op: "reset" }) }, "Untick all"),
-        ),
+    const actions =
+      live &&
+      h(
+        "span",
+        { class: "list-actions" },
+        h("button", { type: "button", onclick: () => removed(null, change({ op: "clear" }), change) }, "Remove ticked"),
+        h("button", { type: "button", onclick: () => change({ op: "reset" }) }, "Untick all"),
       );
+    const list = () => h("ul", { class: "widget-list list-items" }, ...done.map(row));
+    if (settings.done === "hide") tail.push(h("div", { class: "list-done-row" }, h("span", { class: "list-count" }, count), actions));
+    else if (settings.done === "show" || done.length < DONE_FOLD_MIN) tail.push(list(), ...(actions ? [h("div", { class: "list-done-row" }, actions)] : []));
+    else {
+      const fold = h("details", { class: "list-fold", open: openFolds.has(foldKey) }, h("summary", {}, count), list(), ...(actions ? [h("div", { class: "list-done-row" }, actions)] : []));
+      fold.addEventListener("toggle", () => (fold.open ? openFolds.add(foldKey) : openFolds.delete(foldKey)));
+      tail.push(fold);
     }
   }
 
-  let body = el.querySelector<HTMLElement>(":scope > .list-body");
-  if (!body) {
-    body = h("div", { class: "list-body" });
-    el.replaceChildren(body);
+  // Three parts made once: the open items, the add field and the ticked items. Only the first and
+  // last are drawn again, so the field, between them, keeps the focus.
+  let top = el.querySelector<HTMLElement>(":scope > .list-open");
+  let bottom = el.querySelector<HTMLElement>(":scope > .list-done");
+  if (!top || !bottom) {
+    top = h("div", { class: "list-open" });
+    bottom = h("div", { class: "list-done" });
+    el.replaceChildren(top, bottom);
   }
-  body.replaceChildren(...parts);
+  top.replaceChildren(...head);
+  bottom.replaceChildren(...tail);
   const form = el.querySelector<HTMLFormElement>(":scope > .list-add");
-  if (live && settings.add && !form) el.append(addForm(change));
+  if (live && settings.add && !form) top.after(addForm(change));
   else if (!(live && settings.add)) form?.remove();
 }
 
-/** The field under a list: Enter (or +) adds what is typed, and the field stays ready for the next. */
+/** The field under the open items: Enter (or +) adds what is typed, and the field stays ready for the next. */
 function addForm(change: (op: ListOp) => ListOpResult | null): HTMLFormElement {
   const input = h("input", {
     type: "text",
