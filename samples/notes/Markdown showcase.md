@@ -110,6 +110,35 @@ A block without a language stays plain.
 
     Indented code block
 
+## Math
+
+Shown as typeset formulas and worked-out sums once Math is on in Settings; otherwise as written.
+
+A formula in a line: $E = mc^2$, or the roots $x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}$. Amounts of money stay text: it cost $5 and $10, and \$20 is always a dollar.
+
+$$
+\sum_{i=1}^{n} i = \frac{n(n+1)}{2}
+$$
+
+```math
+\int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}
+```
+
+A calculation, each line with its result:
+
+```calc precision=2
+price = 12.50
+qty = 3
+
+# Totals
+subtotal = price * qty
+total = subtotal * (1 + 22%)   # with VAT
+42 km / 3.5 h to km/h
+sqrt(2) * pi
+```
+
+The total is `=total` €, or `=round(total / qty, 2)` € each.
+
 ## HTML
 
 A few tags work: press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search. Water is H<sub>2</sub>O, the bed is 6 m<sup>2</sup>.

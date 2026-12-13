@@ -176,7 +176,7 @@ describe("search", () => {
     expect(line("wheelbarrow compost", "Projects/Garden plan")).toBe(11);
     expect(line("pomodoro", "Recipes/Pasta al pomodoro")).toBe(0); // Its heading.
     // A tag, an attribute, a file name: their own line.
-    expect(line("#recipe", "Recipes/Pasta al pomodoro")).toBe(21);
+    expect(line("#recipe", "Recipes/Pasta al pomodoro")).toBe(29);
     expect(index.search(parseQuery("status:active")).results[0]!.line).toBe(2);
     expect(line(`"hills at sunset png"`, "Welcome")).toBe(4);
     // Only the name matched: the top.

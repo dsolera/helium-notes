@@ -122,6 +122,10 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 47. Versions of notes and a bin, recording only what Markling does (outside changes not watched; the file on disk kept first as `outside` when it differs from the latest version, as `existing`, "Already there", when there is none). Plain files `/data/history/<path>.md/<UTC time>_<source>.md`, matched by path, moved with renames in Markling. A save within 10 min from the same source replaces the latest version; leaving the editor, rename, delete, restore, import, conflict, outside change or another source starts one; agents never merged with the user. Thinned (all for a day, hourly a week, daily a month, weekly to 1 year), then deleted; a live note's latest kept; no size cap. History from the name dialog: view, diff, Restore (a new version), Delete this version. Bin (`/data/bin/<time>_<source>/notes/…` and `…/files/…`, menu, no count): deleted notes' histories and attachments (attachments: bin only, no history), plus histories with no note ("Removed outside Markling"); 30 days; Delete forever. Restore clash: same content does nothing, else Keep both (numbered, links rewritten in the restored note) or Replace (current to the bin), neither preselected; warning when by-name links change. Delete toast has Undo; a link to a binned note offers Restore; Discard skips the bin; MCP gets delete, to the bin. `history.interval`, `history.max-age`, `bin.keep-days`. No template history yet; ZIP download leaves both out.
 
+### Math and calculations (built)
+
+48. Math, opt-in (`math.enabled`, or its Settings switch; off, shown as written; the files the same): LaTeX formulas `$…$` (a `$` before a non-space, closed by the next `$`, after a non-space, not before a digit, same line, else text; `\$` a dollar), `$$ … $$` lines and ```` ```math ```` typeset as MathML (the one font, symbols from the device's math font; no links, styles, scripts; macros per note; unreadable, as written with the reason); ```` ```calc ```` lines evaluated in order (mathjs syntax, units, `%`, variables and functions through the note, `#` comments, `precision=2`), each typeset with its result, errors per line; `` `=expr` `` inline values; numeric attributes as variables. Results never written. Editor colours both. MCP: instructions, and `warnings` for formulas Temml cannot read and calc lines that do not parse, saving anyway. Built (0.90.0).
+
 ## Technical requirements
 
 ### Packaging and deployment
@@ -144,7 +148,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 8. SQLite FTS5.
 9. CodeMirror 6, loaded only for editing.
 10. markdown-it.
-11. One bundled font, Monaspace Argon, never from a CDN.
+11. One bundled font, Monaspace Argon, never from a CDN; in typeset math (48) only, symbols it lacks from the device's math font.
 
 ### Development
 

@@ -7,6 +7,7 @@ A personal, mobile-first note-taking app that stores notes as plain Markdown fil
 * tags, attributes (`[status: active]`), tasks with due dates that can repeat;
 * full-text search, and widgets that put a search's results or the tags inside a note;
 * Mermaid diagrams, if turned on, which AI agents can draw into notes too;
+* math, if turned on: LaTeX formulas typeset, and calculations worked out line by line;
 * a daily journal, templates, an attachment manager;
 * an installable app that opens offline, takes quick notes without a connection and receives what other apps share on Android.
 
@@ -216,6 +217,45 @@ They are off until turned on in **Settings** → Notes → Diagrams, or in `/dat
 * Labels may use `<b>`, `<i>`, `<br>` and the other tags notes allow, and Mermaid's Markdown strings (`` A["`**bold**`"] ``); any other HTML is removed, its text kept. Settings written in a diagram (`%%{init: …}%%`, a `config:` header) cannot change its theme, colours, font or labels: Markling sets those.
 * While editing, the diagram's source is coloured, and `mermaid` is suggested after ```` ``` ````.
 * An AI agent connected through MCP ([docs/mcp.md](docs/mcp.md)) is told how to write diagrams while they are on, and each diagram it writes is checked: what Mermaid cannot read, and an icon that does not exist, comes back to it as a warning, with the line, so it can fix it. The note is saved either way.
+
+### Math and calculations
+
+With math on, formulas written in LaTeX are typeset when you read the note, and calculations are worked out.
+
+| Write | Shows |
+| --- | --- |
+| `$E = mc^2$` | a formula in the line |
+| `$$` on a line, the formula, `$$` on a line (or all on one line: `$$x^2$$`) | a formula on its own, centred |
+| a code block whose language is `math` | the same, as GitHub writes it |
+| a code block whose language is `calc` | each line worked out, its result after it |
+| `` `=total` `` (inline code starting with `=`) | the value of the expression |
+
+````markdown
+[servings: 4]
+
+```calc precision=2
+price = 12.50
+qty = 3
+subtotal = price * qty
+total = subtotal * (1 + 22%)   # with VAT
+flour = 125 g * servings / 2
+42 km / 3.5 h to km/h
+```
+
+The total is `=total` €, `=round(total / servings, 2)` each.
+````
+
+Math is off until turned on in **Settings** → Notes → Math, or in `/data/config.yaml` (`math:` / `enabled: true`; no restart, the same for Docker Compose and `docker run`). The notes are the same either way: off, everything is shown as written (the dollars too), and GitHub, GitLab and Obsidian typeset `$…$`, `$$` and `math` blocks as well. Results are never written into the note.
+
+* **Dollars**: a `$` starts a formula only when the next character is not a space, and the formula ends at the next `$`, which must follow a character that is not a space and not be followed by a digit. On the same line. So "it cost $5 and $10" stays text; `\$` is always a dollar sign. `$$` is never in a line: `$$` blocks start a line, and end on a line ending with `$$`, with no blank line inside.
+* Formulas are typeset by [Temml](https://temml.org/) as MathML, which the browser draws: LaTeX's math commands, `\frac`, `\sqrt`, `\sum`, `\int`, matrices, `\begin{aligned}` and so on. A macro defined with `\def` holds for the rest of that note. Letters and digits are in the app's font; symbols it does not have (big operators, brackets that stretch) come from the device's math font. Links, styles and classes written in a formula (`\href`, `\style`, `\class`) are not allowed.
+* **Calculations** use [mathjs](https://mathjs.org/)'s syntax, one per line: `+ - * / ^`, parentheses, percentages (`22%`; `a + 22%` adds 22 % of `a`), functions (`sqrt`, `round(x, 2)`, `sin`, `log`, `max`…), constants (`pi`, `e`), units and conversions (`42 km / 3.5 h to km/h`, `5 cups to ml`). `name = …` keeps a value for the lines after, in this block and the next ones of the note; `f(x) = x^2` defines a function. `#` starts a comment, which is shown after the result; a line of only a comment is shown as a note. A line that only gives a number to a name (`price = 12.50`) shows no result.
+* `precision=2` after `calc` rounds that block's results to 2 decimals; otherwise up to 12 significant digits are shown (`0.1 + 0.2` is `0.3`). Money is a plain number: write the currency next to an inline value, as above.
+* The note's **attributes** with a number as value (`[servings: 4]`, in the text or the frontmatter) can be used by name, when the name is made of letters, digits and `_` only. A line of a calculation giving the same name a value wins after it.
+* An inline `` `=expression` `` uses every variable of the note, from all its calculations, wherever they are.
+* A formula with a mistake stays as written, underlined in red, with the reason under a `$$` block or as the tooltip of a formula in a line; a calculation line with a mistake shows the reason on its line, and the next lines go on. Offline, before the math code has been loaded once, everything is shown as written.
+* While editing, formulas in dollars are coloured, the dollars dimmed; `math` blocks are coloured as LaTeX and `calc` blocks as calculations.
+* An AI agent connected through MCP ([docs/mcp.md](docs/mcp.md)) is told how to write math and calculations while math is on, and what it writes is checked: a formula Temml cannot read, or a calculation line that cannot be parsed, comes back to it as a warning, with the line. The note is saved either way.
 
 ### Tasks and due dates
 

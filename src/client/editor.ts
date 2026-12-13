@@ -50,7 +50,7 @@ import { placeholderCompletion, placeholderMarks } from "./placeholder-completio
 import { tagCompletion, type TagCount } from "./tag-completion";
 import { changedRange } from "./text-diff";
 import { fenceLanguage, NOTE_SYNTAX } from "./markdown-code";
-import { attributeCloseTag, attributeNameTag, attributeOpenTag, attributeTag, Frontmatter, hashtagTag, highlightTag } from "./markdown-syntax";
+import { attributeCloseTag, attributeNameTag, attributeOpenTag, attributeTag, Frontmatter, hashtagTag, highlightTag, mathTag } from "./markdown-syntax";
 
 /** The actions of the formatting toolbar. */
 export type EditorAction =
@@ -239,6 +239,8 @@ const highlight = HighlightStyle.define([
   { tag: t.strikethrough, textDecoration: "line-through", color: "var(--strike)" },
   { tag: [t.link, t.url], color: "var(--accent)" },
   { tag: t.monospace, backgroundColor: "var(--code-bg)", borderRadius: "0.25rem" },
+  // Math (Requirements: 48): its TeX in a code colour, the dollars dimmed (processingInstruction).
+  { tag: mathTag, color: "var(--code-number)" },
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: "var(--muted)" },
   { tag: t.quote, color: "var(--muted)" },
 ]);

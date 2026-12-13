@@ -3,12 +3,43 @@ import { styleTags, Tag, tags as t } from "@lezer/highlight";
 import type { BlockContext, Element, MarkdownConfig } from "@lezer/markdown";
 import { readFrontmatter } from "../shared/frontmatter";
 import { commentLength, detailsOpenLine, INLINE_TAGS, inlineTag, isDetailsClose, summaryLine } from "../shared/html-tags";
+import { inlineMathEnd } from "../shared/math";
 
 /** Text inside `==highlight==`. */
 export const highlightTag = Tag.define();
 
 /** A `#hashtag`. */
 export const hashtagTag = Tag.define();
+
+/** A formula's TeX, between `$` or on `$$` lines. */
+export const mathTag = Tag.define();
+
+/**
+ * Math (Requirements: 48) for the editor's Markdown parser, as view mode reads it (math.ts):
+ * `$…$` by Pandoc's rules, its dollars dimmed; a `$$` dimmed too, the formula's lines between
+ * `$$` lines left plain. Coloured whether math is on or off: the text is the same.
+ */
+export const InlineMath: MarkdownConfig = {
+  defineNodes: [
+    { name: "InlineMath", style: { "InlineMath/...": mathTag } },
+    { name: "MathMark", style: t.processingInstruction },
+  ],
+  parseInline: [
+    {
+      name: "InlineMath",
+      parse(cx, next, pos) {
+        if (next !== 36) return -1;
+        if (cx.char(pos + 1) === 36) return cx.addElement(cx.elt("MathMark", pos, pos + 2));
+        if (pos > cx.offset && cx.char(pos - 1) === 36) return -1;
+        const text = cx.slice(pos, cx.end);
+        const end = inlineMathEnd(text, 0, text.length);
+        if (end < 0) return -1;
+        return cx.addElement(cx.elt("InlineMath", pos, pos + end + 1, [cx.elt("MathMark", pos, pos + 1), cx.elt("MathMark", pos + end, pos + end + 1)]));
+      },
+      before: "Emphasis",
+    },
+  ],
+};
 
 const PUNCTUATION = /[\p{P}\p{S}]/u;
 

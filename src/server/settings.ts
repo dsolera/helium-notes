@@ -14,6 +14,8 @@
  *   time: "07:30"     # the daily notification of tasks due, in TZ; off stops it
  * mermaid:
  *   enabled: true     # ```mermaid blocks drawn as diagrams; code without it
+ * math:
+ *   enabled: true     # $…$, $$ … $$ and ```math typeset, ```calc evaluated; as written without it
  * mcp:
  *   enabled: true     # agent access (/api/mcp); off without it
  * rest:
@@ -66,6 +68,8 @@ export interface Settings {
   notifyTime: string | null;
   /** Whether ```mermaid blocks are drawn as diagrams, and agents' checked (`mermaid.enabled`). */
   mermaidEnabled: boolean;
+  /** Whether math is typeset and calculations evaluated, and agents' checked (`math.enabled`). */
+  mathEnabled: boolean;
   /** Whether the MCP server answers (`mcp.enabled`). */
   mcpEnabled: boolean;
   /** Whether the REST API answers (`rest.enabled`). */
@@ -156,6 +160,7 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
     mapsUrl: options.maps.value,
     notifyTime: time === "off" ? null : time,
     mermaidEnabled: options["mermaid.enabled"].value,
+    mathEnabled: options["math.enabled"].value,
     mcpEnabled: options["mcp.enabled"].value,
     restEnabled: options["rest.enabled"].value,
     historyIntervalMs: options["history.interval"].value * 60_000,

@@ -13,7 +13,8 @@
  *
  * With `mermaid.enabled` on, the instructions say how to write a diagram, and the writes check the
  * diagrams they hold (diagram-check.ts), answering what Mermaid cannot read as `warnings`: the
- * note is saved anyway (Requirements: 46).
+ * note is saved anyway (Requirements: 46). With `math.enabled` on, the same for math and
+ * calculations (math-check.ts, Requirements: 48).
  */
 import { createMcpHandler, McpServer, type CallToolResult } from "@modelcontextprotocol/server";
 import { Hono } from "hono";
@@ -27,6 +28,7 @@ import { requireToken } from "./auth/token-routes";
 import type { TokenInfo } from "./auth/tokens";
 import { tokenSource } from "./history";
 import { checkDiagrams } from "./diagram-check";
+import { checkMath } from "./math-check";
 import { readSettings } from "./settings";
 
 /** The path agents connect to. Guarded by a token, not a session (auth/routes.ts, TOKEN_PATHS). */
@@ -56,6 +58,13 @@ A search returns notes and files, or tasks (when it has a task term); not notes 
 const DIAGRAM_INSTRUCTIONS = `
 Diagrams: Markling draws a Mermaid diagram written in a fenced code block that starts with \`\`\`mermaid (flowchart, sequenceDiagram, classDiagram, stateDiagram-v2, erDiagram, gantt, pie, mindmap, timeline, gitGraph, journey, quadrantChart, xychart-beta, sankey-beta, block-beta, architecture-beta, kanban, packet-beta, radar-beta, requirementDiagram, C4Context, treemap-beta). Labels may use <b>, <i>, <br> and Mermaid's Markdown strings; other HTML is removed. Icons are Font Awesome Free 7, in a label as fa:fa-car (fa and fas solid, far regular, fab brands; fa also finds brands) or as an icon shape, A@{ icon: "fa:car", label: "Car" }. Put labels with punctuation or brackets in double quotes (A["Seed (big)"]). Markling sets the theme, the font and the layout options, so %%{init}%% and config: settings for them are ignored. A write that holds a diagram Mermaid cannot read, or an icon that does not exist, answers "warnings", naming the line of its opening fence: the note is saved anyway, so fix the diagram with edit_note.`;
 
+const MATH_INSTRUCTIONS = `
+Math: Markling typesets LaTeX formulas: $E = mc^2$ inside a line (no space just inside the dollars, so amounts like $5 stay text; \\$ is a dollar sign), and display formulas between $$ lines or in a fenced code block that starts with \`\`\`math. It also evaluates calculations, in a fenced code block that starts with \`\`\`calc: one expression per line in calculator syntax (mathjs: + - * / ^, parentheses, sqrt(2), 22%, units with "to" such as 42 km / 3.5 h to km/h), variables assigned with = and kept for the lines and blocks after, functions as f(x) = x^2, comments after #; \`\`\`calc precision=2 rounds results to 2 decimals. Each line is shown typeset with its result. Inline code starting with = (\`=total\`) shows the value of an expression using the note's variables, and a note's numeric attributes ([servings: 4]) can be used by name. Results are never written into the note: write the expressions only. A write whose formula or calculation cannot be read answers "warnings" naming its line: the note is saved anyway, so fix it with edit_note.`;
+
+/** The same in a sentence, added to the write tools' descriptions while math is on. */
+const MATH_TOOL_NOTE =
+  " Math: the Markdown may hold LaTeX formulas ($x^2$ inline, $$ … $$ or ```math blocks) and calculations (```calc blocks, one mathjs expression per line, results shown by Markling, not written); the answer's warnings name a formula or a calculation line that cannot be read.";
+
 /** The same in a sentence, added to the write tools' descriptions while diagrams are on. */
 const DIAGRAM_TOOL_NOTE =
   " Diagrams: the Markdown may hold Mermaid diagrams in ```mermaid blocks, with Font Awesome Free 7 icons (fa:fa-car in a label, fab:fa-github for brands, far:fa-bell for regular, or an icon shape A@{ icon: \"fa:car\" }); the answer's warnings name a diagram Mermaid cannot read or an icon that does not exist (the server's instructions say more).";
@@ -74,9 +83,9 @@ function refusal(message: string): CallToolResult {
 const tidyFolder = (folder: string) => folder.trim().replace(/^\/+|\/+$/g, "");
 
 /** The MCP server for one request, its tools working on `store`. */
-export function mcpServer(store: NoteStore, version: string, token: TokenInfo, diagrams = false): McpServer {
+export function mcpServer(store: NoteStore, version: string, token: TokenInfo, diagrams = false, math = false): McpServer {
   const canWrite = token.scope === "write";
-  const instructions = INSTRUCTIONS + (canWrite ? WRITE_INSTRUCTIONS : "") + (diagrams ? DIAGRAM_INSTRUCTIONS : "");
+  const instructions = INSTRUCTIONS + (canWrite ? WRITE_INSTRUCTIONS : "") + (diagrams ? DIAGRAM_INSTRUCTIONS : "") + (math ? MATH_INSTRUCTIONS : "");
   const server = new McpServer({ name: "markling", version }, { instructions });
   const readOnly = { readOnlyHint: true, openWorldHint: false };
 
@@ -162,7 +171,7 @@ export function mcpServer(store: NoteStore, version: string, token: TokenInfo, d
     async () => json({ tags: tags(store.tags()), indexing: store.indexing }),
   );
 
-  if (canWrite) registerWriteTools(server, store, diagrams, token);
+  if (canWrite) registerWriteTools(server, store, diagrams, token, math);
   return server;
 }
 
@@ -173,23 +182,27 @@ const CHANGED = (version: string) =>
   `The note changed since you read it (it is now at version ${version}). Read it again with read_note, then redo the change on what it says now.`;
 
 /** The tools that change notes, for a read-and-write token. */
-function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boolean, token: TokenInfo): void {
+function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boolean, token: TokenInfo, math = false): void {
   /** Who the changes are from, in the notes' history (Requirements: 47). */
   const source = tokenSource(token, "MCP");
   /**
    * A write's answer, with `warnings` for the diagrams in `text` Mermaid cannot read, while
-   * diagrams are on: lines counted in `text`, which for an append is the text added.
+   * diagrams are on, and the formulas and calculations that cannot be read, while math is on:
+   * lines counted in `text`, which for an append is the text added.
    */
   const written = async (answer: Record<string, unknown>, text: string, added = false): Promise<CallToolResult> => {
-    let warnings = diagrams ? await checkDiagrams(text).catch(() => []) : [];
-    if (added) warnings = warnings.map((w) => w.replace(/^Diagram at line (\d+)/, "Diagram at line $1 of the text added"));
+    let warnings = [
+      ...(diagrams ? await checkDiagrams(text).catch(() => []) : []),
+      ...(math ? await checkMath(text).catch(() => []) : []),
+    ];
+    if (added) warnings = warnings.map((w) => w.replace(/^(Diagram|Formula|Calculation) at line (\d+)/, "$1 at line $2 of the text added"));
     return json(warnings.length ? { ...answer, warnings } : answer);
   };
   /**
    * While diagrams are on, said in each write tool's description too: some clients do not show the
    * server's instructions to the model, and every client shows the tools.
    */
-  const diagramNote = diagrams ? DIAGRAM_TOOL_NOTE : "";
+  const diagramNote = (diagrams ? DIAGRAM_TOOL_NOTE : "") + (math ? MATH_TOOL_NOTE : "");
   const pathField = z.string().min(1).max(1000).describe('The note\'s path, without ".md": "Projects/Garden plan"');
   const content = z.string().max(5 * 1024 * 1024);
 
@@ -343,15 +356,15 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
 export function mcpRoutes(dataDir: string, auth: Auth, store: NoteStore, version: string) {
   const r = new Hono<AuthEnv & { Variables: { token: TokenInfo } }>();
   const handler = createMcpHandler((ctx) =>
-    mcpServer(store, version, ctx.authInfo?.extra?.token as TokenInfo, ctx.authInfo?.extra?.diagrams === true),
+    mcpServer(store, version, ctx.authInfo?.extra?.token as TokenInfo, ctx.authInfo?.extra?.diagrams === true, ctx.authInfo?.extra?.math === true),
   );
   r.use("/mcp", requireToken(dataDir, auth, "mcp"));
   r.all("/mcp", async (c) => {
     const token = c.var.token;
     // Read at every request, as every setting: a change in config.yaml applies at once.
-    const diagrams = (await readSettings(dataDir)).mermaidEnabled;
+    const { mermaidEnabled: diagrams, mathEnabled: math } = await readSettings(dataDir);
     return handler.fetch(c.req.raw, {
-      authInfo: { token: "", clientId: token.id, scopes: [token.scope], extra: { token, diagrams } },
+      authInfo: { token: "", clientId: token.id, scopes: [token.scope], extra: { token, diagrams, math } },
     });
   });
   return r;

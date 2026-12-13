@@ -4,6 +4,7 @@
  */
 import { addCopyButtons } from "./code-copy";
 import { drawDiagramsWhenOn } from "./diagram-switch";
+import { renderMathWhenOn } from "./math-switch";
 import { changedWhen } from "./changed-when";
 import { h } from "./dom";
 import { noteFolder, noteName } from "../shared/links";
@@ -33,6 +34,7 @@ export async function keptNoteBody(path: string, retry: () => void): Promise<HTM
   // Widgets are answered by the server's index: their last results, read only, if any (widget-view.ts).
   fillWidgets(article, { path, onNoteChanged: () => {}, offline: true });
   addCopyButtons(article);
+  renderMathWhenOn(article);
   if (article.querySelector("pre > code[class*='language-']")) {
     import("./code-highlight").then(
       (m) => m.highlightCodeBlocks(article),

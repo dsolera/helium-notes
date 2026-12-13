@@ -548,3 +548,20 @@ describe("frontmatter", () => {
     expect(render("---\nSome text\n---", env)).toBe('<hr>\n<h2 data-line="1" data-anchor="some-text">Some text</h2>\n');
   });
 });
+
+describe("math (Requirements: 48)", () => {
+  const render = createRenderer();
+  const env = { path: "Notes", notes: NOTES };
+
+  test("written as typed, with its TeX for math-render.ts; a display formula keeps its line", () => {
+    expect(render("Area $\\pi r^2 < 1$ & more", env)).toBe(
+      '<p data-line="0">Area <span class="math-inline" data-tex="\\pi r^2 &lt; 1">$\\pi r^2 &lt; 1$</span> &amp; more</p>\n',
+    );
+    expect(render("Text\n\n$$\na <b>\n$$", env)).toBe('<p data-line="0">Text</p>\n<div class="math-display" data-line="2" data-tex="a &lt;b&gt;">$$\na &lt;b&gt;\n$$</div>\n');
+  });
+
+  test("a calculation's options reach its code; other code has none", () => {
+    expect(render("```calc precision=2\na = 1\n```", env)).toBe('<pre><code data-line="0" data-info="calc precision=2" class="language-calc">a = 1\n</code></pre>\n');
+    expect(render("```js x\na\n```", env)).not.toContain("data-info");
+  });
+});

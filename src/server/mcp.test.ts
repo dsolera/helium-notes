@@ -359,3 +359,27 @@ describe("diagrams", () => {
     expect(added.warnings).toEqual([expect.stringMatching(/^Diagram at line 2 of the text added: No diagram type detected/)]);
   });
 });
+
+describe("math", () => {
+  const BROKEN = "# Sums\n\nArea $\\frac{a$.\n\n```calc\na = (1\n```\n";
+
+  test("off: no word about it, and writes are not checked", async () => {
+    await writeFile(join(dataDir, "config.yaml"), "mcp:\n  enabled: true\n");
+    const client = await connect(makeToken("write"));
+    expect(client.getInstructions()).not.toContain("```calc");
+    expect((await call(client, "create_note", { path: "Sums", content: BROKEN })).warnings).toBeUndefined();
+  });
+
+  test("on: the instructions say how to write it, and a write answers what cannot be read, saving the note anyway", async () => {
+    await writeFile(join(dataDir, "config.yaml"), "mcp:\n  enabled: true\nmath:\n  enabled: true\n");
+    expect((await connect(makeToken("read"))).getInstructions()).toContain("```calc");
+    const client = await connect(makeToken("write"));
+    const described = (await client.listTools()).tools.filter((t) => t.description?.includes("```calc")).map((t) => t.name);
+    expect(described.sort()).toEqual(["append_to_journal", "create_note", "edit_note"]);
+    const made = await call(client, "create_note", { path: "Sums 2", content: BROKEN });
+    expect(made.warnings).toEqual([expect.stringMatching(/^Formula at line 3: /), "Calculation at line 6: Parenthesis ) expected (char 7)"]);
+    expect(await Bun.file(join(dataDir, "notes", "Sums 2.md")).text()).toBe(BROKEN);
+    const added = await call(client, "edit_note", { path: "Sums 2", append: "Then $x^{2$\n" });
+    expect(added.warnings).toEqual([expect.stringMatching(/^Formula at line 1 of the text added: /)]);
+  });
+});

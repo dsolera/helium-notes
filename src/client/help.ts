@@ -45,6 +45,10 @@ const WRITING: Row[] = [
   ["==text==", "highlighted"],
   ["```ts", "a code block in a language, coloured. While editing, a letter after ``` offers the language names that work (```jav: java, javascript) and closes the block"],
   ["```mermaid", "a Mermaid diagram (flowchart, sequenceDiagram, mindmap, gantt, pie…), drawn when reading the note once Diagrams is on in Settings; otherwise, or with a mistake in it, shown as code. Icons: fa:fa-car in a label (fab: brands, far: regular)"],
+  ["$x^2$", "a LaTeX formula in the line, typeset when reading the note once Math is on in Settings. No space just inside the dollars ($5 and $10 stay text); \\$ is a dollar sign"],
+  ["$$ … $$", "a formula on lines of its own, centred: $$ on the first and last line (or ```math)"],
+  ["```calc", "a calculation, worked out once Math is on: one per line (price = 12.50, total = price * 3 * (1 + 22%), 42 km / 3.5 h to km/h), each shown with its result; # starts a comment. ```calc precision=2 rounds to 2 decimals. A note's numeric attributes ([servings: 4]) can be used by name"],
+  ["`=total`", "inline code starting with =: the value of the expression, with the note's variables (round(total, 2))"],
   ["Attachments", "while editing, paste, drop or pick files: they go to the Attachments folder next to the note"],
 ];
 

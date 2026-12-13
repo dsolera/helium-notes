@@ -426,7 +426,7 @@ describe("note version", () => {
 });
 
 describe("journal", () => {
-  const journal = async () => (await (await get("/api/journal")).json()) as { folder: string | null; today: string; maps: string; mermaid: boolean };
+  const journal = async () => (await (await get("/api/journal")).json()) as { folder: string | null; today: string; maps: string; mermaid: boolean; math: boolean };
   const content = async (path: string) => {
     const res = await get(`/api/template?path=${q(path)}&title=${q(path.slice(path.lastIndexOf("/") + 1))}`);
     expect(res.status).toBe(200);
@@ -448,11 +448,15 @@ describe("journal", () => {
 
   test("the journal is off unless config.yaml names a valid folder; today is the server's", async () => {
     await withConfig("# nothing\n", async () => {
-      expect(await journal()).toEqual({ folder: null, today: localDate(new Date()), maps: DEFAULT_MAPS_URL, mermaid: false });
+      expect(await journal()).toEqual({ folder: null, today: localDate(new Date()), maps: DEFAULT_MAPS_URL, mermaid: false, math: false });
     });
     // Whether diagrams are drawn comes with it too (config.yaml's mermaid.enabled).
     await withConfig("mermaid:\n  enabled: true\n", async () => {
       expect((await journal()).mermaid).toBe(true);
+    });
+    // And whether math is typeset (math.enabled).
+    await withConfig("math:\n  enabled: true\n", async () => {
+      expect((await journal()).math).toBe(true);
     });
     // The address locations open in comes with it (config.yaml's maps).
     await withConfig('maps: "https://maps.apple.com/?ll={lat},{lon}"\n', async () => {

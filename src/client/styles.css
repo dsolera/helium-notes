@@ -2033,6 +2033,87 @@ button.history-back {
   font-size: 0.875rem;
 }
 
+/*
+ * Math (math-render.ts, Requirements: 48): MathML drawn by the browser. Letters and digits in the
+ * one font; what it lacks (operators that stretch, big symbols, italic letters) falls back to the
+ * system's math font, the one exception to the one font (decisions.md, "Math and calculations").
+ * Not typeset (off, offline, unreadable), a display formula keeps its lines as written.
+ */
+.markdown math {
+  font-family: var(--font-mono), math;
+  font-size: 1.05em;
+}
+
+.markdown div.math-display {
+  margin: 0 0 var(--space-block);
+  white-space: pre-wrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.markdown div.math-display.math-rendered {
+  white-space: normal;
+  padding: 0.25rem 0;
+}
+
+.markdown .math-failed,
+.markdown code.calc-failed {
+  text-decoration: underline wavy var(--danger);
+  text-underline-offset: 0.2em;
+}
+
+/* Why a formula is not typeset, under it. */
+.markdown .math-error {
+  margin: calc(0.25rem - var(--space-block)) 0 var(--space-block);
+  font-size: 0.875rem;
+}
+
+/*
+ * A calculation: a line each, the expression typeset, then its value and comment. On a phone
+ * the value wraps under the expression rather than widening the page.
+ */
+.markdown .calc {
+  margin: 0 0 var(--space-block);
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--border);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.markdown .calc-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.75rem;
+  row-gap: 0.125rem;
+  padding: 0.125rem 0;
+}
+
+.markdown .calc-blank {
+  height: 0.75rem;
+}
+
+.markdown .calc-note,
+.markdown .calc-comment {
+  color: var(--muted);
+}
+
+.markdown .calc-result,
+.markdown .calc-inline {
+  font-weight: var(--weight-strong);
+  color: var(--heading);
+}
+
+.markdown .calc-message {
+  font-size: 0.875rem;
+  flex-basis: 100%;
+}
+
+.markdown code.calc-expr {
+  background: none;
+  padding: 0;
+}
+
 /* The text area copied from where the Clipboard API is missing (plain HTTP): off screen. */
 .copy-buffer {
   position: fixed;

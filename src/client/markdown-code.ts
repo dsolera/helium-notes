@@ -8,10 +8,10 @@
 import { LanguageDescription, type Language } from "@codemirror/language";
 import { codeLanguages as languages } from "./code-language-list";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { Attribute, Embed, Hashtag, Highlight, HtmlTags, PlainCodeBlocks, TaskStates, Wikilink } from "./markdown-syntax";
+import { Attribute, Embed, Hashtag, Highlight, HtmlTags, InlineMath, PlainCodeBlocks, TaskStates, Wikilink } from "./markdown-syntax";
 
 /** The Markdown extensions of a note's body, shared with the editor (editor.ts). */
-export const NOTE_SYNTAX = [Highlight, Hashtag, Attribute, Wikilink, Embed, TaskStates, PlainCodeBlocks, HtmlTags];
+export const NOTE_SYNTAX = [Highlight, Hashtag, Attribute, Wikilink, Embed, TaskStates, PlainCodeBlocks, HtmlTags, InlineMath];
 
 let language: Language | null = null;
 

@@ -262,11 +262,12 @@ export function notesRoutes(store: NoteStore) {
    * and next links (Requirements: 25–26). Today's entry is at `folder/today`, whether it exists or not.
    * Also `maps`, the address locations open in (config.yaml), which the app asks for at every
    * page with this: a setting the client needs, without a route of its own. So is `mermaid`,
-   * whether ```mermaid blocks are drawn as diagrams (`mermaid.enabled`, Requirements: 46).
+   * whether ```mermaid blocks are drawn as diagrams (`mermaid.enabled`, Requirements: 46), and
+   * `math`, whether math is typeset and calculations evaluated (`math.enabled`, Requirements: 48).
    */
   r.get("/journal", async (c) => {
-    const { journalFolder, mapsUrl, mermaidEnabled } = await readSettings(dataDir);
-    return c.json({ folder: journalFolder, today: localDate(new Date()), maps: mapsUrl, mermaid: mermaidEnabled }, 200, { "Cache-Control": "no-store" });
+    const { journalFolder, mapsUrl, mermaidEnabled, mathEnabled } = await readSettings(dataDir);
+    return c.json({ folder: journalFolder, today: localDate(new Date()), maps: mapsUrl, mermaid: mermaidEnabled, math: mathEnabled }, 200, { "Cache-Control": "no-store" });
   });
 
   /** One note, by path without `.md`: `GET /api/note?path=Projects/Garden plan`. */

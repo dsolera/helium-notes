@@ -130,6 +130,15 @@ The names are Font Awesome's ([the free icons](https://fontawesome.com/search?ic
 
 The note is saved anyway, so the agent fixes the diagram with `edit_note` from the version answered. Only the syntax and the icon names are checked: a few mistakes (a gantt task's date) show only when the note is drawn. While diagrams are off, nothing is checked.
 
+While math is on (Settings → Notes → Math, or `math.enabled` in `config.yaml`; README, "Math and calculations"), the instructions and the same three tools' descriptions also say how to write **LaTeX formulas** (`$…$`, `$$ … $$`, ```` ```math ````) and **calculations** (```` ```calc ```` blocks, `` `=expression` ``), and that results are not written into the note: Markling shows them. Each formula an agent writes is read with Temml and each calculation line parsed with mathjs; what cannot be read comes back in `warnings`, with its line:
+
+```json
+{ "path": "Sums", "version": "…", "modified": "…",
+  "warnings": ["Formula at line 3: Unexpected end of input in a macro argument, expected '}' at end of input: \\frac{a", "Calculation at line 6: Parenthesis ) expected (char 7)"] }
+```
+
+Calculation lines are only parsed, not evaluated, since a variable can come from another block or an attribute of the note. The note is saved anyway. While math is off, nothing is said or checked.
+
 ### Search syntax
 
 The search syntax is the one in the README ("Search and widgets") and in the `search` tool's description, which agents read: words, `"phrases"`, `#tags`, `attribute:value`, comparisons (`due<today`), `is:open` and the other task states, `folder:`, `-` to leave out, `OR` and parentheses.

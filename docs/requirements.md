@@ -261,6 +261,21 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * **Deleting** (15, 30, 43) moves to the bin instead, and the toast after it offers **Undo**. A link to a note in the bin opens a page offering to restore it, create a new note or open it in the bin. Discarding a new note or journal entry (7, 25) does not go to the bin. Through MCP (42) an agent can delete a note, to the bin, its token's name kept as the source.
     * The settings are in `config.yaml`, with examples, and on the Settings page: `history.interval` (10 minutes), `history.max-age` (365 days), `bin.keep-days` (30). Templates have no history for now. The ZIP download (39) leaves out history and the bin; copying `/data/history` and `/data/bin` keeps them.
 
+### Math and calculations
+
+*Built (0.90.0). The design is in [decisions.md](decisions.md), "Math and calculations".*
+
+48. **Math formulas** written in LaTeX are typeset, and **calculations** are worked out, in view mode, so a note can hold an equation as it should look and the sums of a budget, a recipe or a project with their results.
+    * **Off unless turned on** in `config.yaml` (`math.enabled: true`), read again at every use, or with its switch on the Settings page. The notes are the same either way: off, everything is shown as written. One switch covers formulas and calculations.
+    * **Formulas:** `$…$` in a line; `$$ … $$` on lines of their own (the first starting with `$$`, the last ending with it, or one line `$$x^2$$`), no blank line inside; a fenced code block starting with ```` ```math ````. GitHub, GitLab and Obsidian read the same syntax. So that amounts of money stay text, `$` opens a formula only before a character that is not a space, and the next `$` must close it: after a character that is not a space, not before a digit, on the same line; otherwise the first `$` is text. `\$` is a dollar sign. Nothing inside a formula is a link, a tag, an attribute or formatting, on or off; the index keeps its TeX as text.
+    * Formulas are typeset as MathML by the browser, letters and digits in the one font (11) and the symbols it lacks in the device's math font. Formulas cannot carry links, styles, classes or scripts. A macro a note defines holds for that note. A formula that cannot be read stays as written, marked, with the reason (under it, or as its tooltip in a line).
+    * **Calculations:** a fenced code block starting with ```` ```calc ````, one expression per line in calculator syntax (operators, parentheses, percentages, functions, constants, units and conversions with `to`), variables (`total = price * qty`) kept for the lines after and the blocks after in the note, functions (`f(x) = x^2`), comments after `#`. Each line is shown typeset with its result; a line giving a number to a name shows none; a comment alone is shown as text. ```` ```calc precision=2 ```` rounds the block's results to 2 decimals; otherwise 12 significant digits. A line with a mistake shows the reason, and the lines after go on. These are expressions, not scripts: nothing in them reaches outside the note.
+    * `` `=expression` ``, inline code starting with `=`, shows the value of the expression with every variable of the note. A note's **attributes with a number** as value (`[servings: 4]`, frontmatter too) are variables, when their name is an identifier (letters, digits, `_`).
+    * **Results are never written into the note**: the file holds only the expressions, read elsewhere as code.
+    * Offline, the code that typesets and calculates is there once it has been used; before that, everything is shown as written.
+    * In the editor, `$…$` and `$$` are coloured (the dollars dimmed), ```` ```math ```` as LaTeX and ```` ```calc ```` as calculations; both are suggested after a fence.
+    * Through MCP (42), while on, the instructions and the write tools say how to write formulas and calculations, and creating, replacing or adding to a note answers `warnings` for each formula that cannot be read and each calculation line that cannot be parsed, with its line. The note is saved anyway. Calculations are only parsed, not evaluated, as a variable can come from elsewhere in the note.
+
 ## Technical requirements
 
 ### Packaging and deployment
@@ -301,7 +316,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 8. Index and search: SQLite with FTS5.
 9. Editor: CodeMirror 6, loaded only when entering edit mode.
 10. Markdown rendering: an actively maintained CommonMark/GFM renderer (markdown-it or remark).
-11. Font: one monospace font, Monaspace Argon, for the whole interface, so a note looks the same in the editor and in view mode, with its texture healing and coding ligatures on in both. It is bundled and served by Markling, never loaded from a CDN. See [decisions.md](decisions.md).
+11. Font: one monospace font, Monaspace Argon, for the whole interface, so a note looks the same in the editor and in view mode, with its texture healing and coding ligatures on in both. It is bundled and served by Markling, never loaded from a CDN. The one exception: in typeset math (48), the symbols it lacks come from the device's own math font, nothing being bundled or loaded for them. See [decisions.md](decisions.md).
 
 ### Development
 

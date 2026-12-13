@@ -267,6 +267,23 @@ export function settingsView(): View {
     };
   }
 
+  /** Math and calculations (Requirements: 48): a switch, saved at once; off loses nothing, they show as written. */
+  function mathRow(): Row<"math.enabled"> {
+    const on = toggle("Math", () => save("math.enabled", on.checked));
+    const { el, note, saved } = rowFrame("Math", null, on);
+    return {
+      key: "math.enabled",
+      el,
+      note,
+      hint: ["Typesets $…$, $$ … $$ and ```math formulas, and works out ```calc lines and `=expression`, when reading a note. Off, they show as written."],
+      saved,
+      controls: [on],
+      fill(value) {
+        on.checked = value;
+      },
+    };
+  }
+
   /** Mermaid diagrams (Requirements: 46): a switch, saved at once; off loses nothing, the blocks show as code. */
   function diagramsRow(): Row<"mermaid.enabled"> {
     const on = toggle("Diagrams", () => save("mermaid.enabled", on.checked));
@@ -480,6 +497,7 @@ export function settingsView(): View {
   const notifications = notificationsRow();
   const journal = journalRow();
   const diagrams = diagramsRow();
+  const math = mathRow();
   const maps = mapsRow();
   const ignore = ignoreRow();
   const mcp = accessRow(
@@ -493,7 +511,7 @@ export function settingsView(): View {
   const interval = numberRow("history.interval", "minutes", "Saves from one device or agent within this time make one version of a note.", 1, 1440);
   const maxAge = numberRow("history.max-age", "days", "Earlier versions are thinned out as they age, then deleted after this.", 1, 36500);
   const keepDays = numberRow("bin.keep-days", "days", "Deleted notes and files stay in the bin this long.", 1, 36500);
-  rows.push(...([notifications, journal, diagrams, maps, ignore, mcp, rest, interval, maxAge, keepDays] as Row[]));
+  rows.push(...([notifications, journal, diagrams, math, maps, ignore, mcp, rest, interval, maxAge, keepDays] as Row[]));
 
   const group = (title: string, ...items: HTMLElement[]) => {
     const id = nextId("group");
@@ -505,7 +523,7 @@ export function settingsView(): View {
     { class: "settings" },
     message,
     group("Notifications", notifications.el, ...device.rows),
-    group("Notes", templatesRow(), journal.el, diagrams.el),
+    group("Notes", templatesRow(), journal.el, diagrams.el, math.el),
     group("Locations", maps.el),
     group("Files", ignore.el),
     group("History and bin", interval.el, maxAge.el, keepDays.el),

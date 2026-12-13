@@ -5,6 +5,7 @@ import { embedPath, resolveRelative, wikilinkPath } from "./links";
 import { parseDate } from "./values";
 import { widgetKind } from "./widgets";
 import { taskState, type TaskState } from "./task-state";
+import { mathBlockRule, mathInlineRule } from "./math";
 
 /**
  * The Markdown parser shared by the client (rendering, markdown.ts) and the server (the index):
@@ -15,6 +16,8 @@ import { taskState, type TaskState } from "./task-state";
  * `html_tag` tokens for the inline ones, `details_*` and `summary_*` for folded sections, and
  * `html_comment`. Each must be closed (inline ones in their paragraph) or it is text again.
  * YAML frontmatter at the top (frontmatter.ts) is a paragraph of its attributes and hashtags.
+ * Math (math.ts): `$…$` is a `math_inline` token and `$$ … $$` a `math_block`, nothing inside them
+ * a link, a tag or formatting, whether math is on or off.
  */
 export function createParser() {
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
@@ -25,6 +28,8 @@ export function createParser() {
   md.inline.ruler.before("emphasis", "mark", markTokenize);
   md.inline.ruler2.before("emphasis", "mark", markPostProcess);
   md.inline.ruler.before("html_inline", "html_tag", htmlTagRule);
+  md.inline.ruler.after("escape", "math_inline", mathInlineRule);
+  md.block.ruler.before("paragraph", "math_block", mathBlockRule, { alt: ["paragraph", "reference", "blockquote", "list"] });
   md.block.ruler.before("table", "frontmatter", frontmatterRule);
   md.renderer.rules.frontmatter = () => "";
   md.block.ruler.before("html_block", "details", detailsRule, { alt: ["paragraph", "reference", "blockquote", "list"] });
@@ -240,6 +245,12 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
     } else if (block.type === "fence" && widgetKind(block.info)) {
       // A widget's text is a search or a setting, not the note's content: searching for its
       // words must not find the note that holds it (widgets.ts).
+    } else if (block.type === "math_block") {
+      // Its lines as written, without the `$$`.
+      block.markup.split("\n").forEach((text, i) => {
+        text = text.replace(/^\$\$|\$\$$/g, "").trim();
+        if (text) out.push({ text, line: blockLine + i });
+      });
     } else if (block.type === "fence" || block.type === "code_block") {
       // A fence's code starts on the line after its opening ```.
       const first = blockLine + (block.type === "fence" ? 1 : 0);
@@ -272,6 +283,7 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
         case "text":
         case "text_special":
         case "code_inline":
+        case "math_inline":
           lines[at] += token.content;
           break;
         case "softbreak":

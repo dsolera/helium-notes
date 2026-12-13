@@ -3,6 +3,7 @@ import { knownMapsUrl } from "./maps";
 import { attributeUrl, fileUrl, headingSlug, isImageName, noteUrl, resolveEmbed, resolveRelative, resolveWikilink, resolveWikilinkFile, tagUrl, wikilinkHeading, wikilinkPath } from "../shared/links";
 import { createParser, type EmbedMeta } from "../shared/markdown-parse";
 import { widgetKind } from "../shared/widgets";
+import { isCalcFence } from "../shared/math";
 import { dueState } from "../shared/values";
 import type { Token } from "markdown-it";
 import type { InlineTag } from "../shared/html-tags";
@@ -88,6 +89,19 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     return `<a href="${md.utils.escapeHtml(tagUrl(tag))}" class="hashtag${touchClasses(sides)}" data-nav>#${md.utils.escapeHtml(tag)}</a>`;
   };
 
+  // Math (Requirements: 48): written as typed, with its TeX for math-render.ts, which typesets it
+  // while `math.enabled` is on; off, offline or unreadable, the source stays (styles.css keeps a
+  // display formula's lines).
+  md.renderer.rules.math_inline = (tokens, idx) => {
+    const tex = tokens[idx]!.content;
+    return `<span class="math-inline" data-tex="${md.utils.escapeHtml(tex)}">${md.utils.escapeHtml(`$${tex}$`)}</span>`;
+  };
+  md.renderer.rules.math_block = (tokens, idx) => {
+    const token = tokens[idx]!;
+    const e = md.utils.escapeHtml;
+    return `<div class="math-display" data-line="${token.map?.[0] ?? ""}" data-tex="${e(token.content)}">${e(token.markup)}</div>\n`;
+  };
+
   // An attribute is a link to the search for its value, shown as a pill (styles.css): the
   // name, dimmed, then the value, without the brackets.
   // A due date is coloured by how soon it is (`due-overdue`, `due-today`, `due-tomorrow`,
@@ -158,6 +172,8 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const token = tokens[idx]!;
     const kind = widgetKind(token.info);
+    // A calculation's options (```calc precision=2), for math-render.ts: the class keeps only its first word.
+    if (!kind && isCalcFence(token.info)) token.attrSet("data-info", token.info.trim());
     if (!kind) return defaultFence(tokens, idx, options, env, self);
     const e = md.utils.escapeHtml;
     return (

@@ -22,6 +22,8 @@ export interface ConfigValues {
   "notifications.time": string;
   /** Whether ```mermaid blocks are drawn as diagrams in view mode, and agents' diagrams checked (Requirements: 46). */
   "mermaid.enabled": boolean;
+  /** Whether math is typeset and calculations evaluated in view mode, and agents' checked (Requirements: 48). */
+  "math.enabled": boolean;
   /** Whether the MCP server (`/api/mcp`) answers, for AI agents with a token (Requirements: 42). */
   "mcp.enabled": boolean;
   /** Whether the REST API (`/api/v1`) answers, for scripts with a token (Requirements: 43). */
@@ -215,6 +217,28 @@ const mermaidEnabled: ConfigOption<"mermaid.enabled"> = {
 `,
 };
 
+const mathEnabled: ConfigOption<"math.enabled"> = {
+  key: "math.enabled",
+  path: ["math", "enabled"],
+  nullIsUnset: true,
+  default: false,
+  parse: validSwitch,
+  invalid: "math.enabled must be true or false; math stays off",
+  label: "Math",
+  hint: "Turn it on or off",
+  doc: `# Math: formulas written in LaTeX between dollars ($E = mc^2$ in a line,
+# $$ … $$ on lines of their own, or a \`\`\`math block) are typeset when reading
+# a note, and the lines of a \`\`\`calc block are evaluated, each shown with its
+# result (price = 12.50, then total = price * 3). \`=total\` in inline code shows
+# a value; a note's numeric attributes ([servings: 4]) can be used by name.
+# The math AI agents write through MCP is checked for mistakes. Off unless
+# turned on here or on the Settings page: it is then shown as written. The
+# notes are the same either way.
+#math:
+#  enabled: true
+`,
+};
+
 const mcpEnabled: ConfigOption<"mcp.enabled"> = {
   key: "mcp.enabled",
   path: ["mcp", "enabled"],
@@ -324,6 +348,7 @@ export const CONFIG_OPTIONS: readonly ConfigOption[] = [
   mcpEnabled,
   restEnabled,
   mermaidEnabled,
+  mathEnabled,
   historyInterval,
   historyMaxAge,
   binKeepDays,
