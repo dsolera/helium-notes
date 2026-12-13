@@ -52,6 +52,9 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
   const live = block !== null && !!options.onListOp && !options.offline && !options.keptOnly && !options.preview;
   const change = (op: ListOp) => (live ? options.onListOp!(el, block, op) : null);
   const foldKey = `${options.path}#${block ?? el.dataset.line}`;
+  // Items keep the order written unless sorted by name: only then can they be moved.
+  const movable = live && settings.sort === null;
+  if (movable) enableMoving(el, items, change);
 
   const row = (i: number) => {
     const item = items[i]!;
@@ -59,6 +62,19 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
     box.addEventListener("change", () => {
       if (!change({ op: box.checked ? "check" : "uncheck", item: i, text: item.text })) box.checked = !box.checked;
     });
+    // Alt+↑ and Alt+↓ move the item among its group, as the editor moves list items.
+    if (movable) {
+      box.addEventListener("keydown", (e) => {
+        if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+        e.preventDefault();
+        const li = box.closest("li")!;
+        const sibling = (e.key === "ArrowUp" ? li.previousElementSibling : li.nextElementSibling) as HTMLElement | null;
+        if (!sibling?.dataset.item) return;
+        const to = Number(sibling.dataset.item);
+        change({ op: "move", item: i, text: item.text, to, toText: items[to]!.text, after: e.key === "ArrowDown" });
+        focusItem(el, item.text);
+      });
+    }
     const remove =
       live &&
       h(
@@ -74,7 +90,7 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
       );
     return h(
       "li",
-      { class: item.checked ? "list-item done" : "list-item" },
+      { class: item.checked ? "list-item done" : "list-item", "data-item": String(i) },
       h("label", { class: "list-label" }, h("span", { class: "widget-box" }, box), h("span", { class: "task-text" }, item.text)),
       remove,
     );
@@ -153,6 +169,165 @@ function addForm(change: (op: ListOp) => ListOpResult | null): HTMLFormElement {
     if (result.ok && result.existing) showToast(`${text}: on the list already`);
   });
   return form;
+}
+
+/** Puts the focus on the checkbox of the item with this text, once the list is drawn again. */
+function focusItem(el: HTMLElement, text: string): void {
+  for (const label of el.querySelectorAll<HTMLElement>(".list-label")) {
+    if (label.querySelector(".task-text")?.textContent === text) return label.querySelector<HTMLInputElement>("input")?.focus();
+  }
+}
+
+/** How long a finger rests on an item before it can be dragged: shorter is a tap or a scroll. */
+const LONG_PRESS_MS = 400;
+/** How far a finger may wander while pressing, and a mouse must move to start a drag. */
+const SLOP_PX = 8;
+const MOUSE_SLOP_PX = 5;
+/** Near the top or bottom of the screen, a drag scrolls the page, faster closer to the edge. */
+const EDGE_PX = 72;
+const SCROLL_PX = 12;
+
+/** The list block element whose pointer listeners are set, with the items they currently act on. */
+const moving = new WeakMap<HTMLElement, { items: ListItem[]; change: (op: ListOp) => ListOpResult | null }>();
+
+/**
+ * Moving items by dragging them within their group (open or ticked): a long press then a drag on
+ * a touch screen, a press and a drag with a mouse (a click still ticks). While dragged, the item
+ * moves among the others as the pointer passes their middle; dropped, its line moves in the file
+ * (`move`, just before the next item in the group, or after the last). The page scrolls near the
+ * screen's edges. Set once per block element; the items are updated at each drawing.
+ */
+function enableMoving(el: HTMLElement, items: ListItem[], change: (op: ListOp) => ListOpResult | null): void {
+  const known = moving.get(el);
+  moving.set(el, { items, change });
+  if (known) return;
+
+  let press: { id: number; x: number; y: number; li: HTMLElement; timer: number | undefined; touch: boolean } | null = null;
+  let drag: { id: number; li: HTMLElement; ul: HTMLElement; y: number; order: string[]; frame: number } | null = null;
+  /** After a drop, the click the browser sends must not tick the item. */
+  let swallowClick = false;
+
+  const start = () => {
+    if (!press) return;
+    const ul = press.li.parentElement!;
+    drag = { id: press.id, li: press.li, ul, y: press.y, order: [...ul.children].map((c) => (c as HTMLElement).dataset.item ?? ""), frame: 0 };
+    press = null;
+    drag.li.classList.add("dragging");
+    el.classList.add("is-dragging");
+    el.setPointerCapture(drag.id);
+    navigator.vibrate?.(10);
+    scroll();
+  };
+
+  const cancelPress = () => {
+    if (press) clearTimeout(press.timer);
+    press = null;
+  };
+
+  /** The dragged item among the others, before the first whose middle is below the pointer. */
+  const place = () => {
+    if (!drag) return;
+    const others = [...drag.ul.querySelectorAll<HTMLElement>(":scope > .list-item")].filter((li) => li !== drag!.li);
+    const next = others.find((li) => {
+      const r = li.getBoundingClientRect();
+      return drag!.y < r.top + r.height / 2;
+    });
+    if (next ? drag.li.nextElementSibling !== next : drag.ul.lastElementChild !== drag.li) drag.ul.insertBefore(drag.li, next ?? null);
+  };
+
+  /** While dragging near an edge of the screen, the page scrolls, and the item follows the pointer. */
+  const scroll = () => {
+    if (!drag) return;
+    const bottom = window.visualViewport?.height ?? window.innerHeight;
+    const speed = drag.y < EDGE_PX ? -SCROLL_PX * (1 - drag.y / EDGE_PX) : drag.y > bottom - EDGE_PX ? SCROLL_PX * (1 - (bottom - drag.y) / EDGE_PX) : 0;
+    if (speed) {
+      window.scrollBy(0, speed);
+      place();
+    }
+    drag.frame = requestAnimationFrame(scroll);
+  };
+
+  const finish = (drop: boolean) => {
+    if (!drag) return;
+    const { li, ul, order } = drag;
+    cancelAnimationFrame(drag.frame);
+    if (el.hasPointerCapture(drag.id)) el.releasePointerCapture(drag.id);
+    drag = null;
+    li.classList.remove("dragging");
+    el.classList.remove("is-dragging");
+    swallowClick = true;
+    setTimeout(() => (swallowClick = false), 0);
+    const now = [...ul.children].map((c) => (c as HTMLElement).dataset.item ?? "");
+    const { items, change } = moving.get(el)!;
+    const i = Number(li.dataset.item);
+    const next = li.nextElementSibling as HTMLElement | null;
+    const prev = li.previousElementSibling as HTMLElement | null;
+    const target = next?.dataset.item ? { to: Number(next.dataset.item), after: false } : prev?.dataset.item ? { to: Number(prev.dataset.item), after: true } : null;
+    if (!drop || !target || now.join() === order.join()) {
+      // Put back as it was: nothing changes.
+      for (const id of order) {
+        const child = [...ul.children].find((c) => (c as HTMLElement).dataset.item === id);
+        if (child) ul.append(child);
+      }
+      return;
+    }
+    if (!change({ op: "move", item: i, text: items[i]!.text, to: target.to, toText: items[target.to]!.text, after: target.after })) {
+      for (const id of order) {
+        const child = [...ul.children].find((c) => (c as HTMLElement).dataset.item === id);
+        if (child) ul.append(child);
+      }
+    }
+  };
+
+  el.addEventListener("pointerdown", (e) => {
+    if (drag || press || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const target = e.target as Element;
+    const li = target.closest<HTMLElement>(".list-item");
+    // Not from ×, and only items in a list of more than one.
+    if (!li || !el.contains(li) || target.closest("button") || (li.parentElement?.children.length ?? 0) < 2) return;
+    const touch = e.pointerType !== "mouse";
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, li, touch, timer: touch ? window.setTimeout(start, LONG_PRESS_MS) : undefined };
+  });
+
+  el.addEventListener("pointermove", (e) => {
+    if (drag && e.pointerId === drag.id) {
+      drag.y = e.clientY;
+      place();
+      return;
+    }
+    if (!press || e.pointerId !== press.id) return;
+    const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y);
+    // A finger moving before the press is long is a scroll; a mouse moving is a drag.
+    if (press.touch && moved > SLOP_PX) cancelPress();
+    else if (!press.touch && moved > MOUSE_SLOP_PX) {
+      press.y = e.clientY;
+      start();
+    }
+  });
+
+  el.addEventListener("pointerup", (e) => {
+    if (drag && e.pointerId === drag.id) finish(true);
+    else cancelPress();
+  });
+  el.addEventListener("pointercancel", () => {
+    cancelPress();
+    finish(false);
+  });
+  // While dragging with a finger, the page must not scroll under it (the drag scrolls it near the edges).
+  el.addEventListener("touchmove", (e) => drag && e.cancelable && e.preventDefault(), { passive: false });
+  // A long press opens no menu, and selects no text, on an item.
+  el.addEventListener("contextmenu", (e) => {
+    if ((e.target as Element).closest(".list-item")) e.preventDefault();
+  });
+  el.addEventListener(
+    "click",
+    (e) => {
+      if (!swallowClick) return;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    true,
+  );
 }
 
 /** After a removal: what went, with Undo, which puts the items back at their places. */

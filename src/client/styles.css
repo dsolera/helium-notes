@@ -3894,6 +3894,33 @@ button.icon-only {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Items can be long-pressed and dragged (list-view.ts): no text selection or callout on them. */
+.markdown .list-widget .list-item {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The item being dragged, lifted; the page's own scrolling and taps paused meanwhile. */
+.markdown .list-widget .list-item.dragging {
+  position: relative;
+  z-index: 1;
+  /* Its background half a rem past the checkbox and ×, the row's content unmoved. */
+  margin: 0 -0.5rem;
+  padding: 0 0.5rem;
+  background: var(--surface);
+  border-radius: 0.375rem;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.18);
+}
+
+.markdown .list-widget.is-dragging {
+  touch-action: none;
+}
+
+.markdown .list-widget.is-dragging .list-label {
+  cursor: grabbing;
+}
+
 .markdown .list-widget .list-label .task-text {
   overflow-wrap: anywhere;
 }

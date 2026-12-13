@@ -143,12 +143,15 @@ export interface RemovedItem {
  *   it is unticked instead (ticked) or left alone (open), so it keeps its place.
  * - `check`, `uncheck`, `remove`: the item at `item` (its place among the block's items, from 0)
  *   with that `text`; if the item there has other text, the first with that text.
+ * - `move`: the item at `item` (with `text`) put just before the item at `to` (with `toText`), or
+ *   just after it with `after`, its line moved in the file (the lines between, blank ones too, stay).
  * - `clear`: every ticked item removed. `reset`: every ticked item unticked.
  * - `restore`: lines removed by `remove` or `clear` put back at their places (Undo).
  */
 export type ListOp =
   | { op: "add"; text: string }
   | { op: "check" | "uncheck" | "remove"; item: number; text: string }
+  | { op: "move"; item: number; text: string; to: number; toText: string; after: boolean }
   | { op: "clear" | "reset" }
   | { op: "restore"; items: RemovedItem[] };
 
@@ -163,6 +166,11 @@ export function readListOp(body: unknown): ListOp | null {
     case "uncheck":
     case "remove":
       return Number.isSafeInteger(b.item) && (b.item as number) >= 0 && typeof b.text === "string" ? { op: b.op, item: b.item as number, text: b.text } : null;
+    case "move": {
+      const index = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0;
+      if (!index(b.item) || typeof b.text !== "string" || !index(b.to) || typeof b.toText !== "string" || typeof b.after !== "boolean") return null;
+      return { op: "move", item: b.item as number, text: b.text, to: b.to as number, toText: b.toText, after: b.after };
+    }
     case "clear":
     case "reset":
       return { op: b.op };
@@ -235,6 +243,9 @@ export function applyListOp(md: Parser, source: string, block: number, op: ListO
     } else lines.splice(line, 0, ...texts.map(eol));
   };
 
+  /** An item by its place, when its text is still there, else the first with that text; -1 when gone. */
+  const find = (item: number, text: string) => (found.items[item]?.text === text ? item : found.items.findIndex((it) => it.text === text));
+
   switch (op.op) {
     case "add": {
       const text = cleanItemText(op.text);
@@ -246,10 +257,23 @@ export function applyListOp(md: Parser, source: string, block: number, op: ListO
       insert(found.end, [`${indent}${marker} [ ] ${text}`]);
       return { ok: true, content: lines.join("\n") };
     }
+    case "move": {
+      const from = find(op.item, op.text);
+      const to = find(op.to, op.toText);
+      if (from < 0 || to < 0) return { ok: false, error: "gone" };
+      if (from === to) return { ok: true, content: source };
+      const fromLine = found.items[from]!.line;
+      const [moved] = lines.splice(fromLine, 1);
+      // The target's line, one less when the moved line was above it.
+      let toLine = found.items[to]!.line - (fromLine < found.items[to]!.line ? 1 : 0);
+      if (op.after) toLine++;
+      lines.splice(toLine, 0, moved!);
+      return { ok: true, content: lines.join("\n") };
+    }
     case "check":
     case "uncheck":
     case "remove": {
-      const at = found.items[op.item]?.text === op.text ? op.item : found.items.findIndex((it) => it.text === op.text);
+      const at = find(op.item, op.text);
       if (at < 0) return { ok: false, error: "gone" };
       if (op.op === "remove") {
         const removed = remove([at]);

@@ -84,6 +84,18 @@ describe("changes to a list block", () => {
     expect(content(cleared.content, { op: "restore", items: cleared.removed! })).toBe(note);
   });
 
+  test("moving an item: its line goes before or after another, the lines between staying", () => {
+    expect(content(NOTE, { op: "move", item: 3, text: "Tea", to: 0, toText: "Milk", after: false })).toBe(NOTE.replace("- [ ] Milk\n", "- Tea\n- [ ] Milk\n").replace("\n- Tea\n```", "\n```"));
+    expect(content(NOTE, { op: "move", item: 0, text: "Milk", to: 2, toText: "Apples", after: true })).toBe(NOTE.replace("- [ ] Milk\n", "").replace("Apples\n", "Apples\n- [ ] Milk\n"));
+    expect(content(NOTE, { op: "move", item: 0, text: "Milk", to: 3, toText: "Tea", after: false })).toBe(NOTE.replace("- [ ] Milk\n", "").replace("- Tea", "- [ ] Milk\n- Tea"));
+    // Found by text when moved meanwhile; refused when either is gone.
+    expect(content(NOTE, { op: "move", item: 9, text: "Tea", to: 9, toText: "Milk", after: false })).toStartWith("# Shop\n\n```list\n- Tea\n- [ ] Milk");
+    expect(apply(NOTE, { op: "move", item: 0, text: "Milk", to: 1, toText: "Cheese", after: false })).toEqual({ ok: false, error: "gone" });
+    expect(content(NOTE, { op: "move", item: 0, text: "Milk", to: 0, toText: "Milk", after: true })).toBe(NOTE);
+    expect(readListOp({ op: "move", item: 0, text: "Milk", to: 2, toText: "Tea", after: true })).toEqual({ op: "move", item: 0, text: "Milk", to: 2, toText: "Tea", after: true });
+    expect(readListOp({ op: "move", item: 0, text: "Milk", to: 2, toText: "Tea" })).toBeNull();
+  });
+
   test("unticking every ticked item", () => {
     expect(content(NOTE.replace("- Tea", "- [x] Tea"), { op: "reset" })).toBe(NOTE.replace("* [x] Bread", "* [ ] Bread").replace("- Tea", "- [ ] Tea"));
   });

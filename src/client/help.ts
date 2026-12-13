@@ -5,7 +5,7 @@ import { settingExample, WIDGET_SETTINGS, type WidgetKind } from "../shared/widg
 type Row = [code: string, meaning: string];
 
 /** The dialog's sections, in order: the one to open is chosen by the caller (Writing by default). */
-export type HelpSection = "writing" | "search" | "widgets" | "templates" | "keyboard";
+export type HelpSection = "writing" | "search" | "widgets" | "lists" | "templates" | "keyboard";
 
 /** A list of syntax examples: the code, then what it does. */
 function rows(items: Row[]): HTMLUListElement {
@@ -38,7 +38,7 @@ const WRITING: Row[] = [
   ["- [ ] task", "a task, ticked in view mode; ticking one with a due date adds [done: today's date]. Typing [ after a list marker offers the four boxes"],
   ["- [/] task", "in progress (partly done): still open, in the Todo widget and the menu's dot. Ticking it makes it done"],
   ["- [-] task", "cancelled: closed but not done, grey and struck through. Unticking it opens it again"],
-  ["```list", "a list to use in view mode, as a shopping list: tick, add and remove items without the editor (see Widgets)"],
+  ["```list", "a list to use in view mode, as a shopping list: tick, add, move and remove items without the editor (see Lists)"],
   ["[location: 45.46421, 9.19003]", "a place, latitude then longitude: the pin in the phone toolbar writes where you are (over HTTPS only). It opens the map chosen in Settings"],
   ["[repeat: monthly]", "with a due date: ticking the task adds the next one under it. Also daily, weekly, yearly, every 3 days, weekdays, or days of the week (monday, thursday). While editing, [repeat: offers them, and Custom… builds any other"],
   ["---", "at the very top, between two --- lines: YAML frontmatter, as other apps write it. Its simple keys show as the note's attributes and tags: as its tags, all in one block at the top; the rest is hidden but found by a search. Data only: nothing in it changes how Markling works"],
@@ -90,6 +90,17 @@ const SEARCH: Row[] = [
 function settingRows(kind: WidgetKind): Row[] {
   return WIDGET_SETTINGS[kind].map((spec) => [settingExample(spec), spec.help]);
 }
+
+/** Using a list block in view mode (list-view.ts). */
+const LISTS: Row[] = [
+  ["Tap an item", "tick it: it moves under the open ones at once. Untick it and it goes back to its place"],
+  ["Drag an item", "move it within its group: on a phone, press and hold it until it lifts, then drag; with a mouse, just drag (a click still ticks). The page scrolls near the screen's edges"],
+  ["Alt+↑, Alt+↓", "on an item's checkbox: move it up or down"],
+  ["×", "remove the item; Undo in the message puts it back"],
+  ["Add an item", "the field under the open items: Enter or + adds at the end, and the field stays ready for the next. An item already there is unticked instead"],
+  ["Remove ticked", "at the end of the ticked items (inside the fold when folded): remove them all, with Undo"],
+  ["Untick all", "start again with the same list"],
+];
 
 const PLACEHOLDERS: Row[] = [
   ["{{title}}", "the new note's name"],
@@ -177,14 +188,18 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
         " widget lists tags with their number of notes. Inside the block: the tags to show, with the tags under them, and with - the tags to leave out; empty, every tag. A title, when set, opens the search for those notes. Settings:",
       ),
       rows(settingRows("tags")),
-      example('```list title="Groceries"\n- [ ] Milk\n- [x] Bread\nApples\n```'),
-      note(
-        "A ",
-        code("list"),
-        " block is a list to use in view mode. Tick an item and it moves under the open ones at once; untick it and it goes back to its place. × removes one (Undo in the message), the field under the open items adds one (an item there already is unticked instead), and Remove ticked or Untick all, at the end of the ticked items, act on all of them. One item per line, as - [ ] text, - [x] text, or the text alone; it is plain text, not a task: no links, tags or due dates. Settings:",
-      ),
-      rows(settingRows("list")),
+      note("A ", code("list"), " block is a widget too: see Lists."),
       note("While editing, type ```q, ```t or ```l for a widget; on its first line, a space offers the settings and = their values. For query and tags, Configure…, at the end of that list (Ctrl+Space anywhere on the line), opens a dialog with every setting and a preview."),
+    ),
+    section(
+      "Lists",
+      open === "lists",
+      note("A list block is a list to use in view mode without opening the editor, such as a shopping list. It is a fenced code block in the list language:"),
+      example('```list title="Groceries"\n- [ ] Milk\n- [x] Bread\nApples\n```'),
+      note("One item per line: - [ ] text, - [x] text, or the text alone. Items are plain text, not tasks: no links, tags or due dates, and searches find their words but not as tasks."),
+      rows(LISTS),
+      note("Each change is saved at once, on the note as it is, so the same list used on two phones never conflicts. Offline, and inside a quote or a list item, a list is read only. Settings on its first line:"),
+      rows(settingRows("list")),
     ),
     section(
       "Templates",
