@@ -1607,6 +1607,8 @@ button.history-back {
  */
 .note-links {
   margin-top: 3.5rem;
+  /* Room under the last row, so the page does not end on it. */
+  margin-bottom: 2.5rem;
   padding-top: 0.25rem;
   border-top: 1px solid var(--border);
 }
