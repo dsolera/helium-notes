@@ -80,6 +80,8 @@ const SEARCH: Row[] = [
   ["is:broken", "notes with a link or image whose target is gone"],
   ["is:unresolved", "notes with a [[link]] to a note that does not exist yet"],
   ["is:tagged", "notes with at least one tag"],
+  ['links-to:"Garden plan"', "notes linking to that note (or file), named as in a [[link]]; in a widget, links-to:this is the note it is in"],
+  ['linked-from:"Garden plan"', "the notes and files that note links to; linked-from:this in a widget"],
   ["folder:Projects", "notes, files and tasks in the folder or one under it; folder:/ the top"],
   ["-compost", "without it; works with any term"],
   ["#garden OR #work", "either term; OR (in capitals) joins only the terms beside it"],

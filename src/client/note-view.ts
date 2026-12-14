@@ -6,7 +6,10 @@ import { field, h } from "./dom";
 import { folderOptions, suggestFolders } from "./folder-suggest";
 import { drafts, type Draft } from "./drafts";
 import type { Editor, Insertion } from "./editor";
-import { BIN_ICON, chevron, DONE_ICON, EDIT_ICON, HISTORY_ICON, icon } from "./header";
+import { BIN_ICON, chevron, CHEVRON_ICON, DONE_ICON, EDIT_ICON, HISTORY_ICON, icon } from "./header";
+import { readCookie, writeCookie } from "./device-cookie";
+import { count } from "./folder-suggest";
+import { linkSearch } from "../shared/query";
 import { historyUrl } from "./history-view";
 import { restoreError, restoreFromBin, restoredText, restoreOrphan } from "./bin-restore";
 import { HOME_CONTENT, HOME_PATH } from "../shared/home";
@@ -141,6 +144,15 @@ interface Backlink {
   context: string;
 }
 
+/** How many existing notes and files a note links to (`/api/backlinks`). */
+interface LinkCounts {
+  notes: number;
+  files: number;
+}
+
+/** The cookie keeping the links under notes folded on this device (device-cookie.ts). */
+const LINKS_COOKIE = "markling-links";
+
 /** The save state, in full: the Done button's tooltip and accessible name, and the banner. */
 const STATUS: Record<SaveState, string> = {
   saved: "Saved",
@@ -214,6 +226,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   let filePaths: string[] = [];
   /** The notes linking to this one, or null when they could not be loaded. */
   let backlinks: Backlink[] | null = null;
+  /** How many notes and files this one links to, or null when not known. */
+  let linksTo: LinkCounts | null = null;
   /** When the last save from this editor was written (the server's time), for "Last changed". */
   let lastSaved: number | null = null;
   let editor: Editor | null = null;
@@ -319,7 +333,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         }),
         api<{ notes: NoteEntry[]; files: string[] }>("GET", "/api/notes"),
         // The note is shown without them if they cannot be loaded.
-        api<{ backlinks: Backlink[] }>("GET", `/api/backlinks?path=${enc}`).catch(() => null),
+        api<{ backlinks: Backlink[]; linksTo?: LinkCounts }>("GET", `/api/backlinks?path=${enc}`).catch(() => null),
         journalInfo(),
         // Its widgets' last results, drawn with the note (widget-cache.ts).
         loadKeptWidgets(path),
@@ -336,6 +350,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       void (loaded ? keepNote(path, loaded, true) : forgetNote(path));
       void keepIndex(notes, filePaths);
       backlinks = links?.backlinks ?? null;
+      linksTo = links?.linksTo ?? null;
       const date = journalFolder && entryDate(path, journalFolder);
       isEntry = Boolean(journalFolder && date);
       if (journalFolder && date) journal.replaceChildren(journalNav(notes, journalFolder, date));
@@ -468,7 +483,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     setAction("edit");
     article.querySelectorAll<HTMLInputElement>(".task-checkbox").forEach((b) => (b.disabled = false));
     fillWidgets(article, widgetOptions);
-    const linked = backlinksSection();
+    const linked = linksSection();
     if (linked) body.append(linked);
   }
 
@@ -487,7 +502,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       const box = event.target;
       if (box instanceof HTMLInputElement && box.classList.contains("task-checkbox")) void toggleTask(article, box);
     });
-    const linked = kept ? null : backlinksSection();
+    const linked = kept ? null : linksSection();
     const footer = noteFooter(note!.modified);
     // Ticking needs the note's version from the server.
     if (kept) article.querySelectorAll<HTMLInputElement>(".task-checkbox").forEach((b) => (b.disabled = true));
@@ -966,19 +981,41 @@ export function noteView(path: string, ctx: ViewContext): View {
     return h("footer", { class: "note-footer" }, ...(changed ? [changed] : []), ...(folder ? [folderLabel(folder)] : []));
   }
 
-  function backlinksSection(): HTMLElement | null {
-    if (!backlinks?.length) return null;
-    return h(
-      "section",
-      { class: "backlinks", "aria-labelledby": "backlinks-title" },
-      h("h2", { id: "backlinks-title" }, `Linked from ${backlinks.length} ${backlinks.length === 1 ? "note" : "notes"}`),
+  /**
+   * Under the note in view mode, after its footer (Requirements: 14): its links, folded or not
+   * as last chosen on this device (a cookie). "Linked from" opens the search for the notes
+   * linking to it (`links-to:`), above them, each with the line of its link; "Links to" the
+   * search for what it links to (`linked-from:`). None when it has neither.
+   */
+  function linksSection(): HTMLElement | null {
+    const into = backlinks?.length ?? 0;
+    const out = (linksTo?.notes ?? 0) + (linksTo?.files ?? 0);
+    if (!into && !out) return null;
+    const search = (direction: "to" | "from", text: string) =>
+      h("a", { href: `/search?q=${encodeURIComponent(linkSearch(direction, path))}`, "data-nav": true, class: "note-links-search" }, h("span", {}, text), chevron());
+    const details = h(
+      "details",
+      { class: "note-links-fold", open: readCookie(LINKS_COOKIE) !== "folded" },
       h(
-        "ul",
-        { class: "item-list" },
-        // Each opens the linking note at the line of its link.
-        ...backlinks.map((b) => noteItem(b, b.context ? [document.createTextNode(b.context)] : [], b.line)),
+        "summary",
+        {},
+        h("span", { class: "note-links-title" }, "Links"),
+        // Folded: how many, so the folded line still says something.
+        h("span", { class: "note-links-counts" }, [into && `linked from ${into}`, out && `links to ${out}`].filter(Boolean).join(", ")),
+        icon(CHEVRON_ICON),
       ),
+      into > 0 && search("to", `Linked from ${count(into, "note")}`),
+      into > 0 &&
+        h(
+          "ul",
+          { class: "item-list" },
+          // Each opens the linking note at the line of its link.
+          ...backlinks!.map((b) => noteItem(b, b.context ? [document.createTextNode(b.context)] : [], b.line)),
+        ),
+      out > 0 && search("from", `Links to ${[linksTo!.notes && count(linksTo!.notes, "note"), linksTo!.files && count(linksTo!.files, "file")].filter(Boolean).join(" and ")}`),
     );
+    details.addEventListener("toggle", () => writeCookie(LINKS_COOKIE, details.open ? null : "folded"));
+    return h("section", { class: "note-links", "aria-label": "Links" }, details);
   }
 
   /** Query widgets in view mode. A task ticked in one may be in this very note: show it as saved. */

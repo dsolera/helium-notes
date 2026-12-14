@@ -1,10 +1,10 @@
 import { showHelpDialog } from "./help";
 import { withHere } from "./near-here";
-import { api, errorMessage } from "./api";
+import { api, errorMessage, MessageError } from "./api";
 import { h } from "./dom";
 import { CHEVRON_ICON, icon, SEARCH_ICON } from "./header";
 import { fileUrl, noteUrl, attachmentUrl } from "../shared/links";
-import { parseSort } from "../shared/query";
+import { hasThisNote, parseSort } from "../shared/query";
 import { suggestQuery } from "./query-suggest";
 import { parseRepeat } from "../shared/repeat";
 import { isOpen, type TaskState } from "../shared/task-state";
@@ -345,6 +345,9 @@ export function searchView(ctx: ViewContext): View {
     help.hidden = true;
     try {
       // `near:here`: this device's position in its place (asked once in a while, near-here.ts).
+      if (hasThisNote(q)) {
+        throw new MessageError(`"this" names the note a query widget is in. Here, name the note: links-to:"Garden plan".`);
+      }
       const sent = await withHere(q);
       if (id !== latest) return;
       const body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(sent)}&limit=${shown}${sortParam}`);

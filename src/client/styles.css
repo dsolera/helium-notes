@@ -1595,32 +1595,103 @@ button.history-back {
   flex: none;
 }
 
-.note-footer + .backlinks {
+.note-footer + .note-links {
   margin-top: 1.5rem;
 }
 
 /*
- * Under a note in view mode, after its footer: the notes linking to it (note-view.ts). No card,
+ * Under a note in view mode, after its footer: its links (note-view.ts), folded or not. No card,
  * only a thin rule above, as the footer has, so it reads as information about the note, quietly;
- * set well apart from the note when there is no footer.
+ * set well apart from the note when there is no footer. The fold's line says "Links", with the
+ * counts while folded, and a chevron at the right that turns down while open, as in Help.
  */
-.backlinks {
+.note-links {
   margin-top: 3.5rem;
   padding-top: 0.25rem;
   border-top: 1px solid var(--border);
 }
 
+.note-links-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+  list-style: none;
+}
+
+.note-links-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.note-links-title {
+  flex: none;
+}
+
+.note-links-counts {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.note-links-fold[open] .note-links-counts {
+  visibility: hidden;
+}
+
+.note-links-fold > summary .icon {
+  display: inline-flex;
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+.note-links-fold[open] > summary .icon {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note-links-fold > summary .icon {
+    transition: none;
+  }
+}
+
+/* "Linked from 3 notes" and "Links to 2 notes": their searches, a row each, with a chevron. */
+.note-links-search {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 44px;
+  margin: 0 -0.5rem;
+  padding: 0 0.5rem;
+  color: var(--fg);
+  text-decoration: none;
+  border-radius: 0.5rem;
+}
+
+.note-links-search:active {
+  background: var(--hover-bg);
+}
+
+@media (hover: hover) {
+  .note-links-search:hover {
+    background: var(--hover-bg);
+  }
+}
+
+.note-links-search .icon {
+  color: var(--icon);
+}
+
 /* Rows reach 0.5rem past the column, so their text lines up with the note's, as in widgets. */
-.backlinks .item-list li a {
+.note-links .item-list li a {
   margin: 0 -0.5rem;
 }
 
-.backlinks h2 {
-  margin: 0;
-  padding: 0.5rem 0;
-  font-size: 1rem;
-  line-height: 1.5;
-  color: var(--fg);
+.note-links .item-list + .note-links-search {
+  margin-top: 0.5rem;
 }
 
 /* The folder a note is in, at the right of the footer (note-view.ts): its icon, then the path. */
@@ -4144,7 +4215,7 @@ body:has(.toc) .markdown .list-widget .list-add {
 @media (min-width: 768px) {
   .markdown .widget:not(.list-widget) ul.widget-list,
   .markdown .widget > ul.widget-tags,
-  .backlinks .item-list {
+  .note-links .item-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 1.5rem;
@@ -4156,7 +4227,7 @@ body:has(.toc) .markdown .list-widget .list-add {
   }
 
   .markdown .widget:not(.list-widget) ul.widget-list > li:not(.widget-task),
-  .backlinks .item-list > li {
+  .note-links .item-list > li {
     display: flex;
     flex-direction: column;
   }
@@ -4167,7 +4238,7 @@ body:has(.toc) .markdown .list-widget .list-add {
    * centred too.
    */
   .markdown .widget:not(.list-widget) ul.widget-list > li:not(.widget-task) > a,
-  .backlinks .item-list > li > a {
+  .note-links .item-list > li > a {
     flex: 1;
     justify-content: flex-start;
     padding-top: calc((44px - 1lh) / 2);

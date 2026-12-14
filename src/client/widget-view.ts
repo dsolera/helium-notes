@@ -21,6 +21,7 @@
  * network is back, and the reader should not see an error for a moment.
  */
 import { withHere } from "./near-here";
+import { withThisNote } from "../shared/query";
 import { changedLabel } from "./changed-when";
 import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { changedWhen } from "./changed-when";
@@ -269,14 +270,14 @@ function tagRow(node: TagNode): HTMLLIElement {
   );
 }
 
-/** The search page for the widget's query, in the same order. */
-function searchUrl(w: QueryWidget): string {
-  return `/search?q=${encodeURIComponent(w.query)}${w.sort ? `&sort=${w.sort}` : ""}`;
+/** The search page for the widget's query, in the same order, its note named in place of `this`. */
+function searchUrl(w: QueryWidget, path: string): string {
+  return `/search?q=${encodeURIComponent(withThisNote(w.query, path))}${w.sort ? `&sort=${w.sort}` : ""}`;
 }
 
 async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, retried = false): Promise<void> {
   const key = widgetKey(el);
-  const titleFor = () => widgetTitle(el, w.title, searchUrl(w));
+  const titleFor = () => widgetTitle(el, w.title, searchUrl(w, options.path));
   drawFirst(el, titleFor(), options, w.limit, (kept) => drawQuery(el, w, options, titleFor(), kept as SearchResponse));
   if (options.offline || options.keptOnly) return;
   // Keeps its height while loading again, so the page does not jump.
@@ -285,7 +286,8 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, ret
   try {
     const sort = w.sort ? `&sort=${w.sort}` : "";
     // One more than shown: room to leave out the note the widget sits in.
-    const query = await withHere(w.query);
+    // `links-to:this`: the note the widget is in; `near:here`: this device's position.
+    const query = await withHere(withThisNote(w.query, options.path));
     body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(query)}&limit=${w.limit + 1}${sort}`);
   } catch (err) {
     if (widgetKey(el) !== key) return;
@@ -336,7 +338,7 @@ function drawQuery(el: HTMLElement, w: QueryWidget, options: WidgetOptions, titl
     // the only match, left out, it says so: "Nothing" would be wrong.
     ...(shown.length === 0 ? [h("p", { class: "widget-status muted" }, ...(title ? [`${empty}.`] : [`${empty} `, h("code", {}, w.query), "."]))] : []),
     ...(body.indexing ? [h("p", { class: "widget-status muted" }, "The index is still being built: some notes may be missing.")] : []),
-    ...(more ? [h("a", { class: "widget-more", href: searchUrl(w), "data-nav": true }, "More in search")] : []),
+    ...(more ? [h("a", { class: "widget-more", href: searchUrl(w, options.path), "data-nav": true }, "More in search")] : []),
   );
   el.style.minHeight = "";
   el.dataset.filled = "true";

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { nearValue, parseNear, parseQuery } from "./query";
+import { hasThisNote, linkSearch, nearValue, parseNear, parseQuery, withThisNote } from "./query";
 
 describe("query parser", () => {
   test("words, phrases and tags", () => {
@@ -165,4 +165,25 @@ test("is:broken and is:unresolved are terms; other is: values are attributes", (
     { kind: "is", what: "unresolved", negated: true },
     { kind: "attribute", name: "is", op: "=", value: "gone", negated: false },
   ]);
+});
+
+test("links-to: and linked-from: are terms, by name or quoted path; other link-like names are attributes", () => {
+  expect(parseQuery('links-to:"Projects/Garden plan" -linked-from:Ideas Links-To:Home links:x')).toEqual([
+    { kind: "links", direction: "to", target: "Projects/Garden plan", negated: false },
+    { kind: "links", direction: "from", target: "Ideas", negated: true },
+    { kind: "links", direction: "to", target: "Home", negated: false },
+    { kind: "attribute", name: "links", op: "=", value: "x", negated: false },
+  ]);
+  expect(linkSearch("to", "Projects/Garden plan")).toBe('links-to:"Projects/Garden plan"');
+  expect(linkSearch("from", "Work/Ideas")).toBe("linked-from:Work/Ideas");
+});
+
+test("this in a link term is the widget's note, filled in by the client", () => {
+  expect(hasThisNote("is:open links-to:this")).toBe(true);
+  expect(hasThisNote("(-linked-from:this OR #x)")).toBe(true);
+  expect(hasThisNote('links-to:thisone links-to:"this" folder:this')).toBe(false);
+  expect(withThisNote("is:open links-to:this (-linked-from:this OR #x)", "Projects/Garden plan")).toBe(
+    'is:open links-to:"Projects/Garden plan" (-linked-from:"Projects/Garden plan" OR #x)',
+  );
+  expect(withThisNote("links-to:thisone", "Home")).toBe("links-to:thisone");
 });

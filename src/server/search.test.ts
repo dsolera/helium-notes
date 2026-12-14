@@ -183,4 +183,11 @@ describe("backlinks", () => {
     expect(await backlinks("Nowhere")).toEqual([]);
     expect((await get("/api/backlinks")).status).toBe(400);
   });
+
+  test("says how many notes and files the note links to", async () => {
+    const res = await get(`/api/backlinks?path=${encodeURIComponent("Work/Ideas")}`);
+    expect(((await res.json()) as { linksTo: unknown }).linksTo).toEqual({ notes: 1, files: 0 });
+    const none = await get("/api/backlinks?path=Nowhere");
+    expect(((await none.json()) as { linksTo: unknown }).linksTo).toEqual({ notes: 0, files: 0 });
+  });
 });

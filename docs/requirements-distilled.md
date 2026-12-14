@@ -36,7 +36,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 12. Wikilinks `[[Name]]`, `[[Name|text]]`, with the folder when names clash; `![[file]]` embeds a file by name (`|alt`, `|300`); `[[file.ext]]` links a file by name; `[[Note#Heading]]` and `[[#Heading]]` link sections. Notes and files are suggested after `[[` and `![[`, written as their shortest link.
 13. A link to a missing note is shown as such; opening it creates the note. New note: a name (date and time at first), a folder and a template; `Default.md` is the default. Templates are managed on `/settings/templates` and edited in the note editor (renamed or deleted from the name in the top bar); Default and Journal always listed, never renamed or deleted, with Reset to built-in (enforced by the server).
-14. Backlinks under each note, with the linking line.
+14. Backlinks under each note, with the linking line, in a Links section folded or not per device (cookie), counts on its folded line; "Linked from N notes" opens `links-to:`, "Links to N notes" `linked-from:`.
 15. Renaming or moving a note updates the links to it everywhere, and its own relative links and by-name links; renaming or moving a file updates links to it. Rename, move and delete from the note's name, in view mode or while editing (saved first; renaming keeps the editor open at the new address, deleting goes Home, to the bin with Undo, 47); moving offers its own attachments (ticked), deleting offers them (unticked). Empty folders left behind are removed.
 
 ### Hashtags
@@ -59,7 +59,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 ### Search
 
 22. Full-text search over contents, names, tags, attributes and attachment names.
-23. One query syntax for the search box and widgets: words, phrases, `#tag`, `#a,b`, attributes and comparisons, `is:` (task, open, done, doing, cancelled, note, tagged, broken, unresolved), `near:`, `folder:`, `changed:` (when a note last changed), `-` to exclude, `OR` (binding tighter than the space) and parentheses. Terms suggested while typing a search (search box and Widget dialog): the syntax's and the notes' tags, folders, attributes and values; Ctrl+Space anywhere.
+23. One query syntax for the search box and widgets: words, phrases, `#tag`, `#a,b`, attributes and comparisons, `is:` (task, open, done, doing, cancelled, note, tagged, broken, unresolved), `near:`, `folder:`, `changed:` (when a note last changed), `links-to:`/`linked-from:` (a note by name or path, or an attachment; `this` in widgets), `-` to exclude, `OR` (binding tighter than the space) and parentheses. Terms suggested while typing a search (search box and Widget dialog): the syntax's and the notes' tags, folders, attributes and values; Ctrl+Space anywhere.
 24. Engine: SQLite FTS5, inside the container.
 
 ### Journal

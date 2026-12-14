@@ -1024,6 +1024,63 @@ test("tag counts: notes per tag, nested tags counted for their parents once per 
   }
 });
 
+describe("links-to: and linked-from:", () => {
+  const dir = () => join(notesDir, "linking-test");
+  beforeAll(async () => {
+    await mkdir(dir());
+    await writeFile(
+      join(dir(), "Hub.md"),
+      "# Hub\nSee [[Spoke one]] and [the second](Second.md).\n![[seedlings.png]]\n[[Hub]] itself, and [[Missing note]]\n",
+    );
+    await writeFile(join(dir(), "Spoke one.md"), "# Spoke one\n- [ ] Call about [[Hub]] tomorrow\n- [ ] Unrelated\n");
+    await writeFile(join(dir(), "Second.md"), "# Second\nNothing here.\n");
+    await writeFile(join(dir(), "Other.md"), "# Other\nAlso [[linking-test/Hub|the hub]].\n");
+  });
+  afterAll(() => rm(dir(), { recursive: true, force: true }));
+  const inDir = (index: NoteIndex, q: string) => paths(index, `${q} folder:linking-test`).sort();
+
+  test("links-to: the notes linking to a note, by name or path, with the line of the link", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(inDir(index, "links-to:Hub")).toEqual(["linking-test/Other", "linking-test/Spoke one"]);
+    expect(inDir(index, `links-to:"linking-test/Hub"`)).toEqual(["linking-test/Other", "linking-test/Spoke one"]);
+    expect(inDir(index, "links-to:hub")).toEqual(["linking-test/Other", "linking-test/Spoke one"]);
+    const other = search(index, "links-to:Hub").find((r) => r.path === "linking-test/Other")!;
+    expect(other.line).toBe(1);
+    expect(other.snippet).toBe(`Also the ${MARK_START}hub${MARK_END}.`);
+    // Files never link: a links-to search finds notes only.
+    expect(index.search(parseQuery("links-to:Hub")).files).toEqual([]);
+    expect(paths(index, "links-to:Nowhere")).toEqual([]);
+  });
+
+  test("links-to: an attachment", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(paths(index, "links-to:seedlings.png")).toContain("linking-test/Hub");
+    expect(paths(index, "links-to:seedlings.png")).not.toContain("linking-test/Other");
+  });
+
+  test("linked-from: the notes and files a note links to, existing ones, not itself", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(paths(index, "linked-from:Hub").sort()).toEqual(["linking-test/Second", "linking-test/Spoke one"]);
+    expect(index.search(parseQuery("linked-from:Hub")).files.map((f) => f.path)).toEqual(["Projects/Attachments/seedlings.png"]);
+    expect(index.linkedFrom("linking-test/Hub")).toEqual({ notes: ["linking-test/Spoke one", "linking-test/Second"], files: ["Projects/Attachments/seedlings.png"] });
+    expect(paths(index, "linked-from:Second")).toEqual([]);
+  });
+
+  test("left out, combined, and the tasks of the linking notes", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(inDir(index, "-links-to:Hub")).toEqual(["linking-test/Hub", "linking-test/Second"]);
+    expect(inDir(index, "links-to:Hub OR linked-from:Hub")).toEqual(["linking-test/Other", "linking-test/Second", "linking-test/Spoke one"]);
+    expect(inDir(index, "links-to:Hub Call")).toEqual(["linking-test/Spoke one"]);
+    const tasks = index.search(parseQuery("links-to:Hub is:open")).tasks.map((t) => t.text);
+    expect(tasks).toContain("Call about Hub tomorrow");
+    expect(tasks).toContain("Unrelated");
+  });
+});
+
 describe("broken and unresolved links", () => {
   const dir = () => join(notesDir, "links-test");
   beforeAll(async () => {

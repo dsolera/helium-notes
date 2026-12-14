@@ -4,16 +4,16 @@
  * a choice, the system setting applies. index.html applies the cookie before the first paint;
  * the CSS does the rest through color-scheme and light-dark() (styles.css).
  */
+import { readCookie, writeCookie } from "./device-cookie";
+
 export type Theme = "system" | "light" | "dark";
 
 const COOKIE = "markling-theme";
-/** About 400 days, the longest lifetime browsers keep a cookie for. */
-const MAX_AGE = 400 * 24 * 60 * 60;
 /** The top bar's colour, for the browser's own toolbar on phones (keep in sync with --bar-bg). */
 const BAR_COLOR = { light: "#ffffff", dark: "#1c1d1f" };
 
 export function savedTheme(): Theme {
-  const value = new RegExp(`(?:^|;\\s*)${COOKIE}=(light|dark)(?:;|$)`).exec(document.cookie)?.[1];
+  const value = readCookie(COOKIE);
   return value === "light" || value === "dark" ? value : "system";
 }
 
@@ -29,10 +29,6 @@ export function applyTheme(theme: Theme = savedTheme()): void {
 }
 
 export function setTheme(theme: Theme): void {
-  const secure = location.protocol === "https:" ? "; Secure" : "";
-  document.cookie =
-    theme === "system"
-      ? `${COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secure}`
-      : `${COOKIE}=${theme}; Path=/; Max-Age=${MAX_AGE}; SameSite=Lax${secure}`;
+  writeCookie(COOKIE, theme === "system" ? null : theme);
   applyTheme(theme);
 }

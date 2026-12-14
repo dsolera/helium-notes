@@ -7,7 +7,8 @@
  * - A word being typed: the terms it starts (`i` → `is:`, `fo` → `folder:`, `st` → `status:`
  *   from the notes' attributes), and `OR` after a term (typed in capitals);
  * - after `is:`: what it selects; `has:`: the attribute names; `folder:`: the folders (quoted
- *   with spaces); `near:`: `here`; `due:`, `done:`, `changed:` and comparisons on them: `today`,
+ *   with spaces); `near:`: `here`; `links-to:`, `linked-from:`: the notes, by name (by path when
+ *   two share it), and `this` in the Widget dialog; `due:`, `done:`, `changed:` and comparisons on them: `today`,
  *   `tomorrow`, `today+7`…; another attribute's name: its common values (quoted with spaces);
  * - `#` and a tag's start: the tags, nested ones too, also after a comma (`#garden,wo`);
  * - nothing inside a quoted phrase, and nothing for a word no term starts.
@@ -20,7 +21,8 @@
 import { api } from "./api";
 import { h } from "./dom";
 import { count, folderOptions, matchFolders } from "./folder-suggest";
-import { IS_VALUES, type IsWhat } from "../shared/query";
+import { noteFolder, noteName } from "../shared/links";
+import { IS_VALUES, LINKED_FROM, LINKS_TO, type IsWhat } from "../shared/query";
 
 /** What the notes hold, for the suggestions. */
 export interface SuggestData {
@@ -30,6 +32,10 @@ export interface SuggestData {
   folders: { folder: string; detail?: string }[];
   /** Attribute names, most used first, with their common text values. */
   attributes: { name: string; notes: number; values: { value: string; notes: number }[] }[];
+  /** Every note's path, for `links-to:` and `linked-from:`. */
+  notes?: string[];
+  /** In a query widget (the Widget dialog): `this` names its note in the link terms. */
+  widget?: boolean;
 }
 
 /** One suggestion: shown as `label`, with `detail` at its right; taking it writes `insert`. */
@@ -70,6 +76,8 @@ const KEYWORDS: [string, string][] = [
   ["changed:", "when a note last changed"],
   ["folder:", "in a folder or one under it"],
   ["near:", "with a location nearby"],
+  [`${LINKS_TO}:`, "notes linking to a note"],
+  [`${LINKED_FROM}:`, "what a note links to"],
 ];
 
 /** Dates for `due`, `done`, `changed` and comparisons with them. */
@@ -93,6 +101,31 @@ const quoted = (value: string) => (/[\s"()]/.test(value) || !value ? `"${value.r
 function item(insert: string, typed: string, detail?: string, label = insert): Suggestion {
   const at = typed ? label.toLowerCase().indexOf(typed.toLowerCase()) : -1;
   return { label, detail: detail || undefined, insert, from: Math.max(at, 0), to: at < 0 ? 0 : at + typed.length };
+}
+
+/**
+ * The notes whose name (first) or path holds `typed`, as a link term's value: the name, or the
+ * path when another note has the same name; the folder beside it.
+ */
+function noteSuggestions(notes: readonly string[], typed: string, head: string): Suggestion[] {
+  const t = typed.trim().toLowerCase();
+  const names = new Map<string, number>();
+  for (const p of notes) names.set(noteName(p).toLowerCase(), (names.get(noteName(p).toLowerCase()) ?? 0) + 1);
+  const ranked: { s: Suggestion; rank: number }[] = [];
+  for (const p of notes) {
+    const name = noteName(p);
+    const unique = names.get(name.toLowerCase()) === 1;
+    const label = unique ? name : p;
+    const lower = label.toLowerCase();
+    const at = !t ? 0 : lower.startsWith(t) ? 0 : lower.indexOf(t);
+    if (at < 0) continue;
+    const rank = !t || at === 0 ? 0 : name.toLowerCase().includes(t) ? 1 : 2;
+    ranked.push({
+      s: { label: head + label, detail: unique ? noteFolder(p) || undefined : undefined, insert: head + quoted(label), from: head.length + at, to: head.length + at + t.length },
+      rank,
+    });
+  }
+  return ranked.sort((a, b) => a.rank - b.rank || a.s.label.localeCompare(b.s.label)).map((r) => r.s);
 }
 
 /** Whether `text` is in a quoted phrase or value at its end (an odd number of quotes). */
@@ -154,6 +187,10 @@ export function querySuggestions(text: string, cursor: number, data: SuggestData
     if (op === ":" && name === "is") return result(values(IS_VALUES.map((v) => [v, IS_DETAIL[v]])), true);
     if (op === ":" && name === "has") return result(values(data.attributes.map((a) => [a.name, count(a.notes, "note")])), true);
     if (op === ":" && name === "near") return result(values([["here", "around this device"], ["here,2km", "within 2 km"]]), true);
+    if (op === ":" && (name === LINKS_TO || name === LINKED_FROM)) {
+      const own: Suggestion[] = data.widget && starts("this") ? [item(head + "this", typed, "the note this widget is in")] : [];
+      return result([...own, ...noteSuggestions(data.notes ?? [], typed, head)], true);
+    }
     if (op === ":" && name === "folder") {
       return result(
         matchFolders(data.folders, typed).map((m) => ({
@@ -203,7 +240,8 @@ export function loadSuggestData(): Promise<SuggestData> {
     api<{ attributes: SuggestData["attributes"] }>("GET", "/api/attributes"),
   ])
     .then(([t, n, a]) => {
-      const data = { tags: t.tags, folders: folderOptions(n.notes.map((x) => x.path)), attributes: a.attributes };
+      const paths = n.notes.map((x) => x.path);
+      const data = { tags: t.tags, folders: folderOptions(paths), attributes: a.attributes, notes: paths };
       cached = { data, at: Date.now() };
       return data;
     })
@@ -218,8 +256,8 @@ let lists = 0;
  * Suggests search terms under `field` (the search box, or the Widget dialog's Search field)
  * while it is typed in. Taking one writes it in place and sends an `input` event, as typing does.
  */
-export function suggestQuery(field: HTMLInputElement | HTMLTextAreaElement): void {
-  let data: SuggestData = { tags: [], folders: [], attributes: [] };
+export function suggestQuery(field: HTMLInputElement | HTMLTextAreaElement, { widget = false } = {}): void {
+  let data: SuggestData = { tags: [], folders: [], attributes: [], widget };
   const id = `query-suggestions-${++lists}`;
   const list = h("ul", { id, class: "suggest-list query-suggest", role: "listbox", "aria-label": "Search terms", hidden: true });
   field.setAttribute("role", "combobox");
@@ -300,7 +338,7 @@ export function suggestQuery(field: HTMLInputElement | HTMLTextAreaElement): voi
     list.style.bottom = up ? `${window.innerHeight - r.top + 4}px` : "";
   }
 
-  field.addEventListener("focus", () => void loadSuggestData().then((d) => (data = d)));
+  field.addEventListener("focus", () => void loadSuggestData().then((d) => (data = { ...d, widget })));
   field.addEventListener("blur", close);
   field.addEventListener("input", (e) => {
     // Our own event, after a pick, has already refreshed.
@@ -313,7 +351,7 @@ export function suggestQuery(field: HTMLInputElement | HTMLTextAreaElement): voi
       const stop = () => (e.preventDefault(), e.stopImmediatePropagation());
       if (e.key === " " && e.ctrlKey) {
         stop();
-        void loadSuggestData().then((d) => ((data = d), refresh(true)));
+        void loadSuggestData().then((d) => ((data = { ...d, widget }), refresh(true)));
       } else if (!isOpen() || !shown) return;
       else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         stop();

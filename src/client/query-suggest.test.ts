@@ -17,6 +17,7 @@ const data: SuggestData = {
     { name: "status", notes: 3, values: [{ value: "active", notes: 2 }, { value: "on hold", notes: 1 }] },
     { name: "with", notes: 1, values: [{ value: "Anna B", notes: 1 }] },
   ],
+  notes: ["Home", "Projects/Garden plan", "Work/Ideas", "Archive/Ideas", "Work/Clients/Acme"],
 };
 
 /** The suggestions at the end of `text` (or at `|`), as written, and what they replace. */
@@ -34,7 +35,7 @@ describe("search suggestions", () => {
     expect(at("garden")).toBeNull();
     expect(at("")).toBeNull();
     // Asked for: every term, OR only after one.
-    expect(at("", true)?.inserts).toEqual(["is:", "has:", "changed:", "folder:", "near:", "due:", "status:", "with:"]);
+    expect(at("", true)?.inserts).toEqual(["is:", "has:", "changed:", "folder:", "near:", "links-to:", "linked-from:", "due:", "status:", "with:"]);
     expect(at("#garden ", true)?.inserts[0]).toBe("OR");
   });
 
@@ -74,5 +75,20 @@ describe("search suggestions", () => {
   test("what is written already is not offered, and Enter keeps it", () => {
     expect(at("#garden")).toEqual({ inserts: ["#garden/veg"], from: 0, to: 7, chosen: false });
     expect(at("is:open")).toBeNull();
+  });
+
+  test("links-to: and linked-from: offer the notes, by name, by path when two share it; this in a widget", () => {
+    expect(at("links-to:")?.inserts).toEqual([
+      "links-to:Acme",
+      "links-to:Archive/Ideas",
+      'links-to:"Garden plan"',
+      "links-to:Home",
+      "links-to:Work/Ideas",
+    ]);
+    expect(at("linked-from:gar")?.inserts).toEqual(['linked-from:"Garden plan"']);
+    expect(at("-links-to:idea")?.inserts).toEqual(["links-to:Archive/Ideas", "links-to:Work/Ideas"]);
+    expect(at("links-to:th")).toBeNull();
+    const widget = querySuggestions("links-to:th", 11, { ...data, widget: true });
+    expect(widget?.items.map((i) => i.insert)).toEqual(["links-to:this"]);
   });
 });

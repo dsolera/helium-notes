@@ -89,7 +89,7 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
     placeholder: "#garden is:open",
   });
   search.value = initial.kind === "query" ? initial.body : "";
-  suggestQuery(search);
+  suggestQuery(search, { widget: true });
   const include = h("input", { type: "text", name: "include", autocapitalize: "off", autocomplete: "off", placeholder: "#garden #work", value: tags.include });
   const exclude = h("input", { type: "text", name: "exclude", autocapitalize: "off", autocomplete: "off", placeholder: "#garden/archive", value: tags.exclude });
   const presets = h(
