@@ -179,7 +179,7 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
  * entry is the exception: it is saved with its template at once, typed in or not (Requirements: 25).
  *
  * Home (`Home.md`, shown at `/`: shared/home.ts) is edited like any other note, but has no
- * rename or delete. When it is missing, it is offered with its first content, in one tap.
+ * rename or delete: its name opens a dialog with its history only. When it is missing, it is offered with its first content, in one tap.
  */
 export function noteView(path: string, ctx: ViewContext): View {
   const enc = encodeURIComponent(path);
@@ -692,6 +692,34 @@ export function noteView(path: string, ctx: ViewContext): View {
     dialog.showModal();
     nameInput.focus();
     nameInput.select();
+  }
+
+  /**
+   * Home's name in the top bar: Home cannot be renamed, moved or deleted (Requirements: 4), so its
+   * dialog has only the link to its earlier versions (Requirements: 47), once it exists.
+   */
+  function showHomeDialog(): void {
+    if (!note || document.querySelector(".home-dialog")) return;
+    const dialog = h(
+      "dialog",
+      { class: "dialog home-dialog", "aria-labelledby": "home-dialog-title" },
+      h(
+        "div",
+        { class: "form" },
+        h("h2", { id: "home-dialog-title" }, name),
+        h(
+          "a",
+          { href: historyUrl(path), "data-nav": true, class: "dialog-link", onclick: () => dialog.close() },
+          icon(HISTORY_ICON),
+          h("span", { class: "dialog-link-text" }, "History"),
+          chevron(),
+        ),
+        h("div", { class: "dialog-actions" }, h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, "Close")),
+      ),
+    );
+    dialog.addEventListener("close", () => dialog.remove());
+    content.append(dialog);
+    dialog.showModal();
   }
 
   /**
@@ -1751,8 +1779,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     title: name,
     content,
     actions: [status, discardButton, action],
-    // Home stays where it is: no rename, move or delete.
-    onTitle: isHome ? undefined : { label: "Rename, move or delete", run: showRenameDialog },
+    // Home stays where it is: no rename, move or delete, only its history.
+    onTitle: isHome ? { label: "History", run: showHomeDialog } : { label: "Rename, move or delete", run: showRenameDialog },
     onHide: () => void saver?.flush(true),
     edit() {
       // As tapping Edit: only in view mode, once the note (or its starting text) is loaded.
