@@ -751,9 +751,6 @@ button.danger {
   justify-content: space-between;
 }
 
-.settings-sub input,
-.settings-sub textarea,
-.settings select,
 /* A number with its unit after it (history and bin, settings-view.ts). */
 .settings-number-field {
   display: inline-flex;
@@ -761,10 +758,15 @@ button.danger {
   gap: 0.5rem;
 }
 
+/* Wide enough for four digits (365, 1000) beside the padding and, in browsers that draw them, the spin buttons. */
 .settings-number {
-  width: 7ch;
+  width: 10ch;
+  text-align: right;
 }
 
+.settings-sub input,
+.settings-sub textarea,
+.settings select,
 .settings-time {
   min-height: 44px;
   padding: 0.5rem 0.75rem;
