@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { EditorSelection, EditorState, type Extension, type TransactionSpec } from "@codemirror/state";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { continueList, moveItem, nestList, renumberAfterDelete, cycleHeading, insertCodeBlock, insertDue, insertLink, insertTag, insertWikilink, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
+import { continueList, emptiedFirstItem, moveItem, nestList, renumberAfterDelete, cycleHeading, insertCodeBlock, insertDue, insertLink, insertTag, insertWikilink, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
 
 /** Applies a command to `doc`, where `|` marks the cursor and `^…^` a selection. */
 function run(doc: string, command: (s: EditorState) => TransactionSpec | null, extensions: Extension = []): string {
@@ -407,6 +407,57 @@ describe("numbers after deleting list items", () => {
     expect(del("1. One\n2. Two\n^3. Three^")).toBe("1. One\n2. Two\n");
     expect(del("* a\n^* b\n^* c")).toBe("* a\n* c");
     expect(del("1. One\n2. T^w^o\n3. Three")).toBe("1. One\n2. To\n3. Three");
+  });
+
+  describe("the first item emptied, then its line deleted", () => {
+    /** An editor state with the filter and memory the editor has (editor.ts). */
+    const start = (doc: string) =>
+      EditorState.create({
+        doc,
+        extensions: [emptiedFirstItem, EditorState.transactionFilter.of((tr) => {
+          const extra = renumberAfterDelete(tr);
+          return extra ? [tr, extra] : tr;
+        })],
+      });
+    const at = (state: EditorState, text: string) => state.doc.toString().indexOf(text);
+    /** Deletes `from`–`to` as `event`. */
+    const cut = (state: EditorState, from: number, to: number, event: string) => state.update({ changes: { from, to }, userEvent: event }).state;
+    const doc = "Intro\n\n1. One\n2. Two\n3. Three";
+
+    test("its text and number selected and deleted, then Backspace on the empty line", () => {
+      let state = cut(start(doc), at(start(doc), "1. One"), at(start(doc), "1. One") + 6, "delete.selection");
+      expect(state.doc.toString()).toBe("Intro\n\n\n2. Two\n3. Three");
+      const empty = at(state, "\n\n2.") + 1;
+      state = cut(state, empty - 1, empty, "delete.backward");
+      expect(state.doc.toString()).toBe("Intro\n\n1. Two\n2. Three");
+    });
+
+    test("then Delete on the empty line, and from a list starting at 4", () => {
+      let state = start("Intro\n\n4. Four\n5. Five\n6. Six");
+      const from = at(state, "4. Four");
+      state = cut(state, from, from + 7, "delete.selection");
+      state = cut(state, from, from + 1, "delete.forward");
+      expect(state.doc.toString()).toBe("Intro\n\n4. Five\n5. Six");
+    });
+
+    test("at the top of the note, Backspace by Backspace", () => {
+      let state = start("1. One\n2. Two");
+      for (let k = 0; k < 6; k++) state = cut(state, state.doc.line(1).length - 1, state.doc.line(1).length, "delete.backward");
+      expect(state.doc.toString()).toBe("\n2. Two");
+      state = cut(state, 0, 1, "delete.forward");
+      expect(state.doc.toString()).toBe("1. Two");
+    });
+
+    test("forgotten when something is typed meanwhile, and a list starting at 2 by choice is left alone", () => {
+      let state = cut(start(doc), at(start(doc), "1. One"), at(start(doc), "1. One") + 6, "delete.selection");
+      state = state.update({ changes: { from: 0, insert: "An " }, userEvent: "input.type" }).state;
+      const empty = at(state, "\n\n2.") + 1;
+      state = cut(state, empty - 1, empty, "delete.backward");
+      expect(state.doc.toString()).toBe("An Intro\n\n2. Two\n3. Three");
+      let other = start("Intro\n\n\n2. Two\n3. Three");
+      other = cut(other, 6, 7, "delete.backward");
+      expect(other.doc.toString()).toBe("Intro\n\n2. Two\n3. Three");
+    });
   });
 
   test("only deleting does it: typing, pasting or cutting a gap by hand leaves numbers alone", () => {

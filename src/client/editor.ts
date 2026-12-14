@@ -24,6 +24,7 @@ import {
   continueList,
   moveItem,
   nestList,
+  emptiedFirstItem,
   renumberAfterDelete,
   cycleHeading,
   insertCodeBlock,
@@ -407,7 +408,9 @@ export function createEditor(
         crlf ? EditorState.lineSeparator.of("\r\n") : [],
         history(),
         // Deleting an item that is not the last of a numbered list numbers the rest again, in the
-        // same change, so one Undo brings both back (editor-commands.ts).
+        // same change, so one Undo brings both back (editor-commands.ts). A first item emptied
+        // before its line is deleted is remembered, so the rest starts from its number.
+        emptiedFirstItem,
         EditorState.transactionFilter.of((tr) => {
           const renumber = renumberAfterDelete(tr);
           return renumber ? [tr, renumber] : tr;

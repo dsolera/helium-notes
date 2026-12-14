@@ -4,7 +4,7 @@
  * state to a transaction, so they are tested without a browser (editor-commands.test.ts).
  */
 import { insertNewlineContinueMarkup } from "@codemirror/lang-markdown";
-import { ChangeSet, EditorSelection, type EditorState, type Text, type Transaction, type TransactionSpec } from "@codemirror/state";
+import { ChangeSet, EditorSelection, StateField, type EditorState, type Text, type Transaction, type TransactionSpec } from "@codemirror/state";
 
 /** A task item: optional indent and blockquote, a list marker, `[ ]`, `[x]`, `[/]` or `[-]`. */
 const TASK = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+)\[[ xX/-]\] ?/;
@@ -369,6 +369,65 @@ export function nestList(state: EditorState, deeper: boolean): TransactionSpec |
 }
 
 /**
+ * The first item of a numbered list emptied by deleting its text and number (selected and deleted,
+ * or Backspace, at once or a character at a time), which leaves a line that is no longer an item
+ * between the heading or text above and the rest of the list: where that line is, and the number
+ * the list started with. The rest is a list of its own then, starting at 2; when that line,
+ * emptied, is deleted too, renumberAfterDelete numbers it from this number instead. Forgotten at
+ * any edit that is not a delete (typing, pasting, Undo), once the line is gone, or when it is an
+ * item again.
+ */
+export const emptiedFirstItem = StateField.define<{ pos: number; start: number } | null>({
+  create: () => null,
+  update(value, tr) {
+    if (!tr.docChanged) return value;
+    if (!tr.isUserEvent("delete")) return null;
+    const before = tr.startState.doc;
+    const after = tr.newDoc;
+    let found: { pos: number; start: number } | null = null;
+    tr.changes.iterChangedRanges((_fromA, _toA, fromB) => {
+      const line = after.lineAt(fromB);
+      if (numberedItem(line.text)) return;
+      const old = before.lineAt(tr.changes.invertedDesc.mapPos(line.from, -1));
+      const oldLines = docLines(before);
+      const n = old.number - 1;
+      if (!numberedItem(old.text)) return;
+      const items = listOf(oldLines, n);
+      const number = (i: number) => Number(nestLine(oldLines[i]!).marker!.slice(0, -1));
+      // Its list's first item, with others after it, numbered in sequence.
+      if (items[0] !== n || items.length < 2 || !items.every((i, k) => number(i) === number(n) + k)) return;
+      found = { pos: line.from, start: number(n) };
+    });
+    if (found) return found;
+    if (!value || emptiedLineRemoved(tr, value) !== null) return null;
+    const pos = tr.changes.mapPos(value.pos, -1);
+    const line = after.lineAt(pos);
+    // An item again: forgotten.
+    return line.from === pos && !numberedItem(line.text) ? { pos, start: value.start } : null;
+  },
+});
+
+/** Whether a line is an item of a numbered list (`1.` or `1)`). */
+function numberedItem(text: string): boolean {
+  return /^\d/.test(nestLine(text).marker ?? "");
+}
+
+/**
+ * The line number (in the document before `tr`) of the emptied first item `emptied`, when `tr`
+ * removes that line: the line now above the list that followed it was above it too. Else null.
+ */
+function emptiedLineRemoved(tr: Transaction, emptied: { pos: number }): number | null {
+  const before = tr.startState.doc;
+  const after = tr.newDoc;
+  if (emptied.pos > before.length) return null;
+  const line = before.lineAt(emptied.pos);
+  if (line.from !== emptied.pos || line.text.trim() !== "" || line.number === before.lines) return null;
+  const n = after.lineAt(tr.changes.mapPos(before.line(line.number + 1).from, 1)).number;
+  const above = n === 1 ? 0 : before.lineAt(tr.changes.invertedDesc.mapPos(after.line(n - 1).from, -1)).number;
+  return above < line.number ? line.number : null;
+}
+
+/**
  * After an edit that deletes lines (a selection deleted or cut, a line deleted): the numbered list
  * it left is numbered again when it was numbered in sequence before, from the number it started
  * with, so removing an item that is not the last leaves no gap (1, 2, 4 becomes 1, 2, 3). A list
@@ -385,6 +444,12 @@ export function renumberAfterDelete(tr: Transaction): TransactionSpec | null {
   const numbered = (text: string) => /^\d/.test(nestLine(text).marker ?? "");
   const number = (text: string) => Number(nestLine(text).marker!.slice(0, -1));
   const start = new Set<number>();
+  // A list's first item emptied before (emptiedFirstItem), its line deleted now: the list that
+  // followed it (from the old line after it) starts again from that item's number.
+  // (Line numbers from 1, so the emptied line's number is the 0-based index of the line after it.)
+  const emptied = tr.startState.field(emptiedFirstItem, false);
+  const removed = emptied ? emptiedLineRemoved(tr, emptied) : null;
+  const restart = emptied && removed !== null ? { line: removed, start: emptied.start } : null;
   /**
    * Numbers again the list of the item on line `n` of the new text, if each item was in a list in
    * sequence before the edit, from the number that list started with. Lists can join: an empty
@@ -400,7 +465,7 @@ export function renumberAfterDelete(tr: Transaction): TransactionSpec | null {
       const old = listOf(oldLines, was);
       const from = number(oldLines[old[0]!]!);
       if (!old.every((o, i) => number(oldLines[o]!) === from + i)) return;
-      first ??= from;
+      first ??= restart && old[0] === restart.line ? restart.start : from;
     }
     if (first === undefined || start.has(items[0]!)) return;
     if (items.every((o, i) => numbered(lines[o]!) && number(lines[o]!) === first! + i)) return;
