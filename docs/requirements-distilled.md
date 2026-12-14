@@ -54,7 +54,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
     * `repeat` (`daily`… `every N …`, `weekdays`, days of the week; suggestions and a Custom… dialog): ticking keeps the task and adds the next one under it.
     * `location` (`lat, lon`, five decimals): the phone toolbar's pin writes the device's position (HTTPS only); in view mode it opens a map (Google Maps, or `maps` in settings).
     * Open tasks overdue or due today: a dot on the menu button and favicon, a Due item in the menu, the count in the title and the app badge. Tasks only, never a note's own due date; on the device's date.
-    * Daily Web Push notification of tasks due at `notifications.time` (server's `TZ`), all in Settings → Notifications (the time, this device's switch, Send now); subscriptions end with the session.
+    * Daily Web Push notification of tasks due at `notifications.time` (server's `TZ`), and a reminder per open task with a due time, `notifications.remind` minutes before (0 default, `off`), opening its note at the task; all in Settings → Notifications (the time, the reminders' minutes, this device's switch, Send now); subscriptions end with the session.
 
 ### Search
 

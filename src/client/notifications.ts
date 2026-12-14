@@ -59,6 +59,8 @@ export interface NotificationRows {
   rows: HTMLElement[];
   /** The daily notification was turned on or off (or the settings were read). */
   dailyChanged: (on: boolean) => void;
+  /** The reminders of tasks with a time were turned on or off (or the settings were read). */
+  remindersChanged: (on: boolean) => void;
 }
 
 /**
@@ -73,6 +75,7 @@ export function notificationRows(installed: boolean, timeZone: (zone: string) =>
   let info: PushInfo | null = null;
   let on = false;
   let daily = true;
+  let reminders = true;
   let why: string | null = null;
 
   /** A row's muted line, or an error in its place. */
@@ -90,9 +93,13 @@ export function notificationRows(installed: boolean, timeZone: (zone: string) =>
         why ??
           (!on
             ? "Off on this device."
-            : daily
-              ? "On: this device gets the daily notification."
-              : "On, but the daily notification is off: only Send now reaches this device."),
+            : daily && reminders
+              ? "On: this device gets the daily notification and the reminders."
+              : daily
+                ? "On: this device gets the daily notification."
+                : reminders
+                  ? "On: this device gets the reminders."
+                  : "On, but the daily notification and the reminders are off: only Send now reaches this device."),
       ],
     );
   }
@@ -182,6 +189,10 @@ export function notificationRows(installed: boolean, timeZone: (zone: string) =>
     rows: [row("This device", deviceNote, toggle), row("Send now", sendNote, sendNow)],
     dailyChanged(value) {
       daily = value;
+      showDevice();
+    },
+    remindersChanged(value) {
+      reminders = value;
       showDevice();
     },
   };

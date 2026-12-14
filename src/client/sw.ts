@@ -164,11 +164,13 @@ export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string, ext
   });
 
   /**
-   * A notification of tasks due, from the server (push.ts `DueMessage`). Shown under one tag, so
-   * a new one replaces the last; the app's badge shows the count where the browser has one.
+   * A notification from the server (push.ts): the daily one of tasks due (`DueMessage`), shown
+   * under one tag, so a new one replaces the last, its count on the app's badge where the browser
+   * has one; or a reminder of a task with a time (`ReminderMessage`), under a tag of its own, the
+   * badge left as it is.
    */
   sw.addEventListener("push", (event) => {
-    let message = { title: "Markling", body: "", url: "/", count: 0 };
+    let message: { title: string; body: string; url: string; count?: number; tag?: string } = { title: "Markling", body: "", url: "/" };
     try {
       message = { ...message, ...(event.data?.json() as Partial<typeof message>) };
     } catch {
@@ -178,11 +180,11 @@ export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string, ext
       (async () => {
         await sw.registration.showNotification(message.title, {
           body: message.body,
-          tag: "due",
+          tag: message.tag ?? "due",
           icon: "/api/icon/large",
           data: { url: message.url },
         });
-        if ("setAppBadge" in sw.navigator) {
+        if (typeof message.count === "number" && "setAppBadge" in sw.navigator) {
           await (message.count ? sw.navigator.setAppBadge(message.count) : sw.navigator.clearAppBadge()).catch(() => undefined);
         }
       })(),
@@ -190,13 +192,14 @@ export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string, ext
   });
 
   /**
-   * Tapping it opens its search: in a window of the app already open (the page navigates, main.ts,
-   * as for an in-app link, so an edit in progress is saved first), or else in a new one.
+   * Tapping it opens its search (a reminder: its note at the task's line): in a window of the app
+   * already open (the page navigates, main.ts, as for an in-app link, so an edit in progress is
+   * saved first), or else in a new one.
    */
   sw.addEventListener("notificationclick", (event) => {
     event.notification.close();
     const url = new URL((event.notification.data as { url?: string } | null)?.url ?? "/", sw.location.origin);
-    const path = url.origin === sw.location.origin ? url.pathname + url.search : "/";
+    const path = url.origin === sw.location.origin ? url.pathname + url.search + url.hash : "/";
     event.waitUntil(
       (async () => {
         const [open] = await sw.clients.matchAll({ type: "window" });

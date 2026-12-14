@@ -20,6 +20,8 @@ export interface ConfigValues {
   maps: string;
   /** When the daily notification of tasks due is sent, HH:MM in TZ, or `off`. */
   "notifications.time": string;
+  /** How many minutes before a task's due time its reminder is sent (0: at the time), or `off`. */
+  "notifications.remind": number | "off";
   /** Whether ```mermaid blocks are drawn as diagrams in view mode, and agents' diagrams checked (Requirements: 46). */
   "mermaid.enabled": boolean;
   /** Whether math is typeset and calculations evaluated in view mode, and agents' checked (Requirements: 48). */
@@ -65,6 +67,11 @@ export const DEFAULT_IGNORE: readonly string[] = ["@eaDir", "#recycle"];
 
 /** When the daily notification of tasks due is sent without `notifications.time` (HH:MM, in TZ). */
 export const DEFAULT_NOTIFY_TIME = "08:00";
+
+/** Minutes before a task's due time that its reminder is sent, without `notifications.remind`: at the time. */
+export const DEFAULT_REMIND_MINUTES = 0;
+/** The longest lead for a reminder: a day. */
+export const MAX_REMIND_MINUTES = 1440;
 
 /** The maps offered by the Settings page, and given as examples in config.yaml; Google Maps is the default. */
 export const MAP_CHOICES: readonly { name: string; url: string }[] = [
@@ -189,13 +196,33 @@ const notificationsTime: ConfigOption<"notifications.time"> = {
   invalid: `notifications.time must be a time such as "07:30", or off; using ${DEFAULT_NOTIFY_TIME}`,
   label: "Notifications of tasks due",
   hint: "Give a time of day, or turn it off",
-  doc: `# Notifications of tasks due: once a day, at this time in the time zone (TZ),
-# to the devices that turned them on in Account. Sent only while open tasks are
-# overdue or due today. Without this option, at 08:00; "off" stops the daily
-# one (Send now, in Account, still works).
+  doc: `# Notifications of tasks due, to the devices that turned them on in Settings.
+# time: once a day, at this time in the time zone (TZ), while open tasks are
+# overdue or due today. Without it, at 08:00; "off" stops the daily one (Send
+# now, in Settings, still works).
+# remind: a task with a time ([due: 2026-12-15 14:30]) gets a notification of
+# its own this many minutes before it (0, the default: at the time); "off"
+# stops them.
 #notifications:
 #  time: "07:30"
+#  remind: 10
 `,
+};
+
+const notificationsRemind: ConfigOption<"notifications.remind"> = {
+  key: "notifications.remind",
+  path: ["notifications", "remind"],
+  nullIsUnset: true,
+  default: DEFAULT_REMIND_MINUTES,
+  parse: (raw) => {
+    if (raw === false || (typeof raw === "string" && raw.trim().toLowerCase() === "off")) return "off";
+    return validCount(0, MAX_REMIND_MINUTES)(raw);
+  },
+  invalid: `notifications.remind must be a number of minutes from 0 to ${MAX_REMIND_MINUTES}, or off; reminding at the task's time`,
+  label: "Reminders of tasks with a time",
+  hint: `Give a number of minutes before the task's time, from 0 to ${MAX_REMIND_MINUTES}, or turn them off`,
+  // Explained, with its example, in notifications.time's part of the file (docOf).
+  doc: "",
 };
 
 const mermaidEnabled: ConfigOption<"mermaid.enabled"> = {
@@ -345,6 +372,7 @@ export const CONFIG_OPTIONS: readonly ConfigOption[] = [
   ignore,
   maps,
   notificationsTime,
+  notificationsRemind,
   mcpEnabled,
   restEnabled,
   mermaidEnabled,

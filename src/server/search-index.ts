@@ -955,6 +955,21 @@ export class NoteIndex {
   }
 
   /**
+   * The open tasks with a due time (`[due: 2026-12-15 14:30]`) after `after` and up to `upTo`
+   * (both `YYYY-MM-DD HH:MM`), earliest first, at most `limit`: for their reminders (push.ts).
+   */
+  timedTasks(after: string, upTo: string, limit: number): { text: string; due: string; path: string; name: string; line: number }[] {
+    this.noticeDeleted();
+    return this.db
+      .query<{ text: string; due: string; path: string; name: string; line: number }, [string, string, number]>(
+        `SELECT t.text, t.due, n.path, n.name, t.line FROM tasks t JOIN notes n ON n.id = t.note_id
+         WHERE t.state IN ('open', 'doing') AND length(t.due) = 16 AND t.due > ? AND t.due <= ?
+         ORDER BY t.due, n.path, t.line LIMIT ?`,
+      )
+      .all(after, upTo, limit);
+  }
+
+  /**
    * The notes linking to `path`, through wikilinks (resolved with the same rules as the client,
    * against the notes that exist now) or relative Markdown links. One entry per linking note,
    * with its first link; the note's links to itself are left out.

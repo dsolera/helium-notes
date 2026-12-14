@@ -62,10 +62,13 @@ async function main(): Promise<void> {
   const index = new NoteIndex(config.dataDir);
   hot.marklingIndex = index;
 
-  // The daily notification of tasks due: checked at startup (a server down at its time sends it
-  // later the same day) and every minute.
+  // The daily notification of tasks due, and the reminders of tasks with a time: checked at
+  // startup (a server down at their time sends them when it starts) and every minute.
   const notifier = new Notifier(config.dataDir, auth, index);
-  const notify = () => notifier.tick().catch((err) => console.error(`Daily notification failed: ${err instanceof Error ? err.message : err}`));
+  const notify = async () => {
+    await notifier.tick().catch((err) => console.error(`Daily notification failed: ${err instanceof Error ? err.message : err}`));
+    await notifier.remind().catch((err) => console.error(`Reminders failed: ${err instanceof Error ? err.message : err}`));
+  };
   clearInterval(hot.marklingNotifyTimer);
   hot.marklingNotifyTimer = setInterval(notify, 60 * 1000);
   hot.marklingNotifyTimer.unref();

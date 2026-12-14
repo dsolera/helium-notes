@@ -23,6 +23,7 @@ import { TEMPLATES_PAGE } from "./template-view";
 import { isInstalled, type NoteEntry, type View } from "./views";
 import {
   configOption,
+  MAX_REMIND_MINUTES,
   MAP_CHOICES,
   type ConfigKey,
   type ConfigState,
@@ -209,6 +210,52 @@ export function settingsView(): View {
         device.dailyChanged(on.checked);
       },
     };
+  }
+
+  /**
+   * Reminders of tasks with a time (`notifications.remind`): a switch, and while on, how many
+   * minutes before the task's time (0: at the time), saved when the field is left or Enter pressed.
+   */
+  function remindRow(): Row<"notifications.remind"> {
+    const id = nextId("number");
+    const on = toggle("Reminders", () => {
+      leadRow.hidden = !on.checked;
+      const n = read();
+      save("notifications.remind", on.checked ? (n ?? configOption("notifications.remind").default as number) : "off");
+    });
+    const input = h("input", { id, type: "number", inputmode: "numeric", min: 0, max: MAX_REMIND_MINUTES, step: 1, class: "settings-time settings-number" });
+    const read = () => {
+      const n = Number(input.value);
+      return input.value.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= MAX_REMIND_MINUTES ? n : null;
+    };
+    const leadRow = h(
+      "div",
+      { class: "settings-sub settings-sub-inline" },
+      h("label", { for: id, class: "settings-sub-label" }, "Before"),
+      h("span", { class: "settings-number-field" }, input, h("span", { class: "muted" }, "minutes")),
+    );
+    const frame = rowFrame("Reminders", null, on, [leadRow]);
+    const row: Row<"notifications.remind"> = {
+      key: "notifications.remind",
+      ...frame,
+      hint: ["A task with a time, such as [due: 2026-12-15 14:30], gets a notification of its own, this many minutes before it (0: at the time)."],
+      controls: [on, input],
+      pending: () => (document.activeElement === input && read() !== null ? read()! : undefined),
+      fill(value) {
+        on.checked = value !== "off";
+        // Off keeps the minutes shown last, so turning them on again brings them back.
+        if (value !== "off") input.value = String(value);
+        else if (!input.value) input.value = String(configOption("notifications.remind").default);
+        leadRow.hidden = !on.checked;
+        device.remindersChanged(on.checked);
+      },
+    };
+    commitOnEnter(input, () => {
+      const n = read();
+      if (n === null) showNote(row as Row, `${configOption("notifications.remind").hint}.`, true);
+      else save("notifications.remind", n);
+    });
+    return row;
   }
 
   // --- Notes ---------------------------------------------------------------------------------------
@@ -495,6 +542,7 @@ export function settingsView(): View {
   }
 
   const notifications = notificationsRow();
+  const remind = remindRow();
   const journal = journalRow();
   const diagrams = diagramsRow();
   const math = mathRow();
@@ -511,7 +559,7 @@ export function settingsView(): View {
   const interval = numberRow("history.interval", "minutes", "Saves from one device or agent within this time make one version of a note.", 1, 1440);
   const maxAge = numberRow("history.max-age", "days", "Earlier versions are thinned out as they age, then deleted after this.", 1, 36500);
   const keepDays = numberRow("bin.keep-days", "days", "Deleted notes and files stay in the bin this long.", 1, 36500);
-  rows.push(...([notifications, journal, diagrams, math, maps, ignore, mcp, rest, interval, maxAge, keepDays] as Row[]));
+  rows.push(...([notifications, remind, journal, diagrams, math, maps, ignore, mcp, rest, interval, maxAge, keepDays] as Row[]));
 
   const group = (title: string, ...items: HTMLElement[]) => {
     const id = nextId("group");
@@ -522,7 +570,7 @@ export function settingsView(): View {
     "div",
     { class: "settings" },
     message,
-    group("Notifications", notifications.el, ...device.rows),
+    group("Notifications", notifications.el, remind.el, ...device.rows),
     group("Notes", templatesRow(), journal.el, diagrams.el, math.el),
     group("Locations", maps.el),
     group("Files", ignore.el),

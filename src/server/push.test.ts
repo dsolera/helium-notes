@@ -9,7 +9,7 @@ import { AUTH_DIR, Auth } from "./auth/auth";
 import { TEST_HASH_COST } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
-import { dueMessage, Notifier, VAPID_FILE, type SendPush } from "./push";
+import { dueMessage, Notifier, REMINDED_FILE, reminderMessages, VAPID_FILE, type SendPush } from "./push";
 import { NoteIndex } from "./search-index";
 
 let dataDir: string;
@@ -223,5 +223,81 @@ describe("the daily notification", () => {
     now = new Date(2026, 11, 5, 9, 0);
     expect(await notifier.tick()).toBe(false);
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe("reminders of tasks with a time", () => {
+  beforeEach(async () => {
+    await writeFile(
+      join(dataDir, "notes", "Day.md"),
+      "# Day\n\n- [ ] Call the plumber [due: 2026-12-04 08:05]\n- [x] Done already [due: 2026-12-04 08:05]\n- [ ] Dentist [due: 2026-12-04 09:30]\n- [ ] All day [due: 2026-12-04]\n",
+    );
+    await index.rescan();
+    await call("PUT", "/api/push", login(), subscription("https://push.example/phone"));
+    now = new Date(2026, 11, 4, 8, 0);
+  });
+
+  test("one each, its text as the title, opening its note at its line; several as one", () => {
+    const task = (text: string, due: string, line = 2) => ({ text, due, path: "Work/Day plan", name: "Day plan", line });
+    expect(reminderMessages([task("Call  the plumber", "2026-12-04 08:05")], "2026-12-04")).toEqual([
+      { title: "Call the plumber", body: "Due at 08:05, in Day plan", url: "/Work/Day%20plan#L3", tag: "task:Work/Day plan:2" },
+    ]);
+    expect(reminderMessages([task("Flight", "2026-12-05 07:00")], "2026-12-04")[0]!.body).toBe("Due on 2026-12-05 at 07:00, in Day plan");
+    const many = reminderMessages(["A", "B", "C", "D", "E"].map((t, i) => task(t, "2026-12-04 08:05", i)), "2026-12-04");
+    expect(many).toEqual([
+      {
+        title: "5 tasks due",
+        body: "• A, at 08:05\n• B, at 08:05\n• C, at 08:05\nand 2 more",
+        url: `/search?q=${encodeURIComponent("is:open due<=2026-12-04")}`,
+        tag: "reminders",
+      },
+    ]);
+  });
+
+  test("at the task's time, once, open tasks only, with a tag of its own and no count", async () => {
+    expect(await notifier.remind()).toBe(0);
+    now = new Date(2026, 11, 4, 8, 4);
+    expect(await notifier.remind()).toBe(0);
+    now = new Date(2026, 11, 4, 8, 5);
+    expect(await notifier.remind()).toBe(1);
+    expect(sent.map((s) => s.payload)).toEqual([{ title: "Call the plumber", body: "Due at 08:05, in Day", url: "/Day#L3", tag: "task:Day:2" }]);
+    expect(sent[0]!.options).toMatchObject({ TTL: 3600, urgency: "high" });
+    expect(await notifier.remind()).toBe(0);
+    // Every minute passed is covered, whatever the timer's pace; the date-only task never is.
+    now = new Date(2026, 11, 4, 9, 45);
+    expect(await notifier.remind()).toBe(1);
+    expect(sent.at(-1)!.payload.title).toBe("Dentist");
+    expect(sent).toHaveLength(2);
+  });
+
+  test("ahead by notifications.remind; off sends none and forgets where it was", async () => {
+    await writeFile(join(dataDir, "config.yaml"), "notifications:\n  remind: 10\n");
+    now = new Date(2026, 11, 4, 7, 50);
+    expect(await notifier.remind()).toBe(0);
+    now = new Date(2026, 11, 4, 7, 55);
+    expect(await notifier.remind()).toBe(1);
+    await writeFile(join(dataDir, "config.yaml"), "notifications:\n  remind: off\n");
+    now = new Date(2026, 11, 4, 9, 30);
+    expect(await notifier.remind()).toBe(0);
+    expect(await readFile(join(dataDir, AUTH_DIR, REMINDED_FILE), "utf8").catch(() => null)).toBeNull();
+    expect(sent).toHaveLength(1);
+  });
+
+  test("after a restart: the times missed in the last hour, not older ones", async () => {
+    expect(await notifier.remind()).toBe(0);
+    // Down from 08:00 to 09:40: 08:05 is too long ago, 09:30 is sent.
+    now = new Date(2026, 11, 4, 9, 40);
+    const restarted = new Notifier(dataDir, auth, index, { send, now: () => now, log: () => {} });
+    expect(await restarted.remind()).toBe(1);
+    expect(sent.map((s) => s.payload.title)).toEqual(["Dentist"]);
+  });
+
+  test("a task ticked before its time is not reminded of", async () => {
+    expect(await notifier.remind()).toBe(0);
+    await writeFile(join(dataDir, "notes", "Day.md"), "# Day\n\n- [x] Call the plumber [due: 2026-12-04 08:05]\n");
+    await index.rescan();
+    now = new Date(2026, 11, 4, 8, 10);
+    expect(await notifier.remind()).toBe(0);
+    expect(sent).toEqual([]);
   });
 });

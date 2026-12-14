@@ -1,17 +1,20 @@
 /**
  * Notifications of tasks due (Requirements: 21), sent with Web Push (the `web-push` package) to
  * the devices that turned them on, on the Settings page: once a day at `notifications.time` in
- * `config.yaml` (in TZ) while open tasks are overdue or due today, and at once with Send now.
+ * `config.yaml` (in TZ) while open tasks are overdue or due today, and at once with Send now;
+ * and a reminder for each open task with a due time, `notifications.remind` minutes before it.
  *
  * Each device's subscription is kept with its login session (sessions.ts), so it goes when the
  * session ends. The VAPID keys, which sign every message, are made on first use and kept in
- * `.auth/vapid.json`; the day of the last daily notification in `.auth/notified`, so a restart
- * never sends it twice. See docs/decisions.md, "Notifications of tasks due".
+ * `.auth/vapid.json`; the day of the last daily notification in `.auth/notified`, and the last
+ * minute reminded of in `.auth/reminded`, so a restart never sends one twice. See
+ * docs/decisions.md, "Notifications of tasks due" and "Reminders of tasks with a time".
  */
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Hono } from "hono";
 import * as webpush from "web-push";
+import { noteUrl } from "../shared/links";
 import { localDate } from "../shared/values";
 import { AUTH_DIR, type Auth } from "./auth/auth";
 import type { AuthEnv } from "./auth/routes";
@@ -20,6 +23,7 @@ import { readSettings } from "./settings";
 
 export const VAPID_FILE = "vapid.json";
 export const NOTIFIED_FILE = "notified";
+export const REMINDED_FILE = "reminded";
 
 /**
  * Who runs this server, for the push services (the VAPID `sub` claim, which must be a mailto: or
@@ -35,6 +39,13 @@ const TTL_SECONDS = 12 * 60 * 60;
 /** The push service keeps only the latest message with this topic for a device that is off. */
 const TOPIC = "due";
 
+/** Reminders found in one check, each sent on its own; more are sent as one notification. */
+const REMINDERS_ALONE = 3;
+/** A reminder is of use for a while only: a device off longer does not get it (seconds). */
+const REMINDER_TTL_SECONDS = 60 * 60;
+/** Reminders missed while the server was down are sent when it starts, if this recent (minutes). */
+const REMINDER_CATCH_UP_MINUTES = 60;
+
 /** What `web-push`'s `sendNotification` does; tests give their own. */
 export type SendPush = (subscription: webpush.PushSubscription, payload: string, options: webpush.RequestOptions) => Promise<unknown>;
 
@@ -47,16 +58,56 @@ export interface DueMessage {
   count: number;
 }
 
+/**
+ * A reminder of tasks with a due time (sw.ts shows it): under a tag of its own, so it replaces
+ * neither the daily notification nor another task's reminder; no count, so the badge is left as it is.
+ */
+export interface ReminderMessage {
+  title: string;
+  body: string;
+  /** The note at the task's line, or for several, the search for the tasks due. */
+  url: string;
+  tag: string;
+}
+
+/** A local time as `YYYY-MM-DD HH:MM`, the form due times are indexed in. */
+export function localMinute(date: Date): string {
+  return `${localDate(date)} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+/** A task's text as a notification line: on one line, cut at TASK_TEXT_MAX. */
+function taskLine(text: string): string {
+  const t = text.replace(/\s+/g, " ").trim() || "(no text)";
+  return t.length > TASK_TEXT_MAX ? `${t.slice(0, TASK_TEXT_MAX - 1)}…` : t;
+}
+
+/**
+ * The reminders for the tasks found in one check (earliest first): one each, its text as the
+ * title, when it is due and its note as the body, opening the note at its line; more than
+ * REMINDERS_ALONE as one, opening the tasks due. `today` (YYYY-MM-DD) says when a date is shown.
+ */
+export function reminderMessages(tasks: { text: string; due: string; path: string; name: string; line: number }[], today: string): ReminderMessage[] {
+  const when = (due: string) => (due.slice(0, 10) === today ? `at ${due.slice(11)}` : `on ${due.slice(0, 10)} at ${due.slice(11)}`);
+  if (tasks.length <= REMINDERS_ALONE) {
+    return tasks.map((t) => ({
+      title: taskLine(t.text),
+      body: `Due ${when(t.due)}, in ${t.name}`,
+      url: `${noteUrl(t.path)}#L${t.line + 1}`,
+      tag: `task:${t.path}:${t.line}`,
+    }));
+  }
+  const lines = tasks.slice(0, REMINDERS_ALONE).map((t) => `• ${taskLine(t.text)}, ${when(t.due)}`);
+  lines.push(`and ${tasks.length - REMINDERS_ALONE} more`);
+  return [{ title: `${tasks.length} tasks due`, body: lines.join("\n"), url: `/search?q=${encodeURIComponent(`is:open due<=${today}`)}`, tag: "reminders" }];
+}
+
 /** The notification's text from the counts and the first tasks (earliest first). */
 export function dueMessage(counts: { overdue: number; today: number }, tasks: { text: string }[], today: string): DueMessage {
   const url = `/search?q=${encodeURIComponent(`is:open due<=${today}`)}`;
   const count = counts.overdue + counts.today;
   if (count === 0) return { title: "Nothing due today", body: "No open tasks are overdue or due today.", url, count };
   const parts = [counts.overdue && `${counts.overdue} overdue`, counts.today && `${counts.today} due today`].filter(Boolean);
-  const lines = tasks.slice(0, TASKS_SHOWN).map((t) => {
-    const text = t.text.replace(/\s+/g, " ").trim() || "(no text)";
-    return `• ${text.length > TASK_TEXT_MAX ? `${text.slice(0, TASK_TEXT_MAX - 1)}…` : text}`;
-  });
+  const lines = tasks.slice(0, TASKS_SHOWN).map((t) => `• ${taskLine(t.text)}`);
   if (count > lines.length) lines.push(`and ${count - lines.length} more`);
   return { title: parts.join(", "), body: lines.join("\n"), url, count };
 }
@@ -114,14 +165,22 @@ export class Notifier {
    * A subscription the push service no longer knows (404, 410) is removed.
    */
   async sendAll(): Promise<{ sent: number; failed: number }> {
+    if (this.auth.sessions.pushSubscriptions().length === 0) return { sent: 0, failed: 0 };
+    return this.deliver(await this.message(), { TTL: TTL_SECONDS, topic: TOPIC });
+  }
+
+  /**
+   * Sends one message to every device with notifications on, signed with the VAPID keys. A
+   * subscription the push service no longer knows (404, 410) is removed.
+   */
+  private async deliver(message: DueMessage | ReminderMessage, extra: webpush.RequestOptions): Promise<{ sent: number; failed: number }> {
     const subscriptions = this.auth.sessions.pushSubscriptions();
     if (subscriptions.length === 0) return { sent: 0, failed: 0 };
-    const [keys, message] = await Promise.all([this.keys(), this.message()]);
+    const keys = await this.keys();
     const payload = JSON.stringify(message);
     const options: webpush.RequestOptions = {
       vapidDetails: { subject: SUBJECT, publicKey: keys.publicKey, privateKey: keys.privateKey },
-      TTL: TTL_SECONDS,
-      topic: TOPIC,
+      ...extra,
     };
     const results = await Promise.all(
       subscriptions.map(async ({ id, push }) => {
@@ -138,6 +197,44 @@ export class Notifier {
     );
     const sent = results.filter(Boolean).length;
     return { sent, failed: results.length - sent };
+  }
+
+  /**
+   * Reminders of tasks with a due time (`notifications.remind` minutes before it, in TZ). Each
+   * check covers the due times since the last one (`.auth/reminded`) up to now plus the lead, so
+   * every task is reminded of once, whatever the timer's pace; a task ticked or moved later
+   * before then is not. Times missed while the server was down are covered when it starts, up to
+   * an hour late; on the first check, or once turned back on, from now. Returns how many tasks
+   * it reminded of.
+   */
+  async remind(): Promise<number> {
+    const { remindMinutes } = await readSettings(this.dataDir);
+    const file = join(this.dataDir, AUTH_DIR, REMINDED_FILE);
+    const now = this.now();
+    if (remindMinutes === null) {
+      // Off: nothing kept, so turning them on later starts from then, not with a backlog.
+      await rm(file, { force: true });
+      return 0;
+    }
+    const upTo = localMinute(new Date(now.getTime() + remindMinutes * 60_000));
+    const earliest = localMinute(new Date(now.getTime() + (remindMinutes - REMINDER_CATCH_UP_MINUTES) * 60_000));
+    const read = (await readFile(file, "utf8").catch(() => "")).trim();
+    const kept = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(read) ? read : null;
+    let after = kept ?? localMinute(now);
+    if (after < earliest) after = earliest;
+    // The mark only moves forward: a lead made shorter does not remind of tasks again.
+    if (!kept || upTo > kept) await writeFile(file, `${upTo}\n`);
+    if (after >= upTo) return 0;
+    if (this.auth.sessions.pushSubscriptions().length === 0) return 0;
+    await this.index.ready;
+    // A handful at most is sent one by one; a few more than that are counted in one.
+    const tasks = this.index.timedTasks(after, upTo, 100);
+    if (!tasks.length) return 0;
+    for (const message of reminderMessages(tasks, localDate(now))) {
+      const { sent, failed } = await this.deliver(message, { TTL: REMINDER_TTL_SECONDS, urgency: "high" });
+      this.log(`Reminder of ${message.tag === "reminders" ? message.title : "a task"} sent to ${sent} ${sent === 1 ? "device" : "devices"}${failed ? `, ${failed} failed` : ""}`);
+    }
+    return tasks.length;
   }
 
   /**

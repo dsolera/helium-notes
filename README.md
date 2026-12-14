@@ -285,7 +285,10 @@ Open tasks that are overdue or due today put a dot on the menu button: red when 
 ```yaml
 notifications:
   time: "07:30"
+  remind: 10
 ```
+
+**Reminders.** A task with a time, `- [ ] Call the plumber [due: 2026-12-15 14:30]`, gets a notification of its own at that time, on the same devices: the task as its title, "Due at 14:30, in Home" under it; tapping it opens its note at the task. Set them some minutes earlier in the same group (Reminders, Before), or with `remind` above (`remind: 10`, ten minutes before; `0`, the default, at the time; `off` for none). A task ticked or moved to another time before then is not reminded of, and one written with a time already passed is not either. More than three tasks at once come as one notification. A server that was down sends those it missed when it starts, if they are less than an hour late; a phone that was off gets them for an hour.
 
 **Send now**, in the same group, sends today's notification at once to every device that has it on, even with nothing due, to try it. Notifications go through the push service of the device's browser (Google for Chrome, Apple for Safari, Mozilla for Firefox), encrypted for the device, so the container needs to reach the internet; nothing comes in. The development server, over plain HTTP, cannot turn them on. On Android, install Markling from Chrome (or Edge, Samsung Internet) for a tap to open the app: Firefox's notifications belong to Firefox, so tapping one brings Firefox to the front, not the installed app, which has gone to the tasks meanwhile and shows them when opened.
 

@@ -8,7 +8,9 @@ const OSM = MAP_CHOICES[1]!.url;
 test("the first config.yaml has only the header changed from before, and sets nothing", () => {
   expect(DEFAULT_CONFIG).toStartWith("# Markling configuration.");
   expect(DEFAULT_CONFIG).toContain('#journal:\n#  folder: Journal\n\n# Files and folders');
-  expect(DEFAULT_CONFIG).toContain('#notifications:\n#  time: "07:30"\n\n# Agent access');
+  expect(DEFAULT_CONFIG).toContain('#notifications:\n#  time: "07:30"\n#  remind: 10\n\n# Agent access');
+  // Both notification options in one example, as for history.
+  expect(DEFAULT_CONFIG.match(/^#notifications:/gm)).toHaveLength(1);
   expect(DEFAULT_CONFIG).toContain("#rest:\n#  enabled: true\n\n# Diagrams");
   expect(DEFAULT_CONFIG).toContain("#mermaid:\n#  enabled: true\n\n# Math");
   expect(DEFAULT_CONFIG).toContain("#math:\n#  enabled: true\n\n# History");
@@ -28,19 +30,21 @@ test("an option missing goes under its commented-out example, the rest of the fi
 });
 
 test("each option set in the first config.yaml reads back, and back to the default gives the file again", () => {
-  const set = { "journal.folder": "Journal", ignore: ["@eaDir", "*.tmp"], maps: OSM, "notifications.time": "07:30", "mcp.enabled": true, "rest.enabled": true, "mermaid.enabled": true };
+  const set = { "journal.folder": "Journal", ignore: ["@eaDir", "*.tmp"], maps: OSM, "notifications.time": "07:30", "notifications.remind": 10, "mcp.enabled": true, "rest.enabled": true, "mermaid.enabled": true };
   const out = editConfig(DEFAULT_CONFIG, set, []);
   const { options } = parseConfig(out);
   expect(options.ignore.value).toEqual(["@eaDir", "*.tmp"]);
   expect(options.maps.value).toBe(OSM);
   expect(options["notifications.time"].value).toBe("07:30");
+  expect(options["notifications.remind"].value).toBe(10);
+  expect(out).toContain('#  remind: 10\nnotifications:\n  time: "07:30"\n  remind: 10\n');
   expect(out).toContain('#maps: "https://maps.apple.com/?ll={lat},{lon}&q={lat},{lon}"\nmaps: "' + OSM + '"\n');
   expect(out).toContain('ignore:\n  - "@eaDir"\n  - "*.tmp"\n');
   expect(out).toContain("#mcp:\n#  enabled: true\nmcp:\n  enabled: true\n");
   expect(options["rest.enabled"].value).toBe(true);
   expect(out).toContain("#mermaid:\n#  enabled: true\nmermaid:\n  enabled: true\n");
   expect(options["mermaid.enabled"].value).toBe(true);
-  expect(editConfig(out, {}, ["journal.folder", "ignore", "maps", "notifications.time", "mcp.enabled", "rest.enabled", "mermaid.enabled"])).toBe(DEFAULT_CONFIG);
+  expect(editConfig(out, {}, ["journal.folder", "ignore", "maps", "notifications.time", "notifications.remind", "mcp.enabled", "rest.enabled", "mermaid.enabled"])).toBe(DEFAULT_CONFIG);
 });
 
 test("history and bin: numbers written plain, the two history options under one key, back to the file again", () => {
@@ -71,8 +75,8 @@ test("the time is written in quotes, off too, and names that YAML would read oth
 
 test("a file without the examples gets the explanation and examples at the end", () => {
   const out = editConfig("journal:\n  folder: Diary\n", { "notifications.time": "06:00" }, []);
-  expect(out).toStartWith("journal:\n  folder: Diary\n\n# Notifications of tasks due:");
-  expect(out).toEndWith('#notifications:\n#  time: "07:30"\nnotifications:\n  time: "06:00"\n');
+  expect(out).toStartWith("journal:\n  folder: Diary\n\n# Notifications of tasks due,");
+  expect(out).toEndWith('#notifications:\n#  time: "07:30"\n#  remind: 10\nnotifications:\n  time: "06:00"\n');
 });
 
 test("back to the default, without its example in the file, comments the option out; set again, it goes under it", () => {
@@ -113,4 +117,15 @@ test("an example uncommented by hand goes back to being an example; a value of t
   expect(editConfig(byHand, {}, ["maps"])).toBe(DEFAULT_CONFIG);
   const custom = editConfig(DEFAULT_CONFIG, { maps: "https://example.com/{lat}/{lon}" }, []);
   expect(editConfig(custom, {}, ["maps"])).toBe(DEFAULT_CONFIG);
+});
+
+test("notifications.remind: minutes from 0 to a day, or off", () => {
+  const remind = (text: string) => parseConfig(`notifications:\n  remind: ${text}\n`).options["notifications.remind"];
+  expect(remind("0")).toEqual({ set: true, value: 0, invalid: null });
+  expect(remind("15").value).toBe(15);
+  expect(remind("off").value).toBe("off");
+  expect(remind("false").value).toBe("off");
+  expect(remind("1441").invalid).not.toBeNull();
+  expect(remind("1441").value).toBe(0);
+  expect(remind("soon").invalid).not.toBeNull();
 });
