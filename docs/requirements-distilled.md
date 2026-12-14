@@ -65,7 +65,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 ### Journal
 
 25. Today opens today's entry in the editor, from `Journal.md` (the entry's day in its dates). Off unless `journal.folder` is set. A new entry is saved with its template as soon as it opens; Discard deletes it.
-26. Entries are ordinary notes, one per day, named by date in the journal folder; previous/next links skip missing days; `/calendar` shows one month on a phone, 2×2 on a tablet, 3×2 on a desktop, the current month last. They come after the other notes in relevance-ordered search results (page, widgets, MCP, REST) and in `[[` suggestions, silently (an exact name still first; sorts asked for unchanged).
+26. Entries are ordinary notes, one per day, named by date in the journal folder; previous/next links skip missing days; `/calendar` shows one month on a phone, 2 columns on a tablet, 3 on a desktop, in 2 rows when they fit without scrolling, else 1; the current month last. They come after the other notes in relevance-ordered search results (page, widgets, MCP, REST) and in `[[` suggestions, silently (an exact name still first; sorts asked for unchanged).
 
 ### Widgets
 

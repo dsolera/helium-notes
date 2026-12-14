@@ -49,10 +49,12 @@ function longDate(date: string): string {
   return `${weekday} ${d} ${MONTHS[m - 1]} ${y}`;
 }
 
-/** Months shown at once: three columns of two on a desktop, two of two on a tablet, one on a phone. */
+/** Columns of months: three on a desktop, two on a tablet, one on a phone (the widths of styles.css). */
 const WIDE = "(min-width: 1100px)";
 const MEDIUM = "(min-width: 768px)";
-const monthCount = () => (matchMedia(WIDE).matches ? 6 : matchMedia(MEDIUM).matches ? 4 : 1);
+const columnCount = () => (matchMedia(WIDE).matches ? 3 : matchMedia(MEDIUM).matches ? 2 : 1);
+/** The most weeks a month spans, Monday first. */
+const MAX_WEEKS = 6;
 
 /** "July – December 2026", or "November 2026 – April 2027" across a year. */
 function rangeTitle(first: { year: number; month: number }, last: { year: number; month: number }): string {
@@ -65,17 +67,21 @@ function rangeTitle(first: { year: number; month: number }, last: { year: number
 /**
  * The journal page (Requirements: 26), from the menu: a calendar, the days with an entry
  * highlighted. Every day opens its entry; a day without one starts it, as Today does, and the file
- * is created only once something is written. A phone shows one month, a tablet four and a desktop
- * six, the month in the address (`?month=2026-11`, this month by default) last, as a journal looks
+ * is created only once something is written. A phone shows one month; wider screens two or three
+ * columns, in two rows when they fit the window's height without scrolling (fitRows), else one.
+ * The month in the address (`?month=2026-11`, this month by default) comes last, as a journal looks
  * back; the arrows move by as many months as are shown. Going back returns to the same months.
  * With the journal off, the page says how to turn it on.
  */
 export function journalView(): View {
   const content = h("section", { class: "journal-page" }, h("p", { class: "muted" }, "Loading…"));
-  const queries = [matchMedia(WIDE), matchMedia(MEDIUM)];
   let onResize = () => {};
-  const resized = () => onResize();
-  for (const q of queries) q.addEventListener("change", resized);
+  let frame = 0;
+  const resized = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => onResize());
+  };
+  addEventListener("resize", resized);
 
   void Promise.all([journalInfo(), api<{ notes: NoteEntry[] }>("GET", "/api/notes")]).then(
     ([{ folder, today }, { notes }]) => {
@@ -93,7 +99,10 @@ export function journalView(): View {
       const now = parseMonth(today.slice(0, 7))!;
       /** The last month shown. */
       let shown = parseMonth(new URLSearchParams(location.search).get("month")) ?? now;
-      let count = monthCount();
+      let columns = columnCount();
+      /** Rows of months: two when they fit the window's height (fitRows). */
+      let rows = columns > 1 ? 2 : 1;
+      let count = columns * rows;
       const add = (m: { year: number; month: number }, by: number) => {
         const d = new Date(m.year, m.month + by, 1);
         return { year: d.getFullYear(), month: d.getMonth() };
@@ -172,14 +181,53 @@ export function journalView(): View {
         }
       }
 
+      /**
+       * Two rows of months when they fit below the head and above the foot without scrolling the
+       * page, else one. Measured on the months drawn, as if each spanned six weeks, so the rows do
+       * not change from one block of months to the next. The answer does not depend on the rows
+       * drawn, so drawing again with it settles.
+       */
+      function fitRows(): number {
+        if (columns === 1) return 1;
+        const tables = [...months.querySelectorAll<HTMLElement>(".calendar-month")];
+        const tallest = Math.max(
+          ...tables.map((m) => {
+            const weeks = m.querySelectorAll("tbody tr");
+            // A week's step, with the spacing between rows.
+            const row = weeks.length > 1 ? weeks[1]!.getBoundingClientRect().top - weeks[0]!.getBoundingClientRect().top : 0;
+            return m.getBoundingClientRect().height + (MAX_WEEKS - weeks.length) * row;
+          }),
+        );
+        const gap = parseFloat(getComputedStyle(months).rowGap) || 0;
+        const top = months.getBoundingClientRect().top + scrollY;
+        // The foot under the months, and the page's padding under it.
+        const page = content.closest(".content") ?? content;
+        const below = foot.getBoundingClientRect().bottom - months.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(page).paddingBottom) || 0);
+        return top + 2 * tallest + gap + below <= innerHeight ? 2 : 1;
+      }
+
+      /** Draws the months, then again if the rows that fit are not the ones drawn. */
+      function layout(): void {
+        count = columns * rows;
+        show();
+        const fit = fitRows();
+        if (fit !== rows) {
+          rows = fit;
+          count = columns * rows;
+          show();
+        }
+      }
+
       const step = (by: number) => ((shown = add(shown, by)), show());
       thisMonth.addEventListener("click", () => ((shown = now), show()));
       onResize = () => {
-        if (monthCount() !== count) ((count = monthCount()), show());
+        columns = columnCount();
+        layout();
       };
 
-      content.replaceChildren(h("div", { class: "calendar-head" }, previous, title, next), months, h("div", { class: "calendar-foot" }, summary, thisMonth));
-      show();
+      const foot = h("div", { class: "calendar-foot" }, summary, thisMonth);
+      content.replaceChildren(h("div", { class: "calendar-head" }, previous, title, next), months, foot);
+      layout();
     },
     (err) => content.replaceChildren(h("p", { class: "error" }, errorMessage(err))),
   );
@@ -188,7 +236,8 @@ export function journalView(): View {
     title: "Journal",
     content,
     dispose() {
-      for (const q of queries) q.removeEventListener("change", resized);
+      removeEventListener("resize", resized);
+      cancelAnimationFrame(frame);
     },
   };
 }

@@ -4305,6 +4305,8 @@ body:has(.toc) .markdown .list-widget .list-add {
 .calendar-months {
   display: grid;
   gap: 1rem 2rem;
+  /* Each month its own height, so journal-view.ts can measure it (fitRows). */
+  align-items: start;
 }
 
 .calendar-month-title {
