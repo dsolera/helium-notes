@@ -49,14 +49,33 @@ function longDate(date: string): string {
   return `${weekday} ${d} ${MONTHS[m - 1]} ${y}`;
 }
 
+/** Months shown at once: three columns of two on a desktop, two of two on a tablet, one on a phone. */
+const WIDE = "(min-width: 1100px)";
+const MEDIUM = "(min-width: 768px)";
+const monthCount = () => (matchMedia(WIDE).matches ? 6 : matchMedia(MEDIUM).matches ? 4 : 1);
+
+/** "July – December 2026", or "November 2026 – April 2027" across a year. */
+function rangeTitle(first: { year: number; month: number }, last: { year: number; month: number }): string {
+  if (first.year === last.year && first.month === last.month) return `${MONTHS[last.month]} ${last.year}`;
+  return first.year === last.year
+    ? `${MONTHS[first.month]} – ${MONTHS[last.month]} ${last.year}`
+    : `${MONTHS[first.month]} ${first.year} – ${MONTHS[last.month]} ${last.year}`;
+}
+
 /**
- * The journal page (Requirements: 26), from the menu: a month's calendar, the days with an entry
+ * The journal page (Requirements: 26), from the menu: a calendar, the days with an entry
  * highlighted. Every day opens its entry; a day without one starts it, as Today does, and the file
- * is created only once something is written. The month shown is in the address (`?month=2026-11`),
- * so going back returns to it. With the journal off, the page says how to turn it on.
+ * is created only once something is written. A phone shows one month, a tablet four and a desktop
+ * six, the month in the address (`?month=2026-11`, this month by default) last, as a journal looks
+ * back; the arrows move by as many months as are shown. Going back returns to the same months.
+ * With the journal off, the page says how to turn it on.
  */
 export function journalView(): View {
   const content = h("section", { class: "journal-page" }, h("p", { class: "muted" }, "Loading…"));
+  const queries = [matchMedia(WIDE), matchMedia(MEDIUM)];
+  let onResize = () => {};
+  const resized = () => onResize();
+  for (const q of queries) q.addEventListener("change", resized);
 
   void Promise.all([journalInfo(), api<{ notes: NoteEntry[] }>("GET", "/api/notes")]).then(
     ([{ folder, today }, { notes }]) => {
@@ -72,20 +91,27 @@ export function journalView(): View {
       }
       const entries = new Set(notes.map((n) => entryDate(n.path, folder)).filter((d): d is string => d !== null));
       const now = parseMonth(today.slice(0, 7))!;
+      /** The last month shown. */
       let shown = parseMonth(new URLSearchParams(location.search).get("month")) ?? now;
+      let count = monthCount();
+      const add = (m: { year: number; month: number }, by: number) => {
+        const d = new Date(m.year, m.month + by, 1);
+        return { year: d.getFullYear(), month: d.getMonth() };
+      };
+      const keyOf = ({ year, month }: { year: number; month: number }) => `${year}-${pad(month + 1)}`;
 
       const title = h("h2", { class: "calendar-title", "aria-live": "polite" });
-      const grid = h("tbody");
+      const months = h("div", { class: "calendar-months" });
       const summary = h("p", { class: "calendar-summary muted" });
       const thisMonth = h("button", { type: "button", class: "calendar-today" }, "This month");
+      const previous = h("button", { type: "button", class: "icon-button", onclick: () => step(-count) }, "‹");
+      const next = h("button", { type: "button", class: "icon-button", onclick: () => step(count) }, "›");
 
-      function show(): void {
-        const { year, month } = shown;
-        const key = `${year}-${pad(month + 1)}`;
-        title.textContent = `${MONTHS[month]} ${year}`;
-        const url = key === today.slice(0, 7) ? JOURNAL_PAGE : `${JOURNAL_PAGE}?month=${key}`;
-        if (location.pathname + location.search !== url) history.replaceState(history.state, "", url);
-        grid.replaceChildren(
+      /** One month's table; with several shown, under its own name. */
+      function monthTable({ year, month }: { year: number; month: number }): HTMLElement {
+        const grid = h(
+          "tbody",
+          {},
           ...monthWeeks(year, month).map((week) =>
             h(
               "tr",
@@ -112,38 +138,57 @@ export function journalView(): View {
             ),
           ),
         );
-        const count = [...entries].filter((d) => d.startsWith(key + "-")).length;
-        summary.textContent = count === 0 ? "No entries this month." : count === 1 ? "1 entry this month." : `${count} entries this month.`;
-        thisMonth.hidden = year === now.year && month === now.month;
+        const name = `${MONTHS[month]} ${year}`;
+        return h(
+          "div",
+          { class: "calendar-month" },
+          count > 1 && h("h3", { class: "calendar-month-title" }, name),
+          h(
+            "table",
+            { class: "calendar", "aria-label": name },
+            h("thead", {}, h("tr", {}, ...WEEKDAYS.map(([short, long]) => h("th", { scope: "col" }, h("abbr", { title: long }, short))))),
+            grid,
+          ),
+        );
       }
 
-      const step = (by: number) => {
-        const d = new Date(shown.year, shown.month + by, 1);
-        shown = { year: d.getFullYear(), month: d.getMonth() };
-        show();
-      };
-      thisMonth.addEventListener("click", () => ((shown = now), show()));
+      function show(): void {
+        const first = add(shown, -(count - 1));
+        const shownMonths = Array.from({ length: count }, (_, i) => add(first, i));
+        title.textContent = rangeTitle(first, shown);
+        const key = keyOf(shown);
+        const url = key === keyOf(now) ? JOURNAL_PAGE : `${JOURNAL_PAGE}?month=${key}`;
+        if (location.pathname + location.search !== url) history.replaceState(history.state, "", url);
+        months.replaceChildren(...shownMonths.map(monthTable));
+        const keys = shownMonths.map(keyOf);
+        const n = [...entries].filter((d) => keys.includes(d.slice(0, 7))).length;
+        const where = count === 1 ? "this month" : `in these ${count} months`;
+        summary.textContent = n === 0 ? `No entries ${where}.` : n === 1 ? `1 entry ${where}.` : `${n} entries ${where}.`;
+        thisMonth.hidden = keys.includes(keyOf(now));
+        const unit = count === 1 ? "month" : "months";
+        for (const [button, label] of [[previous, `Previous ${unit}`], [next, `Next ${unit}`]] as const) {
+          button.setAttribute("aria-label", label);
+          button.title = label;
+        }
+      }
 
-      content.replaceChildren(
-        h(
-          "div",
-          { class: "calendar-head" },
-          h("button", { type: "button", class: "icon-button", "aria-label": "Previous month", title: "Previous month", onclick: () => step(-1) }, "‹"),
-          title,
-          h("button", { type: "button", class: "icon-button", "aria-label": "Next month", title: "Next month", onclick: () => step(1) }, "›"),
-        ),
-        h(
-          "table",
-          { class: "calendar" },
-          h("thead", {}, h("tr", {}, ...WEEKDAYS.map(([short, long]) => h("th", { scope: "col" }, h("abbr", { title: long }, short))))),
-          grid,
-        ),
-        h("div", { class: "calendar-foot" }, summary, thisMonth),
-      );
+      const step = (by: number) => ((shown = add(shown, by)), show());
+      thisMonth.addEventListener("click", () => ((shown = now), show()));
+      onResize = () => {
+        if (monthCount() !== count) ((count = monthCount()), show());
+      };
+
+      content.replaceChildren(h("div", { class: "calendar-head" }, previous, title, next), months, h("div", { class: "calendar-foot" }, summary, thisMonth));
       show();
     },
     (err) => content.replaceChildren(h("p", { class: "error" }, errorMessage(err))),
   );
 
-  return { title: "Journal", content };
+  return {
+    title: "Journal",
+    content,
+    dispose() {
+      for (const q of queries) q.removeEventListener("change", resized);
+    },
+  };
 }

@@ -4292,12 +4292,45 @@ body:has(.toc) .markdown .list-widget .list-add {
 }
 
 /*
- * Journal calendar: a month, Monday first, centred and no wider than a phone needs. Every day is
- * a 44px target; the days with an entry are filled with the accent colour, today is outlined.
+ * Journal calendar: months, Monday first, centred. One on a phone, no wider than it needs; two
+ * columns of two from 768px (a tablet), three of two from 1100px (journal-view.ts counts them
+ * with the same widths). Every day is a 44px target; the days with an entry are filled with the
+ * accent colour, today is outlined.
  */
 .journal-page {
   max-width: 26rem;
   margin: 0 auto;
+}
+
+.calendar-months {
+  display: grid;
+  gap: 1rem 2rem;
+}
+
+.calendar-month-title {
+  margin: 0.5rem 0 0;
+  font-size: 1rem;
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .journal-page {
+    max-width: 54rem;
+  }
+
+  .calendar-months {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .journal-page {
+    max-width: var(--column);
+  }
+
+  .calendar-months {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .calendar-head {
