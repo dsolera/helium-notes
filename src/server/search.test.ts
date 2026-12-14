@@ -184,10 +184,14 @@ describe("backlinks", () => {
     expect((await get("/api/backlinks")).status).toBe(400);
   });
 
-  test("says how many notes and files the note links to", async () => {
+  test("lists the notes and files the note links to", async () => {
     const res = await get(`/api/backlinks?path=${encodeURIComponent("Work/Ideas")}`);
-    expect(((await res.json()) as { linksTo: unknown }).linksTo).toEqual({ notes: 1, files: 0 });
+    expect(((await res.json()) as { linksTo: unknown }).linksTo).toEqual({ notes: ["Markdown showcase"], files: [] });
+    const garden = await get(`/api/backlinks?path=${encodeURIComponent("Projects/Garden plan")}`);
+    const { linksTo } = (await garden.json()) as { linksTo: { notes: string[]; files: string[] } };
+    expect(linksTo.notes).toEqual(["Projects/Ideas"]);
+    expect(linksTo.files).toHaveLength(3);
     const none = await get("/api/backlinks?path=Nowhere");
-    expect(((await none.json()) as { linksTo: unknown }).linksTo).toEqual({ notes: 0, files: 0 });
+    expect(((await none.json()) as { linksTo: unknown }).linksTo).toEqual({ notes: [], files: [] });
   });
 });

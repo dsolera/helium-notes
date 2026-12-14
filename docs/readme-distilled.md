@@ -16,7 +16,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Custom icon | `icon.svg`, `icon.png` in `/data` | Icon routes or rules change |
 | Ignored files | Dot names, the `ignore` option, its default | Skipping rules change |
 | Several people, with shared notes | Compose and `docker run` with a shared mount; owners, first start, links, backups | Anything about mounts or moves across them |
-| Notes and editing | Edit/Done, autosave, conflicts, toolbars, moving list items, tables, Find and replace, column selection, New note, rename/move/delete, footer, the Links section (folding, its searches), TOC, code blocks, HTML tags | Editing or note-level actions change |
+| Notes and editing | Edit/Done, autosave, conflicts, toolbars, moving list items, tables, Find and replace, column selection, New note, rename/move/delete, the footer (fields, links, Search, folding), TOC, code blocks, HTML tags | Editing or note-level actions change |
 | Tags and attributes | Tags, attributes, YAML frontmatter (read as attributes and tags), `location` and the `maps` option | Syntax, frontmatter or the map option changes |
 | Links and images | Table of link and embed syntax; resolution rules | Link syntax or resolution changes |
 | Diagrams | Mermaid blocks, turning them on (Settings → Notes, `mermaid.enabled`), how they look, Font Awesome icons and what labels keep, errors and offline, agents' diagrams checked | Diagram behaviour or the option changes |

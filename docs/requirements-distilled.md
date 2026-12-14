@@ -23,7 +23,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Viewing and editing
 
-4. View mode by default. Home (`/`) is `Home.md`, not renamed, moved or deleted from Markling (its name opens a dialog with History only); a new instance's starts with a guide (tasks to try the app, Markdown habits, Help) above the widgets; recreated on request with the widgets only. Table of contents (dashes at the right, from three headings, in view mode and while editing). The note's last change (weekday, date, time, with a clock icon) under it, from the file's modification time.
+4. View mode by default. Home (`/`) is `Home.md`, not renamed, moved or deleted from Markling (its name opens a dialog with History only); a new instance's starts with a guide (tasks to try the app, Markdown habits, Help) above the widgets; recreated on request with the widgets only. Table of contents (dashes at the right, from three headings, in view mode and while editing). A footer under it, open or folded per device (cookie): labelled Changed (weekday, date, time, from the file's modification time), Folder (if any), Size (words), then the links (14); folded, only the change (no seconds) and folder, unlabelled.
 5. Explicit Edit; the place in the note is kept both ways between view mode and the editor.
 6. Autosave after a pause and on hide/close; never overwrites a newer version (conflict instead). Changes made elsewhere are noticed and offered; shown by themselves when the page is idle and nothing is unsaved; never replaced while there are unsaved changes.
 7. Unsaved changes survive a crash and are offered back. A new note can be discarded while editing.
@@ -36,7 +36,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 12. Wikilinks `[[Name]]`, `[[Name|text]]`, with the folder when names clash; `![[file]]` embeds a file by name (`|alt`, `|300`); `[[file.ext]]` links a file by name; `[[Note#Heading]]` and `[[#Heading]]` link sections. Notes and files are suggested after `[[` and `![[`, written as their shortest link.
 13. A link to a missing note is shown as such; opening it creates the note. New note: a name (date and time at first), a folder and a template; `Default.md` is the default. Templates are managed on `/settings/templates` and edited in the note editor (renamed or deleted from the name in the top bar); Default and Journal always listed, never renamed or deleted, with Reset to built-in (enforced by the server).
-14. Backlinks under each note, with the linking line, in a Links section folded or not per device (cookie), counts on its folded line; "Linked from N notes" opens `links-to:`, "Links to N notes" `linked-from:`.
+14. Backlinks under each note, with the linking line, in its footer under "Linked from" (count, Search: `links-to:`); "Links to" (count, Search: `linked-from:`) shows the targets as chips, up to eight.
 15. Renaming or moving a note updates the links to it everywhere, and its own relative links and by-name links; renaming or moving a file updates links to it. Rename, move and delete from the note's name, in view mode or while editing (saved first; renaming keeps the editor open at the new address, deleting goes Home, to the bin with Undo, 47); moving offers its own attachments (ticked), deleting offers them (unticked). Empty folders left behind are removed.
 
 ### Hashtags

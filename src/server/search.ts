@@ -55,15 +55,14 @@ export function searchRoutes(store: NoteStore) {
   });
 
   /**
-   * `GET /api/backlinks?path=…`: the notes linking to this one, and how many notes and files it
-   * links to (`linksTo`), for the links under a note.
+   * `GET /api/backlinks?path=…`: the notes linking to this one, and the notes and files it links
+   * to (`linksTo`, paths in the order of their first link), for the footer under a note.
    */
   r.get("/backlinks", (c) => {
     const path = c.req.query("path") ?? "";
     if (!path) return c.json({ error: "invalid_request" }, 400);
-    const out = index.linkedFrom(path);
     return c.json(
-      { backlinks: store.backlinks(path), linksTo: { notes: out.notes.length, files: out.files.length }, indexing: store.indexing },
+      { backlinks: store.backlinks(path), linksTo: index.linkedFrom(path), indexing: store.indexing },
       200,
       noStore,
     );

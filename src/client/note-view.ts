@@ -6,7 +6,7 @@ import { field, h } from "./dom";
 import { folderOptions, suggestFolders } from "./folder-suggest";
 import { drafts, type Draft } from "./drafts";
 import type { Editor, Insertion } from "./editor";
-import { BIN_ICON, chevron, CHEVRON_ICON, DONE_ICON, EDIT_ICON, HISTORY_ICON, icon } from "./header";
+import { ATTACH_ICON, BIN_ICON, chevron, CHEVRON_ICON, DONE_ICON, EDIT_ICON, HISTORY_ICON, icon } from "./header";
 import { readCookie, writeCookie } from "./device-cookie";
 import { count } from "./folder-suggest";
 import { linkSearch } from "../shared/query";
@@ -20,7 +20,7 @@ import { takenMessage } from "./new-note";
 import { inTurn, isNoteFile, showNoteFromFileDialog } from "./note-drop";
 import { isZipFile, showZipDialog } from "./import-view";
 import { withName } from "./attachment-names";
-import { attachmentMarkdown, isImageName, noteFolder, noteName, noteUrl } from "../shared/links";
+import { attachmentMarkdown, attachmentUrl, isImageName, noteFolder, noteName, noteUrl } from "../shared/links";
 import { createRenderer } from "./markdown";
 import { forgetNote, keepIndex, keepNote, keptIndex, keptIndexNow, keptNote, keptNoteNow, moveNote, type KeptIndex, type KeptNote } from "./offline-notes";
 import { keptNoteBody } from "./offline-note-view";
@@ -56,12 +56,20 @@ const IDLE_MS = 30_000;
 const POOR_ACCURACY_M = 100;
 
 
-/** A small clock before the date under a note: when it last changed. */
+/* The footer under a note: its fields' icons, before their labels (or alone, folded). */
+/** A clock: when the note last changed. */
 const CLOCK_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 
+/** A folder: the folder the note is in. */
 const FOLDER_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
+/** Lines of text: the note's size, in words. */
+const SIZE_ICON =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg>';
+/** A page with a folded corner: a note the note links to. */
+const NOTE_ICON =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3h7.5l4.5 4.5V21h-12z"/><path d="M14 3v4.5h4.5"/></svg>';
 
 /** The search for the notes, files and tasks in `folder` and the folders under it (`folder:`). */
 export function folderSearchUrl(folder: string): string {
@@ -69,25 +77,46 @@ export function folderSearchUrl(folder: string): string {
 }
 
 /**
- * The folder a note is in, at the right of the footer under it: every level, separated by
- * slashes, each a link to the search for what is in it. A long path wraps between levels (and
- * within a very long folder name) rather than overflowing.
+ * The folder a note is in, in the footer under it: every level, separated by slashes, each a
+ * link to the search for what is in it. A long path wraps between levels (and within a very
+ * long folder name) rather than overflowing.
  */
-function folderLabel(folder: string): HTMLElement {
+function folderPath(folder: string): HTMLElement {
   const parts = folder.split("/");
   return h(
-    "p",
-    { class: "note-folder", title: folder },
-    icon(FOLDER_ICON),
-    h(
-      "span",
-      { class: "note-folder-path" },
-      ...parts.flatMap((part, i) => [
-        ...(i > 0 ? [h("span", { class: "note-folder-sep", "aria-hidden": "true" }, "/")] : []),
-        h("a", { href: folderSearchUrl(parts.slice(0, i + 1).join("/")), "data-nav": true, "aria-label": `Search in ${parts.slice(0, i + 1).join("/")}` }, part),
-      ]),
-    ),
+    "span",
+    { class: "note-folder-path", title: folder },
+    ...parts.flatMap((part, i) => [
+      ...(i > 0 ? [h("span", { class: "note-folder-sep", "aria-hidden": "true" }, "/")] : []),
+      h("a", { href: folderSearchUrl(parts.slice(0, i + 1).join("/")), "data-nav": true, "aria-label": `Search in ${parts.slice(0, i + 1).join("/")}` }, part),
+    ]),
   );
+}
+
+/**
+ * How many words a text has, as the device's language splits it into words (so text without
+ * spaces, such as Japanese, counts too); punctuation, list markers and the like are not words.
+ */
+export function countWords(text: string): number {
+  let words = 0;
+  for (const part of new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)) if (part.isWordLike) words++;
+  return words;
+}
+
+/**
+ * The words of a rendered note, for its size in the footer: its text without query widgets'
+ * results (other notes' words) or formulas' source; a list block by its items.
+ */
+function noteWords(article: HTMLElement): number {
+  const copy = article.cloneNode(true) as HTMLElement;
+  let words = 0;
+  for (const widget of copy.querySelectorAll<HTMLElement>(".widget")) {
+    // Its items' source, without their boxes (`- [x]`).
+    if (widget.classList.contains("list-widget")) words += countWords((widget.dataset.query ?? "").replace(/^\s*[-*+]\s+\[.\]/gm, ""));
+    widget.remove();
+  }
+  copy.querySelectorAll(".math-inline, .math-display").forEach((m) => m.remove());
+  return words + countWords(copy.textContent ?? "");
 }
 
 const PREVIOUS_ICON =
@@ -144,14 +173,17 @@ interface Backlink {
   context: string;
 }
 
-/** How many existing notes and files a note links to (`/api/backlinks`). */
-interface LinkCounts {
-  notes: number;
-  files: number;
+/** The existing notes and files a note links to, by path, in the order of their first link (`/api/backlinks`). */
+interface LinkTargets {
+  notes: string[];
+  files: string[];
 }
 
-/** The cookie keeping the links under notes folded on this device (device-cookie.ts). */
-const LINKS_COOKIE = "markling-links";
+/** The cookie keeping the footer under notes folded on this device (device-cookie.ts). */
+const FOOTER_COOKIE = "markling-footer";
+
+/** How many notes and files the footer shows as chips under "Links to"; the search has them all. */
+const LINK_CHIPS = 8;
 
 /** The save state, in full: the Done button's tooltip and accessible name, and the banner. */
 const STATUS: Record<SaveState, string> = {
@@ -227,7 +259,9 @@ export function noteView(path: string, ctx: ViewContext): View {
   /** The notes linking to this one, or null when they could not be loaded. */
   let backlinks: Backlink[] | null = null;
   /** How many notes and files this one links to, or null when not known. */
-  let linksTo: LinkCounts | null = null;
+  let linksTo: LinkTargets | null = null;
+  /** The note's size in words, counted as it is drawn (noteWords), for its footer. */
+  let words = 0;
   /** When the last save from this editor was written (the server's time), for "Last changed". */
   let lastSaved: number | null = null;
   let editor: Editor | null = null;
@@ -333,7 +367,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         }),
         api<{ notes: NoteEntry[]; files: string[] }>("GET", "/api/notes"),
         // The note is shown without them if they cannot be loaded.
-        api<{ backlinks: Backlink[]; linksTo?: LinkCounts }>("GET", `/api/backlinks?path=${enc}`).catch(() => null),
+        api<{ backlinks: Backlink[]; linksTo?: LinkTargets }>("GET", `/api/backlinks?path=${enc}`).catch(() => null),
         journalInfo(),
         // Its widgets' last results, drawn with the note (widget-cache.ts).
         loadKeptWidgets(path),
@@ -483,8 +517,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     setAction("edit");
     article.querySelectorAll<HTMLInputElement>(".task-checkbox").forEach((b) => (b.disabled = false));
     fillWidgets(article, widgetOptions);
-    const linked = linksSection();
-    if (linked) body.append(linked);
+    body.querySelector(".note-footer")?.replaceWith(noteFooter(true));
   }
 
   /**
@@ -502,11 +535,11 @@ export function noteView(path: string, ctx: ViewContext): View {
       const box = event.target;
       if (box instanceof HTMLInputElement && box.classList.contains("task-checkbox")) void toggleTask(article, box);
     });
-    const linked = kept ? null : linksSection();
-    const footer = noteFooter(note!.modified);
+    // Counted before widgets, math and copy buttons are drawn into it.
+    words = noteWords(article);
     // Ticking needs the note's version from the server.
     if (kept) article.querySelectorAll<HTMLInputElement>(".task-checkbox").forEach((b) => (b.disabled = true));
-    setBody(article, ...(footer ? [footer] : []), ...(linked ? [linked] : []));
+    setBody(article, noteFooter(!kept));
     // Links to a section of this note (`#raised-beds`, `[[#Raised beds]]`) scroll to it in place.
     article.addEventListener("click", (event) => {
       const link = (event.target as Element | null)?.closest?.("a");
@@ -956,66 +989,103 @@ export function noteView(path: string, ctx: ViewContext): View {
     block.addEventListener("animationend", () => block.classList.remove("line-target"), { once: true });
   }
 
-  /** Under the note in view mode: the notes that link to it (Requirements: 14), if any. */
   /**
-   * When the note last changed, under it and above its backlinks, as "Tuesday 2026-12-01
-   * 18:31:50" (lastChangedText). From the file's modification time, so edits made elsewhere
-   * count too.
+   * Under the note in view mode (Requirements: 14), after a thin rule: what there is to know
+   * about it, open or folded as last chosen on this device (a cookie), with the chevron at the
+   * right of its first line. Open: its fields, each under a small label (Changed, Folder if not
+   * at the top of the notes folder, Size in words), then "Linked from" with the notes linking to
+   * it, each with the line of its link, and "Links to" with what it links to as chips; each of
+   * these two has a count and opens its search (`links-to:`, `linked-from:`). Folded: only when
+   * it changed and its folder, on one line, without labels. `links`: false for the copy kept on
+   * this device, drawn before the server answers.
    */
-  /**
-   * Under the note in view mode: when it last changed on the left, its folder on the right (on a
-   * phone the folder goes to the next line when both do not fit). None for a note at the top of
-   * the notes folder that the server gave no date for.
-   */
-  function noteFooter(ms: number | undefined): HTMLElement | null {
-    const when = ms ? new Date(ms) : null;
-    const changed =
-      when &&
-      h(
-        "p",
-        { class: "note-changed", title: "Last changed" },
-        icon(CLOCK_ICON),
-        h("time", { datetime: when.toISOString() }, lastChangedText(when)),
-      );
-    if (!changed && !folder) return null;
-    return h("footer", { class: "note-footer" }, ...(changed ? [changed] : []), ...(folder ? [folderLabel(folder)] : []));
-  }
-
-  /**
-   * Under the note in view mode, after its footer (Requirements: 14): its links, folded or not
-   * as last chosen on this device (a cookie). "Linked from" opens the search for the notes
-   * linking to it (`links-to:`), above them, each with the line of its link; "Links to" the
-   * search for what it links to (`linked-from:`). None when it has neither.
-   */
-  function linksSection(): HTMLElement | null {
-    const into = backlinks?.length ?? 0;
-    const out = (linksTo?.notes ?? 0) + (linksTo?.files ?? 0);
-    if (!into && !out) return null;
-    const search = (direction: "to" | "from", text: string) =>
-      h("a", { href: `/search?q=${encodeURIComponent(linkSearch(direction, path))}`, "data-nav": true, class: "note-links-search" }, h("span", {}, text), chevron());
-    const details = h(
-      "details",
-      { class: "note-links-fold", open: readCookie(LINKS_COOKIE) !== "folded" },
-      h(
-        "summary",
-        {},
-        h("span", { class: "note-links-title" }, "Links"),
-        // Folded: how many, so the folded line still says something.
-        h("span", { class: "note-links-counts" }, [into && `linked from ${into}`, out && `links to ${out}`].filter(Boolean).join(", ")),
-        icon(CHEVRON_ICON),
-      ),
-      into > 0 && search("to", `Linked from ${count(into, "note")}`),
-      into > 0 &&
-        h(
-          "ul",
-          { class: "item-list" },
-          // Each opens the linking note at the line of its link.
-          ...backlinks!.map((b) => noteItem(b, b.context ? [document.createTextNode(b.context)] : [], b.line)),
+  function noteFooter(links: boolean): HTMLElement {
+    const when = note?.modified ? new Date(note.modified) : null;
+    const field = (kind: string, svg: string, label: string, ...value: (Node | string)[]) =>
+      h("div", { class: `note-field note-field-${kind}` }, h("dt", {}, icon(svg), h("span", { class: "note-field-label" }, label)), h("dd", {}, ...value));
+    const fields = h("dl", { class: "note-fields" });
+    if (when) {
+      const text = lastChangedText(when);
+      const space = text.lastIndexOf(" ");
+      fields.append(
+        field(
+          "changed",
+          CLOCK_ICON,
+          "Changed",
+          h(
+            "time",
+            { datetime: when.toISOString() },
+            text.slice(0, space + 1),
+            // The seconds are left out while folded.
+            h("span", { class: "note-field-clock" }, text.slice(space + 1, -3), h("span", { class: "note-field-seconds" }, text.slice(-3))),
+          ),
         ),
-      out > 0 && search("from", `Links to ${[linksTo!.notes && count(linksTo!.notes, "note"), linksTo!.files && count(linksTo!.files, "file")].filter(Boolean).join(" and ")}`),
+      );
+    }
+    if (folder) fields.append(field("folder", FOLDER_ICON, "Folder", folderPath(folder)));
+    fields.append(field("size", SIZE_ICON, "Size", count(words, "word")));
+
+    const open = readCookie(FOOTER_COOKIE) !== "folded";
+    const toggle = h(
+      "button",
+      { type: "button", class: "icon-button note-footer-toggle", "aria-expanded": String(open), "aria-label": "Details", title: "Details" },
+      icon(CHEVRON_ICON),
     );
-    details.addEventListener("toggle", () => writeCookie(LINKS_COOKIE, details.open ? null : "folded"));
-    return h("section", { class: "note-links", "aria-label": "Links" }, details);
+    const footer = h("footer", { class: `note-footer${open ? "" : " folded"}`, "aria-label": "About this note" }, fields, toggle);
+    toggle.addEventListener("click", () => {
+      const nowOpen = footer.classList.toggle("folded") === false;
+      toggle.setAttribute("aria-expanded", String(nowOpen));
+      writeCookie(FOOTER_COOKIE, nowOpen ? null : "folded");
+    });
+    if (!links) return footer;
+
+    const search = (direction: "to" | "from") =>
+      h(
+        "a",
+        { href: `/search?q=${encodeURIComponent(linkSearch(direction, path))}`, "data-nav": true, class: "note-links-search" },
+        "Search",
+        icon(CHEVRON_ICON),
+      );
+    const group = (title: string, n: number, direction: "to" | "from", ...content: HTMLElement[]) =>
+      h(
+        "section",
+        { class: "note-links", "aria-label": title },
+        h("h2", { class: "note-links-title" }, h("span", {}, title), h("span", { class: "note-links-count" }, String(n)), search(direction)),
+        ...content,
+      );
+    if (backlinks?.length) {
+      // Each opens the linking note at the line of its link.
+      const items = backlinks.map((b) => noteItem(b, b.context ? [document.createTextNode(b.context)] : [], b.line));
+      footer.append(group("Linked from", backlinks.length, "to", h("ul", { class: "item-list" }, ...items)));
+    }
+    const notesTo = linksTo?.notes ?? [];
+    const filesTo = linksTo?.files ?? [];
+    if (notesTo.length + filesTo.length > 0) {
+      // Notes first, then files, each in the order of their first link; the search has them all.
+      // Notes of the same name by their path, so they can be told apart.
+      const names = notesTo.map(noteName);
+      const clash = (name: string) => names.indexOf(name) !== names.lastIndexOf(name);
+      const chips = [
+        ...notesTo.map((p) => ({ href: noteUrl(p), svg: NOTE_ICON, name: clash(noteName(p)) ? p : noteName(p), title: p })),
+        ...filesTo.map((p) => ({ href: attachmentUrl(p), svg: ATTACH_ICON, name: p.split("/").pop()!, title: p })),
+      ];
+      const shown = chips.slice(0, LINK_CHIPS);
+      const more = chips.length - shown.length;
+      footer.append(
+        group(
+          "Links to",
+          chips.length,
+          "from",
+          h(
+            "ul",
+            { class: "note-chips" },
+            ...shown.map((c) => h("li", {}, h("a", { href: c.href, "data-nav": true, title: c.title }, icon(c.svg), h("span", {}, c.name)))),
+            ...(more > 0 ? [h("li", {}, h("a", { href: `/search?q=${encodeURIComponent(linkSearch("from", path))}`, "data-nav": true, class: "note-chips-more" }, `+${more} more`))] : []),
+          ),
+        ),
+      );
+    }
+    return footer;
   }
 
   /** Query widgets in view mode. A task ticked in one may be in this very note: show it as saved. */

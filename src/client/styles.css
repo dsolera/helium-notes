@@ -1564,111 +1564,206 @@ button.history-back {
 }
 
 /*
- * Under a note in view mode (note-view.ts): when it last changed on the left, its folder on the
- * right, set apart from the note by space and a thin rule, small and muted, as information about
- * the note rather than part of it. When both do not fit on one line (phones, long paths), the
- * folder goes to the next one, still at the right. Backlinks follow at a smaller distance.
+ * The footer under a note in view mode (note-view.ts): set apart from the note by space and one
+ * thin rule, as information about the note rather than part of it. Open: its fields, each under
+ * a small muted label with its icon, side by side as far as they fit, then "Linked from" and
+ * "Links to", each under a label of the same kind with its count and its search. Folded: only
+ * when it changed and its folder, small and muted on one line, their icons without labels. The
+ * chevron at the right of the first line opens and folds it, turned down while it is open.
  */
 .note-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  column-gap: 1.5rem;
-  row-gap: 0.25rem;
-  margin: 3.5rem 0 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 0.5rem;
+  margin: 3.5rem 0 2.5rem;
   padding-top: 0.75rem;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--muted);
   border-top: 1px solid var(--border);
 }
 
-.note-changed {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  margin: 0;
-  overflow-wrap: anywhere;
+.note-footer > :not(.note-fields, .note-footer-toggle) {
+  grid-column: 1 / -1;
 }
 
-.note-changed .icon {
-  flex: none;
-}
-
-.note-footer + .note-links {
-  margin-top: 1.5rem;
+.note-footer-toggle {
+  margin-right: -0.5rem;
+  color: var(--muted);
 }
 
 /*
- * Under a note in view mode, after its footer: its links (note-view.ts), folded or not. No card,
- * only a thin rule above, as the footer has, so it reads as information about the note, quietly;
- * set well apart from the note when there is no footer. The fold's line says "Links", with the
- * counts while folded, and a chevron at the right that turns down while open, as in Help.
+ * On touch screens, out of the way of the table of contents' rail, 44px wide over the column's
+ * edge, as lists' × (see there). With a mouse the rail is outside the column.
  */
-.note-links {
-  margin-top: 3.5rem;
-  /* Room under the last row, so the page does not end on it. */
-  margin-bottom: 2.5rem;
-  padding-top: 0.25rem;
-  border-top: 1px solid var(--border);
+@media not ((hover: hover) and (pointer: fine)) {
+  body:has(.toc) :is(.note-footer-toggle, .note-links-search) {
+    margin-right: 1.75rem;
+  }
 }
 
-.note-links-fold > summary {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 44px;
-  font-weight: var(--weight-strong);
-  cursor: pointer;
-  list-style: none;
-}
-
-.note-links-fold > summary::-webkit-details-marker {
-  display: none;
-}
-
-.note-links-title {
-  flex: none;
-}
-
-.note-links-counts {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.875rem;
-  font-weight: 400;
-  color: var(--muted);
-}
-
-.note-links-fold[open] .note-links-counts {
-  visibility: hidden;
-}
-
-.note-links-fold > summary .icon {
+.note-footer-toggle .icon {
   display: inline-flex;
-  color: var(--muted);
+  transform: rotate(90deg);
   transition: transform 0.15s;
 }
 
-.note-links-fold[open] > summary .icon {
-  transform: rotate(90deg);
+.note-footer.folded .note-footer-toggle .icon {
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .note-links-fold > summary .icon {
+  .note-footer-toggle .icon {
     transition: none;
   }
 }
 
-/* "Linked from 3 notes" and "Links to 2 notes": their searches, a row each, with a chevron. */
-.note-links-search {
+.note-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2.5rem;
+  margin: 0;
+  /* The first line of values level with the chevron's middle. */
+  padding-top: 0.625rem;
+}
+
+@media (min-width: 768px) {
+  .note-fields {
+    column-gap: 3.5rem;
+  }
+}
+
+.note-field {
+  min-width: 0;
+}
+
+/* A field's label: small, muted and strong, after its icon; the links' titles alike. */
+.note-field dt,
+.note-links-title {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-height: 44px;
-  margin: 0 -0.5rem;
-  padding: 0 0.5rem;
+  gap: 0.375rem;
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: var(--weight-strong);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.note-field dt .icon {
+  flex: none;
+}
+
+.note-field dd {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
   color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.note-field-clock {
+  color: var(--muted);
+}
+
+/* Folded: the time and folder alone on one line (the folder wrapping under on a narrow screen). */
+.note-footer.folded .note-fields {
+  column-gap: 1.5rem;
+  row-gap: 0.25rem;
+}
+
+.note-footer.folded .note-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+}
+
+.note-footer.folded .note-field dt {
+  /* The icon centred on the value's first line. */
+  height: 1.3125rem;
+}
+
+.note-footer.folded .note-field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.note-footer.folded .note-field dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+.note-footer.folded :is(.note-field-size, .note-field-seconds, .note-links) {
+  display: none;
+}
+
+/* Each level of the folder opens the search for what is in it (`folder:`), lightly underlined. */
+.note-folder-path {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.375rem;
+  min-width: 0;
+}
+
+.note-folder-sep {
+  color: var(--muted);
+}
+
+.note-folder-path a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 0.2em;
+  border-radius: 0.25rem;
+}
+
+.note-footer.folded .note-folder-path a {
+  text-decoration: none;
+}
+
+.note-folder-path a:active {
+  color: var(--fg);
+  text-decoration-color: currentColor;
+}
+
+@media (hover: hover) {
+  .note-folder-path a:hover {
+    color: var(--fg);
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+  }
+}
+
+/* "Linked from" and "Links to": their title with its count, and their search at the right. */
+.note-links {
+  margin-top: 2rem;
+}
+
+.note-links-title {
+  min-height: 44px;
+}
+
+.note-links-count {
+  padding: 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.5rem;
+  color: var(--fg);
+  background: var(--hover-bg);
+  border-radius: 999px;
+}
+
+.note-links-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  min-height: 44px;
+  margin: 0 -0.5rem 0 auto;
+  padding: 0 0.25rem 0 0.5rem;
+  font-weight: 400;
+  color: var(--accent);
   text-decoration: none;
   border-radius: 0.5rem;
 }
@@ -1684,7 +1779,12 @@ button.history-back {
 }
 
 .note-links-search .icon {
-  color: var(--icon);
+  display: inline-flex;
+}
+
+.note-links-search .icon svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* Rows reach 0.5rem past the column, so their text lines up with the note's, as in widgets. */
@@ -1692,54 +1792,64 @@ button.history-back {
   margin: 0 -0.5rem;
 }
 
-.note-links .item-list + .note-links-search {
-  margin-top: 0.5rem;
-}
-
-/* The folder a note is in, at the right of the footer (note-view.ts): its icon, then the path. */
-.note-folder {
-  display: inline-flex;
-  align-items: flex-start;
-  gap: 0.375rem;
-  min-width: 0;
-  max-width: 100%;
-  margin: 0 0 0 auto;
-}
-
-.note-folder .icon {
-  /* Centred on the first line, also when the path wraps. */
-  height: 1.5em;
-  align-items: center;
-  flex: none;
-}
-
-.note-folder-path {
+/* What the note links to: notes, then files, as chips that wrap. */
+.note-chips {
   display: flex;
   flex-wrap: wrap;
-  column-gap: 0.375rem;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note-chips li {
   min-width: 0;
-  overflow-wrap: anywhere;
+  max-width: 100%;
 }
 
-.note-folder-sep {
-  opacity: 0.6;
-}
-
-/* Each level opens the search for what is in it (`folder:`): muted like the rest, underlined on hover. */
-.note-folder-path a {
-  color: inherit;
-  text-decoration: none;
-  border-radius: 0.25rem;
-}
-
-.note-folder-path a:active {
+.note-chips a {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
   color: var(--fg);
+  text-decoration: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.note-chips a > span:not(.icon) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-chips .icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+
+.note-chips .icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.note-chips a.note-chips-more {
+  color: var(--muted);
+  border-style: dashed;
+}
+
+.note-chips a:active {
+  background: var(--hover-bg);
 }
 
 @media (hover: hover) {
-  .note-folder-path a:hover {
-    color: var(--fg);
-    text-decoration: underline;
+  .note-chips a:hover {
+    background: var(--hover-bg);
   }
 }
 
