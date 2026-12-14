@@ -266,8 +266,10 @@ export function historyView(ctx: ViewContext): View {
       viewButton.setAttribute("aria-pressed", "true");
       changesButton.setAttribute("aria-pressed", "false");
       const article = h("article", { class: "markdown" });
-      // Safe: the renderer escapes all text and drops raw HTML (markdown.ts).
-      article.innerHTML = render(text, { path, notes, files });
+      // Safe: the renderer escapes all text and drops raw HTML (markdown.ts). Fenced blocks are
+      // shown as written: a widget would list today's notes, not the version's, and diagrams,
+      // formulas and coloured code are not drawn here.
+      article.innerHTML = render(text, { path, notes, files, fencesAsWritten: true });
       article.querySelectorAll<HTMLInputElement>(".task-checkbox").forEach((b) => (b.disabled = true));
       shown.replaceChildren(article);
     }

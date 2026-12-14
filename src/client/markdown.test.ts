@@ -91,6 +91,15 @@ describe("rendering", () => {
     expect(html).toContain('class="language-ts">const a = 1;');
   });
 
+  test("fencesAsWritten shows every fenced block as written, fences included (an earlier version, in the history)", () => {
+    const source = '```query title="Open <b>" limit=3\nis:open #x\n```\n\n```tags\n```\n\n~~~~mermaid\ngraph TD\n~~~~\n';
+    const html = render(source, { ...env, fencesAsWritten: true });
+    expect(html).not.toContain('class="widget');
+    expect(html).toContain('<pre class="fence-as-written"><code>```query title=&quot;Open &lt;b&gt;&quot; limit=3\nis:open #x\n```</code></pre>');
+    expect(html).toContain("<code>```tags\n```</code>");
+    expect(html).toContain("<code>~~~~mermaid\ngraph TD\n~~~~</code>");
+  });
+
   test("relative links to notes open in the app", () => {
     expect(render("[home](../Welcome.md)", env)).toContain('href="/Welcome" data-nav=""');
   });

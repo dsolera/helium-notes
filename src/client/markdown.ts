@@ -32,6 +32,11 @@ export interface RenderEnv {
   now?: Date;
   /** The address `[location: …]` opens, with `{lat}` and `{lon}`; config.yaml's by default (maps.ts). */
   maps?: string;
+  /**
+   * Every fenced block shown as written, fences and info string included, rather than as a widget,
+   * diagram, formula or coloured code: a page that does not draw them (an earlier version).
+   */
+  fencesAsWritten?: boolean;
 }
 
 /**
@@ -171,6 +176,10 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   const defaultFence = md.renderer.rules.fence!;
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const token = tokens[idx]!;
+    if ((env as unknown as RenderEnv).fencesAsWritten) {
+      const e = md.utils.escapeHtml;
+      return `<pre class="fence-as-written"><code>${e(`${token.markup}${token.info}\n${token.content}${token.markup}`)}</code></pre>\n`;
+    }
     const kind = widgetKind(token.info);
     // A calculation's options (```calc precision=2), for math-render.ts: the class keeps only its first word.
     if (!kind && isCalcFence(token.info)) token.attrSet("data-info", token.info.trim());
