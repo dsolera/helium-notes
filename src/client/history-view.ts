@@ -286,8 +286,8 @@ export function historyView(ctx: ViewContext): View {
           "p",
           { class: "muted history-diff-key" },
           current
-            ? "Lines marked + are in this version and not in the note now; lines marked − are in the note now and not in this version."
-            : "Lines marked + are in this version and not in the latest one; lines marked − are in the latest version and not in this one.",
+            ? "This version compared with the note as it is now. + marks lines only in this version: restoring it brings them back. − marks lines only in the note now: restoring this version removes them."
+            : "This version compared with the latest one. + marks lines only in this version; − marks lines only in the latest version.",
         ),
         h(
           "pre",
