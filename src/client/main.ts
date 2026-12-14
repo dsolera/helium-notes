@@ -8,6 +8,7 @@ import { notePathFromUrl } from "../shared/links";
 import { JOURNAL_PAGE, journalInfo, journalKnownOn, openToday } from "./journal";
 import { showHelpDialog } from "./help";
 import { installShortcuts } from "./shortcuts";
+import { installPrint } from "./print";
 import { journalView } from "./journal-view";
 import { watchKeyboard } from "./keyboard";
 import { showNewNoteDialog } from "./new-note";
@@ -31,6 +32,7 @@ import { wipeLocalData } from "./wipe";
 registerFonts();
 applyTheme();
 watchKeyboard();
+installPrint();
 watchDue();
 closeDialogsOnTapOutside();
 

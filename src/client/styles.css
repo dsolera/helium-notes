@@ -5230,3 +5230,165 @@ body:has(.toc) .markdown .list-widget .list-add {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
+
+/*
+ * Printing (Requirements: 4): the note alone on white paper, in the light theme's colours
+ * whatever the theme on screen, under its name from the top bar, unless it starts with its own
+ * `#` title. Everything that acts rather than reads is left out: the bars and their buttons, the
+ * table of contents, the journal's arrows, banners and toasts, Copy, lists' ×, + and actions,
+ * the footer's chevron and links; the footer keeps when the note changed and its folder, small,
+ * as when folded. Folded sections are opened just before printing (print.ts). Code, tables,
+ * images and diagrams are kept on one page when they fit, and a heading with what follows it. Smaller type than on screen: 16px of Monaspace is large on paper.
+ */
+@media print {
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+  }
+
+  @page {
+    margin: 16mm 15mm;
+  }
+
+  html {
+    font-size: 10pt;
+  }
+
+  html,
+  body {
+    background: #fff;
+  }
+
+  /* Backgrounds that carry meaning (code, tags, due dates, highlights) are printed. */
+  .content {
+    print-color-adjust: exact;
+  }
+
+  .bottombar,
+  .toc,
+  .journal-slot,
+  .journal-nav,
+  .banners,
+  .banner,
+  .toast,
+  .menu,
+  dialog,
+  .code-copy,
+  .format-toolbar,
+  .desktop-toolbar,
+  .find-bar,
+  .topbar .icon-button,
+  .note-footer-toggle,
+  .note-links,
+  .note-field-size,
+  .note-field-seconds,
+  .markdown .list-widget :is(.list-remove, .list-add, .list-actions, .list-done-row) {
+    display: none !important;
+  }
+
+  /* The note's name, unless the note starts with its own title. */
+  body:has(.note-body .markdown > h1:first-child) .topbar {
+    display: none;
+  }
+
+  .topbar {
+    position: static;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .topbar-row,
+  .content {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .topbar-row {
+    min-height: 0;
+    margin-bottom: 1.25rem;
+  }
+
+  .topbar .page-title,
+  .title-button {
+    font-size: 1.75rem;
+    white-space: normal;
+    overflow: visible;
+  }
+
+  .title-button {
+    min-height: 0;
+  }
+
+  /* Short blocks kept whole; lists and widgets may run on to the next page. */
+  .markdown :is(pre, table, img, svg, figure, blockquote, .math-display) {
+    break-inside: avoid;
+  }
+
+  /* List blocks' rows as tight as a list's: touch targets are of no use on paper. */
+  .markdown .list-widget .list-item {
+    min-height: 0;
+  }
+
+  .markdown .list-widget .list-fold > summary {
+    padding: 0.25rem 0;
+  }
+
+  .markdown :is(h1, h2, h3, h4, h5, h6) {
+    break-after: avoid;
+  }
+
+  .markdown img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  /* Links stay coloured and underlined; a web address is written after a text that is not it (print.ts). */
+  .markdown a[data-print-href]::after {
+    content: " (" attr(data-print-href) ")";
+    font-size: 0.8125rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  /* The footer as when folded: when the note changed and its folder, on one line, without labels. */
+  .note-footer {
+    display: block;
+    margin: 2rem 0 0;
+    break-inside: avoid;
+  }
+
+  .note-fields {
+    gap: 0.25rem 1.5rem;
+    padding-top: 0;
+  }
+
+  .note-field {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.375rem;
+  }
+
+  .note-field dt {
+    height: 1.3125rem;
+  }
+
+  .note-field-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .note-field dd {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .note-folder-path a {
+    text-decoration: none;
+  }
+}
