@@ -1590,16 +1590,6 @@ button.history-back {
   color: var(--muted);
 }
 
-/*
- * On touch screens, out of the way of the table of contents' rail, 44px wide over the column's
- * edge, as lists' × (see there). With a mouse the rail is outside the column.
- */
-@media not ((hover: hover) and (pointer: fine)) {
-  body:has(.toc) :is(.note-footer-toggle, .note-links-search) {
-    margin-right: 1.75rem;
-  }
-}
-
 .note-footer-toggle .icon {
   display: inline-flex;
   transform: rotate(90deg);
