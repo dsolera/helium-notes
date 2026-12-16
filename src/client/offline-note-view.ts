@@ -3,6 +3,7 @@
  * shown read only when the server cannot be reached, and the list of the notes kept.
  */
 import { addCopyButtons } from "./code-copy";
+import { zoomableImages } from "./zoom";
 import { drawDiagramsWhenOn } from "./diagram-switch";
 import { renderMathWhenOn } from "./math-switch";
 import { changedWhen } from "./changed-when";
@@ -34,6 +35,7 @@ export async function keptNoteBody(path: string, retry: () => void): Promise<HTM
   // Widgets are answered by the server's index: their last results, read only, if any (widget-view.ts).
   fillWidgets(article, { path, onNoteChanged: () => {}, offline: true });
   addCopyButtons(article);
+  zoomableImages(article);
   renderMathWhenOn(article);
   if (article.querySelector("pre > code[class*='language-']")) {
     import("./code-highlight").then(

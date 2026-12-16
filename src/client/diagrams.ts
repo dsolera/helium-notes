@@ -15,14 +15,15 @@
  * page but through that allowlist.
  *
  * The colours are the app's, read from styles.css for the theme in use, and the font is the one
- * font, loaded before drawing since Mermaid measures text to size its boxes. A diagram keeps its
- * own size; a wider one scrolls sideways inside its block, so its text stays readable on a phone.
+ * font, loaded before drawing since Mermaid measures text to size its boxes. A diagram is shown at
+ * its own size, shrunk to the column when wider, and opens full screen to zoom and pan (zoom.ts).
  */
 import DOMPurify from "dompurify";
 import mermaid from "mermaid";
 import { blockLanguage } from "./code-highlight";
 import { diagramError, isDiagramFence } from "../shared/diagrams";
 import { ICON_PREFIXES, iconSet } from "../shared/diagram-icons";
+import { diagramRedrawn, zoomableDiagram } from "./zoom";
 
 /** Settings a diagram cannot change: Mermaid's own list, then those that would let it restyle the page or carry HTML. */
 const SECURE = [
@@ -256,11 +257,15 @@ async function svgFor(source: string): Promise<string> {
   return run;
 }
 
-/** Puts the SVG in the figure at its own size (Mermaid makes it fill the width, up to its size). */
+/**
+ * Puts the SVG in the figure, in place of the one drawn before (the Zoom button stays), at its own
+ * size: Mermaid makes it fill the width up to its size; styles.css shrinks it to the column.
+ */
 function fill(figure: HTMLElement, svg: string): void {
   // Mermaid's output, sanitized by it, from labels that are text (see the top of this file).
-  figure.innerHTML = svg;
-  const el = figure.querySelector("svg");
+  figure.querySelector(":scope > svg")?.remove();
+  figure.insertAdjacentHTML("afterbegin", svg);
+  const el = figure.querySelector<SVGSVGElement>(":scope > svg");
   if (!el) return;
   const width = el.style.maxWidth;
   if (width) {
@@ -299,6 +304,7 @@ export async function drawDiagrams(root: HTMLElement): Promise<void> {
     fill(figure, svg);
     sources.set(figure, source);
     block.replaceWith(figure);
+    zoomableDiagram(figure);
   }
 }
 
@@ -311,7 +317,14 @@ function watchTheme(): void {
   const redraw = () => {
     for (const figure of document.querySelectorAll<HTMLElement>("figure.diagram")) {
       const source = sources.get(figure);
-      if (source !== undefined) void svgFor(source).then((svg) => figure.isConnected && fill(figure, svg), () => {});
+      if (source !== undefined) void svgFor(source).then(
+          (svg) => {
+            if (!figure.isConnected) return;
+            fill(figure, svg);
+            diagramRedrawn(figure);
+          },
+          () => {},
+        );
     }
   };
   new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });

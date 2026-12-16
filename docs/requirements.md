@@ -240,7 +240,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 
 46. A fenced code block starting with ```` ```mermaid ```` holds a **Mermaid diagram** (flowcharts, sequence, class, state and entity diagrams, gantt charts, pies, mind maps, timelines, git graphs and the other types Mermaid draws), mostly so that AI agents (42) can draw diagrams and keep them in notes. GitHub, GitLab and Obsidian draw the same blocks, so the note stays readable elsewhere.
     * **Off unless turned on** in `config.yaml` (`mermaid.enabled: true`), read again at every use, or with its switch on the Settings page. The notes are the same either way: off, the blocks are code blocks.
-    * On, view mode draws each block as its diagram, in the app's colours for the theme in use (drawn again when it changes) and in its one font, at its own size: a diagram wider than the column scrolls sideways inside its block. Mermaid's code is loaded only for a note with a diagram.
+    * On, view mode draws each block as its diagram, in the app's colours for the theme in use (drawn again when it changes) and in its one font, at its own size, shrunk to the column when wider (never enlarged), and opened full screen to zoom and pan (50). Mermaid's code is loaded only for a note with a diagram.
     * A diagram Mermaid cannot read stays a code block, with Mermaid's message under it. Offline, without Mermaid's code, every diagram is a code block.
     * **Icons:** Font Awesome Free (solid, regular and brands), bundled, in Mermaid's syntax: `fa:fa-car` in a label (`fa` and `fas` solid, `far` regular, `fab` brands; `fa` also finds a brand, `fa:fa-github`), or an icon shape, `A@{ icon: "fa:car", label: "Car" }`. An icon that does not exist is left out.
     * Nothing in a diagram puts styles or scripts into the page, or loads anything but an image it names, as a Markdown image would (8): labels keep only a few formatting tags (`<b>`, `<i>`, `<br>` and the like, and Mermaid's Markdown strings) and icons, any other HTML being removed with its text kept; links cannot run scripts; and the settings a diagram may carry (`%%{init}%%`, `config:`) cannot change the labels, what they may hold, the theme, the colours or the font.
@@ -299,6 +299,16 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * Each change is shown at once and saved by itself: the server makes it on the file as it is then, changing only the lines of the items concerned, with the note's line endings, so it needs no version and never overwrites a change made elsewhere; only a change to an item no longer there is refused, and the list is then drawn as the server has it. Changes made in a row are saved in order, and make one version in the note's history (47). When a change cannot be saved, the note is drawn as the server has it, saying why. Changing a task elsewhere in the note, or tapping Edit, waits for the changes on their way.
     * Only blocks at the top of the note can be changed this way: one in a quote or a list item is drawn read only, as is every list offline, in the copy drawn while the server is asked, and in the Widget dialog's preview.
     * Through MCP (42), `edit_list` adds, ticks, unticks and removes items by their text, removes the ticked ones or unticks them all, without a version, and answers the block's items; the instructions say what a list block is.
+
+### Zooming images and diagrams
+
+*Built (0.101.0). The design is in [decisions.md](decisions.md), "Zooming images and diagrams".*
+
+50. In view mode, images and diagrams (46) are never wider than the column: one wider is shrunk to fit it, and none is enlarged.
+    * A tap or click on an image or a diagram opens it **full screen**, fitted to the screen: dragging with one finger or the mouse pans it, two fingers pinch, the wheel (or a trackpad's pinch) zooms at the pointer, and a double tap or double click switches between fitted and 100% at that point. Zoom goes up to 400%, and down to the fitted size.
+    * The viewer has a **× button** in its top corner that closes it, as Escape does, and along the bottom − (zoom out), the zoom in % (a tap switches between fitted and 100%) and + (zoom in). Keys: + and − zoom, 0 fits, 1 shows at 100%, the arrows pan.
+    * While an image or a diagram is shrunk, a **Zoom button** in its top-right corner says it can be opened (a tap anywhere on it does the same).
+    * An image inside a link is not opened: a tap follows the link. Images keep their full resolution in the viewer; diagrams stay sharp at any zoom, and follow a change of theme while open.
 
 ## Technical requirements
 

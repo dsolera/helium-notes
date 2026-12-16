@@ -214,6 +214,7 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
       open === "keyboard",
       note("With a keyboard. On a Mac, ⌘ instead of Ctrl."),
       rows(KEYS),
+      note("In an image or a diagram opened full screen (tap it): + and − zoom, 0 fits it to the screen, 1 shows it at 100%, the arrow keys move it, Escape closes it."),
       note("While editing:"),
       rows(EDITOR_KEYS),
       note("g h: press g, then h."),

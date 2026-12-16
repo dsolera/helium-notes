@@ -200,6 +200,8 @@ A note may also start with YAML frontmatter, as Obsidian, Hugo, Jekyll and other
 
 An embed's name is matched as a wikilink's is: exact case first, then any case. When several files have it, the one in the note's folder wins, then the one in its `Attachments/` folder (`attachments/` too), then the one nearest the top of the notes folder. A wikilink whose target has an extension (`[[report.pdf]]`) links to the file of that name when there is one, even over a note named `report.pdf` (`[[report.pdf.md]]` still reaches the note); otherwise it is a link to a note. Renaming or moving a file or a note in Markling updates `![[…]]` embeds and `[[file]]` links as it does the other links. A note cannot be embedded in another (`![[Note]]` shows as a missing file).
 
+**Zooming.** Images and diagrams are never wider than the column: a larger one is shrunk to fit, and none is enlarged. Tap or click one to open it full screen, fitted to the screen: drag to move it, pinch or use the mouse wheel to zoom where you point, and double-tap (or double-click) to switch between fitted and 100%. The buttons at the bottom zoom out, show the zoom (tap it to switch between fitted and 100%) and zoom in; × at the top closes it, as Escape does. With a keyboard: + and − zoom, 0 fits, 1 shows at 100%, the arrow keys move it. While a picture is shrunk, a Zoom button in its corner shows that it opens bigger. An image that is a link (`[![…](…)](https://…)`) follows the link instead.
+
 ### Diagrams
 
 With diagrams on, a code block whose language is `mermaid` is drawn as a [Mermaid](https://mermaid.js.org/) diagram when you read the note: flowcharts, sequence, class, state and entity diagrams, gantt charts, pies, mind maps, timelines, git graphs and Mermaid's other types.
@@ -213,7 +215,7 @@ flowchart LR
 
 They are off until turned on in **Settings** → Notes → Diagrams, or in `/data/config.yaml` (`mermaid:` / `enabled: true`; no restart, the same for Docker Compose and `docker run`). The notes are the same either way: off, the blocks are shown as code, and GitHub, GitLab and Obsidian draw them as well.
 
-* Diagrams take the app's colours, light or dark, and its font, at their own size: on a phone, a wide one scrolls sideways inside its block.
+* Diagrams take the app's colours, light or dark, and its font, at their own size, shrunk to fit the column when wider. Tap one to open it full screen and zoom in (see [Links and images](#links-and-images)).
 * A diagram with a mistake stays code, with Mermaid's message under it; Edit to fix it. Offline, diagrams are shown as code.
 * **Icons** from [Font Awesome Free](https://fontawesome.com/search?ic=free) (CC BY 4.0), bundled: `fa:fa-car` in a label (`fa` and `fas` for the solid icons, `far` regular, `fab` brands; `fa` finds brands too, as in `fa:fa-github`), or an icon of its own, `A@{ icon: "fa:car", label: "Car" }`. An icon name that does not exist shows nothing.
 * Labels may use `<b>`, `<i>`, `<br>` and the other tags notes allow, and Mermaid's Markdown strings (`` A["`**bold**`"] ``); any other HTML is removed, its text kept. Settings written in a diagram (`%%{init: …}%%`, a `config:` header) cannot change its theme, colours, font or labels: Markling sets those.

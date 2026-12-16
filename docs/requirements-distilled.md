@@ -115,7 +115,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Diagrams (built)
 
-46. ```` ```mermaid ```` blocks drawn as Mermaid diagrams in view mode, opt-in (`mermaid.enabled`, or its Settings switch; off, code blocks; the files the same): app colours by theme, the one font, own size scrolling sideways; Font Awesome Free icons (`fa:fa-car`, `fab:`, `far:`, icon shapes); unreadable or offline, the code with Mermaid's message; labels keep a few formatting tags and icons, no styles, scripts or loads from a diagram, its settings unable to change labels, theme or font; source coloured in the editor. Through MCP, instructions say how, and writes answer `warnings` (fence line, message; unknown icons too), saving anyway. Built (0.82.0; icons 0.82.1).
+46. ```` ```mermaid ```` blocks drawn as Mermaid diagrams in view mode, opt-in (`mermaid.enabled`, or its Settings switch; off, code blocks; the files the same): app colours by theme, the one font, shrunk to the column, never enlarged, opening full screen (50); Font Awesome Free icons (`fa:fa-car`, `fab:`, `far:`, icon shapes); unreadable or offline, the code with Mermaid's message; labels keep a few formatting tags and icons, no styles, scripts or loads from a diagram, its settings unable to change labels, theme or font; source coloured in the editor. Through MCP, instructions say how, and writes answer `warnings` (fence line, message; unknown icons too), saving anyway. Built (0.82.0; icons 0.82.1).
 
 ### History and the bin (built)
 
@@ -128,6 +128,10 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 ### Lists (built)
 
 49. ```` ```list ```` blocks, used in view mode without the editor: one item per line (`- [ ]`, `- [x]`, `- text` or bare text), plain text, never tasks (no due or done dates; words searchable); open items, then the add field, then ticked items, struck, each as written; a tick moves at once; × removes (Undo), the field adds at the end of the block (focus kept; an item there already unticked); Remove ticked (Undo) and Untick all as small text at the end of the ticked items (in the fold); reorder within a group by long press and drag (touch), drag (mouse) or Alt+↑/↓, moving the line in the file (not with `sort=name`); settings `title`, `done=fold|show|hide` (fold from five), `add=no`, `sort=name`. Each change shown at once, saved alone on the file as it is (no version; only a gone item refused), in order, one history version per run. Top-level blocks only; read only offline, kept copy, preview, quotes and list items. MCP `edit_list`. Built (0.93.0).
+
+### Zooming images and diagrams (built)
+
+50. View mode: images and diagrams shrunk to the column, never enlarged; a tap opens one full screen, fitted: drag pans, pinch and the wheel zoom at the point, double tap switches fitted/100%, up to 400%; × closes (Escape too), − % + along the bottom; keys + − 0 1 and arrows. A Zoom button in the corner while shrunk. Images in links follow the link. Built (0.101.0).
 
 ## Technical requirements
 

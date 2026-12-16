@@ -1,5 +1,6 @@
 import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { addCopyButtons } from "./code-copy";
+import { zoomableImages } from "./zoom";
 import { drawDiagramsWhenOn } from "./diagram-switch";
 import { renderMathWhenOn } from "./math-switch";
 import { field, h } from "./dom";
@@ -553,6 +554,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     fillWidgets(article, kept ? { ...widgetOptions, keptOnly: true } : widgetOptions);
     toc = createToc(articleSource(article, topBarBottom), content, topBarBottom);
     addCopyButtons(article);
+    zoomableImages(article);
     renderMathWhenOn(article);
     if (article.querySelector("pre > code[class*='language-']")) {
       import("./code-highlight").then(

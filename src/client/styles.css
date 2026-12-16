@@ -2230,25 +2230,180 @@ details[open] > summary > .fold-chevron,
 }
 
 /*
- * Mermaid diagrams (diagrams.ts): at their own size, scrolling sideways inside the block when wider
- * than the column, so the text in them stays readable on a phone. No frame: the diagram's own
- * boxes and lines are drawn in the app's colours.
+ * Mermaid diagrams (diagrams.ts): at their own size, shrunk to the column when wider, never
+ * enlarged; a tap opens them full screen to zoom (zoom.ts). No frame: the diagram's own boxes and
+ * lines are drawn in the app's colours. The figure is as wide as its diagram, so the Zoom button
+ * sits at the diagram's corner.
  */
 .markdown .diagram {
+  width: fit-content;
+  max-width: 100%;
   margin: 0 0 var(--space-block);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
 }
 
 .markdown .diagram > svg {
   display: block;
-  max-width: none;
+  max-width: 100%;
   height: auto;
 }
 
 /* The one font, in every diagram type: a few draw titles in a font of their own. */
-.markdown .diagram > svg :is(text, tspan, div, span, p) {
+:is(.markdown .diagram, .zoom-content) > svg :is(text, tspan, div, span, p) {
   font-family: var(--font-mono) !important;
+}
+
+/*
+ * Images and diagrams that open full screen (zoom.ts): a tap on them, or their Zoom button, shown
+ * in the top-right corner while one is shrunk to the column, as a code block's Copy button is.
+ * An image is wrapped (a span, as wide as it), so the button stays at its corner.
+ */
+.markdown .zoomable {
+  position: relative;
+  cursor: zoom-in;
+}
+
+.markdown .zoomable-image {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.zoom-open {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  color: var(--muted);
+  background: var(--code-bg);
+  border: 0;
+  border-radius: 0 0.5rem 0 0.5rem;
+  cursor: pointer;
+}
+
+.markdown .zoomable.shrunk > .zoom-open {
+  display: inline-flex;
+}
+
+/* A flat diagram keeps the button's height, so the button covers none of the text under it. */
+.markdown .zoomable.shrunk {
+  min-height: 2.75rem;
+}
+
+.zoom-open:hover,
+.zoom-open:focus-visible {
+  color: var(--fg);
+}
+
+.zoom-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/*
+ * The viewer: a dialog filling the screen, on the page's background (diagrams are drawn for it).
+ * The stage takes every touch (no page zoom or scroll); × in the top-right corner, the zoom
+ * buttons along the bottom, clear of the notch and the home bar.
+ */
+.zoom-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  color: var(--fg);
+  background: var(--bg);
+  border: 0;
+  overflow: hidden;
+}
+
+.zoom-dialog:focus {
+  outline: none;
+}
+
+.zoom-dialog::backdrop {
+  background: var(--bg);
+}
+
+.zoom-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.zoom-stage.dragging {
+  cursor: grabbing;
+}
+
+.zoom-content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.zoom-content > :is(img, svg) {
+  display: block;
+  max-width: none;
+  -webkit-user-drag: none;
+}
+
+.zoom-button,
+.zoom-level {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--fg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+  cursor: pointer;
+}
+
+.zoom-close {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 0.75rem);
+  right: calc(env(safe-area-inset-right) + 0.75rem);
+}
+
+.zoom-bar {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom) + 1rem);
+  left: 50%;
+  display: flex;
+  gap: 0.5rem;
+  transform: translateX(-50%);
+}
+
+.zoom-level {
+  min-width: 5.5rem;
+  padding: 0 0.75rem;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.zoom-button, .zoom-level):hover {
+  background: var(--tag-bg);
+}
+
+:is(.zoom-button, .zoom-level):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Why a diagram is not drawn, under its code. */
@@ -5233,7 +5388,7 @@ body:has(.toc) .markdown .list-widget .list-add {
  * Printing (Requirements: 4): the note alone on white paper, in the light theme's colours
  * whatever the theme on screen, under its name from the top bar, unless it starts with its own
  * `#` title. Everything that acts rather than reads is left out: the bars and their buttons, the
- * table of contents, the journal's arrows, banners and toasts, Copy, lists' ×, + and actions,
+ * table of contents, the journal's arrows, banners and toasts, Copy, Zoom, lists' ×, + and actions,
  * the footer's chevron and links; the footer keeps when the note changed and its folder, small,
  * as when folded. Folded sections are opened just before printing (print.ts). Code, tables,
  * images and diagrams are kept on one page when they fit, and a heading with what follows it. Smaller type than on screen: 16px of Monaspace is large on paper.
@@ -5272,6 +5427,7 @@ body:has(.toc) .markdown .list-widget .list-add {
   .menu,
   dialog,
   .code-copy,
+  .zoom-open,
   .format-toolbar,
   .desktop-toolbar,
   .find-bar,
