@@ -9,7 +9,7 @@ import { AUTH_DIR, Auth } from "./auth/auth";
 import { TEST_HASH_COST } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
-import { dueMessage, Notifier, REMINDED_FILE, reminderMessages, VAPID_FILE, type SendPush } from "./push";
+import { dueMessage, knownPushEndpoint, Notifier, REMINDED_FILE, reminderMessages, VAPID_FILE, type SendPush } from "./push";
 import { NoteIndex } from "./search-index";
 
 let dataDir: string;
@@ -112,7 +112,7 @@ describe("API", () => {
     expect(info.body).toMatchObject({ on: false, time: "08:00", devices: 0 });
     expect(Buffer.from(info.body.publicKey as string, "base64url")).toHaveLength(65);
 
-    expect((await call("PUT", "/api/push", cookie, subscription("https://push.example/a"))).status).toBe(200);
+    expect((await call("PUT", "/api/push", cookie, subscription("https://fcm.googleapis.com/fcm/send/a"))).status).toBe(200);
     expect((await call("GET", "/api/push", cookie)).body).toMatchObject({ on: true, devices: 1 });
     const sessions = (await call("GET", "/api/sessions", cookie)).body.sessions as { notifications: boolean }[];
     expect(sessions.map((s) => s.notifications)).toEqual([true]);
@@ -123,10 +123,17 @@ describe("API", () => {
 
   test("a malformed subscription is refused: not https, wrong key sizes, missing keys", async () => {
     const cookie = login();
-    const good = subscription("https://push.example/a");
+    const good = subscription("https://fcm.googleapis.com/fcm/send/a");
     for (const bad of [
-      { ...good, endpoint: "http://push.example/a" },
+      { ...good, endpoint: "http://fcm.googleapis.com/fcm/send/a" },
       { ...good, endpoint: "not a url" },
+      // Not a push service: an address on the LAN, a look-alike host, another port, a login in it.
+      { ...good, endpoint: "https://192.168.1.10/admin" },
+      { ...good, endpoint: "https://fcm.googleapis.com.evil.example/a" },
+      { ...good, endpoint: "https://evil.example/fcm.googleapis.com/a" },
+      { ...good, endpoint: "https://notify.windows.com/a" },
+      { ...good, endpoint: "https://fcm.googleapis.com:8443/a" },
+      { ...good, endpoint: "https://x@fcm.googleapis.com/a" },
       { ...good, keys: { ...good.keys, p256dh: "AAAA" } },
       { ...good, keys: { ...good.keys, auth: good.keys.p256dh } },
       { endpoint: good.endpoint },
@@ -134,6 +141,32 @@ describe("API", () => {
     ]) {
       expect((await call("PUT", "/api/push", cookie, bad)).status).toBe(400);
     }
+    expect(auth.sessions.pushSubscriptions()).toEqual([]);
+  });
+
+  test("only endpoints on the known push services are accepted", () => {
+    for (const ok of [
+      "https://fcm.googleapis.com/fcm/send/abc",
+      "https://android.googleapis.com/gcm/send/abc",
+      "https://updates.push.services.mozilla.com/wpush/v2/abc",
+      "https://wns2-par02p.notify.windows.com/w/?token=abc",
+      "https://web.push.apple.com/abc",
+      "https://api.push.apple.com/abc",
+      "https://FCM.googleapis.com/fcm/send/abc",
+    ]) {
+      expect(knownPushEndpoint(ok)).toBe(true);
+    }
+    for (const bad of ["https://localhost/a", "https://10.0.0.1/a", "https://push.apple.com.evil.example/a", "https://.push.apple.com/a", "https://fcm.googleapis.com:443@evil.example/a"]) {
+      expect(knownPushEndpoint(bad)).toBe(false);
+    }
+  });
+
+  test("a subscription kept before the check, on another host, is removed and never sent to", async () => {
+    const phone = login();
+    const id = auth.sessions.list()[0]!.id;
+    auth.sessions.setPush(id, JSON.stringify(subscription("https://192.168.1.10/admin")));
+    expect((await call("POST", "/api/push/send", phone)).body).toEqual({ sent: 0, failed: 1 });
+    expect(sent).toEqual([]);
     expect(auth.sessions.pushSubscriptions()).toEqual([]);
   });
 
@@ -154,21 +187,21 @@ describe("API", () => {
     const phone = login();
     const laptop = login();
     login(); // a device without notifications
-    await call("PUT", "/api/push", phone, subscription("https://push.example/phone"));
-    await call("PUT", "/api/push", laptop, subscription("https://push.example/laptop"));
-    failFor.set("https://push.example/laptop", 410);
+    await call("PUT", "/api/push", phone, subscription("https://fcm.googleapis.com/fcm/send/phone"));
+    await call("PUT", "/api/push", laptop, subscription("https://fcm.googleapis.com/fcm/send/laptop"));
+    failFor.set("https://fcm.googleapis.com/fcm/send/laptop", 410);
 
     expect((await call("POST", "/api/push/send", phone)).body).toEqual({ sent: 1, failed: 1 });
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.subscription.endpoint).toBe("https://push.example/phone");
+    expect(sent[0]!.subscription.endpoint).toBe("https://fcm.googleapis.com/fcm/send/phone");
     expect(sent[0]!.payload).toMatchObject({ title: "1 overdue, 2 due today", count: 3 });
     expect(sent[0]!.options).toMatchObject({ TTL: 43200, topic: "due" });
     expect(sent[0]!.options.vapidDetails!.publicKey).toBe((await notifier.keys()).publicKey);
-    expect(auth.sessions.pushSubscriptions().map((s) => JSON.parse(s.push).endpoint)).toEqual(["https://push.example/phone"]);
+    expect(auth.sessions.pushSubscriptions().map((s) => JSON.parse(s.push).endpoint)).toEqual(["https://fcm.googleapis.com/fcm/send/phone"]);
     expect(logs).toEqual(["Notification not sent to a device: the push service answered 410"]);
 
     // Another failure keeps the subscription: the service may be down for a while.
-    failFor.set("https://push.example/phone", 500);
+    failFor.set("https://fcm.googleapis.com/fcm/send/phone", 500);
     expect((await call("POST", "/api/push/send", phone)).body).toEqual({ sent: 0, failed: 1 });
     expect(auth.sessions.pushSubscriptions()).toHaveLength(1);
 
@@ -180,7 +213,7 @@ describe("API", () => {
 
   test("a subscription goes with its session", async () => {
     const cookie = login();
-    await call("PUT", "/api/push", cookie, subscription("https://push.example/a"));
+    await call("PUT", "/api/push", cookie, subscription("https://fcm.googleapis.com/fcm/send/a"));
     const [session] = auth.sessions.list();
     auth.sessions.delete(session!.id);
     expect(auth.sessions.pushSubscriptions()).toEqual([]);
@@ -189,7 +222,7 @@ describe("API", () => {
 
 describe("the daily notification", () => {
   beforeEach(async () => {
-    await call("PUT", "/api/push", login(), subscription("https://push.example/phone"));
+    await call("PUT", "/api/push", login(), subscription("https://fcm.googleapis.com/fcm/send/phone"));
   });
 
   test("sent once the time has come, once a day, also after a restart", async () => {
@@ -233,7 +266,7 @@ describe("reminders of tasks with a time", () => {
       "# Day\n\n- [ ] Call the plumber [due: 2026-12-04 08:05]\n- [x] Done already [due: 2026-12-04 08:05]\n- [ ] Dentist [due: 2026-12-04 09:30]\n- [ ] All day [due: 2026-12-04]\n",
     );
     await index.rescan();
-    await call("PUT", "/api/push", login(), subscription("https://push.example/phone"));
+    await call("PUT", "/api/push", login(), subscription("https://fcm.googleapis.com/fcm/send/phone"));
     now = new Date(2026, 11, 4, 8, 0);
   });
 

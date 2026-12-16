@@ -185,7 +185,14 @@ export class Notifier {
     const results = await Promise.all(
       subscriptions.map(async ({ id, push }) => {
         try {
-          await this.send(JSON.parse(push) as webpush.PushSubscription, payload, options);
+          const subscription = JSON.parse(push) as webpush.PushSubscription;
+          // One kept before the push services were checked, on another host: removed, never sent to.
+          if (!knownPushEndpoint(subscription.endpoint)) {
+            this.auth.sessions.setPush(id, null);
+            this.log("Notification not sent to a device: its subscription is not on a known push service, and was removed");
+            return false;
+          }
+          await this.send(subscription, payload, options);
           return true;
         } catch (err) {
           const status = (err as { statusCode?: number }).statusCode;
@@ -259,18 +266,39 @@ export class Notifier {
   }
 }
 
-/** A subscription as the browser gives it (`PushSubscription.toJSON()`), or null when malformed. */
+/**
+ * The push services a subscription's endpoint may be on, by host: the server sends to that
+ * address, so a session must not be able to point it anywhere else (a machine on the LAN).
+ * Every major browser uses one of these (pushpad's known-push-services list): Google's FCM for
+ * Chrome and the browsers built on Chromium (Brave, Opera, Vivaldi, Samsung Internet; the older
+ * GCM address too), Mozilla's autopush for Firefox, Microsoft's WNS for Edge (`*.notify.windows.com`),
+ * Apple's for Safari (`web.push.apple.com`, `*.push.apple.com`). A browser on another service
+ * cannot turn notifications on until its host is added here.
+ */
+const PUSH_HOSTS = ["fcm.googleapis.com", "android.googleapis.com", "jmt17.google.com", "updates.push.services.mozilla.com"];
+const PUSH_HOST_SUFFIXES = [".notify.windows.com", ".push.apple.com"];
+
+/** Whether an endpoint is an https address on a known push service (PUSH_HOSTS), on the default port. */
+export function knownPushEndpoint(endpoint: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || url.port !== "" || url.username || url.password) return false;
+  const host = url.hostname.toLowerCase();
+  return PUSH_HOSTS.includes(host) || PUSH_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix) && host.length > suffix.length);
+}
+
+/** A subscription as the browser gives it (`PushSubscription.toJSON()`), or null when malformed or not on a known push service. */
 function validSubscription(value: unknown): webpush.PushSubscription | null {
   const v = value as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | null;
   const { endpoint } = v ?? {};
   const p256dh = v?.keys?.p256dh;
   const auth = v?.keys?.auth;
   if (typeof endpoint !== "string" || endpoint.length > 2048 || typeof p256dh !== "string" || typeof auth !== "string") return null;
-  try {
-    if (new URL(endpoint).protocol !== "https:") return null;
-  } catch {
-    return null;
-  }
+  if (!knownPushEndpoint(endpoint)) return null;
   const bytes = (s: string) => (/^[A-Za-z0-9_-]+={0,2}$/.test(s) ? Buffer.from(s, "base64url").length : 0);
   if (bytes(p256dh) !== 65 || bytes(auth) !== 16) return null;
   return { endpoint, keys: { p256dh, auth } };
