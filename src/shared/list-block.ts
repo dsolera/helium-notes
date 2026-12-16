@@ -145,6 +145,8 @@ export interface RemovedItem {
  *   with that `text`; if the item there has other text, the first with that text.
  * - `move`: the item at `item` (with `text`) put just before the item at `to` (with `toText`), or
  *   just after it with `after`, its line moved in the file (the lines between, blank ones too, stay).
+ * - `edit`: the item at `item` (with `text`) given the text `newText` (cleaned as an added one),
+ *   its marker and box kept.
  * - `clear`: every ticked item removed. `reset`: every ticked item unticked.
  * - `restore`: lines removed by `remove` or `clear` put back at their places (Undo).
  */
@@ -152,6 +154,7 @@ export type ListOp =
   | { op: "add"; text: string }
   | { op: "check" | "uncheck" | "remove"; item: number; text: string }
   | { op: "move"; item: number; text: string; to: number; toText: string; after: boolean }
+  | { op: "edit"; item: number; text: string; newText: string }
   | { op: "clear" | "reset" }
   | { op: "restore"; items: RemovedItem[] };
 
@@ -166,6 +169,10 @@ export function readListOp(body: unknown): ListOp | null {
     case "uncheck":
     case "remove":
       return Number.isSafeInteger(b.item) && (b.item as number) >= 0 && typeof b.text === "string" ? { op: b.op, item: b.item as number, text: b.text } : null;
+    case "edit":
+      return Number.isSafeInteger(b.item) && (b.item as number) >= 0 && typeof b.text === "string" && typeof b.newText === "string" && cleanItemText(b.newText)
+        ? { op: "edit", item: b.item as number, text: b.text, newText: b.newText }
+        : null;
     case "move": {
       const index = (n: unknown) => Number.isSafeInteger(n) && (n as number) >= 0;
       if (!index(b.item) || typeof b.text !== "string" || !index(b.to) || typeof b.toText !== "string" || typeof b.after !== "boolean") return null;
@@ -268,6 +275,17 @@ export function applyListOp(md: Parser, source: string, block: number, op: ListO
       let toLine = found.items[to]!.line - (fromLine < found.items[to]!.line ? 1 : 0);
       if (op.after) toLine++;
       lines.splice(toLine, 0, moved!);
+      return { ok: true, content: lines.join("\n") };
+    }
+    case "edit": {
+      const at = find(op.item, op.text);
+      if (at < 0) return { ok: false, error: "gone" };
+      const text = cleanItemText(op.newText);
+      if (!text || text === found.items[at]!.text) return { ok: true, content: source };
+      const line = found.items[at]!.line;
+      // Everything before the text (indentation, marker, box) stays as written.
+      const was = bare(line).trimEnd();
+      set(line, was.slice(0, was.length - found.items[at]!.text.length) + text);
       return { ok: true, content: lines.join("\n") };
     }
     case "check":

@@ -1,7 +1,7 @@
 /**
  * List blocks in view mode (Requirements: 49): the placeholder the renderer leaves for a
  * ```list block (markdown.ts) drawn as a list to use without the editor: tick and untick an item
- * (it moves under the open ones at once), remove one with ×, add one in the field under the list,
+ * with its box (it moves under the open ones at once), edit one's text by tapping it, remove one with ×, add one in the field under the list,
  * remove every ticked item or untick them all. Each change goes to the note view (`onListOp`),
  * which applies it to the note at once and sends it to the server (note-view.ts).
  *
@@ -59,7 +59,7 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
 
   const row = (i: number) => {
     const item = items[i]!;
-    const box = h("input", { type: "checkbox", class: "widget-checkbox", checked: item.checked, disabled: !live });
+    const box = h("input", { type: "checkbox", class: "widget-checkbox", checked: item.checked, disabled: !live, "aria-label": item.text });
     box.addEventListener("change", () => {
       if (!change({ op: box.checked ? "check" : "uncheck", item: i, text: item.text })) box.checked = !box.checked;
     });
@@ -89,12 +89,20 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
         },
         "×",
       );
-    return h(
-      "li",
-      { class: item.checked ? "list-item done" : "list-item", "data-item": String(i) },
-      h("label", { class: "list-label" }, h("span", { class: "widget-box" }, box), h("span", { class: "task-text" }, item.text)),
-      remove,
-    );
+    // Only the box ticks (its label a 44px square around it); the text is edited where it is.
+    const text = h("span", { class: "task-text list-text" }, item.text);
+    if (live) {
+      text.setAttribute("role", "button");
+      text.tabIndex = 0;
+      text.setAttribute("aria-label", `Edit ${item.text}`);
+      text.addEventListener("click", () => editItem(text, item, (newText) => change({ op: "edit", item: i, text: item.text, newText })));
+      text.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        text.click();
+      });
+    }
+    return h("li", { class: item.checked ? "list-item done" : "list-item", "data-item": String(i) }, h("label", { class: "widget-box", title: item.checked ? "Untick" : "Tick" }, box), text, remove);
   };
 
   const { open, done } = shownOrder(items, settings.sort);
@@ -174,9 +182,50 @@ function addForm(change: (op: ListOp) => ListOpResult | null): HTMLFormElement {
 
 /** Puts the focus on the checkbox of the item with this text, once the list is drawn again. */
 function focusItem(el: HTMLElement, text: string): void {
-  for (const label of el.querySelectorAll<HTMLElement>(".list-label")) {
-    if (label.querySelector(".task-text")?.textContent === text) return label.querySelector<HTMLInputElement>("input")?.focus();
+  for (const li of el.querySelectorAll<HTMLElement>(".list-item")) {
+    if (li.querySelector(".list-text")?.textContent === text) return li.querySelector<HTMLInputElement>(".widget-checkbox")?.focus();
   }
+}
+
+/**
+ * An item's text turned into a field in its place: Enter or leaving it saves the text (the list
+ * is drawn again with it), Escape puts the item back as it was; emptied, nothing changes.
+ */
+function editItem(text: HTMLElement, item: ListItem, save: (newText: string) => ListOpResult | null): void {
+  const input = h("input", {
+    type: "text",
+    class: "list-edit-input",
+    value: item.text,
+    "aria-label": `Edit ${item.text}`,
+    autocomplete: "off",
+    autocapitalize: "sentences",
+    enterkeyhint: "done",
+    maxlength: String(MAX_ITEM_LENGTH),
+  });
+  let done = false;
+  /** Left by a key, the focus goes back to the item; left by tapping elsewhere, it stays there. */
+  const finish = (keep: boolean, byKey: boolean) => {
+    if (done) return;
+    done = true;
+    const newText = cleanItemText(input.value);
+    if (keep && newText && newText !== item.text && save(newText)) return;
+    input.replaceWith(text);
+    if (byKey) text.focus();
+  };
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      finish(true, true);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      finish(false, true);
+    }
+  });
+  input.addEventListener("blur", () => finish(true, false));
+  text.replaceWith(input);
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
 }
 
 /** How long a finger rests on an item before it can be dragged: shorter is a tap or a scroll. */
@@ -284,8 +333,8 @@ function enableMoving(el: HTMLElement, items: ListItem[], change: (op: ListOp) =
     if (drag || press || (e.pointerType === "mouse" && e.button !== 0)) return;
     const target = e.target as Element;
     const li = target.closest<HTMLElement>(".list-item");
-    // Not from ×, and only items in a list of more than one.
-    if (!li || !el.contains(li) || target.closest("button") || (li.parentElement?.children.length ?? 0) < 2) return;
+    // Not from × or an item being edited, and only items in a list of more than one.
+    if (!li || !el.contains(li) || target.closest("button, .list-edit-input") || (li.parentElement?.children.length ?? 0) < 2) return;
     const touch = e.pointerType !== "mouse";
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, li, touch, timer: touch ? window.setTimeout(start, LONG_PRESS_MS) : undefined };
   });

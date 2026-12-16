@@ -65,6 +65,17 @@ describe("changes to a list block", () => {
     expect(content("```list\n  * [ ] Eggs\n```", { op: "add", text: "Rice" })).toBe("```list\n  * [ ] Eggs\n  * [ ] Rice\n```");
   });
 
+  test("editing an item's text keeps its marker and box", () => {
+    expect(content(NOTE, { op: "edit", item: 0, text: "Milk", newText: " Oat  milk " })).toBe(NOTE.replace("- [ ] Milk", "- [ ] Oat milk"));
+    expect(content(NOTE, { op: "edit", item: 1, text: "Bread", newText: "Rye bread" })).toBe(NOTE.replace("* [x] Bread", "* [x] Rye bread"));
+    expect(content(NOTE, { op: "edit", item: 2, text: "Apples", newText: "Pears" })).toBe(NOTE.replace("\nApples\n", "\nPears\n"));
+    expect(content("```list\r\n  - [ ] A  \r\n```", { op: "edit", item: 0, text: "A", newText: "B" })).toBe("```list\r\n  - [ ] B\r\n```");
+    expect(apply(NOTE, { op: "edit", item: 0, text: "Milk", newText: "Milk" })).toEqual({ ok: true, content: NOTE });
+    expect(apply(NOTE, { op: "edit", item: 0, text: "Cheese", newText: "Brie" })).toEqual({ ok: false, error: "gone" });
+    expect(readListOp({ op: "edit", item: 0, text: "Milk", newText: "Oat milk" })).toEqual({ op: "edit", item: 0, text: "Milk", newText: "Oat milk" });
+    expect(readListOp({ op: "edit", item: 0, text: "Milk", newText: "  " })).toBeNull();
+  });
+
   test("a block left open, a note without a final line break, CRLF", () => {
     expect(content("```list\n- [ ] A", { op: "add", text: "B" })).toBe("```list\n- [ ] A\n- [ ] B");
     expect(content("```list\n- [ ] A\n", { op: "add", text: "B" })).toBe("```list\n- [ ] A\n- [ ] B\n");

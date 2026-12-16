@@ -95,8 +95,9 @@ function settingRows(kind: WidgetKind): Row[] {
 
 /** Using a list block in view mode (list-view.ts). */
 const LISTS: Row[] = [
-  ["Tap an item", "tick it: it moves under the open ones at once. Untick it and it goes back to its place"],
-  ["Drag an item", "move it within its group: on a phone, press and hold it until it lifts, then drag; with a mouse, just drag (a click still ticks). The page scrolls near the screen's edges"],
+  ["Tap a box", "tick the item: it moves under the open ones at once. Untick it and it goes back to its place"],
+  ["Tap an item's text", "edit it in place: Enter or tapping elsewhere saves, Escape leaves it as it was"],
+  ["Drag an item", "move it within its group: on a phone, press and hold it until it lifts, then drag; with a mouse, just drag (a click still edits). The page scrolls near the screen's edges"],
   ["Alt+↑, Alt+↓", "on an item's checkbox: move it up or down"],
   ["×", "remove the item; Undo in the message puts it back"],
   ["Add an item", "the field under the open items: Enter or + adds at the end, and the field stays ready for the next. An item already there is unticked instead"],

@@ -354,7 +354,7 @@ is:open due<=today+7
 
 ### Lists
 
-A list block is a list you use without opening the editor, such as a shopping list: tick and untick items, add them and remove them, right in the note. It is a fenced code block in the `list` language, so other editors show its lines as written:
+A list block is a list you use without opening the editor, such as a shopping list: tick and untick items, add, edit and remove them, right in the note. It is a fenced code block in the `list` language, so other editors show its lines as written:
 
 ````markdown
 ```list title="Groceries"
@@ -365,8 +365,9 @@ Apples
 ````
 
 * **One item per line:** `- [ ] text` (open), `- [x] text` (ticked), `- text` or just the text (open). Blank lines are skipped; there are no sub-items. An item is **plain text**: no formatting, links, tags or attributes, so no due dates, and ticking never adds `[done: …]`. Items are not tasks: a search finds their words in the note, but the Todo widget, `is:open` and the Due dot leave them out.
-* **Tap an item** to tick it: it moves under the open ones at once, struck through. Untick it and it goes back to its place, since the list keeps the order you wrote: write it in the order of the shop's aisles and reuse it each week.
-* **Drag an item** to put it elsewhere in its group: on a phone, press and hold it until it lifts, then move it (near the top or bottom of the screen the page scrolls along); with a mouse, just drag it (a click still ticks); with a keyboard, Alt+↑ and Alt+↓ on its checkbox. Its line moves in the note, so a ticked item you moved goes back near its new neighbours when unticked. Not with `sort=name`.
+* **Tap an item's box** to tick it (only the box ticks, so a tap elsewhere on the row is never a mistake): it moves under the open ones at once, struck through. Untick it and it goes back to its place, since the list keeps the order you wrote: write it in the order of the shop's aisles and reuse it each week.
+* **Tap an item's text** to change it: it becomes a field in its place. Enter, or tapping elsewhere, saves it; Escape leaves it as it was.
+* **Drag an item** to put it elsewhere in its group: on a phone, press and hold it until it lifts, then move it (near the top or bottom of the screen the page scrolls along); with a mouse, just drag it (a click still edits); with a keyboard, Alt+↑ and Alt+↓ on its checkbox. Its line moves in the note, so a ticked item you moved goes back near its new neighbours when unticked. Not with `sort=name`.
 * **×** at the end of a row removes the item; the message at the bottom has **Undo**, which puts it back where it was.
 * **The field under the open items** adds an item (Enter, or +) at the end of the block, written like its last item. The field stays ready, keyboard open, for the next one. An item already on the list (in any case) is unticked instead, so it keeps its place.
 * Ticked items come under the field, and at their end two small links: **Remove ticked** (with Undo) for the end of the shopping trip, and **Untick all** to start again with the same list. When the ticked items are folded, they are inside the fold.
