@@ -713,13 +713,6 @@ button.danger {
   border: 0;
 }
 
-.settings-expand .settings-chevron {
-  transition: transform 0.15s;
-}
-
-.settings-expand[aria-expanded="true"] .settings-chevron {
-  transform: rotate(90deg);
-}
 
 @media (hover: hover) {
   .settings-link:hover .settings-label {
@@ -1053,47 +1046,20 @@ button.danger {
 /*
  * While the box is empty (search-view.ts): searches to try, as rows like the results (the
  * search in a pill, what it finds under it), two columns where there is room, then a link to
- * the Help dialog's Search section for the full syntax. They fold under "Try": its line, a 44px
- * target, ends in a chevron turned down while open, as on the note's footer.
+ * the Help dialog's Search section for the full syntax. They fold under "Try", a fold's row.
  */
 .search-help {
   margin-top: 0.5rem;
 }
 
 .search-help > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-height: 44px;
   color: var(--muted);
-  cursor: pointer;
-  list-style: none;
-}
-
-.search-help > summary::-webkit-details-marker {
-  display: none;
 }
 
 .search-help-title {
   margin: 0;
   font-size: 0.875rem;
   color: inherit;
-}
-
-.search-help > summary .icon {
-  display: inline-flex;
-  transition: transform 0.15s;
-}
-
-.search-help[open] > summary .icon {
-  transform: rotate(90deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .search-help > summary .icon {
-    transition: none;
-  }
 }
 
 .search-examples {
@@ -1595,52 +1561,101 @@ button.history-back {
 }
 
 /*
- * The footer under a note in view mode (note-view.ts): set apart from the note by space and one
- * thin rule, as information about the note rather than part of it. Open: its fields, each under
- * a small muted label with its icon, side by side as far as they fit, then "Linked from" and
- * "Links to", each under a label of the same kind with its count and its search. Folded: only
- * when it changed and its folder, small and muted on one line, their icons without labels. The
- * chevron at the right of the first line opens and folds it, turned down while it is open.
+ * Folds (fold.ts): every row that opens and folds something, a `<summary>` or a button with
+ * `aria-expanded`, is one of these. The whole row is the target, 44px tall, reaching 0.5rem past
+ * the column on each side with the rounded hover background of the app's rows, so its text lines
+ * up with the text around it; the chevron at its right edge points right while folded and turns
+ * down while open. The text keeps the look of where it is (strong in Help, muted for a list's
+ * ticked items).
  */
-.note-footer {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: 0.5rem;
-  margin: 3.5rem 0 2.5rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border);
+.fold-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 44px;
+  margin: 0 -0.5rem;
+  padding: 0 0.5rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  list-style: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.note-footer > :not(.note-fields, .note-footer-toggle) {
-  grid-column: 1 / -1;
+summary.fold-row::-webkit-details-marker {
+  display: none;
 }
 
-.note-footer-toggle {
-  margin-right: -0.5rem;
-  color: var(--muted);
+.fold-row:active {
+  background: var(--hover-bg);
 }
 
-.note-footer-toggle .icon {
+@media (hover: hover) {
+  .fold-row:hover {
+    background: var(--hover-bg);
+  }
+}
+
+.fold-chevron {
   display: inline-flex;
-  transform: rotate(90deg);
+  flex: none;
+  margin-left: auto;
+  color: var(--muted);
   transition: transform 0.15s;
 }
 
-.note-footer.folded .note-footer-toggle .icon {
-  transform: none;
+details[open] > summary > .fold-chevron,
+[aria-expanded="true"] > .fold-chevron {
+  transform: rotate(90deg);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .note-footer-toggle .icon {
+  .fold-chevron {
     transition: none;
   }
 }
 
+/*
+ * The footer under a note in view mode (note-view.ts): set apart from the note by space and one
+ * thin rule, as information about the note rather than part of it. Open: its fields, each under
+ * a small muted label with its icon, side by side as far as they fit, then "Linked from" and
+ * "Links to", each under a label of the same kind with its count and its search. Folded: only
+ * when it changed and its folder, small and muted on one line, their icons without labels. Its
+ * first row, the fields and the chevron, is a fold's row that opens and folds it.
+ */
+.note-footer {
+  margin: 3.5rem 0 2.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+/* The fields' first line level with the chevron, at the top of the row while they wrap. */
+.note-footer-head {
+  align-items: flex-start;
+  padding-bottom: 0.625rem;
+}
+
+.note-footer-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin-bottom: -0.625rem;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
 .note-fields {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   gap: 1rem 2.5rem;
+  min-width: 0;
   margin: 0;
   /* The first line of values level with the chevron's middle. */
   padding-top: 0.625rem;
@@ -3807,44 +3822,9 @@ button.icon-only {
   accent-color: var(--accent);
 }
 
-/*
- * "Which ones": a link-coloured toggle with a chevron that turns down while open, so it reads as
- * something to tap. Its text lines up with the checkbox's label, the chevron in the gap before it.
- */
+/* "Which ones": a fold's row, its text in line with the checkbox's label above it. */
 .dialog-files summary {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  width: fit-content;
-  min-height: 44px;
-  padding-left: calc(2rem - 18px - 0.25rem);
-  color: var(--accent);
-  cursor: pointer;
-  list-style: none;
-}
-
-.dialog-files summary::-webkit-details-marker {
-  display: none;
-}
-
-.dialog-files summary span:last-child {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.dialog-files summary .icon {
-  display: inline-flex;
-  transition: transform 0.15s;
-}
-
-.dialog-files details[open] summary .icon {
-  transform: rotate(90deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dialog-files summary .icon {
-    transition: none;
-  }
+  padding-left: 2.5rem;
 }
 
 .dialog-files ul {
@@ -4204,11 +4184,6 @@ body:has(.toc) .markdown .list-widget .list-add {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* A 44px target, keeping its disclosure triangle (a flex summary loses it). */
-.markdown .list-widget .list-fold > summary {
-  padding: 0.625rem 0;
-  cursor: pointer;
-}
 
 /* The ticked items come after the add field. */
 .markdown .list-widget .list-done {
@@ -4408,36 +4383,9 @@ body:has(.toc) .markdown .list-widget .list-add {
   border-top: 1px solid var(--border);
 }
 
-/* A section's title, with a chevron at the right that turns down while it is open. */
+/* A section's title: a fold's row, in bold. */
 .help-section summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
   font-weight: var(--weight-strong);
-  cursor: pointer;
-  list-style: none;
-}
-
-.help-section summary::-webkit-details-marker {
-  display: none;
-}
-
-.help-section summary .icon {
-  display: inline-flex;
-  color: var(--muted);
-  transition: transform 0.15s;
-}
-
-.help-section[open] summary .icon {
-  transform: rotate(90deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .help-section summary .icon {
-    transition: none;
-  }
 }
 
 .help-section[open] {
@@ -5252,10 +5200,8 @@ body:has(.toc) .markdown .list-widget .list-add {
   border-radius: 0.5rem;
 }
 
-/* Not flex: a flex summary loses its disclosure triangle. 44px tall with the padding. */
+/* "Text": a fold's row, muted. */
 .widget-text summary {
-  padding: 0.625rem 0;
-  cursor: pointer;
   color: var(--muted);
 }
 
@@ -5370,8 +5316,9 @@ body:has(.toc) .markdown .list-widget .list-add {
     min-height: 0;
   }
 
-  .markdown .list-widget .list-fold > summary {
-    padding: 0.25rem 0;
+  .fold-row {
+    min-height: 0;
+    padding-block: 0.25rem;
   }
 
   .markdown :is(h1, h2, h3, h4, h5, h6) {

@@ -15,6 +15,7 @@
  */
 import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
+import { foldChevron } from "./fold";
 import { folderOptions, suggestFolders } from "./folder-suggest";
 import { chevron } from "./header";
 import { journalInfo } from "./journal";
@@ -482,7 +483,7 @@ export function settingsView(): View {
         },
       },
       summary,
-      chevron(),
+      foldChevron(),
     );
     const panel = h(
       "div",
@@ -492,6 +493,13 @@ export function settingsView(): View {
       h("p", { class: "settings-note" }, "Matched at any depth; * and ? match any text. Names starting with a dot are always skipped. Saved when you leave the box."),
     );
     const { el, note, saved } = rowFrame("Skipped files and folders", null, open, [panel]);
+    // The whole row opens and folds the box, as every fold does (fold.ts); the button stays the
+    // control for the keyboard and screen readers.
+    const main = el.querySelector<HTMLElement>(".settings-row-main")!;
+    main.classList.add("fold-row");
+    main.addEventListener("click", (e) => {
+      if (!open.contains(e.target as Node)) open.click();
+    });
     const row: Row<"ignore"> = {
       key: "ignore",
       el,

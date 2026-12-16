@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { FOLD_CHEVRON_HTML } from "./fold";
 import { resolveRelative, resolveWikilink, notePathFromUrl, noteUrl } from "../shared/links";
 import { createRenderer } from "./markdown";
 
@@ -452,10 +453,10 @@ describe("HTML tags in notes", () => {
 
   test("a folded section, its summary on the same line or the next, Markdown inside", () => {
     expect(render("<details>\n<summary>More **info**</summary>\n\n- [ ] task\n\n</details>\n\nafter", env)).toBe(
-      '<details>\n<summary>More <strong class="bold">info</strong></summary>\n<ul class="contains-task-list">\n<li class="task-list-item"><input type="checkbox" class="task-checkbox" data-line="3"> task</li>\n</ul>\n</details>\n<p>after</p>\n',
+      `<details>\n<summary class="fold-row"><span>More <strong class="bold">info</strong></span>${FOLD_CHEVRON_HTML}</summary>\n<ul class="contains-task-list">\n<li class="task-list-item"><input type="checkbox" class="task-checkbox" data-line="3"> task</li>\n</ul>\n</details>\n<p>after</p>\n`,
     );
     expect(render("<details open><summary>Open</summary>\n\nx\n</details>", env)).toBe(
-      '<details open="">\n<summary>Open</summary>\n<p>x</p>\n</details>\n',
+      `<details open="">\n<summary class="fold-row"><span>Open</span>${FOLD_CHEVRON_HTML}</summary>\n<p>x</p>\n</details>\n`,
     );
   });
 
@@ -479,7 +480,11 @@ describe("HTML tags in notes", () => {
     const allowed = new Set(["p", "br", "kbd", "sub", "sup", "u", "ins", "s", "del", "small", "abbr", "details", "summary", "ul", "li", "strong", "em", "code", "a", "blockquote"]);
     const allowedAttributes = new Set(["title", "open", "href", "target", "rel"]);
     for (const src of attacks) {
-      const html = render(src, env);
+      // The renderer's own markup for a section's title (a fold's row and its chevron) taken out
+      // exactly, so anything else still shows.
+      const html = render(src, env)
+        .replaceAll(`<summary class="fold-row"><span>`, "<summary>")
+        .replaceAll(`</span>${FOLD_CHEVRON_HTML}</summary>`, "</summary>");
       const found: string[] = [];
       new HTMLRewriter()
         .on("*", {

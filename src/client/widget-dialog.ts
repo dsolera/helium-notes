@@ -14,6 +14,7 @@
  *   be dropped.
  */
 import { h } from "./dom";
+import { foldChevron } from "./fold";
 import { suggestQuery } from "./query-suggest";
 import { fillWidgets } from "./widget-view";
 import { widgetBlock, WIDGET_SETTINGS, writeInfo, keptSettings, type SettingSpec } from "../shared/widgets";
@@ -138,7 +139,7 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
           h("p", { class: "widget-dialog-label muted" }, "Preview"),
           previewNote,
           previewRoot,
-          h("details", { class: "widget-text" }, h("summary", {}, "Text"), h("pre", {}, code)),
+          h("details", { class: "widget-text" }, h("summary", { class: "fold-row" }, h("span", {}, "Text"), foldChevron()), h("pre", {}, code)),
         ),
       ),
       h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), submit),

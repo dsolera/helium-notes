@@ -1,5 +1,5 @@
 import { h } from "./dom";
-import { CHEVRON_ICON, icon } from "./header";
+import { foldChevron } from "./fold";
 import { settingExample, WIDGET_SETTINGS, type WidgetKind } from "../shared/widgets";
 
 type Row = [code: string, meaning: string];
@@ -18,7 +18,7 @@ function rows(items: Row[]): HTMLUListElement {
  * stay open, which still works).
  */
 function section(title: string, open: boolean, ...children: Node[]): HTMLDetailsElement {
-  return h("details", { class: "help-section", name: "help-section", open }, h("summary", {}, h("span", {}, title), icon(CHEVRON_ICON)), ...children);
+  return h("details", { class: "help-section", name: "help-section", open }, h("summary", { class: "fold-row" }, h("span", {}, title), foldChevron()), ...children);
 }
 
 function note(...children: (Node | string)[]): HTMLParagraphElement {

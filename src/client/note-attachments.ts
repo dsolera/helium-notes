@@ -5,7 +5,7 @@
  */
 import { api } from "./api";
 import { h } from "./dom";
-import { CHEVRON_ICON, icon } from "./header";
+import { foldChevron } from "./fold";
 import { isAttachmentsFolder, noteFolder, noteName } from "../shared/links";
 
 /** A file in the list, as `GET /api/attachments` answers it (the part used here). */
@@ -67,7 +67,7 @@ export function attachmentsOption(
     "div",
     { class: "dialog-files" },
     h("label", { class: "dialog-check" }, box, h("span", {}, `Also ${verb} ${theAttachments(own.length)} only this note uses`)),
-    h("details", {}, h("summary", {}, icon(CHEVRON_ICON), h("span", {}, own.length === 1 ? "Which one" : "Which ones")), h("ul", {}, ...items)),
+    h("details", {}, h("summary", { class: "fold-row" }, h("span", {}, own.length === 1 ? "Which one" : "Which ones"), foldChevron()), h("ul", {}, ...items)),
     shared > 0 &&
       h(
         "p",

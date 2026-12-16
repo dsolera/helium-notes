@@ -1,4 +1,5 @@
 import { h } from "./dom";
+import { CHEVRON_ICON } from "./fold";
 import { api } from "./api";
 import { JOURNAL_PAGE, knownTodayPath } from "./journal";
 import { noteUrl } from "../shared/links";
@@ -63,9 +64,8 @@ export const BIN_ICON =
 export const HISTORY_ICON =
   '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>';
 
-/** A chevron pointing right: on a list that opens (`<summary>`), turned down while it is open. */
-export const CHEVRON_ICON =
-  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg>';
+/** A chevron pointing right (fold.ts, where folds use it too). */
+export { CHEVRON_ICON };
 
 export const DONE_ICON =
   '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></svg>';

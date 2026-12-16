@@ -3,6 +3,7 @@ import { addCopyButtons } from "./code-copy";
 import { drawDiagramsWhenOn } from "./diagram-switch";
 import { renderMathWhenOn } from "./math-switch";
 import { field, h } from "./dom";
+import { foldChevron } from "./fold";
 import { folderOptions, suggestFolders } from "./folder-suggest";
 import { drafts, type Draft } from "./drafts";
 import type { Editor, Insertion } from "./editor";
@@ -991,8 +992,8 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   /**
    * Under the note in view mode (Requirements: 14), after a thin rule: what there is to know
-   * about it, open or folded as last chosen on this device (a cookie), with the chevron at the
-   * right of its first line. Open: its fields, each under a small label (Changed, Folder if not
+   * about it, open or folded as last chosen on this device (a cookie), by its first row, a fold's
+   * row with the chevron at its right. Open: its fields, each under a small label (Changed, Folder if not
    * at the top of the notes folder, Size in words), then "Linked from" with the notes linking to
    * it, each with the line of its link, and "Links to" with what it links to as chips; each of
    * these two has a count and opens its search (`links-to:`, `linked-from:`). Folded: only when
@@ -1028,11 +1029,15 @@ export function noteView(path: string, ctx: ViewContext): View {
     const open = readCookie(FOOTER_COOKIE) !== "folded";
     const toggle = h(
       "button",
-      { type: "button", class: "icon-button note-footer-toggle", "aria-expanded": String(open), "aria-label": "Details", title: "Details" },
-      icon(CHEVRON_ICON),
+      { type: "button", class: "note-footer-toggle", "aria-expanded": String(open), "aria-label": "Details", title: "Details" },
+      foldChevron(),
     );
-    const footer = h("footer", { class: `note-footer${open ? "" : " folded"}`, "aria-label": "About this note" }, fields, toggle);
-    toggle.addEventListener("click", () => {
+    // Its first row is the fold's row (fold.ts): a click anywhere on it but a folder's link
+    // opens or folds the footer; the chevron's button is the control for the keyboard.
+    const head = h("div", { class: "note-footer-head fold-row" }, fields, toggle);
+    const footer = h("footer", { class: `note-footer${open ? "" : " folded"}`, "aria-label": "About this note" }, head);
+    head.addEventListener("click", (e) => {
+      if ((e.target as Element).closest("a")) return;
       const nowOpen = footer.classList.toggle("folded") === false;
       toggle.setAttribute("aria-expanded", String(nowOpen));
       writeCookie(FOOTER_COOKIE, nowOpen ? null : "folded");

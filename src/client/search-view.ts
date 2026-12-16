@@ -2,6 +2,7 @@ import { showHelpDialog } from "./help";
 import { withHere } from "./near-here";
 import { api, errorMessage, MessageError } from "./api";
 import { h } from "./dom";
+import { foldChevron } from "./fold";
 import { readCookie, writeCookie } from "./device-cookie";
 import { CHEVRON_ICON, icon, SEARCH_ICON } from "./header";
 import { fileUrl, noteUrl, attachmentUrl } from "../shared/links";
@@ -286,7 +287,7 @@ export function searchView(ctx: ViewContext): View {
   const help = h(
     "details",
     { class: "search-help", open: readCookie(EXAMPLES_COOKIE) !== "folded" },
-    h("summary", {}, h("h2", { class: "search-help-title", id: "search-help-title" }, "Try"), icon(CHEVRON_ICON)),
+    h("summary", { class: "fold-row" }, h("h2", { class: "search-help-title", id: "search-help-title" }, "Try"), foldChevron()),
     examples,
     h(
       "button",

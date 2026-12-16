@@ -1,5 +1,6 @@
 import { mapUrl, parseLocation } from "../shared/location";
 import { knownMapsUrl } from "./maps";
+import { FOLD_CHEVRON_HTML } from "./fold";
 import { attributeUrl, fileUrl, headingSlug, isImageName, noteUrl, resolveEmbed, resolveRelative, resolveWikilink, resolveWikilinkFile, tagUrl, wikilinkHeading, wikilinkPath } from "../shared/links";
 import { createParser, type EmbedMeta } from "../shared/markdown-parse";
 import { widgetKind } from "../shared/widgets";
@@ -49,6 +50,13 @@ export interface RenderEnv {
  */
 export function createRenderer(): (source: string, env: RenderEnv) => string {
   const md = createParser();
+  // A folded section's title: a fold's row like every other in the app (fold.ts), its text in a
+  // span (a flex row would drop the spaces around bold or a link in it), the chevron at the right.
+  md.renderer.rules.summary_open = (tokens, idx, options, _env, self) => {
+    tokens[idx]!.attrJoin("class", "fold-row");
+    return self.renderToken(tokens, idx, options) + "<span>";
+  };
+  md.renderer.rules.summary_close = () => `</span>${FOLD_CHEVRON_HTML}</summary>\n`;
   // A wikilink to a note, or to an attachment by its name (`[[report.pdf]]`, links.ts): a plain
   // link to the file, never shown in place, even for an image (that is `![[…]]`).
   md.renderer.rules.wikilink = (tokens, idx, _options, env) => {
