@@ -64,6 +64,9 @@ export function iconSet(prefix: string): Promise<IconifyJSON> {
  */
 const ICON_SOURCE = String.raw`(?<![\p{L}\p{N}_&/#.:\-])icon:([a-z0-9]+(?:-[a-z0-9]+)*)(\/outline)?(?![\p{L}\p{N}_/\-])`;
 
+/** A character that `icon:` cannot follow: written right after one, it would be text (ICON_SOURCE). */
+export const GLUES_BEFORE_ICON = /[\p{L}\p{N}_&/#.:-]/u;
+
 /** Every `icon:` in a text (diagramSource, headings, the server's checks). */
 export const ICON_PATTERN = new RegExp(ICON_SOURCE, "gu");
 

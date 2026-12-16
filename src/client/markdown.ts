@@ -106,7 +106,7 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   md.renderer.rules.icon = (tokens, idx) => {
     const { name, outline } = tokens[idx]!.meta as { name: string; outline: boolean };
     const label = md.utils.escapeHtml(name.replaceAll("-", " ") + (outline ? " outline" : ""));
-    return `<span class="icon" data-icon="${md.utils.escapeHtml(name)}"${outline ? ` data-outline=""` : ""} role="img" aria-label="${label}"></span>`;
+    return `<span class="note-icon" data-icon="${md.utils.escapeHtml(name)}"${outline ? ` data-outline=""` : ""} role="img" aria-label="${label}"></span>`;
   };
 
   // Math (Requirements: 48): written as typed, with its TeX for math-render.ts, which typesets it

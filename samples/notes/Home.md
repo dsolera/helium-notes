@@ -29,7 +29,7 @@ So leave a blank line between paragraphs, as before this one, and around heading
 ### Lists and tasks
 
 * Every bullet starts with `*`, as the editor writes it
-  * Sub-items are indented under their item, so **Move up** and **Move down** take them along
+  * Sub-items are indented under their item, so moving an item (Alt+↑ and Alt+↓) takes them along
 * [x] A task is a bullet with a box
 
 1. Numbered steps

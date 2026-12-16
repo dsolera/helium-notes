@@ -514,7 +514,7 @@ function itemEnd(lines: string[], n: number, siblings: number[]): number {
 }
 
 /**
- * The toolbar's Move up and Move down, and Alt+↑/↓: the list item the cursor is in, with its
+ * Alt+↑/↓ (Move up and Move down, no longer in the toolbar): the list item the cursor is in, with its
  * sub-items and the lines under it, changes places with the item above or below it at the same
  * level, in the same list (listOf: never across a blank line that splits two lists, nor out to
  * another level, which Indent and Outdent do). Selected items move together. A numbered list is

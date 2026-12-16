@@ -571,23 +571,23 @@ describe("icons", () => {
 
   test("icon:name and icon:name/outline: an empty place for icon-draw.ts, labelled", () => {
     expect(html("Buy icon:cart-shopping now")).toBe(
-      '<p data-line="0">Buy <span class="icon" data-icon="cart-shopping" role="img" aria-label="cart shopping"></span> now</p>\n',
+      '<p data-line="0">Buy <span class="note-icon" data-icon="cart-shopping" role="img" aria-label="cart shopping"></span> now</p>\n',
     );
-    expect(html("icon:bell/outline")).toContain('<span class="icon" data-icon="bell" data-outline="" role="img" aria-label="bell outline"></span>');
+    expect(html("icon:bell/outline")).toContain('<span class="note-icon" data-icon="bell" data-outline="" role="img" aria-label="bell outline"></span>');
   });
 
   test("in headings (left out of the anchor), tasks, tables and a link's text", () => {
     expect(html("## icon:seedling Garden plan")).toBe(
-      '<h2 data-line="0" data-anchor="garden-plan"><span class="icon" data-icon="seedling" role="img" aria-label="seedling"></span> Garden plan</h2>\n',
+      '<h2 data-line="0" data-anchor="garden-plan"><span class="note-icon" data-icon="seedling" role="img" aria-label="seedling"></span> Garden plan</h2>\n',
     );
     expect(html("- [ ] icon:cart-shopping Buy")).toContain('data-icon="cart-shopping"');
     expect(html("| a |\n| - |\n| icon:car |")).toContain('data-icon="car"');
-    expect(html("[icon:github Repo](https://github.com)")).toContain('rel="noopener noreferrer"><span class="icon" data-icon="github"');
+    expect(html("[icon:github Repo](https://github.com)")).toContain('rel="noopener noreferrer"><span class="note-icon" data-icon="github"');
   });
 
   test("text in code, escaped, inside words, paths and addresses", () => {
     for (const src of ["`icon:car`", "icon\\:car", "favicon:car", "see https://a.b/icon:car", "#icon:car", "[[icon:car]]", "icon:Car", "```\nicon:car\n```"]) {
-      expect(html(src)).not.toContain('class="icon"');
+      expect(html(src)).not.toContain('class="note-icon"');
     }
     expect(html("icon\\:car")).toContain("icon:car");
   });

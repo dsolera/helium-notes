@@ -47,6 +47,7 @@ import { noteSpacingPlugin } from "./editor-spacing";
 import { htmlToMarkdown } from "./paste-html";
 import { linkCompletion } from "./link-completion";
 import { iconCompletion, iconOption } from "./icon-completion";
+import { insertIcon } from "./icon-dialog";
 import { boldMarks } from "./editor-bold";
 import { knownJournal } from "./journal";
 import { placeholderCompletion, placeholderMarks } from "./placeholder-completion";
@@ -65,8 +66,6 @@ export type EditorAction =
   | "due"
   | "indent"
   | "outdent"
-  | "moveUp"
-  | "moveDown"
   | "location"
   | "attach"
   | "heading"
@@ -81,6 +80,7 @@ export type EditorAction =
   | "code"
   | "codeblock"
   | "widget"
+  | "icon"
   | "help"
   | "find"
   | "table"
@@ -146,7 +146,7 @@ function tableCommand(view: EditorView, command: (state: EditorState) => Transac
 }
 
 /**
- * Move up and Move down (Alt+↑/↓ and the toolbar): a table's rows (moveRow), else list items with
+ * Moving up and down (Alt+↑/↓): a table's rows (moveRow), else list items with
  * their sub-items (moveItem), else lines (CodeMirror's own).
  */
 function move(view: EditorView, up: boolean): boolean {
@@ -627,13 +627,14 @@ export function createEditor(
       // In a table, the next or previous cell.
       else if (action === "indent") tableCommand(view, (s) => moveCell(s, true)) || nest(view, true) || indentMore(view);
       else if (action === "outdent") tableCommand(view, (s) => moveCell(s, false)) || nest(view, false) || indentLess(view);
-      else if (action === "moveUp" || action === "moveDown") move(view, action === "moveUp");
       else if (action === "attach") return pickFiles();
       // Find takes the focus to its field; closing it gives it back to the note.
       else if (action === "find") return void (searchPanelOpen(view.state) ? closeFind(view) : openFind(view));
       else if (action === "location") options.onLocate?.(insertion(view.state.selection.main.head));
       // The dialog takes the focus; it gives it back when it closes.
       else if (action === "widget") return insertWidget(view, options.path ?? "");
+      // The Icon dialog (icon-dialog.ts): the icon chosen is written at the cursor.
+      else if (action === "icon") return insertIcon(view);
       // At its Writing section: the syntax, while writing (the menu is out of reach on a phone).
       else if (action === "help") return showHelpDialog("writing");
       else {

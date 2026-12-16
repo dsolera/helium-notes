@@ -2568,18 +2568,18 @@ details[open] > summary > .fold-chevron,
  * same size, so the line does not move. When it cannot be drawn (an unknown name, offline), the
  * text as written, underlined like a missing embed, the reason on hover.
  */
-.markdown .icon {
+.markdown .note-icon {
   display: inline-block;
   min-width: 1em;
   height: 1em;
   vertical-align: -0.125em;
 }
 
-.markdown .icon > svg {
+.markdown .note-icon > svg {
   display: block;
 }
 
-.markdown .icon.icon-unknown {
+.markdown .note-icon.icon-unknown {
   display: inline;
   min-width: 0;
   height: auto;
@@ -5312,6 +5312,165 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
 
 .markdown .widget ul.widget-skeleton.tags > li > span {
   width: 8rem;
+}
+
+/*
+ * The Icon dialog (icon-dialog.ts): a fixed height, so it does not jump while the search narrows
+ * the grid, which alone scrolls under the search and the filters. Full screen on a phone. Tiles
+ * are 44px targets and more: the icon, then its name in small text, cut to two lines.
+ */
+.dialog.icon-dialog {
+  width: min(52rem, calc(100% - 1rem));
+  height: min(44rem, calc(100dvh - 2rem));
+  padding: 1rem 1rem 0;
+  overflow: hidden;
+}
+
+.dialog.icon-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.icon-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dialog .icon-dialog-head h2 {
+  margin: 0;
+}
+
+.icon-dialog-close {
+  border-color: transparent;
+}
+
+.icon-dialog-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.icon-dialog-search {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.icon-dialog-row {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 0.5rem;
+}
+
+.icon-dialog-category {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.icon-dialog-search,
+.icon-dialog-category {
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.icon-dialog-outline[aria-pressed="true"] {
+  color: var(--accent-fg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.dialog .icon-dialog-status {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.icon-dialog-grid {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -1rem;
+  padding: 0 1rem 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.icon-dialog-section {
+  margin: 0.5rem 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.icon-dialog-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 0.25rem;
+}
+
+.icon-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 5rem;
+  padding: 0.625rem 0.25rem 0.375rem;
+  border-color: transparent;
+}
+
+@media (hover: hover) {
+  .icon-tile:hover {
+    background: var(--surface);
+  }
+}
+
+.icon-tile-svg {
+  display: block;
+  height: 1.5rem;
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.icon-tile-svg > svg {
+  display: block;
+}
+
+.icon-tile-name {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  color: var(--muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@media (max-width: 767px) {
+  .dialog.icon-dialog {
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding: calc(env(safe-area-inset-top) + 0.75rem) calc(env(safe-area-inset-right) + 0.75rem) 0 calc(env(safe-area-inset-left) + 0.75rem);
+    border: 0;
+    border-radius: 0;
+  }
+
+  .icon-dialog-grid {
+    margin: 0 -0.75rem;
+    padding: 0 calc(env(safe-area-inset-right) + 0.75rem) calc(env(safe-area-inset-bottom) + 0.75rem) calc(env(safe-area-inset-left) + 0.75rem);
+  }
+
+  .icon-dialog-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr));
+  }
 }
 
 /* The Widget dialog (widget-dialog.ts): the form, then the preview and the text it writes; side

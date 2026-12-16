@@ -81,15 +81,14 @@ export function iconMatch(entry: IconEntry, typed: string): { rank: number; term
 }
 
 /**
- * The suggestions for what is typed, best first (then brands after the others, shorter names
- * first, then by name; by name only while nothing is typed): each icon,
- * followed by its outline style when it has one; only the outline styles after `/`.
+ * The icons matching what is typed, best first (then brands after the others, shorter names
+ * first, then by name; by name only while nothing is typed), with the term that matched; only
+ * those with an outline style when `outlineOnly`. The suggestions and the Icon dialog's search.
  */
-export function iconOptions(entries: readonly IconEntry[], typed: string, outline: string | null, sets: { fa: IconifyJSON; regular: IconifyJSON }): IconCompletion[] {
-  if (outline !== null && !"outline".startsWith(outline)) return [];
+export function rankIcons(entries: readonly IconEntry[], typed: string, outlineOnly = false): { entry: IconEntry; term?: string }[] {
   const found: { entry: IconEntry; rank: number; term?: string }[] = [];
   for (const entry of entries) {
-    if (outline !== null && !entry.outline) continue;
+    if (outlineOnly && !entry.outline) continue;
     const match = iconMatch(entry, typed);
     if (match) found.push({ entry, ...match });
   }
@@ -101,8 +100,17 @@ export function iconOptions(entries: readonly IconEntry[], typed: string, outlin
       (typed ? Number(a.entry.brand) - Number(b.entry.brand) || a.entry.name.length - b.entry.name.length : 0) ||
       byName(a.entry, b.entry),
   );
+  return found.map(({ entry, term }) => ({ entry, term }));
+}
+
+/**
+ * The suggestions for what is typed (rankIcons): each icon, followed by its outline style when it
+ * has one; only the outline styles after `/`.
+ */
+export function iconOptions(entries: readonly IconEntry[], typed: string, outline: string | null, sets: { fa: IconifyJSON; regular: IconifyJSON }): IconCompletion[] {
+  if (outline !== null && !"outline".startsWith(outline)) return [];
   const out: IconCompletion[] = [];
-  for (const { entry, term } of found) {
+  for (const { entry, term } of rankIcons(entries, typed, outline !== null)) {
     const detail = [entry.brand ? "brand" : "", term ? `“${term}”` : ""].filter(Boolean).join(" ") || undefined;
     if (outline === null) out.push({ label: entry.name, detail, type: "icon", icon: { set: sets.fa, name: entry.name } });
     if (entry.outline) out.push({ label: `${entry.name}/outline`, detail: term ? `“${term}”` : undefined, type: "icon", icon: { set: sets.regular, name: entry.name } });
@@ -121,8 +129,28 @@ export function iconOption(completion: Completion): Node | null {
   return span;
 }
 
-/** The icons, their terms and the sets they are drawn from, loaded once. */
-async function loadIcons(): Promise<{ entries: IconEntry[]; fa: IconifyJSON; regular: IconifyJSON }> {
+/** The icons, their terms and the sets they are drawn from. */
+export interface IconData {
+  entries: IconEntry[];
+  fa: IconifyJSON;
+  regular: IconifyJSON;
+}
+
+let data: Promise<IconData> | null = null;
+
+/**
+ * The icons, their terms and sets, loaded once for the suggestions and the Icon dialog; offline
+ * before the first use, tried again next time.
+ */
+export function iconData(): Promise<IconData> {
+  if (!data) {
+    data = loadIcons();
+    data.catch(() => (data = null));
+  }
+  return data;
+}
+
+async function loadIcons(): Promise<IconData> {
   const [fa, solid, regular, terms] = await Promise.all([
     iconSet("fa"),
     iconSet("fas"),
@@ -141,16 +169,10 @@ export function iconEntries(terms: Record<string, readonly string[]>, fa: Iconif
 
 /** The completion source: the icons, filtered and ranked here (iconOptions) as more is typed. */
 export function iconCompletion(): CompletionSource {
-  let icons: ReturnType<typeof loadIcons> | null = null;
   return async (context: CompletionContext): Promise<CompletionResult | null> => {
     const found = iconBeforeCursor(context.state, context.pos);
     if (!found) return null;
-    if (!icons) {
-      icons = loadIcons();
-      // Offline before the first use: tried again next time.
-      icons.catch(() => (icons = null));
-    }
-    const loaded = await icons.catch(() => null);
+    const loaded = await iconData().catch(() => null);
     if (!loaded || context.aborted) return null;
     const options = iconOptions(loaded.entries, found.name, found.outline, loaded);
     if (!options.length) return null;

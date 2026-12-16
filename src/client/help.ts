@@ -43,7 +43,7 @@ const WRITING: Row[] = [
   ["[repeat: monthly]", "with a due date: ticking the task adds the next one under it. Also daily, weekly, yearly, every 3 days, weekdays, or days of the week (monday, thursday). While editing, [repeat: offers them, and Custom… builds any other"],
   ["---", "at the very top, between two --- lines: YAML frontmatter, as other apps write it. Its simple keys show as the note's attributes and tags: as its tags, all in one block at the top; the rest is hidden but found by a search. Data only: nothing in it changes how Markling works"],
   ["==text==", "highlighted"],
-  ["icon:car", "an icon from Font Awesome Free, by its name on fontawesome.com (icon:github for a brand); icon:bell/outline is its outline style. Typing icon: offers the icons, found by name or by words such as money. An unknown name stays as written, underlined"],
+  ["icon:car", "an icon from Font Awesome Free, by its name on fontawesome.com (icon:github for a brand); icon:bell/outline is its outline style. Typing icon: offers the icons, found by name or by words such as money; the toolbar's star opens them all, by category. An unknown name stays as written, underlined"],
   ["```ts", "a code block in a language, coloured. While editing, a letter after ``` offers the language names that work (```jav: java, javascript) and closes the block"],
   ["```mermaid", "a Mermaid diagram (flowchart, sequenceDiagram, mindmap, gantt, pie…), drawn when reading the note once Diagrams is on in Settings; otherwise, or with a mistake in it, shown as code. Icons as in the text: icon:car in a label, or a node A@{ icon: \"icon:car\" }"],
   ["$x^2$", "a LaTeX formula in the line, typeset when reading the note once Math is on in Settings. No space just inside the dollars ($5 and $10 stay text); \\$ is a dollar sign"],
@@ -142,7 +142,7 @@ const EDITOR_KEYS: Row[] = [
   ["Ctrl+Alt+↑, ↓", "add a cursor above, below"],
   ["Tab, Shift+Tab", "in a table: next, previous cell (Tab in the last one adds a row)"],
   ["Enter", "in a table: new row (on an empty last row: out of the table)"],
-  ["Alt+↑, ↓", "move the list item, with its sub-items, up or down among its own; in a table the row, elsewhere the line (the toolbar's move up and down)"],
+  ["Alt+↑, ↓", "move the list item, with its sub-items, up or down among its own; in a table the row, elsewhere the line"],
 ];
 
 /** A fenced block, shown as it is written in a note. */

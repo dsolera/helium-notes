@@ -21,11 +21,6 @@ const OUTDENT_ICON =
 /** Four tiles, one of them lifted out: a widget. */
 const WIDGET_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" fill="currentColor"/></svg>';
-/** Lines, an arrow beside them pointing up or down: move the list item (Alt+↑/↓). */
-const MOVE_UP_ICON =
-  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6h9M11 12h9M11 18h9"/><path d="M6 19V5M3 8l3-3 3 3"/></svg>';
-const MOVE_DOWN_ICON =
-  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 6h9M11 12h9M11 18h9"/><path d="M6 5v14M3 16l3 3 3-3"/></svg>';
 /** Two chain links: a web link. */
 const LINK_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
@@ -49,6 +44,8 @@ const svg = (paths: string) =>
 
 /** A grid of two columns and three rows: a table. */
 const TABLE_ICON = svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M12 9.5v10"/>');
+/** A star, as "insert a symbol" is often drawn: an icon (`icon:car`), chosen in the Icon dialog (icon-dialog.ts). */
+const ICON_ICON = svg('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>');
 /** A row, a plus above or below it: a new row there. */
 const ROW_ABOVE_ICON = svg('<rect x="3.5" y="12.5" width="17" height="8" rx="1.5"/><path d="M12 12.5v8"/><path d="M12 3v6M9 6h6"/>');
 const ROW_BELOW_ICON = svg('<rect x="3.5" y="3.5" width="17" height="8" rx="1.5"/><path d="M12 3.5v8"/><path d="M12 15v6M9 18h6"/>');
@@ -88,8 +85,6 @@ const ACTIONS: Record<EditorAction, { name: string; label: Label; keys?: string 
   numbers: { name: "Numbered list", label: { svg: NUMBERS_ICON } },
   indent: { name: "Indent", label: { svg: INDENT_ICON }, keys: "Tab" },
   outdent: { name: "Outdent", label: { svg: OUTDENT_ICON }, keys: "Shift+Tab" },
-  moveUp: { name: "Move up", label: { svg: MOVE_UP_ICON }, keys: "Alt+↑" },
-  moveDown: { name: "Move down", label: { svg: MOVE_DOWN_ICON }, keys: "Alt+↓" },
   bold: { name: "Bold", label: { text: "B", class: "tb-bold" }, keys: "Mod+B" },
   italic: { name: "Italic", label: { text: "I", class: "tb-italic" }, keys: "Mod+I" },
   strike: { name: "Strikethrough", label: { text: "S", class: "tb-strike" }, keys: "Mod+Shift+X" },
@@ -99,6 +94,7 @@ const ACTIONS: Record<EditorAction, { name: string; label: Label; keys?: string 
   // Code's label is drawn like inline code: in a grey box.
   code: { name: "Code", label: { text: "a", class: "tb-code" }, keys: "Mod+E" },
   codeblock: { name: "Code block", label: { svg: CODE_BLOCK_ICON } },
+  icon: { name: "Icon", label: { svg: ICON_ICON } },
   widget: { name: "Widget", label: { svg: WIDGET_ICON } },
   help: { name: "Help", label: { svg: HELP_ICON } },
   find: { name: "Find and replace", label: { svg: SEARCH_ICON }, keys: "Mod+F" },
@@ -116,7 +112,8 @@ const ACTIONS: Record<EditorAction, { name: string; label: Label; keys?: string 
 /**
  * The phone's buttons, in order. Eight fit on a phone, Undo last, at the screen's right edge,
  * with Redo just beyond it, half shown; the rest are reached by scrolling the toolbar sideways
- * (decisions.md). Find comes first after Redo, Help last. No strikethrough: rare on a phone.
+ * (decisions.md). Find comes first after Redo, Help last. No strikethrough: rare on a phone. No
+ * Move up and Move down either (Alt+↑/↓ on a computer): they made room for Icon.
  */
 const PHONE: EditorAction[] = [
   "task",
@@ -133,8 +130,6 @@ const PHONE: EditorAction[] = [
   "numbers",
   "indent",
   "outdent",
-  "moveUp",
-  "moveDown",
   "bold",
   "italic",
   "highlight",
@@ -142,6 +137,7 @@ const PHONE: EditorAction[] = [
   "quote",
   "code",
   "codeblock",
+  "icon",
   "widget",
   "help",
 ];
@@ -149,21 +145,23 @@ const PHONE: EditorAction[] = [
 /**
  * The desktop's buttons, every one, in groups divided by a thin line; Find is editing, not
  * formatting. Help is in the top bar instead (header.ts): one more button here would make the
- * row wrap on screens just over 1100px wide. No table buttons on phones (decisions.md, "Table
+ * row wrap on screens just over 1100px wide (1150px over HTTPS, with Location), and Icon took the
+ * place of Move up and Move down (Alt+↑/↓). No table buttons on phones (decisions.md, "Table
  * editing").
  */
 const DESKTOP: EditorAction[][] = [
   ["undo", "redo", "find"],
   ["heading", "bold", "italic", "strike", "highlight"],
-  ["bullets", "numbers", "task", "indent", "outdent", "moveUp", "moveDown", "quote", "code", "codeblock", "table"],
-  ["wikilink", "link", "tag", "due", "location", "attach", "widget"],
+  ["bullets", "numbers", "task", "indent", "outdent", "quote", "code", "codeblock", "table"],
+  ["wikilink", "link", "tag", "due", "location", "attach", "icon", "widget"],
 ];
 
 /**
  * In a table, the table controls take the blocks group's place: blocks do not work in a cell,
- * inline code does. As many buttons as the blocks group, so the toolbar keeps its width.
+ * inline code does. As many buttons as the blocks group, so the toolbar keeps its width. Rows
+ * move with Alt+↑/↓.
  */
-const TABLE_GROUP: EditorAction[] = ["rowAbove", "rowBelow", "rowDelete", "moveUp", "moveDown", "columnLeft", "columnRight", "columnDelete", "align", "tidy", "code"];
+const TABLE_GROUP: EditorAction[] = ["rowAbove", "rowBelow", "rowDelete", "columnLeft", "columnRight", "columnDelete", "align", "tidy", "code"];
 /** The group the table controls replace. */
 const BLOCKS = 2;
 
