@@ -2,7 +2,7 @@ import { h, isIOS } from "./dom";
 import type { EditorAction } from "./editor";
 import type { TableContext } from "./editor-table";
 import { canLocate } from "./geolocation";
-import { ATTACH_ICON, icon, LOCATION_ICON, SEARCH_ICON } from "./header";
+import { ATTACH_ICON, HELP_ICON, icon, LOCATION_ICON, SEARCH_ICON } from "./header";
 
 const UNDO_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>';
@@ -100,6 +100,7 @@ const ACTIONS: Record<EditorAction, { name: string; label: Label; keys?: string 
   code: { name: "Code", label: { text: "a", class: "tb-code" }, keys: "Mod+E" },
   codeblock: { name: "Code block", label: { svg: CODE_BLOCK_ICON } },
   widget: { name: "Widget", label: { svg: WIDGET_ICON } },
+  help: { name: "Help", label: { svg: HELP_ICON } },
   find: { name: "Find and replace", label: { svg: SEARCH_ICON }, keys: "Mod+F" },
   table: { name: "Table", label: { svg: TABLE_ICON } },
   rowAbove: { name: "Row above", label: { svg: ROW_ABOVE_ICON } },
@@ -115,7 +116,7 @@ const ACTIONS: Record<EditorAction, { name: string; label: Label; keys?: string 
 /**
  * The phone's buttons, in order. Eight fit on a phone, Undo last, at the screen's right edge,
  * with Redo just beyond it, half shown; the rest are reached by scrolling the toolbar sideways
- * (decisions.md). Find comes first after Redo. No strikethrough: rare on a phone.
+ * (decisions.md). Find comes first after Redo, Help last. No strikethrough: rare on a phone.
  */
 const PHONE: EditorAction[] = [
   "task",
@@ -142,11 +143,14 @@ const PHONE: EditorAction[] = [
   "code",
   "codeblock",
   "widget",
+  "help",
 ];
 
 /**
  * The desktop's buttons, every one, in groups divided by a thin line; Find is editing, not
- * formatting. No table buttons on phones (decisions.md, "Table editing").
+ * formatting. Help is in the top bar instead (header.ts): one more button here would make the
+ * row wrap on screens just over 1100px wide. No table buttons on phones (decisions.md, "Table
+ * editing").
  */
 const DESKTOP: EditorAction[][] = [
   ["undo", "redo", "find"],

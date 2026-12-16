@@ -49,8 +49,8 @@ const THEME_ICON =
 /** A door with an arrow leaving it: Log out. */
 const LOGOUT_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5.5v16H10"/><path d="M14 8l4 4-4 4"/><path d="M18 12H9"/></svg>';
-/** A question mark in a circle: Help. */
-const HELP_ICON =
+/** A question mark in a circle: Help, in the menu and the editor's toolbar. */
+export const HELP_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6"/><path d="M12 17h.01"/></svg>';
 
 export const EDIT_ICON =
@@ -156,6 +156,21 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
       "div",
       { class: "topbar-row" },
       heading,
+      // While editing with a mouse, where the menu is hidden: Help, at its Writing section, before
+      // Done (styles.css). On touch screens it ends the formatting toolbar instead (toolbar.ts).
+      h(
+        "button",
+        {
+          type: "button",
+          class: "icon-button editing-help",
+          "aria-label": "Help",
+          title: "Help",
+          // The cursor stays in the note, and goes back there when the dialog closes.
+          onmousedown: (e: Event) => e.preventDefault(),
+          onclick: () => showHelpDialog("writing"),
+        },
+        icon(HELP_ICON),
+      ),
       ...actions,
       h(
         "a",

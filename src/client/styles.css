@@ -2820,6 +2820,24 @@ button.history-back {
 }
 
 /*
+ * And Help, with a mouse (header.ts): the menu, which has it, is hidden. On touch screens Help
+ * ends the formatting toolbar instead.
+ */
+.topbar .editing-help {
+  display: none;
+}
+
+.is-editing .topbar .editing-help {
+  display: inline-flex;
+}
+
+@media (pointer: coarse) {
+  .is-editing .topbar .editing-help {
+    display: none;
+  }
+}
+
+/*
  * Bottom bar on phones (Requirements: 32; header.ts): Home, Search, New, Today and Menu, each a fifth
  * of the width and 52px tall (as the top bar), icons only. On phones the top bar keeps only
  * the title and the page's own buttons (Edit, Done). Hidden while a note is edited (the

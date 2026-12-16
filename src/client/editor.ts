@@ -20,6 +20,7 @@ import { crosshairCursor, drawSelection, EditorView, keymap, type KeyBinding } f
 import { classHighlighter, tags as t } from "@lezer/highlight";
 import { api } from "./api";
 import { h } from "./dom";
+import { showHelpDialog } from "./help";
 import {
   continueList,
   moveItem,
@@ -79,6 +80,7 @@ export type EditorAction =
   | "code"
   | "codeblock"
   | "widget"
+  | "help"
   | "find"
   | "table"
   | "rowAbove"
@@ -623,6 +625,8 @@ export function createEditor(
       else if (action === "location") options.onLocate?.(insertion(view.state.selection.main.head));
       // The dialog takes the focus; it gives it back when it closes.
       else if (action === "widget") return insertWidget(view, options.path ?? "");
+      // At its Writing section: the syntax, while writing (the menu is out of reach on a phone).
+      else if (action === "help") return showHelpDialog("writing");
       else {
         const command = {
           task: toggleTask,
