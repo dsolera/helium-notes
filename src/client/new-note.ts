@@ -1,3 +1,4 @@
+import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { defaultNoteName } from "../shared/values";
 import { field, h } from "./dom";
@@ -44,7 +45,7 @@ export function showNewNoteDialog(ctx: ViewContext): void {
     h(
       "form",
       { class: "form", onsubmit: (e: Event) => (e.preventDefault(), void create()) },
-      h("h2", { id: "new-note-title" }, "New note"),
+      dialogHead("new-note-title", "New note", () => dialog.close()),
       field("Name", nameInput),
       field("Folder", folderInput),
       h("label", { class: "field" }, h("span", {}, "Template"), templateSelect),

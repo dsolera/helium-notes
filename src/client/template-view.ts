@@ -9,6 +9,7 @@
  * Default and Journal are always listed, and can be edited, but neither renamed nor deleted:
  * Reset puts their built-in text back instead (the server refuses the rest too: notes.ts).
  */
+import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage } from "./api";
 import { field, h } from "./dom";
 import { templateDrafts } from "./drafts";
@@ -112,7 +113,7 @@ export function templatesView(ctx: ViewContext): View {
       h(
         "form",
         { class: "form", onsubmit: (e: Event) => (e.preventDefault(), void create()) },
-        h("h2", { id: "template-new-title" }, "New template"),
+        dialogHead("template-new-title", "New template", () => dialog.close()),
         field("Name", nameInput),
         h("label", { class: "field" }, h("span", {}, "Start from"), from),
         error,
@@ -387,7 +388,7 @@ export function templateView(ctx: ViewContext): View {
       h(
         "form",
         { class: "form", onsubmit: (e: Event) => (e.preventDefault(), void rename()) },
-        h("h2", { id: "template-rename-title" }, "Rename or delete"),
+        dialogHead("template-rename-title", "Rename or delete", () => dialog.close()),
         field("Name", nameInput),
         error,
         h(

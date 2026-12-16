@@ -10,6 +10,7 @@
  * While files are dragged over a page (not over the editor, which attaches them), an outline
  * says what a drop does; a drop never makes the browser leave Markling to open the file.
  */
+import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { field, h } from "./dom";
 import { folderOptions, suggestFolders } from "./folder-suggest";
@@ -147,7 +148,7 @@ export function showNoteFromFileDialog(ctx: ViewContext, picked: File[], options
     h(
       "form",
       { class: "form", onsubmit: (e: Event) => (e.preventDefault(), void create()) },
-      h("h2", { id: "note-file-title" }, single ? "New note from file" : `New notes from ${files.length} files`),
+      dialogHead("note-file-title", single ? "New note from file" : `New notes from ${files.length} files`, () => dialog.close()),
       h(
         "p",
         { class: "muted" },

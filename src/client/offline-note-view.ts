@@ -2,6 +2,7 @@
  * Reading notes offline (Requirements: 34): a note kept on this device (offline-notes.ts),
  * shown read only when the server cannot be reached, and the list of the notes kept.
  */
+import { dialogHead } from "./dialog-head";
 import { addCopyButtons } from "./code-copy";
 import { zoomableImages } from "./zoom";
 import { drawDiagramsWhenOn } from "./diagram-switch";
@@ -117,7 +118,7 @@ async function showKeptNotesDialog(current: string): Promise<void> {
   const dialog = h(
     "dialog",
     { class: "dialog kept-notes-dialog", "aria-labelledby": "kept-notes-title" },
-    h("h2", { id: "kept-notes-title" }, "Notes on this device"),
+    dialogHead("kept-notes-title", "Notes on this device", () => dialog.close()),
     others.length ? keptNotesList(others) : h("p", { class: "muted" }, "No other note is kept on this device."),
     h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Close")),
   );

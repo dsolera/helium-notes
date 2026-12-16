@@ -13,6 +13,7 @@
  * - What the opening line had that is not a setting, or not a valid value, is named, as it will
  *   be dropped.
  */
+import { dialogHead } from "./dialog-head";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { suggestQuery } from "./query-suggest";
@@ -115,11 +116,11 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   const submit = h("button", { type: "submit", class: "primary" }, isNew ? "Insert" : "Update");
   const dialog = h(
     "dialog",
-    { class: "dialog widget-dialog", "aria-labelledby": "widget-title" },
+    { class: "dialog full-on-phone widget-dialog", "aria-labelledby": "widget-title" },
     h(
       "form",
       { class: "form", onsubmit: (e: Event) => (e.preventDefault(), done()) },
-      h("h2", { id: "widget-title" }, "Widget"),
+      dialogHead("widget-title", "Widget", () => dialog.close()),
       h(
         "div",
         { class: "widget-dialog-body" },

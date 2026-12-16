@@ -8,6 +8,7 @@
  * `?show=all`, `?show=unused` or `?show=missing` opens on that list (All without it), and choosing a list
  * puts it there; the menu's Attachments row links to `?show=missing` while files are missing.
  */
+import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage } from "./api";
 import { field, h } from "./dom";
 import { count, suggestFolders, type FolderOption } from "./folder-suggest";
@@ -254,7 +255,8 @@ export function attachmentsView(): View {
   /** One file: preview, details, the notes using it, and Rename, move or delete. */
   function showFile(file: Attachment): void {
     if (document.querySelector(".attachment-dialog")) return;
-    const name = h("input", { type: "text", name: "name", value: file.name, required: true, spellcheck: "false", autocapitalize: "off", enterkeyhint: "done" });
+    // The name has the focus on opening (`autofocus`: showModal would focus × in the title row).
+    const name = h("input", { type: "text", name: "name", value: file.name, required: true, autofocus: true, spellcheck: "false", autocapitalize: "off", enterkeyhint: "done" });
     const folder = h("input", {
       type: "text",
       name: "folder",
@@ -283,7 +285,7 @@ export function attachmentsView(): View {
       h(
         "form",
         { class: "form", onsubmit: (e: Event) => (e.preventDefault(), void rename()) },
-        h("h2", { id: "attachment-title" }, file.name),
+        dialogHead("attachment-title", file.name, () => dialog.close()),
         isImageName(file.name) && h("img", { class: "attachment-preview", src: fileUrl(file.path), alt: file.name }),
         h(
           "p",

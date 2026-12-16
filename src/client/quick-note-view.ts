@@ -2,6 +2,7 @@
  * Writing quick notes offline (Requirements: 34): the box on the "Cannot connect" screen and in a
  * dialog, and the notice once they are saved. The store and the sending are in quick-notes.ts.
  */
+import { dialogHead } from "./dialog-head";
 import { errorMessage } from "./api";
 import { h } from "./dom";
 import { noteFolder, noteUrl } from "../shared/links";
@@ -134,7 +135,7 @@ export function showQuickNoteDialog(): void {
   const dialog = h(
     "dialog",
     { class: "dialog quick-note-dialog", "aria-labelledby": "quick-note-title" },
-    h("h2", { id: "quick-note-title" }, "Quick note"),
+    dialogHead("quick-note-title", "Quick note", () => dialog.close()),
     h("p", { class: "muted" }, "Markling can't reach the server. Write the note here: it is kept on this device and saved as a new note once the server is back."),
     box.element,
     h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Close")),

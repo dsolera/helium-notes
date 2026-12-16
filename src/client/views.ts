@@ -1,3 +1,4 @@
+import { dialogHead } from "./dialog-head";
 import { api, errorMessage } from "./api";
 import { field, h } from "./dom";
 import { showToast } from "./toast";
@@ -333,7 +334,7 @@ function showPasswordDialog(done: (ended: number, revoked: number) => void): voi
   const form = h(
     "form",
     { class: "form" },
-    h("h2", { id: "password-title" }, "Change password"),
+    dialogHead("password-title", "Change password", () => dialog.close()),
     usernameHint(),
     revealablePasswordField("Current password", current),
     revealablePasswordField("New password", passwordInput("password", "new-password")),

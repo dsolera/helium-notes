@@ -1,3 +1,4 @@
+import { dialogHead } from "./dialog-head";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { settingExample, WIDGET_SETTINGS, type WidgetKind } from "../shared/widgets";
@@ -158,8 +159,8 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
   if (document.querySelector(".help-dialog")) return;
   const dialog = h(
     "dialog",
-    { class: "dialog help-dialog", "aria-labelledby": "help-title" },
-    h("h2", { id: "help-title" }, "Help"),
+    { class: "dialog full-on-phone help-dialog", "aria-labelledby": "help-title" },
+    dialogHead("help-title", "Help", () => dialog.close()),
     section(
       "Writing",
       open === "writing",

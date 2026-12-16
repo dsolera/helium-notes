@@ -1,3 +1,4 @@
+import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { addCopyButtons } from "./code-copy";
 import { zoomableImages } from "./zoom";
@@ -592,7 +593,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   function showRenameDialog(): void {
     if ((!editor && !note) || document.querySelector(".rename-dialog")) return;
     const current = note;
-    const nameInput = h("input", { type: "text", name: "name", value: name, required: true, spellcheck: "false", autocapitalize: "sentences", enterkeyhint: "done" });
+    // The name has the focus on opening (`autofocus`: showModal would focus × in the title row).
+    const nameInput = h("input", { type: "text", name: "name", value: name, required: true, autofocus: true, spellcheck: "false", autocapitalize: "sentences", enterkeyhint: "done" });
     const folderInput = h("input", {
       type: "text",
       name: "folder",
@@ -625,7 +627,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       h(
         "form",
         { class: "form", onsubmit: (e: Event) => (e.preventDefault(), void rename()) },
-        h("h2", { id: "rename-title" }, "Rename, move or delete"),
+        dialogHead("rename-title", "Rename, move or delete", () => dialog.close()),
         field("Name", nameInput),
         field("Folder", folderInput),
         along,
@@ -759,7 +761,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       h(
         "div",
         { class: "form" },
-        h("h2", { id: "home-dialog-title" }, name),
+        dialogHead("home-dialog-title", name, () => dialog.close()),
         h(
           "a",
           { href: historyUrl(path), "data-nav": true, class: "dialog-link", onclick: () => dialog.close() },

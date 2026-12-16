@@ -5,6 +5,7 @@
  * MCP server, the REST API); while both are off the group says so, and still lists the tokens
  * so they can be revoked.
  */
+import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
 import { group, note, row } from "./rows";
@@ -167,7 +168,7 @@ function showNewTokenDialog(enabled: Record<TokenInterface, boolean>, done: () =
   const form = h(
     "form",
     { class: "form" },
-    h("h2", { id: "token-title" }, "New token"),
+    dialogHead("token-title", "New token", () => dialog.close()),
     h("label", { class: "field" }, h("span", {}, "Name"), name),
     h("label", { class: "field" }, h("span", {}, "Access"), scope),
     boxes.length > 1 &&
@@ -222,7 +223,7 @@ function showNewTokenDialog(enabled: Record<TokenInterface, boolean>, done: () =
       }
     });
     form.replaceChildren(
-      h("h2", { id: "token-title" }, "Copy the token now"),
+      dialogHead("token-title", "Copy the token now", () => dialog.close()),
       h(
         "p",
         {},

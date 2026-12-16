@@ -4,6 +4,7 @@
  * dialog asks, for each, Keep both (the restored one numbered) or Replace (the one there goes to
  * the bin), neither chosen beforehand: nothing is lost either way.
  */
+import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
 import { noteFolder, noteName } from "../shared/links";
@@ -85,7 +86,7 @@ function askChoices(clashes: Clash[]): Promise<Record<string, "keep" | "replace"
             resolve(choices);
           },
         },
-        h("h2", { id: "clash-title" }, clashes.length === 1 ? "The name is taken" : "Some names are taken"),
+        dialogHead("clash-title", clashes.length === 1 ? "The name is taken" : "Some names are taken", () => dialog.close()),
         ...items,
         h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), submit),
       ),

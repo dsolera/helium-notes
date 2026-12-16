@@ -6,6 +6,7 @@
  * deleted with it, ticked), Open (a note's history, read-only) and Delete forever. A note removed
  * outside Markling opens its history page, which restores it.
  */
+import { dialogHead } from "./dialog-head";
 import { api, errorMessage } from "./api";
 import { restoreError, restoreFromBin, restoredText } from "./bin-restore";
 import { h } from "./dom";
@@ -215,7 +216,7 @@ export function binView(): View {
       h(
         "form",
         { class: "form", onsubmit: (ev: Event) => (ev.preventDefault(), void doRestore()) },
-        h("h2", { id: "bin-title" }, note ? noteName(note.path) : single ? baseName(single.path) : `${e.files.length} files`),
+        dialogHead("bin-title", note ? noteName(note.path) : single ? baseName(single.path) : `${e.files.length} files`, () => dialog.close()),
         single && isImageName(single.path) && h("img", { class: "attachment-preview", src: binFileUrl(e.id, single.path), alt: baseName(single.path) }),
         h(
           "p",

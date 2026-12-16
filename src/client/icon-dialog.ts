@@ -13,12 +13,9 @@ import type { EditorView } from "@codemirror/view";
 import type { IconifyJSON } from "@iconify/types";
 import { h } from "./dom";
 import { readCookie, writeCookie } from "./device-cookie";
-import { icon } from "./header";
+import { dialogHead } from "./dialog-head";
 import { iconData, rankIcons, type IconData, type IconEntry } from "./icon-completion";
 import { GLUES_BEFORE_ICON, iconSvg } from "../shared/icons";
-
-const CLOSE_ICON =
-  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
 /** The icons used last on this device, as written after `icon:` (`car`, `bell/outline`), latest first. */
 const RECENT_COOKIE = "markling-recent-icons";
@@ -128,16 +125,14 @@ export function showIconDialog(options: IconDialogOptions): void {
   const outline = h("button", { type: "button", class: "icon-dialog-outline", "aria-pressed": "false" }, "Outline");
   const status = h("p", { class: "icon-dialog-status muted", role: "status" }, "Loading the icons…");
   const grid = h("div", { class: "icon-dialog-grid" });
-  const close = h("button", { type: "button", class: "icon-only icon-dialog-close", title: "Close", "aria-label": "Close" }, icon(CLOSE_ICON));
   const dialog = h(
     "dialog",
-    { class: "dialog icon-dialog", "aria-labelledby": "icon-dialog-title" },
-    h("div", { class: "icon-dialog-head" }, h("h2", { id: "icon-dialog-title" }, "Icon"), close),
+    { class: "dialog full-on-phone icon-dialog", "aria-labelledby": "icon-dialog-title" },
+    dialogHead("icon-dialog-title", "Icon", () => dialog.close()),
     h("div", { class: "icon-dialog-filters" }, search, h("div", { class: "icon-dialog-row" }, category, outline)),
     status,
     grid,
   );
-  close.addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {
     observer.disconnect();
     dialog.remove();

@@ -5,6 +5,7 @@
  * Shown when `[repeat: ` is typed (a word narrows the list) and when an existing value is tapped,
  * as the due-date suggestions (due-completion.ts).
  */
+import { dialogHead } from "./dialog-head";
 import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import type { EditorState, TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
@@ -108,7 +109,8 @@ export function showRepeatDialog(initial: Repeat | null, onSet: (text: string) =
   const dayButtons = WEEK.map(([day, short, long]) =>
     h("button", { type: "button", "aria-pressed": String(days.has(day)), "aria-label": long, onclick: () => toggleDay(day) }, short),
   );
-  const everyButton = h("button", { type: "button", onclick: () => mode(false) }, "Every");
+  // The first control, as before × came into the title row (showModal would focus ×).
+  const everyButton = h("button", { type: "button", autofocus: true, onclick: () => mode(false) }, "Every");
   const daysButton = h("button", { type: "button", onclick: () => mode(true) }, "On days");
   const everyRow = h("div", { class: "repeat-every" }, h("span", {}, "Every"), nInput, unitSelect);
   const daysRow = h("div", { class: "repeat-days", role: "group", "aria-label": "Days of the week" }, ...dayButtons);
@@ -121,7 +123,7 @@ export function showRepeatDialog(initial: Repeat | null, onSet: (text: string) =
     h(
       "form",
       { class: "form", onsubmit: (e: Event) => (e.preventDefault(), set()) },
-      h("h2", { id: "repeat-title" }, "Repeat"),
+      dialogHead("repeat-title", "Repeat", () => dialog.close()),
       h("div", { class: "segmented", role: "group", "aria-label": "Repeat" }, everyButton, daysButton),
       everyRow,
       daysRow,
