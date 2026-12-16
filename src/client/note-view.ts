@@ -769,7 +769,6 @@ export function noteView(path: string, ctx: ViewContext): View {
           h("span", { class: "dialog-link-text" }, "History"),
           chevron(),
         ),
-        h("div", { class: "dialog-actions" }, h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, "Close")),
       ),
     );
     dialog.addEventListener("close", () => dialog.remove());

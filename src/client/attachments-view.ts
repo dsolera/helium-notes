@@ -329,7 +329,6 @@ export function attachmentsView(): View {
             },
             icon(BIN_ICON),
           ),
-          h("button", { type: "button", onclick: () => dialog.close() }, "Close"),
           submit,
         ),
       ),

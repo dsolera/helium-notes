@@ -4726,10 +4726,6 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   font-size: 0.875rem;
 }
 
-.help-dialog .dialog-actions {
-  margin-top: 0.75rem;
-}
-
 /* Today and the menu's Journal show only while the journal is on (journal.ts sets the class). */
 :root:not(.journal-on) .needs-journal {
   display: none !important;

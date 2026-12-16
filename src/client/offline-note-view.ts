@@ -120,7 +120,6 @@ async function showKeptNotesDialog(current: string): Promise<void> {
     { class: "dialog kept-notes-dialog", "aria-labelledby": "kept-notes-title" },
     dialogHead("kept-notes-title", "Notes on this device", () => dialog.close()),
     others.length ? keptNotesList(others) : h("p", { class: "muted" }, "No other note is kept on this device."),
-    h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Close")),
   );
   // A note opened from the list replaces this screen.
   dialog.addEventListener("click", (e) => {

@@ -138,7 +138,6 @@ export function showQuickNoteDialog(): void {
     dialogHead("quick-note-title", "Quick note", () => dialog.close()),
     h("p", { class: "muted" }, "Markling can't reach the server. Write the note here: it is kept on this device and saved as a new note once the server is back."),
     box.element,
-    h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Close")),
   );
   dialog.addEventListener("close", () => {
     box.dispose();

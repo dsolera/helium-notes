@@ -222,7 +222,6 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
       rows(EDITOR_KEYS),
       note("g h: press g, then h."),
     ),
-    h("div", { class: "dialog-actions" }, h("button", { type: "button", class: "primary", onclick: () => dialog.close() }, "Close")),
   );
   dialog.addEventListener("close", () => dialog.remove());
   document.body.append(dialog);
