@@ -15,7 +15,7 @@ import { HOME_PATH } from "../shared/home";
 import { attachmentsFolderOf, noteFolder } from "../shared/links";
 import { parseQuery, type Sort } from "../shared/query";
 import { Bin, type BinEntry } from "./bin";
-import { History, validVersionId, type Source, type Version } from "./history";
+import { History, validHistoryPath, validVersionId, type Source, type Version } from "./history";
 import { attachmentName, attachmentsDirName, isNoteName, MAX_ATTACHMENT_BYTES, numberedName, validAttachmentPath } from "./attachments";
 import { matchFolders } from "./folders";
 import {
@@ -639,17 +639,28 @@ export class NoteStore {
 
   /** A note's earlier versions, newest first (Requirements: 47); none for a note without history. */
   async versions(rawPath: string): Promise<Version[]> {
-    return this.history.versions(await matchNote(this.notesDir, rawPath));
+    const path = await this.historyPath(rawPath);
+    return path === null ? [] : this.history.versions(path);
+  }
+
+  /**
+   * A note's path sent by the client, spelt as the note there (matchNote), for its history; null
+   * when it could leave the history folder (`..`, empty segments: validHistoryPath).
+   */
+  private async historyPath(rawPath: string): Promise<string | null> {
+    return validHistoryPath(rawPath) ? matchNote(this.notesDir, rawPath) : null;
   }
 
   /** One earlier version of a note, or null. */
   async readVersion(rawPath: string, id: string): Promise<string | null> {
-    return this.history.read(await matchNote(this.notesDir, rawPath), id);
+    const path = await this.historyPath(rawPath);
+    return path === null ? null : this.history.read(path, id);
   }
 
   /** Deletes one earlier version of a note (to take something out of its history for good). */
   async deleteVersion(rawPath: string, id: string): Promise<{ ok: true } | Failure<"not_found">> {
-    const path = await matchNote(this.notesDir, rawPath);
+    const path = await this.historyPath(rawPath);
+    if (path === null) return { ok: false, error: "not_found" } as const;
     return this.queue.run(async () => ((await this.history.deleteVersion(path, id)) ? ({ ok: true } as const) : ({ ok: false, error: "not_found" } as const)));
   }
 
@@ -693,8 +704,8 @@ export class NoteStore {
     for (const entry of await this.bin.list()) {
       if (entry.notes.some((n) => n.path.toLowerCase() === wanted)) return { id: entry.id };
     }
-    const path = await matchNote(this.notesDir, rawPath);
-    if (await resolveNotePath(this.notesDir, path + NOTE_EXT)) return null;
+    const path = await this.historyPath(rawPath);
+    if (path === null || (await resolveNotePath(this.notesDir, path + NOTE_EXT))) return null;
     return (await this.history.versions(path)).length ? { orphan: true } : null;
   }
 
@@ -846,7 +857,8 @@ export class NoteStore {
 
   /** Restores a note from a history with no note at its path: its latest version written back. */
   async restoreOrphan(rawPath: string, source: Source = UNKNOWN_SOURCE): Promise<{ ok: true; path: string; version: string } | Failure<"not_found" | "exists" | "invalid_path">> {
-    const path = await matchNote(this.notesDir, rawPath);
+    const path = await this.historyPath(rawPath);
+    if (path === null) return { ok: false, error: "invalid_path" } as const;
     return this.queue.run(async () => {
       if (await resolveNotePath(this.notesDir, path + NOTE_EXT)) return { ok: false, error: "exists" } as const;
       const [newest] = await this.history.versions(path);
@@ -863,7 +875,8 @@ export class NoteStore {
 
   /** Deletes for good a history with no note at its path. */
   async deleteOrphan(rawPath: string): Promise<{ ok: true } | Failure<"not_found" | "exists">> {
-    const path = await matchNote(this.notesDir, rawPath);
+    const path = await this.historyPath(rawPath);
+    if (path === null) return { ok: false, error: "not_found" } as const;
     return this.queue.run(async () => {
       if (await resolveNotePath(this.notesDir, path + NOTE_EXT)) return { ok: false, error: "exists" } as const;
       if (!(await this.history.versions(path)).length) return { ok: false, error: "not_found" } as const;

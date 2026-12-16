@@ -105,6 +105,20 @@ export function validVersionId(id: string): boolean {
   return parseVersionName(id) !== null && !id.includes("/") && !id.includes("\\");
 }
 
+/**
+ * Whether a note's path (without `.md`) stays inside the history folder: relative, no empty,
+ * `.` or `..` segment, no backslash or NUL. Paths sent by the client are checked against this
+ * before reaching a history folder (NoteStore), which also refuses any other (History.folder).
+ */
+export function validHistoryPath(path: string): boolean {
+  return (
+    path !== "" &&
+    path.length <= 4096 &&
+    !/[\\\0]/.test(path) &&
+    path.split("/").every((s) => s !== "" && s !== "." && s !== "..")
+  );
+}
+
 /** A free file name in `folder` for a version at `time` from `source`: numbered when that second is taken. */
 async function freeName(folder: string, time: number, source: string): Promise<string> {
   const names = new Set(await readdir(folder).catch(() => [] as string[]));
@@ -146,8 +160,13 @@ export class History {
     this.now = options.now ?? Date.now;
   }
 
-  /** The history folder of the note at `path` (without `.md`): named as its file. */
+  /**
+   * The history folder of the note at `path` (without `.md`): named as its file. Throws for a
+   * path that could leave the history folder (validHistoryPath): callers check paths from
+   * outside first, so this only guards against a path that slipped through.
+   */
   folder(path: string): string {
+    if (!validHistoryPath(path)) throw new Error(`Invalid history path: ${JSON.stringify(path)}`);
     return join(this.root, ...path.split("/")) + NOTE_EXT;
   }
 

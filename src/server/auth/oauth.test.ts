@@ -103,7 +103,7 @@ beforeEach(async () => {
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
   await index.ready;
   logs = [];
-  auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, log: (m) => logs.push(m), now: () => clock });
+  auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, wrongPasswordDelayMs: 0, log: (m) => logs.push(m), now: () => clock });
   app = createApi({ ...config, dataDir }, auth, index);
   const code = logs.findLast((l) => l.includes("setup code"))!.split(": ").at(-1)!;
   const setup = await call("POST", "/api/auth/setup", { json: { code, password: PASSWORD } });
@@ -386,5 +386,20 @@ describe("tokens", () => {
     expect((await call("GET", "/api/auth/status")).json.state).toBe("setup");
     expect(auth.oauth.grants()).toEqual([]);
     expect((await mcpTools(tokens.access_token)).status).toBe(401);
+  });
+
+  test("changing the password revokes every app and its tokens, unless asked not to", async () => {
+    const clientId = await register();
+    const kept = (await exchange(clientId, await allow(clientId))).json;
+    const unchanged = await call("POST", "/api/auth/password", { session: true, json: { current: PASSWORD, password: "battery staple", revokeAccess: false } });
+    expect(unchanged.json.revoked).toBe(0);
+    expect((await mcpTools(kept.access_token)).status).not.toBe(401);
+    const changed = await call("POST", "/api/auth/password", { session: true, json: { current: "battery staple", password: PASSWORD } });
+    expect(changed.json.revoked).toBe(1);
+    expect(auth.oauth.grants()).toEqual([]);
+    expect((await mcpTools(kept.access_token)).status).toBe(401);
+    expect((await call("POST", "/api/oauth/token", { form: { grant_type: "refresh_token", refresh_token: kept.refresh_token, client_id: clientId } })).json.error).toBe(
+      "invalid_grant",
+    );
   });
 });

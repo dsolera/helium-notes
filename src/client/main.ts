@@ -1,3 +1,4 @@
+import "./frame-guard";
 import { api, setSessionEndedHandler } from "./api";
 import { AUTHORIZE_PAGE, oauthView } from "./oauth-view";
 import { closeDialogsOnTapOutside, h } from "./dom";

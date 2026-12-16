@@ -34,6 +34,14 @@ const MAINTAIN_EVERY_MS = 24 * 60 * 60 * 1000;
 export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier = new Notifier(config.dataDir, auth, index)) {
   const api = new Hono<AuthEnv>().basePath("/api");
 
+  // No answer of the API is ever shown inside another site's page (clickjacking); the app's own
+  // page checks for a frame itself (client/frame-guard.ts), as Bun serves it without these.
+  api.use(async (c, next) => {
+    await next();
+    c.res.headers.set("X-Frame-Options", "DENY");
+    const csp = c.res.headers.get("Content-Security-Policy");
+    c.res.headers.set("Content-Security-Policy", csp ? `${csp}; frame-ancestors 'none'` : "frame-ancestors 'none'");
+  });
   api.use(async (c, next) => {
     const length = Number(c.req.header("content-length") ?? 0);
     const chunked = !c.req.header("content-length") && /chunked/i.test(c.req.header("transfer-encoding") ?? "");

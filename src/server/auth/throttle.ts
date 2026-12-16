@@ -16,6 +16,18 @@ export const DEFAULT_THROTTLE: ThrottleOptions = {
   forgetAfterMs: 60 * 60_000,
 };
 
+/**
+ * The overall limit (Auth.globalThrottle), of failures from every address together: more free
+ * attempts than one address gets, and a shorter cap, as it also holds back the owner while it
+ * lasts. Past it, guesses from anywhere come at most one per five minutes.
+ */
+export const GLOBAL_THROTTLE: ThrottleOptions = {
+  freeAttempts: 20,
+  baseDelayMs: 2_000,
+  maxDelayMs: 5 * 60_000,
+  forgetAfterMs: 60 * 60_000,
+};
+
 interface Entry {
   failures: number;
   lastFailure: number;

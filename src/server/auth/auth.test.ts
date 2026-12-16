@@ -33,7 +33,7 @@ beforeEach(async () => {
   clock = Date.UTC(2026, 10, 25);
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
   await index.ready;
-  auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, log: (m) => logs.push(m), now: () => clock });
+  auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, wrongPasswordDelayMs: 0, log: (m) => logs.push(m), now: () => clock });
   app = createApi({ ...config, dataDir }, auth, index);
 });
 
@@ -233,7 +233,7 @@ describe("login and sessions", () => {
   test("survives a restart", async () => {
     const phone = await setUp();
     auth.close();
-    auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, log: (m) => logs.push(m), now: () => clock });
+    auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, wrongPasswordDelayMs: 0, log: (m) => logs.push(m), now: () => clock });
     app = createApi({ ...config, dataDir }, auth, index);
     expect((await call("GET", "/api/sessions", { cookie: phone })).status).toBe(200);
   });
@@ -330,6 +330,30 @@ describe("rate limiting", () => {
     expect(results.filter((r) => r.status === 429)).toHaveLength(4);
   });
 
+  test("limits failures from every address together", async () => {
+    await setUp();
+    // 21 failures, each from another address: none blocked on its own, but together past the limit.
+    for (let i = 1; i <= 21; i++) expect((await login("wrong password", LAPTOP_UA, `198.51.100.${i}`)).status).toBe(401);
+    const blocked = await login("correct horse", LAPTOP_UA, "203.0.113.7");
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers.get("retry-after")).toBe("2");
+    clock += 2_000;
+    expect((await login("correct horse", LAPTOP_UA, "203.0.113.7")).status).toBe(200);
+  });
+
+  test("a wrong password is answered after a short delay, a right one at once", async () => {
+    await setUp();
+    auth.close();
+    auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, wrongPasswordDelayMs: 300, log: () => {}, now: () => clock });
+    app = createApi({ ...config, dataDir }, auth, index);
+    let start = performance.now();
+    expect((await login("wrong password")).status).toBe(401);
+    expect(performance.now() - start).toBeGreaterThanOrEqual(290);
+    start = performance.now();
+    expect((await login("correct horse")).status).toBe(200);
+    expect(performance.now() - start).toBeLessThan(290);
+  });
+
   test("throttle delays double and are capped", () => {
     let now = 0;
     const t = new LoginThrottle({ freeAttempts: 1, baseDelayMs: 1000, maxDelayMs: 5000, forgetAfterMs: 60_000 }, () => now);
@@ -350,6 +374,13 @@ describe("rate limiting", () => {
 });
 
 describe("cross-site requests", () => {
+  test("no answer of the API may be framed by another page", async () => {
+    for (const res of [await call("GET", "/api/health"), await call("GET", "/api/sessions"), await call("GET", "/api/nothing")]) {
+      expect(res.headers.get("x-frame-options")).toBe("DENY");
+      expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    }
+  });
+
   test("rejects a POST from another origin and accepts one from the same host", async () => {
     await setUp();
     const evil = await call("POST", "/api/auth/login", {

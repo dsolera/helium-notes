@@ -296,8 +296,9 @@ export function accountView(ctx: ViewContext): View {
 
   const changePassword = h("button", { type: "button", class: "small-button" }, "Change…");
   changePassword.addEventListener("click", () =>
-    showPasswordDialog((ended) => {
-      showToast(`Password changed. ${ended} other ${ended === 1 ? "device" : "devices"} logged out.`);
+    showPasswordDialog((ended, revoked) => {
+      const access = revoked ? ` ${revoked} access ${revoked === 1 ? "token or connected app" : "tokens and connected apps"} revoked.` : "";
+      showToast(`Password changed. ${ended} other ${ended === 1 ? "device" : "devices"} logged out.${access}`);
       void load();
     }),
   );
@@ -318,12 +319,17 @@ export function accountView(ctx: ViewContext): View {
   return { title: "Account", content };
 }
 
-/** Change password, in a dialog over the Account page; `done` gets how many other devices were logged out. */
-function showPasswordDialog(done: (ended: number) => void): void {
+/**
+ * Change password, in a dialog over the Account page; `done` gets how many other devices were
+ * logged out, and how many access tokens and connected apps were revoked (the checkbox, on by
+ * default: a password changed for fear of a break-in should also end access given meanwhile).
+ */
+function showPasswordDialog(done: (ended: number, revoked: number) => void): void {
   if (document.querySelector(".password-dialog")) return;
   const current = passwordInput("current", "current-password");
   const error = h("p", { class: "error", role: "alert" });
   const submit = h("button", { type: "submit", class: "primary" }, "Change");
+  const revoke = h("input", { type: "checkbox", checked: true });
   const form = h(
     "form",
     { class: "form" },
@@ -332,6 +338,7 @@ function showPasswordDialog(done: (ended: number) => void): void {
     revealablePasswordField("Current password", current),
     revealablePasswordField("New password", passwordInput("password", "new-password")),
     revealablePasswordField("Repeat new password", passwordInput("repeat", "new-password")),
+    h("label", { class: "dialog-check" }, revoke, h("span", {}, "Also revoke every access token and connected app")),
     error,
     h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), submit),
   );
@@ -343,9 +350,13 @@ function showPasswordDialog(done: (ended: number) => void): void {
     if (value(data, "password") !== value(data, "repeat")) return void (error.textContent = "The new passwords do not match.");
     submit.disabled = true;
     try {
-      const { ended } = await api<{ ended: number }>("POST", "/api/auth/password", { current: value(data, "current"), password: value(data, "password") });
+      const { ended, revoked } = await api<{ ended: number; revoked: number }>("POST", "/api/auth/password", {
+        current: value(data, "current"),
+        password: value(data, "password"),
+        revokeAccess: revoke.checked,
+      });
       dialog.close();
-      done(ended);
+      done(ended, revoked);
     } catch (err) {
       error.textContent = errorMessage(err);
       submit.disabled = false;

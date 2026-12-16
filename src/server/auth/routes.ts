@@ -118,15 +118,15 @@ export function authRoutes(auth: Auth) {
     if (weakness) return c.json({ error: "weak_password", message: weakness }, 400);
 
     const key = `setup:${clientKey(c)}`;
-    return auth.exclusive(async () => {
+    return auth.attempt(async () => {
       if (await auth.passwords.isSet()) return c.json({ error: "already_set" }, 409);
-      const wait = auth.throttle.retryAfterMs(key);
+      const wait = auth.retryAfterMs(key);
       if (wait > 0) return tooManyAttempts(c, wait);
       if (!auth.checkSetupCode(code)) {
-        auth.throttle.recordFailure(key);
+        auth.recordFailure(key);
         return c.json({ error: "wrong_setup_code" }, 401);
       }
-      auth.throttle.recordSuccess(key);
+      auth.recordSuccess(key);
       await auth.completeSetup(password);
       startSession(c, auth, body);
       return c.json({ state: "authenticated" satisfies State });
@@ -139,15 +139,15 @@ export function authRoutes(auth: Auth) {
     if (password === null) return c.json({ error: "invalid_request" }, 400);
 
     const key = `login:${clientKey(c)}`;
-    return auth.exclusive(async () => {
+    return auth.attempt(async () => {
       if (!(await auth.passwordIsSet())) return c.json({ error: "setup_required" }, 409);
-      const wait = auth.throttle.retryAfterMs(key);
+      const wait = auth.retryAfterMs(key);
       if (wait > 0) return tooManyAttempts(c, wait);
       if (!(await auth.passwords.verify(password))) {
-        auth.throttle.recordFailure(key);
+        auth.recordFailure(key);
         return c.json({ error: "wrong_password" }, 401);
       }
-      auth.throttle.recordSuccess(key);
+      auth.recordSuccess(key);
       startSession(c, auth, body);
       return c.json({ state: "authenticated" satisfies State });
     });
@@ -168,20 +168,23 @@ export function authRoutes(auth: Auth) {
     const weakness = checkNewPassword(password);
     if (weakness) return c.json({ error: "weak_password", message: weakness }, 400);
 
+    // Access tokens and OAuth grants are revoked too unless asked not to (`revokeAccess: false`).
+    const revokeAccess = (body as Record<string, unknown>).revokeAccess !== false;
     const session = c.get("session");
     const key = `login:${clientKey(c)}`;
-    return auth.exclusive(async () => {
-      const wait = auth.throttle.retryAfterMs(key);
+    return auth.attempt(async () => {
+      const wait = auth.retryAfterMs(key);
       if (wait > 0) return tooManyAttempts(c, wait);
       // 403, not 401: a wrong current password must not look like an ended session to the client.
       if (!(await auth.passwords.verify(current))) {
-        auth.throttle.recordFailure(key);
+        auth.recordFailure(key);
         return c.json({ error: "wrong_password" }, 403);
       }
-      auth.throttle.recordSuccess(key);
+      auth.recordSuccess(key);
       await auth.passwords.set(password);
       const ended = auth.sessions.deleteAllExcept(session.id);
-      return c.json({ ended });
+      const revoked = revokeAccess ? auth.revokeAccess() : 0;
+      return c.json({ ended, revoked });
     });
   });
 
@@ -261,14 +264,14 @@ function endDeviceSession(c: Context<AuthEnv>): void {
 export async function confirmPassword(c: Context<AuthEnv>, auth: Auth | undefined, password: unknown): Promise<Response | null> {
   if (!auth || typeof password !== "string" || !password || password.length > 4096) return c.json({ error: "password_required" }, 403);
   const key = `login:${clientKey(c)}`;
-  return auth.exclusive(async () => {
-    const wait = auth.throttle.retryAfterMs(key);
+  return auth.attempt(async () => {
+    const wait = auth.retryAfterMs(key);
     if (wait > 0) return tooManyAttempts(c, wait);
     if (!(await auth.passwords.verify(password))) {
-      auth.throttle.recordFailure(key);
+      auth.recordFailure(key);
       return c.json({ error: "wrong_password" }, 403);
     }
-    auth.throttle.recordSuccess(key);
+    auth.recordSuccess(key);
     return null;
   });
 }

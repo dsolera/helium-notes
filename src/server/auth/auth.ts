@@ -5,7 +5,7 @@ import { type HashCost, PasswordStore } from "./password";
 import { SessionStore } from "./sessions";
 import { OAuthStore } from "./oauth-store";
 import { TokenStore } from "./tokens";
-import { DEFAULT_THROTTLE, LoginThrottle, type ThrottleOptions } from "./throttle";
+import { DEFAULT_THROTTLE, GLOBAL_THROTTLE, LoginThrottle, type ThrottleOptions } from "./throttle";
 
 /** Folder inside the data volume holding the password hash and the sessions database. */
 export const AUTH_DIR = ".auth";
@@ -16,12 +16,22 @@ export const SESSIONS_FILE = "sessions.db";
 const SETUP_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const SETUP_CODE_LENGTH = 12;
 
+/** How long the answer to a wrong password (or setup code) is held back, after the check. */
+export const WRONG_PASSWORD_DELAY_MS = 1000;
+
+/** The key of the overall limit: failed attempts from every address together. */
+const GLOBAL_KEY = "all";
+
 export interface AuthOptions {
   /** The data folder (MARKLING_DATA_DIR). */
   dataDir: string;
   log?: (message: string) => void;
   now?: () => number;
   throttle?: ThrottleOptions;
+  /** The overall limit, of failures from every address together (GLOBAL_THROTTLE by default). */
+  globalThrottle?: ThrottleOptions;
+  /** How long a wrong password's answer is held back (WRONG_PASSWORD_DELAY_MS by default; 0 in tests). */
+  wrongPasswordDelayMs?: number;
   /** The password hash's cost: the default in the app, `TEST_HASH_COST` in tests. */
   hashCost?: HashCost;
 }
@@ -44,6 +54,14 @@ export class Auth {
   /** OAuth's clients and grants (oauth.ts), in the sessions database. */
   readonly oauth: OAuthStore;
   readonly throttle: LoginThrottle;
+  /**
+   * The overall limit of failed password and setup code attempts, from every address together:
+   * guesses spread over many addresses are limited too, not only those from one.
+   */
+  readonly globalThrottle: LoginThrottle;
+  private readonly wrongPasswordDelayMs: number;
+  /** Set when an attempt run by `attempt` records a failure. */
+  private failing = false;
   /** The server's log (the setup code, OAuth's steps). */
   readonly log: (message: string) => void;
   private setupCode: string | null = null;
@@ -57,6 +75,8 @@ export class Auth {
     this.tokens = new TokenStore(this.sessions.db, now);
     this.oauth = new OAuthStore(this.sessions.db, now);
     this.throttle = new LoginThrottle(options.throttle ?? DEFAULT_THROTTLE, now);
+    this.globalThrottle = new LoginThrottle(options.globalThrottle ?? GLOBAL_THROTTLE, now);
+    this.wrongPasswordDelayMs = options.wrongPasswordDelayMs ?? WRONG_PASSWORD_DELAY_MS;
     this.log = options.log ?? console.log;
   }
 
@@ -81,6 +101,58 @@ export class Auth {
     this.oauth.deleteAll();
     this.ensureSetupCode();
     return false;
+  }
+
+  /**
+   * Revokes every access token made by hand and every app connected through OAuth (with their
+   * tokens): a password changed with that box ticked. How many tokens and apps were revoked.
+   */
+  revokeAccess(): number {
+    const tokens = this.tokens.count();
+    const grants = this.oauth.grants();
+    for (const grant of grants) this.oauth.deleteGrant(grant.id);
+    // Every token: those made by hand and the access tokens of the grants just revoked.
+    this.tokens.deleteAll();
+    const apps = grants.length;
+    this.log(`Password changed: ${tokens} access token(s) and ${apps} connected app(s) revoked`);
+    return tokens + apps;
+  }
+
+  /**
+   * Runs a password (or setup code) attempt: one at a time (exclusive), and when it failed
+   * (recordFailure), answered only after a short delay, outside the queue, so it slows guessing
+   * without holding up anyone else's attempt.
+   */
+  async attempt<T>(fn: () => Promise<T>): Promise<T> {
+    let failed = false;
+    const result = await this.exclusive(async () => {
+      this.failing = false;
+      try {
+        return await fn();
+      } finally {
+        failed = this.failing;
+      }
+    });
+    if (failed && this.wrongPasswordDelayMs > 0) await Bun.sleep(this.wrongPasswordDelayMs);
+    return result;
+  }
+
+  /** Milliseconds until an attempt from `key` may be checked: its own limit, or the overall one. */
+  retryAfterMs(key: string): number {
+    return Math.max(this.throttle.retryAfterMs(key), this.globalThrottle.retryAfterMs(GLOBAL_KEY));
+  }
+
+  /** A wrong password or setup code from `key`: counted for it and in the overall limit. */
+  recordFailure(key: string): void {
+    this.throttle.recordFailure(key);
+    this.globalThrottle.recordFailure(GLOBAL_KEY);
+    this.failing = true;
+  }
+
+  /** The right password from `key`: its failures, and the overall ones, are forgotten. */
+  recordSuccess(key: string): void {
+    this.throttle.recordSuccess(key);
+    this.globalThrottle.recordSuccess(GLOBAL_KEY);
   }
 
   /** Runs attempts one at a time, so that rate limiting counts every failure before the next try. */

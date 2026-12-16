@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApi } from "./api";
@@ -390,5 +390,24 @@ describe("routes", () => {
     for (const path of ["/api/history?path=Projects/Ideas", "/api/bin", "/api/bin/file?id=x&path=y"]) {
       expect((await api.request(path, {}, {})).status).toBe(401);
     }
+  });
+});
+
+describe("paths from outside", () => {
+  test("a path leading out of the history folder reaches nothing there: no listing, reading, deleting or restoring", async () => {
+    // A folder outside the history folder that looks like a note's history.
+    const outside = join(dataDir, "outside", "Secret.md");
+    const id = "2026-12-12T10-00-00Z_outside.md";
+    await mkdir(outside, { recursive: true });
+    await writeFile(join(outside, id), "secret\n");
+    for (const path of ["../outside/Secret", "Projects/../../outside/Secret", "./x", "a//b", "a\\b", ""]) {
+      expect(await store.versions(path)).toEqual([]);
+      expect(await store.readVersion(path, id)).toBeNull();
+      expect(await store.deleteVersion(path, id)).toEqual({ ok: false, error: "not_found" });
+      expect(await store.binFind(path)).toBeNull();
+      expect(await store.deleteOrphan(path)).toEqual({ ok: false, error: "not_found" });
+      expect(await store.restoreOrphan(path)).toEqual({ ok: false, error: "invalid_path" });
+    }
+    expect(await readFile(join(outside, id), "utf8")).toBe("secret\n");
   });
 });

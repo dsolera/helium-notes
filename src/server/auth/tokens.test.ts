@@ -80,7 +80,7 @@ beforeEach(async () => {
   clock = Date.now();
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
   await index.ready;
-  auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, log: (m) => logs.push(m), now: () => clock });
+  auth = await Auth.open({ dataDir, hashCost: TEST_HASH_COST, wrongPasswordDelayMs: 0, log: (m) => logs.push(m), now: () => clock });
   app = createApi({ ...config, dataDir }, auth, index);
   const code = logs.findLast((l) => l.includes("setup code"))!.split(": ").at(-1)!;
   cookie = (await call("POST", "/api/auth/setup", { body: { code, password: PASSWORD } })).cookie!;
@@ -284,10 +284,22 @@ describe("revoking all tokens", () => {
     expect((await ping("mcp", bearer(token))).status).toBe(401);
   });
 
-  test("changing the password or logging out other devices leaves them", async () => {
+  test("changing the password revokes every token, unless asked not to", async () => {
     await enable("mcp.enabled");
     const { token } = (await makeToken()).body;
-    expect((await call("POST", "/api/auth/password", { cookie, body: { current: PASSWORD, password: "battery staple" } })).status).toBe(200);
+    const changed = await call("POST", "/api/auth/password", { cookie, body: { current: PASSWORD, password: "battery staple" } });
+    expect(changed.status).toBe(200);
+    expect(changed.body.revoked).toBe(1);
+    expect(auth.tokens.list()).toEqual([]);
+    expect((await ping("mcp", bearer(token))).status).toBe(401);
+  });
+
+  test("changing the password with revokeAccess false, or logging out other devices, leaves them", async () => {
+    await enable("mcp.enabled");
+    const { token } = (await makeToken()).body;
+    const changed = await call("POST", "/api/auth/password", { cookie, body: { current: PASSWORD, password: "battery staple", revokeAccess: false } });
+    expect(changed.status).toBe(200);
+    expect(changed.body.revoked).toBe(0);
     expect((await call("POST", "/api/sessions/end-others", { cookie })).status).toBe(200);
     expect((await ping("mcp", bearer(token))).status).toBe(200);
   });
