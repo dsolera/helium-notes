@@ -122,6 +122,8 @@ export function suggestFolders(input: HTMLInputElement, options: FolderOption[] 
     input.value = m.folder;
     typed = true;
     close();
+    // Not `input`, which would open the list again: what follows the field's value hears `change`.
+    input.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
   /**

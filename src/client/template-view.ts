@@ -11,7 +11,7 @@
  */
 import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage } from "./api";
-import { field, h } from "./dom";
+import { enableWhenChanged, field, h } from "./dom";
 import { templateDrafts } from "./drafts";
 import type { Editor } from "./editor";
 import { BIN_ICON, chevron, DONE_ICON, icon } from "./header";
@@ -382,6 +382,9 @@ export function templateView(ctx: ViewContext): View {
     const nameInput = h("input", { type: "text", name: "name", value: name, required: true, spellcheck: "false", autocapitalize: "sentences", enterkeyhint: "done" });
     const error = h("p", { class: "error", role: "alert" });
     const submit = h("button", { type: "submit", class: "primary" }, "Rename");
+    // Rename and Cancel only once the name is changed (× closes it as it is).
+    const cancel = h("button", { type: "button", onclick: () => dialog.close() }, "Cancel");
+    const changed = enableWhenChanged([{ input: nameInput }], [submit, cancel]);
     const dialog = h(
       "dialog",
       { class: "dialog template-dialog", "aria-labelledby": "template-rename-title" },
@@ -405,7 +408,7 @@ export function templateView(ctx: ViewContext): View {
             },
             icon(BIN_ICON),
           ),
-          h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"),
+          cancel,
           submit,
         ),
       ),
@@ -430,7 +433,7 @@ export function templateView(ctx: ViewContext): View {
         history.replaceState(history.state, "", templateUrl(to));
         ctx.restart();
       } catch (err) {
-        submit.disabled = false;
+        changed();
         error.textContent = err instanceof ApiError ? nameError(err, to) : "Your changes are not saved yet, so the template was not renamed. Try again once they are.";
       }
     }

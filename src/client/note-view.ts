@@ -5,7 +5,7 @@ import { zoomableImages } from "./zoom";
 import { drawDiagramsWhenOn } from "./diagram-switch";
 import { renderMathWhenOn } from "./math-switch";
 import { drawIcons } from "./icon-draw";
-import { field, h } from "./dom";
+import { enableWhenChanged, field, h } from "./dom";
 import { foldChevron } from "./fold";
 import { folderOptions, suggestFolders } from "./folder-suggest";
 import { drafts, type Draft } from "./drafts";
@@ -612,6 +612,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     const typedFolder = () => folderInput.value.trim().replace(/^\/+|\/+$/g, "");
     const showAlong = () => (along.hidden = !alongBox || typedFolder() === folder);
     folderInput.addEventListener("input", showAlong);
+    folderInput.addEventListener("change", showAlong);
     void loadAttachments(path).then((found) => {
       const option = found && attachmentsOption("move", found, path, true);
       if (!option || !found) return;
@@ -621,6 +622,9 @@ export function noteView(path: string, ctx: ViewContext): View {
       showAlong();
     });
     const submit = h("button", { type: "submit", class: "primary" }, "Rename");
+    // Rename and Cancel only once the name or folder is changed (× closes it as it is).
+    const cancel = h("button", { type: "button", onclick: () => dialog.close() }, "Cancel");
+    const changed = enableWhenChanged([{ input: nameInput }, { input: folderInput, normalize: () => typedFolder() }], [submit, cancel]);
     const dialog = h(
       "dialog",
       { class: "dialog rename-dialog", "aria-labelledby": "rename-title" },
@@ -657,7 +661,7 @@ export function noteView(path: string, ctx: ViewContext): View {
             },
             icon(BIN_ICON),
           ),
-          h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"),
+          cancel,
           submit,
         ),
       ),
@@ -679,14 +683,14 @@ export function noteView(path: string, ctx: ViewContext): View {
       // While editing: the version the editor saved last, once everything typed is saved.
       const base = editor ? await savedVersion() : current!.version;
       if (base === undefined) {
-        submit.disabled = false;
+        changed();
         return void (error.textContent = "The latest changes are not saved yet, so the note cannot be renamed. Try again once they are.");
       }
       const fresh = !discardButton.hidden;
       if (base === null) {
         // A new note not created yet: nothing to rename on the server, only where it will be.
         if (notes.some((p) => p.toLowerCase() === to.toLowerCase())) {
-          submit.disabled = false;
+          changed();
           return void (error.textContent = takenMessage(notes.find((p) => p.toLowerCase() === to.toLowerCase())!));
         }
         dialog.close();
@@ -729,7 +733,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         history.replaceState(null, "", noteUrl(result.path));
         ctx.restart();
       } catch (err) {
-        submit.disabled = false;
+        changed();
         const code = err instanceof ApiError ? err.code : null;
         error.textContent =
           code === "exists"

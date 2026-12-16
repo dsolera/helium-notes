@@ -10,7 +10,7 @@
  */
 import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage } from "./api";
-import { field, h } from "./dom";
+import { enableWhenChanged, field, h } from "./dom";
 import { count, suggestFolders, type FolderOption } from "./folder-suggest";
 import { showToast } from "./toast";
 import { restoreError, restoreFromBin, restoredText } from "./bin-restore";
@@ -278,6 +278,9 @@ export function attachmentsView(): View {
       .map((f) => ({ folder: f, ...(inFolder.has(f) ? { detail: count(inFolder.get(f)!, "file") } : {}) }));
     const error = h("p", { class: "error", role: "alert" });
     const submit = h("button", { type: "submit", class: "primary" }, "Rename");
+    // Rename and Cancel only once the name or folder is changed (× closes it as it is).
+    const cancel = h("button", { type: "button", onclick: () => dialog.close() }, "Cancel");
+    const changed = enableWhenChanged([{ input: name }, { input: folder, normalize: (v) => v.trim().replace(/^\/+|\/+$/g, "") }], [submit, cancel]);
     const used = file.usedIn.length;
     const dialog = h(
       "dialog",
@@ -329,6 +332,7 @@ export function attachmentsView(): View {
             },
             icon(BIN_ICON),
           ),
+          cancel,
           submit,
         ),
       ),
@@ -356,7 +360,7 @@ export function attachmentsView(): View {
         notice(n ? `${what} "${file.name}". Links updated in ${n} ${n === 1 ? "note" : "notes"}.` : `${what} "${file.name}".`);
         await load();
       } catch (err) {
-        submit.disabled = false;
+        changed();
         const code = err instanceof ApiError ? err.code : null;
         error.textContent =
           code === "exists"

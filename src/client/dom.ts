@@ -26,6 +26,28 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
+/**
+ * Enables `buttons` only while one of `fields` holds something else than when this was called,
+ * each compared after its `normalize` (trimmed by default): Rename and Cancel in the Rename
+ * dialogs, which have nothing to do while the name and folder are as they were. Follows typing
+ * and a folder picked from the suggestions (`change`). Returns the check, to call again after
+ * re-enabling a button by hand (a rename that failed).
+ */
+export function enableWhenChanged(fields: { input: HTMLInputElement; normalize?: (value: string) => string }[], buttons: HTMLButtonElement[]): () => void {
+  const read = () => fields.map(({ input, normalize = (v) => v.trim() }) => normalize(input.value));
+  const original = read();
+  const check = () => {
+    const changed = read().some((v, i) => v !== original[i]);
+    for (const b of buttons) b.disabled = !changed;
+  };
+  for (const { input } of fields) {
+    input.addEventListener("input", check);
+    input.addEventListener("change", check);
+  }
+  check();
+  return check;
+}
+
 /** A labelled form field. */
 export function field(label: string, input: HTMLInputElement): HTMLLabelElement {
   return h("label", { class: "field" }, h("span", {}, label), input);
