@@ -424,13 +424,16 @@ export function settingsView(): View {
   }
 
   /**
-   * A switch for agent access or the REST API, saved at once like the others: on, it opens nothing
-   * by itself, as access still needs a token or an app allowed, each with the password. Off, after
-   * a confirmation, the server revokes the tokens and apps that worked there.
+   * A switch for agent access or the REST API, with the address clients use, saved at once like
+   * the others: on, it opens nothing by itself, as access still needs a token or an app allowed,
+   * each with the password. Off, after a confirmation, the server revokes the tokens and apps
+   * that worked there.
    */
   function accessRow(key: "mcp.enabled" | "rest.enabled", hint: string): Row<typeof key> {
     const label = configOption(key).label;
     const iface = key === "mcp.enabled" ? "mcp" : "rest";
+    // Where clients reach it: this page's own address (so the right one behind a proxy too).
+    const address = `${location.origin}${iface === "mcp" ? "/api/mcp" : "/api/v1"}`;
     const on = toggle(label, async () => {
       if (on.checked) return save(key, true);
       on.checked = true; // Until confirmed.
@@ -450,7 +453,14 @@ export function settingsView(): View {
       key,
       el,
       note,
-      hint: [hint, " Tokens are made in ", h("a", { href: "/settings/account", "data-nav": true }, "Account"), "."],
+      hint: [
+        hint,
+        " Its address: ",
+        h("code", { class: "settings-address" }, address),
+        ". Tokens are made in ",
+        h("a", { href: "/settings/account", "data-nav": true }, "Account"),
+        ".",
+      ],
       saved,
       controls: [on],
       fill(value) {

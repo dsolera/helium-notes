@@ -1563,3 +1563,9 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **Rows that hold other controls:** the note's footer and the Settings row are not `<summary>` elements: the footer's row holds the folder's links, the Settings row a label and a button. A click anywhere on the row opens or folds it (a link in it still opens the link); the chevron's button stays the control for the keyboard and screen readers, with its `aria-expanded`.
 * **Folded sections in notes:** the renderer writes the summary's text in a span (a flex row would drop the spaces around bold text or a link in it) and the chevron after it; the test that only allowed elements reach the page takes exactly that markup out before checking. On paper the rows lose their 44px height.
 * **Not folds:** rows that open a page (Templates in Settings, "Linked from"'s Search) keep their chevron without turning, and the Find bar's replace toggle stays a toolbar button.
+
+## Interface addresses in Settings (2026-12-16)
+
+* **What** (0.100.3, the user's request): the MCP server's and the REST API's rows in Settings say where clients reach them, `…/api/mcp` and `…/api/v1`, after what each does and before where tokens are made, whether the interface is on or off (the address is needed to set a client up before turning it on).
+* **Which address:** the page's own origin (`location.origin`), the address this browser reached Markling at, so it is right behind a reverse proxy or on the NAS, where the server cannot know its public name. Opened at a LAN address, it shows the LAN address: the one that works from there.
+* **Copying:** the address is a code pill that one tap or click selects whole (`user-select: all`), so it copies on a phone without a Copy button of its own.

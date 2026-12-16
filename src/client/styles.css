@@ -664,6 +664,17 @@ button.danger {
   overflow-wrap: anywhere;
 }
 
+/* An interface's address (MCP, REST), in a pill like code; one tap selects all of it, to copy. */
+.settings-note .settings-address {
+  padding: 0.0625rem 0.375rem;
+  color: var(--fg);
+  background: var(--code-bg);
+  border-radius: 0.375rem;
+  overflow-wrap: anywhere;
+  -webkit-user-select: all;
+  user-select: all;
+}
+
 .settings-note.error {
   color: var(--danger);
 }
