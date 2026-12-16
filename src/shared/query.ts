@@ -69,6 +69,32 @@ export type Term =
 export const IS_VALUES = ["task", "open", "done", "doing", "cancelled", "note", "broken", "unresolved", "tagged"] as const;
 export type IsWhat = (typeof IS_VALUES)[number];
 
+/**
+ * `is:` values that filter notes (by their links, or by having a tag) rather than choosing what
+ * is searched.
+ */
+export const LINK_FILTERS: ReadonlySet<string> = new Set(["broken", "unresolved", "tagged"]);
+
+/** The terms inside an `OR` or a group, each negated when an odd number of `-` apply to it. */
+export function leaves(t: Term, negated = false): Term[] {
+  if (t.kind === "any" || t.kind === "all") return t.terms.flatMap((x) => leaves(x, negated !== t.negated));
+  return [negated ? { ...t, negated: !t.negated } : t];
+}
+
+/** Whether a term makes the search one of tasks: `is:task`, `is:open`, `-is:done`, not `-is:task`. */
+export function choosesTasks(t: Term): boolean {
+  return t.kind === "is" && !LINK_FILTERS.has(t.what) && t.what !== "note" && !(t.negated && t.what === "task");
+}
+
+/**
+ * Whether a search finds tasks rather than notes and files: one of its terms, anywhere (inside an
+ * `OR` or a group too), chooses tasks, as the server decides (search-index.ts). The Widget dialog
+ * shows a task search's settings only.
+ */
+export function searchesTasks(query: string): boolean {
+  return parseQuery(query).flatMap((t) => leaves(t)).some(choosesTasks);
+}
+
 export type Comparison = "=" | "<" | "<=" | ">" | ">=";
 
 /** `near:` without a distance: a kilometre, a walk. */

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { hasThisNote, linkSearch, nearValue, parseNear, parseQuery, withThisNote } from "./query";
+import { hasThisNote, linkSearch, nearValue, parseNear, parseQuery, withThisNote, searchesTasks } from "./query";
 
 describe("query parser", () => {
   test("words, phrases and tags", () => {
@@ -186,4 +186,14 @@ test("this in a link term is the widget's note, filled in by the client", () => 
     'is:open links-to:"Projects/Garden plan" (-linked-from:"Projects/Garden plan" OR #x)',
   );
   expect(withThisNote("links-to:thisone", "Home")).toBe("links-to:thisone");
+});
+
+test("a task search, as the server decides it: a term choosing tasks anywhere", () => {
+  expect(searchesTasks("is:open due<today")).toBe(true);
+  expect(searchesTasks("#garden OR is:done")).toBe(true);
+  expect(searchesTasks("-is:done")).toBe(true);
+  expect(searchesTasks("-(is:open #x)")).toBe(true);
+  expect(searchesTasks("#garden is:note")).toBe(false);
+  expect(searchesTasks("-is:task is:broken is:tagged")).toBe(false);
+  expect(searchesTasks("")).toBe(false);
 });

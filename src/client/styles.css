@@ -5496,19 +5496,59 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   }
 }
 
-/* The Widget dialog (widget-dialog.ts): the form, then the preview and the text it writes; side
-   by side on a wide screen, the preview staying in view while the form scrolls. */
+/*
+ * The Widget dialog (widget-dialog.ts): the title row at the top and Cancel and Insert at the
+ * bottom stay in place; the form and the preview scroll between them, side by side from 900px,
+ * the preview staying in view while the form scrolls. On a phone (full screen) Settings and
+ * Preview are two panes, switched at the top.
+ */
 .dialog.widget-dialog {
   width: min(60rem, calc(100% - 1rem));
+  overflow: hidden;
 }
 
-.widget-dialog-body,
+.dialog.widget-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.widget-dialog-frame {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+}
+
+.widget-dialog-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1.5rem;
+  min-height: 0;
+  /* Into the dialog's padding, so a focus ring is not cut at the sides. */
+  margin: 0 -0.5rem;
+  padding: 0.25rem 0.5rem 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.widget-dialog .dialog-actions {
+  margin-top: 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
 .widget-dialog-form,
-.widget-settings,
-.widget-tag-fields {
+.widget-group,
+.widget-fields {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+}
+
+.widget-dialog-form {
+  gap: 1.5rem;
 }
 
 .widget-dialog-preview {
@@ -5518,11 +5558,22 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   min-width: 0;
 }
 
+/* What, How it looks, Preview: quiet headings over their groups. */
+.dialog .widget-group-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: var(--weight-strong);
+  color: var(--muted);
+}
+
+.widget-preview-count {
+  font-weight: 400;
+}
+
 @media (min-width: 900px) {
   .widget-dialog-body {
     display: grid;
-    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
-    gap: 1.5rem;
+    grid-template-columns: minmax(0, 28rem) minmax(0, 1fr);
     align-items: start;
   }
 
@@ -5532,9 +5583,32 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   }
 }
 
+/* The panes' switch, on a phone only; elsewhere both show. */
+.widget-panes {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .widget-panes {
+    display: flex;
+    margin-bottom: 0.75rem;
+  }
+
+  .widget-panes button {
+    flex: 1;
+  }
+
+  .widget-dialog[data-pane="settings"] .widget-dialog-preview,
+  .widget-dialog[data-pane="preview"] .widget-dialog-form,
+  .widget-dialog-preview > .widget-group-title {
+    display: none;
+  }
+}
+
 .widget-dialog .field[hidden],
-.widget-dialog .widget-tag-fields[hidden],
-.widget-dialog .widget-presets[hidden],
+.widget-dialog .widget-fields[hidden],
+.widget-dialog .widget-check[hidden],
+.widget-dialog .widget-try[hidden],
 .widget-dialog .widget-dropped[hidden],
 .widget-dialog-preview [hidden] {
   display: none;
@@ -5563,22 +5637,36 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   font-size: 0.8125rem;
 }
 
-.widget-dialog .field input:invalid {
+.widget-dialog input:invalid {
   border-color: var(--danger);
 }
 
-/* Choices as buttons that wrap, one tap each, the chosen one filled. */
-.widget-choices,
-.widget-presets {
+/* Try Todo · This week …: under the empty search, links each 44px tall to tap. */
+.dialog .widget-try {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+  margin: -0.75rem 0 0;
+  font-size: 0.875rem;
+}
+
+.widget-try .link-button {
+  min-height: 44px;
+}
+
+/* Choices as small buttons that wrap, one tap each, the chosen one filled. */
+.widget-choices {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.375rem;
 }
 
-.widget-choices button,
-.widget-presets button {
-  padding: 0 0.75rem;
+.widget-choices button {
+  min-height: 44px;
+  padding: 0 0.625rem;
+  font-size: 0.875rem;
 }
 
 .widget-choices button[aria-pressed="true"] {
@@ -5587,11 +5675,24 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   border-color: var(--accent);
 }
 
-.widget-presets .muted {
-  margin-right: 0.25rem;
+/* Show at most [10] rows: one line, the number field small. */
+.widget-rows {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
-.dialog p.widget-dialog-label,
+.widget-rows input {
+  width: 5rem;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
 .dialog p.widget-dropped {
   margin: 0;
 }

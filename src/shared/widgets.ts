@@ -151,8 +151,9 @@ const QUERY_SETTINGS: readonly SettingSpec[] = [
       { value: "name", label: "Name" },
       { value: "modified", label: "Last changed" },
     ],
-    unset: "Default",
-    help: "how notes are sorted",
+    // What the search does without it: best match when the query has words, by name otherwise.
+    default: "relevance",
+    help: "how notes and files are sorted: best match (by name when the search has no words), name or last changed",
   },
   {
     name: "open",

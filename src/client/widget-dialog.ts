@@ -1,24 +1,33 @@
 /**
  * The Widget dialog (Requirements: 27): a widget's kind, search (or tags) and settings as a form,
  * with a live preview, so none of them has to be remembered. Opened by Configure… on a widget's
- * opening line (widget-completion.ts), it starts from the block as written; Insert or Update
- * hands back the kind, settings and body, which the editor writes as one change.
+ * opening line (widget-completion.ts) or the toolbar's Widget button, it starts from the block as
+ * written; Insert or Update hands back the kind, settings and body, which the editor writes as
+ * one change.
  *
- * - Each setting's control comes from its description (shared/widgets.ts): buttons for a choice
- *   (with All or Default when leaving it out means something else), a number, a text field.
- * - A new (empty) query widget offers ready-made starts: Todo, This week, Pinned, Recently changed.
+ * - Two groups: What (the kind, the search or the tags, and for a search what to show) and How it
+ *   looks (title, sort, and the options that apply). A query offers only the settings that do
+ *   something for what it will show (usefulSettings): a task search (`is:open`) has no Show, Sort
+ *   or Changed; notes have Changed and Opens at; files neither. The others are kept while the
+ *   dialog is open, in case the search changes back, but not written, and one written on the
+ *   block that does nothing is named as dropped, as words that are not settings are.
+ * - A new query widget offers ready-made starts under the empty search: Try Todo, This week,
+ *   Pinned, Recently changed.
  * - The preview is the widget itself, drawn by widget-view.ts a moment after each change, read
  *   only: tasks are not ticked, links do not open, nothing is kept on the device. Its title has
- *   the level it will have in the note (`above`, the heading over the block).
- * - What the opening line had that is not a setting, or not a valid value, is named, as it will
- *   be dropped.
+ *   the level it will have in the note (`above`, the heading over the block). The text it writes
+ *   is under it.
+ * - The title row and Cancel and Insert stay in place; between them the form and the preview
+ *   scroll, side by side on a wide screen. On a phone (full screen), Settings and Preview are two
+ *   panes, with the preview's number of rows on its switch.
  */
 import { dialogHead } from "./dialog-head";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { suggestQuery } from "./query-suggest";
 import { fillWidgets } from "./widget-view";
-import { widgetBlock, WIDGET_SETTINGS, writeInfo, keptSettings, type SettingSpec } from "../shared/widgets";
+import { searchesTasks } from "../shared/query";
+import { widgetBlock, WIDGET_SETTINGS, writeInfo, type SettingSpec } from "../shared/widgets";
 
 /** The widgets the dialog builds: a list block's body is its items, written in the note. */
 export const DIALOG_KINDS = ["query", "tags"] as const;
@@ -47,8 +56,8 @@ export interface WidgetDialogOptions {
 
 /** Ready-made starts for a new query widget. */
 const PRESETS: { label: string; body: string; settings: Record<string, string> }[] = [
-  { label: "Todo", body: "is:open", settings: { title: "Todo", show: "tasks" } },
-  { label: "This week", body: "is:open due<=today+7", settings: { title: "This week", show: "tasks" } },
+  { label: "Todo", body: "is:open", settings: { title: "Todo" } },
+  { label: "This week", body: "is:open due<=today+7", settings: { title: "This week" } },
   { label: "Pinned", body: "#pinned", settings: { title: "Pinned", show: "notes", sort: "name" } },
   { label: "Recently changed", body: "is:note", settings: { title: "Recently changed", show: "notes", sort: "modified" } },
 ];
@@ -57,6 +66,28 @@ const KIND_LABELS: Record<DialogKind, string> = { query: "Query", tags: "Tags" }
 
 /** How long the form rests before the preview is drawn again. */
 const PREVIEW_DELAY_MS = 300;
+
+/**
+ * The settings of `kind` that do something for this widget. A query that searches tasks shows
+ * tasks only: rows, where a row opens, grouping. Otherwise notes and files (`show` narrows them;
+ * `show=tasks` finds nothing there, so it is not one): their sort, and for notes whether they say
+ * when they changed and where a row opens.
+ */
+export function usefulSettings(kind: DialogKind, settings: Readonly<Record<string, string>>, body: string): Set<string> {
+  if (kind === "tags") return new Set(["title", "limit", "sort"]);
+  if (searchesTasks(body)) return new Set(["title", "limit", "open", "group"]);
+  const out = new Set(["title", "limit", "sort"]);
+  const show = settings.show;
+  if (show === "notes" || show === "files") out.add("show");
+  if (show !== "files") out.add("changed").add("open");
+  return out;
+}
+
+/** The settings written: only those that do something (usefulSettings). */
+export function writtenSettings(kind: DialogKind, settings: Readonly<Record<string, string>>, body: string): Record<string, string> {
+  const useful = usefulSettings(kind, settings, body);
+  return Object.fromEntries(Object.entries(settings).filter(([name, value]) => value && useful.has(name)));
+}
 
 /** A Tags widget's body as two fields: the tags to show, and those left out (without `-`). */
 export function splitTags(body: string): { include: string; exclude: string } {
@@ -74,6 +105,9 @@ export function joinTags(include: string, exclude: string): string {
   return [...words(include).map(tag), ...words(exclude).map((w) => "-" + tag(w))].join(" ");
 }
 
+/** A setting of a kind; undefined for one it does not have (Show for Tags). */
+const spec = (kind: DialogKind, name: string): SettingSpec | undefined => WIDGET_SETTINGS[kind].find((s) => s.name === name);
+
 export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOptions): void {
   if (document.querySelector(".widget-dialog")) return;
   const isNew = !initial.body.trim() && Object.keys(initial.settings).length === 0;
@@ -81,175 +115,270 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   let settings: Record<string, string> = { ...initial.settings };
   const tags = splitTags(initial.kind === "tags" ? initial.body : "");
 
+  /** A setting as chosen; empty leaves it out (or its default). */
+  const put = (name: string, value: string) => {
+    if (value && value !== spec(kind, name)?.default) settings[name] = value;
+    else delete settings[name];
+  };
+
+  /**
+   * Choice buttons for a setting, one tap each, the chosen one filled: `choices` as [value,
+   * label], "" for leaving it out. `refresh` marks the current one.
+   */
+  const choiceGroup = (name: string, label: string, choices: [string, string][], hint?: string) => {
+    const id = `widget-${name}`;
+    const current = () => settings[name] ?? spec(kind, name)?.default ?? "";
+    const buttons = choices.map(([value, text]) => h("button", { type: "button", onclick: () => (put(name, value), update()) }, text));
+    const refresh = () => buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(choices[i]![0] === current())));
+    const el = h("div", { class: "field" }, h("span", { id }, label), h("div", { class: "widget-choices", role: "group", "aria-labelledby": id }, ...buttons), hint && h("small", { class: "muted" }, hint));
+    return { el, refresh };
+  };
+
+  /** A checkbox for a setting whose value follows `checked`, left out when it is what the widget does without it. */
+  const checkbox = (label: string, isChecked: () => boolean, set: (on: boolean) => void) => {
+    const box = h("input", { type: "checkbox" });
+    box.addEventListener("change", () => (set(box.checked), update()));
+    const el = h("label", { class: "dialog-check widget-check" }, box, h("span", {}, label));
+    return { el, refresh: () => (box.checked = isChecked()) };
+  };
+
+  // What
   const kindButtons = DIALOG_KINDS.map((k) => h("button", { type: "button", onclick: () => setKind(k) }, KIND_LABELS[k]));
-  const search = h("textarea", {
-    name: "search",
-    rows: 2,
-    spellcheck: "false",
-    autocapitalize: "off",
-    autocomplete: "off",
-    placeholder: "#garden is:open",
-  });
+  const search = h("textarea", { name: "search", rows: 2, spellcheck: "false", autocapitalize: "off", autocomplete: "off", placeholder: "#garden is:open" });
   search.value = initial.kind === "query" ? initial.body : "";
   suggestQuery(search, { widget: true });
+  const tryLine = h(
+    "p",
+    { class: "widget-try muted" },
+    "Try",
+    ...PRESETS.map((p) => h("button", { type: "button", class: "link-button", onclick: () => preset(p) }, p.label)),
+  );
+  const queryFields = h("div", { class: "widget-fields" }, h("label", { class: "field" }, h("span", {}, "Search"), search), tryLine);
+  const show = choiceGroup("show", "Show", [
+    ["", "All"],
+    ["notes", "Notes"],
+    ["files", "Files"],
+  ]);
   const include = h("input", { type: "text", name: "include", autocapitalize: "off", autocomplete: "off", placeholder: "#garden #work", value: tags.include });
   const exclude = h("input", { type: "text", name: "exclude", autocapitalize: "off", autocomplete: "off", placeholder: "#garden/archive", value: tags.exclude });
-  const presets = h(
-    "div",
-    { class: "widget-presets" },
-    h("span", { class: "muted" }, "Start from"),
-    ...PRESETS.map((p) => h("button", { type: "button", onclick: () => preset(p) }, p.label)),
-  );
-  const queryFields = h("label", { class: "field" }, h("span", {}, "Search"), search);
   const tagsFields = h(
     "div",
-    { class: "widget-tag-fields" },
+    { class: "widget-fields" },
     h("label", { class: "field" }, h("span", {}, "Only these tags, with those under them"), include, h("small", { class: "muted" }, "Empty: every tag.")),
     h("label", { class: "field" }, h("span", {}, "Leave out"), exclude),
   );
-  const settingsBox = h("div", { class: "widget-settings" });
+
+  // How it looks
+  const title = h("input", { type: "text", name: "title", autocomplete: "off" });
+  title.addEventListener("input", () => (put("title", title.value.trim()), update()));
+  const sortQuery = choiceGroup(
+    "sort",
+    "Sort",
+    [
+      ["relevance", "Best match"],
+      ["name", "Name"],
+      ["modified", "Last changed"],
+    ],
+    "Best match: by name when the search has no words.",
+  );
+  const sortTags = choiceGroup("sort", "Sort", [
+    ["count", "Most used"],
+    ["name", "Name"],
+  ]);
+  // Without the setting, a note says when it changed only when sorted by it (widgets.ts).
+  const changedByDefault = () => settings.sort === "modified";
+  const changed = checkbox(
+    "Say when each note last changed",
+    () => (settings.changed ? settings.changed === "yes" : changedByDefault()),
+    (on) => put("changed", on === changedByDefault() ? "" : on ? "yes" : "no"),
+  );
+  const group = checkbox(
+    "Group the tasks by note",
+    () => settings.group === "note",
+    (on) => put("group", on ? "note" : ""),
+  );
+  const open = choiceGroup(
+    "open",
+    "Opens at",
+    [
+      ["top", "Top of the note"],
+      ["line", "The line found"],
+    ],
+    "Where a row opens its note.",
+  );
+  const rows = h("input", { type: "number", name: "limit", min: "1", inputmode: "numeric", class: "widget-rows-input" });
+  const rowsUnit = h("span", {});
+  rows.addEventListener("input", () => {
+    const s = spec(kind, "limit")!;
+    const value = rows.value.trim();
+    // A number out of range is left out until it is one; the field says so.
+    const valid = (/^\d+$/.test(value) && Number(value) >= (s.min ?? 1)) || value === "";
+    rows.setCustomValidity(valid ? "" : `A whole number from ${s.min ?? 1}${s.max ? ` to ${s.max}` : ""}`);
+    put("limit", valid && value ? String(Math.min(Number(value), s.max ?? Infinity)) : "");
+    update();
+  });
+  const rowsField = h("label", { class: "widget-rows" }, h("span", {}, "Show at most"), rows, rowsUnit);
+  const titleField = h("label", { class: "field" }, h("span", {}, "Title"), title);
+
   const dropped = h("p", { class: "muted widget-dropped" });
+  const form = h(
+    "div",
+    { class: "widget-dialog-form" },
+    h(
+      "section",
+      { class: "widget-group", "aria-labelledby": "widget-what" },
+      h("h3", { id: "widget-what", class: "widget-group-title" }, "What"),
+      h("div", { class: "segmented widget-kind", role: "group", "aria-label": "Kind" }, ...kindButtons),
+      queryFields,
+      tagsFields,
+      show.el,
+    ),
+    h(
+      "section",
+      { class: "widget-group", "aria-labelledby": "widget-how" },
+      h("h3", { id: "widget-how", class: "widget-group-title" }, "How it looks"),
+      titleField,
+      sortQuery.el,
+      sortTags.el,
+      changed.el,
+      group.el,
+      open.el,
+      rowsField,
+    ),
+    dropped,
+  );
+
+  // The preview, and the text written
   const previewWidget = h("div", { class: "widget", "data-above": String(options.above) });
   const previewRoot = h("div", { class: "markdown widget-preview" }, previewWidget);
   const previewNote = h("p", { class: "muted widget-status" });
+  const previewCount = h("span", { class: "widget-preview-count" });
   const code = h("code", {});
+  const preview = h(
+    "section",
+    { class: "widget-dialog-preview", "aria-labelledby": "widget-preview-title" },
+    h("h3", { id: "widget-preview-title", class: "widget-group-title" }, "Preview ", previewCount),
+    previewNote,
+    previewRoot,
+    h("details", { class: "widget-text" }, h("summary", { class: "fold-row" }, h("span", {}, "Text"), foldChevron()), h("pre", {}, code)),
+  );
+
+  // On a phone, two panes: the switch, with the preview's count.
+  const paneCount = h("span", { class: "widget-preview-count" });
+  const paneButtons = (["settings", "preview"] as const).map((pane) =>
+    h("button", { type: "button", "aria-pressed": String(pane === "settings"), onclick: () => setPane(pane) }, pane === "settings" ? "Settings" : "Preview", pane === "preview" ? paneCount : null),
+  );
+  const panes = h("div", { class: "segmented widget-panes", role: "group", "aria-label": "Show" }, ...paneButtons);
+
   const submit = h("button", { type: "submit", class: "primary" }, isNew ? "Insert" : "Update");
   const dialog = h(
     "dialog",
-    { class: "dialog full-on-phone widget-dialog", "aria-labelledby": "widget-title" },
+    { class: "dialog full-on-phone widget-dialog", "aria-labelledby": "widget-title", "data-pane": "settings" },
     h(
       "form",
-      { class: "form", onsubmit: (e: Event) => (e.preventDefault(), done()) },
+      { class: "form widget-dialog-frame", onsubmit: (e: Event) => (e.preventDefault(), done()) },
       dialogHead("widget-title", "Widget", () => dialog.close()),
-      h(
-        "div",
-        { class: "widget-dialog-body" },
-        h(
-          "div",
-          { class: "widget-dialog-form" },
-          h("div", { class: "segmented widget-kind", role: "group", "aria-label": "Kind" }, ...kindButtons),
-          presets,
-          queryFields,
-          tagsFields,
-          settingsBox,
-          dropped,
-        ),
-        h(
-          "section",
-          { class: "widget-dialog-preview", "aria-label": "Preview" },
-          h("p", { class: "widget-dialog-label muted" }, "Preview"),
-          previewNote,
-          previewRoot,
-          h("details", { class: "widget-text" }, h("summary", { class: "fold-row" }, h("span", {}, "Text"), foldChevron()), h("pre", {}, code)),
-        ),
-      ),
+      panes,
+      h("div", { class: "widget-dialog-body" }, form, preview),
       h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), submit),
     ),
   );
+
+  function setPane(pane: "settings" | "preview"): void {
+    dialog.dataset.pane = pane;
+    paneButtons.forEach((b, i) => b.setAttribute("aria-pressed", String((i === 0) === (pane === "settings"))));
+  }
 
   // The preview's links and buttons stay in the dialog: following one would leave the editor.
   previewRoot.addEventListener(
     "click",
     (e) => {
-      const target = e.target as Element;
-      if (target.closest("a")) {
+      if ((e.target as Element).closest("a")) {
         e.preventDefault();
         e.stopPropagation();
       }
     },
     true,
   );
+  // Its rows counted as it is drawn, for the panes' switch and its heading.
+  const counted = new MutationObserver(() => {
+    const n = previewRoot.hidden ? 0 : previewWidget.querySelectorAll("li").length;
+    const text = n ? `· ${n}` : "";
+    previewCount.textContent = text;
+    paneCount.textContent = text ? ` ${text}` : "";
+  });
+  counted.observe(previewRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
   for (const field of [search, include, exclude]) field.addEventListener("input", update);
   let timer: ReturnType<typeof setTimeout> | undefined;
   dialog.addEventListener("close", () => {
     clearTimeout(timer);
+    counted.disconnect();
     dialog.remove();
     options.onClose?.();
   });
 
+  function body(): string {
+    return kind === "query" ? search.value : joinTags(include.value, exclude.value);
+  }
+
   function draft(): WidgetDraft {
-    return { kind, settings, body: kind === "query" ? search.value : joinTags(include.value, exclude.value) };
+    return { kind, settings: writtenSettings(kind, settings, body()), body: body() };
   }
 
   function setKind(next: DialogKind): void {
     if (next === kind) return;
-    // Settings the other kind has too stay (a title, a number of rows); the rest go.
-    settings = keptSettings(next, writeInfo(kind, settings)).settings;
+    // A fresh start: the two kinds' settings mean different things (a title over tasks is not one over tags).
+    settings = {};
     kind = next;
-    drawSettings();
+    fill();
     update();
   }
 
   function preset(p: (typeof PRESETS)[number]): void {
     settings = { ...p.settings };
     search.value = p.body;
-    drawSettings();
+    fill();
     update();
   }
 
-  /** A setting as chosen; empty leaves it out. */
-  function put(name: string, value: string): void {
-    if (value) settings[name] = value;
-    else delete settings[name];
-  }
-
-  /** One control per setting of the kind, from its description. */
-  function drawSettings(): void {
-    settingsBox.replaceChildren(...WIDGET_SETTINGS[kind].map(control));
-  }
-
-  function control(spec: SettingSpec): HTMLElement {
-    const hint = h("small", { class: "muted" }, spec.help);
-    if (spec.type === "choice") {
-      const choices: [string, string][] = [...(spec.default === undefined ? [["", spec.unset ?? "Default"] as [string, string]] : []), ...(spec.values ?? []).map((v) => [v.value, v.label] as [string, string])];
-      const current = settings[spec.name] ?? spec.default ?? "";
-      const buttons = choices.map(([value, label]) =>
-        h(
-          "button",
-          {
-            type: "button",
-            "aria-pressed": String(value === current),
-            onclick: () => {
-              put(spec.name, value === spec.default ? "" : value);
-              buttons.forEach((b, i) => b.setAttribute("aria-pressed", String(choices[i]![0] === value)));
-              update();
-            },
-          },
-          label,
-        ),
-      );
-      const id = `widget-${spec.name}`;
-      return h("div", { class: "field" }, h("span", { id }, spec.label), h("div", { class: "widget-choices", role: "group", "aria-labelledby": id }, ...buttons), hint);
-    }
-    const input =
-      spec.type === "int"
-        ? h("input", { type: "number", name: spec.name, min: String(spec.min ?? 1), max: String(spec.max ?? ""), inputmode: "numeric", placeholder: spec.default ?? "", value: settings[spec.name] ?? "" })
-        : h("input", { type: "text", name: spec.name, autocomplete: "off", placeholder: spec.example ?? "", value: settings[spec.name] ?? "" });
-    input.addEventListener("input", () => {
-      const value = input.value.trim();
-      // A number out of range is left out until it is one; the field says so.
-      const valid = spec.type !== "int" || (/^\d+$/.test(value) && Number(value) >= (spec.min ?? 1)) || value === "";
-      input.setCustomValidity(valid ? "" : `A whole number from ${spec.min ?? 1}${spec.max ? ` to ${spec.max}` : ""}`);
-      put(spec.name, valid ? (spec.type === "int" && value ? String(Math.min(Number(value), spec.max ?? Infinity)) : value) : "");
-      update();
-    });
-    return h("label", { class: "field" }, h("span", {}, spec.label), input, hint);
+  /** The text fields from the settings (after a change of kind or a preset). */
+  function fill(): void {
+    title.value = settings.title ?? "";
+    title.placeholder = kind === "tags" ? "Tags" : "A heading over the list";
+    rows.value = settings.limit ?? "";
+    rows.placeholder = spec(kind, "limit")?.default ?? "";
+    rows.max = String(spec(kind, "limit")?.max ?? "");
+    rowsUnit.textContent = kind === "tags" ? "tags" : "rows";
   }
 
   function update(): void {
+    const useful = usefulSettings(kind, settings, body());
     kindButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(DIALOG_KINDS[i] === kind)));
-    presets.hidden = !isNew || kind !== "query";
     queryFields.hidden = kind !== "query";
+    tryLine.hidden = !isNew || kind !== "query" || Boolean(search.value.trim());
     tagsFields.hidden = kind !== "tags";
-    dropped.textContent = options.dropped.length ? `Not understood, so dropped: ${options.dropped.join(" ")}` : "";
-    dropped.hidden = !options.dropped.length;
+    // Show: for a query that is not a task search (the setting is useful only once chosen).
+    show.el.hidden = kind !== "query" || searchesTasks(body());
+    sortQuery.el.hidden = kind !== "query" || !useful.has("sort");
+    sortTags.el.hidden = kind !== "tags";
+    changed.el.hidden = !useful.has("changed");
+    group.el.hidden = !useful.has("group");
+    open.el.hidden = !useful.has("open");
+    for (const c of [show, sortQuery, sortTags, open, changed, group]) c.refresh();
+    // What the block had that is not a setting, or does nothing for this widget, goes on Update.
+    const unused = Object.entries(initial.settings)
+      .filter(([name]) => initial.kind === kind && !useful.has(name))
+      .map(([name, value]) => `${name}=${value}`);
+    const gone = [...options.dropped, ...unused];
+    dropped.textContent = gone.length ? `Not used here, so dropped: ${gone.join(" ")}` : "";
+    dropped.hidden = !gone.length;
     const d = draft();
     code.textContent = widgetBlock(d.kind, d.settings, d.body, options.fence).join("\n");
     clearTimeout(timer);
-    timer = setTimeout(preview, PREVIEW_DELAY_MS);
+    timer = setTimeout(drawPreview, PREVIEW_DELAY_MS);
   }
 
-  function preview(): void {
+  function drawPreview(): void {
     const d = draft();
     const note = d.kind === "query" && !d.body.trim() ? "Write a search to see what it finds." : !navigator.onLine ? "The preview needs the server." : "";
     previewNote.textContent = note;
@@ -268,7 +397,7 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
     options.onSet(draft());
   }
 
-  drawSettings();
+  fill();
   update();
   document.body.append(dialog);
   dialog.showModal();

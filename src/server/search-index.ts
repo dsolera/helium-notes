@@ -3,7 +3,7 @@ import { existsSync, rmSync, watch, type FSWatcher } from "node:fs";
 import { dirname, join } from "node:path";
 import { noteFolder, noteName, resolveEmbed, resolveWikilink, resolveWikilinkFile } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
-import type { Comparison, Sort, Term } from "../shared/query";
+import { choosesTasks, leaves, LINK_FILTERS, type Comparison, type Sort, type Term } from "../shared/query";
 import { parseLocation, type Location } from "../shared/location";
 import { parseDate, parseNumber, relativeDate } from "../shared/values";
 import { DEFAULT_IGNORE, ignoreTest, readIgnoreTest, type IgnoreTest } from "./settings";
@@ -1741,17 +1741,6 @@ function rawLeaves(t: Term): Term[] {
   return t.kind === "any" || t.kind === "all" ? t.terms.flatMap(rawLeaves) : [t];
 }
 
-/** The terms inside an `OR` or a group, each left out when an odd number of `-` apply to it. */
-function leaves(t: Term, negated = false): Term[] {
-  if (t.kind === "any" || t.kind === "all") return t.terms.flatMap((x) => leaves(x, negated !== t.negated));
-  return [negated ? { ...t, negated: !t.negated } : t];
-}
-
-/** Whether a term makes the search one of tasks: `is:task`, `is:open`, `-is:done`, not `-is:task`. */
-function choosesTasks(t: Term): boolean {
-  return t.kind === "is" && !LINK_FILTERS.has(t.what) && t.what !== "note" && !(t.negated && t.what === "task");
-}
-
 /** A query asking for something the search cannot give: `notes_and_tasks`, notes or tasks in one `OR`. */
 export class QueryError extends Error {
   constructor(readonly code: "notes_and_tasks") {
@@ -1818,12 +1807,6 @@ function taskAttributeCondition(t: AttributeTerm | HasTerm, now: Date): Cond {
   const sql = `(EXISTS (${own} AND ${cond.sql}) OR (NOT EXISTS (${own}) AND EXISTS (${note} AND ${cond.sql})))`;
   return { sql: t.negated ? `NOT ${sql}` : sql, params: [t.name, ...cond.params, t.name, t.name, ...cond.params] };
 }
-
-/**
- * `is:` values that filter notes (by their links, or by having a tag) rather than choosing what
- * is searched.
- */
-const LINK_FILTERS = new Set<string>(["broken", "unresolved", "tagged"]);
 
 /**
  * Links whose target is gone (`is:broken`): an image or link to a file that is not in the notes

@@ -69,7 +69,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Widgets
 
-27. Fenced blocks rendered in view mode: `query` (any search; settings for title, limit, group, sort, where rows open, whether rows say when they changed, tasks grouped by note; tasks tickable, staying a few seconds after ticking; its own note left out), Todo (`is:open`), `tags` (counts, nested, include/exclude, title linking to their search), `list` (49). No frame; title only when set, one heading level below. Drawn at once from their last results on the device. One description of the settings feeds the parser, Help, editor suggestions (never on a bare fence) and the Widget dialog with a live preview (query and tags only); Fix… on a widget with an error.
+27. Fenced blocks rendered in view mode: `query` (any search; settings for title, limit, group, sort, where rows open, whether rows say when they changed, tasks grouped by note; tasks tickable, staying a few seconds after ticking; its own note left out), Todo (`is:open`), `tags` (counts, nested, include/exclude, title linking to their search), `list` (49). No frame; title only when set, one heading level below. Drawn at once from their last results on the device. One description of the settings feeds the parser, Help, editor suggestions (never on a bare fence) and the Widget dialog with a live preview (query and tags only; What and How it looks, only the settings useful for what it shows, Try presets, fixed title row and actions, Settings/Preview panes on phones); Fix… on a widget with an error.
 28. Widgets are fixed, built-in features with parameters, not scripts.
 
 ### Attachments
