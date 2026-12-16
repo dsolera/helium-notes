@@ -1053,16 +1053,47 @@ button.danger {
 /*
  * While the box is empty (search-view.ts): searches to try, as rows like the results (the
  * search in a pill, what it finds under it), two columns where there is room, then a link to
- * the Help dialog's Search section for the full syntax.
+ * the Help dialog's Search section for the full syntax. They fold under "Try": its line, a 44px
+ * target, ends in a chevron turned down while open, as on the note's footer.
  */
 .search-help {
-  margin-top: 1rem;
+  margin-top: 0.5rem;
+}
+
+.search-help > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 44px;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.search-help > summary::-webkit-details-marker {
+  display: none;
 }
 
 .search-help-title {
-  margin: 0 0 0.25rem;
+  margin: 0;
   font-size: 0.875rem;
-  color: var(--muted);
+  color: inherit;
+}
+
+.search-help > summary .icon {
+  display: inline-flex;
+  transition: transform 0.15s;
+}
+
+.search-help[open] > summary .icon {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-help > summary .icon {
+    transition: none;
+  }
 }
 
 .search-examples {

@@ -101,6 +101,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 ### Search
 
 22. Full-text search covers note contents, note names, hashtags, attributes and attachment names. The search box always shows a magnifier inside it, on the left.
+    * While the box is empty, the search page shows searches to try, each a tap away, with a link to the Help dialog's Search section, under **Try**, which folds: open at first, then as last chosen on the device (a cookie).
 23. A single query syntax is used both in the search box and in widgets, for example: `"exact phrase" #tag status:waiting due<2026-12-31 is:task`.
     * `is:broken` finds the notes with a link or image whose target is gone (a missing file, or a relative link to a missing note); `is:unresolved` the notes with a wikilink to a note that does not exist yet. Each result shows the line of the first such link.
     * `#garden,work` finds the notes with any of these tags (or a tag under one); `is:tagged` the notes with at least one tag.

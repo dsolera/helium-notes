@@ -2,6 +2,7 @@ import { showHelpDialog } from "./help";
 import { withHere } from "./near-here";
 import { api, errorMessage, MessageError } from "./api";
 import { h } from "./dom";
+import { readCookie, writeCookie } from "./device-cookie";
 import { CHEVRON_ICON, icon, SEARCH_ICON } from "./header";
 import { fileUrl, noteUrl, attachmentUrl } from "../shared/links";
 import { hasThisNote, parseSort } from "../shared/query";
@@ -198,6 +199,9 @@ export function searchExamples(found: SearchExamples | null): [query: string, me
   ];
 }
 
+/** The cookie keeping the searches to try folded on this device (device-cookie.ts). */
+const EXAMPLES_COOKIE = "markling-search-examples";
+
 /** The last examples the server gave, so the page shows them at once when opened again. */
 let lastExamples: SearchExamples | null = null;
 
@@ -264,7 +268,8 @@ export function searchView(ctx: ViewContext): View {
   const status = h("p", { class: "muted search-status", role: "status" });
   suggestQuery(input);
   // Shown while the box is empty: a few searches to try, each one a tap away, and the full
-  // syntax in the Help dialog (help.ts), opened at its Search section, over this page.
+  // syntax in the Help dialog (help.ts), opened at its Search section, over this page. They fold
+  // under "Try", open at first, as last chosen on this device (a cookie).
   const tryExample = (q: string) => {
     if (timer) clearTimeout(timer);
     input.value = q;
@@ -279,9 +284,9 @@ export function searchView(ctx: ViewContext): View {
       ),
     );
   const help = h(
-    "div",
-    { class: "search-help" },
-    h("h2", { class: "search-help-title", id: "search-help-title" }, "Try"),
+    "details",
+    { class: "search-help", open: readCookie(EXAMPLES_COOKIE) !== "folded" },
+    h("summary", {}, h("h2", { class: "search-help-title", id: "search-help-title" }, "Try"), icon(CHEVRON_ICON)),
     examples,
     h(
       "button",
@@ -290,6 +295,7 @@ export function searchView(ctx: ViewContext): View {
       icon(CHEVRON_ICON),
     ),
   );
+  help.addEventListener("toggle", () => writeCookie(EXAMPLES_COOKIE, help.open ? null : "folded"));
   const list = h("ul", { class: "item-list search-results" });
   const taskList = h("ul", { class: "item-list search-tasks", "aria-label": "Tasks" });
   const fileList = h("ul", { class: "item-list search-files" });

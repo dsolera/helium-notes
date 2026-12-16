@@ -296,7 +296,7 @@ notifications:
 
 ### Search and widgets
 
-Search is the magnifier in the top or bottom bar (or `/`). The search box and the query widgets share one syntax. Every term must match; any term can be negated with `-`. While the search box is empty, the search page offers a few searches to try with a tap, taken from your own notes (a word and a phrase of their names, your two most used tags, a common attribute value) once there are some, with a few using `OR` and parentheses, and links to the Help dialog's Search section, a short version of this list; this is the full one.
+Search is the magnifier in the top or bottom bar (or `/`). The search box and the query widgets share one syntax. Every term must match; any term can be negated with `-`. While the search box is empty, the search page offers a few searches to try with a tap, taken from your own notes (a word and a phrase of their names, your two most used tags, a common attribute value) once there are some, with a few using `OR` and parentheses, and links to the Help dialog's Search section, a short version of this list; this is the full one. Tap **Try** to fold them away: this device keeps them folded (or open).
 
 | Term | Finds |
 | --- | --- |

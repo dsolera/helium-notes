@@ -1,6 +1,6 @@
 /**
- * Preferences of this device kept in cookies (the theme, whether the links under a note are
- * folded): not in localStorage, which is wiped when a session ends, as they are not note data.
+ * Preferences of this device kept in cookies (the theme, whether the footer under notes and the
+ * searches to try on the search page are folded): not in localStorage, which is wiped when a session ends, as they are not note data.
  * Readable by the page only for what it draws; the server ignores them.
  */
 
