@@ -1569,3 +1569,9 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **What** (0.100.3, the user's request): the MCP server's and the REST API's rows in Settings say where clients reach them, `…/api/mcp` and `…/api/v1`, after what each does and before where tokens are made, whether the interface is on or off (the address is needed to set a client up before turning it on).
 * **Which address:** the page's own origin (`location.origin`), the address this browser reached Markling at, so it is right behind a reverse proxy or on the NAS, where the server cannot know its public name. Opened at a LAN address, it shows the LAN address: the one that works from there.
 * **Copying:** the address is a code pill that one tap or click selects whole (`user-select: all`), so it copies on a phone without a Copy button of its own.
+
+## Empty items at the end of a list (2026-12-16)
+
+* **What** (0.100.4, the user's request): a list that ends with an empty item (`- `, `* `, `1. `, or `- [ ]` with nothing after it), usually what Enter leaves when a note is left mid-list, no longer shows an empty bullet, number or box in view mode. Several at the end go together, and a list of only empty items is not drawn at all.
+* **Only at the end:** an empty item between two others stays, as written, so a gap the user meant is kept; and an item with sub-items is not empty. Inner lists are looked at first (`dropTrailingEmptyItems`, a core rule of the client's renderer, walking forward), so an item left empty once its sub-list's empty items go can go too.
+* **Only in view:** the note keeps the line, the editor shows it, and the index and search are unchanged (the rule is the renderer's, not the shared parser's); printing and the kept copies use the same renderer.

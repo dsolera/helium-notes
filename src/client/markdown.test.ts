@@ -501,6 +501,31 @@ describe("HTML tags in notes", () => {
   });
 });
 
+describe("empty items at the end of a list", () => {
+  const render = createRenderer();
+  const env = { path: "Welcome", notes: NOTES, files: [] };
+  const strip = (html: string) => html.replace(/ data-line="\d+"/g, "");
+
+  test("are not shown: bullets, numbers and an empty task", () => {
+    expect(strip(render("* One\n* Two\n* ", env))).toBe("<ul>\n<li>One</li>\n<li>Two</li>\n</ul>\n");
+    expect(strip(render("1. One\n2. ", env))).toBe("<ol>\n<li>One</li>\n</ol>\n");
+    expect(strip(render("- [ ] Buy milk\n- [ ] ", env))).toBe(
+      '<ul class="contains-task-list">\n<li class="task-list-item"><input type="checkbox" class="task-checkbox"> Buy milk</li>\n</ul>\n',
+    );
+    expect(strip(render("* One\n* \n* \n\nAfter", env))).toBe("<ul>\n<li>One</li>\n</ul>\n<p>After</p>\n");
+  });
+
+  test("a list of only empty items goes, and a nested one's last empty item too", () => {
+    expect(strip(render("Before\n\n* \n\nAfter", env))).toBe("<p>Before</p>\n<p>After</p>\n");
+    expect(strip(render("* One\n  * Sub\n  * \n* Two", env))).toBe("<ul>\n<li>One\n<ul>\n<li>Sub</li>\n</ul>\n</li>\n<li>Two</li>\n</ul>\n");
+    expect(strip(render("* One\n* \n  * ", env))).toBe("<ul>\n<li>One</li>\n</ul>\n");
+  });
+
+  test("an empty item inside a list, and items with text, stay", () => {
+    expect(strip(render("* One\n* \n* Three", env))).toBe("<ul>\n<li>One</li>\n<li></li>\n<li>Three</li>\n</ul>\n");
+  });
+});
+
 describe("frontmatter", () => {
   const render = createRenderer();
   const env = { path: "projects/Garden plan", notes: NOTES, now: new Date(2026, 11, 10) };

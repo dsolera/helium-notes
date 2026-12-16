@@ -200,6 +200,11 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     );
   };
 
+  // An empty item at the end of a list (`- `, `1. `, or `- [ ]` with nothing after it: often what
+  // Enter leaves when a note is left mid-list) is not shown; a list of only those, not at all.
+  // Only in view: the note keeps the line, and items inside a list stay as written.
+  md.core.ruler.push("trailing_empty_items", (state) => dropTrailingEmptyItems(state.tokens));
+
   // Every block (paragraph, heading, list item, table row, quote, code) carries the source line
   // it starts on, from 0, so a link to a line (`#L23`) can scroll to it (note-view.ts).
   md.core.ruler.push("source_lines", (state) => {
@@ -222,6 +227,43 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   });
 
   return (source, env) => md.render(source, { ...env });
+}
+
+/** Whether the tokens inside a list item show nothing: no text, at most a task's empty box. */
+function emptyItem(inside: Token[]): boolean {
+  if (!inside.length) return true;
+  if (inside.length !== 3 || inside[0]!.type !== "paragraph_open" || inside[1]!.type !== "inline") return false;
+  return (inside[1]!.children ?? []).every(
+    (c) => (c.type === "text" && !c.content.trim()) || (c.type === "html_inline" && c.content.includes("task-checkbox")) || c.type === "softbreak",
+  );
+}
+
+/**
+ * Takes out the empty items at the end of each list (emptyItem), innermost lists first so a
+ * list's last item emptied that way counts too; a list left with no items goes as well.
+ */
+export function dropTrailingEmptyItems(tokens: Token[]): void {
+  // Forward: an inner list closes before the list holding it.
+  for (let close = 0; close < tokens.length; close++) {
+    const t = tokens[close]!;
+    if (t.type !== "bullet_list_close" && t.type !== "ordered_list_close") continue;
+    // Its items, from the last: list_item_open … list_item_close at the level below the list.
+    let end = close;
+    while (tokens[end - 1]?.type === "list_item_close") {
+      const itemClose = end - 1;
+      let itemOpen = itemClose - 1;
+      while (!(tokens[itemOpen]!.type === "list_item_open" && tokens[itemOpen]!.level === tokens[itemClose]!.level)) itemOpen--;
+      if (!emptyItem(tokens.slice(itemOpen + 1, itemClose))) break;
+      tokens.splice(itemOpen, itemClose - itemOpen + 1);
+      end = itemOpen;
+    }
+    // No item left: the list goes too, and the next token is where it was.
+    const open = end - 1;
+    if (tokens[open]?.type === "bullet_list_open" || tokens[open]?.type === "ordered_list_open") {
+      tokens.splice(open, 2);
+      close = open - 1;
+    } else close = end;
+  }
 }
 
 /** `slug`, or the first of `slug-1`, `slug-2`… not in `used` (which it joins), as GitHub numbers them. */
