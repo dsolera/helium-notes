@@ -299,14 +299,16 @@ html:has(.menu:popover-open) {
 /*
  * The page's own buttons (Edit, Done) act on what is shown; Home, Search, New, Today and the menu move
  * around the app. A gap between the two groups, with a short line in its middle, tells them
- * apart. Only on wider screens: on phones the navigation buttons are in the bottom bar.
+ * apart. Only on wider screens: on phones the navigation buttons are in the bottom bar. Not
+ * after Help while editing (header.ts), which is hidden by a rule rather than `hidden` on pages
+ * without a button of their own (search, settings): the line would divide nothing there.
  */
-.topbar-row > .icon-button:not(.nav-button, [hidden]) + .nav-button {
+.topbar-row > .icon-button:not(.nav-button, .editing-help, [hidden]) + .nav-button {
   position: relative;
   margin-left: 1rem;
 }
 
-.topbar-row > .icon-button:not(.nav-button, [hidden]) + .nav-button::before {
+.topbar-row > .icon-button:not(.nav-button, .editing-help, [hidden]) + .nav-button::before {
   content: "";
   position: absolute;
   top: 50%;
