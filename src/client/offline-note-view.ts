@@ -6,6 +6,7 @@ import { addCopyButtons } from "./code-copy";
 import { zoomableImages } from "./zoom";
 import { drawDiagramsWhenOn } from "./diagram-switch";
 import { renderMathWhenOn } from "./math-switch";
+import { drawIcons } from "./icon-draw";
 import { changedWhen } from "./changed-when";
 import { h } from "./dom";
 import { noteFolder, noteName } from "../shared/links";
@@ -37,6 +38,7 @@ export async function keptNoteBody(path: string, retry: () => void): Promise<HTM
   addCopyButtons(article);
   zoomableImages(article);
   renderMathWhenOn(article);
+  drawIcons(article);
   if (article.querySelector("pre > code[class*='language-']")) {
     import("./code-highlight").then(
       (m) => m.highlightCodeBlocks(article),

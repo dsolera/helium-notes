@@ -44,3 +44,14 @@ test("icons: Font Awesome Free names pass, in labels and icon shapes; a misspelt
     'Diagram at line 1: no icon set "logos" (logos:aws): only Font Awesome Free, as fa, fas (solid), far (regular) and fab (brands).',
   ]);
 });
+
+test("icons written as in the text: icon:car in labels and icon shapes, /outline from the regular set", async () => {
+  const good = '```mermaid\nflowchart LR\n  A[icon:car Car] --> B["icon:bell/outline Bell"] --> C[icon:github]\n  E@{ icon: "icon:tree", label: "Tree" }\n```';
+  expect(await checkDiagrams(good)).toEqual([]);
+  const bad = '```mermaid\nflowchart LR\n  A[icon:carr] --> B[icon:car/outline]\n  E@{ icon: "icon:treee" }\n```';
+  expect(await checkDiagrams(bad)).toEqual([
+    "Diagram at line 1: no icon icon:carr in Font Awesome Free 7.",
+    "Diagram at line 1: icon:car/outline: car has no outline style in Font Awesome Free 7, write icon:car.",
+    "Diagram at line 1: no icon icon:treee in Font Awesome Free 7.",
+  ]);
+});

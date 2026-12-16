@@ -242,7 +242,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * **Off unless turned on** in `config.yaml` (`mermaid.enabled: true`), read again at every use, or with its switch on the Settings page. The notes are the same either way: off, the blocks are code blocks.
     * On, view mode draws each block as its diagram, in the app's colours for the theme in use (drawn again when it changes) and in its one font, at its own size, shrunk to the column when wider (never enlarged), and opened full screen to zoom and pan (50). Mermaid's code is loaded only for a note with a diagram.
     * A diagram Mermaid cannot read stays a code block, with Mermaid's message under it. Offline, without Mermaid's code, every diagram is a code block.
-    * **Icons:** Font Awesome Free (solid, regular and brands), bundled, in Mermaid's syntax: `fa:fa-car` in a label (`fa` and `fas` solid, `far` regular, `fab` brands; `fa` also finds a brand, `fa:fa-github`), or an icon shape, `A@{ icon: "fa:car", label: "Car" }`. An icon that does not exist is left out.
+    * **Icons:** Font Awesome Free (solid, regular and brands), bundled, written as in the text (51): `icon:car` or `icon:bell/outline` in a label, or an icon shape, `A@{ icon: "icon:car", label: "Car" }`. Mermaid's own syntax works too: `fa:fa-car` in a label (`fa` and `fas` solid, `far` regular, `fab` brands; `fa` also finds a brand, `fa:fa-github`), `A@{ icon: "fa:car" }` for a shape. An icon that does not exist is left out. Icons are suggested in a diagram as in the text (51).
     * Nothing in a diagram puts styles or scripts into the page, or loads anything but an image it names, as a Markdown image would (8): labels keep only a few formatting tags (`<b>`, `<i>`, `<br>` and the like, and Mermaid's Markdown strings) and icons, any other HTML being removed with its text kept; links cannot run scripts; and the settings a diagram may carry (`%%{init}%%`, `config:`) cannot change the labels, what they may hold, the theme, the colours or the font.
     * The source is coloured in the editor's fences and in a code block not drawn (8), and `mermaid` is suggested after a fence.
     * Through MCP (42), while on, the instructions say how to write a diagram and its icons, and creating, replacing or adding to a note answers `warnings` for each diagram Mermaid cannot read, and for each icon that does not exist: the line of its opening fence and what is wrong. The note is saved anyway. Only the syntax is checked; a few mistakes show only when the diagram is drawn.
@@ -310,6 +310,18 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * The viewer has a **× button** in its top corner that closes it, as Escape does, and along the bottom − (zoom out), the zoom in % (a tap switches between fitted and 100%) and + (zoom in). Keys: + and − zoom, 0 fits, 1 shows at 100%, the arrows pan.
     * While an image or a diagram is shrunk, a **Zoom button** in its top-right corner says it can be opened (a tap anywhere on it does the same).
     * An image inside a link is not opened: a tap follows the link. Images keep their full resolution in the viewer; diagrams stay sharp at any zoom, and follow a change of theme while open.
+
+### Icons
+
+*Built (0.103.0). The design is in [decisions.md](decisions.md), "Icons in notes".*
+
+51. **Icons** from Font Awesome Free (the same bundled sets as diagrams, 46) can be put in a note's text, to mark a heading, a task or a line at a glance.
+    * Written `icon:` and Font Awesome's own name, as it is: `icon:car`, `icon:cart-shopping`, `icon:github` (the solid style, else a brand). `icon:bell/outline` is the outline style (Font Awesome's regular), for the icons that have one. The prefix is Markling's, so a note names no icon library. Names are lowercase letters and digits joined by `-`.
+    * Read anywhere text is: paragraphs, headings, tasks, tables, quotes and a link's text. Not inside a word, a path or an address (`favicon:x`, `a/icon:x`), nor in code, and `icon\:car` is the text itself. Not in list blocks (49), whose items are plain text, nor in note names, tags or attribute values.
+    * Drawn in view mode (and in a version from the history, 47) one line high, in the colour of the text around it, as part of the line. An icon adds no text: not to a heading's anchor or the table of contents, nor to the word count, a search or a task's text.
+    * A name that does not exist shows as written, underlined, with the reason on hover; so do all icons offline before their set was first loaded on that device (after that, the service worker keeps it).
+    * **Suggestions** while editing: right after `icon:`, the icons, each drawn beside its name, narrowing as more is typed, found by their name, a word of it, or Font Awesome's own search terms and old names (`money` offers `dollar-sign`); each icon with an outline style is offered that way right after itself, and after `/` only those. In a ```` ```mermaid ```` block too, never in other code. `icon:` is coloured in the editor.
+    * Through MCP (42), the instructions say how to write an icon, and creating, replacing or adding to a note answers `warnings` for each icon that does not exist, with its line; the note is saved anyway.
 
 ## Technical requirements
 

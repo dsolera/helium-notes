@@ -355,7 +355,7 @@ describe("diagrams", () => {
     expect(client.getInstructions()).not.toContain("mermaid");
     const made = await call(client, "create_note", { path: "Plan", content: BROKEN });
     expect(made.warnings).toBeUndefined();
-    expect((await client.listTools()).tools.some((t) => t.description?.includes("Font Awesome"))).toBe(false);
+    expect((await client.listTools()).tools.some((t) => t.description?.includes("```mermaid"))).toBe(false);
   });
 
   test("on: the instructions say how to write one, and a write answers what Mermaid cannot read, saving the note anyway", async () => {
@@ -363,7 +363,7 @@ describe("diagrams", () => {
     expect((await connect(makeToken("read"))).getInstructions()).toContain("```mermaid");
     const client = await connect(makeToken("write"));
     // Said in the write tools too, for clients that do not show the instructions: icons included.
-    const described = (await client.listTools()).tools.filter((t) => t.description?.includes("fa:fa-car")).map((t) => t.name);
+    const described = (await client.listTools()).tools.filter((t) => t.description?.includes('A@{ icon: "icon:car" }')).map((t) => t.name);
     expect(described.sort()).toEqual(["append_to_journal", "create_note", "edit_note"]);
     const made = await call(client, "create_note", { path: "Plan", content: BROKEN });
     expect(made.warnings).toHaveLength(1);
@@ -376,6 +376,22 @@ describe("diagrams", () => {
     // Appended text: its lines counted in the text added.
     const added = await call(client, "edit_note", { path: "Flow", append: "More:\n```mermaid\nflowchat LR\n```\n" });
     expect(added.warnings).toEqual([expect.stringMatching(/^Diagram at line 2 of the text added: No diagram type detected/)]);
+  });
+});
+
+describe("icons", () => {
+  test("always said, and a write answers the names that do not exist, saving the note anyway", async () => {
+    await writeFile(join(dataDir, "config.yaml"), "mcp:\n  enabled: true\n");
+    expect((await connect(makeToken("read"))).getInstructions()).toContain("icon:bell/outline");
+    const client = await connect(makeToken("write"));
+    const described = (await client.listTools()).tools.filter((t) => t.description?.includes("Icons: icon:car")).map((t) => t.name);
+    expect(described.sort()).toEqual(["append_to_journal", "create_note", "edit_note"]);
+    const content = "# icon:seedling Garden\n\n- [ ] icon:cart-shoping Buy\n";
+    const made = await call(client, "create_note", { path: "Garden icons", content });
+    expect(made.warnings).toEqual(["Icon at line 3: no icon icon:cart-shoping in Font Awesome Free 7."]);
+    expect(await Bun.file(join(dataDir, "notes", "Garden icons.md")).text()).toBe(content);
+    const added = await call(client, "edit_note", { path: "Garden icons", append: "icon:bell/outline icon:car/outline\n" });
+    expect(added.warnings).toEqual([expect.stringMatching(/^Icon at line 1 of the text added: icon:car\/outline: car has no outline style/)]);
   });
 });
 

@@ -7,7 +7,7 @@
  *
  * Nothing in a diagram may put styles, scripts or requests of its own into the page (decisions.md,
  * "Mermaid diagrams"): `securityLevel: "strict"` (no scripts, no `javascript:` links); labels in
- * HTML, which Font Awesome icons need (diagram-icons.ts), but sanitized by Mermaid's DOMPurify with
+ * HTML, which Font Awesome icons need (shared/icons.ts), but sanitized by Mermaid's DOMPurify with
  * our allowlist (LABEL_HTML: a few formatting tags and an icon's SVG paths; no `style`, `src` or
  * `href`); and the settings a diagram could change with `%%{init}%%` or `config:` locked
  * (`secure`): labels, sanitizing, CSS, theme and font are Markling's. The SVG Mermaid answers is
@@ -22,7 +22,7 @@ import DOMPurify from "dompurify";
 import mermaid from "mermaid";
 import { blockLanguage } from "./code-highlight";
 import { diagramError, isDiagramFence } from "../shared/diagrams";
-import { ICON_PREFIXES, iconSet } from "../shared/diagram-icons";
+import { diagramSource, ICON_PREFIXES, iconSet } from "../shared/icons";
 import { diagramRedrawn, zoomableDiagram } from "./zoom";
 
 /** Settings a diagram cannot change: Mermaid's own list, then those that would let it restyle the page or carry HTML. */
@@ -80,7 +80,8 @@ DOMPurify.addHook("uponSanitizeAttribute", (_node, data) => {
   if ((data.attrName === "class" && data.attrValue !== "label-icon") || /url\s*\(/i.test(data.attrValue)) data.keepAttr = false;
 });
 
-// Font Awesome Free, each set loaded the first time a diagram names one of its icons.
+// Font Awesome Free, each set loaded the first time a diagram names one of its icons (`icon:car`
+// is rewritten to `fa:fa-car` before drawing, svgFor).
 mermaid.registerIconPacks(ICON_PREFIXES.map((name) => ({ name, loader: () => iconSet(name) })));
 
 /** The app's colours (styles.css), resolved for the theme in use: `light-dark()` read through an element. */
@@ -248,7 +249,8 @@ async function svgFor(source: string): Promise<string> {
     const key = `${configure()}\n${source}`;
     const kept = drawn.get(key);
     if (kept !== undefined) return kept;
-    const { svg } = await mermaid.render(`markling-diagram-${++count}`, source);
+    // Markling's `icon:` written in Mermaid's own syntax (shared/icons.ts).
+    const { svg } = await mermaid.render(`markling-diagram-${++count}`, diagramSource(source));
     if (drawn.size >= MAX_KEPT) drawn.delete(drawn.keys().next().value!);
     drawn.set(key, svg);
     return svg;

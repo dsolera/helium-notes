@@ -3,6 +3,7 @@ import { addCopyButtons } from "./code-copy";
 import { zoomableImages } from "./zoom";
 import { drawDiagramsWhenOn } from "./diagram-switch";
 import { renderMathWhenOn } from "./math-switch";
+import { drawIcons } from "./icon-draw";
 import { field, h } from "./dom";
 import { foldChevron } from "./fold";
 import { folderOptions, suggestFolders } from "./folder-suggest";
@@ -556,6 +557,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     addCopyButtons(article);
     zoomableImages(article);
     renderMathWhenOn(article);
+    drawIcons(article);
     if (article.querySelector("pre > code[class*='language-']")) {
       import("./code-highlight").then(
         (m) => m.highlightCodeBlocks(article),

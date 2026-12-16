@@ -36,4 +36,10 @@ describe("plainHeadingText", () => {
     expect(plainHeadingText("# See [the guide](https://x.y) and [[Notes#Part|part]]")).toBe("See the guide and part");
     expect(plainHeadingText("#")).toBe("");
   });
+
+  test("drops icons, as view mode shows no text for them", () => {
+    expect(plainHeadingText("## icon:seedling Garden plan")).toBe("Garden plan");
+    expect(plainHeadingText("## Plan icon:bell/outline")).toBe("Plan");
+    expect(plainHeadingText("## favicon:x")).toBe("favicon:x");
+  });
 });

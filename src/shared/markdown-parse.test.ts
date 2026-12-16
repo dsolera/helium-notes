@@ -231,3 +231,11 @@ describe("frontmatter", () => {
     expect(note.tags.map((t) => t.tag)).toEqual(["tag"]);
   });
 });
+
+describe("icons", () => {
+  test("add no text, to the note or a task", () => {
+    const { text, tasks } = extract("icon:seedling Plan\n\n- [ ] icon:cart-shopping Buy icon:bell/outline compost\n");
+    expect(text).toBe("Plan\nBuy compost");
+    expect(tasks[0]!.text).toBe("Buy compost");
+  });
+});

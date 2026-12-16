@@ -1,5 +1,6 @@
 import { ensureSyntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
+import { ICON_PATTERN } from "../shared/icons";
 
 /**
  * The headings of the note being edited, from the editor's syntax tree, for the table of contents
@@ -15,7 +16,10 @@ export interface OutlineHeading {
   top: boolean;
 }
 
-/** The heading's text as view mode shows it: without its marks, emphasis, code and link syntax. */
+/**
+ * The heading's text as view mode shows it: without its marks, emphasis, code and link syntax,
+ * and icons (`icon:car`), which add no text there.
+ */
 export function plainHeadingText(source: string): string {
   return source
     .replace(/^\s*#{1,6}(?:[ \t]+|$)/, "")
@@ -23,6 +27,7 @@ export function plainHeadingText(source: string): string {
     .replace(/!?\[\[([^\]|]*)\|([^\]]*)\]\]/g, "$2")
     .replace(/!?\[\[([^\]]*)\]\]/g, "$1")
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(ICON_PATTERN, "")
     .replace(/(\*\*|__|~~|==|\*|`)/g, "")
     .trim();
 }

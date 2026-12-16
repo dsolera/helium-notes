@@ -3,7 +3,7 @@
  * same answer and can fix it: it cannot see the note drawn. Only the syntax is checked, with
  * Mermaid's own parser; a few mistakes show only when a diagram is drawn (a gantt task's date),
  * and some draw wrongly without any error. Icons are checked too: a name not in Font Awesome Free
- * is drawn as nothing (diagram-icons.ts). A note is always saved, checked or not: the file is
+ * is drawn as nothing (shared/icons.ts). A note is always saved, checked or not: the file is
  * the source of truth, and the diagram shows as code until it is fixed.
  *
  * Mermaid is loaded the first time a write holds a diagram while `mermaid.enabled` is on (about
@@ -15,7 +15,7 @@
 import DOMPurify from "dompurify";
 import { createParser } from "../shared/markdown-parse";
 import { diagramBlocks, diagramError } from "../shared/diagrams";
-import { iconNames, iconProblem } from "../shared/diagram-icons";
+import { diagramSource, iconNames, iconProblem } from "../shared/icons";
 
 type Mermaid = (typeof import("mermaid"))["default"];
 
@@ -62,7 +62,7 @@ export async function checkDiagrams(text: string): Promise<string[]> {
   const out: string[] = [];
   for (const block of blocks) {
     try {
-      await serially(() => mermaid.parse(block.source));
+      await serially(() => mermaid.parse(diagramSource(block.source)));
     } catch (err) {
       out.push(`Diagram at line ${block.line}: ${diagramError(err)}`);
     }

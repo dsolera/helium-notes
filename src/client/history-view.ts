@@ -11,6 +11,7 @@ import { api, ApiError, errorMessage } from "./api";
 import { restoreError, restoreFromBin, restoredText, restoreOrphan } from "./bin-restore";
 import { h } from "./dom";
 import { createRenderer } from "./markdown";
+import { drawIcons } from "./icon-draw";
 import { showToast } from "./toast";
 import { diffLines } from "../shared/line-diff";
 import { noteFolder, noteName, noteUrl } from "../shared/links";
@@ -268,10 +269,11 @@ export function historyView(ctx: ViewContext): View {
       const article = h("article", { class: "markdown" });
       // Safe: the renderer escapes all text and drops raw HTML (markdown.ts). Fenced blocks are
       // shown as written: a widget would list today's notes, not the version's, and diagrams,
-      // formulas and coloured code are not drawn here.
+      // formulas and coloured code are not drawn here. Icons are, as part of the text.
       article.innerHTML = render(text, { path, notes, files, fencesAsWritten: true });
       article.querySelectorAll<HTMLInputElement>(".task-checkbox").forEach((b) => (b.disabled = true));
       shown.replaceChildren(article);
+      drawIcons(article);
     }
 
     function showChanges(): void {

@@ -7,12 +7,13 @@ import { widgetKind } from "./widgets";
 import { isListFence, parseListLine } from "./list-block";
 import { taskState, type TaskState } from "./task-state";
 import { mathBlockRule, mathInlineRule } from "./math";
+import { iconAt } from "./icons";
 
 /**
  * The Markdown parser shared by the client (rendering, markdown.ts) and the server (the index):
  * CommonMark plus GFM (tables, strikethrough, autolinks, task lists), with wikilinks, embeds
  * (`![[file]]`), hashtags,
- * attributes (`[name: value]`) and `==highlights==`. A new line inside a paragraph is a line break (`breaks`). Raw HTML is
+ * attributes (`[name: value]`), icons (`icon:car`, icons.ts) and `==highlights==`. A new line inside a paragraph is a line break (`breaks`). Raw HTML is
  * not parsed as HTML (`html: false`), so it is shown as text, except a few tags (html-tags.ts):
  * `html_tag` tokens for the inline ones, `details_*` and `summary_*` for folded sections, and
  * `html_comment`. Each must be closed (inline ones in their paragraph) or it is text again.
@@ -26,6 +27,7 @@ export function createParser() {
   md.inline.ruler.before("link", "wikilink", wikilinkRule);
   md.inline.ruler.before("link", "hashtag", hashtagRule);
   md.inline.ruler.before("link", "attribute", attributeRule);
+  md.inline.ruler.before("linkify", "icon", iconRule);
   md.inline.ruler.before("emphasis", "mark", markTokenize);
   md.inline.ruler2.before("emphasis", "mark", markPostProcess);
   md.inline.ruler.before("html_inline", "html_tag", htmlTagRule);
@@ -471,6 +473,28 @@ function hashtagRule(state: StateInline, silent: boolean): boolean {
   if (!tag || !/\D/.test(tag)) return false;
   if (!silent) state.push("hashtag", "", 0).meta = { tag, ...touching(state.src, start, start + 1 + tag.length) };
   state.pos = start + 1 + tag.length;
+  return true;
+}
+
+const COLON = 0x3a;
+
+/**
+ * Icons (Requirements: 51): `icon:car`, `icon:bell/outline` (icons.ts, iconAt, for the rule). The
+ * text rule reads `icon` as plain text up to the colon, where this rule takes it back, as
+ * markdown-it's linkify does with a scheme. Never inside code, escapes (`icon\:car`), wikilinks,
+ * tags or attributes, read by their own rules first. Allowed in a link's text. The token keeps
+ * the name and whether it is the outline style; it adds no text to the note (extractNote).
+ */
+function iconRule(state: StateInline, silent: boolean): boolean {
+  const pos = state.pos;
+  if (state.src.charCodeAt(pos) !== COLON || !state.pending.endsWith("icon")) return false;
+  const icon = iconAt(state.src, pos - 4);
+  if (!icon || icon.end > state.posMax) return false;
+  if (!silent) {
+    state.pending = state.pending.slice(0, -4);
+    state.push("icon", "", 0).meta = { name: icon.name, outline: icon.outline };
+  }
+  state.pos = icon.end;
   return true;
 }
 

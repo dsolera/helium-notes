@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { GFM, parser } from "@lezer/markdown";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import { getStyleTags, tags } from "@lezer/highlight";
-import { Attribute, Embed, Frontmatter, Hashtag, Highlight, HtmlTags, PlainCodeBlocks, TaskStates, Wikilink } from "./markdown-syntax";
+import { Attribute, Embed, Frontmatter, Hashtag, Highlight, HtmlTags, Icon, PlainCodeBlocks, TaskStates, Wikilink } from "./markdown-syntax";
 
 const md = parser.configure([GFM, Frontmatter, Highlight, Hashtag, Attribute, Wikilink, Embed, TaskStates, HtmlTags]);
 
@@ -282,4 +282,38 @@ test("the editor finds the same frontmatter as view mode, its marks and keys dim
     },
   });
   expect(marks).toEqual(["FrontmatterMark ---", "FrontmatterKey title:", "FrontmatterKey list:", "FrontmatterMark ---"]);
+});
+
+test("the editor finds the same icons as view mode", () => {
+  const withIcon = parser.configure([GFM, Frontmatter, Highlight, Hashtag, Icon, Attribute, Wikilink, Embed, TaskStates, HtmlTags]);
+  const editorIcons = (src: string) => {
+    const found: string[] = [];
+    withIcon.parse(src).iterate({
+      enter(node) {
+        if (node.name === "Icon") found.push(src.slice(node.from, node.to));
+      },
+    });
+    return found;
+  };
+  const viewIcons = (src: string) => {
+    const found: string[] = [];
+    for (const block of createParser().parse(src, {})) {
+      for (const t of block.children ?? []) {
+        const meta = t.meta as { name: string; outline: boolean } | null;
+        if (t.type === "icon") found.push(`icon:${meta!.name}${meta!.outline ? "/outline" : ""}`);
+      }
+    }
+    return found;
+  };
+  const cases = [
+    "Buy icon:cart-shopping and icon:bell/outline.",
+    "## icon:seedling Plan",
+    "- [ ] icon:car **icon:star** [icon:github x](https://a.b)",
+    "favicon:x a/icon:x #icon:x icon:X icon:x- icon:x/bold",
+    "`icon:code` icon\\:escaped",
+    "```\nicon:fenced\n```",
+    "| icon:cell |\n| - |",
+  ];
+  for (const src of cases) expect(editorIcons(src)).toEqual(viewIcons(src));
+  expect(editorIcons("a icon:car b")).toEqual(["icon:car"]);
 });

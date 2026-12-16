@@ -115,7 +115,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Diagrams (built)
 
-46. ```` ```mermaid ```` blocks drawn as Mermaid diagrams in view mode, opt-in (`mermaid.enabled`, or its Settings switch; off, code blocks; the files the same): app colours by theme, the one font, shrunk to the column, never enlarged, opening full screen (50); Font Awesome Free icons (`fa:fa-car`, `fab:`, `far:`, icon shapes); unreadable or offline, the code with Mermaid's message; labels keep a few formatting tags and icons, no styles, scripts or loads from a diagram, its settings unable to change labels, theme or font; source coloured in the editor. Through MCP, instructions say how, and writes answer `warnings` (fence line, message; unknown icons too), saving anyway. Built (0.82.0; icons 0.82.1).
+46. ```` ```mermaid ```` blocks drawn as Mermaid diagrams in view mode, opt-in (`mermaid.enabled`, or its Settings switch; off, code blocks; the files the same): app colours by theme, the one font, shrunk to the column, never enlarged, opening full screen (50); Font Awesome Free icons written as in the text (`icon:car`, `icon:bell/outline`, 51) or Mermaid's (`fa:fa-car`, `fab:`, `far:`), in labels and icon shapes; unreadable or offline, the code with Mermaid's message; labels keep a few formatting tags and icons, no styles, scripts or loads from a diagram, its settings unable to change labels, theme or font; source coloured in the editor. Through MCP, instructions say how, and writes answer `warnings` (fence line, message; unknown icons too), saving anyway. Built (0.82.0; icons 0.82.1).
 
 ### History and the bin (built)
 
@@ -132,6 +132,10 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 ### Zooming images and diagrams (built)
 
 50. View mode: images and diagrams shrunk to the column, never enlarged; a tap opens one full screen, fitted: drag pans, pinch and the wheel zoom at the point, double tap switches fitted/100%, up to 400%; × closes (Escape too), − % + along the bottom; keys + − 0 1 and arrows. A Zoom button in the corner while shrunk. Images in links follow the link. Built (0.101.0).
+
+### Icons (built)
+
+51. Font Awesome Free icons in a note's text: `icon:car` (solid, else brands), `icon:bell/outline` (regular), Font Awesome's names as they are, Markling's own prefix. In paragraphs, headings, tasks, tables, quotes, link text; not in words, paths, addresses, code, list blocks, names, tags or attribute values; `icon\:car` is text. Drawn in view mode and history, one line high, in the text's colour; no text added (anchors, table of contents, word count, search, task text). Unknown names, or offline before the set was first loaded, shown as written, underlined, reason on hover. Editor: `icon:` coloured; suggestions after `icon:` with each icon drawn, by name, word of the name, or Font Awesome's search terms and old names; `/outline` after each icon that has it, only those after `/`; in ```` ```mermaid ```` blocks too, not other code. MCP: instructions, `warnings` for unknown icons (line), saving anyway. Built (0.103.0).
 
 ## Technical requirements
 

@@ -1,6 +1,6 @@
 {
   "name": "markling",
-  "version": "0.102.3",
+  "version": "0.103.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -40,6 +40,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@fortawesome/fontawesome-free": "^7.3.1",
     "@iconify/types": "^2.0.0",
     "@modelcontextprotocol/client": "^2.5.0",
     "@types/bun": "^1.4.5",

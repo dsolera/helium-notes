@@ -4,6 +4,7 @@ import type { BlockContext, Element, MarkdownConfig } from "@lezer/markdown";
 import { readFrontmatter } from "../shared/frontmatter";
 import { commentLength, detailsOpenLine, INLINE_TAGS, inlineTag, isDetailsClose, summaryLine } from "../shared/html-tags";
 import { inlineMathEnd } from "../shared/math";
+import { iconAt } from "../shared/icons";
 
 /** Text inside `==highlight==`. */
 export const highlightTag = Tag.define();
@@ -100,6 +101,29 @@ export const Hashtag: MarkdownConfig = {
         const tag = TAG_BODY.exec(cx.slice(pos + 1, cx.end))?.[0].replace(/[/-]+$/, "");
         if (!tag || !/\D/.test(tag)) return -1;
         return cx.addElement(cx.elt("Hashtag", pos, pos + 1 + tag.length));
+      },
+    },
+  ],
+};
+
+/** An icon, `icon:car`. */
+export const iconTag = Tag.define();
+
+/**
+ * `icon:car` and `icon:bell/outline` for the editor's Markdown parser, with view mode's rule
+ * (iconAt in icons.ts, markdown-parse.ts): not inside a word, a path or an address. Code and
+ * escapes (`icon\:car`) are parsed by their own rules first.
+ */
+export const Icon: MarkdownConfig = {
+  defineNodes: [{ name: "Icon", style: iconTag }],
+  parseInline: [
+    {
+      name: "Icon",
+      parse(cx, next, pos) {
+        if (next !== 105 || cx.slice(pos, pos + 5) !== "icon:") return -1;
+        const text = cx.slice(cx.offset, cx.end);
+        const icon = iconAt(text, pos - cx.offset);
+        return icon ? cx.addElement(cx.elt("Icon", pos, cx.offset + icon.end)) : -1;
       },
     },
   ],

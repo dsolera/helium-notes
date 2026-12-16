@@ -46,13 +46,14 @@ import { hangingIndentPlugin } from "./editor-indent";
 import { noteSpacingPlugin } from "./editor-spacing";
 import { htmlToMarkdown } from "./paste-html";
 import { linkCompletion } from "./link-completion";
+import { iconCompletion, iconOption } from "./icon-completion";
 import { boldMarks } from "./editor-bold";
 import { knownJournal } from "./journal";
 import { placeholderCompletion, placeholderMarks } from "./placeholder-completion";
 import { tagCompletion, type TagCount } from "./tag-completion";
 import { changedRange } from "./text-diff";
 import { fenceLanguage, NOTE_SYNTAX } from "./markdown-code";
-import { attributeCloseTag, attributeNameTag, attributeOpenTag, attributeTag, Frontmatter, hashtagTag, highlightTag, mathTag } from "./markdown-syntax";
+import { attributeCloseTag, attributeNameTag, attributeOpenTag, attributeTag, Frontmatter, hashtagTag, highlightTag, iconTag, mathTag } from "./markdown-syntax";
 
 /** The actions of the formatting toolbar. */
 export type EditorAction =
@@ -244,6 +245,8 @@ const highlight = HighlightStyle.define([
   { tag: t.monospace, backgroundColor: "var(--code-bg)", borderRadius: "0.25rem" },
   // Math (Requirements: 48): its TeX in a code colour, the dollars dimmed (processingInstruction).
   { tag: mathTag, color: "var(--code-number)" },
+  // Icons (Requirements: 51): in the accent colour, as written; drawn in view mode only.
+  { tag: iconTag, color: "var(--accent)" },
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: "var(--muted)" },
   { tag: t.quote, color: "var(--muted)" },
 ]);
@@ -290,6 +293,8 @@ const theme = EditorView.theme({
   ".cm-completionDetail": { fontStyle: "normal", color: "var(--muted)", fontSize: "0.875rem", whiteSpace: "normal", textAlign: "right", minWidth: "0" },
   "li[aria-selected] .cm-completionDetail": { color: "inherit" },
   ".cm-completionMatchedText": { textDecoration: "none", fontWeight: "var(--weight-strong)" },
+  // An icon suggestion's icon (icon-completion.ts), a little larger than the text, in its colour.
+  ".cm-completionIcon-svg": { display: "inline-flex", justifyContent: "center", width: "1.5em", fontSize: "1.25em", flex: "none" },
   // Find (editor-find.ts): the matches, the current one, and the part "In selection" searches.
   // A theme's rules take precedence over the base theme's, CodeMirror's own colours for these.
   ".cm-searchMatch": { backgroundColor: "var(--find-bg)", borderRadius: "0.125rem" },
@@ -458,7 +463,8 @@ export function createEditor(
         // the notes and files (link-completion.ts). After a list marker and [, the task boxes
         // (task-completion.ts). In a [due: …] value, dates (due-completion.ts); in [repeat: …],
         // the rules, and a dialog for others (repeat-completion.ts). On a fenced block's opening
-        // line, the widgets and their settings (widget-completion.ts).
+        // line, the widgets and their settings (widget-completion.ts). After icon:, the icons
+        // (icon-completion.ts).
         autocompletion({
           override: [
             ...(options.template ? [placeholderCompletion] : []),
@@ -467,6 +473,7 @@ export function createEditor(
             repeatCompletion,
             widgetCompletion(options.path ?? ""),
             tagCompletion(() => api<{ tags: TagCount[] }>("GET", "/api/tags").then((r) => r.tags)),
+            iconCompletion(),
             linkCompletion(options.path ?? "", () =>
               api<{ notes: { path: string }[]; files?: string[] }>("GET", "/api/notes").then((r) => ({
                 notes: r.notes.map((n) => n.path),
@@ -476,6 +483,8 @@ export function createEditor(
             ),
           ],
           icons: false,
+          // An icon suggestion shows its icon before its name (icon-completion.ts).
+          addToOptions: [{ render: iconOption, position: 20 }],
         }),
         // Blank lines and headings spaced as in view mode (editor-spacing.ts).
         noteSpacingPlugin,

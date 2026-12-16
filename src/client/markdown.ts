@@ -100,6 +100,15 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     return `<a href="${md.utils.escapeHtml(tagUrl(tag))}" class="hashtag${touchClasses(sides)}" data-nav>#${md.utils.escapeHtml(tag)}</a>`;
   };
 
+  // An icon (Requirements: 51): an empty place one line high, which icon-draw.ts fills with the
+  // icon's SVG once its set is loaded, or with the text as written when it cannot (an unknown
+  // name, offline). Empty until then, so the table of contents and the word count leave it out.
+  md.renderer.rules.icon = (tokens, idx) => {
+    const { name, outline } = tokens[idx]!.meta as { name: string; outline: boolean };
+    const label = md.utils.escapeHtml(name.replaceAll("-", " ") + (outline ? " outline" : ""));
+    return `<span class="icon" data-icon="${md.utils.escapeHtml(name)}"${outline ? ` data-outline=""` : ""} role="img" aria-label="${label}"></span>`;
+  };
+
   // Math (Requirements: 48): written as typed, with its TeX for math-render.ts, which typesets it
   // while `math.enabled` is on; off, offline or unreadable, the source stays (styles.css keeps a
   // display formula's lines).

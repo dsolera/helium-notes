@@ -98,29 +98,38 @@ Each answers the note's path and its new `version`. Every change goes through th
 
 A note's `version` changes with its content; `edit_note`, `rename_note` and `delete_note` need it back, so they never overwrite a change made meanwhile. Refusals (no such note, an empty search, a search asking for notes and tasks at once) come back as tool errors with a sentence saying what to do.
 
-### Diagrams and icons
+### Icons
 
-While diagrams are on (Settings → Notes → Diagrams, or `mermaid.enabled` in `config.yaml`; README, "Diagrams"), an agent can draw **Mermaid diagrams** in the notes it writes, with **Font Awesome Free icons**. The server's instructions say how (the diagram types, which tags labels keep, how to write icons, that Markling sets the theme and font), and so do the descriptions of `create_note`, `edit_note` and `append_to_journal`, as some clients do not show the instructions to the model. While diagrams are off, nothing is said about them.
+Whatever else is on, an agent can put **Font Awesome Free icons** in a note's text (README, "Icons"): `icon:car` (a solid icon, or the brand of that name: `icon:github`), `icon:bell/outline` (the outline style, where the icon has one), by Font Awesome's own names ([the free icons](https://fontawesome.com/search?ic=free)). The server's instructions say so, as do the descriptions of `create_note`, `edit_note` and `append_to_journal`. Each icon written in the text is looked up, and a name that does not exist comes back in `warnings`, once, with its line; the note is saved anyway:
 
-Icons are Font Awesome Free 7, bundled in Markling, in Mermaid's own syntax:
+```json
+{ "path": "Plan", "version": "…", "modified": "…",
+  "warnings": ["Icon at line 3: no icon icon:cart-shoping in Font Awesome Free 7."] }
+```
+
+### Diagrams
+
+While diagrams are on (Settings → Notes → Diagrams, or `mermaid.enabled` in `config.yaml`; README, "Diagrams"), an agent can draw **Mermaid diagrams** in the notes it writes, with the same icons. The server's instructions say how (the diagram types, which tags labels keep, how to write icons, that Markling sets the theme and font), and so do the descriptions of `create_note`, `edit_note` and `append_to_journal`, as some clients do not show the instructions to the model. While diagrams are off, nothing is said about them.
+
+Icons are written as in the text, and Mermaid's own syntax works too:
 
 | Write | Draws |
 |---|---|
-| `fa:fa-car`, `fas:fa-car` | a solid icon, in a label (`fa` also finds brands: `fa:fa-github`) |
-| `far:fa-bell` | a regular (outlined) icon |
-| `fab:fa-github` | a brand's icon |
-| `A@{ icon: "fa:tree", label: "Tree" }` | a node that is the icon, with its label under it |
+| `icon:car`, `fa:fa-car`, `fas:fa-car` | a solid icon, in a label (`icon:` and `fa` also find brands: `fa:fa-github`) |
+| `icon:bell/outline`, `far:fa-bell` | a regular (outlined) icon |
+| `icon:github`, `fab:fa-github` | a brand's icon |
+| `A@{ icon: "icon:tree", label: "Tree" }`, `A@{ icon: "fa:tree" }` | a node that is the icon, with its label under it |
 
 ````markdown
 ```mermaid
 flowchart LR
-  Me[fa:fa-user Me] -->|pushes| Repo[fab:fa-github Repository]
-  Repo --> CI@{ icon: "fa:gears", label: "Build" }
-  CI --> Bell[far:fa-bell Notification]
+  Me[icon:user Me] -->|pushes| Repo[icon:github Repository]
+  Repo --> CI@{ icon: "icon:gears", label: "Build" }
+  CI --> Bell[icon:bell/outline Notification]
 ```
 ````
 
-The names are Font Awesome's ([the free icons](https://fontawesome.com/search?ic=free)). The Pro sets (`fal:`, `fak:`) and other icon sets (`logos:`) are not available.
+The Pro sets (`fal:`, `fak:`) and other icon sets (`logos:`) are not available.
 
 `create_note`, `edit_note` and `append_to_journal` check each diagram in what they write, and when Mermaid cannot read one, or an icon does not exist (a misspelt name, a Pro or other set), the answer adds `warnings`: one sentence per problem, with the line of its opening fence (in the note, or in the text added for an append) and what is wrong; Mermaid's message quotes the place.
 

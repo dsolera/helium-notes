@@ -8,7 +8,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 
 | Section | Holds | Update when |
 |---|---|---|
-| Intro | Feature list (diagrams included); links to Requirements and the decisions | A major feature lands |
+| Intro | Feature list (icons and diagrams included); links to Requirements and the decisions | A major feature lands |
 | Run the image | The `/data` volume, Settings saving into `config.yaml`, backup by ZIP download (without history and bin); Compose (`compose.image.yaml`) and `docker run` commands | Ports, volumes, env vars or startup change (both setups, always) |
 | First run and password | Setup code in the log; `reset-password` and `reindex` for both setups | The CLI commands change |
 | Environment variables table | `MARKLING_PORT`, `MARKLING_DATA_DIR`, `PUID`/`PGID`, `MARKLING_TRUSTED_PROXIES`, `TZ` | A variable is added or changes meaning |
@@ -19,7 +19,8 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Notes and editing | Edit/Done, autosave, conflicts, toolbars, moving list items, tables, Find and replace, column selection, New note, rename/move/delete, the footer (fields, links, Search, folding), printing, TOC, code blocks, HTML tags | Editing or note-level actions change |
 | Tags and attributes | Tags, attributes, YAML frontmatter (read as attributes and tags), `location` and the `maps` option | Syntax, frontmatter or the map option changes |
 | Links and images | Table of link and embed syntax; resolution rules; zooming images and diagrams full screen | Link syntax or resolution changes |
-| Diagrams | Mermaid blocks, turning them on (Settings → Notes, `mermaid.enabled`), how they look (shrunk to the column, tap to zoom), Font Awesome icons and what labels keep, errors and offline, agents' diagrams checked | Diagram behaviour or the option changes |
+| Icons | `icon:name` and `icon:name/outline` (Font Awesome Free names), where they work, no words added, unknown names and offline, suggestions after `icon:` (search terms, `/outline`, in Mermaid blocks), agents warned | Icon syntax or suggestions change |
+| Diagrams | Mermaid blocks, turning them on (Settings → Notes, `mermaid.enabled`), how they look (shrunk to the column, tap to zoom), icons (`icon:car` as in the text, or Mermaid's `fa:fa-car`) and what labels keep, errors and offline, agents' diagrams checked | Diagram behaviour or the option changes |
 | Math and calculations | `$…$`, `$$ … $$`, ```` ```math ```` and ```` ```calc ```` blocks, `` `=expr` ``, turning it on (Settings → Notes, `math.enabled`), the dollar rules, Temml and the math font, mathjs syntax (units, `%`, variables, functions, `precision=2`), numeric attributes as variables, errors and offline, agents' math checked | Math or calculation behaviour or the option changes |
 | Tasks and due dates | Task states, due/repeat suggestions, date formats, `[done: …]`, repeats, a pointer to Lists for shopping lists, the due dot, notifications and reminders of tasks with a time (all in Settings → Notifications; `notifications.time`, `notifications.remind`) | Task behaviour or notifications change |
 | Search and widgets | **The full query syntax table**; `query` and `tags` widget settings, suggestions, Widget dialog, Fix… | Any change to `query.ts` or widget settings (keep Help in step too) |

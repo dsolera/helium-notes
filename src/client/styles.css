@@ -2562,6 +2562,32 @@ details[open] > summary > .fold-chevron,
   text-decoration-style: dashed;
 }
 
+/*
+ * An icon (`icon:car`, icon-draw.ts): one line high, in the text's colour, sitting on the text as
+ * Font Awesome's own do (0.125em under the baseline). Before it is drawn, an empty place of the
+ * same size, so the line does not move. When it cannot be drawn (an unknown name, offline), the
+ * text as written, underlined like a missing embed, the reason on hover.
+ */
+.markdown .icon {
+  display: inline-block;
+  min-width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+
+.markdown .icon > svg {
+  display: block;
+}
+
+.markdown .icon.icon-unknown {
+  display: inline;
+  min-width: 0;
+  height: auto;
+  vertical-align: baseline;
+  color: var(--muted);
+  text-decoration: underline dotted;
+}
+
 /* An embed (`![[file]]`) whose file is not in the notes folder: its name, not a link (markdown.ts). */
 .markdown .embed-missing {
   color: var(--muted);

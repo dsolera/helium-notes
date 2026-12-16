@@ -6,6 +6,7 @@ A personal, mobile-first note-taking app that stores notes as plain Markdown fil
 * links between notes (`[[Note]]`) that follow renames and moves, backlinks, and files by name (`![[photo.jpg]]`);
 * tags, attributes (`[status: active]`), tasks with due dates that can repeat;
 * full-text search, and widgets that put a search's results or the tags inside a note;
+* icons from Font Awesome Free in the text (`icon:car`), suggested as you type;
 * Mermaid diagrams, if turned on, which AI agents can draw into notes too;
 * math, if turned on: LaTeX formulas typeset, and calculations worked out line by line;
 * a daily journal, templates, an attachment manager;
@@ -202,6 +203,23 @@ An embed's name is matched as a wikilink's is: exact case first, then any case. 
 
 **Zooming.** Images and diagrams are never wider than the column: a larger one is shrunk to fit, and none is enlarged. Tap or click one to open it full screen, fitted to the screen: drag to move it, pinch or use the mouse wheel to zoom where you point, and double-tap (or double-click) to switch between fitted and 100%. The buttons at the bottom zoom out, show the zoom (tap it to switch between fitted and 100%) and zoom in; × at the top closes it, as Escape does. With a keyboard: + and − zoom, 0 fits, 1 shows at 100%, the arrow keys move it. While a picture is shrunk, a Zoom button in its corner shows that it opens bigger. An image that is a link (`[![…](…)](https://…)`) follows the link instead.
 
+### Icons
+
+`icon:` and an icon's name put an icon from [Font Awesome Free](https://fontawesome.com/search?ic=free) (CC BY 4.0, bundled) in the text, one line high and in the colour of the text around it:
+
+```markdown
+## icon:seedling Garden plan
+- [ ] icon:cart-shopping Buy compost
+Repo: icon:github · Rating: icon:star icon:star icon:star/outline
+```
+
+* The names are Font Awesome's own, as on its site: `icon:car` is the solid icon, or the brand of that name (`icon:github`). `icon:bell/outline` is the outline style, which about 270 icons have (Font Awesome calls it regular).
+* Icons work in paragraphs, headings, tasks, tables, quotes and a link's text. Not in code, list blocks, note names, tags or attribute values, nor inside a word or an address (`favicon:x`); write `icon\:car` for the text itself.
+* An icon adds no words: a search for "car" does not find a note for its icon, and a heading's link and the table of contents leave it out (`## icon:seedling Garden plan` is `#garden-plan`).
+* A name that does not exist is shown as written, underlined; hover it for the reason. The icons are loaded the first time a note uses them, and kept for offline use after that; offline before then, they are shown as written too.
+* **While editing**, typing `icon:` opens a list of the icons, each drawn beside its name, narrowing as you type: by name, by a word of it (`shopping` finds `cart-shopping`), or by Font Awesome's own search words (`money` finds `dollar-sign`). Icons with an outline style are offered that way too, and after `/` only those. It works in a ```` ```mermaid ```` block as well.
+* An AI agent connected through MCP ([docs/mcp.md](docs/mcp.md)) is told how to write icons, and an icon name that does not exist comes back to it as a warning, with the line. The note is saved either way.
+
 ### Diagrams
 
 With diagrams on, a code block whose language is `mermaid` is drawn as a [Mermaid](https://mermaid.js.org/) diagram when you read the note: flowcharts, sequence, class, state and entity diagrams, gantt charts, pies, mind maps, timelines, git graphs and Mermaid's other types.
@@ -217,7 +235,7 @@ They are off until turned on in **Settings** → Notes → Diagrams, or in `/dat
 
 * Diagrams take the app's colours, light or dark, and its font, at their own size, shrunk to fit the column when wider. Tap one to open it full screen and zoom in (see [Links and images](#links-and-images)).
 * A diagram with a mistake stays code, with Mermaid's message under it; Edit to fix it. Offline, diagrams are shown as code.
-* **Icons** from [Font Awesome Free](https://fontawesome.com/search?ic=free) (CC BY 4.0), bundled: `fa:fa-car` in a label (`fa` and `fas` for the solid icons, `far` regular, `fab` brands; `fa` finds brands too, as in `fa:fa-github`), or an icon of its own, `A@{ icon: "fa:car", label: "Car" }`. An icon name that does not exist shows nothing.
+* **Icons**, written as in the text ([Icons](#icons)): `icon:car` or `icon:bell/outline` in a label, or an icon of its own, `A@{ icon: "icon:car", label: "Car" }`. Mermaid's own way works too: `fa:fa-car` in a label (`fa` and `fas` for the solid icons, `far` regular, `fab` brands; `fa` finds brands too, as in `fa:fa-github`), `A@{ icon: "fa:car" }` for an icon of its own. An icon name that does not exist shows nothing in a diagram.
 * Labels may use `<b>`, `<i>`, `<br>` and the other tags notes allow, and Mermaid's Markdown strings (`` A["`**bold**`"] ``); any other HTML is removed, its text kept. Settings written in a diagram (`%%{init: …}%%`, a `config:` header) cannot change its theme, colours, font or labels: Markling sets those.
 * While editing, the diagram's source is coloured, and `mermaid` is suggested after ```` ``` ````.
 * An AI agent connected through MCP ([docs/mcp.md](docs/mcp.md)) is told how to write diagrams while they are on, and each diagram it writes is checked: what Mermaid cannot read, and an icon that does not exist, comes back to it as a warning, with the line, so it can fix it. The note is saved either way.
