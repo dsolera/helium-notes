@@ -4268,10 +4268,11 @@ button.icon-only {
   max-width: 40rem;
 }
 
+/* Rows 40px tall, a little tighter than other 44px targets: a long list fits more on a phone. */
 .markdown .list-widget .list-item {
   display: flex;
   align-items: stretch;
-  min-height: 44px;
+  min-height: 40px;
 }
 
 .markdown .list-widget .list-item > .widget-box {
