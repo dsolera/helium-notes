@@ -511,10 +511,10 @@ Installed on Android from Chrome (or another Chromium browser: Edge, Samsung Int
   ```yaml
   appearance:
     palette: paper   # slate, grey or paper
-    font: xenon      # argon, neon, xenon or krypton
+    font: xenon      # argon, neon or xenon
   ```
 
-* **Font**: **Argon** (the default: humanist and warm), **Neon** (neo-grotesque), **Xenon** (slab serif, bookish) or **Krypton** (mechanical), all of the [Monaspace](https://monaspace.githubnext.com/) family, so notes keep their layout and ligatures in each. Like the palette, the same on every device (`font: xenon` under `appearance:`); each device downloads only the font in use.
+* **Font**: **Argon** (the default: humanist and warm), **Neon** (neo-grotesque), or **Xenon** (slab serif, bookish), all of the [Monaspace](https://monaspace.githubnext.com/) family, so notes keep their layout and ligatures in each. Like the palette, the same on every device (`font: xenon` under `appearance:`); each device downloads only the font in use.
 
 * **Text size**: Small, Normal or Large, for the whole interface, **on this device only**, as what reads well depends on the screen: Large on a phone, Normal on a computer, for example. On iPhones and iPads, fields and the editor stay at their usual size at Small, as Safari would zoom into them.
 
@@ -650,7 +650,7 @@ docker load -i /srv/markling/images/markling-latest.tar.gz
 
 ```
 src/server/     Bun + Hono server: API, files, index
-src/client/     Frontend, bundled by Bun (fonts/: bundled Monaspace Argon, Neon, Xenon, Krypton)
+src/client/     Frontend, bundled by Bun (fonts/: bundled Monaspace Argon, Neon, Xenon)
 src/shared/     Used by both: note paths and link resolution, the Markdown parser, the query parser
 docker/         Container entrypoint
 docs/           Development environment, design decisions, known issues, distilled versions of the large docs

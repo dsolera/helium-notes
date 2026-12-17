@@ -1,6 +1,6 @@
 /**
  * The bundled fonts (SIL Open Font License, see fonts/OFL.txt): Monaspace Argon, the default, and
- * Neon, Xenon and Krypton (Requirements: 53). One is used at a time for the whole interface, so a
+ * Neon and Xenon (Requirements: 53). One is used at a time for the whole interface, so a
  * note looks the same while editing and when rendered: the one chosen in Settings, through
  * --font-mono and data-font (styles.css, appearance.ts). They share their metrics and features,
  * so the ligatures and texture healing turned on in styles.css work the same in each.
@@ -9,7 +9,7 @@
  * The faces are declared here rather than with @font-face in the CSS: Bun's bundler would inline
  * every font into the stylesheet (render-blocking, all styles downloaded at once). Declared like
  * this, the browser downloads a style only when text uses it, from /fonts/ on Markling itself: only
- * the font in use, though all four are declared.
+ * the font in use, though all three are declared.
  */
 import { FONTS, fontFamily } from "../shared/config-options";
 

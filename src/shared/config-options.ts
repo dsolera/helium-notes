@@ -103,11 +103,11 @@ export function validPalette(value: unknown): Palette | null {
  * The bundled fonts, the default first: members of the Monaspace family, which share their
  * metrics and OpenType features, so any one can replace another (Requirements: 53; fonts.ts).
  */
-export const FONTS = ["argon", "neon", "xenon", "krypton"] as const;
+export const FONTS = ["argon", "neon", "xenon"] as const;
 export type FontName = (typeof FONTS)[number];
 
 /** Each font's name on the Settings page, the default saying so. */
-export const FONT_NAMES: Record<FontName, string> = { argon: "Argon (default)", neon: "Neon", xenon: "Xenon", krypton: "Krypton" };
+export const FONT_NAMES: Record<FontName, string> = { argon: "Argon (default)", neon: "Neon", xenon: "Xenon" };
 
 /** A font's family name, as its files declare it: `Monaspace Argon`. */
 export const fontFamily = (font: FontName) => `Monaspace ${font[0]!.toUpperCase()}${font.slice(1)}`;
@@ -184,7 +184,7 @@ const appearancePalette: ConfigOption<"appearance.palette"> = {
 # default): cool greys and a steel blue; grey: neutral greys; paper: a warm
 # off-white page and sepia.
 # font: the one font, a Monaspace typeface. argon (the default): humanist and
-# warm; neon: neo-grotesque; xenon: slab serif; krypton: mechanical.
+# warm; neon: neo-grotesque; xenon: slab serif.
 #appearance:
 #  palette: paper
 #  font: xenon

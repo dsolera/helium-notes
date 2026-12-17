@@ -238,10 +238,6 @@
   --font-mono: "Monaspace Xenon", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 
-:root[data-font="krypton"] {
-  --font-mono: "Monaspace Krypton", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-}
-
 /*
  * Text size, chosen per device on the Settings page (appearance.ts sets data-text-size): the
  * root's size, which everything sized in rem follows (text, headings, spacing, the column).

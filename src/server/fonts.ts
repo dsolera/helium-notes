@@ -6,10 +6,6 @@ import argonItalic from "../client/fonts/MonaspaceArgon-Italic.woff2" with { typ
 import argonRegular from "../client/fonts/MonaspaceArgon-Regular.woff2" with { type: "file" };
 import argonSemiBold from "../client/fonts/MonaspaceArgon-SemiBold.woff2" with { type: "file" };
 import argonSemiBoldItalic from "../client/fonts/MonaspaceArgon-SemiBoldItalic.woff2" with { type: "file" };
-import kryptonItalic from "../client/fonts/MonaspaceKrypton-Italic.woff2" with { type: "file" };
-import kryptonRegular from "../client/fonts/MonaspaceKrypton-Regular.woff2" with { type: "file" };
-import kryptonSemiBold from "../client/fonts/MonaspaceKrypton-SemiBold.woff2" with { type: "file" };
-import kryptonSemiBoldItalic from "../client/fonts/MonaspaceKrypton-SemiBoldItalic.woff2" with { type: "file" };
 import neonItalic from "../client/fonts/MonaspaceNeon-Italic.woff2" with { type: "file" };
 import neonRegular from "../client/fonts/MonaspaceNeon-Regular.woff2" with { type: "file" };
 import neonSemiBold from "../client/fonts/MonaspaceNeon-SemiBold.woff2" with { type: "file" };
@@ -32,16 +28,12 @@ const FONTS: Record<string, string> = {
   "MonaspaceXenon-Italic.woff2": xenonItalic,
   "MonaspaceXenon-SemiBold.woff2": xenonSemiBold,
   "MonaspaceXenon-SemiBoldItalic.woff2": xenonSemiBoldItalic,
-  "MonaspaceKrypton-Regular.woff2": kryptonRegular,
-  "MonaspaceKrypton-Italic.woff2": kryptonItalic,
-  "MonaspaceKrypton-SemiBold.woff2": kryptonSemiBold,
-  "MonaspaceKrypton-SemiBoldItalic.woff2": kryptonSemiBoldItalic,
 };
 
 /**
  * The default font's addresses, kept by the service worker at install so the app opens offline in
  * its own font. Another font in use is kept when first loaded, and carried into each new version's
- * cache (sw.ts), so a device does not keep all four.
+ * cache (sw.ts), so a device does not keep all three.
  */
 export const FONT_PATHS = Object.keys(FONTS)
   .filter((name) => name.startsWith("MonaspaceArgon-"))

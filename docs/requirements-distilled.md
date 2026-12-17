@@ -143,7 +143,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Appearance (built)
 
-53. Built-in palettes, Slate (default), Grey and Paper, each light and dark (the theme stays per device, in the menu): `appearance.palette` in config.yaml or Settings → Appearance, the same on every device, applied at the next page elsewhere, the last one seen kept per device (cookie) for the first paint. Due, danger, code and highlight colours keep their meaning; text 4.5:1 or more (palettes.test.ts). Font Argon (default), Neon, Xenon, Krypton, all Monaspace (same metrics and features), global like the palette (`appearance.font`, `markling-font` cookie); only the font in use downloaded and kept offline. Text size Small, Normal, Large per device (cookie, Settings → Appearance), the whole interface, touch targets unchanged; iOS fields and editor keep 16px at Small. Built (0.108.0; fonts 0.109.0).
+53. Built-in palettes, Slate (default), Grey and Paper, each light and dark (the theme stays per device, in the menu): `appearance.palette` in config.yaml or Settings → Appearance, the same on every device, applied at the next page elsewhere, the last one seen kept per device (cookie) for the first paint. Due, danger, code and highlight colours keep their meaning; text 4.5:1 or more (palettes.test.ts). Font Argon (default), Neon, Xenon, all Monaspace (same metrics and features), global like the palette (`appearance.font`, `markling-font` cookie); only the font in use downloaded and kept offline. Text size Small, Normal, Large per device (cookie, Settings → Appearance), the whole interface, touch targets unchanged; iOS fields and editor keep 16px at Small. Built (0.108.0; fonts 0.109.0).
 
 ## Technical requirements
 
@@ -167,7 +167,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 8. SQLite FTS5.
 9. CodeMirror 6, loaded only for editing.
 10. markdown-it.
-11. One bundled font at a time, Monaspace Argon by default (Neon, Xenon, Krypton chosen in Settings, 53), never from a CDN; in typeset math (48) only, symbols it lacks from the device's math font.
+11. One bundled font at a time, Monaspace Argon by default (Neon, Xenon chosen in Settings, 53), never from a CDN; in typeset math (48) only, symbols it lacks from the device's math font.
 
 ### Development
 

@@ -226,7 +226,7 @@ export function settingsView(): View {
       key: "appearance.font",
       el,
       note,
-      hint: ["The one font, on every device: humanist Argon, neo-grotesque Neon, slab serif Xenon, or mechanical Krypton."],
+      hint: ["The one font, on every device: humanist Argon, neo-grotesque Neon, or slab serif Xenon."],
       saved,
       controls: [select],
       fill(value) {
