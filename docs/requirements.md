@@ -335,6 +335,15 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * **The data folder downloaded** as a ZIP file (39), with how many files and how large; and **notes imported** from one, with how many were added, replaced, kept, unchanged and skipped.
     * Never a password, a setup code typed, a token, a cookie or a note's text.
 
+### Appearance
+
+*Built (0.108.0). The design is in [decisions.md](decisions.md), "Palettes and text size".*
+
+53. The app's look can be changed with built-in choices, not custom CSS or themes of the user's own:
+    * A **palette**: **Slate** (the default, cool near-neutral greys and a steel blue), **Grey** (pure neutral greys, a graphite accent) or **Paper** (a warm off-white page, brown-black ink and a sepia accent). Each has a light and a dark version, chosen by the theme (Auto, Light, Dark, per device in the menu, as before). Due dates, the danger red, code colours and highlights keep their meaning in every palette; every text colour keeps at least 4.5:1 on its background.
+    * The palette is the **same on every device**: `appearance.palette` in `config.yaml`, also on the Settings page (Appearance, the first group). A change applies at once on the device that made it, and on the others at their next page; each device remembers the last one it saw, so a page never shows the default's colours first.
+    * A **text size**: Small, Normal (the default) or Large, **per device** (Settings, Appearance: what reads well depends on the screen), for the whole interface; touch targets keep their size. On iPhones and iPads, fields and the editor stay at 16px at Small, as Safari zooms into smaller text.
+
 ## Technical requirements
 
 ### Packaging and deployment
@@ -345,7 +354,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * **All** application data lives in that volume: notes, journal, attachments, the index, configuration, and any state the app creates at runtime (for example login sessions or secrets). Nothing that must survive a restart is written anywhere else in the container, so the volume alone is enough to back up, move or restore an installation.
 4. Configuration comes from environment variables and an optional `/data/config.yaml` (journal folder, ignored names, the map locations open in, diagrams, etc.). When the file is missing at startup, it is created with every option commented out and explained, so it changes nothing but shows what can be set.
     * The options of `config.yaml` (not the environment variables) can also be changed on a **Settings** page, in the menu. The file stays where they are kept: the page reads it and saves to it, changing only the options changed and keeping everything else in it as written (comments, order, options it does not know). An option back to its default is taken out of the file, back to its commented-out example. A save is refused if the file changed since the page read it, and the page then shows the file as it is; a file that is not valid YAML is never written, only reported.
-    * The page is a list of rows in groups, Notifications first (the daily notification, this device and Send now, requirement 21; a generic title, for other kinds of notifications later), then Notes (Templates, Journal), Locations (maps), Files (skipped names) and Agents and API access (the MCP server and the REST API, requirements 42 and 43, each row giving the address clients use, built from the page's own, in a pill that one tap selects to copy). Each row has its label, one short muted line saying what it does (replaced by the reason when a value is refused) and its control at the right: a switch, a choice or `›`. What an option needs besides (the journal's folder, the notification's time, a custom map address, the skipped names in a box that opens on a tap) shows under its row only when it applies, with any longer explanation there.
+    * The page is a list of rows in groups, Appearance first (the palette, and this device's text size, requirement 53), then Notifications (the daily notification, this device and Send now, requirement 21; a generic title, for other kinds of notifications later), then Notes (Templates, Journal), Locations (maps), Files (skipped names) and Agents and API access (the MCP server and the REST API, requirements 42 and 43, each row giving the address clients use, built from the page's own, in a pill that one tap selects to copy). Each row has its label, one short muted line saying what it does (replaced by the reason when a value is refused) and its control at the right: a switch, a choice or `›`. What an option needs besides (the journal's folder, the notification's time, a custom map address, the skipped names in a box that opens on a tap) shows under its row only when it applies, with any longer explanation there.
     * Each change is saved at once, with no Save button: switches and choices when changed, text when Enter is pressed or the field is left (or the page). "Saved" shows briefly by the label. A change to another option made in the file meanwhile does not stop it; a change to the same one does, and the page shows the file as it is. The skipped names offer Reset while they differ from the default, and an option whose saved value is not valid offers it too.
 5. The container runs as a non-root user, with configurable user and group IDs so that files on the host belong to the right user.
 6. The image is built with a multi-stage Dockerfile and kept small.
@@ -388,7 +397,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 ## Out of scope
 
 * Multiple users in one instance, for now (several people run one each, with a shared folder: Packaging and deployment, 7; other setups may come later, decisions.md, Shared notes between instances)
-* Custom CSS or themes (beyond the built-in light and dark themes)
+* Custom CSS or themes of the user's own (beyond the built-in palettes, each light and dark, 53)
 * Plugins or scripting inside notes
 * Full offline editing and sync of existing notes (reading every note offline, not only the recent ones, may come later: decisions.md, Reading recent notes offline)
 * Presets of the user's own in the Widget dialog, for now (only the built-in ones)

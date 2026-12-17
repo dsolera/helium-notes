@@ -141,6 +141,10 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 52. The server's log names, with the device and client address: wrong passwords and setup codes (and when further attempts are held back), also where the password is asked again; logins, logouts, devices ended, password changes; tokens made, revoked or refused (unknown, expired, other interface), apps disconnected, MCP/REST turned on or off; everything deleted for good (bin entries by hand or expired, orphan histories, a history version, a discarded new note, a template); ZIP downloads and imports. Never a secret or a note's text. Built (0.106.0).
 
+### Appearance (built)
+
+53. Built-in palettes, Slate (default), Grey and Paper, each light and dark (the theme stays per device, in the menu): `appearance.palette` in config.yaml or Settings → Appearance, the same on every device, applied at the next page elsewhere, the last one seen kept per device (cookie) for the first paint. Due, danger, code and highlight colours keep their meaning; text 4.5:1 or more (palettes.test.ts). Text size Small, Normal, Large per device (cookie, Settings → Appearance), the whole interface, touch targets unchanged; iOS fields and editor keep 16px at Small. Built (0.108.0).
+
 ## Technical requirements
 
 ### Packaging and deployment
@@ -175,4 +179,4 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ## Out of scope
 
-Multiple users in one instance (for now); custom CSS or themes; plugins or scripting; full offline editing and sync; the user's own Widget dialog presets (for now); real-time collaboration.
+Multiple users in one instance (for now); custom CSS or themes of the user's own (built-in palettes only, 53); plugins or scripting; full offline editing and sync; the user's own Widget dialog presets (for now); real-time collaboration.

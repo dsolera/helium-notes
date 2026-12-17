@@ -9,6 +9,9 @@
   /*
    * The "Slate" palette (docs/decisions.md): near-neutral greys with a trace of cool, a steel blue
    * and a muted red, so no colour shouts. Contrast ratios are on --bg unless said otherwise.
+   * The default: the other palettes (Grey, Paper) are blocks below that set the same colours
+   * again (`appearance.palette` in config.yaml, appearance.ts sets data-palette); palettes.test.ts
+   * checks every palette's text colours on their backgrounds, in both themes.
    */
   --bg: light-dark(#ffffff, #151617);
   --fg: light-dark(#25272a, #e3e4e6);
@@ -17,7 +20,7 @@
   /* Bold written with `**`, in view mode and the editor: full black or white, above the text. */
   --bold: light-dark(#000000, #ffffff);
   --icon: light-dark(#575c63, #a9adb3);
-  /* Keep the dark value in sync with BAR_COLOR in theme.ts and theme-color in index.html. */
+  /* The browser's toolbar on phones takes this colour (theme.ts); the boot page's is in index.html. */
   --bar-bg: light-dark(#ffffff, #1c1d1f);
   --bar-shadow: light-dark(rgb(37 39 42 / 0.12), rgb(0 0 0 / 0.6));
   /* 5.2:1 / 6.8:1. */
@@ -30,6 +33,8 @@
   /* The icon's blue (src/client/icons/icon.svg): steel, 5.4:1 on white; a lighter tint in the dark theme (7.4:1). */
   --accent: light-dark(#4a6d8c, #8aa9c6);
   --accent-fg: light-dark(#ffffff, #111213);
+  /* The accent on a toast, whose colours are the text's and the page's swapped: the other theme's accent. */
+  --toast-action: light-dark(#a3bbd2, #405f7c);
   /* A muted red, 5.4:1 / 6.6:1. */
   --danger: light-dark(#b04a3e, #dc8577);
   --surface: light-dark(#f4f5f6, #1d1f21);
@@ -143,6 +148,101 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+}
+
+/*
+ * The "Grey" palette: pure neutral greys, no tint, a graphite accent; due dates, the danger red,
+ * code colours and highlights keep their colours, which say something (docs/decisions.md,
+ * "Palettes and text size"). Only the colours that differ from Slate's are set.
+ */
+:root[data-palette="grey"] {
+  --bg: light-dark(#ffffff, #161616);
+  --fg: light-dark(#262626, #e4e4e4);
+  --heading: light-dark(#4d4d4d, #bbbbbb);
+  --icon: light-dark(#595959, #aaaaaa);
+  --bar-bg: light-dark(#ffffff, #1d1d1d);
+  --bar-shadow: light-dark(rgb(38 38 38 / 0.12), rgb(0 0 0 / 0.6));
+  --muted: light-dark(#6b6b6b, #9e9e9e);
+  --border: light-dark(#dadada, #3b3b3b);
+  --accent: light-dark(#4a4a4a, #c4c4c4);
+  --accent-fg: light-dark(#ffffff, #111111);
+  --toast-action: light-dark(#c4c4c4, #4a4a4a);
+  --surface: light-dark(#f5f5f5, #1e1e1e);
+  --hover-bg: light-dark(#e7e7e7, #2d2d2d);
+  --code-bg: light-dark(#f8f8f8, #1e1e1e);
+  --table-head-line: light-dark(#a6a6a6, #575757);
+  --find-bg: light-dark(rgb(0 0 0 / 0.12), rgb(255 255 255 / 0.16));
+  --find-current-bg: light-dark(rgb(0 0 0 / 0.24), rgb(255 255 255 / 0.3));
+  --tag-bg: light-dark(#ededed, #272727);
+  --tag-fg: light-dark(#4a4a4a, #c4c4c4);
+  --attr-bg: light-dark(#efefef, #272727);
+  --attr-name: light-dark(#616161, #9e9e9e);
+  --code-comment: light-dark(#6b6b6b, #8f8f8f);
+  --code-definition: light-dark(#4a4a4a, #c4c4c4);
+}
+
+/*
+ * The "Paper" palette: a warm off-white page and brown-black ink (dark: warm charcoal and cream),
+ * a sepia accent, the other colours warmed to sit with them.
+ */
+:root[data-palette="paper"] {
+  --bg: light-dark(#fbf8f1, #1c1a17);
+  --fg: light-dark(#2e2a24, #e8e1d4);
+  --heading: light-dark(#574f44, #c4baa9);
+  --bold: light-dark(#14110d, #fffaf0);
+  --icon: light-dark(#625a4f, #b3a998);
+  --bar-bg: light-dark(#fbf8f1, #23201c);
+  --bar-shadow: light-dark(rgb(46 42 36 / 0.14), rgb(0 0 0 / 0.6));
+  --muted: light-dark(#6f665a, #a59b8b);
+  --border: light-dark(#e2dacb, #433d35);
+  --accent: light-dark(#8a5a2b, #d4a373);
+  --accent-fg: light-dark(#ffffff, #1c1a17);
+  --toast-action: light-dark(#d4a373, #8a5a2b);
+  --danger: light-dark(#a8432f, #e08a74);
+  --surface: light-dark(#f3eee3, #24211d);
+  --hover-bg: light-dark(#e9e2d4, #332e28);
+  --code-bg: light-dark(#f5f1e8, #24211d);
+  --table-head-line: light-dark(#b0a796, #5e564b);
+  --mark-bg: light-dark(#f6e7a6, rgb(240 200 100 / 0.26));
+  --find-bg: light-dark(rgb(138 90 43 / 0.2), rgb(212 163 115 / 0.26));
+  --find-current-bg: light-dark(rgb(138 90 43 / 0.36), rgb(212 163 115 / 0.45));
+  --tag-bg: light-dark(#f1e6d6, #2e261d);
+  --tag-fg: light-dark(#76502a, #dcb48a);
+  --attr-bg: light-dark(#efe9dd, #2c2823);
+  --attr-name: light-dark(#665e52, #a59b8b);
+  --due-overdue-bg: light-dark(#f7e6e0, #35211d);
+  --due-today-bg: light-dark(#f6e6d2, #34271a);
+  --due-tomorrow-bg: light-dark(#f2ebcd, #2e2a19);
+  --due-soon-fg: light-dark(#3f6a41, #9fbf93);
+  --due-soon-bg: light-dark(#e4ecdc, #212a1f);
+  --code-keyword: light-dark(#7a5384, #c9a6cf);
+  --code-string: light-dark(#436f47, #9fbf93);
+  --code-comment: light-dark(#6e665b, #978d7e);
+  --code-definition: light-dark(#8a5a2b, #d4a373);
+  --code-tag: light-dark(#a8432f, #e08a74);
+}
+
+/*
+ * Text size, chosen per device on the Settings page (appearance.ts sets data-text-size): the
+ * root's size, which everything sized in rem follows (text, headings, spacing, the column).
+ * Touch targets are sized in px and stay 44px.
+ */
+:root[data-text-size="small"] {
+  font-size: 15px;
+}
+
+:root[data-text-size="large"] {
+  font-size: 17px;
+}
+
+/*
+ * Safari on iPhones and iPads zooms into a field, or the editor, whose text is under 16px when
+ * it is focused: at Small they keep 16px there (only there: -webkit-touch-callout is iOS's).
+ */
+@supports (-webkit-touch-callout: none) {
+  :root[data-text-size="small"] :is(input, textarea, select, .cm-content) {
+    font-size: 16px;
+  }
 }
 
 * {
@@ -3002,7 +3102,7 @@ details[open] > summary > .fold-chevron,
   white-space: pre-line;
   text-align: center;
   line-height: 1.2;
-  color: light-dark(#a3bbd2, #405f7c);
+  color: var(--toast-action);
   font-weight: var(--weight-strong);
 }
 

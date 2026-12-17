@@ -12,6 +12,8 @@ import { DEFAULT_MAPS_URL } from "./location";
 
 /** Each option's value, as Markling uses it. */
 export interface ConfigValues {
+  /** The colours of the app, on every device (Requirements: 53). */
+  "appearance.palette": Palette;
   /** The journal folder inside the notes folder; null when the journal is off. */
   "journal.folder": string | null;
   /** Names skipped in the notes folder; `*` and `?` match any text. */
@@ -80,6 +82,21 @@ export const MAP_CHOICES: readonly { name: string; url: string }[] = [
   { name: "Apple Maps", url: "https://maps.apple.com/?ll={lat},{lon}&q={lat},{lon}" },
 ];
 
+/** The built-in palettes, the default first (Requirements: 53; styles.css). */
+export const PALETTES = ["slate", "grey", "paper"] as const;
+export type Palette = (typeof PALETTES)[number];
+
+/** Each palette's name on the Settings page. */
+export const PALETTE_NAMES: Record<Palette, string> = { slate: "Slate", grey: "Grey", paper: "Paper" };
+
+/** A palette's name, any case (`Grey`, `gray`), or null when there is no such palette. */
+export function validPalette(value: unknown): Palette | null {
+  if (typeof value !== "string") return null;
+  const v = value.trim().toLowerCase();
+  const name = v === "gray" ? "grey" : v;
+  return (PALETTES as readonly string[]).includes(name) ? (name as Palette) : null;
+}
+
 /** A folder inside the notes folder, or null: no hidden, empty, `.` or `..` segments. */
 export function validFolder(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -129,6 +146,25 @@ export function validSwitch(value: unknown): boolean | null {
   const v = value.trim().toLowerCase();
   return ["true", "yes", "on"].includes(v) ? true : ["false", "no", "off"].includes(v) ? false : null;
 }
+
+const appearancePalette: ConfigOption<"appearance.palette"> = {
+  key: "appearance.palette",
+  path: ["appearance", "palette"],
+  nullIsUnset: true,
+  default: "slate",
+  parse: validPalette,
+  invalid: `appearance.palette must be one of ${PALETTES.join(", ")}; using slate`,
+  label: "Palette",
+  hint: "Pick one of the palettes",
+  doc: `# Appearance: the palette, the app's colours on every device, each with a
+# light and a dark version (light or dark is chosen on each device, in the
+# menu). slate (the default): cool greys and a steel blue; grey: neutral greys;
+# paper: a warm off-white page and sepia. The text size is chosen on each
+# device, on the Settings page.
+#appearance:
+#  palette: paper
+`,
+};
 
 const journalFolder: ConfigOption<"journal.folder"> = {
   key: "journal.folder",
@@ -368,6 +404,7 @@ const binKeepDays: ConfigOption<"bin.keep-days"> = {
 
 /** Every option, in the order of the file and of the Settings page. */
 export const CONFIG_OPTIONS: readonly ConfigOption[] = [
+  appearancePalette,
   journalFolder,
   ignore,
   maps,

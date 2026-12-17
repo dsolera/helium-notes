@@ -286,7 +286,7 @@ export async function drawDiagrams(root: HTMLElement): Promise<void> {
 
 let watching = false;
 
-/** Draws the diagrams on the page again when the theme changes (chosen in the menu, or the system's). */
+/** Draws the diagrams on the page again when the theme changes (chosen in the menu, or the system's), or the palette. */
 function watchTheme(): void {
   if (watching) return;
   watching = true;
@@ -303,6 +303,6 @@ function watchTheme(): void {
         );
     }
   };
-  new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-palette"] });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
 }

@@ -13,13 +13,14 @@
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'sha256-ChvIGYCmJatMJrQqKyy5q+zeD8ypMSF98Jxt9A1jFEk=' 'sha256-ES8VF47udzjVFFPh4RhgcgjUrADRd1Ef0GD9UagS2mY='; style-src 'self' 'unsafe-inline'; img-src * data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"
+      content="default-src 'self'; script-src 'self' 'sha256-6xfr5naqFp2hx+2/SUhv6IiZn7/usAVJYoCV7QZWBqE=' 'sha256-ES8VF47udzjVFFPh4RhgcgjUrADRd1Ef0GD9UagS2mY='; style-src 'self' 'unsafe-inline'; img-src * data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1c1d1f" media="(prefers-color-scheme: dark)" />
     <!--
-      Before the first paint: the theme chosen on this device (theme.ts), and the app icon, the
+      Before the first paint: the theme and the text size chosen on this device (theme.ts,
+      appearance.ts), the palette as last known (appearance.ts), and the app icon, the
       user's own or the default (src/server/icon.ts). The icon links are added here rather than
       written as tags because Bun's HTML bundler would try to bundle their API paths as files.
       A PNG for browsers without SVG icons, then the main icon (browsers that can use it pick the
@@ -29,6 +30,10 @@
       (function () {
         var m = /(?:^|;\s*)markling-theme=(light|dark)(?:;|$)/.exec(document.cookie);
         if (m) document.documentElement.setAttribute("data-theme", m[1]);
+        var p = /(?:^|;\s*)markling-palette=(grey|paper)(?:;|$)/.exec(document.cookie);
+        if (p) document.documentElement.setAttribute("data-palette", p[1]);
+        var t = /(?:^|;\s*)markling-text-size=(small|large)(?:;|$)/.exec(document.cookie);
+        if (t) document.documentElement.setAttribute("data-text-size", t[1]);
         [
           ["icon", "/api/icon/png", "32x32"],
           ["icon", "/api/icon", "any"],
@@ -48,7 +53,7 @@
       The loading spinner, styled here so it shows before styles.css and the scripts arrive (on a
       slow connection the page would stay blank). It appears after a short delay, so a fast load
       never flashes it, and goes when the app draws into #app (main.ts). The page colours are
-      repeated from styles.css (--bg, --muted); the theme chosen on this device is set above.
+      repeated from styles.css (--bg, --muted, in each palette); the theme and palette are set above.
     -->
     <style>
       :root {
@@ -63,6 +68,12 @@
       body {
         margin: 0;
         background: light-dark(#ffffff, #151617);
+      }
+      :root[data-palette="grey"] body {
+        background: light-dark(#ffffff, #161616);
+      }
+      :root[data-palette="paper"] body {
+        background: light-dark(#fbf8f1, #1c1a17);
       }
       .boot-spinner {
         position: fixed;

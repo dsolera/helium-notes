@@ -1,6 +1,6 @@
 /**
  * The Settings page (`/settings/config`): the options of config.yaml, as rows in groups
- * (Notifications, Notes, Locations, Files, History and bin, Agents and API access), each with its label, one short
+ * (Appearance, Notifications, Notes, Locations, Files, History and bin, Agents and API access), each with its label, one short
  * line saying what it does, and its control on the right. The file stays the one place they are kept: the page reads it
  * (`GET /api/config`) and saves each change at once (`PATCH /api/config`), as notes are saved:
  * switches, choices and times when changed, text when Enter is pressed or the field is left. The
@@ -11,9 +11,11 @@
  *
  * Templates, files of their own rather than settings, have a row here opening their page
  * (template-view.ts). Notifications also has this device's switch and Send now (notifications.ts),
- * which are not options of the file: they work even when it cannot be read.
+ * and Appearance this device's text size (appearance.ts), which are not options of the file: they
+ * work even when it cannot be read.
  */
 import { api, ApiError, errorMessage } from "./api";
+import { savedTextSize, setPalette, setTextSize, TEXT_SIZE_NAMES, TEXT_SIZES, type TextSize } from "./appearance";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { folderOptions, suggestFolders } from "./folder-suggest";
@@ -27,6 +29,8 @@ import {
   configOption,
   MAX_REMIND_MINUTES,
   MAP_CHOICES,
+  PALETTE_NAMES,
+  PALETTES,
   type ConfigKey,
   type ConfigState,
   type ConfigValues,
@@ -114,6 +118,7 @@ export function settingsView(): View {
       });
       show(next, key);
       flashSaved(row);
+      if (key === "appearance.palette") setPalette(next.options["appearance.palette"].value);
       if (key === "journal.folder") void journalInfo();
     } catch (err) {
       if (err instanceof ApiError && err.code === "config_changed") {
@@ -175,6 +180,55 @@ export function settingsView(): View {
       showNote(row, null);
       for (const control of row.controls) control.disabled = Boolean(next.error);
     }
+  }
+
+  // --- Appearance ----------------------------------------------------------------------------------
+
+  /** The palette (Requirements: 53): a choice, saved at once and applied on this device at once, on the others at their next page. */
+  function paletteRow(): Row<"appearance.palette"> {
+    const id = nextId("palette");
+    const select = h(
+      "select",
+      { id, onchange: () => save("appearance.palette", select.value as (typeof PALETTES)[number]) },
+      ...PALETTES.map((p) => h("option", { value: p }, PALETTE_NAMES[p])),
+    );
+    const { el, note, saved } = rowFrame("Palette", id, select);
+    return {
+      key: "appearance.palette",
+      el,
+      note,
+      hint: ["The colours, on every device, in light and dark: Slate's cool greys, neutral Grey, or warm Paper."],
+      saved,
+      controls: [select],
+      fill(value) {
+        select.value = value;
+      },
+    };
+  }
+
+  /** The text size, on this device only (a cookie, appearance.ts): not an option of the file, applied at once. */
+  function textSizeRow(): HTMLElement {
+    const id = nextId("text-size");
+    const select = h(
+      "select",
+      {
+        id,
+        onchange: () => {
+          setTextSize(select.value as TextSize);
+          frame.saved.textContent = "Saved";
+          frame.saved.classList.add("shown");
+          setTimeout(() => {
+            frame.saved.classList.remove("shown");
+            frame.saved.textContent = "";
+          }, 1500);
+        },
+      },
+      ...TEXT_SIZES.map((t) => h("option", { value: t }, TEXT_SIZE_NAMES[t])),
+    );
+    select.value = savedTextSize();
+    const frame = rowFrame("Text size", id, select);
+    frame.note.textContent = "On this device only: pick what reads well on its screen.";
+    return frame.el;
   }
 
   // --- Notifications -------------------------------------------------------------------------------
@@ -551,6 +605,7 @@ export function settingsView(): View {
     return row;
   }
 
+  const palette = paletteRow();
   const notifications = notificationsRow();
   const remind = remindRow();
   const journal = journalRow();
@@ -569,7 +624,7 @@ export function settingsView(): View {
   const interval = numberRow("history.interval", "minutes", "Saves from one device or agent within this time make one version of a note.", 1, 1440);
   const maxAge = numberRow("history.max-age", "days", "Earlier versions are thinned out as they age, then deleted after this.", 1, 36500);
   const keepDays = numberRow("bin.keep-days", "days", "Deleted notes and files stay in the bin this long.", 1, 36500);
-  rows.push(...([notifications, remind, journal, diagrams, math, maps, ignore, mcp, rest, interval, maxAge, keepDays] as Row[]));
+  rows.push(...([palette, notifications, remind, journal, diagrams, math, maps, ignore, mcp, rest, interval, maxAge, keepDays] as Row[]));
 
   const group = (title: string, ...items: HTMLElement[]) => {
     const id = nextId("group");
@@ -580,6 +635,7 @@ export function settingsView(): View {
     "div",
     { class: "settings" },
     message,
+    group("Appearance", palette.el, textSizeRow()),
     group("Notifications", notifications.el, remind.el, ...device.rows),
     group("Notes", templatesRow(), journal.el, diagrams.el, math.el),
     group("Locations", maps.el),
@@ -600,6 +656,7 @@ export function settingsView(): View {
     (s) => {
       content.replaceChildren(page);
       show(s);
+      setPalette(s.options["appearance.palette"].value);
     },
     (err) => (loading.textContent = errorMessage(err)),
   );

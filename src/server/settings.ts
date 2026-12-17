@@ -35,7 +35,7 @@
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { CONFIG_OPTIONS, DEFAULT_IGNORE, DEFAULT_NOTIFY_TIME, optionsFromYaml, type ConfigKey, type ConfigValues } from "../shared/config-options";
+import { CONFIG_OPTIONS, DEFAULT_IGNORE, DEFAULT_NOTIFY_TIME, optionsFromYaml, type ConfigKey, type ConfigValues, type Palette } from "../shared/config-options";
 import { matchFolders } from "./folders";
 
 export { DEFAULT_IGNORE, DEFAULT_NOTIFY_TIME };
@@ -56,6 +56,8 @@ export const DEFAULT_CONFIG = `# Markling configuration. Read again at every use
 ${CONFIG_OPTIONS.filter((o) => o.doc).map((o) => o.doc).join("\n")}`;
 
 export interface Settings {
+  /** The app's colours on every device (`appearance.palette`). */
+  palette: Palette;
   /**
    * The journal folder, inside the notes folder, with `/` and no leading or trailing one; null
    * when the journal is off (no valid `journal.folder`).
@@ -158,6 +160,7 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
   if (journalFolder) journalFolder = (await matchFolders(join(dataDir, "notes"), `${journalFolder}/x`)).slice(0, -2);
   const time = options["notifications.time"].value;
   return {
+    palette: options["appearance.palette"].value,
     journalFolder,
     ignore: options.ignore.value,
     mapsUrl: options.maps.value,
