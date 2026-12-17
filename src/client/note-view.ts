@@ -1,3 +1,4 @@
+import { formatDate, formatTime } from "../shared/format";
 import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { addCopyButtons } from "./code-copy";
@@ -152,14 +153,11 @@ function journalNav(paths: string[], folder: string, date: string): HTMLElement 
 }
 
 /**
- * A note's last change, as the user asked for it: the short weekday (in the device's language), then the
- * local date and time, 24-hour, with seconds: "Tue 2026-12-01 18:31:50".
+ * A note's last change: the short weekday, then the date and the time with seconds, in the form
+ * chosen (`appearance.dates`, shared/format.ts): "Tue 2026-12-01 18:31:50" by default.
  */
 export function lastChangedText(when: Date): string {
-  const two = (n: number) => String(n).padStart(2, "0");
-  const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(when);
-  const date = `${when.getFullYear()}-${two(when.getMonth() + 1)}-${two(when.getDate())}`;
-  return `${weekday} ${date} ${two(when.getHours())}:${two(when.getMinutes())}:${two(when.getSeconds())}`;
+  return `${formatDate(when, { weekday: true })} ${formatTime(when, true)}`;
 }
 
 interface Note {
@@ -491,7 +489,7 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   /** Unsaved edits from an earlier visit (the app was closed before they were saved). */
   function offerDraft(draft: Draft): void {
-    const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(draft.updated);
+    const when = formatDate(draft.updated, { time: "minutes" });
     message(`This device has changes to this note from ${when} that were not saved.`, [
       [
         "Restore them",
@@ -1015,8 +1013,6 @@ export function noteView(path: string, ctx: ViewContext): View {
       h("div", { class: `note-field note-field-${kind}` }, h("dt", {}, icon(svg), h("span", { class: "note-field-label" }, label)), h("dd", {}, ...value));
     const fields = h("dl", { class: "note-fields" });
     if (when) {
-      const text = lastChangedText(when);
-      const space = text.lastIndexOf(" ");
       fields.append(
         field(
           "changed",
@@ -1025,9 +1021,10 @@ export function noteView(path: string, ctx: ViewContext): View {
           h(
             "time",
             { datetime: when.toISOString() },
-            text.slice(0, space + 1),
-            // The seconds are left out while folded.
-            h("span", { class: "note-field-clock" }, text.slice(space + 1, -3), h("span", { class: "note-field-seconds" }, text.slice(-3))),
+            `${formatDate(when, { weekday: true })} `,
+            // The seconds are left out while folded and printed: the time with them, and without (a local
+            // form may put them before AM or PM, so they are not cut off the end).
+            h("span", { class: "note-field-clock" }, h("span", { class: "note-field-seconds" }, formatTime(when, true)), h("span", { class: "note-field-minutes" }, formatTime(when))),
           ),
         ),
       );

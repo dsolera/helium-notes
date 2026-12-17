@@ -346,6 +346,17 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * A **font**: **Argon** (the default, humanist), **Neon** (neo-grotesque) or **Xenon** (slab serif), all of the Monaspace family, so the layout, line breaks, ligatures and texture healing are the same in each. The same on every device, like the palette: `appearance.font` in `config.yaml`, also on the Settings page. A device downloads only the font in use, and keeps only that one offline.
     * A **text size**: Small, Normal (the default) or Large, **per device** (Settings, Appearance: what reads well depends on the screen), for the whole interface; touch targets keep their size. On iPhones and iPads, fields and the editor stay at 16px at Small, as Safari zooms into smaller text.
 
+### Language and formats
+
+*Formats built (0.110.0); the interface's language agreed, not built yet. The design is in [decisions.md](decisions.md), "Language and formats".*
+
+54. The interface can be shown in another language, and dates and numbers in the form the user prefers:
+    * **Formats**, the same on every device like the palette (`config.yaml`, also on the Settings page's Appearance group): `appearance.dates`, **ISO** (the default: `2026-12-17 15:04`) or **local** (the language's own: `17/12/2026, 15:04` in Italian), and `appearance.numbers`, **plain** (the default: `12345.6`) or **local** (`12.345,6` in Italian). Every date, time, number and size the interface shows follows them: a note's footer, history, the bin, attachments, devices and tokens, widgets' change times, storage and import counts, the due suggestions' dates, notifications. Weekday names and words such as "yesterday" follow the language. Time zones stay as they are (the device's on screen, `TZ` on the server).
+    * **What never changes with them:** anything written in notes (`[due: 2026-12-24]`, `[done: …]`, journal entry names, `{{date}}`, numeric attribute values), searches (`due<=today+3`), calculation results (beside expressions written with a `.`), file names, the server's log, and the MCP and REST interfaces.
+    * **Language** (not built yet): the interface's text (menus, dialogs, Settings, Help, messages, notifications, the PWA's names; the Home guide and built-in templates in the language set when they are first written) in the language set in `config.yaml` (`appearance.language`, a language tag such as `it` or `en-GB`: the text from its language, the local formats from the whole tag), the same on every device. English is the default and the fallback for anything not translated; Italian is the first translation.
+    * **Always English, whatever the language:** tags, attributes and their special names (`due`, `repeat`, `done`, `location`), task states, Markdown and Markling's syntax (`icon:`, fences, widget and list settings, `repeat` values, template placeholders), the query syntax (`is:open`, `links-to:`, `OR`), the special names `Home.md`, `Default.md`, `Journal.md` and `Attachments/`, `config.yaml`'s keys, addresses, the server's log, the MCP and REST interfaces, keyboard shortcuts, and the README and docs.
+    * **Messages with counts** keep the wording English has for zero, one and several ("Linked from 1 note", "Linked from 3 notes", and a wording of its own for none), built with placeholders, each language with its own plural forms; sentences are never assembled from fragments.
+
 ## Technical requirements
 
 ### Packaging and deployment

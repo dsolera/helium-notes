@@ -3,7 +3,7 @@
  * opened from the Account page (Data) and from Settings (History and bin).
  */
 import { api, errorMessage } from "./api";
-import { formatSize } from "./attachments-view";
+import { formatNumber, formatSize } from "../shared/format";
 import { h } from "./dom";
 import { importRow } from "./import-view";
 import { group, note, row } from "./rows";
@@ -31,7 +31,7 @@ export interface StorageUsage {
  * download as a ZIP file (server/export.ts), and notes to import from one (import-view.ts).
  */
 export function storageView(_ctx: ViewContext): View {
-  const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`;
   const size = (bytes: number, cls = "") => h("span", { class: `storage-size ${cls}`.trim() }, formatSize(bytes));
   const measuring = row("Space used", note("Measuring…"));
   // A plain link, not fetch: the browser saves the file as it arrives, without holding it in memory.

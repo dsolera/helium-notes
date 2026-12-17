@@ -4,6 +4,7 @@
  * tap, the typed part in bold, a detail (such as its number of notes) at the right. A native `<datalist>`
  * cannot be styled, and looks different in every browser.
  */
+import { formatNumber } from "../shared/format";
 import { h } from "./dom";
 import { noteFolder } from "../shared/links";
 
@@ -14,7 +15,7 @@ export interface FolderOption {
 }
 
 /** "1 note", "3 files". */
-export const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+export const count = (n: number, one: string) => `${formatNumber(n)} ${one}${n === 1 ? "" : "s"}`;
 
 /** Every folder of these notes, and every folder above one, with its number of notes (those under it too), by name. */
 export function folderOptions(paths: readonly string[]): FolderOption[] {

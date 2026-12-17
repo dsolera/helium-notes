@@ -8,6 +8,7 @@
  * `?show=all`, `?show=unused` or `?show=missing` opens on that list (All without it), and choosing a list
  * puts it there; the menu's Attachments row links to `?show=missing` while files are missing.
  */
+import { formatDate, formatNumber, formatSize } from "../shared/format";
 import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage } from "./api";
 import { enableWhenChanged, field, h } from "./dom";
@@ -46,20 +47,6 @@ const SORTS: [Sort, string][] = [
   ["modified", "Latest first"],
 ];
 
-/** 1.2 MB, 340 KB, 12 bytes. */
-export function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} ${bytes === 1 ? "byte" : "bytes"}`;
-  const units = ["KB", "MB", "GB"];
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
-}
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 /** The extension, for the tile of a file that is not shown as an image: PDF, TXT. */
 function extension(name: string): string {
@@ -222,7 +209,7 @@ export function attachmentsView(): View {
     const notes = new Set(missing.flatMap((f) => f.usedIn.map((n) => n.path))).size;
     summary.textContent = !missing.length
       ? "No missing files: every image and file linked from a note is there."
-      : `${missing.length} missing ${missing.length === 1 ? "file" : "files"}, linked from ${notes} ${notes === 1 ? "note" : "notes"}. Open a note to fix its link, or put the file back.`;
+      : `${formatNumber(missing.length)} missing ${missing.length === 1 ? "file" : "files"}, linked from ${formatNumber(notes)} ${notes === 1 ? "note" : "notes"}. Open a note to fix its link, or put the file back.`;
     shown.sort((a, b) => a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name));
     list.replaceChildren(
       ...shown.map((file) =>
@@ -293,7 +280,7 @@ export function attachmentsView(): View {
         h(
           "p",
           { class: "muted attachment-details" },
-          `${formatSize(file.size)}, changed ${dateFormat.format(file.modified)}. `,
+          `${formatSize(file.size)}, changed ${formatDate(file.modified)}. `,
           h("a", { href: fileUrl(file.path), target: "_blank", rel: "noopener" }, "Open"),
         ),
         used

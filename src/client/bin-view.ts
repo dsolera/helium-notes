@@ -11,7 +11,7 @@ import { api, errorMessage } from "./api";
 import { restoreError, restoreFromBin, restoredText } from "./bin-restore";
 import { h } from "./dom";
 import { BIN_ICON, icon } from "./header";
-import { formatSize } from "./attachments-view";
+import { formatNumber, formatSize } from "../shared/format";
 import { dayLabel, historyUrl, sourceText } from "./history-view";
 import { showToast } from "./toast";
 import { isImageName, noteFolder, noteName, noteUrl } from "../shared/links";

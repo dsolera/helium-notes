@@ -516,6 +516,14 @@ Installed on Android from Chrome (or another Chromium browser: Edge, Samsung Int
 
 * **Font**: **Argon** (the default: humanist and warm), **Neon** (neo-grotesque), or **Xenon** (slab serif, bookish), all of the [Monaspace](https://monaspace.githubnext.com/) family, so notes keep their layout and ligatures in each. Like the palette, the same on every device (`font: xenon` under `appearance:`); each device downloads only the font in use.
 
+* **Dates** and **Numbers**: how the interface shows them, the same on every device. Dates are **ISO** by default (`2026-12-17 15:04`), or **Local**, in your language's form (`17/12/2026, 15:04` in Italian); numbers and sizes are **Plain** by default (`12345.6`, `1.2 MB`), or **Local** (`12.345,6`, `1,2 MB`). Only what is shown changes: dates and numbers written in notes (`[due: 2026-12-24]`), searches and calculation results stay as they are.
+
+  ```yaml
+  appearance:
+    dates: local     # iso or local
+    numbers: local   # plain or local
+  ```
+
 * **Text size**: Small, Normal or Large, for the whole interface, **on this device only**, as what reads well depends on the screen: Large on a phone, Normal on a computer, for example. On iPhones and iPads, fields and the editor stay at their usual size at Small, as Safari would zoom into them.
 
 ### Keyboard shortcuts

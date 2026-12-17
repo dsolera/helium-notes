@@ -36,6 +36,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { CONFIG_OPTIONS, DEFAULT_IGNORE, DEFAULT_NOTIFY_TIME, optionsFromYaml, type ConfigKey, type ConfigValues, type FontName, type Palette } from "../shared/config-options";
+import type { DateFormat, NumberFormat } from "../shared/format";
 import { matchFolders } from "./folders";
 
 export { DEFAULT_IGNORE, DEFAULT_NOTIFY_TIME };
@@ -60,6 +61,9 @@ export interface Settings {
   palette: Palette;
   /** The app's one font on every device (`appearance.font`). */
   font: FontName;
+  /** How dates and numbers are shown on every device (`appearance.dates`, `appearance.numbers`). */
+  dates: DateFormat;
+  numbers: NumberFormat;
   /**
    * The journal folder, inside the notes folder, with `/` and no leading or trailing one; null
    * when the journal is off (no valid `journal.folder`).
@@ -164,6 +168,8 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
   return {
     palette: options["appearance.palette"].value,
     font: options["appearance.font"].value,
+    dates: options["appearance.dates"].value,
+    numbers: options["appearance.numbers"].value,
     journalFolder,
     ignore: options.ignore.value,
     mapsUrl: options.maps.value,

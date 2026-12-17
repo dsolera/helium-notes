@@ -1,6 +1,6 @@
 {
   "name": "markling",
-  "version": "0.109.3",
+  "version": "0.110.0",
   "private": true,
   "type": "module",
   "scripts": {

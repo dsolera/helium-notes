@@ -14,8 +14,9 @@
  * and Appearance this device's text size (appearance.ts), which are not options of the file: they
  * work even when it cannot be read.
  */
+import { formatDate, formatNumber, withFormats } from "../shared/format";
 import { api, ApiError, errorMessage } from "./api";
-import { savedTextSize, setFont, setPalette, setTextSize, TEXT_SIZE_NAMES, TEXT_SIZES, type TextSize } from "./appearance";
+import { savedTextSize, setFont, setFormatChoice, setPalette, setTextSize, TEXT_SIZE_NAMES, TEXT_SIZES, type TextSize } from "./appearance";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { folderOptions, suggestFolders } from "./folder-suggest";
@@ -123,6 +124,7 @@ export function settingsView(): View {
       flashSaved(row);
       if (key === "appearance.palette") setPalette(next.options["appearance.palette"].value);
       if (key === "appearance.font") setFont(next.options["appearance.font"].value);
+      if (key === "appearance.dates" || key === "appearance.numbers") setFormatChoice(next.options["appearance.dates"].value, next.options["appearance.numbers"].value);
       if (key === "journal.folder") void journalInfo();
     } catch (err) {
       if (err instanceof ApiError && err.code === "config_changed") {
@@ -227,6 +229,31 @@ export function settingsView(): View {
       el,
       note,
       hint: ["The one font, on every device: humanist Argon, neo-grotesque Neon, or slab serif Xenon."],
+      saved,
+      controls: [select],
+      fill(value) {
+        select.value = value;
+      },
+    };
+  }
+
+  /**
+   * How dates and numbers are shown (Requirements: 54), on every device like the palette: ISO
+   * and plain by default, or the language's own forms. Each choice shows today, or a number, in its form.
+   */
+  function formatRow<K extends "appearance.dates" | "appearance.numbers">(key: K, label: string, choices: [ConfigValues[K], string][], hint: string): Row<K> {
+    const id = nextId(key.slice(11));
+    const select = h(
+      "select",
+      { id, onchange: () => save(key, select.value as ConfigValues[K]) },
+      ...choices.map(([value, name]) => h("option", { value }, name)),
+    );
+    const { el, note, saved } = rowFrame(label, id, select);
+    return {
+      key,
+      el,
+      note,
+      hint: [hint],
       saved,
       controls: [select],
       fill(value) {
@@ -636,6 +663,27 @@ export function settingsView(): View {
 
   const palette = paletteRow();
   const font = fontRow();
+  const sample = new Date(2026, 11, 17, 15, 4);
+  const sampleDate = (dates: "iso" | "local") => withFormats({ dates }, () => formatDate(sample, { time: "minutes" }));
+  const sampleNumber = (numbers: "plain" | "local") => withFormats({ numbers }, () => formatNumber(12345.6));
+  const dates = formatRow(
+    "appearance.dates",
+    "Dates",
+    [
+      ["iso", "ISO (default)"],
+      ["local", "Local"],
+    ],
+    `How dates and times are shown, on every device: ${sampleDate("iso")} or ${sampleDate("local")}. Dates written in notes stay as written.`,
+  );
+  const numbers = formatRow(
+    "appearance.numbers",
+    "Numbers",
+    [
+      ["plain", "Plain (default)"],
+      ["local", "Local"],
+    ],
+    `How numbers and sizes are shown, on every device: ${sampleNumber("plain")} or ${sampleNumber("local")}. Numbers written in notes stay as written.`,
+  );
   const notifications = notificationsRow();
   const remind = remindRow();
   const journal = journalRow();
@@ -654,7 +702,7 @@ export function settingsView(): View {
   const interval = numberRow("history.interval", "minutes", "Saves from one device or agent within this time make one version of a note.", 1, 1440);
   const maxAge = numberRow("history.max-age", "days", "Earlier versions are thinned out as they age, then deleted after this.", 1, 36500);
   const keepDays = numberRow("bin.keep-days", "days", "Deleted notes and files stay in the bin this long.", 1, 36500);
-  rows.push(...([palette, font, notifications, remind, journal, diagrams, math, maps, ignore, mcp, rest, interval, maxAge, keepDays] as Row[]));
+  rows.push(...([palette, font, dates, numbers, notifications, remind, journal, diagrams, math, maps, ignore, mcp, rest, interval, maxAge, keepDays] as Row[]));
 
   const group = (title: string, ...items: HTMLElement[]) => {
     const id = nextId("group");
@@ -665,7 +713,7 @@ export function settingsView(): View {
     "div",
     { class: "settings" },
     message,
-    group("Appearance", palette.el, font.el, textSizeRow()),
+    group("Appearance", palette.el, font.el, dates.el, numbers.el, textSizeRow()),
     group("Notifications", notifications.el, remind.el, ...device.rows),
     group("Notes", templatesRow(), journal.el, diagrams.el, math.el),
     group("Locations", maps.el),
@@ -688,6 +736,7 @@ export function settingsView(): View {
       show(s);
       setPalette(s.options["appearance.palette"].value);
       setFont(s.options["appearance.font"].value);
+      setFormatChoice(s.options["appearance.dates"].value, s.options["appearance.numbers"].value);
     },
     (err) => (loading.textContent = errorMessage(err)),
   );

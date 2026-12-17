@@ -3,7 +3,7 @@ import { api, errorMessage } from "./api";
 import { field, h } from "./dom";
 import { showToast } from "./toast";
 import { icon } from "./header";
-import { formatSize } from "./attachments-view";
+import { formatDate, formatSize } from "../shared/format";
 import { group, linkRow, note, row } from "./rows";
 import { STORAGE_PAGE, type StorageUsage } from "./storage-view";
 import { tokensSection } from "./tokens-view";
@@ -238,10 +238,10 @@ export function accountView(ctx: ViewContext): View {
           end.disabled = false;
         }
       });
-    const used = s.current ? "in use now" : `last used ${formatDate(s.lastUsedAt)}`;
+    const used = s.current ? "in use now" : `last used ${whenText(s.lastUsedAt)}`;
     return row(
       [s.device, s.current && h("span", { class: "badge" }, "This device")],
-      note(`Logged in ${formatDate(s.createdAt)}, ${used}${s.lastIp ? ` from ${s.lastIp}` : ""}${s.notifications ? ". Gets notifications" : ""}.`),
+      note(`Logged in ${whenText(s.createdAt)}, ${used}${s.lastIp ? ` from ${s.lastIp}` : ""}${s.notifications ? ". Gets notifications" : ""}.`),
       end,
     );
   }
@@ -336,12 +336,12 @@ function showPasswordDialog(done: (ended: number, revoked: number) => void): voi
 }
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-const absolute = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-export function formatDate(ms: number): string {
+/** When something happened or ends, for devices and tokens: in words within a day, else the date and time (shared/format.ts). */
+export function whenText(ms: number): string {
   const minutes = Math.round((ms - Date.now()) / 60_000);
   if (Math.abs(minutes) < 60) return relative.format(minutes, "minute");
   const hours = Math.round(minutes / 60);
   if (Math.abs(hours) < 24) return relative.format(hours, "hour");
-  return absolute.format(ms);
+  return formatDate(ms, { time: "minutes" });
 }

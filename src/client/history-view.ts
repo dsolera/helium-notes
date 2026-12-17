@@ -7,6 +7,7 @@
  * A note in the bin (`&bin=<entry>`) or removed outside Markling (no note at its path) shows its
  * history read-only, with Restore and Delete forever for the whole note.
  */
+import { formatDate, formatTime, isoDate } from "../shared/format";
 import { api, ApiError, errorMessage } from "./api";
 import { restoreError, restoreFromBin, restoredText, restoreOrphan } from "./bin-restore";
 import { h } from "./dom";
@@ -34,24 +35,17 @@ export function historyUrl(path: string, bin?: string): string {
   return `${HISTORY_PAGE}?path=${encodeURIComponent(path)}${bin ? `&bin=${encodeURIComponent(bin)}` : ""}`;
 }
 
-const two = (n: number) => String(n).padStart(2, "0");
-const isoDay = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 
 /** A day's heading: Today, Yesterday, or the weekday and date. */
 export function dayLabel(ms: number, now = new Date()): string {
-  const day = new Date(ms);
-  const today = isoDay(now);
-  const yesterday = isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
-  if (isoDay(day) === today) return "Today";
-  if (isoDay(day) === yesterday) return "Yesterday";
-  return `${new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(day)} ${isoDay(day)}`;
+  const day = isoDate(ms);
+  if (day === isoDate(now)) return "Today";
+  if (day === isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return "Yesterday";
+  return formatDate(ms, { weekday: true });
 }
 
-/** 14:05, in the device's time. */
-const clock = (ms: number) => {
-  const d = new Date(ms);
-  return `${two(d.getHours())}:${two(d.getMinutes())}`;
-};
+/** 14:05, in the device's time (shared/format.ts). */
+const clock = (ms: number) => formatTime(ms);
 
 /** Who made a version, in words: "outside" is a change made outside Markling, "existing" the note before it had a history. */
 export function sourceText(source: string): string {

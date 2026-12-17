@@ -5,7 +5,6 @@ import { changedWhen } from "./changed-when";
 const now = new Date(2026, 11, 1, 14, 30);
 const ago = (minutes: number) => now.getTime() - minutes * 60_000;
 const at = (day: number, h: number, m: number) => new Date(2026, 11, day, h, m).getTime();
-const time = (ms: number) => new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(ms);
 
 test("under a minute, or in the future, is just now", () => {
   expect(changedWhen(ago(0), now)).toBe("just now");
@@ -30,20 +29,21 @@ test("hours up to 5, also across midnight", () => {
 });
 
 test("earlier today and yesterday with the time", () => {
-  expect(changedWhen(at(1, 8, 15), now)).toBe(`today ${time(at(1, 8, 15))}`);
+  expect(changedWhen(at(1, 8, 15), now)).toBe("today 08:15");
   // Day 0 of December is 30 November.
-  expect(changedWhen(at(0, 18, 30), now)).toBe(`yesterday ${time(at(0, 18, 30))}`);
+  expect(changedWhen(at(0, 18, 30), now)).toBe("yesterday 18:30");
 });
 
 test("days up to 6, then the date", () => {
   expect(changedWhen(at(1 - 3, 12, 0), now)).toBe("3 days ago");
   expect(changedWhen(at(1 - 6, 12, 0), now)).toBe("6 days ago");
-  expect(changedWhen(at(1 - 7, 12, 0), now)).toBe(new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(at(1 - 7, 12, 0)));
+  expect(changedWhen(at(1 - 7, 12, 0), now)).toBe("2026-11-24");
 });
 
 test("a note's last change, under it: short weekday, date and 24-hour time with seconds", async () => {
   const { lastChangedText } = await import("./note-view");
-  const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(new Date(2026, 11, 1));
+  const { weekdayName } = await import("../shared/format");
+  const weekday = weekdayName(new Date(2026, 11, 1));
   expect(lastChangedText(new Date(2026, 11, 1, 8, 5, 9))).toBe(`${weekday} 2026-12-01 08:05:09`);
   expect(lastChangedText(new Date(2026, 0, 4, 18, 31, 50))).toMatch(/ 2026-01-04 18:31:50$/);
 });

@@ -12,11 +12,16 @@
  *
  * The text size is chosen on each device (Settings page), as what reads well depends on the
  * screen, and kept only in the `markling-text-size` cookie, also applied by index.html.
+ * How dates and numbers are shown (`appearance.dates` and `appearance.numbers`, Requirements: 54)
+ * is kept the same way, in `markling-dates` and `markling-numbers`, read here when the app starts
+ * (nothing is drawn before), and handed to shared/format.ts.
+ *
  * Cookies, not localStorage, which is wiped when a session ends (device-cookie.ts).
  */
 import { readCookie, writeCookie } from "./device-cookie";
 import { applyTheme } from "./theme";
 import { validFont, validPalette, type FontName, type Palette } from "../shared/config-options";
+import { setFormats, validDateFormat, validNumberFormat } from "../shared/format";
 
 export const TEXT_SIZES = ["small", "normal", "large"] as const;
 export type TextSize = (typeof TEXT_SIZES)[number];
@@ -56,6 +61,27 @@ export function setPalette(value: unknown): void {
   if (palette === "slate") document.documentElement.removeAttribute("data-palette");
   else document.documentElement.dataset.palette = palette;
   applyTheme();
+}
+
+const DATES_COOKIE = "markling-dates";
+const NUMBERS_COOKIE = "markling-numbers";
+
+// This device's copy of how dates and numbers are shown, used from the first page on (Requirements: 54).
+if (typeof document !== "undefined") {
+  setFormats({ dates: validDateFormat(readCookie(DATES_COOKIE)) ?? "iso", numbers: validNumberFormat(readCookie(NUMBERS_COOKIE)) ?? "plain" });
+}
+
+/**
+ * How dates and numbers are shown, as the server answered (anything else is ignored): used from
+ * then on, and kept as this device's copy. What is already on screen keeps its form until it is
+ * drawn again (the next page).
+ */
+export function setFormatChoice(dates: unknown, numbers: unknown): void {
+  const d = validDateFormat(dates);
+  const n = validNumberFormat(numbers);
+  if (d) writeCookie(DATES_COOKIE, d === "iso" ? null : d);
+  if (n) writeCookie(NUMBERS_COOKIE, n === "plain" ? null : n);
+  setFormats({ ...(d ? { dates: d } : {}), ...(n ? { numbers: n } : {}) });
 }
 
 /** The font in use: the server's last answer, or this device's copy of it. */

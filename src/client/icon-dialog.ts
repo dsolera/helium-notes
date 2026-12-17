@@ -9,6 +9,7 @@
  * The sets, terms and categories are loaded when it opens (chunks kept by the service worker once
  * used); offline before then, it says so.
  */
+import { formatNumber } from "../shared/format";
 import type { EditorView } from "@codemirror/view";
 import type { IconifyJSON } from "@iconify/types";
 import { h } from "./dom";
@@ -181,7 +182,7 @@ export function showIconDialog(options: IconDialogOptions): void {
     const filter = { query: search.value, category: category.value, outline: outline.getAttribute("aria-pressed") === "true" };
     const sections = dialogSections(loaded.entries, loaded.categories, readRecent(), filter);
     const count = sections.at(-1)!.tiles.length;
-    status.textContent = count ? `${count.toLocaleString()} ${count === 1 ? "icon" : "icons"}` : "No icon matches.";
+    status.textContent = count ? `${formatNumber(count)} ${count === 1 ? "icon" : "icons"}` : "No icon matches.";
     grid.replaceChildren(
       ...sections.flatMap((s) => [
         ...(s.title ? [h("h3", { class: "icon-dialog-section" }, s.title)] : []),

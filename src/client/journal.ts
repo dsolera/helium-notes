@@ -2,7 +2,7 @@ import { api } from "./api";
 import { setMapsUrl } from "./maps";
 import { setDiagramsOn } from "./diagram-switch";
 import { setMathOn } from "./math-switch";
-import { setFont, setPalette } from "./appearance";
+import { setFont, setFormatChoice, setPalette } from "./appearance";
 import { noteUrl } from "../shared/links";
 import { editWhenOpened } from "./edit-next";
 import { localDate } from "../shared/values";
@@ -31,6 +31,9 @@ export interface JournalInfo {
   palette?: string;
   /** The app's font (`appearance.font`), kept by appearance.ts. */
   font?: string;
+  /** How dates and numbers are shown (`appearance.dates`, `appearance.numbers`), kept by appearance.ts. */
+  dates?: string;
+  numbers?: string;
 }
 
 /** The last answer, for the Today button's highlight, and if the server cannot be asked. */
@@ -75,6 +78,7 @@ export async function journalInfo(): Promise<JournalInfo> {
     setMathOn(known.math);
     setPalette(known.palette);
     setFont(known.font);
+    setFormatChoice(known.dates, known.numbers);
   } catch {
     known = { folder: known?.folder ?? null, today: localDate(new Date()) };
   }

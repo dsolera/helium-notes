@@ -1830,6 +1830,11 @@ details[open] > summary > .fold-chevron,
   color: var(--muted);
 }
 
+/* The time without seconds, shown instead of the one with them while folded and in print. */
+.note-footer:not(.folded) .note-field-minutes {
+  display: none;
+}
+
 /*
  * Folded: the time and folder alone on one line (the folder wrapping under on a narrow screen),
  * centred on the chevron's 44px row, at any text size, rather than placed by padding as the open
@@ -5925,6 +5930,11 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   .note-field-seconds,
   .markdown .list-widget :is(.list-remove, .list-add, .list-actions, .list-done-row) {
     display: none !important;
+  }
+
+  /* The time without its seconds, folded or not. */
+  .note-footer .note-field-minutes {
+    display: inline !important;
   }
 
   /* The note's name, unless the note starts with its own title. */

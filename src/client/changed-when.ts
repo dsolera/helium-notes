@@ -1,3 +1,5 @@
+import { formatDate, formatTime } from "../shared/format";
+
 /**
  * When a note changed, for query widgets sorted by `modified` (widget-view.ts). Finer the more
  * recent: see docs/decisions.md, "When a note changed, in widgets".
@@ -20,11 +22,11 @@ export function changedWhen(ms: number, now = new Date()): string {
   if (hours < 6) return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
   const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
   const days = Math.round((day(now) - day(new Date(ms))) / 86_400_000);
-  const time = () => new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(ms);
+  const time = () => formatTime(ms);
   if (days <= 0) return `today ${time()}`;
   if (days === 1) return `yesterday ${time()}`;
   if (days < 7) return `${days} days ago`;
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(ms);
+  return formatDate(ms);
 }
 
 /**

@@ -5,6 +5,7 @@
  * replaces the date, keeping a time written after it. Shown when `[due: ` is typed (typing a
  * word narrows it), after the toolbar's due date, and when an existing due date is tapped.
  */
+import { formatDate } from "../shared/format";
 import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState, TransactionSpec } from "@codemirror/state";
@@ -47,10 +48,12 @@ export function attributeValueAt(state: EditorState, pos: number, name: string):
   return { from: line.from + start, to: line.from + end, closed: close >= 0 };
 }
 
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
 /** The suggested dates on the device's date `now`: label and `YYYY-MM-DD`. */
 export function dueChoices(now: Date): { label: string; date: string }[] {
   const day = (n: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
-  const weekday = new Intl.DateTimeFormat("en", { weekday: "long" });
+  const weekday = { format: (d: Date) => WEEKDAYS[d.getDay()]! };
   const choices = [
     { label: "Today", date: localDate(now) },
     { label: "Tomorrow", date: localDate(now, 1) },
@@ -91,8 +94,6 @@ export function setValue(state: EditorState, value: DueValue, text: string): Tra
   };
 }
 
-/** The date shown beside a suggestion, in the device's language: `Wed 9 Dec`. */
-const shown = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
 
 export function dueCompletion(context: CompletionContext, now = new Date()): CompletionResult | null {
   const value = dueValueAt(context.state, context.pos);
@@ -106,7 +107,8 @@ export function dueCompletion(context: CompletionContext, now = new Date()): Com
     .filter((choice) => matches(choice.label))
     .map((choice, i) => ({
       label: choice.label,
-      detail: shown.format(new Date(`${choice.date}T00:00`)),
+      // The date beside it, with its weekday (shared/format.ts): `Wed 2026-12-09`.
+      detail: formatDate(new Date(`${choice.date}T00:00`), { weekday: true }),
       type: "date",
       boost: -i,
       apply: (view: EditorView) => {

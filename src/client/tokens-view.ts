@@ -10,7 +10,7 @@ import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
 import { group, note, row } from "./rows";
 import { showToast } from "./toast";
-import { formatDate, passwordInput, revealablePasswordField, usernameHint } from "./views";
+import { whenText, passwordInput, revealablePasswordField, usernameHint } from "./views";
 
 type TokenInterface = "mcp" | "rest";
 
@@ -103,10 +103,10 @@ export function tokensSection(): HTMLElement {
       }
     });
     const where = g.interfaces.map((i) => INTERFACE_NAMES[i]).join(" and ");
-    const used = g.lastUsedAt === null ? "never used" : `last used ${formatDate(g.lastUsedAt)}${g.lastIp ? ` from ${g.lastIp}` : ""}`;
+    const used = g.lastUsedAt === null ? "never used" : `last used ${whenText(g.lastUsedAt)}${g.lastIp ? ` from ${g.lastIp}` : ""}`;
     return row(
       [g.clientName, h("span", { class: "badge" }, g.scope === "write" ? "Read and write" : "Read only")],
-      note(`Connected app (${g.redirectHost}), ${where}. Connected ${formatDate(g.createdAt)}, ${used}; ends ${formatDate(g.expiresAt)} unless used before.`),
+      note(`Connected app (${g.redirectHost}), ${where}. Connected ${whenText(g.createdAt)}, ${used}; ends ${whenText(g.expiresAt)} unless used before.`),
       revoke,
     );
   }
@@ -126,11 +126,11 @@ export function tokensSection(): HTMLElement {
       }
     });
     const where = t.interfaces.map((i) => INTERFACE_NAMES[i]).join(" and ");
-    const used = t.lastUsedAt === null ? "never used" : `last used ${formatDate(t.lastUsedAt)}${t.lastIp ? ` from ${t.lastIp}` : ""}`;
-    const expires = t.expiresAt === null ? "never expires" : `expires ${formatDate(t.expiresAt)}`;
+    const used = t.lastUsedAt === null ? "never used" : `last used ${whenText(t.lastUsedAt)}${t.lastIp ? ` from ${t.lastIp}` : ""}`;
+    const expires = t.expiresAt === null ? "never expires" : `expires ${whenText(t.expiresAt)}`;
     return row(
       [t.name, h("span", { class: "badge" }, t.scope === "write" ? "Read and write" : "Read only")],
-      note(`${where}. Made ${formatDate(t.createdAt)}, ${used}; ${expires}.`),
+      note(`${where}. Made ${whenText(t.createdAt)}, ${used}; ${expires}.`),
       revoke,
     );
   }

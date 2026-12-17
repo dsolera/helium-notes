@@ -8,6 +8,7 @@
  * Environment variables (port, user and group, time zone, trusted proxies) are not options here:
  * they are the container's, and never edited by Markling.
  */
+import { validDateFormat, validNumberFormat, type DateFormat, type NumberFormat } from "./format";
 import { DEFAULT_MAPS_URL } from "./location";
 
 /** Each option's value, as Markling uses it. */
@@ -16,6 +17,10 @@ export interface ConfigValues {
   "appearance.palette": Palette;
   /** The app's one font, from the bundled Monaspace set, on every device (Requirements: 53). */
   "appearance.font": FontName;
+  /** How dates and times are shown, on every device: ISO (2026-12-17) or the language's own (Requirements: 54). */
+  "appearance.dates": DateFormat;
+  /** How numbers are shown, on every device: plain (1234.5) or the language's own (Requirements: 54). */
+  "appearance.numbers": NumberFormat;
   /** The journal folder inside the notes folder; null when the journal is off. */
   "journal.folder": string | null;
   /** Names skipped in the notes folder; `*` and `?` match any text. */
@@ -185,9 +190,16 @@ const appearancePalette: ConfigOption<"appearance.palette"> = {
 # off-white page and sepia.
 # font: the one font, a Monaspace typeface. argon (the default): humanist and
 # warm; neon: neo-grotesque; xenon: slab serif.
+# dates: how dates and times are shown. iso (the default): 2026-12-17 15:04;
+# local: the language's own form, such as 17/12/2026 15:04. Dates written in
+# notes, such as [due: 2026-12-24], stay as written either way.
+# numbers: how numbers and sizes are shown. plain (the default): 1234.5;
+# local: the language's own form, such as 1.234,5 or 1,234.5.
 #appearance:
 #  palette: paper
 #  font: xenon
+#  dates: local
+#  numbers: local
 `,
 };
 
@@ -200,6 +212,32 @@ const appearanceFont: ConfigOption<"appearance.font"> = {
   invalid: `appearance.font must be one of ${FONTS.join(", ")}; using argon`,
   label: "Font",
   hint: "Pick one of the fonts",
+  // Explained, with its example, in appearance.palette's part of the file (docOf).
+  doc: "",
+};
+
+const appearanceDates: ConfigOption<"appearance.dates"> = {
+  key: "appearance.dates",
+  path: ["appearance", "dates"],
+  nullIsUnset: true,
+  default: "iso",
+  parse: validDateFormat,
+  invalid: "appearance.dates must be iso or local; using iso",
+  label: "Dates",
+  hint: "Pick ISO or local",
+  // Explained, with its example, in appearance.palette's part of the file (docOf).
+  doc: "",
+};
+
+const appearanceNumbers: ConfigOption<"appearance.numbers"> = {
+  key: "appearance.numbers",
+  path: ["appearance", "numbers"],
+  nullIsUnset: true,
+  default: "plain",
+  parse: validNumberFormat,
+  invalid: "appearance.numbers must be plain or local; using plain",
+  label: "Numbers",
+  hint: "Pick plain or local",
   // Explained, with its example, in appearance.palette's part of the file (docOf).
   doc: "",
 };
@@ -444,6 +482,8 @@ const binKeepDays: ConfigOption<"bin.keep-days"> = {
 export const CONFIG_OPTIONS: readonly ConfigOption[] = [
   appearancePalette,
   appearanceFont,
+  appearanceDates,
+  appearanceNumbers,
   journalFolder,
   ignore,
   maps,

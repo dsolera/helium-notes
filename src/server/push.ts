@@ -19,6 +19,7 @@ import { localDate } from "../shared/values";
 import { AUTH_DIR, type Auth } from "./auth/auth";
 import type { AuthEnv } from "./auth/routes";
 import type { NoteIndex } from "./search-index";
+import { formatDate, formatNumber, formatTime, withFormats } from "../shared/format";
 import { readSettings } from "./settings";
 
 export const VAPID_FILE = "vapid.json";
@@ -87,7 +88,11 @@ function taskLine(text: string): string {
  * REMINDERS_ALONE as one, opening the tasks due. `today` (YYYY-MM-DD) says when a date is shown.
  */
 export function reminderMessages(tasks: { text: string; due: string; path: string; name: string; line: number }[], today: string): ReminderMessage[] {
-  const when = (due: string) => (due.slice(0, 10) === today ? `at ${due.slice(11)}` : `on ${due.slice(0, 10)} at ${due.slice(11)}`);
+  // In the form chosen for dates (appearance.dates, shared/format.ts): `at 09:30`, `on 2026-12-24 at 09:30`.
+  const when = (due: string) => {
+    const at = new Date(`${due.slice(0, 10)}T${due.slice(11, 16)}`);
+    return due.slice(0, 10) === today ? `at ${formatTime(at)}` : `on ${formatDate(at)} at ${formatTime(at)}`;
+  };
   if (tasks.length <= REMINDERS_ALONE) {
     return tasks.map((t) => ({
       title: taskLine(t.text),
@@ -97,8 +102,8 @@ export function reminderMessages(tasks: { text: string; due: string; path: strin
     }));
   }
   const lines = tasks.slice(0, REMINDERS_ALONE).map((t) => `• ${taskLine(t.text)}, ${when(t.due)}`);
-  lines.push(`and ${tasks.length - REMINDERS_ALONE} more`);
-  return [{ title: `${tasks.length} tasks due`, body: lines.join("\n"), url: `/search?q=${encodeURIComponent(`is:open due<=${today}`)}`, tag: "reminders" }];
+  lines.push(`and ${formatNumber(tasks.length - REMINDERS_ALONE)} more`);
+  return [{ title: `${formatNumber(tasks.length)} tasks due`, body: lines.join("\n"), url: `/search?q=${encodeURIComponent(`is:open due<=${today}`)}`, tag: "reminders" }];
 }
 
 /** The notification's text from the counts and the first tasks (earliest first). */
@@ -106,9 +111,9 @@ export function dueMessage(counts: { overdue: number; today: number }, tasks: { 
   const url = `/search?q=${encodeURIComponent(`is:open due<=${today}`)}`;
   const count = counts.overdue + counts.today;
   if (count === 0) return { title: "Nothing due today", body: "No open tasks are overdue or due today.", url, count };
-  const parts = [counts.overdue && `${counts.overdue} overdue`, counts.today && `${counts.today} due today`].filter(Boolean);
+  const parts = [counts.overdue && `${formatNumber(counts.overdue)} overdue`, counts.today && `${formatNumber(counts.today)} due today`].filter(Boolean);
   const lines = tasks.slice(0, TASKS_SHOWN).map((t) => `• ${taskLine(t.text)}`);
-  if (count > lines.length) lines.push(`and ${count - lines.length} more`);
+  if (count > lines.length) lines.push(`and ${formatNumber(count - lines.length)} more`);
   return { title: parts.join(", "), body: lines.join("\n"), url, count };
 }
 
@@ -157,7 +162,8 @@ export class Notifier {
   async message(): Promise<DueMessage> {
     await this.index.ready;
     const today = localDate(this.now());
-    return dueMessage(this.index.dueCounts(today), this.index.dueTasks(today, TASKS_SHOWN), today);
+    const { dates, numbers } = await readSettings(this.dataDir);
+    return withFormats({ dates, numbers }, () => dueMessage(this.index.dueCounts(today), this.index.dueTasks(today, TASKS_SHOWN), today));
   }
 
   /**
@@ -215,7 +221,7 @@ export class Notifier {
    * it reminded of.
    */
   async remind(): Promise<number> {
-    const { remindMinutes } = await readSettings(this.dataDir);
+    const { remindMinutes, dates, numbers } = await readSettings(this.dataDir);
     const file = join(this.dataDir, AUTH_DIR, REMINDED_FILE);
     const now = this.now();
     if (remindMinutes === null) {
@@ -237,7 +243,7 @@ export class Notifier {
     // A handful at most is sent one by one; a few more than that are counted in one.
     const tasks = this.index.timedTasks(after, upTo, 100);
     if (!tasks.length) return 0;
-    for (const message of reminderMessages(tasks, localDate(now))) {
+    for (const message of withFormats({ dates, numbers }, () => reminderMessages(tasks, localDate(now)))) {
       const { sent, failed } = await this.deliver(message, { TTL: REMINDER_TTL_SECONDS, urgency: "high" });
       this.log(`Reminder of ${message.tag === "reminders" ? message.title : "a task"} sent to ${sent} ${sent === 1 ? "device" : "devices"}${failed ? `, ${failed} failed` : ""}`);
     }

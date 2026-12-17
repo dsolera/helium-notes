@@ -8,7 +8,7 @@
  */
 import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
-import { formatSize } from "./attachments-view";
+import { formatNumber, formatSize } from "../shared/format";
 import { note, row } from "./rows";
 import { showToast } from "./toast";
 
@@ -63,7 +63,7 @@ const MAX_IMPORT_TEXT = "1 GB at most";
 /** How a conflict is named in the dialog: a note's path, or `Template Meeting`. */
 const label = (c: Conflict) => (c.area === "templates" ? `Template ${c.path.replace(/\.md$/, "")}` : c.path);
 
-const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`;
 
 function importError(err: unknown): string {
   if (err instanceof ApiError) {
@@ -78,14 +78,14 @@ function importError(err: unknown): string {
 /** One line on what an import did: `3 added, 1 replaced, 2 kept, 5 already here.` */
 function describe(r: ImportResult): string {
   const parts = [
-    r.added && `${r.added.toLocaleString()} added`,
-    r.replaced && `${r.replaced.toLocaleString()} replaced`,
-    r.kept && `${r.kept.toLocaleString()} kept as they were`,
-    r.unchanged && `${r.unchanged.toLocaleString()} already here`,
+    r.added && `${formatNumber(r.added)} added`,
+    r.replaced && `${formatNumber(r.replaced)} replaced`,
+    r.kept && `${formatNumber(r.kept)} kept as they were`,
+    r.unchanged && `${formatNumber(r.unchanged)} already here`,
     r.versions && `${plural(r.versions, "earlier version", "earlier versions")} added`,
     r.binEntries && `${plural(r.binEntries, "entry", "entries")} added to the bin`,
     r.binned && `${plural(r.binned, "imported note", "imported notes")} not used put in the bin`,
-    r.skipped.length && `${r.skipped.length.toLocaleString()} skipped`,
+    r.skipped.length && `${formatNumber(r.skipped.length)} skipped`,
   ].filter(Boolean);
   return parts.length ? `${parts.join(", ")}.` : "The ZIP file has no notes or attachments.";
 }
@@ -169,7 +169,7 @@ function showImportDialog(check: ImportCheck & { id: string }, done: (r: ImportR
   const dialog = h(
     "dialog",
     { class: "dialog confirm-dialog import-dialog", "aria-labelledby": "import-title" },
-    h("h2", { id: "import-title" }, n === 0 ? "Import a Markling download" : n === 1 ? "1 file is here already" : `${n.toLocaleString()} files are here already`),
+    h("h2", { id: "import-title" }, n === 0 ? "Import a Markling download" : n === 1 ? "1 file is here already" : `${formatNumber(n)} files are here already`),
     check.markling && h("p", {}, MARKLING_NOTE),
     n > 0 &&
       h(
