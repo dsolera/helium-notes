@@ -4,7 +4,6 @@
  */
 import { api, errorMessage } from "./api";
 import { formatSize } from "./attachments-view";
-import { readCookie, writeCookie } from "./device-cookie";
 import { h } from "./dom";
 import { importRow } from "./import-view";
 import { group, note, row } from "./rows";
@@ -26,9 +25,6 @@ export interface StorageUsage {
   other: StoragePart;
 }
 
-/** The cookie remembering what this device adds to the download: `history`, `bin`, both comma-separated. */
-const EXPORT_COOKIE = "markling-export";
-
 /**
  * The Storage page: the space used in the data folder, split between notes, attachments, history,
  * bin and the rest, measured after the page shows (a walk of the whole folder); the data folder to
@@ -39,17 +35,15 @@ export function storageView(_ctx: ViewContext): View {
   const size = (bytes: number, cls = "") => h("span", { class: `storage-size ${cls}`.trim() }, formatSize(bytes));
   const measuring = row("Space used", note("Measuring…"));
   // A plain link, not fetch: the browser saves the file as it arrives, without holding it in memory.
-  // The history and the bin only when ticked (remembered on this device): they can be large.
-  const chosen = new Set((readCookie(EXPORT_COOKIE) ?? "").split(","));
+  // The history and the bin only when ticked (unticked whenever the page opens): they can be large.
   const link = h("a", { download: "", class: "button-link small-button" }, "Download");
-  const historyBox = h("input", { type: "checkbox", checked: chosen.has("history") });
-  const binBox = h("input", { type: "checkbox", checked: chosen.has("bin") });
+  const historyBox = h("input", { type: "checkbox" });
+  const binBox = h("input", { type: "checkbox" });
   const historySize = h("span", { class: "muted export-size" });
   const binSize = h("span", { class: "muted export-size" });
   const update = () => {
     const parts = [historyBox.checked && "history", binBox.checked && "bin"].filter(Boolean) as string[];
     link.href = "/api/export" + (parts.length ? "?" + parts.map((p) => `${p}=1`).join("&") : "");
-    writeCookie(EXPORT_COOKIE, parts.length ? parts.join(",") : null);
   };
   historyBox.addEventListener("change", update);
   binBox.addEventListener("change", update);
