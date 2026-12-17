@@ -41,8 +41,14 @@ describe("table of contents entries", () => {
     ]);
   });
 
-  test("any number of headings, the title left out", () => {
-    expect(tocEntries([heading(1, "Plan"), heading(2, "A")]).map((e) => e.text)).toEqual(["A"]);
+  test("from two headings, the title left out", () => {
+    expect(tocEntries([heading(1, "Plan"), heading(2, "A"), heading(2, "B")]).map((e) => e.text)).toEqual(["A", "B"]);
+    expect(tocEntries([heading(2, "A"), heading(2, "B")]).map((e) => e.text)).toEqual(["A", "B"]);
+  });
+
+  test("none for a single heading, or only the title and one", () => {
+    expect(tocEntries([heading(1, "Plan"), heading(2, "A")])).toEqual([]);
+    expect(tocEntries([heading(2, "A")])).toEqual([]);
     expect(tocEntries([heading(1, "Plan")])).toEqual([]);
     expect(tocEntries([])).toEqual([]);
   });
@@ -55,7 +61,7 @@ describe("shown when a heading is below the first screen", () => {
     expect(belowFold([], 800)).toBe(false);
   });
 
-  test("shown for a single heading below it, whatever the count", () => {
+  test("shown for any heading below it", () => {
     expect(belowFold([1200], 800)).toBe(true);
     expect(belowFold([100, 790], 800)).toBe(true);
   });

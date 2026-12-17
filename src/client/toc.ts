@@ -30,6 +30,9 @@ export interface TocEntry extends TocHeading {
   at: number;
 }
 
+/** Fewer headings than this: no table of contents, as a single one needs no list to get to it. */
+export const TOC_MIN = 2;
+
 /** How much of a heading must be on the first screen for it to count as seen there, in px: a line. */
 const HEADING_LINE = 24;
 
@@ -46,6 +49,7 @@ export function belowFold(tops: readonly number[], windowHeight: number): boolea
  * The headings listed: not the note's title (a first heading that is a `#`, at the top of the
  * note or its only one), and only the
  * three highest levels left, indented by rank, so a note with `##` and `####` only indents once.
+ * Empty below TOC_MIN.
  */
 export function tocEntries(headings: readonly TocHeading[]): TocEntry[] {
   const first = headings[0];
@@ -53,7 +57,7 @@ export function tocEntries(headings: readonly TocHeading[]): TocEntry[] {
   const rest = headings.map((x, at) => ({ ...x, at })).slice(titled ? 1 : 0);
   const levels = [...new Set(rest.map((x) => x.level))].sort((a, b) => a - b).slice(0, 3);
   const entries = rest.filter((x) => levels.includes(x.level)).map((x) => ({ ...x, depth: levels.indexOf(x.level) }));
-  return entries;
+  return entries.length >= TOC_MIN ? entries : [];
 }
 
 /**
@@ -151,6 +155,13 @@ export interface Toc {
   destroy(): void;
 }
 
+/**
+ * How far below the top bar the rail starts, in px: its first dash then sits beside the first line
+ * of the note's text (the rail's 8px padding, then the dash in the middle of its 8px, 11px on touch
+ * screens).
+ */
+const RAIL_BELOW_TOP_BAR = 22;
+
 /** How long the dashes stay after scrolling stops, on touch screens. */
 const SHOW_AFTER_SCROLL_MS = 1500;
 /** How long the list stays open after the pointer leaves it, so it does not flicker. */
@@ -158,10 +169,12 @@ const CLOSE_DELAY_MS = 250;
 
 /**
  * Shows the table of contents of the headings of `source`, in `container`, and keeps it up to
- * date: the section being read, and headings added or changed later. It shows only while a heading
- * is below the first screen (belowFold), looked at again as the window or the note changes size.
+ * date: the section being read, and headings added or changed later. It shows only for two
+ * headings or more (TOC_MIN), and while one is below the first screen (belowFold), looked at again as the window or the note changes size.
+ * It starts under `topBar`, moving with it as it changes height (the Find bar opening in it while
+ * editing on a computer).
  */
-export function createToc(source: TocSource, container: HTMLElement, topBarBottom: () => number): Toc {
+export function createToc(source: TocSource, container: HTMLElement, topBarBottom: () => number, topBar?: HTMLElement | null): Toc {
   const hover = matchMedia("(hover: hover) and (pointer: fine)");
   const rail = h("button", {
     type: "button",
@@ -223,6 +236,7 @@ export function createToc(source: TocSource, container: HTMLElement, topBarBotto
    */
   function update(): void {
     frame = 0;
+    nav.style.setProperty("--toc-top", `${topBarBottom() + RAIL_BELOW_TOP_BAR}px`);
     const tops = source.tops();
     const entryTops = entries.map((e) => tops[e.at]!);
     const scrolled = source.scrolled();
@@ -331,6 +345,7 @@ export function createToc(source: TocSource, container: HTMLElement, topBarBotto
     frame ||= requestAnimationFrame(update);
   });
   resized.observe(container);
+  if (topBar) resized.observe(topBar);
   let rebuild = 0;
   const refresh = () => {
     clearTimeout(rebuild);

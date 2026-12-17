@@ -4870,18 +4870,19 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
 }
 
 /*
- * Table of contents of a note (toc.ts; decisions.md, "Table of contents"): a column of dashes at
- * the right, one per heading, centred on the screen. On wide screens it sits in the margin just
+ * Table of contents of a note (toc.ts; decisions.md, "Table of contents", "Placement"): a column
+ * of dashes at the right, one per heading, at the top: level with the start of the note's text
+ * under the top bar (--toc-top, set by toc.ts from the top bar's bottom, which is taller while
+ * editing and with the Find bar open), as the note's own outline. On wide screens it sits in the margin just
  * past the text column; otherwise in the page's right padding (the dashes are at most 12px wide).
  * Under the top bar and the bottom bar. Dashes are 8px apart, closer when there are many, so the
  * column stays within 60% of the screen's height.
  */
 .toc {
   position: fixed;
-  top: 50%;
+  top: var(--toc-top, calc(env(safe-area-inset-top) + 4.625rem));
   right: calc(max(0px, (100% - var(--column)) / 2 - 1.5rem) + env(safe-area-inset-right));
   z-index: 9;
-  transform: translateY(-50%);
 }
 
 .toc-rail {
@@ -4891,7 +4892,7 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   width: 1.5rem;
   min-height: 44px;
   padding: 0.5rem 4px 0.5rem 0;
-  justify-content: center;
+  justify-content: flex-start;
   background: none;
   border: 0;
   border-radius: 0;
@@ -4964,18 +4965,17 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   }
 }
 
-/* With a mouse: the list of headings, over the dashes, opened by hovering them. */
+/* With a mouse: the list of headings, over the dashes, opened by hovering them, downwards. */
 .toc-panel {
   position: absolute;
-  top: 50%;
+  top: 0;
   right: 0;
   width: min(22rem, calc(100vw - 2rem));
-  /* As tall as the screen allows, keeping clear of the top bar (centred, so the same gap below). */
-  max-height: calc(100dvh - 2 * (env(safe-area-inset-top) + 3.25rem + 0.5rem));
+  /* As tall as the window allows below the rail's top. */
+  max-height: calc(100dvh - var(--toc-top, calc(env(safe-area-inset-top) + 4.625rem)) - 0.5rem);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0.25rem 0;
-  transform: translateY(-50%);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 0.75rem;

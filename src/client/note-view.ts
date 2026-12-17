@@ -554,7 +554,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       showTarget(true);
     });
     fillWidgets(article, kept ? { ...widgetOptions, keptOnly: true } : widgetOptions);
-    toc = createToc(articleSource(article, topBarBottom), content, topBarBottom);
+    toc = createToc(articleSource(article, topBarBottom), content, topBarBottom, topBar());
     addCopyButtons(article);
     zoomableImages(article);
     renderMathWhenOn(article);
@@ -1470,13 +1470,15 @@ export function noteView(path: string, ctx: ViewContext): View {
       onLocate: insertLocation,
       onHistory: (undo, redo) => toolbar?.setHistory(undo, redo),
       onTable: (table) => toolbar?.setTable(table),
+      // Headings found once the parser gets to them (the table of contents was empty on phones).
+      onParsed: () => toc?.refresh(),
       onDone: () => void done(),
       onSave: () => void saver?.flush(),
       findHost: toolbar.findHost,
       onFind: (open) => toolbar?.setPressed("find", open),
       path,
     });
-    toc = createToc(editorSource(editor, topBarBottom), content, topBarBottom);
+    toc = createToc(editorSource(editor, topBarBottom), content, topBarBottom, topBar());
     window.addEventListener("online", onOnline);
     // A restored draft, or edits whose base is unknown: save them now (or find the conflict).
     if (saved !== text) saver.change(text);
@@ -1619,8 +1621,12 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   /** Where the top bar ends on screen: the page scrolls under it. */
+  function topBar(): HTMLElement | null {
+    return content.closest(".shell")?.querySelector<HTMLElement>(".topbar") ?? null;
+  }
+
   function topBarBottom(): number {
-    return Math.max(0, content.closest(".shell")?.querySelector(".topbar")?.getBoundingClientRect().bottom ?? 0);
+    return Math.max(0, topBar()?.getBoundingClientRect().bottom ?? 0);
   }
 
   /** The blocks of the note in view mode with the source line they start on (see showTarget). */

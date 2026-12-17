@@ -135,6 +135,12 @@ export interface EditorOptions {
    * table). The computer's toolbar shows the table controls in place of the blocks.
    */
   onTable?: (table: TableContext | null) => void;
+  /**
+   * The parser got further through the text without an edit (a long note is parsed a part at a
+   * time, in the background): what is read from the syntax tree, such as the headings, may have
+   * changed.
+   */
+  onParsed?: () => void;
 }
 
 /** Runs a table command (editor-table.ts); false outside a table, or where it does not apply. */
@@ -524,6 +530,9 @@ export function createEditor(
           if (!main.empty || completionStatus(update.state)) return;
           if (!dueValueAt(update.state, main.head) && !repeatValueAt(update.state, main.head) && !widgetValueAt(update.state, main.head)) return;
           setTimeout(() => startCompletion(update.view));
+        }),
+        EditorView.updateListener.of((update) => {
+          if (options.onParsed && !update.docChanged && syntaxTree(update.state) !== syntaxTree(update.startState)) options.onParsed();
         }),
         // In a table or not, and its column's alignment, for the toolbar's table controls.
         EditorView.updateListener.of((update) => {
