@@ -887,8 +887,9 @@ button.danger {
   resize: vertical;
 }
 
+/* Wide enough for the longest choice (Slate (default), Custom address…) beside the arrow, in every browser. */
 .settings select {
-  max-width: 11rem;
+  max-width: 13rem;
 }
 
 /* Reset, at the end of a row's line: a button that reads as a link, as tall as the text. */
