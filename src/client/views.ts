@@ -191,7 +191,7 @@ function storageRow(): HTMLElement {
     (u) => (total.textContent = formatSize(u.notes.bytes + u.attachments.bytes + u.history.bytes + u.bin.bytes + u.other.bytes)),
     () => {},
   );
-  return linkRow(STORAGE_PAGE, "Storage", note("Space used, download the data folder, import notes"), total);
+  return linkRow(STORAGE_PAGE, "Storage", note("Space used, download the data folder, import notes."), total);
 }
 
 export interface NoteEntry {
