@@ -217,15 +217,20 @@ export function settingsView(): View {
 
   /**
    * The font (Requirements: 53), like the palette: on every device. Each choice is written in its
-   * own font, so the list shows them (where the browser draws options with their own styles).
+   * own font, so the list shows them (where the browser draws options with their own styles), and
+   * the select shows the one chosen in it. Only the font in use is downloaded elsewhere, so here
+   * each font's regular face is loaded first: without it, an option falls back to another font.
    */
   function fontRow(): Row<"appearance.font"> {
     const id = nextId("font");
+    const family = (f: string) => `"${fontFamily(f as (typeof FONTS)[number])}", var(--font-mono)`;
+    const show = () => (select.style.fontFamily = family(select.value));
     const select = h(
       "select",
-      { id, onchange: () => save("appearance.font", select.value as (typeof FONTS)[number]) },
-      ...FONTS.map((f) => h("option", { value: f, style: `font-family: "${fontFamily(f)}"` }, fontName(f))),
+      { id, onchange: () => (show(), save("appearance.font", select.value as (typeof FONTS)[number])) },
+      ...FONTS.map((f) => h("option", { value: f, style: `font-family: ${family(f)}` }, fontName(f))),
     );
+    if ("fonts" in document) for (const f of FONTS) void document.fonts.load(`1em "${fontFamily(f)}"`, fontName(f)).catch(() => {});
     const { el, note, saved } = rowFrame(configOption("appearance.font").label(), id, select);
     return {
       key: "appearance.font",
@@ -236,6 +241,7 @@ export function settingsView(): View {
       controls: [select],
       fill(value) {
         select.value = value;
+        show();
       },
     };
   }
