@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { currentIndex, tocEntries, type TocHeading } from "./toc";
+import { belowFold, currentIndex, tocEntries, type TocHeading } from "./toc";
 
 const heading = (level: number, text: string): TocHeading => ({ level, text, anchor: text.toLowerCase() });
 
@@ -41,9 +41,23 @@ describe("table of contents entries", () => {
     ]);
   });
 
-  test("none for fewer than three headings", () => {
-    expect(tocEntries([heading(1, "Plan"), heading(2, "A"), heading(2, "B")])).toEqual([]);
+  test("any number of headings, the title left out", () => {
+    expect(tocEntries([heading(1, "Plan"), heading(2, "A")]).map((e) => e.text)).toEqual(["A"]);
+    expect(tocEntries([heading(1, "Plan")])).toEqual([]);
     expect(tocEntries([])).toEqual([]);
+  });
+});
+
+describe("shown when a heading is below the first screen", () => {
+  test("hidden while every heading starts on the first screen, a line of it included", () => {
+    expect(belowFold([100, 400, 700], 800)).toBe(false);
+    expect(belowFold([100, 776], 800)).toBe(false);
+    expect(belowFold([], 800)).toBe(false);
+  });
+
+  test("shown for a single heading below it, whatever the count", () => {
+    expect(belowFold([1200], 800)).toBe(true);
+    expect(belowFold([100, 790], 800)).toBe(true);
   });
 });
 

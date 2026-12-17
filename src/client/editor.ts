@@ -213,6 +213,8 @@ export interface Editor {
   lineTop(line: number): number;
   /** Scrolls a line (from 0) to `y` px from the top of the window, leaving the cursor and the focus where they are. */
   scrollToLine(line: number, y: number): void;
+  /** How far the text is scrolled, in px: the page and the box it scrolls in, if any. */
+  scrolled(): number;
   /** Where the cursor is: its line and column (from 0). */
   cursor(): Cursor;
   /** Puts the cursor back there (kept within the text), scrolled into view, and focuses. */
@@ -585,6 +587,9 @@ export function createEditor(
     lineTop(line) {
       const at = view.state.doc.line(Math.min(Math.max(line + 1, 1), view.state.doc.lines)).from;
       return view.documentTop + view.lineBlockAt(at).top;
+    },
+    scrolled() {
+      return window.scrollY + (scrollParent(view.dom)?.scrollTop ?? 0);
     },
     scrollToLine(line, y) {
       const at = view.state.doc.line(Math.min(Math.max(line + 1, 1), view.state.doc.lines)).from;

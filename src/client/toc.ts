@@ -30,14 +30,22 @@ export interface TocEntry extends TocHeading {
   at: number;
 }
 
-/** Fewer headings than this: no table of contents, the note is short enough to see whole. */
-export const TOC_MIN = 3;
+/** How much of a heading must be on the first screen for it to count as seen there, in px: a line. */
+const HEADING_LINE = 24;
+
+/**
+ * Whether the table of contents is worth showing: a listed heading starts below the first screen
+ * (the fold), so the note cannot be seen whole without scrolling to it. `tops` are where the
+ * headings would be from the top of the window with the note scrolled to its top.
+ */
+export function belowFold(tops: readonly number[], windowHeight: number): boolean {
+  return tops.some((t) => t + HEADING_LINE > windowHeight);
+}
 
 /**
  * The headings listed: not the note's title (a first heading that is a `#`, at the top of the
  * note or its only one), and only the
  * three highest levels left, indented by rank, so a note with `##` and `####` only indents once.
- * Empty below TOC_MIN.
  */
 export function tocEntries(headings: readonly TocHeading[]): TocEntry[] {
   const first = headings[0];
@@ -45,7 +53,7 @@ export function tocEntries(headings: readonly TocHeading[]): TocEntry[] {
   const rest = headings.map((x, at) => ({ ...x, at })).slice(titled ? 1 : 0);
   const levels = [...new Set(rest.map((x) => x.level))].sort((a, b) => a - b).slice(0, 3);
   const entries = rest.filter((x) => levels.includes(x.level)).map((x) => ({ ...x, depth: levels.indexOf(x.level) }));
-  return entries.length >= TOC_MIN ? entries : [];
+  return entries;
 }
 
 /**
@@ -84,6 +92,8 @@ export interface TocSource {
   headings(): TocHeading[];
   /** How far down the window each heading of `headings()` starts, in px, in the same order. */
   tops(): number[];
+  /** How far the note is scrolled, in px: `tops()` plus this is where they are with the note at its top. */
+  scrolled(): number;
   /** Goes to the heading at this place among `headings()`. */
   goTo(index: number): void;
   /** Calls `changed` whenever the headings may have changed; returns what stops it. */
@@ -104,6 +114,7 @@ export function articleSource(article: HTMLElement, topBarBottom: () => number):
       });
     },
     tops: () => els.map((el) => el.getBoundingClientRect().top),
+    scrolled: () => window.scrollY,
     goTo(index) {
       if (els[index]) scrollToHeading(els[index], topBarBottom(), true);
     },
@@ -117,7 +128,7 @@ export function articleSource(article: HTMLElement, topBarBottom: () => number):
 }
 
 /** The headings of the text in the editor; its changes are told to `Toc.refresh`. */
-export function editorSource(editor: Pick<Editor, "headings" | "lineTop" | "scrollToLine">, topBarBottom: () => number): TocSource {
+export function editorSource(editor: Pick<Editor, "headings" | "lineTop" | "scrollToLine" | "scrolled">, topBarBottom: () => number): TocSource {
   let found: ReturnType<Editor["headings"]> = [];
   return {
     headings() {
@@ -126,6 +137,7 @@ export function editorSource(editor: Pick<Editor, "headings" | "lineTop" | "scro
       return found.map((x) => ({ level: x.level, text: x.text, anchor: uniqueAnchor(headingSlug(x.text), used), top: x.top }));
     },
     tops: () => found.map((x) => editor.lineTop(x.line)),
+    scrolled: () => editor.scrolled(),
     goTo(index) {
       const target = found[index];
       if (target) editor.scrollToLine(target.line, topBarBottom() + 8);
@@ -146,7 +158,8 @@ const CLOSE_DELAY_MS = 250;
 
 /**
  * Shows the table of contents of the headings of `source`, in `container`, and keeps it up to
- * date: the section being read, and headings added or changed later.
+ * date: the section being read, and headings added or changed later. It shows only while a heading
+ * is below the first screen (belowFold), looked at again as the window or the note changes size.
  */
 export function createToc(source: TocSource, container: HTMLElement, topBarBottom: () => number): Toc {
   const hover = matchMedia("(hover: hover) and (pointer: fine)");
@@ -177,7 +190,6 @@ export function createToc(source: TocSource, container: HTMLElement, topBarBotto
     if (sig === signature) return;
     signature = sig;
     entries = next;
-    nav.hidden = entries.length === 0;
     rail.style.setProperty("--toc-count", String(entries.length));
     rail.replaceChildren(...entries.map((e) => h("span", { class: "toc-dash", "data-depth": e.depth })));
     links = entries.map((e) => tocLink(e));
@@ -205,15 +217,27 @@ export function createToc(source: TocSource, container: HTMLElement, topBarBotto
     );
   }
 
-  /** Marks the first heading on screen (or the section being read), in the dashes and the list. */
+  /**
+   * Shows the table only while a heading is below the first screen, and marks the first heading
+   * on screen (or the section being read), in the dashes and the list.
+   */
   function update(): void {
     frame = 0;
     const tops = source.tops();
-    const next = currentIndex(
-      entries.map((e) => tops[e.at]!),
-      topBarBottom(),
+    const entryTops = entries.map((e) => tops[e.at]!);
+    const scrolled = source.scrolled();
+    const hidden = !belowFold(
+      entryTops.map((t) => t + scrolled),
       window.innerHeight,
     );
+    if (hidden !== nav.hidden) {
+      nav.hidden = hidden;
+      if (hidden) {
+        close(false);
+        sheet?.close();
+      }
+    }
+    const next = currentIndex(entryTops, topBarBottom(), window.innerHeight);
     if (next === current) return;
     current = next;
     [...rail.children].forEach((dash, i) => dash.classList.toggle("is-current", i === current));
@@ -302,6 +326,11 @@ export function createToc(source: TocSource, container: HTMLElement, topBarBotto
   // In the capture phase, to hear the box the note scrolls in too, while editing on a touch screen.
   document.addEventListener("scroll", onScroll, { passive: true, capture: true });
   window.addEventListener("resize", onScroll, { passive: true });
+  // The note's height changes without a resize of the window too: images loading, widgets filling.
+  const resized = new ResizeObserver(() => {
+    frame ||= requestAnimationFrame(update);
+  });
+  resized.observe(container);
   let rebuild = 0;
   const refresh = () => {
     clearTimeout(rebuild);
@@ -314,6 +343,7 @@ export function createToc(source: TocSource, container: HTMLElement, topBarBotto
     refresh,
     destroy() {
       unwatch?.();
+      resized.disconnect();
       clearTimeout(rebuild);
       clearTimeout(closeTimer);
       clearTimeout(scrollTimer);
