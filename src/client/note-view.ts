@@ -69,8 +69,8 @@ const CLOCK_ICON =
 /** A folder: the folder the note is in. */
 const FOLDER_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.5h8.5A1.5 1.5 0 0 1 21 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg>';
-/** Lines of text: the note's size, in words. */
-const SIZE_ICON =
+/** Lines of text: the note's length, in words. */
+const LENGTH_ICON =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></svg>';
 /** A page with a folded corner: a note the note links to. */
 const NOTE_ICON =
@@ -262,7 +262,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   let backlinks: Backlink[] | null = null;
   /** How many notes and files this one links to, or null when not known. */
   let linksTo: LinkTargets | null = null;
-  /** The note's size in words, counted as it is drawn (noteWords), for its footer. */
+  /** The note's length in words, counted as it is drawn (noteWords), for its footer. */
   let words = 0;
   /** When the last save from this editor was written (the server's time), for "Last changed". */
   let lastSaved: number | null = null;
@@ -1003,7 +1003,7 @@ export function noteView(path: string, ctx: ViewContext): View {
    * Under the note in view mode (Requirements: 14), after a thin rule: what there is to know
    * about it, open or folded as last chosen on this device (a cookie), by its first row, a fold's
    * row with the chevron at its right. Open: its fields, each under a small label (Changed, Folder if not
-   * at the top of the notes folder, Size in words), then "Linked from" with the notes linking to
+   * at the top of the notes folder, Length in words), then "Linked from" with the notes linking to
    * it, each with the line of its link, and "Links to" with what it links to as chips; each of
    * these two has a count and opens its search (`links-to:`, `linked-from:`). Folded: only when
    * it changed and its folder, on one line, without labels. `links`: false for the copy kept on
@@ -1032,7 +1032,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       );
     }
     if (folder) fields.append(field("folder", FOLDER_ICON, t("footer.folder"), folderPath(folder)));
-    fields.append(field("size", SIZE_ICON, t("footer.size"), t("footer.words", { count: words })));
+    fields.append(field("length", LENGTH_ICON, t("footer.length"), t("footer.words", { count: words })));
 
     const open = readCookie(FOOTER_COOKIE) !== "folded";
     const toggle = h(

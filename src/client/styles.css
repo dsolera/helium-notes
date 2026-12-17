@@ -1880,7 +1880,7 @@ details[open] > summary > .fold-chevron,
   color: var(--muted);
 }
 
-.note-footer.folded :is(.note-field-size, .note-field-seconds, .note-links) {
+.note-footer.folded :is(.note-field-length, .note-field-seconds, .note-links) {
   display: none;
 }
 
@@ -5926,7 +5926,7 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   .topbar .icon-button,
   .note-footer-toggle,
   .note-links,
-  .note-field-size,
+  .note-field-length,
   .note-field-seconds,
   .markdown .list-widget :is(.list-remove, .list-add, .list-actions, .list-done-row) {
     display: none !important;

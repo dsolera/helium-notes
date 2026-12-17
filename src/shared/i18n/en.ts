@@ -232,7 +232,7 @@ const en = {
   "bin.restoredNote": "Restored \"{name}\".",
   "footer.changed": "Changed",
   "footer.folder": "Folder",
-  "footer.size": "Size",
+  "footer.length": "Length",
   "footer.words": { one: "{count} word", other: "{count} words" },
   "footer.details": "Details",
   "footer.about": "About this note",

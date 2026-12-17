@@ -54,7 +54,7 @@ test("a folder's search: folder:, quoted when the folder has spaces", async () =
   expect(decodeURIComponent(folderSearchUrl("My stuff/old"))).toBe('/search?q=folder:"My stuff/old"');
 });
 
-test("a note's size, in its footer: words as the language splits them, not punctuation or markers", async () => {
+test("a note's length, in its footer: words as the language splits them, not punctuation or markers", async () => {
   const { countWords } = await import("./note-view");
   expect(countWords("Four raised beds, 1.2 × 2.4 m each.")).toBe(7);
   expect(countWords("- Milk\n- Bread — fresh")).toBe(3);
