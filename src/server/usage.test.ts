@@ -35,12 +35,13 @@ test("notes, attachments and everything else, split as Markling lists them", asy
   expect(usage).toEqual({
     notes: { bytes: 30, files: 2 },
     attachments: { bytes: 300, files: 1 },
-    history: { bytes: 512 + 1024, files: 2 },
+    history: { bytes: 512, files: 1 },
+    bin: { bytes: 1024, files: 1 },
     other: { bytes: 1 + 2 + 4 + 8 + 16 + 32 + 64 + 128 + 256, files: 9 },
   });
 });
 
 test("an empty or missing data folder uses nothing", async () => {
   const empty = { bytes: 0, files: 0 };
-  expect(await storageUsage(join(dataDir, "missing"), ignoreTest([]))).toEqual({ notes: empty, attachments: empty, history: empty, other: empty });
+  expect(await storageUsage(join(dataDir, "missing"), ignoreTest([]))).toEqual({ notes: empty, attachments: empty, history: empty, bin: empty, other: empty });
 });

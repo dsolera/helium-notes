@@ -7,9 +7,13 @@
  * copy taken while it is written could leave inconsistent; the whole `.auth/` folder (password
  * hash, login sessions, agent tokens, push keys), which belongs to this installation: a restored
  * copy asks for a new password with a setup code, as on a first run; SQLite's `-shm` files,
- * rebuilt by SQLite; ZIP files uploaded for an import not finished yet (import.ts); symbolic links;
- * the history and the bin (Requirements: 47), which can be large: copying `history/` and `bin/`
- * keeps them.
+ * rebuilt by SQLite; ZIP files uploaded for an import not finished yet (import.ts); symbolic links.
+ * The history and the bin (Requirements: 47), which can be large, only when asked for
+ * (`?history=1`, `?bin=1`, ticked on the Account page), at their paths in the data folder, so the
+ * download stays a copy of it.
+ *
+ * A plain ZIP file, or ZIP64 when this download needs it (more than 65 535 files or about 4 GB:
+ * zip.ts), which a history makes likely.
  */
 import type { Dirent } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
@@ -23,9 +27,14 @@ import { IMPORT_DIR } from "./import";
 import { INDEX_FILE } from "./search-index";
 import { fitsInZip, zipStream, type ZipSource } from "./zip";
 
+/** What to add to the download besides the notes, templates and settings. */
+export interface ExportOptions {
+  history?: boolean;
+  bin?: boolean;
+}
 
 /** The files of the data folder to archive, sorted, with their sizes. */
-export async function exportFiles(dataDir: string): Promise<(ZipSource & { size: number })[]> {
+export async function exportFiles(dataDir: string, options: ExportOptions = {}): Promise<(ZipSource & { size: number })[]> {
   const files: (ZipSource & { size: number })[] = [];
   async function walk(dir: string, prefix: string): Promise<void> {
     let entries: Dirent[];
@@ -39,7 +48,7 @@ export async function exportFiles(dataDir: string): Promise<(ZipSource & { size:
         const path = join(dir, entry.name);
         const name = prefix + entry.name;
         if (entry.isDirectory()) return walk(path, name + "/");
-        if (!entry.isFile() || name.startsWith(INDEX_FILE) || name.startsWith(`${AUTH_DIR}/`) || name.startsWith(`${IMPORT_DIR}/`) || name.startsWith(`${HISTORY_DIR}/`) || name.startsWith(`${BIN_DIR}/`) || name.endsWith("-shm")) return;
+        if (!entry.isFile() || name.startsWith(INDEX_FILE) || name.startsWith(`${AUTH_DIR}/`) || name.startsWith(`${IMPORT_DIR}/`) || (!options.history && name.startsWith(`${HISTORY_DIR}/`)) || (!options.bin && name.startsWith(`${BIN_DIR}/`)) || name.endsWith("-shm")) return;
         const info = await stat(path).catch(() => null);
         if (info) files.push({ name, path, size: info.size });
       }),
@@ -49,25 +58,31 @@ export async function exportFiles(dataDir: string): Promise<(ZipSource & { size:
   return files.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
-/** `markling-2026-12-03-0915.zip`: the server's local date and time, to the minute. */
-export function exportFileName(now: Date): string {
+/**
+ * `markling-2026-12-03-0915.zip`: the server's local date and time, to the minute; `-full` with
+ * the history and the bin, `-history` or `-bin` with one of them.
+ */
+export function exportFileName(now: Date, options: ExportOptions = {}): string {
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `markling-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.zip`;
+  const extra = options.history && options.bin ? "-full" : options.history ? "-history" : options.bin ? "-bin" : "";
+  return `markling-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${extra}.zip`;
 }
 
 export function exportRoutes(dataDir: string, log: (message: string) => void = () => {}) {
   const r = new Hono<AuthEnv>();
   r.get("/export", async (c) => {
-    const files = await exportFiles(dataDir);
-    if (!fitsInZip(files.map((f) => f.size))) {
-      return c.text("The data folder is too large to download as one ZIP file (4 GB or 65 535 files at most).", 413);
-    }
+    const options: ExportOptions = { history: c.req.query("history") === "1", bin: c.req.query("bin") === "1" };
+    const files = await exportFiles(dataDir, options);
+    const zip64 = !fitsInZip(files.map((f) => f.size));
     const bytes = files.reduce((sum, f) => sum + f.size, 0);
-    log(`Export: ZIP download of the data folder started (${files.length} files, ${(bytes / 1024 / 1024).toFixed(1)} MB), ${requester(c)}`);
+    const included = [options.history && "the history", options.bin && "the bin"].filter(Boolean).join(" and ");
+    log(
+      `Export: ZIP download of the data folder started (${files.length} files, ${(bytes / 1024 / 1024).toFixed(1)} MB${included ? `, with ${included}` : ""}${zip64 ? ", ZIP64" : ""}), ${requester(c)}`,
+    );
     // No idle timeout: Bun's 10 seconds would cut the download whenever the browser stops
     // reading for a while (a slow or dropped link, a download paused on a phone).
     c.env?.idleTimeout?.(0);
-    const zip = zipStream(files);
+    const zip = zipStream(files, { zip64 });
     // Pulled one chunk at a time, as the browser takes them: memory stays small on a slow link.
     const body = new ReadableStream<Uint8Array>({
       async pull(controller) {
@@ -87,7 +102,7 @@ export function exportRoutes(dataDir: string, log: (message: string) => void = (
     return new Response(body, {
       headers: {
         "Content-Type": "application/zip",
-        "Content-Disposition": `attachment; filename="${exportFileName(new Date())}"`,
+        "Content-Disposition": `attachment; filename="${exportFileName(new Date(), options)}"`,
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
       },

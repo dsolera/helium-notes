@@ -60,9 +60,12 @@ export class Bin {
     this.root = join(dataDir, BIN_DIR);
   }
 
-  /** A new, empty entry for a delete by `source`; answers its id. */
-  async create(source: string): Promise<string> {
-    const s = stamp(this.now());
+  /**
+   * A new, empty entry for a delete by `source`, at `time` (now, or an entry's own time brought
+   * by an import); answers its id.
+   */
+  async create(source: string, time = this.now()): Promise<string> {
+    const s = stamp(time);
     const name = safeSourceName(source);
     for (let n = 1; ; n++) {
       const id = `${n < 2 ? s : `${s}-${n}`}_${name}`;

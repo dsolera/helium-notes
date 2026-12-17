@@ -5,6 +5,7 @@ import { showToast } from "./toast";
 import { icon } from "./header";
 import { formatSize } from "./attachments-view";
 import { importRow } from "./import-view";
+import { readCookie, writeCookie } from "./device-cookie";
 import { group, note, row } from "./rows";
 import { tokensSection } from "./tokens-view";
 
@@ -42,8 +43,12 @@ interface StorageUsage {
   notes: StoragePart;
   attachments: StoragePart;
   history: StoragePart;
+  bin: StoragePart;
   other: StoragePart;
 }
+
+/** The cookie remembering what this device adds to the download: `history`, `bin`, both comma-separated. */
+const EXPORT_COOKIE = "markling-export";
 
 /**
  * The Storage group of the Account page: the space used in the data folder, split between notes,
@@ -56,21 +61,46 @@ function storageSection(): HTMLElement {
   const size = (bytes: number, cls = "") => h("span", { class: `storage-size ${cls}`.trim() }, formatSize(bytes));
   const measuring = row("Space used", note("Measuring…"));
   // A plain link, not fetch: the browser saves the file as it arrives, without holding it in memory.
+  // The history and the bin only when ticked (remembered on this device): they can be large.
+  const chosen = new Set((readCookie(EXPORT_COOKIE) ?? "").split(","));
+  const link = h("a", { download: "", class: "button-link small-button" }, "Download");
+  const historyBox = h("input", { type: "checkbox", checked: chosen.has("history") });
+  const binBox = h("input", { type: "checkbox", checked: chosen.has("bin") });
+  const historySize = h("span", { class: "muted export-size" });
+  const binSize = h("span", { class: "muted export-size" });
+  const update = () => {
+    const parts = [historyBox.checked && "history", binBox.checked && "bin"].filter(Boolean) as string[];
+    link.href = "/api/export" + (parts.length ? "?" + parts.map((p) => `${p}=1`).join("&") : "");
+    writeCookie(EXPORT_COOKIE, parts.length ? parts.join(",") : null);
+  };
+  historyBox.addEventListener("change", update);
+  binBox.addEventListener("change", update);
+  update();
   const download = row(
     "Download data folder",
-    note("A ZIP file, to keep a copy or move Markling. The search index, password, logins, history and bin are left out."),
-    h("a", { href: "/api/export", download: "", class: "button-link small-button" }, "Download"),
+    h(
+      "div",
+      {},
+      note("A ZIP file, to keep a copy or move Markling. The search index, password and logins are left out."),
+      h("label", { class: "dialog-check" }, historyBox, h("span", {}, "Include history ", historySize)),
+      h("label", { class: "dialog-check" }, binBox, h("span", {}, "Include the bin ", binSize)),
+    ),
+    link,
   );
   const section = group("Storage", [measuring, download, importRow()]);
   void api<StorageUsage>("GET", "/api/storage").then(
-    ({ notes, attachments, history, other }) =>
+    ({ notes, attachments, history, bin, other }) => {
+      historySize.textContent = `(${formatSize(history.bytes)})`;
+      binSize.textContent = `(${formatSize(bin.bytes)})`;
       measuring.replaceWith(
         row("Notes", note(plural(notes.files, "note", "notes")), size(notes.bytes)),
         row("Attachments", note(plural(attachments.files, "file", "files")), size(attachments.bytes)),
-        row("History and bin", note("Earlier versions of notes, deleted notes and files"), size(history.bytes)),
+        row("History", note("Earlier versions of notes"), size(history.bytes)),
+        row("Bin", note("Deleted notes and files"), size(bin.bytes)),
         row("Other", note("Index, templates, settings, sessions"), size(other.bytes)),
-        row("Total", null, size(notes.bytes + attachments.bytes + history.bytes + other.bytes, "storage-total")),
-      ),
+        row("Total", null, size(notes.bytes + attachments.bytes + history.bytes + bin.bytes + other.bytes, "storage-total")),
+      );
+    },
     (err) => measuring.querySelector(".settings-note")!.replaceChildren(h("span", { class: "error" }, errorMessage(err))),
   );
   return section;

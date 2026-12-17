@@ -75,7 +75,7 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
   const store = new NoteStore(config.dataDir, index, undefined, { log: auth.log });
   api.route("/", notesRoutes(store));
   api.route("/", historyRoutes(store));
-  api.route("/", importRoutes(config.dataDir, index, store.queue, store.history, auth.log));
+  api.route("/", importRoutes(config.dataDir, index, store.queue, { history: store.history, bin: store.bin, log: auth.log }));
   // History thinned and the bin emptied of what is past its time: soon after start, then daily.
   // In development, `bun --hot` makes the API again on every change: the previous timers go.
   const hot = globalThis as { marklingUpkeep?: Timer[] };

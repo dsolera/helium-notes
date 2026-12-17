@@ -1,7 +1,8 @@
 /**
  * Importing notes from a ZIP file (Requirements: 39; server/import.ts): the Import row of the
  * Account page's Storage group, the question asked when files in the archive are here already
- * with other content (keep the one here, or use the imported one, for each), and what was done.
+ * with other content (keep the one here, or use the imported one, for each) or when a Markling
+ * download brings history versions or bin entries (both ticked), and what was done.
  * A ZIP file dropped in the app asks first whether to import it, or, while editing, to attach it
  * instead (showZipDialog, from note-drop.ts and the editor).
  */
@@ -21,6 +22,11 @@ interface ImportResult {
   replaced: number;
   kept: number;
   unchanged: number;
+  /** Versions added to histories, entries added to the bin (a Markling download's). */
+  versions: number;
+  binEntries: number;
+  /** Notes kept as they were here whose imported text went to the bin. */
+  binned: number;
   skipped: Skipped[];
 }
 
@@ -41,10 +47,18 @@ interface ImportCheck {
   root: string | null;
   /** A Markling download: only its notes and templates are imported. */
   markling: boolean;
+  /** A Markling download's history: versions to add, for how many notes. */
+  history: { notes: number; versions: number; unchanged: number };
+  /** A Markling download's bin: entries to add, those older than bin.keep-days (skipped). */
+  bin: { entries: number; unchanged: number; expired: number };
   result?: ImportResult;
 }
 
-const MARKLING_NOTE = "A Markling download: only its notes and templates are imported, not its settings or password.";
+const MARKLING_NOTE = "A Markling download: its notes and templates are imported, with its history and bin if it has them, not its settings or password.";
+
+/** Largest ZIP file the server imports (MAX_IMPORT_BYTES in server/import.ts). */
+const MAX_IMPORT_BYTES = 1024 * 1024 * 1024;
+const MAX_IMPORT_TEXT = "1 GB at most";
 
 /** How a conflict is named in the dialog: a note's path, or `Template Meeting`. */
 const label = (c: Conflict) => (c.area === "templates" ? `Template ${c.path.replace(/\.md$/, "")}` : c.path);
@@ -54,7 +68,7 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} 
 function importError(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.code === "not_zip") return typeof err.data.message === "string" ? err.data.message : "This is not a ZIP file.";
-    if (err.code === "too_large") return "The ZIP file is too large (256 MB at most).";
+    if (err.code === "too_large") return `The ZIP file is too large (${MAX_IMPORT_TEXT}).`;
     if (err.code === "no_space") return `The server has not enough free space for it (${formatSize(Number(err.data.needed))} to write).`;
     if (err.code === "not_found") return "This import is no longer on the server. Choose the file again.";
   }
@@ -68,6 +82,9 @@ function describe(r: ImportResult): string {
     r.replaced && `${r.replaced.toLocaleString()} replaced`,
     r.kept && `${r.kept.toLocaleString()} kept as they were`,
     r.unchanged && `${r.unchanged.toLocaleString()} already here`,
+    r.versions && `${plural(r.versions, "earlier version", "earlier versions")} added`,
+    r.binEntries && `${plural(r.binEntries, "entry", "entries")} added to the bin`,
+    r.binned && `${plural(r.binned, "imported note", "imported notes")} not used put in the bin`,
     r.skipped.length && `${r.skipped.length.toLocaleString()} skipped`,
   ].filter(Boolean);
   return parts.length ? `${parts.join(", ")}.` : "The ZIP file has no notes or attachments.";
@@ -76,7 +93,7 @@ function describe(r: ImportResult): string {
 /** The result: a toast, or a dialog listing what was skipped and why. */
 function showResult(r: ImportResult, markling: boolean): void {
   if (!r.skipped.length) {
-    showToast(markling ? `Imported a Markling download's notes and templates: ${describe(r)}` : `Imported: ${describe(r)}`);
+    showToast(markling ? `Imported a Markling download: ${describe(r)}` : `Imported: ${describe(r)}`);
     return;
   }
   const dialog = h(
@@ -100,11 +117,40 @@ function showResult(r: ImportResult, markling: boolean): void {
 
 /**
  * The files here already with other content, each with its choice: keep the one here (the
- * default: nothing is lost unless chosen) or use the imported one. Import sends the choices;
- * Cancel, Escape or a tap outside deletes the upload and changes nothing.
+ * default: nothing is lost unless chosen, and a note's imported text goes to the bin) or use the
+ * imported one; and, for a Markling download with them, whether to add its history and its bin
+ * (both ticked). Import sends the choices; Cancel, Escape or a tap outside deletes the upload and
+ * changes nothing.
  */
-function showConflictDialog(check: ImportCheck & { id: string }, done: (r: ImportResult, markling: boolean) => void): void {
+function showImportDialog(check: ImportCheck & { id: string }, done: (r: ImportResult, markling: boolean) => void): void {
   const n = check.conflicts.length;
+  const historyBox = check.history.versions > 0 ? h("input", { type: "checkbox", checked: true }) : null;
+  const binBox = check.bin.entries > 0 ? h("input", { type: "checkbox", checked: true }) : null;
+  const extras =
+    (historyBox || binBox) &&
+    h(
+      "div",
+      { class: "import-extras" },
+      historyBox &&
+        h(
+          "label",
+          { class: "dialog-check" },
+          historyBox,
+          h("span", {}, `Add its history: ${plural(check.history.versions, "earlier version", "earlier versions")} of ${plural(check.history.notes, "note", "notes")}`),
+        ),
+      binBox &&
+        h(
+          "label",
+          { class: "dialog-check" },
+          binBox,
+          h(
+            "span",
+            {},
+            `Add its bin: ${plural(check.bin.entries, "deleted entry", "deleted entries")}` +
+              (check.bin.expired ? ` (${plural(check.bin.expired, "older one", "older ones")}, past bin.keep-days, left out)` : ""),
+          ),
+        ),
+    );
   const error = h("p", { class: "error", role: "alert" });
   const choices = check.conflicts.map((conflict) => {
     const select = h(
@@ -123,14 +169,24 @@ function showConflictDialog(check: ImportCheck & { id: string }, done: (r: Impor
   const dialog = h(
     "dialog",
     { class: "dialog confirm-dialog import-dialog", "aria-labelledby": "import-title" },
-    h("h2", { id: "import-title" }, n === 1 ? "1 file is here already" : `${n.toLocaleString()} files are here already`),
+    h("h2", { id: "import-title" }, n === 0 ? "Import a Markling download" : n === 1 ? "1 file is here already" : `${n.toLocaleString()} files are here already`),
     check.markling && h("p", {}, MARKLING_NOTE),
-    h(
-      "p",
-      {},
-      `${n === 1 ? "It is" : "They are"} here with other content: choose which to keep.` +
-        (others ? ` The other ${plural(others, "file is", "files are")} imported either way.` : ""),
-    ),
+    n > 0 &&
+      h(
+        "p",
+        {},
+        `${n === 1 ? "It is" : "They are"} here with other content: choose which to keep. A note's imported text not used goes to the bin.` +
+          (others ? ` The other ${plural(others, "file is", "files are")} imported either way.` : ""),
+      ),
+    n === 0 &&
+      h(
+        "p",
+        {},
+        check.new
+          ? `Its ${plural(check.new, "new file is", "new files are")} imported; nothing here is replaced.`
+          : "Its notes and attachments are all here already.",
+      ),
+    extras,
     n > 1 &&
       h(
         "div",
@@ -138,7 +194,7 @@ function showConflictDialog(check: ImportCheck & { id: string }, done: (r: Impor
         h("button", { type: "button", class: "small-button", onclick: () => setAll("keep") }, "Keep all current"),
         h("button", { type: "button", class: "small-button", onclick: () => setAll("replace") }, "Use all imported"),
       ),
-    h("ul", { class: "import-list" }, ...choices.map((c) => h("li", { class: "import-choice" }, h("span", { class: "import-path" }, label(c.conflict)), c.select))),
+    n > 0 && h("ul", { class: "import-list" }, ...choices.map((c) => h("li", { class: "import-choice" }, h("span", { class: "import-path" }, label(c.conflict)), c.select))),
     error,
     h("div", { class: "dialog-actions" }, h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, "Cancel"), submit),
   );
@@ -149,7 +205,11 @@ function showConflictDialog(check: ImportCheck & { id: string }, done: (r: Impor
     submit.textContent = "Importing…";
     try {
       const replace = choices.filter((c) => c.select.value === "replace").map((c) => c.conflict.id);
-      const { result } = await api<{ result: ImportResult }>("POST", `/api/import/${check.id}`, { replace });
+      const { result } = await api<{ result: ImportResult }>("POST", `/api/import/${check.id}`, {
+        replace,
+        history: historyBox?.checked ?? false,
+        bin: binBox?.checked ?? false,
+      });
       finished = true;
       dialog.close();
       done(result, check.markling);
@@ -167,9 +227,6 @@ function showConflictDialog(check: ImportCheck & { id: string }, done: (r: Impor
   document.body.append(dialog);
   dialog.showModal();
 }
-
-/** Largest ZIP file the server imports (MAX_IMPORT_BYTES in server/import.ts). */
-const MAX_IMPORT_BYTES = 256 * 1024 * 1024;
 
 /** Whether a file is a ZIP file, by its name or its type. */
 export function isZipFile(file: File): boolean {
@@ -192,7 +249,7 @@ async function importZip(file: File, hooks: ImportHooks): Promise<void> {
     const check = await api<ImportCheck>("POST", "/api/import", file);
     hooks.status(null);
     if (check.result) hooks.done(check.result, check.markling);
-    else if (check.id) showConflictDialog({ ...check, id: check.id }, hooks.done);
+    else if (check.id) showImportDialog({ ...check, id: check.id }, hooks.done);
   } catch (err) {
     hooks.status(null);
     hooks.failed(importError(err));
@@ -239,7 +296,7 @@ export function showZipDialog(file: File, options: { attach?: () => void; onClos
       `"${file.name}" (${formatSize(file.size)}): its notes and attachments can be merged into the notes folder; you choose for the files already here.` +
         (options.attach ? " Or attach it to this note, as a file." : ""),
     ),
-    tooLarge && h("p", { class: "error" }, "It is too large to import (256 MB at most)."),
+    tooLarge && h("p", { class: "error" }, `It is too large to import (${MAX_IMPORT_TEXT}).`),
     h(
       "div",
       { class: "dialog-actions" },

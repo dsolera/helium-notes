@@ -207,16 +207,48 @@ export class History {
    * when there is none) is kept as a version from `outside` when it differs from the latest
    * version, or from `existing` when there is none yet (a note never changed in Markling). `modified` is the
    * file's modification time, used as the version's time when it falls after the latest one and
-   * not in the future. Ends any version that could still be replaced.
+   * not in the future. Ends any version that could still be replaced. `source` replaces
+   * `outside` (an import keeps the note as it was here as `existing`).
    */
-  async keep(path: string, disk: string | null, modified?: number): Promise<void> {
+  async keep(path: string, disk: string | null, modified?: number, source?: string): Promise<void> {
     if (disk === null) return;
     if ((await this.latestVersion(path)) === noteVersion(disk)) return;
     this.open.delete(path);
     const now = this.now();
     const [newest] = await this.versions(path);
     const time = modified !== undefined && modified <= now && (!newest || modified >= newest.time + 1000) ? modified : now;
-    await this.write(path, disk, newest ? OUTSIDE : EXISTING, time);
+    await this.write(path, disk, source ?? (newest ? OUTSIDE : EXISTING), time);
+  }
+
+  /**
+   * Where a version brought by an import (`id`, its file name in the other history) goes in the
+   * note's history at `path`: under its own name, or, when that name holds other content, the
+   * next free number in its second. Null when that very version is here already (`same` tells,
+   * given the file there). The caller writes the file, then calls `imported`.
+   */
+  async importTarget(path: string, id: string, same: (file: string) => Promise<boolean>): Promise<string | null> {
+    const parsed = parseVersionName(id);
+    if (!parsed || !validVersionId(id)) return null;
+    const folder = this.folder(path);
+    const file = join(folder, id);
+    if (!(await stat(file).catch(() => null))) return file;
+    if (await same(file)) return null;
+    return join(folder, await freeName(folder, parsed.time, parsed.source));
+  }
+
+  /** After versions were written into the note's history from elsewhere (an import): read it again. */
+  imported(path: string): void {
+    this.forget(path);
+  }
+
+  /** Whether one of the note's versions has this content. */
+  async holds(path: string, content: string): Promise<boolean> {
+    const wanted = noteVersion(content);
+    for (const v of await this.versions(path)) {
+      const text = await this.read(path, v.id);
+      if (text !== null && noteVersion(text) === wanted) return true;
+    }
+    return false;
   }
 
   /**

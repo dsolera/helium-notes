@@ -9,7 +9,10 @@
  * refuse a stored entry with a data descriptor. Both reads go through the same open file, and
  * Markling replaces files by renaming a new one over them, so both see the same bytes.
  *
- * No ZIP64: an archive is at most 4 GB and 65 535 files (`fitsInZip` checks before starting).
+ * ZIP64 only when an archive needs it (`fitsInZip` tells, before starting): more than 65 535
+ * files or about 4 GB. Then every entry gets its sizes (and, in the central directory, its offset)
+ * in a ZIP64 extra field, data descriptors have 8-byte sizes, and the end of the central directory
+ * is a ZIP64 record. Otherwise the archive is a plain one, as old unzip tools read best.
  */
 import { open, type FileHandle } from "node:fs/promises";
 import { Readable } from "node:stream";
@@ -37,7 +40,7 @@ function stored(name: string): boolean {
   return dot > 0 && STORED.has(name.slice(dot + 1).toLowerCase());
 }
 
-/** Whether files of these sizes fit an archive without ZIP64. */
+/** Whether files of these sizes fit an archive without ZIP64 (else zipStream needs `zip64`). */
 export function fitsInZip(sizes: number[]): boolean {
   return sizes.length < 0xffff && sizes.reduce((a, b) => a + b, 0) < LIMIT - MARGIN;
 }
@@ -65,12 +68,28 @@ interface Entry {
   size: number;
   mode: number;
   offset: number;
+  zip64: boolean;
+}
+
+const ZIP64_EXTRA = 0x0001;
+const FFFF = 0xffff;
+const FFFFFFFF = 0xffff_ffff;
+/** Version needed to extract: 2.0, or 4.5 for ZIP64. */
+const version = (zip64: boolean) => (zip64 ? 45 : 20);
+
+/** A ZIP64 extra field holding these 8-byte values. */
+function zip64Extra(values: number[]): Buffer {
+  const b = Buffer.alloc(4 + 8 * values.length);
+  b.writeUInt16LE(ZIP64_EXTRA, 0);
+  b.writeUInt16LE(8 * values.length, 2);
+  values.forEach((v, i) => b.writeBigUInt64LE(BigInt(v), 4 + 8 * i));
+  return b;
 }
 
 function localHeader(e: Entry): Buffer {
   const b = Buffer.alloc(30);
   b.writeUInt32LE(0x04034b50, 0);
-  b.writeUInt16LE(20, 4); // version needed: 2.0
+  b.writeUInt16LE(version(e.zip64), 4);
   b.writeUInt16LE(e.flags, 6);
   b.writeUInt16LE(e.method, 8);
   b.writeUInt16LE(e.time, 10);
@@ -78,49 +97,75 @@ function localHeader(e: Entry): Buffer {
   // With a data descriptor, CRC and sizes are zero here and follow the data.
   const known = !(e.flags & FLAG_DESCRIPTOR);
   b.writeUInt32LE(known ? e.crc : 0, 14);
-  b.writeUInt32LE(known ? e.compressed : 0, 18);
-  b.writeUInt32LE(known ? e.size : 0, 22);
+  // ZIP64: the sizes are in the extra field (zero there too when a data descriptor follows).
+  const extra = e.zip64 ? zip64Extra([known ? e.size : 0, known ? e.compressed : 0]) : Buffer.alloc(0);
+  b.writeUInt32LE(e.zip64 ? FFFFFFFF : known ? e.compressed : 0, 18);
+  b.writeUInt32LE(e.zip64 ? FFFFFFFF : known ? e.size : 0, 22);
   b.writeUInt16LE(e.name.length, 26);
-  b.writeUInt16LE(0, 28);
-  return Buffer.concat([b, e.name]);
+  b.writeUInt16LE(extra.length, 28);
+  return Buffer.concat([b, e.name, extra]);
 }
 
 function dataDescriptor(e: Entry): Buffer {
-  const b = Buffer.alloc(16);
+  const b = Buffer.alloc(e.zip64 ? 24 : 16);
   b.writeUInt32LE(0x08074b50, 0);
   b.writeUInt32LE(e.crc, 4);
-  b.writeUInt32LE(e.compressed, 8);
-  b.writeUInt32LE(e.size, 12);
+  if (e.zip64) {
+    b.writeBigUInt64LE(BigInt(e.compressed), 8);
+    b.writeBigUInt64LE(BigInt(e.size), 16);
+  } else {
+    b.writeUInt32LE(e.compressed, 8);
+    b.writeUInt32LE(e.size, 12);
+  }
   return b;
 }
 
 function centralHeader(e: Entry): Buffer {
   const b = Buffer.alloc(46);
   b.writeUInt32LE(0x02014b50, 0);
-  b.writeUInt16LE((3 << 8) | 20, 4); // made by Unix, 2.0: the external attributes hold the mode
-  b.writeUInt16LE(20, 6);
+  b.writeUInt16LE((3 << 8) | version(e.zip64), 4); // made by Unix: the external attributes hold the mode
+  b.writeUInt16LE(version(e.zip64), 6);
   b.writeUInt16LE(e.flags, 8);
   b.writeUInt16LE(e.method, 10);
   b.writeUInt16LE(e.time, 12);
   b.writeUInt16LE(e.date, 14);
   b.writeUInt32LE(e.crc, 16);
-  b.writeUInt32LE(e.compressed, 20);
-  b.writeUInt32LE(e.size, 24);
+  // ZIP64: sizes and offset in the extra field, in that order.
+  const extra = e.zip64 ? zip64Extra([e.size, e.compressed, e.offset]) : Buffer.alloc(0);
+  b.writeUInt32LE(e.zip64 ? FFFFFFFF : e.compressed, 20);
+  b.writeUInt32LE(e.zip64 ? FFFFFFFF : e.size, 24);
   b.writeUInt16LE(e.name.length, 28);
-  // Extra and comment lengths, disk number, internal attributes: zero.
+  b.writeUInt16LE(extra.length, 30);
+  // Comment length, disk number, internal attributes: zero.
   b.writeUInt32LE(((e.mode & 0xffff) << 16) >>> 0, 38);
-  b.writeUInt32LE(e.offset, 42);
-  return Buffer.concat([b, e.name]);
+  b.writeUInt32LE(e.zip64 ? FFFFFFFF : e.offset, 42);
+  return Buffer.concat([b, e.name, extra]);
 }
 
-function endOfCentralDirectory(count: number, size: number, offset: number): Buffer {
+/** The end of the central directory; with ZIP64, its ZIP64 record and locator first (at `offset + size`). */
+function endOfCentralDirectory(count: number, size: number, offset: number, zip64: boolean): Buffer {
   const b = Buffer.alloc(22);
   b.writeUInt32LE(0x06054b50, 0);
-  b.writeUInt16LE(count, 8);
-  b.writeUInt16LE(count, 10);
-  b.writeUInt32LE(size, 12);
-  b.writeUInt32LE(offset, 16);
-  return b;
+  b.writeUInt16LE(zip64 ? FFFF : count, 8);
+  b.writeUInt16LE(zip64 ? FFFF : count, 10);
+  b.writeUInt32LE(zip64 ? FFFFFFFF : size, 12);
+  b.writeUInt32LE(zip64 ? FFFFFFFF : offset, 16);
+  if (!zip64) return b;
+  const record = Buffer.alloc(56);
+  record.writeUInt32LE(0x06064b50, 0);
+  record.writeBigUInt64LE(44n, 4); // the size of the rest of the record
+  record.writeUInt16LE((3 << 8) | 45, 12);
+  record.writeUInt16LE(45, 14);
+  // Disk numbers (16, 20): zero.
+  record.writeBigUInt64LE(BigInt(count), 24);
+  record.writeBigUInt64LE(BigInt(count), 32);
+  record.writeBigUInt64LE(BigInt(size), 40);
+  record.writeBigUInt64LE(BigInt(offset), 48);
+  const locator = Buffer.alloc(20);
+  locator.writeUInt32LE(0x07064b50, 0);
+  locator.writeBigUInt64LE(BigInt(offset + size), 8);
+  locator.writeUInt32LE(1, 16); // one disk
+  return Buffer.concat([record, locator, b]);
 }
 
 /** The file from its start, in chunks of at most CHUNK bytes. */
@@ -138,8 +183,9 @@ async function* chunks(file: FileHandle): AsyncGenerator<Buffer> {
 /**
  * The archive of `sources`, in order, as chunks. A file that cannot be opened (deleted since it
  * was listed) is left out; one that fails while being read ends the archive with an error.
+ * `zip64` when the sources do not fit a plain archive (`fitsInZip`).
  */
-export async function* zipStream(sources: Iterable<ZipSource>): AsyncGenerator<Uint8Array> {
+export async function* zipStream(sources: Iterable<ZipSource>, { zip64 = false }: { zip64?: boolean } = {}): AsyncGenerator<Uint8Array> {
   const entries: Entry[] = [];
   let offset = 0;
   for (const source of sources) {
@@ -161,6 +207,7 @@ export async function* zipStream(sources: Iterable<ZipSource>): AsyncGenerator<U
         size: 0,
         mode: info.mode,
         offset,
+        zip64,
       };
       if (store) {
         for await (const chunk of chunks(file)) {
@@ -208,7 +255,7 @@ export async function* zipStream(sources: Iterable<ZipSource>): AsyncGenerator<U
         offset += descriptor.length;
         yield descriptor;
       }
-      if (offset > LIMIT) throw new Error("The archive is larger than 4 GB");
+      if (!zip64 && offset > LIMIT) throw new Error("The archive is larger than 4 GB");
       entries.push(e);
     } finally {
       await file.close();
@@ -216,5 +263,6 @@ export async function* zipStream(sources: Iterable<ZipSource>): AsyncGenerator<U
   }
   const central = Buffer.concat(entries.map(centralHeader));
   yield central;
-  yield endOfCentralDirectory(entries.length, central.length, offset);
+  if (!zip64 && entries.length >= FFFF) throw new Error("The archive has more than 65 535 files");
+  yield endOfCentralDirectory(entries.length, central.length, offset, zip64);
 }

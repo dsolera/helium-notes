@@ -46,6 +46,20 @@ test("everything but the index, the auth folder (password, sessions, tokens, pus
   ]);
 });
 
+test("the history and the bin when asked for, at their paths", async () => {
+  for (const path of ["notes/Home.md", "history/Home.md/2026-12-12T10-00-00Z_outside.md", "bin/2026-12-12T10-00-00Z_x/files/a.png"]) await put(path);
+  const names = async (options: object) => (await exportFiles(dataDir, options)).map((f) => f.name);
+  expect(await names({ history: true })).toEqual(["history/Home.md/2026-12-12T10-00-00Z_outside.md", "notes/Home.md"]);
+  expect(await names({ bin: true })).toEqual(["bin/2026-12-12T10-00-00Z_x/files/a.png", "notes/Home.md"]);
+  const res = await exportRoutes(dataDir).request("/export?history=1&bin=1");
+  expect(res.headers.get("content-disposition")).toMatch(/filename="markling-\d{4}-\d{2}-\d{2}-\d{4}-full\.zip"$/);
+  const body = Buffer.from(await res.arrayBuffer());
+  expect(body.includes("history/Home.md/")).toBe(true);
+  expect(body.includes("bin/2026-12-12T10-00-00Z_x/")).toBe(true);
+  expect(exportFileName(new Date(2026, 11, 3, 9, 15), { history: true })).toBe("markling-2026-12-03-0915-history.zip");
+  expect(exportFileName(new Date(2026, 11, 3, 9, 15), { bin: true })).toBe("markling-2026-12-03-0915-bin.zip");
+});
+
 test("GET /export: a ZIP file to save, named with the date and time", async () => {
   await put("notes/Home.md", "# Home\n");
   const res = await exportRoutes(dataDir).request("/export");

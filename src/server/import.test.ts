@@ -11,6 +11,8 @@ import { NoteIndex } from "./search-index";
 import { entryStream, readZipEntries, ZipError } from "./unzip";
 import { WriteQueue } from "./write-queue";
 import { zipStream } from "./zip";
+import { History, stamp } from "./history";
+import { Bin } from "./bin";
 
 let dataDir: string;
 let work: string;
@@ -160,7 +162,7 @@ describe("routes", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { id?: string; result: unknown };
     expect(body.id).toBeUndefined();
-    expect(body.result).toEqual({ added: 2, replaced: 0, kept: 0, unchanged: 0, skipped: [] });
+    expect(body.result).toEqual({ added: 2, replaced: 0, kept: 0, unchanged: 0, versions: 0, binEntries: 0, binned: 0, skipped: [] });
     expect(await read("Garden plan.md")).toBe("# Garden\n#plants\n");
     expect(await read("Attachments/seed-list.txt")).toBe("seeds");
     expect(Math.abs((await stat(join(dataDir, "notes", "Garden plan.md"))).mtimeMs - OLD.getTime())).toBeLessThan(2000);
@@ -183,7 +185,7 @@ describe("routes", () => {
     expect(stat(join(dataDir, "notes", "C.md"))).rejects.toThrow();
 
     const done = await r.request(`/import/${check.id}`, { method: "POST", body: JSON.stringify({ replace: ["notes:B.md"] }) });
-    expect(((await done.json()) as { result: unknown }).result).toEqual({ added: 1, replaced: 1, kept: 1, unchanged: 0, skipped: [] });
+    expect(((await done.json()) as { result: unknown }).result).toEqual({ added: 1, replaced: 1, kept: 1, unchanged: 0, versions: 0, binEntries: 0, binned: 0, skipped: [] });
     expect(await read("A.md")).toBe("mine A");
     expect(await read("B.md")).toBe("theirs B");
     expect(await read("C.md")).toBe("new C");
@@ -220,7 +222,7 @@ test("only an import may send more than MAX_BODY_BYTES, and at most MAX_IMPORT_B
     expect(imported.status).toBe(401);
     const tooBig = await api.request("/api/import", { method: "POST", headers: { "Content-Length": String(MAX_IMPORT_BYTES + 1) }, body: "x" });
     expect(tooBig.status).toBe(413);
-    expect(MAX_IMPORT_BYTES).toBe(256 * 1024 * 1024);
+    expect(MAX_IMPORT_BYTES).toBe(1024 * 1024 * 1024);
   } finally {
     auth.close();
   }
@@ -427,5 +429,110 @@ describe("a Markling download", () => {
     expect(await read("notes/A.md")).toBe("a");
     expect(await read("templates/T.md")).toBe("t");
     expect(stat(join(dataDir, "templates", "T.md"))).rejects.toThrow();
+  });
+});
+
+describe("the history and the bin of a Markling download", () => {
+  let history: History;
+  let bin: Bin;
+  beforeEach(() => {
+    history = new History(dataDir, { settings: async () => ({ historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000 }) });
+    bin = new Bin(dataDir);
+  });
+  const routes = () => importRoutes(dataDir, index, new WriteQueue(), { history, bin });
+  const upload = async (r: ReturnType<typeof routes>, zip: string) => (await r.request("/import", { method: "POST", body: await readFile(zip) })).json();
+  const finish = async (r: ReturnType<typeof routes>, id: string, body: object) =>
+    ((await (await r.request(`/import/${id}`, { method: "POST", body: JSON.stringify(body) })).json()) as { result: Record<string, unknown> }).result;
+  const day = 86_400_000;
+  const v1 = `${stamp(Date.now() - 3 * day)}_Phone.md`;
+  const v2 = `${stamp(Date.now() - 2 * day)}_Laptop.md`;
+  const recent = `${stamp(Date.now() - day)}_Phone`;
+  const old = `${stamp(Date.now() - 90 * day)}_Phone`;
+  const versionsHere = async (note: string) => (await history.versions(note)).map((v) => v.id);
+
+  test("checked, asked about even without conflicts, then merged: versions added or numbered, bin entries added, old ones skipped", async () => {
+    await put("Work/Plan.md", "# Plan\n");
+    // The same version here already, and another one with that name but other content.
+    await mkdir(join(dataDir, "history", "Work", "Plan.md"), { recursive: true });
+    await writeFile(join(dataDir, "history", "Work", "Plan.md", v1), "# Plan v1\n");
+    await mkdir(join(dataDir, "history", "Old.md"), { recursive: true });
+    await writeFile(join(dataDir, "history", "Old.md", v1), "mine\n");
+    const r = routes();
+    const check = (await upload(
+      r,
+      await makeZip({
+        "config.yaml": "",
+        "notes/Work/Plan.md": "# Plan\n",
+        ["history/work/Plan.md/" + v1]: "# Plan v1\n",
+        ["history/work/Plan.md/" + v2]: "# Plan v2\n",
+        ["history/Old.md/" + v1]: "theirs\n",
+        ["history/Gone.md/" + v2]: "gone\n",
+        "history/Bad.md/not-a-version.md": "x",
+        [`bin/${recent}/notes/Deleted.md/${v1}`]: "deleted\n",
+        [`bin/${recent}/files/Attachments/a.png`]: "png",
+        [`bin/${old}/notes/Older.md/${v1}`]: "older\n",
+      }),
+    )) as { id: string; history: unknown; bin: unknown; skipped: { name: string; reason: string }[]; unchanged: number };
+    expect(check.id).toBeString();
+    expect(check.unchanged).toBe(1);
+    expect(check.history).toEqual({ notes: 3, versions: 3, unchanged: 1 });
+    expect(check.bin).toEqual({ entries: 1, unchanged: 0, expired: 1 });
+    expect(check.skipped).toEqual([{ name: "history/Bad.md/not-a-version.md", reason: "Not a version of a note." }]);
+    expect(await versionsHere("Gone")).toEqual([]);
+
+    const result = await finish(r, check.id, { replace: [] });
+    expect(result).toMatchObject({ unchanged: 1, versions: 3, binEntries: 1, binned: 0 });
+    // Spelt as the note here; the note here still its history's latest version.
+    expect(await versionsHere("Work/Plan")).toEqual([expect.stringMatching(/_existing\.md$/), v2, v1]);
+    expect(await history.read("Work/Plan", (await versionsHere("Work/Plan"))[0]!)).toBe("# Plan\n");
+    const old2 = v1.replace("_", "-2_");
+    expect(await versionsHere("Old")).toEqual([old2, v1]);
+    expect(await history.read("Old", old2)).toBe("theirs\n");
+    expect(await history.read("Old", v1)).toBe("mine\n");
+    expect(await versionsHere("Gone")).toEqual([v2]);
+    const entries = await bin.list();
+    expect(entries.map((e) => [e.id, e.notes.map((n) => n.path), e.files.map((f) => f.path)])).toEqual([[recent, ["Deleted"], ["Attachments/a.png"]]]);
+
+    // Imported again: everything is here already, nothing asked.
+    const again = (await upload(
+      r,
+      await makeZip({ "config.yaml": "", ["history/work/Plan.md/" + v2]: "# Plan v2\n", [`bin/${recent}/files/Attachments/a.png`]: "png" }),
+    )) as { id?: string; result: unknown };
+    expect(again.id).toBeUndefined();
+    expect(again.result).toMatchObject({ versions: 0, binEntries: 0 });
+  });
+
+  test("unticked, the history and the bin are left out", async () => {
+    const r = routes();
+    const check = (await upload(
+      r,
+      await makeZip({ "config.yaml": "", "notes/A.md": "a\n", ["history/A.md/" + v1]: "a0\n", [`bin/${recent}/files/x.png`]: "x" }),
+    )) as { id: string };
+    expect(await finish(r, check.id, { replace: [], history: false, bin: false })).toMatchObject({ added: 1, versions: 0, binEntries: 0 });
+    expect(await versionsHere("A")).toEqual([expect.stringMatching(/_import\.md$/)]);
+    expect(await bin.list()).toEqual([]);
+  });
+
+  test("a note kept as it is here: the imported text goes to the bin, unless its history holds it", async () => {
+    await put("A.md", "mine A\n");
+    await put("B.md", "mine B\n");
+    const r = routes();
+    const check = (await upload(r, await makeZip({ "A.md": "theirs A\n", "B.md": "theirs B\n" }))) as { id: string };
+    await mkdir(join(dataDir, "history", "B.md"), { recursive: true });
+    await writeFile(join(dataDir, "history", "B.md", v1), "theirs B\n");
+    expect(await finish(r, check.id, { replace: [] })).toMatchObject({ kept: 2, binned: 1 });
+    expect(await read("A.md")).toBe("mine A\n");
+    const [entry] = await bin.list();
+    expect(entry!.source).toBe("import");
+    expect(entry!.notes.map((n) => n.path)).toEqual(["A"]);
+    const [version] = await bin.versions(entry!.id, "A");
+    expect(await readFile(join(bin.noteFolder(entry!.id, "A")!, version!.id), "utf8")).toBe("theirs A\n");
+  });
+
+  test("in a ZIP file that is not a Markling download, history and bin are folders of notes", async () => {
+    const plan = await planImport(dataDir, await readZipEntries(await makeZip({ ["history/A.md/" + v1]: "x", "bin/B.md": "y" })));
+    expect(plan.markling).toBe(false);
+    expect(plan.history).toEqual([]);
+    expect(plan.items.map((i) => i.path)).toEqual([`history/A.md/${v1}`, "bin/B.md"]);
   });
 });

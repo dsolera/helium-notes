@@ -9,7 +9,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Section | Holds | Update when |
 |---|---|---|
 | Intro | Feature list (icons and diagrams included); links to Requirements and the decisions | A major feature lands |
-| Run the image | The `/data` volume, Settings saving into `config.yaml`, backup by ZIP download (without history and bin); Compose (`compose.image.yaml`) and `docker run` commands | Ports, volumes, env vars or startup change (both setups, always) |
+| Run the image | The `/data` volume, Settings saving into `config.yaml`, backup by ZIP download (history and bin when ticked); Compose (`compose.image.yaml`) and `docker run` commands | Ports, volumes, env vars or startup change (both setups, always) |
 | First run and password | Setup code in the log; `reset-password` and `reindex` for both setups | The CLI commands change |
 | The security log | What the log records (logins, tokens, deletes for good, exports, imports), the line prefixes, a `grep` to see them | Security log lines are added or change prefix |
 | Environment variables table | `MARKLING_PORT`, `MARKLING_DATA_DIR`, `PUID`/`PGID`, `MARKLING_TRUSTED_PROXIES`, `TZ` | A variable is added or changes meaning |
@@ -27,12 +27,12 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Search and widgets | **The full query syntax table**; `query` and `tags` widget settings, suggestions, Widget dialog, Fix… | Any change to `query.ts` or widget settings (keep Help in step too) |
 | Lists | ```` ```list ```` blocks: item syntax (plain text, not tasks), ticking by the box, editing by tapping the text, ×/Undo, the add field, Remove ticked, Untick all, settings, saving without conflicts, read only in quotes and offline, MCP `edit_list` | List blocks change |
 | Attachments | Attaching, `.md` and ZIP drops, the attachment manager | Attaching or the manager change |
-| History and the bin | Versions (from the name dialog: view, changes, restore, copy, delete one), how often versions are made, outside changes, thinning, the Bin page, restore clashes, the options, the folders on disk | History, bin or their options change |
+| History and the bin | Versions (from the name dialog: view, changes, restore, copy, delete one), how often versions are made, outside changes, thinning, the Bin page, restore clashes, the options, the folders on disk, in the download and the import | History, bin or their options change |
 | Home page | `Home.md` | Home behaviour changes |
 | Templates | Templates page, placeholder table, `Default.md` and Blank | Placeholders or template rules change |
 | Journal | Turning it on (`journal.folder`), Today, `/calendar`, `Journal.md`, entries last in search and `[[` suggestions | Journal behaviour changes |
 | Installing, offline and sharing | PWA install, offline quick notes and recent notes, wipe on logout, Android share target | PWA or offline behaviour changes |
-| Account and devices | Devices (which get notifications), password, storage, download, Import notes; agent access (switches in Settings, tokens made, listed and revoked, apps connected with OAuth listed and revoked; connecting an agent is in docs/mcp.md, the REST API in docs/api.md) | The Account page changes |
+| Account and devices | Devices (which get notifications), password, storage, download (with history and bin when ticked), Import notes (a Markling download's history and bin merged); agent access (switches in Settings, tokens made, listed and revoked, apps connected with OAuth listed and revoked; connecting an agent is in docs/mcp.md, the REST API in docs/api.md) | The Account page changes |
 | Keyboard shortcuts | All shortcuts | A shortcut is added or changed |
 | Development | Dev server (Compose and `docker run`), `TZ` via `.env`, dev `reset-password`/`reindex`, sample notes and templates, typecheck and tests, the index benchmark | Dev setup or scripts change (also docs/dev-environment.md) |
 | Build the image | `build-image.sh` options and pruning, platforms, `copy-image.sh` with `.env.copy`, `docker load` | Build or copy scripts change |

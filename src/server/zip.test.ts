@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { crc32, inflateRawSync } from "node:zlib";
 import { fitsInZip, zipStream, type ZipSource } from "./zip";
+import { entryStream, readZipEntries } from "./unzip";
 
 let dir: string;
 beforeEach(async () => (dir = await mkdtemp(join(tmpdir(), "markling-zip-"))));
@@ -94,8 +95,50 @@ test("a file gone since it was listed is left out; an empty list is an empty arc
   expect(unzip(await zip([]))).toEqual([]);
 });
 
-test("no ZIP64: 4 GB and 65 535 files at most", () => {
+test("a plain archive up to 4 GB and 65 535 files; ZIP64 past them", () => {
   expect(fitsInZip([1, 2, 3])).toBe(true);
   expect(fitsInZip([2 ** 31, 2 ** 31])).toBe(false);
   expect(fitsInZip(new Array(70_000).fill(1))).toBe(false);
 });
+
+test("ZIP64 when asked: 8-byte sizes and offsets, its end records, read back by Markling's own reader", async () => {
+  await writeFile(join(dir, "a.md"), "# A\n".repeat(100));
+  await writeFile(join(dir, "b.png"), "png");
+  const sources = [
+    { name: "notes/A.md", path: join(dir, "a.md") },
+    { name: "notes/b.png", path: join(dir, "b.png") },
+  ];
+  const archive = await zip64(sources);
+  // The plain end record points to the ZIP64 one through its locator.
+  const end = archive.length - 22;
+  expect(archive.readUInt32LE(end)).toBe(0x06054b50);
+  expect(archive.readUInt16LE(end + 10)).toBe(0xffff);
+  expect(archive.readUInt32LE(end + 16)).toBe(0xffffffff);
+  expect(archive.readUInt32LE(end - 20)).toBe(0x07064b50);
+  const record = Number(archive.readBigUInt64LE(end - 12));
+  expect(archive.readUInt32LE(record)).toBe(0x06064b50);
+  expect(archive.readBigUInt64LE(record + 32)).toBe(2n);
+  // Each local header has the ZIP64 extra field; a deflated entry's data descriptor has 8-byte sizes.
+  expect(archive.readUInt16LE(4)).toBe(45);
+  expect(archive.readUInt32LE(18)).toBe(0xffffffff);
+  expect(archive.readUInt16LE(30 + "notes/A.md".length)).toBe(0x0001);
+
+  const file = join(dir, "out.zip");
+  await writeFile(file, archive);
+  const entries = await readZipEntries(file);
+  expect(entries.map((e) => [e.name, e.size])).toEqual([
+    ["notes/A.md", 400],
+    ["notes/b.png", 3],
+  ]);
+  for (const [i, expected] of ["# A\n".repeat(100), "png"].entries()) {
+    const chunks: Buffer[] = [];
+    for await (const chunk of await entryStream(file, entries[i]!)) chunks.push(chunk as Buffer);
+    expect(Buffer.concat(chunks).toString()).toBe(expected);
+  }
+});
+
+async function zip64(sources: ZipSource[]): Promise<Buffer> {
+  const parts: Uint8Array[] = [];
+  for await (const part of zipStream(sources, { zip64: true })) parts.push(part);
+  return Buffer.concat(parts);
+}

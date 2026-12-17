@@ -24,8 +24,10 @@ export interface StorageUsage {
   notes: StoragePart;
   /** Every other file of the notes folder that Markling lists. */
   attachments: StoragePart;
-  /** Earlier versions of notes and the bin (Requirements: 47): `history/` and `bin/`. */
+  /** Earlier versions of notes (Requirements: 47): `history/`. */
   history: StoragePart;
+  /** Deleted notes and files (Requirements: 47): `bin/`. */
+  bin: StoragePart;
   /**
    * Everything else: the index, templates, config.yaml, the icons, `.auth`, and the files of the
    * notes folder Markling skips (dot files and folders, the names `ignore` skips).
@@ -43,6 +45,7 @@ export async function storageUsage(dataDir: string, ignored: IgnoreTest): Promis
     notes: { bytes: 0, files: 0 },
     attachments: { bytes: 0, files: 0 },
     history: { bytes: 0, files: 0 },
+    bin: { bytes: 0, files: 0 },
     other: { bytes: 0, files: 0 },
   };
   const add = (part: StoragePart, bytes: number) => {
@@ -51,9 +54,9 @@ export async function storageUsage(dataDir: string, ignored: IgnoreTest): Promis
   };
   /**
    * `listed`: a folder of the notes folder whose files Markling lists; false for any other.
-   * `kept`: a folder of the history or the bin.
+   * `kept`: the part of a folder of the history or the bin.
    */
-  async function walk(dir: string, listed: boolean, kept = false): Promise<void> {
+  async function walk(dir: string, listed: boolean, kept: StoragePart | null = null): Promise<void> {
     let entries: Dirent[];
     try {
       entries = await readdir(dir, { withFileTypes: true });
@@ -65,12 +68,15 @@ export async function storageUsage(dataDir: string, ignored: IgnoreTest): Promis
         const full = join(dir, entry.name);
         const shown = listed && !ignored(entry.name);
         const top = dir === dataDir;
-        if (entry.isDirectory()) return walk(full, shown || (top && entry.name === NOTES_DIR), kept || (top && (entry.name === HISTORY_DIR || entry.name === BIN_DIR)));
+        if (entry.isDirectory()) {
+          const part = top && entry.name === HISTORY_DIR ? usage.history : top && entry.name === BIN_DIR ? usage.bin : kept;
+          return walk(full, shown || (top && entry.name === NOTES_DIR), part);
+        }
         if (!entry.isFile()) return;
         const info = await stat(full).catch(() => null);
         if (!info) return;
         const note = entry.name.endsWith(NOTE_EXT) && entry.name.length > NOTE_EXT.length;
-        add(kept ? usage.history : !shown ? usage.other : note ? usage.notes : usage.attachments, info.size);
+        add(kept ? kept : !shown ? usage.other : note ? usage.notes : usage.attachments, info.size);
       }),
     );
   }

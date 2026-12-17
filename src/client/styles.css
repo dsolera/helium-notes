@@ -4132,6 +4132,16 @@ button.icon-only {
   margin-bottom: 0.5rem;
 }
 
+/* The size beside "Include history" and "Include the bin" (Account page), kept on one line. */
+.export-size {
+  white-space: nowrap;
+}
+
+/* A Markling download's history and bin, ticked to be added. */
+.import-extras {
+  margin-bottom: 0.75rem;
+}
+
 .import-list {
   margin: 0 0 0.75rem;
   padding: 0;
