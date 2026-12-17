@@ -86,8 +86,8 @@ export const MAP_CHOICES: readonly { name: string; url: string }[] = [
 export const PALETTES = ["slate", "grey", "paper"] as const;
 export type Palette = (typeof PALETTES)[number];
 
-/** Each palette's name on the Settings page. */
-export const PALETTE_NAMES: Record<Palette, string> = { slate: "Slate", grey: "Grey", paper: "Paper" };
+/** Each palette's name on the Settings page, the default saying so. */
+export const PALETTE_NAMES: Record<Palette, string> = { slate: "Slate (default)", grey: "Grey", paper: "Paper" };
 
 /** A palette's name, any case (`Grey`, `gray`), or null when there is no such palette. */
 export function validPalette(value: unknown): Palette | null {
