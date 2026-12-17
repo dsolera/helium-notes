@@ -115,7 +115,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Diagrams (built)
 
-46. ```` ```mermaid ```` blocks drawn as Mermaid diagrams in view mode, opt-in (`mermaid.enabled`, or its Settings switch; off, code blocks; the files the same): app colours by theme, the one font, shrunk to the column, never enlarged, opening full screen (50); Font Awesome Free icons written as in the text (`icon:car`, `icon:bell/outline`, 51) or Mermaid's (`fa:fa-car`, `fab:`, `far:`), in labels and icon shapes; unreadable or offline, the code with Mermaid's message; labels keep a few formatting tags and icons, no styles, scripts or loads from a diagram, its settings unable to change labels, theme or font; source coloured in the editor. Through MCP, instructions say how, and writes answer `warnings` (fence line, message; unknown icons too), saving anyway. Built (0.82.0; icons 0.82.1).
+46. ```` ```mermaid ```` blocks drawn as Mermaid diagrams in view mode, opt-in (`mermaid.enabled`, or its Settings switch; off, code blocks; the files the same): app colours by theme, the one font, shrunk to the column, never enlarged, opening full screen (50); Font Awesome Free icons written as in the text (`icon:car`, `icon:bell/outline`, 51) or Mermaid's (`fa:fa-car`, `fab:`, `far:`), in labels and icon shapes; unreadable or offline, the code with Mermaid's message; labels keep a few formatting tags (others shown as written) and icons, no styles, scripts or loads from a diagram, its settings unable to change labels, theme or font; source coloured in the editor. Through MCP, instructions say how, and writes answer `warnings` (fence line, message; unknown icons too), saving anyway. Built (0.82.0; icons 0.82.1).
 
 ### History and the bin (built)
 

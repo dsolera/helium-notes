@@ -6,26 +6,26 @@
  * offline, without this chunk, every block stays code.
  *
  * Nothing in a diagram may put styles, scripts or requests of its own into the page (decisions.md,
- * "Mermaid diagrams"): `securityLevel: "strict"` (no scripts, no `javascript:` links); labels in
- * HTML, which Font Awesome icons need (shared/icons.ts), but sanitized by Mermaid's DOMPurify with
- * our allowlist (LABEL_HTML: a few formatting tags and an icon's SVG paths; no `style`, `src` or
- * `href`); and the settings a diagram could change with `%%{init}%%` or `config:` locked
- * (`secure`): labels, sanitizing, CSS, theme and font are Markling's. The SVG Mermaid answers is
- * sanitized by Mermaid itself, as nowhere else in the app; the note's own HTML never reaches the
- * page but through that allowlist.
+ * "Mermaid diagrams", "Mermaid 13"): Mermaid 13 draws labels as SVG text only, safe by
+ * construction (`<b>`, `<i>`, `<u>`, `<s>`, `<sub>`, `<sup>`, `<br>` and Markdown strings as
+ * `tspan`s; any other tag shown as written), with no HTML labels plugin, so no note HTML reaches
+ * the page; icons are drawn by its icons plugin as plain SVG shapes. `securityLevel: "strict"`,
+ * and the settings a diagram could change with `%%{init}%%` or `config:` locked (`secure`):
+ * theme, colours and font are Markling's.
  *
  * The colours are the app's, read from styles.css for the theme in use, and the font is the one
- * font, loaded before drawing since Mermaid measures text to size its boxes. A diagram is shown at
- * its own size, shrunk to the column when wider, and opens full screen to zoom and pan (zoom.ts).
+ * font, loaded before drawing since Mermaid measures text (canvas) to size its boxes. A diagram is
+ * shown at its own size, shrunk to the column when wider, and opens full screen to zoom and pan
+ * (zoom.ts).
  */
-import DOMPurify from "dompurify";
+import { icons } from "@mermaid-js/plugin-icons";
 import mermaid from "mermaid";
 import { blockLanguage } from "./code-highlight";
 import { diagramError, isDiagramFence } from "../shared/diagrams";
 import { diagramSource, ICON_PREFIXES, iconSet } from "../shared/icons";
 import { diagramRedrawn, zoomableDiagram } from "./zoom";
 
-/** Settings a diagram cannot change: Mermaid's own list, then those that would let it restyle the page or carry HTML. */
+/** Settings a diagram cannot change: Mermaid's own list, then those that would let it restyle the page. */
 const SECURE = [
   "secure",
   "securityLevel",
@@ -33,56 +33,21 @@ const SECURE = [
   "maxTextSize",
   "suppressErrorRendering",
   "maxEdges",
-  "htmlLabels",
-  "dompurifyConfig",
+  "imageLabels",
   "flowchart",
-  "themeCSS",
   "themeVariables",
   "fontFamily",
   "altFontFamily",
+  "fontSize",
   "theme",
   "darkMode",
 ];
 
-/**
- * What a label may hold (DOMPurify's settings, given to Mermaid): the formatting tags notes may use
- * (shared/html-tags.ts), those Mermaid's own Markdown labels make (`strong`, `em`, `p`), its line
- * breaks and wrappers, and an icon (an `svg` of `path`s). Any other tag is removed, its text kept;
- * no `style` (CSS could load addresses), `src`, `href` or event attribute.
- */
-/** In the label allowlists, so the hooks below know a label is being sanitized; as a tag or an attribute it does nothing. */
-const LABEL_MARK = "markling-label";
-
-const LABEL_HTML = {
-  ALLOWED_TAGS: ["b", "strong", "i", "em", "u", "ins", "s", "del", "small", "sub", "sup", "kbd", "code", "br", "p", "span", "div", "svg", "path", LABEL_MARK],
-  ALLOWED_ATTR: ["class", "xmlns", "width", "height", "viewBox", "d", "fill", LABEL_MARK],
-  ALLOW_DATA_ATTR: false,
-  ALLOW_ARIA_ATTR: false,
-};
-
 const FONT = '"Monaspace Argon", ui-monospace, monospace';
 
-/*
- * What the allowlist cannot say, as DOMPurify's hooks, for labels only (LABEL_MARK): Mermaid also
- * sanitizes its whole SVG, whose classes and `url(#marker)` arrows must stay. Mermaid's copy of
- * DOMPurify is the one imported here, which nothing else in the app uses. In a label: `class` only
- * as Mermaid's icons carry it (a label could otherwise take the app's classes); no value with
- * `url(` (a fill could name another document); and an `svg` without a size gets the text's, as
- * icons have (the browser's default is 300 by 150 pixels).
- */
-DOMPurify.addHook("uponSanitizeElement", (node, data) => {
-  if (!data.allowedTags[LABEL_MARK] || data.tagName !== "svg" || !(node instanceof Element)) return;
-  if (!node.getAttribute("width")) node.setAttribute("width", "1em");
-  if (!node.getAttribute("height")) node.setAttribute("height", "1em");
-});
-DOMPurify.addHook("uponSanitizeAttribute", (_node, data) => {
-  if (!data.allowedAttributes[LABEL_MARK]) return;
-  if ((data.attrName === "class" && data.attrValue !== "label-icon") || /url\s*\(/i.test(data.attrValue)) data.keepAttr = false;
-});
-
 // Font Awesome Free, each set loaded the first time a diagram names one of its icons (`icon:car`
-// is rewritten to `fa:fa-car` before drawing, svgFor).
-mermaid.registerIconPacks(ICON_PREFIXES.map((name) => ({ name, loader: () => iconSet(name) })));
+// is rewritten to `fa:fa-car` before drawing, svgFor), drawn by Mermaid's icons plugin.
+const ready = mermaid.registerPlugins([icons]).then(() => mermaid.registerIconPacks(ICON_PREFIXES.map((name) => ({ name, loader: () => iconSet(name) }))));
 
 /** The app's colours (styles.css), resolved for the theme in use: `light-dark()` read through an element. */
 function colours() {
@@ -143,14 +108,9 @@ function configure(): string {
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: "strict",
-    htmlLabels: true,
-    flowchart: { htmlLabels: true },
-    dompurifyConfig: LABEL_HTML,
     suppressErrorRendering: true,
     secure: SECURE,
     theme: "base",
-    // Flat boxes, without the shadows of Mermaid's "neo" look.
-    look: "classic",
     darkMode: isDark(c.bg),
     fontFamily: FONT,
     themeVariables: {
@@ -242,15 +202,29 @@ let count = 0;
 /** What each diagram on the page was drawn from, to draw it again in another theme. */
 const sources = new WeakMap<HTMLElement, string>();
 
-async function svgFor(source: string): Promise<string> {
+/**
+ * The width a gantt chart is drawn to (the column's, `availableWidth`), as Mermaid 12 drew it to
+ * the page's; undefined for other diagrams, which keep their own size (given a width, Mermaid 13
+ * also tightens other layouts and may turn them top to bottom). Read past a front matter block
+ * and `%%` lines.
+ */
+function ganttWidth(source: string, el: Element): number | undefined {
+  const body = source.replace(/^\s*---\r?\n[\s\S]*?\r?\n---\r?\n/, "");
+  const first = body.split("\n").map((l) => l.trim()).find((l) => l && !l.startsWith("%%"));
+  if (!first || !/^gantt\b/.test(first)) return undefined;
+  return Math.round(el.getBoundingClientRect().width) || undefined;
+}
+
+async function svgFor(source: string, availableWidth?: number): Promise<string> {
   fontsReady ??= Promise.all([document.fonts.load(`400 1em ${FONT}`), document.fonts.load(`600 1em ${FONT}`)]).catch(() => {});
   await fontsReady;
+  await ready;
   const run = queue.then(async () => {
-    const key = `${configure()}\n${source}`;
+    const key = `${configure()}\n${availableWidth ?? ""}\n${source}`;
     const kept = drawn.get(key);
     if (kept !== undefined) return kept;
     // Markling's `icon:` written in Mermaid's own syntax (shared/icons.ts).
-    const { svg } = await mermaid.render(`markling-diagram-${++count}`, diagramSource(source));
+    const { svg } = await mermaid.render(`markling-diagram-${++count}`, diagramSource(source), { availableWidth });
     if (drawn.size >= MAX_KEPT) drawn.delete(drawn.keys().next().value!);
     drawn.set(key, svg);
     return svg;
@@ -264,7 +238,7 @@ async function svgFor(source: string): Promise<string> {
  * size: Mermaid makes it fill the width up to its size; styles.css shrinks it to the column.
  */
 function fill(figure: HTMLElement, svg: string): void {
-  // Mermaid's output, sanitized by it, from labels that are text (see the top of this file).
+  // Mermaid's output: labels drawn as SVG text, safe by construction (see the top of this file).
   figure.querySelector(":scope > svg")?.remove();
   figure.insertAdjacentHTML("afterbegin", svg);
   const el = figure.querySelector<SVGSVGElement>(":scope > svg");
@@ -288,13 +262,13 @@ export async function drawDiagrams(root: HTMLElement): Promise<void> {
     const source = code.textContent ?? "";
     let svg: string;
     try {
-      svg = await svgFor(source);
+      svg = await svgFor(source, ganttWidth(source, block));
     } catch (err) {
       // Drawn again meanwhile (the block is gone), or already said.
       if (!block.parentNode || block.nextElementSibling?.classList.contains("diagram-error")) continue;
       const p = document.createElement("p");
       p.className = "diagram-error error";
-      p.textContent = `Diagram not drawn: ${diagramError(err, true)}`;
+      p.textContent = `Diagram not drawn: ${diagramError(err)}`;
       block.after(p);
       continue;
     }
@@ -319,7 +293,7 @@ function watchTheme(): void {
   const redraw = () => {
     for (const figure of document.querySelectorAll<HTMLElement>("figure.diagram")) {
       const source = sources.get(figure);
-      if (source !== undefined) void svgFor(source).then(
+      if (source !== undefined) void svgFor(source, ganttWidth(source, figure)).then(
           (svg) => {
             if (!figure.isConnected) return;
             fill(figure, svg);

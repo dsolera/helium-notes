@@ -40,10 +40,9 @@ test("the diagrams of a note: fences at any depth, with their opening line from 
 });
 
 test("Mermaid's message on one line: whole for agents, heading and what was expected under a diagram", () => {
-  const err = new Error("Parse error on line 3:\n...rt LR  A --> B  B -> C\n---------------------^\nExpecting 'SEMI', 'NEWLINE', got 'MINUS'");
-  expect(diagramError(err)).toBe("Parse error on line 3: | ...rt LR A --> B B -> C | ---------------------^ | Expecting 'SEMI', 'NEWLINE', got 'MINUS'");
-  expect(diagramError(err, true)).toBe("Parse error on line 3: Expecting 'SEMI', 'NEWLINE', got 'MINUS'");
-  expect(diagramError(new Error("No diagram type detected"), true)).toBe("No diagram type detected");
+  const err = new Error("Error at line 3, column 5: Expected a line break, got `-`; links are written like `-->`.\n3 |   B -> C\n  |     ^\nExpected: a line break");
+  expect(diagramError(err)).toBe("Error at line 3, column 5: Expected a line break, got `-`; links are written like `-->`.");
+  expect(diagramError(new Error("No diagram type detected matching given configuration for text: flowchat LR\nTo use a plugin's diagram, register it"))).toBe("No diagram type detected matching given configuration for text: flowchat LR");
   expect(diagramError(new Error("x".repeat(2000))).length).toBe(600);
   expect(diagramError({})).toBe("The diagram cannot be read.");
 });

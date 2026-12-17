@@ -367,7 +367,7 @@ describe("diagrams", () => {
     expect(described.sort()).toEqual(["append_to_journal", "create_note", "edit_note"]);
     const made = await call(client, "create_note", { path: "Plan", content: BROKEN });
     expect(made.warnings).toHaveLength(1);
-    expect(made.warnings[0]).toMatch(/^Diagram at line 5: Parse error on line 3:/);
+    expect(made.warnings[0]).toMatch(/^Diagram at line 5: Error at line 3, column \d+:/);
     expect(await Bun.file(join(dataDir, "notes", "Plan.md")).text()).toBe(BROKEN);
     // A good diagram, or none: no warnings at all.
     expect((await call(client, "create_note", { path: "Flow", content: GOOD })).warnings).toBeUndefined();

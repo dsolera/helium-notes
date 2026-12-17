@@ -17,7 +17,7 @@ test("each diagram Mermaid cannot read, by the line of its fence, with Mermaid's
   const text = "# Plan\n\n```mermaid\nflowchart LR\n  A --> B\n  B -> C\n```\n\n```mermaid\nflowchat LR\n```\n\n```mermaid\nflowchart LR\n  A --> B\n```\n";
   const warnings = await checkDiagrams(text);
   expect(warnings).toHaveLength(2);
-  expect(warnings[0]).toMatch(/^Diagram at line 3: Parse error on line 3: \| .* \| Expecting .* got 'MINUS'$/);
+  expect(warnings[0]).toMatch(/^Diagram at line 3: Error at line 3, column 5: Expected .* got `-`; links are written like `-->`.*\.$/);
   expect(warnings[1]).toMatch(/^Diagram at line 9: No diagram type detected/);
 });
 

@@ -7,12 +7,9 @@
  * the source of truth, and the diagram shows as code until it is fixed.
  *
  * Mermaid is loaded the first time a write holds a diagram while `mermaid.enabled` is on (about
- * 20 MB of memory, more as diagram types are used), never otherwise. It needs no DOM to parse,
- * only DOMPurify, which needs a window: on the server, where nothing is drawn and the sanitized
- * text is thrown away, its functions are replaced by ones that do nothing, before Mermaid is
- * imported (decisions.md, "Mermaid diagrams"). No global `window` is made.
+ * 20 MB of memory, more as diagram types are used), never otherwise. Mermaid 13's core needs no
+ * DOM (decisions.md, "Mermaid 13"): no global `window` is made, and nothing is stubbed.
  */
-import DOMPurify from "dompurify";
 import { createParser } from "../shared/markdown-parse";
 import { diagramBlocks, diagramError } from "../shared/diagrams";
 import { diagramSource, iconNames, iconProblem } from "../shared/icons";
@@ -23,14 +20,6 @@ let loading: Promise<Mermaid> | null = null;
 
 function loadMermaid(): Promise<Mermaid> {
   loading ??= (async () => {
-    // Same module instance as Mermaid's own import (one copy of dompurify, package.json).
-    Object.assign(DOMPurify as object, {
-      sanitize: (text: unknown) => text,
-      addHook() {},
-      removeHook() {},
-      removeHooks() {},
-      removeAllHooks() {},
-    });
     const mermaid = (await import("mermaid")).default;
     mermaid.initialize({ startOnLoad: false, securityLevel: "strict" });
     return mermaid;

@@ -35,18 +35,13 @@ export function diagramBlocks(md: Parser, text: string): DiagramBlock[] {
 const MAX_MESSAGE = 600;
 
 /**
- * Mermaid's message for a diagram it cannot read, on one line: a parse error comes as a heading,
- * the line quoted with a caret under it, and what was expected. `short` keeps the heading and
- * what was expected (for under a diagram in view mode); otherwise the whole message, the quote
- * and caret included (for an agent, which can find the place from them).
+ * Mermaid's message for a diagram it cannot read, on one line. Mermaid 13 says it all in its first
+ * line (where, what it expected, and how to write it: "Error at line 3, column 5: Expected …");
+ * the lines after it quote the line with a caret, or (an unknown type) speak to developers, and
+ * are left out, for an agent and under a diagram alike.
  */
-export function diagramError(err: unknown, short = false): string {
-  const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "The diagram cannot be read.";
-  let lines = raw
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (short && lines.length > 2 && /^Parse error on line \d+:?$/.test(lines[0]!)) lines = [lines[0]!, lines[lines.length - 1]!];
-  const text = lines.join(short ? " " : " | ").replace(/\s+/g, " ");
+export function diagramError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  const text = (raw.split("\n").find((l) => l.trim()) ?? "").replace(/\s+/g, " ").trim();
   return text.length > MAX_MESSAGE ? `${text.slice(0, MAX_MESSAGE - 1)}…` : text || "The diagram cannot be read.";
 }
