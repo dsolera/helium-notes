@@ -4,9 +4,8 @@ import { field, h } from "./dom";
 import { showToast } from "./toast";
 import { icon } from "./header";
 import { formatSize } from "./attachments-view";
-import { importRow } from "./import-view";
-import { readCookie, writeCookie } from "./device-cookie";
-import { group, note, row } from "./rows";
+import { group, linkRow, note, row } from "./rows";
+import { STORAGE_PAGE, type StorageUsage } from "./storage-view";
 import { tokensSection } from "./tokens-view";
 
 /** A screen: its title, shown in the header, and its content. */
@@ -31,79 +30,6 @@ export interface ViewContext {
   navigate: (path: string) => void;
   /** Goes back to the page before, when the app opened this one; to Home otherwise. */
   back: () => void;
-}
-
-interface StoragePart {
-  bytes: number;
-  files: number;
-}
-
-/** `GET /api/storage` (server/usage.ts). */
-interface StorageUsage {
-  notes: StoragePart;
-  attachments: StoragePart;
-  history: StoragePart;
-  bin: StoragePart;
-  other: StoragePart;
-}
-
-/** The cookie remembering what this device adds to the download: `history`, `bin`, both comma-separated. */
-const EXPORT_COOKIE = "markling-export";
-
-/**
- * The Storage group of the Account page: the space used in the data folder, split between notes,
- * attachments and the rest, measured after the page shows (a walk of the whole folder), and the
- * data folder to download as a ZIP file (server/export.ts), and notes to import from one
- * (import-view.ts).
- */
-function storageSection(): HTMLElement {
-  const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
-  const size = (bytes: number, cls = "") => h("span", { class: `storage-size ${cls}`.trim() }, formatSize(bytes));
-  const measuring = row("Space used", note("Measuring…"));
-  // A plain link, not fetch: the browser saves the file as it arrives, without holding it in memory.
-  // The history and the bin only when ticked (remembered on this device): they can be large.
-  const chosen = new Set((readCookie(EXPORT_COOKIE) ?? "").split(","));
-  const link = h("a", { download: "", class: "button-link small-button" }, "Download");
-  const historyBox = h("input", { type: "checkbox", checked: chosen.has("history") });
-  const binBox = h("input", { type: "checkbox", checked: chosen.has("bin") });
-  const historySize = h("span", { class: "muted export-size" });
-  const binSize = h("span", { class: "muted export-size" });
-  const update = () => {
-    const parts = [historyBox.checked && "history", binBox.checked && "bin"].filter(Boolean) as string[];
-    link.href = "/api/export" + (parts.length ? "?" + parts.map((p) => `${p}=1`).join("&") : "");
-    writeCookie(EXPORT_COOKIE, parts.length ? parts.join(",") : null);
-  };
-  historyBox.addEventListener("change", update);
-  binBox.addEventListener("change", update);
-  update();
-  const download = row(
-    "Download data folder",
-    h(
-      "div",
-      {},
-      note("A ZIP file, to keep a copy or move Markling. The search index, password and logins are left out."),
-      h("label", { class: "dialog-check" }, historyBox, h("span", {}, "Include history ", historySize)),
-      h("label", { class: "dialog-check" }, binBox, h("span", {}, "Include the bin ", binSize)),
-    ),
-    link,
-  );
-  const section = group("Storage", [measuring, download, importRow()]);
-  void api<StorageUsage>("GET", "/api/storage").then(
-    ({ notes, attachments, history, bin, other }) => {
-      historySize.textContent = `(${formatSize(history.bytes)})`;
-      binSize.textContent = `(${formatSize(bin.bytes)})`;
-      measuring.replaceWith(
-        row("Notes", note(plural(notes.files, "note", "notes")), size(notes.bytes)),
-        row("Attachments", note(plural(attachments.files, "file", "files")), size(attachments.bytes)),
-        row("History", note("Earlier versions of notes"), size(history.bytes)),
-        row("Bin", note("Deleted notes and files"), size(bin.bytes)),
-        row("Other", note("Index, templates, settings, sessions"), size(other.bytes)),
-        row("Total", null, size(notes.bytes + attachments.bytes + history.bytes + bin.bytes + other.bytes, "storage-total")),
-      );
-    },
-    (err) => measuring.querySelector(".settings-note")!.replaceChildren(h("span", { class: "error" }, errorMessage(err))),
-  );
-  return section;
 }
 
 interface SessionInfo {
@@ -258,6 +184,16 @@ export function loginView(ctx: ViewContext): View {
   return { title: "Log in", content };
 }
 
+/** The row opening the Storage page, with the space used in all, once measured. */
+function storageRow(): HTMLElement {
+  const total = h("span", { class: "settings-value" });
+  void api<StorageUsage>("GET", "/api/storage").then(
+    (u) => (total.textContent = formatSize(u.notes.bytes + u.attachments.bytes + u.history.bytes + u.bin.bytes + u.other.bytes)),
+    () => {},
+  );
+  return linkRow(STORAGE_PAGE, "Storage", note("Space used, download the data folder, import notes"), total);
+}
+
 export interface NoteEntry {
   path: string;
   modified: number;
@@ -267,7 +203,7 @@ export interface NoteEntry {
  * The Account page (Requirements: 39, 40), from Account in the menu, next to Log out, in the rows
  * of the Settings page (rows.ts): the devices logged in, each of which can be ended (a lost phone),
  * saying which get notifications (turned on in Settings), then the password, changed in a dialog,
- * and the space used in the data folder.
+ * and a link to the Storage page (storage-view.ts: space used, download, import), with the total.
  */
 export function accountView(ctx: ViewContext): View {
   const devices = h("div", { class: "settings-rows" }, row("Devices", note("Loading…")));
@@ -345,7 +281,7 @@ export function accountView(ctx: ViewContext): View {
     devicesGroup,
     group("Login", [row("Password", note("Changing it logs out every other device and wipes its Markling data."), changePassword)]),
     tokensSection(),
-    storageSection(),
+    group("Data", [storageRow()]),
   );
   return { title: "Account", content };
 }

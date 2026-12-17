@@ -1,5 +1,5 @@
 /**
- * The space used in the data folder (Requirements: 39), shown on the Account page.
+ * The space used in the data folder (Requirements: 39), shown on the Storage page (and its total on the Account page).
  */
 import type { Dirent } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
@@ -18,7 +18,7 @@ export interface StoragePart {
   files: number;
 }
 
-/** Space used in the data folder, split the way the Account page shows it. */
+/** Space used in the data folder, split the way the Storage page shows it. */
 export interface StorageUsage {
   /** The notes: the `.md` files of the notes folder that Markling lists. */
   notes: StoragePart;
@@ -36,7 +36,7 @@ export interface StorageUsage {
 }
 
 /**
- * Walks the whole data folder (Account page, Storage): file sizes, not disk blocks; symbolic
+ * Walks the whole data folder (the Storage page): file sizes, not disk blocks; symbolic
  * links are not followed nor counted. Notes and attachments are told apart as in
  * walkNotesFolder (notes.ts), so the counts match what Markling lists.
  */
@@ -84,7 +84,7 @@ export async function storageUsage(dataDir: string, ignored: IgnoreTest): Promis
   return usage;
 }
 
-/** `GET /api/storage`: the space used in the data folder, for the Account page. */
+/** `GET /api/storage`: the space used in the data folder, for the Storage and Account pages. */
 export function storageRoutes(dataDir: string) {
   const r = new Hono<AuthEnv>();
   r.get("/storage", async (c) => c.json(await storageUsage(dataDir, await readIgnoreTest(dataDir))));

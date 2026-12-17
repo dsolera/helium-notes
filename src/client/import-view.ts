@@ -1,6 +1,6 @@
 /**
  * Importing notes from a ZIP file (Requirements: 39; server/import.ts): the Import row of the
- * Account page's Storage group, the question asked when files in the archive are here already
+ * Storage page (storage-view.ts), the question asked when files in the archive are here already
  * with other content (keep the one here, or use the imported one, for each) or when a Markling
  * download brings history versions or bin entries (both ticked), and what was done.
  * A ZIP file dropped in the app asks first whether to import it, or, while editing, to attach it
@@ -256,7 +256,7 @@ async function importZip(file: File, hooks: ImportHooks): Promise<void> {
   }
 }
 
-/** Imports a dropped ZIP file, saying how it goes in toasts, and the result as from the Account page. */
+/** Imports a dropped ZIP file, saying how it goes in toasts, and the result as from the Storage page. */
 function importDropped(file: File): void {
   let progress: ReturnType<typeof showToast> | null = null;
   void importZip(file, {
@@ -270,7 +270,7 @@ function importDropped(file: File): void {
 }
 
 /**
- * The question asked when a ZIP file is dropped: Import (as the Account page's Import notes),
+ * The question asked when a ZIP file is dropped: Import (as the Storage page's Import notes),
  * and, while editing, Attach (to this note, as any other file). `onClose` is called once the
  * dialog is gone, whatever was chosen; `attach` before it.
  */

@@ -1,5 +1,5 @@
 /**
- * `GET /api/export`: the whole data folder as a ZIP file, from the Account page (Requirements:
+ * `GET /api/export`: the whole data folder as a ZIP file, from the Storage page (Requirements:
  * 39), to keep a copy or move Markling elsewhere. Streamed (zip.ts): it never sits in memory or
  * on disk, so it works on a small host and for a large folder.
  *
@@ -9,7 +9,7 @@
  * copy asks for a new password with a setup code, as on a first run; SQLite's `-shm` files,
  * rebuilt by SQLite; ZIP files uploaded for an import not finished yet (import.ts); symbolic links.
  * The history and the bin (Requirements: 47), which can be large, only when asked for
- * (`?history=1`, `?bin=1`, ticked on the Account page), at their paths in the data folder, so the
+ * (`?history=1`, `?bin=1`, ticked on the Storage page), at their paths in the data folder, so the
  * download stays a copy of it.
  *
  * A plain ZIP file, or ZIP64 when this download needs it (more than 65 535 files or about 4 GB:

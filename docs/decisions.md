@@ -1699,3 +1699,12 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **Larger imports:** `MAX_IMPORT_BYTES` is 1 GB (was 256 MB), for downloads with the history; the upload is streamed to `.import/`, never held in memory. The space check counts the versions and entries to add.
 * **The log:** `Export:` says "with the history and the bin" and "ZIP64" when it applies; `Import:` adds the versions and bin entries added and the kept notes' text put in the bin.
 * `History.importTarget` (where a version goes), `History.imported` (read the history again after files were written into it), `History.holds` (whether a version has this text), `keep` with a source; `Bin.create` with a time.
+
+## A Storage page of its own (2026-12-17)
+
+**Decision (0.107.1, the user's choice).** The space used, the download and the import move from the Account page's Storage group to a page of their own, `/settings/storage`, titled Storage.
+
+* **Not in the menu:** it is rarely used (a backup now and then, an import once), so it does not take a row there. It is reached from the Account page, whose Data group has one row, Storage, showing the space used in all, and from Settings, where the History and bin group ends with a row, Download or import, saying the history and the bin can be downloaded with the data folder or imported from a Markling download. Both rows open the page, as Templates opens its own (`linkRow` in rows.ts, now shared with it).
+* **Not in Settings itself:** Settings is the options of `config.yaml`, each saved as it changes; download and import are actions on the data folder, not options. The Templates row was already a link to a page of its own there, so a link row fits.
+* **The page:** a line on what the data folder is, then Data folder (a row per part, History and Bin apart, and the total) and Download and import (the download with its two tick boxes, then Import notes). The Account page keeps devices, the password and agent access: who can reach the notes.
+* A ZIP file dropped on any page still asks to import it there, as before.

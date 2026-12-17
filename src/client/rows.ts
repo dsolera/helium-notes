@@ -5,6 +5,7 @@
  * `.settings-*` in styles.css.
  */
 import { h } from "./dom";
+import { chevron } from "./header";
 
 let groups = 0;
 
@@ -41,4 +42,21 @@ export function row(label: Child | Child[], note: HTMLElement | null, control?: 
 /** The muted line under a row's label. */
 export function note(...children: Child[]): HTMLParagraphElement {
   return h("p", { class: "settings-note" }, ...children);
+}
+
+/**
+ * A row that opens another page (Templates, Storage): its label, the muted line under it
+ * (`summary`, which the caller may fill in later), an optional value, and a chevron at its right.
+ */
+export function linkRow(href: string, label: string, summary: HTMLElement, value?: HTMLElement): HTMLElement {
+  return h(
+    "a",
+    { href, "data-nav": true, class: "settings-row settings-link" },
+    h(
+      "span",
+      { class: "settings-row-main" },
+      h("span", { class: "settings-row-text" }, h("span", { class: "settings-label" }, label), summary),
+      h("span", { class: "settings-control" }, value ?? null, chevron()),
+    ),
+  );
 }

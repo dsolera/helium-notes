@@ -17,10 +17,11 @@ import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { folderOptions, suggestFolders } from "./folder-suggest";
-import { chevron } from "./header";
 import { journalInfo } from "./journal";
 import { notificationRows } from "./notifications";
 import { TEMPLATES_PAGE } from "./template-view";
+import { linkRow } from "./rows";
+import { STORAGE_PAGE } from "./storage-view";
 import { isInstalled, type NoteEntry, type View } from "./views";
 import {
   configOption,
@@ -272,16 +273,7 @@ export function settingsView(): View {
       },
       () => {},
     );
-    return h(
-      "a",
-      { href: TEMPLATES_PAGE, "data-nav": true, class: "settings-row settings-link" },
-      h(
-        "span",
-        { class: "settings-row-main" },
-        h("span", { class: "settings-row-text" }, h("span", { class: "settings-label" }, "Templates"), summary),
-        h("span", { class: "settings-control" }, count, chevron()),
-      ),
-    );
+    return linkRow(TEMPLATES_PAGE, "Templates", summary, count);
   }
 
   function journalRow(): Row<"journal.folder"> {
@@ -592,7 +584,13 @@ export function settingsView(): View {
     group("Notes", templatesRow(), journal.el, diagrams.el, math.el),
     group("Locations", maps.el),
     group("Files", ignore.el),
-    group("History and bin", interval.el, maxAge.el, keepDays.el),
+    group(
+      "History and bin",
+      interval.el,
+      maxAge.el,
+      keepDays.el,
+      linkRow(STORAGE_PAGE, "Download or import", h("span", { class: "settings-note" }, "Download them with the data folder, or import a Markling download's, in Storage.")),
+    ),
     group("Agents and API access", mcp.el, rest.el),
   );
 

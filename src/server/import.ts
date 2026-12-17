@@ -1,5 +1,5 @@
 /**
- * Importing notes and attachments from a ZIP file (Requirements: 39), from the Account page.
+ * Importing notes and attachments from a ZIP file (Requirements: 39), from the Storage page.
  * Everything in it is taken as notes (`.md`) and attachments, and merged into the notes folder:
  * `Work/Ideas.md` in the archive becomes `notes/Work/Ideas.md`. An archive holding a single
  * folder (what zipping a folder makes) is taken from inside that folder.
