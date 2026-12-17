@@ -306,7 +306,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 
 *Built (0.101.0). The design is in [decisions.md](decisions.md), "Zooming images and diagrams".*
 
-50. In view mode, images and diagrams (46) are never wider than the column: one wider is shrunk to fit it, and none is enlarged.
+50. In view mode, images and diagrams (46) are never wider than the column: one wider is shrunk to fit it, and none is enlarged. An image is never drawn above 100% of its own size (one screen pixel, in CSS pixels, for each of the file's pixels), even with a larger width written in the note (`![[photo.png|400]]`): a width can only shrink it. SVG images, sharp at any size, keep the width asked.
     * A tap or click on an image or a diagram opens it **full screen**, fitted to the screen: dragging with one finger or the mouse pans it, two fingers pinch, the wheel (or a trackpad's pinch) zooms at the pointer, and a double tap or double click switches between fitted and 100% at that point. Zoom goes up to 400%, and down to the fitted size.
     * The viewer has a **× button** in its top corner that closes it, as Escape does, and along the bottom − (zoom out), the zoom in % (a tap switches between fitted and 100%) and + (zoom in). Keys: + and − zoom, 0 fits, 1 shows at 100%, the arrows pan.
     * While an image or a diagram is shrunk, a **Zoom button** in its top-right corner says it can be opened (a tap anywhere on it does the same).

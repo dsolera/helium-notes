@@ -128,6 +128,27 @@ export function zoomableImages(root: HTMLElement): void {
   }
 }
 
+/**
+ * Images in rendered Markdown (notes, their history, offline copies) are never drawn larger than
+ * their own size, 100%: one CSS pixel for each of the file's pixels. styles.css shrinks them to
+ * the column; a width written in the note (`![[photo.png|300]]`, `300x200`) may shrink one more,
+ * but no longer enlarges a smaller image, which only blurs it. Set when each loads (its size is
+ * known only then), from one listener for the whole app. Not SVG files: they stay sharp at any
+ * size, and many have no size of their own.
+ */
+export function keepImagesAtOwnSize(): void {
+  document.addEventListener(
+    "load",
+    (event) => {
+      const img = event.target;
+      if (!(img instanceof HTMLImageElement) || !img.closest(".markdown") || !img.naturalWidth) return;
+      if (/\.svgz?(?:$|[?#&])/i.test(decodeURIComponent(img.src))) return;
+      img.style.maxWidth = `min(100%, ${img.naturalWidth}px)`;
+    },
+    true,
+  );
+}
+
 /** Opens the viewer on an image or a diagram. */
 export function openViewer(el: Zoomable): void {
   if (document.querySelector(".zoom-dialog")) return;

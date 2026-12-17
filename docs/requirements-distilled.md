@@ -131,7 +131,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Zooming images and diagrams (built)
 
-50. View mode: images and diagrams shrunk to the column, never enlarged; a tap opens one full screen, fitted: drag pans, pinch and the wheel zoom at the point, double tap switches fitted/100%, up to 400%; × closes (Escape too), − % + along the bottom; keys + − 0 1 and arrows. A Zoom button in the corner while shrunk. Images in links follow the link. Built (0.101.0).
+50. View mode: images and diagrams shrunk to the column, never enlarged, an image never above 100% of its own size even with a larger width written (`|400`; SVG excepted); a tap opens one full screen, fitted: drag pans, pinch and the wheel zoom at the point, double tap switches fitted/100%, up to 400%; × closes (Escape too), − % + along the bottom; keys + − 0 1 and arrows. A Zoom button in the corner while shrunk. Images in links follow the link. Built (0.101.0).
 
 ### Icons (built)
 

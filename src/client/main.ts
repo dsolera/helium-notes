@@ -21,6 +21,7 @@ import { keepQuickDraft, markSignedIn, sendQuickNotes, wasSignedIn } from "./qui
 import { keepSharedOffline, SHARE_PAGE, shareView } from "./share";
 import { searchView } from "./search-view";
 import { applyTheme } from "./theme";
+import { keepImagesAtOwnSize } from "./zoom";
 import { clearDue, reflectDue, refreshDue, setPageTitle, watchDue } from "./due";
 import { attachmentsView } from "./attachments-view";
 import { BIN_PAGE, binView } from "./bin-view";
@@ -33,6 +34,7 @@ import { wipeLocalData } from "./wipe";
 
 registerFonts();
 applyTheme();
+keepImagesAtOwnSize();
 watchKeyboard();
 installPrint();
 watchDue();
