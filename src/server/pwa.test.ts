@@ -101,6 +101,7 @@ function fakeWorker() {
       put: async (req: Request | string, res: Response) => void c.set(keyOf(req), res),
       add: async (req: string) => void c.set(keyOf(req), await fakeFetch(req)),
       match: async (req: Request | string) => c.get(keyOf(req))?.clone(),
+      keys: async () => [...c.keys()].map((path) => new Request(`https://m.test${path}`)),
     };
   };
   const caches = {
@@ -200,6 +201,16 @@ describe("service worker", () => {
     // Each once, though chunk-1 imports app-1 back; the editor, loaded on use, is not fetched.
     expect(worker.fetched.filter((p) => p === "/app-1.js")).toHaveLength(1);
     expect(worker.fetched).not.toContain("/editor-1.js");
+  });
+
+  test("install keeps again the fonts an earlier version kept (another font in use), not its other files", async () => {
+    const worker = fakeWorker();
+    worker.store.set("markling-9.8.6", new Map([["/fonts/MonaspaceXenon-Regular.woff2", new Response("")], ["/old-1.js", new Response("")]]));
+    run(worker);
+    await worker.dispatch("install");
+    const kept = [...worker.store.get("markling-9.8.7")!.keys()];
+    expect(kept).toContain("/fonts/MonaspaceXenon-Regular.woff2");
+    expect(kept).not.toContain("/old-1.js");
   });
 
   test("activate deletes the caches of other versions", async () => {

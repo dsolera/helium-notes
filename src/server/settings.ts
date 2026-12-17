@@ -35,7 +35,7 @@
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { CONFIG_OPTIONS, DEFAULT_IGNORE, DEFAULT_NOTIFY_TIME, optionsFromYaml, type ConfigKey, type ConfigValues, type Palette } from "../shared/config-options";
+import { CONFIG_OPTIONS, DEFAULT_IGNORE, DEFAULT_NOTIFY_TIME, optionsFromYaml, type ConfigKey, type ConfigValues, type FontName, type Palette } from "../shared/config-options";
 import { matchFolders } from "./folders";
 
 export { DEFAULT_IGNORE, DEFAULT_NOTIFY_TIME };
@@ -58,6 +58,8 @@ ${CONFIG_OPTIONS.filter((o) => o.doc).map((o) => o.doc).join("\n")}`;
 export interface Settings {
   /** The app's colours on every device (`appearance.palette`). */
   palette: Palette;
+  /** The app's one font on every device (`appearance.font`). */
+  font: FontName;
   /**
    * The journal folder, inside the notes folder, with `/` and no leading or trailing one; null
    * when the journal is off (no valid `journal.folder`).
@@ -161,6 +163,7 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
   const time = options["notifications.time"].value;
   return {
     palette: options["appearance.palette"].value,
+    font: options["appearance.font"].value,
     journalFolder,
     ignore: options.ignore.value,
     mapsUrl: options.maps.value,

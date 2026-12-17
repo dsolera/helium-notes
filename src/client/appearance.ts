@@ -1,12 +1,14 @@
 /**
- * The palette and the text size (Requirements: 53), applied as `data-palette` and
- * `data-text-size` on the page's root, which styles.css follows.
+ * The palette, the font and the text size (Requirements: 53), applied as `data-palette`,
+ * `data-font` and `data-text-size` on the page's root, which styles.css follows (the font
+ * through --font-mono, among the faces fonts.ts declares).
  *
- * The palette is the same on every device (`appearance.palette` in config.yaml): the server says
- * which with the journal's answer, asked at every page (journal.ts), and the Settings page changes
- * it. This device keeps a copy in the `markling-palette` cookie, which index.html applies before
- * the first paint, so the page does not show the default's colours first; the server's answer
- * replaces it when they differ.
+ * The palette and the font are the same on every device (`appearance.palette` and
+ * `appearance.font` in config.yaml): the server says which with the journal's answer, asked at
+ * every page (journal.ts), and the Settings page changes them. This device keeps a copy of each in
+ * the `markling-palette` and `markling-font` cookies, which index.html applies before the first
+ * paint, so the page does not show the defaults first; the server's answer replaces them when
+ * they differ.
  *
  * The text size is chosen on each device (Settings page), as what reads well depends on the
  * screen, and kept only in the `markling-text-size` cookie, also applied by index.html.
@@ -14,7 +16,7 @@
  */
 import { readCookie, writeCookie } from "./device-cookie";
 import { applyTheme } from "./theme";
-import { validPalette, type Palette } from "../shared/config-options";
+import { validFont, validPalette, type FontName, type Palette } from "../shared/config-options";
 
 export const TEXT_SIZES = ["small", "normal", "large"] as const;
 export type TextSize = (typeof TEXT_SIZES)[number];
@@ -24,6 +26,7 @@ export const TEXT_SIZE_NAMES: Record<TextSize, string> = { small: "Small", norma
 
 const PALETTE_COOKIE = "markling-palette";
 const SIZE_COOKIE = "markling-text-size";
+const FONT_COOKIE = "markling-font";
 
 /** The text size chosen on this device: Normal without a choice. */
 export function savedTextSize(): TextSize {
@@ -53,4 +56,18 @@ export function setPalette(value: unknown): void {
   if (palette === "slate") document.documentElement.removeAttribute("data-palette");
   else document.documentElement.dataset.palette = palette;
   applyTheme();
+}
+
+/** The font in use: the server's last answer, or this device's copy of it. */
+export function currentFont(): FontName {
+  return validFont(document.documentElement.dataset.font) ?? "argon";
+}
+
+/** The font the server answered (anything else is ignored), applied and kept as this device's copy. */
+export function setFont(value: unknown): void {
+  const font = validFont(value);
+  if (font === null || font === currentFont()) return;
+  writeCookie(FONT_COOKIE, font === "argon" ? null : font);
+  if (font === "argon") document.documentElement.removeAttribute("data-font");
+  else document.documentElement.dataset.font = font;
 }

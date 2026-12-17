@@ -15,7 +15,7 @@
  * work even when it cannot be read.
  */
 import { api, ApiError, errorMessage } from "./api";
-import { savedTextSize, setPalette, setTextSize, TEXT_SIZE_NAMES, TEXT_SIZES, type TextSize } from "./appearance";
+import { savedTextSize, setFont, setPalette, setTextSize, TEXT_SIZE_NAMES, TEXT_SIZES, type TextSize } from "./appearance";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { folderOptions, suggestFolders } from "./folder-suggest";
@@ -29,6 +29,9 @@ import {
   configOption,
   MAX_REMIND_MINUTES,
   MAP_CHOICES,
+  FONT_NAMES,
+  FONTS,
+  fontFamily,
   PALETTE_NAMES,
   PALETTES,
   type ConfigKey,
@@ -119,6 +122,7 @@ export function settingsView(): View {
       show(next, key);
       flashSaved(row);
       if (key === "appearance.palette") setPalette(next.options["appearance.palette"].value);
+      if (key === "appearance.font") setFont(next.options["appearance.font"].value);
       if (key === "journal.folder") void journalInfo();
     } catch (err) {
       if (err instanceof ApiError && err.code === "config_changed") {
@@ -198,6 +202,31 @@ export function settingsView(): View {
       el,
       note,
       hint: ["The colours, on every device, in light and dark: Slate's cool greys, neutral Grey, or warm Paper."],
+      saved,
+      controls: [select],
+      fill(value) {
+        select.value = value;
+      },
+    };
+  }
+
+  /**
+   * The font (Requirements: 53), like the palette: on every device. Each choice is written in its
+   * own font, so the list shows them (where the browser draws options with their own styles).
+   */
+  function fontRow(): Row<"appearance.font"> {
+    const id = nextId("font");
+    const select = h(
+      "select",
+      { id, onchange: () => save("appearance.font", select.value as (typeof FONTS)[number]) },
+      ...FONTS.map((f) => h("option", { value: f, style: `font-family: "${fontFamily(f)}"` }, FONT_NAMES[f])),
+    );
+    const { el, note, saved } = rowFrame("Font", id, select);
+    return {
+      key: "appearance.font",
+      el,
+      note,
+      hint: ["The one font, on every device: humanist Argon, neo-grotesque Neon, slab serif Xenon, or mechanical Krypton."],
       saved,
       controls: [select],
       fill(value) {
@@ -606,6 +635,7 @@ export function settingsView(): View {
   }
 
   const palette = paletteRow();
+  const font = fontRow();
   const notifications = notificationsRow();
   const remind = remindRow();
   const journal = journalRow();
@@ -624,7 +654,7 @@ export function settingsView(): View {
   const interval = numberRow("history.interval", "minutes", "Saves from one device or agent within this time make one version of a note.", 1, 1440);
   const maxAge = numberRow("history.max-age", "days", "Earlier versions are thinned out as they age, then deleted after this.", 1, 36500);
   const keepDays = numberRow("bin.keep-days", "days", "Deleted notes and files stay in the bin this long.", 1, 36500);
-  rows.push(...([palette, notifications, remind, journal, diagrams, math, maps, ignore, mcp, rest, interval, maxAge, keepDays] as Row[]));
+  rows.push(...([palette, font, notifications, remind, journal, diagrams, math, maps, ignore, mcp, rest, interval, maxAge, keepDays] as Row[]));
 
   const group = (title: string, ...items: HTMLElement[]) => {
     const id = nextId("group");
@@ -635,7 +665,7 @@ export function settingsView(): View {
     "div",
     { class: "settings" },
     message,
-    group("Appearance", palette.el, textSizeRow()),
+    group("Appearance", palette.el, font.el, textSizeRow()),
     group("Notifications", notifications.el, remind.el, ...device.rows),
     group("Notes", templatesRow(), journal.el, diagrams.el, math.el),
     group("Locations", maps.el),
@@ -657,6 +687,7 @@ export function settingsView(): View {
       content.replaceChildren(page);
       show(s);
       setPalette(s.options["appearance.palette"].value);
+      setFont(s.options["appearance.font"].value);
     },
     (err) => (loading.textContent = errorMessage(err)),
   );

@@ -2,7 +2,7 @@ import { api } from "./api";
 import { setMapsUrl } from "./maps";
 import { setDiagramsOn } from "./diagram-switch";
 import { setMathOn } from "./math-switch";
-import { setPalette } from "./appearance";
+import { setFont, setPalette } from "./appearance";
 import { noteUrl } from "../shared/links";
 import { editWhenOpened } from "./edit-next";
 import { localDate } from "../shared/values";
@@ -29,6 +29,8 @@ export interface JournalInfo {
   math?: boolean;
   /** The app's colours (`appearance.palette`), kept by appearance.ts. */
   palette?: string;
+  /** The app's font (`appearance.font`), kept by appearance.ts. */
+  font?: string;
 }
 
 /** The last answer, for the Today button's highlight, and if the server cannot be asked. */
@@ -72,6 +74,7 @@ export async function journalInfo(): Promise<JournalInfo> {
     setDiagramsOn(known.mermaid);
     setMathOn(known.math);
     setPalette(known.palette);
+    setFont(known.font);
   } catch {
     known = { folder: known?.folder ?? null, today: localDate(new Date()) };
   }

@@ -43,7 +43,8 @@ const SECURE = [
   "darkMode",
 ];
 
-const FONT = '"Monaspace Argon", ui-monospace, monospace';
+/** The app's font in use (--font-mono, styles.css: the one chosen in Settings, appearance.ts). */
+const appFont = () => getComputedStyle(document.documentElement).getPropertyValue("--font-mono").trim() || "monospace";
 
 // Font Awesome Free, each set loaded the first time a diagram names one of its icons (`icon:car`
 // is rewritten to `fa:fa-car` before drawing, svgFor), drawn by Mermaid's icons plugin.
@@ -97,7 +98,8 @@ function scale(name: string, count: number, colours: string[]): Record<string, s
 
 function configure(): string {
   const c = colours();
-  const key = Object.values(c).join();
+  const FONT = appFont();
+  const key = `${Object.values(c).join()}\n${FONT}`;
   if (key === configured) return key;
   configured = key;
   /**
@@ -188,7 +190,7 @@ function configure(): string {
 }
 
 /** The font, both weights, before measuring; drawn anyway if it cannot load. */
-let fontsReady: Promise<unknown> | null = null;
+const fontsReady = new Map<string, Promise<void>>();
 
 /** Mermaid draws one diagram at a time (it keeps the diagram's state while drawing). */
 let queue: Promise<unknown> = Promise.resolve();
@@ -216,8 +218,10 @@ function ganttWidth(source: string, el: Element): number | undefined {
 }
 
 async function svgFor(source: string, availableWidth?: number): Promise<string> {
-  fontsReady ??= Promise.all([document.fonts.load(`400 1em ${FONT}`), document.fonts.load(`600 1em ${FONT}`)]).catch(() => {});
-  await fontsReady;
+  // Labels are measured in the font, so both weights are loaded first (once per font).
+  const font = appFont();
+  if (!fontsReady.has(font)) fontsReady.set(font, Promise.all([document.fonts.load(`400 1em ${font}`), document.fonts.load(`600 1em ${font}`)]).then(() => {}, () => {}));
+  await fontsReady.get(font);
   await ready;
   const run = queue.then(async () => {
     const key = `${configure()}\n${availableWidth ?? ""}\n${source}`;
@@ -286,7 +290,7 @@ export async function drawDiagrams(root: HTMLElement): Promise<void> {
 
 let watching = false;
 
-/** Draws the diagrams on the page again when the theme changes (chosen in the menu, or the system's), or the palette. */
+/** Draws the diagrams on the page again when the theme changes (chosen in the menu, or the system's), or the palette, or the font. */
 function watchTheme(): void {
   if (watching) return;
   watching = true;
@@ -303,6 +307,6 @@ function watchTheme(): void {
         );
     }
   };
-  new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-palette"] });
+  new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-palette", "data-font"] });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
 }

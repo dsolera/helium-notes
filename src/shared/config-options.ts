@@ -14,6 +14,8 @@ import { DEFAULT_MAPS_URL } from "./location";
 export interface ConfigValues {
   /** The colours of the app, on every device (Requirements: 53). */
   "appearance.palette": Palette;
+  /** The app's one font, from the bundled Monaspace set, on every device (Requirements: 53). */
+  "appearance.font": FontName;
   /** The journal folder inside the notes folder; null when the journal is off. */
   "journal.folder": string | null;
   /** Names skipped in the notes folder; `*` and `?` match any text. */
@@ -97,6 +99,26 @@ export function validPalette(value: unknown): Palette | null {
   return (PALETTES as readonly string[]).includes(name) ? (name as Palette) : null;
 }
 
+/**
+ * The bundled fonts, the default first: members of the Monaspace family, which share their
+ * metrics and OpenType features, so any one can replace another (Requirements: 53; fonts.ts).
+ */
+export const FONTS = ["argon", "neon", "xenon", "krypton"] as const;
+export type FontName = (typeof FONTS)[number];
+
+/** Each font's name on the Settings page, the default saying so. */
+export const FONT_NAMES: Record<FontName, string> = { argon: "Argon (default)", neon: "Neon", xenon: "Xenon", krypton: "Krypton" };
+
+/** A font's family name, as its files declare it: `Monaspace Argon`. */
+export const fontFamily = (font: FontName) => `Monaspace ${font[0]!.toUpperCase()}${font.slice(1)}`;
+
+/** A font's name, any case, with or without "Monaspace" (`Monaspace Xenon`), or null when it is not bundled. */
+export function validFont(value: unknown): FontName | null {
+  if (typeof value !== "string") return null;
+  const name = value.trim().toLowerCase().replace(/^monaspace\s+/, "");
+  return (FONTS as readonly string[]).includes(name) ? (name as FontName) : null;
+}
+
 /** A folder inside the notes folder, or null: no hidden, empty, `.` or `..` segments. */
 export function validFolder(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -156,14 +178,30 @@ const appearancePalette: ConfigOption<"appearance.palette"> = {
   invalid: `appearance.palette must be one of ${PALETTES.join(", ")}; using slate`,
   label: "Palette",
   hint: "Pick one of the palettes",
-  doc: `# Appearance: the palette, the app's colours on every device, each with a
-# light and a dark version (light or dark is chosen on each device, in the
-# menu). slate (the default): cool greys and a steel blue; grey: neutral greys;
-# paper: a warm off-white page and sepia. The text size is chosen on each
-# device, on the Settings page.
+  doc: `# Appearance, the same on every device (light or dark, and the text size, are
+# chosen on each device).
+# palette: the colours, each with a light and a dark version. slate (the
+# default): cool greys and a steel blue; grey: neutral greys; paper: a warm
+# off-white page and sepia.
+# font: the one font, a Monaspace typeface. argon (the default): humanist and
+# warm; neon: neo-grotesque; xenon: slab serif; krypton: mechanical.
 #appearance:
 #  palette: paper
+#  font: xenon
 `,
+};
+
+const appearanceFont: ConfigOption<"appearance.font"> = {
+  key: "appearance.font",
+  path: ["appearance", "font"],
+  nullIsUnset: true,
+  default: "argon",
+  parse: validFont,
+  invalid: `appearance.font must be one of ${FONTS.join(", ")}; using argon`,
+  label: "Font",
+  hint: "Pick one of the fonts",
+  // Explained, with its example, in appearance.palette's part of the file (docOf).
+  doc: "",
 };
 
 const journalFolder: ConfigOption<"journal.folder"> = {
@@ -405,6 +443,7 @@ const binKeepDays: ConfigOption<"bin.keep-days"> = {
 /** Every option, in the order of the file and of the Settings page. */
 export const CONFIG_OPTIONS: readonly ConfigOption[] = [
   appearancePalette,
+  appearanceFont,
   journalFolder,
   ignore,
   maps,

@@ -96,7 +96,10 @@
   --code-tag: light-dark(#b04a3e, #dc8577);
   /* The text column on wide screens: see .content. */
   --column: calc(120ch + 2rem);
-  /* The same monospace font everywhere: notes, editor, menus and forms. */
+  /*
+   * The same monospace font everywhere: notes, editor, menus and forms. Argon by default; another
+   * Monaspace font chosen in Settings below (data-font, appearance.ts, fonts.ts).
+   */
   --font-mono: "Monaspace Argon", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   /*
    * Space between the blocks of a note, the same in view mode (margins) and in the editor (the
@@ -220,6 +223,23 @@
   --code-comment: light-dark(#6e665b, #978d7e);
   --code-definition: light-dark(#8a5a2b, #d4a373);
   --code-tag: light-dark(#a8432f, #e08a74);
+}
+
+/*
+ * The font, the same on every device (`appearance.font`): another member of the Monaspace family,
+ * with Argon's metrics and features, so nothing else changes (docs/decisions.md, "A choice of
+ * Monaspace fonts"). The fallbacks are the default's.
+ */
+:root[data-font="neon"] {
+  --font-mono: "Monaspace Neon", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+:root[data-font="xenon"] {
+  --font-mono: "Monaspace Xenon", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+:root[data-font="krypton"] {
+  --font-mono: "Monaspace Krypton", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 
 /*

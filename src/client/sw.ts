@@ -10,7 +10,8 @@
  *
  * Served by the server as `/sw.js` (src/server/pwa.ts), which writes this function's source into
  * the script and calls it with the service worker's global scope, Markling's version and the
- * files to keep that the page does not name (the fonts, loaded by the code). So it must stay
+ * files to keep that the page does not name (the default font, loaded by the code; another font
+ * in use is kept when first loaded, then carried into each new version's cache). So it must stay
  * self-contained: no imports, and nothing from outside the function body.
  */
 export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string, extraFiles: string[] = []): void {
@@ -51,6 +52,15 @@ export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string, ext
           ...[...html.matchAll(/\s(?:src|href)="([^"]+)"/g)].map((m) => new URL(m[1]!, sw.location.href)),
           ...extraFiles.map((file) => new URL(file, sw.location.href)),
         ];
+        // The fonts an earlier version kept (another font chosen in Settings): kept again, so the
+        // app still opens offline in that font after an update, without keeping every font.
+        for (const name of await caches.keys()) {
+          if (!name.startsWith("markling-") || name === CACHE) continue;
+          for (const old of await (await caches.open(name)).keys()) {
+            const url = new URL(old.url);
+            if (url.pathname.startsWith("/fonts/")) queue.push(url);
+          }
+        }
         const seen = new Set<string>([SHELL]);
         // One file at a time: a handful, and each script may name more.
         while (queue.length) {

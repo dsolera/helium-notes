@@ -472,7 +472,7 @@ describe("note version", () => {
 });
 
 describe("journal", () => {
-  const journal = async () => (await (await get("/api/journal")).json()) as { folder: string | null; today: string; maps: string; mermaid: boolean; math: boolean; palette: string };
+  const journal = async () => (await (await get("/api/journal")).json()) as { folder: string | null; today: string; maps: string; mermaid: boolean; math: boolean; palette: string; font: string };
   const content = async (path: string) => {
     const res = await get(`/api/template?path=${q(path)}&title=${q(path.slice(path.lastIndexOf("/") + 1))}`);
     expect(res.status).toBe(200);
@@ -494,7 +494,7 @@ describe("journal", () => {
 
   test("the journal is off unless config.yaml names a valid folder; today is the server's", async () => {
     await withConfig("# nothing\n", async () => {
-      expect(await journal()).toEqual({ folder: null, today: localDate(new Date()), maps: DEFAULT_MAPS_URL, mermaid: false, math: false, palette: "slate" });
+      expect(await journal()).toEqual({ folder: null, today: localDate(new Date()), maps: DEFAULT_MAPS_URL, mermaid: false, math: false, palette: "slate", font: "argon" });
     });
     // Whether diagrams are drawn comes with it too (config.yaml's mermaid.enabled).
     await withConfig("mermaid:\n  enabled: true\n", async () => {
@@ -506,6 +506,13 @@ describe("journal", () => {
     });
     await withConfig("appearance:\n  palette: plaid\n", async () => {
       expect((await journal()).palette).toBe("slate");
+    });
+    // The font (appearance.font), with or without Monaspace; one not bundled is the default.
+    await withConfig("appearance:\n  font: Monaspace Xenon\n", async () => {
+      expect((await journal()).font).toBe("xenon");
+    });
+    await withConfig("appearance:\n  font: radon\n", async () => {
+      expect((await journal()).font).toBe("argon");
     });
     // And whether math is typeset (math.enabled).
     await withConfig("math:\n  enabled: true\n", async () => {
