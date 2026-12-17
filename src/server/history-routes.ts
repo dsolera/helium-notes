@@ -3,7 +3,7 @@
  * (note-store.ts). Mounted under /api, behind the session check.
  */
 import { Hono } from "hono";
-import type { AuthEnv } from "./auth/routes";
+import { requester, type AuthEnv } from "./auth/routes";
 import type { Version } from "./history";
 import type { ClashChoice, NoteStore } from "./note-store";
 import { changeCount } from "../shared/line-diff";
@@ -37,7 +37,7 @@ export function historyRoutes(store: NoteStore) {
 
   /** `DELETE /api/history/version?path=…&id=…`: deletes one version for good. */
   r.delete("/history/version", async (c) => {
-    const done = await store.deleteVersion(c.req.query("path") ?? "", c.req.query("id") ?? "");
+    const done = await store.deleteVersion(c.req.query("path") ?? "", c.req.query("id") ?? "", requester(c));
     return done.ok ? c.json({}) : c.json({ error: done.error }, 404);
   });
 
@@ -109,7 +109,7 @@ export function historyRoutes(store: NoteStore) {
 
   /** `DELETE /api/bin?id=…`: deletes a bin entry for good. */
   r.delete("/bin", async (c) => {
-    const done = await store.binDelete(c.req.query("id") ?? "");
+    const done = await store.binDelete(c.req.query("id") ?? "", requester(c));
     return done.ok ? c.json({}) : c.json({ error: done.error }, 404);
   });
 
@@ -124,7 +124,7 @@ export function historyRoutes(store: NoteStore) {
 
   /** `DELETE /api/bin/orphan?path=…`: the history of a note removed outside Markling, deleted for good. */
   r.delete("/bin/orphan", async (c) => {
-    const done = await store.deleteOrphan(c.req.query("path") ?? "");
+    const done = await store.deleteOrphan(c.req.query("path") ?? "", requester(c));
     return done.ok ? c.json({}) : c.json({ error: done.error }, done.error === "exists" ? 409 : 404);
   });
 

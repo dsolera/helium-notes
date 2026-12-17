@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { realpath, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
-import type { AuthEnv } from "./auth/routes";
+import { requester, type AuthEnv } from "./auth/routes";
 import { describeDevice } from "./auth/device";
 import { appSource, type Source } from "./history";
 import { moveFile, noteVersion, writeAtomically } from "./note-files";
@@ -221,6 +221,7 @@ export function notesRoutes(store: NoteStore) {
       if (noteVersion(content) !== base) return c.json({ error: "conflict", version: noteVersion(content), content }, 409);
       // The link itself, when it is one: never the file it points to.
       await rm(join(await realpath(join(dataDir, TEMPLATES_DIR)), name + ".md"));
+      store.log(`Deleted for good: template ${name} (templates have no bin), ${requester(c)}`);
       return c.json({ name });
     });
     templateWriting = result.then(
@@ -351,6 +352,7 @@ export function notesRoutes(store: NoteStore) {
     const asked = stringList(body.attachments);
     if (!asked) return c.json({ error: "invalid_request" }, 400);
     const deleted = await store.delete(c.req.query("path") ?? "", body.base, asked, sourceOf(c), body.discard === true);
+    if (deleted.ok && deleted.bin === null) store.log(`Deleted for good: ${deleted.path} (a new note discarded), ${requester(c)}`);
     return deleted.ok ? answer(c, deleted) : refuse(c, deleted);
   });
 

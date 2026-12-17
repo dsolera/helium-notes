@@ -72,10 +72,10 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
   api.get("/health", (c) => c.json({ status: "ok", version: config.version }));
   api.route("/", authRoutes(auth));
   // The core every front end works through, with the one write queue (note-store.ts).
-  const store = new NoteStore(config.dataDir, index);
+  const store = new NoteStore(config.dataDir, index, undefined, { log: auth.log });
   api.route("/", notesRoutes(store));
   api.route("/", historyRoutes(store));
-  api.route("/", importRoutes(config.dataDir, index, store.queue, store.history));
+  api.route("/", importRoutes(config.dataDir, index, store.queue, store.history, auth.log));
   // History thinned and the bin emptied of what is past its time: soon after start, then daily.
   // In development, `bun --hot` makes the API again on every change: the previous timers go.
   const hot = globalThis as { marklingUpkeep?: Timer[] };
@@ -84,9 +84,9 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
   api.route("/", searchRoutes(store));
   api.route("/", iconRoutes(config.dataDir));
   api.route("/", storageRoutes(config.dataDir));
-  api.route("/", exportRoutes(config.dataDir));
+  api.route("/", exportRoutes(config.dataDir, auth.log));
   api.route("/", pushRoutes(config.dataDir, auth, notifier));
-  api.route("/", configRoutes(config.dataDir, index, (iface) => revokeInterface(auth, iface)));
+  api.route("/", configRoutes(config.dataDir, index, (iface) => revokeInterface(auth, iface), auth.log));
   api.route("/", tokenRoutes(config.dataDir, auth));
   api.route("/", mcpRoutes(config.dataDir, auth, store, config.version));
   api.route("/", restRoutes(config.dataDir, auth, store));

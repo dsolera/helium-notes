@@ -77,7 +77,7 @@ async function call(
 }
 
 function setupCode(): string {
-  const line = logs.findLast((l) => l.includes("setup code"));
+  const line = logs.findLast((l) => l.includes("enter this setup code"));
   return line!.split(": ").at(-1)!;
 }
 
@@ -304,6 +304,49 @@ describe("password change and reset", () => {
     expect((await call("GET", "/api/auth/status")).body.state).toBe("setup");
     expect(setupCode()).not.toBe(firstCode);
     expect(auth.sessions.list()).toHaveLength(0);
+  });
+});
+
+describe("the log", () => {
+  test("names failed and good logins, logouts, devices ended and password changes, with the device and address", async () => {
+    const cookie = await setUp();
+    expect((await login("wrong one", LAPTOP_UA, "203.0.113.5")).status).toBe(401);
+    const laptop = (await login("correct horse")).cookie!;
+    expect((await call("POST", "/api/sessions/end-others", { cookie })).status).toBe(200);
+    expect((await call("POST", "/api/auth/password", { cookie, body: { current: "nope nope", password: "new and long" } })).status).toBe(403);
+    expect((await call("POST", "/api/auth/password", { cookie, body: { current: "correct horse", password: "new and long" } })).status).toBe(200);
+    expect((await call("POST", "/api/auth/logout", { cookie })).status).toBe(200);
+    expect(laptop).toBeTruthy();
+    const text = logs.join("\n");
+    expect(text).toContain("Login: password set with the setup code, ");
+    expect(text).toContain("Login failed: wrong password, from 203.0.113.5");
+    expect(text).toMatch(/Login: logged in, .+ at 192\.0\.2\.2/);
+    expect(text).toContain("Login: 1 other device(s) logged out from the Account page");
+    expect(text).toContain("Login failed: wrong current password when changing the password");
+    expect(text).toContain("Password changed, ");
+    expect(text).toMatch(/Login: logged out, .+ at 192\.0\.2\.1/);
+    for (const secret of ["wrong one", "correct horse", "nope nope", "new and long"]) expect(text).not.toContain(secret);
+  });
+
+  test("says when further attempts are held back", async () => {
+    await setUp();
+    for (let i = 0; i < 6; i++) await login("wrong one", LAPTOP_UA, "203.0.113.5");
+    expect(logs.at(-1)).toMatch(/Login failed: wrong password, from 203\.0\.113\.5; further attempts held back \d+ s$/);
+  });
+
+  test("names what is deleted for good, exports and imports", async () => {
+    const cookie = await setUp();
+    await Bun.write(join(dataDir, "notes", "Garden plan.md"), "# Garden plan\n");
+    const note = await call("GET", "/api/note?path=Garden%20plan", { cookie });
+    const deleted = await call("DELETE", "/api/note?path=Garden%20plan", { cookie, body: { base: note.body.version } });
+    expect(deleted.status).toBe(200);
+    expect((await call("DELETE", `/api/bin?id=${encodeURIComponent(deleted.body.bin as string)}`, { cookie })).status).toBe(200);
+    const res = await app.fetch(new Request("http://markling.test/api/export", { headers: { Cookie: cookie, "User-Agent": PHONE_UA } }), { ip: "192.0.2.1" });
+    expect(res.status).toBe(200);
+    await res.arrayBuffer();
+    const text = logs.join("\n");
+    expect(text).toMatch(/Deleted for good from the bin: Garden plan \(deleted .+ by .+\), .+ at 192\.0\.2\.1/);
+    expect(text).toMatch(/Export: ZIP download of the data folder started \(\d+ files, [\d.]+ MB\), .+ at 192\.0\.2\.1/);
   });
 });
 

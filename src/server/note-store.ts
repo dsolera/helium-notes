@@ -69,7 +69,8 @@ export class NoteStore {
   /** Deleted notes and files (Requirements: 47). */
   readonly bin: Bin;
   private readonly md = createParser();
-  private readonly log: (message: string) => void;
+  /** The server's log: problems, and what is deleted for good (with who asked). */
+  readonly log: (message: string) => void;
 
   constructor(
     readonly dataDir: string,
@@ -657,11 +658,18 @@ export class NoteStore {
     return path === null ? null : this.history.read(path, id);
   }
 
-  /** Deletes one earlier version of a note (to take something out of its history for good). */
-  async deleteVersion(rawPath: string, id: string): Promise<{ ok: true } | Failure<"not_found">> {
+  /**
+   * Deletes one earlier version of a note (to take something out of its history for good);
+   * logged with `by`, who asked.
+   */
+  async deleteVersion(rawPath: string, id: string, by = "unknown"): Promise<{ ok: true } | Failure<"not_found">> {
     const path = await this.historyPath(rawPath);
     if (path === null) return { ok: false, error: "not_found" } as const;
-    return this.queue.run(async () => ((await this.history.deleteVersion(path, id)) ? ({ ok: true } as const) : ({ ok: false, error: "not_found" } as const)));
+    return this.queue.run(async () => {
+      if (!(await this.history.deleteVersion(path, id))) return { ok: false, error: "not_found" } as const;
+      this.log(`Deleted for good: version ${id} of ${path}, ${by}`);
+      return { ok: true } as const;
+    });
   }
 
   /**
@@ -715,9 +723,14 @@ export class NoteStore {
     return file && (await stat(file).catch(() => null))?.isFile() ? file : null;
   }
 
-  /** Deletes a bin entry for good, a note's history with it. */
-  async binDelete(id: string): Promise<{ ok: true } | Failure<"not_found">> {
-    return this.queue.run(async () => ((await this.bin.remove(id)) ? ({ ok: true } as const) : ({ ok: false, error: "not_found" } as const)));
+  /** Deletes a bin entry for good, a note's history with it; logged with what it held and `by`, who asked. */
+  async binDelete(id: string, by = "unknown"): Promise<{ ok: true } | Failure<"not_found">> {
+    return this.queue.run(async () => {
+      const entry = await this.bin.read(id);
+      if (!(await this.bin.remove(id))) return { ok: false, error: "not_found" } as const;
+      this.log(`Deleted for good from the bin: ${entry ? describeBinEntry(entry) : id}, ${by}`);
+      return { ok: true } as const;
+    });
   }
 
   /**
@@ -873,14 +886,16 @@ export class NoteStore {
     });
   }
 
-  /** Deletes for good a history with no note at its path. */
-  async deleteOrphan(rawPath: string): Promise<{ ok: true } | Failure<"not_found" | "exists">> {
+  /** Deletes for good a history with no note at its path; logged with `by`, who asked. */
+  async deleteOrphan(rawPath: string, by = "unknown"): Promise<{ ok: true } | Failure<"not_found" | "exists">> {
     const path = await this.historyPath(rawPath);
     if (path === null) return { ok: false, error: "not_found" } as const;
     return this.queue.run(async () => {
       if (await resolveNotePath(this.notesDir, path + NOTE_EXT)) return { ok: false, error: "exists" } as const;
-      if (!(await this.history.versions(path)).length) return { ok: false, error: "not_found" } as const;
+      const versions = (await this.history.versions(path)).length;
+      if (!versions) return { ok: false, error: "not_found" } as const;
       await this.history.remove(path);
+      this.log(`Deleted for good from the bin: the history of ${path} (removed outside Markling, ${versions} version${versions === 1 ? "" : "s"}), ${by}`);
       return { ok: true } as const;
     });
   }
@@ -893,8 +908,9 @@ export class NoteStore {
     await this.queue.run(async () => {
       try {
         await this.history.thin(async (path) => (await resolveNotePath(this.notesDir, path + NOTE_EXT)) !== null);
-        const removed = await this.bin.expire((await readSettings(this.dataDir)).binKeepMs);
-        if (removed) this.log(`Bin: ${removed} deleted item${removed === 1 ? "" : "s"} emptied after their time`);
+        for (const entry of await this.bin.expire((await readSettings(this.dataDir)).binKeepMs)) {
+          this.log(`Deleted for good from the bin, after bin.keep-days: ${describeBinEntry(entry)}`);
+        }
       } catch (err) {
         this.log(`History and bin upkeep failed: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -1020,6 +1036,13 @@ export class NoteStore {
 }
 
 /** The last segment of a path. */
+/** What a bin entry holds, for the log: its notes and files by path, and who deleted it when. */
+function describeBinEntry(entry: BinEntry): string {
+  const items = [...entry.notes.map((n) => n.path), ...entry.files.map((f) => f.path)];
+  const shown = items.length > 10 ? [...items.slice(0, 10), `${items.length - 10} more`] : items;
+  return `${shown.join(", ") || "nothing"} (deleted ${new Date(entry.time).toISOString()} by ${entry.source})`;
+}
+
 function baseName(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
 }

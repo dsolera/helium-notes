@@ -21,7 +21,7 @@ import { Hono, type Context } from "hono";
 import { readSettings } from "../settings";
 import type { Auth } from "./auth";
 import type { OAuthClient } from "./oauth-store";
-import { confirmPassword, type AuthEnv } from "./routes";
+import { confirmPassword, requester, type AuthEnv } from "./routes";
 import type { TokenScope } from "./tokens";
 
 /** The consent page of the app, where clients send the user. */
@@ -284,7 +284,7 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
     }
     const scope = body.scope === "write" ? "write" : body.scope === "read" ? "read" : null;
     if (!scope || !SCOPES.includes(scope)) return c.json({ error: "invalid_request" }, 400);
-    const refused = await confirmPassword(c, auth, body.password);
+    const refused = await confirmPassword(c, auth, body.password, `allowing "${checked.client.name}" through OAuth`);
     if (refused) return refused;
     prune();
     const code = randomCode();
@@ -381,8 +381,10 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
   /** `DELETE /api/oauth/grants/:id`: revokes an app: its refresh token and its access tokens end at once. */
   r.delete("/oauth/grants/:id", (c) => {
     const id = c.req.param("id");
+    const grant = auth.oauth.grants().find((g) => g.id === id);
     if (!auth.oauth.deleteGrant(id)) return c.json({ error: "not_found" }, 404);
     auth.tokens.deleteForGrant(id);
+    note(`"${grant?.clientName ?? id}" disconnected, ${requester(c)}`);
     return c.json({ revoked: true });
   });
 

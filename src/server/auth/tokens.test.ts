@@ -203,6 +203,37 @@ describe("tokens on the Account page", () => {
   });
 });
 
+describe("the log", () => {
+  test("names tokens made, revoked and refused, and agent access turned on, never a secret", async () => {
+    await enable("mcp.enabled");
+    const made = await makeToken({ scope: "write", expiresInDays: 30 });
+    expect((await makeToken({ password: "battery staple" })).status).toBe(403);
+    expect((await ping("mcp", bearer("mk_nonsense"), { ip: "198.51.100.9" })).status).toBe(401);
+    expect((await call("DELETE", `/api/tokens/${made.body.info.id}`, { cookie })).status).toBe(200);
+    expect((await ping("mcp", bearer(made.body.token), { ip: "198.51.100.9" })).status).toBe(401);
+    const text = logs.join("\n");
+    expect(text).toContain("MCP server turned on on the Settings page");
+    expect(text).toContain('Token: "Claude Code" made (write, MCP, expires in 30 days)');
+    expect(text).toContain("Login failed: wrong password when making an access token");
+    expect(text).toContain("Token refused on MCP: unknown or revoked token, from 198.51.100.9");
+    expect(text).toContain('Token: "Claude Code" revoked');
+    expect(text).not.toContain(made.body.token);
+    expect(text).not.toContain(PASSWORD);
+  });
+
+  test("names an expired token and one made for another interface", async () => {
+    await enable("mcp.enabled", "rest.enabled");
+    const expiring = (await makeToken({ name: "Old", expiresInDays: 1 })).body.token;
+    const rest = (await makeToken({ name: "Script", interfaces: ["rest"] })).body.token;
+    expect((await ping("mcp", bearer(rest))).status).toBe(401);
+    clock += 2 * 86_400_000;
+    expect((await ping("mcp", bearer(expiring))).status).toBe(401);
+    const text = logs.join("\n");
+    expect(text).toContain('Token refused on MCP: token "Script" not made for MCP');
+    expect(text).toContain('Token refused on MCP: token "Old" expired');
+  });
+});
+
 describe("requireToken", () => {
   test("answers 404 while the interface is off, whatever is sent", async () => {
     expect((await ping("mcp")).status).toBe(404);

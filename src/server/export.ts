@@ -16,7 +16,7 @@ import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { Hono } from "hono";
 import { AUTH_DIR } from "./auth/auth";
-import type { AuthEnv } from "./auth/routes";
+import { requester, type AuthEnv } from "./auth/routes";
 import { BIN_DIR } from "./bin";
 import { HISTORY_DIR } from "./history";
 import { IMPORT_DIR } from "./import";
@@ -55,13 +55,15 @@ export function exportFileName(now: Date): string {
   return `markling-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.zip`;
 }
 
-export function exportRoutes(dataDir: string) {
+export function exportRoutes(dataDir: string, log: (message: string) => void = () => {}) {
   const r = new Hono<AuthEnv>();
   r.get("/export", async (c) => {
     const files = await exportFiles(dataDir);
     if (!fitsInZip(files.map((f) => f.size))) {
       return c.text("The data folder is too large to download as one ZIP file (4 GB or 65 535 files at most).", 413);
     }
+    const bytes = files.reduce((sum, f) => sum + f.size, 0);
+    log(`Export: ZIP download of the data folder started (${files.length} files, ${(bytes / 1024 / 1024).toFixed(1)} MB), ${requester(c)}`);
     // No idle timeout: Bun's 10 seconds would cut the download whenever the browser stops
     // reading for a while (a slow or dropped link, a download paused on a phone).
     c.env?.idleTimeout?.(0);

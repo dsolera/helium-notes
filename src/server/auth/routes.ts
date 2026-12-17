@@ -123,12 +123,13 @@ export function authRoutes(auth: Auth) {
       const wait = auth.retryAfterMs(key);
       if (wait > 0) return tooManyAttempts(c, wait);
       if (!auth.checkSetupCode(code)) {
-        auth.recordFailure(key);
+        failed(c, auth, key, "wrong setup code");
         return c.json({ error: "wrong_setup_code" }, 401);
       }
       auth.recordSuccess(key);
       await auth.completeSetup(password);
-      startSession(c, auth, body);
+      const session = startSession(c, auth, body);
+      auth.log(`Login: password set with the setup code, ${describeSession(session)} at ${c.env?.ip ?? "an unknown address"}`);
       return c.json({ state: "authenticated" satisfies State });
     });
   });
@@ -144,18 +145,23 @@ export function authRoutes(auth: Auth) {
       const wait = auth.retryAfterMs(key);
       if (wait > 0) return tooManyAttempts(c, wait);
       if (!(await auth.passwords.verify(password))) {
-        auth.recordFailure(key);
+        failed(c, auth, key, "wrong password");
         return c.json({ error: "wrong_password" }, 401);
       }
       auth.recordSuccess(key);
-      startSession(c, auth, body);
+      const session = startSession(c, auth, body);
+      auth.log(`Login: logged in, ${describeSession(session)} at ${c.env?.ip ?? "an unknown address"}`);
       return c.json({ state: "authenticated" satisfies State });
     });
   });
 
   r.post("/auth/logout", (c) => {
     const token = getCookie(c, SESSION_COOKIE);
-    if (token) auth.sessions.deleteByToken(token);
+    if (token) {
+      const session = auth.sessions.validate(token);
+      auth.sessions.deleteByToken(token);
+      if (session) auth.log(`Login: logged out, ${describeSession(session.session)} at ${c.env?.ip ?? "an unknown address"}`);
+    }
     endDeviceSession(c);
     return c.json({ state: "login" satisfies State });
   });
@@ -177,12 +183,13 @@ export function authRoutes(auth: Auth) {
       if (wait > 0) return tooManyAttempts(c, wait);
       // 403, not 401: a wrong current password must not look like an ended session to the client.
       if (!(await auth.passwords.verify(current))) {
-        auth.recordFailure(key);
+        failed(c, auth, key, "wrong current password when changing the password");
         return c.json({ error: "wrong_password" }, 403);
       }
       auth.recordSuccess(key);
       await auth.passwords.set(password);
       const ended = auth.sessions.deleteAllExcept(session.id);
+      auth.log(`Password changed, ${requester(c)}: ${ended} other device(s) logged out`);
       const revoked = revokeAccess ? auth.revokeAccess() : 0;
       return c.json({ ended, revoked });
     });
@@ -204,7 +211,10 @@ export function authRoutes(auth: Auth) {
 
   r.delete("/sessions/:id", (c) => {
     const id = c.req.param("id");
+    const ended = auth.sessions.list().find((s) => s.id === id);
     if (!auth.sessions.delete(id)) return c.json({ error: "not_found" }, 404);
+    if (id !== c.get("session").id) auth.log(`Login: ${ended ? describeSession(ended) : "a device"} logged out from the Account page, ${requester(c)}`);
+    else auth.log(`Login: logged out from the Account page, ${requester(c)}`);
     if (id === c.get("session").id) {
       endDeviceSession(c);
       return c.json({ state: "login" satisfies State });
@@ -214,6 +224,7 @@ export function authRoutes(auth: Auth) {
 
   r.post("/sessions/end-others", (c) => {
     const ended = auth.sessions.deleteAllExcept(c.get("session").id);
+    auth.log(`Login: ${ended} other device(s) logged out from the Account page, ${requester(c)}`);
     return c.json({ ended });
   });
 
@@ -233,10 +244,11 @@ async function resolveSession(c: Context<AuthEnv>, auth: Auth): Promise<Resolved
   return { state: "authenticated", session: result.session };
 }
 
-function startSession(c: Context<AuthEnv>, auth: Auth, body: unknown): void {
+function startSession(c: Context<AuthEnv>, auth: Auth, body: unknown): Session {
   const installed = typeof body === "object" && body !== null && (body as Record<string, unknown>).installed === true;
-  const { token } = auth.sessions.create(c.req.header("user-agent") ?? "", installed, c.env?.ip);
+  const { session, token } = auth.sessions.create(c.req.header("user-agent") ?? "", installed, c.env?.ip);
   setSessionCookie(c, token);
+  return session;
 }
 
 function setSessionCookie(c: Context<AuthEnv>, token: string): void {
@@ -261,19 +273,43 @@ function endDeviceSession(c: Context<AuthEnv>): void {
  * right; otherwise the answer to send: 403 `password_required` without one (or without `auth`),
  * 403 `wrong_password` (not 401, which would look like an ended session), 429 while blocked.
  */
-export async function confirmPassword(c: Context<AuthEnv>, auth: Auth | undefined, password: unknown): Promise<Response | null> {
+export async function confirmPassword(c: Context<AuthEnv>, auth: Auth | undefined, password: unknown, purpose: string): Promise<Response | null> {
   if (!auth || typeof password !== "string" || !password || password.length > 4096) return c.json({ error: "password_required" }, 403);
   const key = `login:${clientKey(c)}`;
   return auth.attempt(async () => {
     const wait = auth.retryAfterMs(key);
     if (wait > 0) return tooManyAttempts(c, wait);
     if (!(await auth.passwords.verify(password))) {
-      auth.recordFailure(key);
+      failed(c, auth, key, `wrong password when ${purpose}`);
       return c.json({ error: "wrong_password" }, 403);
     }
     auth.recordSuccess(key);
     return null;
   });
+}
+
+/**
+ * Who sent a request, for the log: the device (from its session, when it has one) and the client
+ * address. Never a password, token or cookie.
+ */
+export function requester(c: Context<AuthEnv>): string {
+  const session = c.get("session") as Session | undefined;
+  const ip = c.env?.ip ?? "an unknown address";
+  return session ? `${describeSession(session)} at ${ip}` : `from ${ip}`;
+}
+
+function describeSession(session: Pick<Session, "userAgent" | "installed">): string {
+  return describeDevice(session.userAgent, session.installed);
+}
+
+/**
+ * A wrong password or setup code: counted (Auth.recordFailure) and logged with who sent it and,
+ * once the attempts are held back, for how long.
+ */
+function failed(c: Context<AuthEnv>, auth: Auth, key: string, what: string): void {
+  auth.recordFailure(key);
+  const wait = auth.retryAfterMs(key);
+  auth.log(`Login failed: ${what}, ${requester(c)}${wait > 0 ? `; further attempts held back ${Math.ceil(wait / 1000)} s` : ""}`);
 }
 
 function tooManyAttempts(c: Context<AuthEnv>, waitMs: number) {

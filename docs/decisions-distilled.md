@@ -114,6 +114,7 @@ The decisions that matter for everyday work, as short rules. Each one names its 
 * **Account page** `/settings/account`: devices (with last address, and which get notifications), password, agent access tokens, storage (download and import). The ZIP download leaves out the index and all of `.auth/`: a restored copy sets a new password. → "Account page", "The download leaves out the auth folder"
 * **Caching:** Bun's HTML bundle serves the page and its files (ETag, no Cache-Control) and cannot be given headers; serving them ourselves from `Bun.embeddedFiles` was tried and undone: the bundle's `index-<hash>.js` files are not in it. Long caching, if wanted, goes in a reverse proxy. → "Long caching for the app's hashed files"
 * **Versioning:** semver in `package.json`, raised by hand, reported by `/api/health`, shown in the menu. → "Versioning"
+* **Security log** (0.106.0): plain lines in the server's log, prefixed by topic (`Login failed:`, `Login:`, `Password changed`, `Token:`, `Token refused on …:`, `Deleted for good…`, `Export:`, `Import:`), each with the device and address (`requester`). Logged: failed and good logins (and held-back times), logouts, devices ended, password changes, tokens made, revoked or refused with the reason, apps disconnected, MCP/REST on or off, everything deleted for good (bin entries named, expiry too), ZIP downloads and imports. Not logged: deletes into the bin, 429s, requests without a token, agents' writes (in the history). Never a secret or note text. → "Security events in the log"
 
 ## Agreed, not built yet
 

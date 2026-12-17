@@ -137,6 +137,10 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 51. Font Awesome Free icons in a note's text: `icon:car` (solid, else brands), `icon:bell/outline` (regular), Font Awesome's names as they are, Markling's own prefix. In paragraphs, headings, tasks, tables, quotes, link text; not in words, paths, addresses, code, list blocks, names, tags or attribute values; `icon\:car` is text. Drawn in view mode and history, one line high, in the text's colour; no text added (anchors, table of contents, word count, search, task text). Unknown names, or offline before the set was first loaded, shown as written, underlined, reason on hover. Editor: `icon:` coloured; suggestions after `icon:` with each icon drawn, by name, word of the name, or Font Awesome's search terms and old names; `/outline` after each icon that has it, only those after `/`; in ```` ```mermaid ```` blocks too, not other code. Icon dialog from the toolbar: every icon with its name, search, category (Font Awesome's, plus Brands), Outline switch, Recent first (cookie); a tap writes `icon:name` at the cursor (spaces as needed) and closes; full screen on phones, no focus in the search there. MCP: instructions, `warnings` for unknown icons (line), saving anyway. Built (0.103.0; dialog 0.104.0).
 
+### Security events in the log (built)
+
+52. The server's log names, with the device and client address: wrong passwords and setup codes (and when further attempts are held back), also where the password is asked again; logins, logouts, devices ended, password changes; tokens made, revoked or refused (unknown, expired, other interface), apps disconnected, MCP/REST turned on or off; everything deleted for good (bin entries by hand or expired, orphan histories, a history version, a discarded new note, a template); ZIP downloads and imports. Never a secret or a note's text. Built (0.106.0).
+
 ## Technical requirements
 
 ### Packaging and deployment

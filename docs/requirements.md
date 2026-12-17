@@ -324,6 +324,17 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * **The Icon dialog**, from the toolbar's Icon button (a star; 33): every icon, each drawn with its name under it, to find one without knowing its name. A search (as the suggestions find them), a category (Font Awesome's own, and Brands, which they mostly leave out), and an Outline switch showing only the icons with that style, drawn in it. Without a search, under All icons, the icons used last on the device come first (Recent, kept in a cookie). A tap, or Enter on one, writes `icon:name` (or `/outline`) in place of the selection, with a space before it when it would otherwise be glued to a word, and one after unless there is one; the dialog closes and the cursor is after it. Full screen on a phone, where the search does not take the focus (the keyboard would cover the icons). Offline before the icons were first loaded on the device, it says so.
     * Through MCP (42), the instructions say how to write an icon, and creating, replacing or adding to a note answers `warnings` for each icon that does not exist, with its line; the note is saved anyway.
 
+### Security events in the log
+
+*Built (0.106.0). The design is in [decisions.md](decisions.md), "Security events in the log".*
+
+52. The server's **log** (what `docker logs` or `docker compose logs` shows, where the setup code is printed, 37) records the events that matter for the safety of the notes, so a break-in, a lost device or a data loss can be followed afterwards. Each line says what happened and who: the device (as the Account page names it, 39) and the client address (37), or the address alone without a session.
+    * **Logins**: each wrong password or setup code, saying when further attempts from that address are held back and for how long; also a wrong password where one is asked again (changing it, making a token, allowing an app, 42); each login and the password set with the setup code; each logout; devices logged out from the Account page; the password changed, with how many devices, tokens and apps that ended.
+    * **Access tokens** (42, 43): each one made (its name, scope, interfaces and expiry) or revoked, an app disconnected, the MCP server or the REST API turned on or off on the Settings page, and each request refused for its token: unknown or revoked, expired, or made for the other interface, by the token's name when it is known. A request without any token is not one (an MCP client finding out it must sign in, already in the `OAuth:` lines).
+    * **Deleted for good**: an entry emptied from the bin (by hand, or after `bin.keep-days`), the history of a note removed outside Markling, one version of a note's history, a new note discarded unsaved, and a template (templates have no bin). Each names the notes and files, up to ten, and for a bin entry when it was deleted and by whom. Deletes into the bin are not logged: they can be undone.
+    * **The data folder downloaded** as a ZIP file (39), with how many files and how large; and **notes imported** from one, with how many were added, replaced, kept, unchanged and skipped.
+    * Never a password, a setup code typed, a token, a cookie or a note's text.
+
 ## Technical requirements
 
 ### Packaging and deployment

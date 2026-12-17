@@ -25,7 +25,7 @@ import {
   type ConfigState,
   type ConfigValues,
 } from "../shared/config-options";
-import type { AuthEnv } from "./auth/routes";
+import { requester, type AuthEnv } from "./auth/routes";
 import { CONFIG_FILE, DEFAULT_CONFIG, parseConfig, readConfigText } from "./settings";
 
 /** Why config.yaml cannot be changed this way. */
@@ -284,6 +284,8 @@ export function configRoutes(
   index?: { rescan(): Promise<void> },
   /** Called when the page turns agent access or the REST API off: their tokens are revoked (auth/token-routes.ts). */
   accessOff?: (iface: "mcp" | "rest") => void,
+  /** The server's log: agent access or the REST API turned on or off from the page, and by whom. */
+  log: (message: string) => void = () => {},
 ) {
   const r = new Hono<AuthEnv>();
   r.get("/config", async (c) => c.json(configState(await readConfigText(dataDir))));
@@ -305,8 +307,11 @@ export function configRoutes(
       // Turned off by hand in the file, they are only suspended until it is on again.
       const before = parseConfig(text).options;
       const after = parseConfig(out).options;
-      if (before["mcp.enabled"].value && !after["mcp.enabled"].value) accessOff?.("mcp");
-      if (before["rest.enabled"].value && !after["rest.enabled"].value) accessOff?.("rest");
+      for (const [option, iface, name] of [["mcp.enabled", "mcp", "MCP server"], ["rest.enabled", "rest", "REST API"]] as const) {
+        if (before[option].value === after[option].value) continue;
+        log(`${name} turned ${after[option].value ? "on" : "off"} on the Settings page, ${requester(c)}`);
+        if (!after[option].value) accessOff?.(iface);
+      }
       return { status: 200 as const, body: configState(out) };
     });
     queue = result;

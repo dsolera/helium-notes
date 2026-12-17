@@ -162,21 +162,32 @@ export class TokenStore {
   /**
    * The token sent, if it exists, has not expired and works on `iface`; null otherwise (an
    * expired one is deleted). Records the use: the time at most once a minute, the address at once
-   * when it changed. The scope is the caller's to check.
+   * when it changed. The scope is the caller's to check. `refused` is told why one is refused,
+   * for the log: never the token itself, only its name when it is known.
    */
-  validate(token: string, iface: TokenInterface, ip?: string): TokenInfo | null {
-    if (!token || token.length > MAX_TOKEN_LENGTH) return null;
+  validate(token: string, iface: TokenInterface, ip?: string, refused?: (reason: string) => void): TokenInfo | null {
+    if (!token || token.length > MAX_TOKEN_LENGTH) {
+      refused?.("unknown token");
+      return null;
+    }
     const row = this.db
       .query<Row, { tokenHash: string }>(`SELECT ${COLUMNS} FROM tokens WHERE token_hash = $tokenHash`)
       .get({ tokenHash: hashToken(token) });
-    if (!row) return null;
+    if (!row) {
+      refused?.("unknown or revoked token");
+      return null;
+    }
     const now = this.now();
     if (row.expires_at !== null && now >= row.expires_at) {
       this.delete(row.id);
+      refused?.(`token "${row.name}" expired`);
       return null;
     }
     const info = toInfo(row);
-    if (!info.interfaces.includes(iface)) return null;
+    if (!info.interfaces.includes(iface)) {
+      refused?.(`token "${row.name}" not made for ${iface === "mcp" ? "MCP" : "the REST API"}`);
+      return null;
+    }
     const address = ip && ip.length <= MAX_IP_LENGTH ? ip : row.last_ip;
     if (row.last_used_at === null || now - row.last_used_at > TOUCH_INTERVAL_MS || address !== row.last_ip) {
       this.db.query("UPDATE tokens SET last_used_at = $now, last_ip = $ip WHERE id = $id").run({ now, ip: address, id: row.id });

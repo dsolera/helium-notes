@@ -3,7 +3,7 @@ import { createMiddleware } from "hono/factory";
 import { readSettings } from "../settings";
 import type { Auth } from "./auth";
 import { publicOrigin } from "./oauth";
-import { confirmPassword, type AuthEnv } from "./routes";
+import { confirmPassword, requester, type AuthEnv } from "./routes";
 import { MAX_TOKEN_NAME_LENGTH, MAX_TOKENS, TOKEN_INTERFACES, type TokenInfo, type TokenInterface, type TokenScope } from "./tokens";
 
 /** The longest expiry offered: ten years, which is as good as never but still an end. */
@@ -58,7 +58,7 @@ export function tokenRoutes(dataDir: string, auth: Auth) {
     const off = (interfaces as TokenInterface[]).find((i) => !enabled[i]);
     if (off) return c.json({ error: "interface_off", interface: off }, 409);
     if (auth.tokens.count() >= MAX_TOKENS) return c.json({ error: "too_many_tokens" }, 409);
-    const refused = await confirmPassword(c, auth, body.password);
+    const refused = await confirmPassword(c, auth, body.password, "making an access token");
     if (refused) return refused;
     const { info, token } = auth.tokens.create({
       name,
@@ -66,11 +66,15 @@ export function tokenRoutes(dataDir: string, auth: Auth) {
       interfaces: interfaces as TokenInterface[],
       expiresInDays: days as number | null,
     });
+    auth.log(`Token: "${info.name}" made (${info.scope}, ${info.interfaces.map(interfaceName).join(" and ")}, ${days === null ? "never expires" : `expires in ${days} days`}), ${requester(c)}`);
     return c.json({ token, info }, 201);
   });
 
   r.delete("/tokens/:id", (c) => {
-    if (!auth.tokens.delete(c.req.param("id"))) return c.json({ error: "not_found" }, 404);
+    const id = c.req.param("id");
+    const revoked = auth.tokens.list().find((t) => t.id === id);
+    if (!auth.tokens.delete(id)) return c.json({ error: "not_found" }, 404);
+    auth.log(`Token: "${revoked?.name ?? id}" revoked, ${requester(c)}`);
     return c.json({ revoked: true });
   });
 
@@ -92,6 +96,11 @@ export function revokeInterface(auth: Auth, iface: TokenInterface): void {
   }
   const { deleted, narrowed } = auth.tokens.revokeInterface(iface);
   auth.log(`${iface === "mcp" ? "MCP server" : "REST API"} turned off: ${deleted} token(s) and ${apps} connected app(s) revoked, ${narrowed} token(s) kept for the other interface`);
+}
+
+/** An interface as the log names it. */
+function interfaceName(iface: TokenInterface): string {
+  return iface === "mcp" ? "MCP" : "the REST API";
 }
 
 /** The token a request carries, `Authorization: Bearer …`; null without one. Cookies never count. */
@@ -120,9 +129,16 @@ export function requireToken(dataDir: string, auth: Auth, iface: TokenInterface)
       return c.json({ error: "too_many_attempts", retryAfter }, 429);
     }
     const sent = bearer(c.req.header("authorization"));
-    const token = sent ? auth.tokens.validate(sent, iface, c.env?.ip) : null;
+    let reason = "";
+    const token = sent ? auth.tokens.validate(sent, iface, c.env?.ip, (r) => (reason = r)) : null;
     if (!token) {
-      if (sent) auth.throttle.recordFailure(key);
+      if (sent) {
+        auth.throttle.recordFailure(key);
+        const held = auth.throttle.retryAfterMs(key);
+        auth.log(`Token refused on ${interfaceName(iface)}: ${reason}, from ${c.env?.ip ?? "an unknown address"}${held > 0 ? `; further attempts held back ${Math.ceil(held / 1000)} s` : ""}`);
+      } else if (c.req.header("authorization")) {
+        auth.log(`Token refused on ${interfaceName(iface)}: Authorization is not Bearer, from ${c.env?.ip ?? "an unknown address"}`);
+      }
       // For MCP, where to find how to sign in with OAuth (RFC 9728); clients with a fixed token ignore it.
       const metadata = iface === "mcp" ? `resource_metadata="${publicOrigin(c.req.raw)}/.well-known/oauth-protected-resource/api/mcp"` : null;
       const params = [sent ? 'error="invalid_token"' : null, metadata].filter(Boolean).join(", ");

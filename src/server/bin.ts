@@ -164,13 +164,15 @@ export class Bin {
     if (entry && !entry.notes.length && !entry.files.length) await this.remove(id);
   }
 
-  /** Deletes the entries older than `keepMs`; answers how many. */
-  async expire(keepMs: number): Promise<number> {
+  /** Deletes the entries older than `keepMs`; answers what they held (read just before). */
+  async expire(keepMs: number): Promise<BinEntry[]> {
     const now = this.now();
-    let removed = 0;
+    const removed: BinEntry[] = [];
     for (const id of await readdir(this.root).catch(() => [] as string[])) {
       const parsed = parseEntryId(id);
-      if (parsed && now - parsed.time >= keepMs && (await this.remove(id))) removed++;
+      if (!parsed || now - parsed.time < keepMs) continue;
+      const entry = await this.read(id);
+      if (entry && (await this.remove(id))) removed.push(entry);
     }
     return removed;
   }

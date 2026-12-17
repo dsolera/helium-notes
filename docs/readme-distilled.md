@@ -11,6 +11,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Intro | Feature list (icons and diagrams included); links to Requirements and the decisions | A major feature lands |
 | Run the image | The `/data` volume, Settings saving into `config.yaml`, backup by ZIP download (without history and bin); Compose (`compose.image.yaml`) and `docker run` commands | Ports, volumes, env vars or startup change (both setups, always) |
 | First run and password | Setup code in the log; `reset-password` and `reindex` for both setups | The CLI commands change |
+| The security log | What the log records (logins, tokens, deletes for good, exports, imports), the line prefixes, a `grep` to see them | Security log lines are added or change prefix |
 | Environment variables table | `MARKLING_PORT`, `MARKLING_DATA_DIR`, `PUID`/`PGID`, `MARKLING_TRUSTED_PROXIES`, `TZ` | A variable is added or changes meaning |
 | Behind a reverse proxy | Which address to put in `MARKLING_TRUSTED_PROXIES`; a Cloudflare Tunnel's connector, pointing to docs/mcp.md for Cloudflare's settings | Client-address handling changes |
 | Custom icon | `icon.svg`, `icon.png` in `/data` | Icon routes or rules change |

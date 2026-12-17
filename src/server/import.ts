@@ -48,7 +48,7 @@ import { crc32 } from "node:zlib";
 import { Hono } from "hono";
 import { attachmentName, isNoteName, validAttachmentPath } from "./attachments";
 import { AUTH_DIR } from "./auth/auth";
-import type { AuthEnv } from "./auth/routes";
+import { requester, type AuthEnv } from "./auth/routes";
 import { matchFolders, matchPath } from "./folders";
 import { NOTE_EXT, resolveWritablePath } from "./note-files";
 import { validNotePath } from "./rename";
@@ -413,13 +413,14 @@ function summary(plan: ImportPlan) {
   };
 }
 
-export function importRoutes(dataDir: string, index: NoteIndex, queue: WriteQueue, history?: History) {
+export function importRoutes(dataDir: string, index: NoteIndex, queue: WriteQueue, history?: History, log: (message: string) => void = () => {}) {
   const dir = join(dataDir, IMPORT_DIR);
   const r = new Hono<AuthEnv>();
 
-  async function run(zip: string, replace: Set<string>) {
+  async function run(zip: string, replace: Set<string>, by: string) {
     const result = await queue.run(() => applyImport(dataDir, zip, replace, history));
     await rm(zip, { force: true });
+    log(`Import: ${result.added} added, ${result.replaced} replaced, ${result.kept} kept as they were, ${result.unchanged} unchanged, ${result.skipped.length} skipped, ${by}`);
     if (result.added + result.replaced > 0) await index.rescan().catch(() => {});
     return result;
   }
@@ -458,7 +459,7 @@ export function importRoutes(dataDir: string, index: NoteIndex, queue: WriteQueu
     }
 
     const checked = summary(plan);
-    if (checked.conflicts.length === 0) return c.json({ ...checked, result: await run(zip, new Set()) });
+    if (checked.conflicts.length === 0) return c.json({ ...checked, result: await run(zip, new Set(), requester(c)) });
     return c.json({ ...checked, id });
   });
 
@@ -473,7 +474,7 @@ export function importRoutes(dataDir: string, index: NoteIndex, queue: WriteQueu
     if (!(await stat(zip).catch(() => null))) return c.json({ error: "not_found" }, 404);
     c.env?.idleTimeout?.(0);
     try {
-      return c.json({ result: await run(zip, new Set(replace as string[])) });
+      return c.json({ result: await run(zip, new Set(replace as string[]), requester(c)) });
     } catch (err) {
       await rm(zip, { force: true });
       if (err instanceof ZipError) return c.json({ error: "not_zip", message: err.message }, 400);

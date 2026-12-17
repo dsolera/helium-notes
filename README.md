@@ -66,6 +66,21 @@ docker exec markling /app/markling reindex
 docker compose -f compose.image.yaml exec markling /app/markling reindex
 ```
 
+### The security log
+
+The same log records what matters to follow a break-in, a lost device or lost notes, each line with the device (as the Account page names it) and the client address:
+
+* **Logins:** `Login failed:` for a wrong password or setup code (with how long further attempts from that address are held back), and for a wrong password where it is asked again (changing it, making a token, allowing an app); `Login:` for logins, logouts and devices logged out from the Account page; `Password changed`.
+* **Agent and API access:** `Token:` for tokens made and revoked; `Token refused on MCP:` (or `on the REST API:`) for a request whose token is unknown or revoked, expired, or made for the other interface; the MCP server or REST API turned on or off on the Settings page; `OAuth:` for each step of an app's sign-in, and an app disconnected.
+* **`Deleted for good:`** a bin entry emptied, by hand or after `bin.keep-days` (with its notes and files), the history of a note removed outside Markling, one version of a note, a new note discarded, a template. Deletes into the bin are not logged, as they can be undone.
+* **`Export:`** each ZIP download of the data folder; **`Import:`** each import, with what it added and replaced.
+
+Passwords, setup codes typed, tokens and note text never appear. To see only these lines:
+
+```sh
+docker logs markling 2>&1 | grep -E "^(Login|Password|Token|OAuth|Deleted for good|Export|Import|MCP server|REST API)"
+```
+
 | Variable | Default | Meaning |
 |---|---|---|
 | `MARKLING_PORT` | `3000` | HTTP port inside the container |
