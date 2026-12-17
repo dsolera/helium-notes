@@ -1,3 +1,4 @@
+import { t } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { defaultNoteName } from "../shared/values";
@@ -29,28 +30,28 @@ export function showNewNoteDialog(ctx: ViewContext): void {
     type: "text",
     name: "folder",
     value: here ? noteFolder(here) : "",
-    placeholder: "top of the notes folder",
+    placeholder: t("common.topFolder"),
     autocapitalize: "sentences",
     spellcheck: "false",
     enterkeyhint: "done",
     autocomplete: "off",
   });
-  const blankOption = h("option", { value: "", class: "template-blank" }, "Blank (no template)");
+  const blankOption = h("option", { value: "", class: "template-blank" }, t("newNote.blank"));
   const templateSelect = h("select", { name: "template" }, blankOption);
   const error = h("p", { class: "error", role: "alert" });
-  const submit = h("button", { type: "submit", class: "primary" }, "Create");
+  const submit = h("button", { type: "submit", class: "primary" }, t("templates.create"));
   const dialog = h(
     "dialog",
     { class: "dialog new-note-dialog", "aria-labelledby": "new-note-title" },
     h(
       "form",
       { class: "form", onsubmit: (e: Event) => (e.preventDefault(), void create()) },
-      dialogHead("new-note-title", "New note", () => dialog.close()),
-      field("Name", nameInput),
-      field("Folder", folderInput),
-      h("label", { class: "field" }, h("span", {}, "Template"), templateSelect),
+      dialogHead("new-note-title", t("nav.newNote"), () => dialog.close()),
+      field(t("rename.name"), nameInput),
+      field(t("rename.folder"), folderInput),
+      h("label", { class: "field" }, h("span", {}, t("newNote.template")), templateSelect),
       error,
-      h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), submit),
+      h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel")), submit),
     ),
   );
   dialog.addEventListener("close", () => dialog.remove());
@@ -74,10 +75,10 @@ export function showNewNoteDialog(ctx: ViewContext): void {
   async function create(): Promise<void> {
     const name = nameInput.value.trim();
     const folder = folderInput.value.trim().replace(/^\/+|\/+$/g, "");
-    if (!name) return void (error.textContent = "The name cannot be empty.");
-    if (name.includes("/")) return void (error.textContent = "A name cannot contain /: put the folder in Folder.");
+    if (!name) return void (error.textContent = t("rename.emptyName"));
+    if (name.includes("/")) return void (error.textContent = t("drop.slashInName"));
     if (name.startsWith(".") || folder.split("/").some((s) => s.startsWith("."))) {
-      return void (error.textContent = "Names starting with a dot are hidden from Markling.");
+      return void (error.textContent = t("rename.dotName"));
     }
     const path = folder ? `${folder}/${name}` : name;
     const template = templateSelect.value;
@@ -105,9 +106,9 @@ export function showNewNoteDialog(ctx: ViewContext): void {
         code === "conflict"
           ? takenMessage(err instanceof ApiError && typeof err.data.path === "string" ? err.data.path : path)
           : code === "not_found"
-            ? `The template "${template}" is no longer there.`
+            ? t("newNote.templateGone", { name: template })
             : code === "invalid_path"
-              ? "Markling cannot use that name."
+              ? t("rename.invalidName")
               : errorMessage(err);
     }
   }
@@ -129,6 +130,5 @@ export { defaultNoteName };
 export function takenMessage(existing: string): string {
   const slash = existing.lastIndexOf("/");
   const name = existing.slice(slash + 1);
-  const where = slash < 0 ? "at the top of the notes folder" : `in ${existing.slice(0, slash)}`;
-  return `There is already a note called "${name}" ${where}.`;
+  return slash < 0 ? t("newNote.takenTop", { name }) : t("newNote.takenIn", { name, folder: existing.slice(0, slash) });
 }

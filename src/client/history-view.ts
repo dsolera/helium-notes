@@ -7,6 +7,7 @@
  * A note in the bin (`&bin=<entry>`) or removed outside Markling (no note at its path) shows its
  * history read-only, with Restore and Delete forever for the whole note.
  */
+import { t } from "../shared/i18n";
 import { formatDate, formatTime, isoDate } from "../shared/format";
 import { api, ApiError, errorMessage } from "./api";
 import { restoreError, restoreFromBin, restoredText, restoreOrphan } from "./bin-restore";
@@ -39,9 +40,18 @@ export function historyUrl(path: string, bin?: string): string {
 /** A day's heading: Today, Yesterday, or the weekday and date. */
 export function dayLabel(ms: number, now = new Date()): string {
   const day = isoDate(ms);
-  if (day === isoDate(now)) return "Today";
-  if (day === isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return "Yesterday";
+  if (day === isoDate(now)) return t("history.today");
+  if (day === isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return t("history.yesterday");
   return formatDate(ms, { weekday: true });
+}
+
+/** A version's time inside a sentence: "today at 14:05", "yesterday at 09:30", "Wed 2026-12-09 at 18:00". */
+export function versionWhen(ms: number, now = new Date()): string {
+  const day = isoDate(ms);
+  const time = clock(ms);
+  if (day === isoDate(now)) return t("history.todayAt", { time });
+  if (day === isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return t("history.yesterdayAt", { time });
+  return t("history.dateAt", { date: formatDate(ms, { weekday: true }), time });
 }
 
 /** 14:05, in the device's time (shared/format.ts). */
@@ -49,15 +59,15 @@ const clock = (ms: number) => formatTime(ms);
 
 /** Who made a version, in words: "outside" is a change made outside Markling, "existing" the note before it had a history. */
 export function sourceText(source: string): string {
-  if (source === "outside") return "Changed outside Markling";
-  if (source === "existing") return "Already there";
-  if (source === "import") return "Imported";
+  if (source === "outside") return t("history.outside");
+  if (source === "existing") return t("history.existing");
+  if (source === "import") return t("history.imported");
   return source;
 }
 
 /** +3 −1, or "no change in lines". */
 function changeText(v: Version): string {
-  if (!v.added && !v.removed) return "no lines changed";
+  if (!v.added && !v.removed) return t("history.noLines");
   return [v.added && `+${v.added}`, v.removed && `−${v.removed}`].filter(Boolean).join(" ");
 }
 
@@ -97,14 +107,14 @@ export function historyView(ctx: ViewContext): View {
 
   /** In the bin or removed outside Markling: the whole note restored, or deleted for good. */
   function binBanner(orphan: boolean): void {
-    const restore = h("button", { type: "button", class: "primary" }, "Restore");
-    const forever = h("button", { type: "button", class: "danger" }, "Delete forever");
+    const restore = h("button", { type: "button", class: "primary" }, t("bin.restore"));
+    const forever = h("button", { type: "button", class: "danger" }, t("bin.deleteForever"));
     restore.addEventListener("click", async () => {
       restore.disabled = true;
       try {
         if (orphan) {
           const restored = await restoreOrphan(path);
-          showToast(`Restored "${noteName(restored)}".`);
+          showToast(t("bin.restoredNote", { name: noteName(restored) }));
           ctx.navigate(noteUrl(restored));
           return;
         }
@@ -116,7 +126,7 @@ export function historyView(ctx: ViewContext): View {
         ctx.navigate(note ? noteUrl(note.to) : "/settings/bin");
       } catch (err) {
         restore.disabled = false;
-        error(orphan && err instanceof ApiError && err.code === "exists" ? "A note has this name again: open it instead." : restoreError(err));
+        error(orphan && err instanceof ApiError && err.code === "exists" ? t("history.nameTaken") : restoreError(err));
       }
     });
     forever.addEventListener("click", () => confirmForever(orphan));
@@ -125,7 +135,7 @@ export function historyView(ctx: ViewContext): View {
       h(
         "div",
         { class: "banner" },
-        h("p", {}, orphan ? `This note was removed outside Markling; its history is kept${when ? ` (last version ${when})` : ""}.` : "This note is in the bin."),
+        h("p", {}, orphan ? (when ? t("history.removedOutsideLast", { when }) : t("history.removedOutside")) : t("history.inBin")),
         h("div", { class: "banner-actions" }, forever, restore),
       ),
     );
@@ -133,22 +143,22 @@ export function historyView(ctx: ViewContext): View {
 
   function confirmForever(orphan: boolean): void {
     // "Delete", as the title asks "Delete forever?": the longer label breaks beside Cancel on a phone.
-    const remove = h("button", { type: "button", class: "danger" }, "Delete");
+    const remove = h("button", { type: "button", class: "danger" }, t("delete.delete"));
     const problem = h("p", { class: "error", role: "alert" });
     const dialog = h(
       "dialog",
       { class: "dialog confirm-dialog", "aria-labelledby": "forever-title" },
-      h("h2", { id: "forever-title" }, "Delete forever?"),
-      h("p", {}, `"${name}" and all its versions will be deleted. This cannot be undone.`),
+      h("h2", { id: "forever-title" }, t("bin.deleteForeverTitle")),
+      h("p", {}, t("history.foreverText", { name })),
       problem,
-      h("div", { class: "dialog-actions" }, h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, "Cancel"), remove),
+      h("div", { class: "dialog-actions" }, h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, t("common.cancel")), remove),
     );
     remove.addEventListener("click", async () => {
       remove.disabled = true;
       try {
         await api("DELETE", orphan ? `/api/bin/orphan?path=${enc}` : `/api/bin?id=${encodeURIComponent(bin!)}`);
         dialog.close();
-        showToast(`Deleted "${name}" forever.`);
+        showToast(t("history.deletedForever", { name }));
         ctx.navigate("/settings/bin");
       } catch (err) {
         remove.disabled = false;
@@ -190,7 +200,7 @@ export function historyView(ctx: ViewContext): View {
     window.scrollTo(0, 0);
     if (!versions.length) {
       body.replaceChildren(
-        h("p", { class: "muted" }, bin ? "This note is no longer in the bin." : "No earlier versions yet: they are kept from the first change made in Markling."),
+        h("p", { class: "muted" }, bin ? t("history.notInBin") : t("history.none")),
       );
       return;
     }
@@ -200,7 +210,7 @@ export function historyView(ctx: ViewContext): View {
       days.set(label, [...(days.get(label) ?? []), v]);
     }
     body.replaceChildren(
-      h("p", { class: "search-status muted" }, `${versions.length} ${versions.length === 1 ? "version" : "versions"}. Older ones are thinned out as they age.`),
+      h("p", { class: "search-status muted" }, t("history.count", { count: versions.length })),
       ...[...days].map(([label, list]) =>
         h(
           "section",
@@ -227,7 +237,7 @@ export function historyView(ctx: ViewContext): View {
                   h(
                     "span",
                     { class: "history-info" },
-                    h("span", { class: "item-name" }, sourceText(v.source), v === versions[0] && !bin && current && h("span", { class: "history-latest" }, "Latest")),
+                    h("span", { class: "item-name" }, sourceText(v.source), v === versions[0] && !bin && current && h("span", { class: "history-latest" }, t("history.latest"))),
                     h("span", { class: "item-text" }, changeText(v)),
                   ),
                 ),
@@ -252,9 +262,9 @@ export function historyView(ctx: ViewContext): View {
     const isCurrent = current !== null && text === current.content;
     // What the changes are counted from: the note now, or in the bin its latest version.
     const latest = current?.content ?? (v === versions[0] ? null : await api<{ content: string }>("GET", versionUrl(versions[0]!.id)).then((r) => r.content, () => null));
-    const viewButton = h("button", { type: "button", "aria-pressed": "true" }, "Version");
+    const viewButton = h("button", { type: "button", "aria-pressed": "true" }, t("history.version"));
     // Short labels: two longer ones are wider than a phone (the key under them says what is compared).
-    const changesButton = h("button", { type: "button", "aria-pressed": "false" }, "Changes");
+    const changesButton = h("button", { type: "button", "aria-pressed": "false" }, t("history.changes"));
     const shown = h("div", { class: "history-shown" });
 
     function showRendered(): void {
@@ -274,7 +284,7 @@ export function historyView(ctx: ViewContext): View {
       viewButton.setAttribute("aria-pressed", "false");
       changesButton.setAttribute("aria-pressed", "true");
       if (latest === null || latest === text) {
-        shown.replaceChildren(h("p", { class: "muted" }, current ? "The note is the same as this version now." : "This is the latest version."));
+        shown.replaceChildren(h("p", { class: "muted" }, current ? t("history.sameNow") : t("history.isLatest")));
         return;
       }
       // From this version to the note now: what restoring it would take away (−) and bring back (+) reversed.
@@ -284,8 +294,8 @@ export function historyView(ctx: ViewContext): View {
           "p",
           { class: "muted history-diff-key" },
           current
-            ? "This version compared with the note as it is now. + marks lines only in this version: restoring it brings them back. − marks lines only in the note now: restoring this version removes them."
-            : "This version compared with the latest one. + marks lines only in this version; − marks lines only in the latest version.",
+            ? t("history.keyNow")
+            : t("history.keyLatest"),
         ),
         h(
           "pre",
@@ -299,36 +309,36 @@ export function historyView(ctx: ViewContext): View {
 
     const actions: HTMLElement[] = [];
     if (current && !isCurrent) {
-      const restore = h("button", { type: "button", class: "primary" }, "Restore this version");
+      const restore = h("button", { type: "button", class: "primary" }, t("history.restoreVersion"));
       restore.addEventListener("click", async () => {
         restore.disabled = true;
         try {
           // A save like any other, from where the note is now: a new version, which can be undone too.
           await api("PUT", `/api/note?path=${enc}`, { content: text, base: current!.version, edit: `restore-${Date.now()}` });
-          showToast(`Restored the version of ${dayLabel(v.time).replace(/^[A-Z]/, (c) => c.toLowerCase())} at ${clock(v.time)}.`);
+          showToast(t("history.restored", { when: versionWhen(v.time) }));
           ctx.navigate(noteUrl(path));
         } catch (err) {
           restore.disabled = false;
-          error(err instanceof ApiError && err.code === "conflict" ? "The note was changed meanwhile: open this page again to see it." : errorMessage(err));
+          error(err instanceof ApiError && err.code === "conflict" ? t("history.changedMeanwhile") : errorMessage(err));
         }
       });
       actions.push(restore);
     }
-    const copy = h("button", { type: "button" }, "Copy text");
+    const copy = h("button", { type: "button" }, t("history.copy"));
     copy.addEventListener("click", () => {
       void navigator.clipboard?.writeText(text).then(
-        () => showToast("Copied this version's text."),
-        () => error("The text could not be copied here."),
+        () => showToast(t("history.copied")),
+        () => error(t("history.copyFailed")),
       );
     });
     actions.push(copy);
     if (!bin && !(versions.length === 1 && !current)) {
-      const remove = h("button", { type: "button", class: "danger" }, "Delete this version…");
+      const remove = h("button", { type: "button", class: "danger" }, t("history.deleteVersion"));
       remove.addEventListener("click", () => confirmDelete(v));
       actions.unshift(remove);
     }
 
-    const back = h("button", { type: "button", class: "history-back" }, "‹ All versions");
+    const back = h("button", { type: "button", class: "history-back" }, t("history.all"));
     back.addEventListener("click", () => {
       if (bin) binBanner(false);
       else if (!current) binBanner(true);
@@ -337,8 +347,8 @@ export function historyView(ctx: ViewContext): View {
     body.replaceChildren(
       back,
       h("h2", { class: "history-version-title" }, `${dayLabel(v.time)}, ${clock(v.time)}`),
-      h("p", { class: "muted" }, `${sourceText(v.source)} · ${changeText(v)}${isCurrent ? " · the note now" : ""}`),
-      h("div", { class: "segmented", role: "group", "aria-label": "Show" }, viewButton, changesButton),
+      h("p", { class: "muted" }, [sourceText(v.source), changeText(v), ...(isCurrent ? [t("history.theNoteNow")] : [])].join(" · ")),
+      h("div", { class: "segmented", role: "group", "aria-label": t("widget.show") }, viewButton, changesButton),
       shown,
       h("div", { class: "history-actions" }, ...actions),
     );
@@ -347,22 +357,22 @@ export function historyView(ctx: ViewContext): View {
   }
 
   function confirmDelete(v: Version): void {
-    const remove = h("button", { type: "button", class: "danger" }, "Delete");
+    const remove = h("button", { type: "button", class: "danger" }, t("delete.delete"));
     const problem = h("p", { class: "error", role: "alert" });
     const dialog = h(
       "dialog",
       { class: "dialog confirm-dialog", "aria-labelledby": "version-delete-title" },
-      h("h2", { id: "version-delete-title" }, "Delete this version?"),
-      h("p", {}, `The version of ${dayLabel(v.time).replace(/^[A-Z]/, (c) => c.toLowerCase())} at ${clock(v.time)} will be deleted for good: use it to take something out of the history. The note itself is not changed.`),
+      h("h2", { id: "version-delete-title" }, t("history.deleteVersionTitle")),
+      h("p", {}, t("history.deleteVersionText", { when: versionWhen(v.time) })),
       problem,
-      h("div", { class: "dialog-actions" }, h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, "Cancel"), remove),
+      h("div", { class: "dialog-actions" }, h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, t("common.cancel")), remove),
     );
     remove.addEventListener("click", async () => {
       remove.disabled = true;
       try {
         await api("DELETE", `/api/history/version?path=${enc}&id=${encodeURIComponent(v.id)}`);
         dialog.close();
-        showToast("Deleted that version.");
+        showToast(t("history.versionDeleted"));
         versions = versions.filter((x) => x.id !== v.id);
         showList();
       } catch (err) {
@@ -376,5 +386,5 @@ export function historyView(ctx: ViewContext): View {
   }
 
   void load();
-  return { title: "History", content };
+  return { title: t("note.history"), content };
 }

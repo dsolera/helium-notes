@@ -6,13 +6,14 @@
  * deleted with it, ticked), Open (a note's history, read-only) and Delete forever. A note removed
  * outside Markling opens its history page, which restores it.
  */
+import { t } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
 import { api, errorMessage } from "./api";
 import { restoreError, restoreFromBin, restoredText } from "./bin-restore";
 import { h } from "./dom";
 import { BIN_ICON, icon } from "./header";
-import { formatNumber, formatSize } from "../shared/format";
-import { dayLabel, historyUrl, sourceText } from "./history-view";
+import { formatDate, formatNumber, formatSize, isoDate } from "../shared/format";
+import { historyUrl, sourceText, versionWhen } from "./history-view";
 import { showToast } from "./toast";
 import { isImageName, noteFolder, noteName, noteUrl } from "../shared/links";
 import type { View } from "./views";
@@ -44,16 +45,18 @@ function binFileUrl(id: string, path: string): string {
   return `/api/bin/file?id=${encodeURIComponent(id)}&path=${encodeURIComponent(path)}`;
 }
 
-/** "Today", "Yesterday" or the day, with "deleted" in front: "Deleted today". */
-function deletedText(ms: number): string {
-  const day = dayLabel(ms);
-  return `Deleted ${day === "Today" || day === "Yesterday" ? day.toLowerCase() : day}`;
+/** When it was deleted: "Deleted today", "Deleted yesterday", "Deleted Wed 2026-12-09". */
+function deletedText(ms: number, now = new Date()): string {
+  const day = isoDate(ms);
+  if (day === isoDate(now)) return t("bin.deletedToday");
+  if (day === isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return t("bin.deletedYesterday");
+  return t("bin.deletedOn", { date: formatDate(ms, { weekday: true }) });
 }
 
-/** "27 days left", "Emptied today". */
+/** "27 days left", "Emptied soon". */
 function daysLeft(time: number, keepMs: number, now = Date.now()): string {
   const left = Math.ceil((time + keepMs - now) / DAY);
-  return left <= 0 ? "Emptied soon" : left === 1 ? "1 day left" : `${left} days left`;
+  return left <= 0 ? t("bin.emptiedSoon") : t("bin.daysLeft", { count: left });
 }
 
 /** A square for a row: the image itself, the extension of another file, or `MD` for a note. */
@@ -74,17 +77,17 @@ export function binView(): View {
   const filter = h("input", {
     type: "search",
     class: "search-input",
-    placeholder: "Filter by name or folder",
-    "aria-label": "Filter by name or folder",
+    placeholder: t("attachments.filter"),
+    "aria-label": t("attachments.filter"),
     autocapitalize: "off",
     spellcheck: "false",
     enterkeyhint: "search",
   });
-  const allButton = h("button", { type: "button", "aria-pressed": "true" }, "All");
-  const notesButton = h("button", { type: "button", "aria-pressed": "false" }, "Notes");
-  const filesButton = h("button", { type: "button", "aria-pressed": "false" }, "Files");
-  const summary = h("p", { class: "search-status muted", role: "status" }, "Loading…");
-  const list = h("ul", { class: "item-list attachment-list", "aria-label": "Bin" });
+  const allButton = h("button", { type: "button", "aria-pressed": "true" }, t("attachments.all"));
+  const notesButton = h("button", { type: "button", "aria-pressed": "false" }, t("widget.showNotes"));
+  const filesButton = h("button", { type: "button", "aria-pressed": "false" }, t("widget.showFiles"));
+  const summary = h("p", { class: "search-status muted", role: "status" }, t("common.loading"));
+  const list = h("ul", { class: "item-list attachment-list", "aria-label": t("menu.bin") });
 
   function markMode(value: Mode): void {
     mode = value;
@@ -126,14 +129,14 @@ export function binView(): View {
     const matches = (paths: string[]) => words.every((w) => paths.some((p) => p.toLowerCase().includes(w)));
     const noteEntries = entries.filter((e) => e.notes.length);
     const fileEntries = entries.filter((e) => !e.notes.length);
-    allButton.textContent = `All (${entries.length + orphans.length})`;
-    notesButton.textContent = `Notes (${noteEntries.length + orphans.length})`;
-    filesButton.textContent = `Files (${fileEntries.length})`;
+    allButton.textContent = t("attachments.allCount", { count: entries.length + orphans.length });
+    notesButton.textContent = t("bin.notesCount", { count: noteEntries.length + orphans.length });
+    filesButton.textContent = t("bin.filesCount", { count: fileEntries.length });
     const days = Math.round(keepMs / DAY);
     summary.textContent =
       entries.length + orphans.length
-        ? `Deleted notes and files stay here ${days} ${days === 1 ? "day" : "days"}, then are deleted for good.`
-        : "The bin is empty. Deleted notes, with their history, and deleted files stay here for a while.";
+        ? t("bin.summary", { count: days })
+        : t("bin.empty");
 
     // Newest first, deletes and notes removed outside Markling together.
     type Item = { time: number; row: HTMLElement };
@@ -145,7 +148,7 @@ export function binView(): View {
     if (mode !== "files") for (const o of orphans) if (matches([o.path])) items.push({ time: o.modified, row: orphanRow(o) });
     items.sort((a, b) => b.time - a.time);
     list.replaceChildren(...items.map((i) => h("li", {}, i.row)));
-    if (entries.length + orphans.length && !items.length) list.append(h("li", { class: "muted attachment-none" }, "Nothing matches."));
+    if (entries.length + orphans.length && !items.length) list.append(h("li", { class: "muted attachment-none" }, t("bin.noMatch")));
   }
 
   function entryRow(e: Entry): HTMLElement {
@@ -154,7 +157,7 @@ export function binView(): View {
     const name = note ? noteName(note.path) : baseName(first);
     const folder = note ? noteFolder(note.path) : folderOf(first);
     const extra = note ? e.files.length : e.files.length - 1;
-    const details = [deletedText(e.time), `by ${sourceText(e.source)}`, extra > 0 && `+${extra} ${extra === 1 ? "file" : "files"}`, daysLeft(e.time, keepMs)].filter(Boolean).join(" · ");
+    const details = [t("bin.deletedBy", { deleted: deletedText(e.time), source: sourceText(e.source) }), extra > 0 && t("bin.moreFiles", { count: extra }), daysLeft(e.time, keepMs)].filter(Boolean).join(" · ");
     return h(
       "a",
       {
@@ -185,7 +188,7 @@ export function binView(): View {
         "span",
         { class: "attachment-info" },
         h("span", { class: "item-head" }, h("span", { class: "item-name" }, noteName(o.path)), noteFolder(o.path) && h("span", { class: "item-folder" }, noteFolder(o.path))),
-        h("span", { class: "item-text" }, `Removed outside Markling · last version ${dayLabel(o.modified).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())}`),
+        h("span", { class: "item-text" }, t("bin.orphan", { when: versionWhen(o.modified) })),
       ),
     );
   }
@@ -200,7 +203,7 @@ export function binView(): View {
         ? h(
             "fieldset",
             { class: "bin-files" },
-            h("legend", {}, note ? `Deleted with it (${e.files.length})` : `Files (${e.files.length})`),
+            h("legend", {}, note ? t("bin.deletedWith", { count: e.files.length }) : t("bin.filesCount", { count: e.files.length })),
             ...e.files.map((f) => {
               const box = h("input", { type: "checkbox", checked: true });
               boxes.set(f.path, box);
@@ -209,22 +212,26 @@ export function binView(): View {
           )
         : null;
     const single = !note && e.files.length === 1 ? e.files[0]! : null;
-    const restore = h("button", { type: "submit", class: "primary" }, "Restore");
+    const restore = h("button", { type: "submit", class: "primary" }, t("bin.restore"));
     const dialog = h(
       "dialog",
       { class: "dialog bin-dialog", "aria-labelledby": "bin-title" },
       h(
         "form",
         { class: "form", onsubmit: (ev: Event) => (ev.preventDefault(), void doRestore()) },
-        dialogHead("bin-title", note ? noteName(note.path) : single ? baseName(single.path) : `${e.files.length} files`, () => dialog.close()),
+        dialogHead("bin-title", note ? noteName(note.path) : single ? baseName(single.path) : t("count.files", { count: e.files.length }), () => dialog.close()),
         single && isImageName(single.path) && h("img", { class: "attachment-preview", src: binFileUrl(e.id, single.path), alt: baseName(single.path) }),
         h(
           "p",
           { class: "muted" },
-          `${note ? noteFolder(note.path) || "Top of the notes folder" : folderOf(e.files[0]!.path) || "Top of the notes folder"}. ${deletedText(e.time)} by ${sourceText(e.source)}; ${daysLeft(e.time, keepMs).toLowerCase()}.`,
+          t("bin.entryNote", {
+            folder: (note ? noteFolder(note.path) : folderOf(e.files[0]!.path)) || t("bin.topFolder"),
+            deleted: t("bin.deletedBy", { deleted: deletedText(e.time), source: sourceText(e.source) }),
+            left: daysLeft(e.time, keepMs),
+          }),
           single ? ` ${formatSize(single.size)}. ` : " ",
-          single && h("a", { href: binFileUrl(e.id, single.path), target: "_blank", rel: "noopener" }, "Open"),
-          note && h("a", { href: historyUrl(note.path, e.id), "data-nav": true, onclick: () => dialog.close() }, `Open (${note.versions} ${note.versions === 1 ? "version" : "versions"})`),
+          single && h("a", { href: binFileUrl(e.id, single.path), target: "_blank", rel: "noopener" }, t("attachments.open")),
+          note && h("a", { href: historyUrl(note.path, e.id), "data-nav": true, onclick: () => dialog.close() }, t("bin.openVersions", { count: note.versions })),
         ),
         fileList,
         problem,
@@ -237,13 +244,13 @@ export function binView(): View {
             {
               type: "button",
               class: "danger icon-only dialog-aside",
-              "aria-label": "Delete forever…",
-              title: "Delete forever…",
+              "aria-label": t("bin.deleteForeverButton"),
+              title: t("bin.deleteForeverButton"),
               onclick: () => (dialog.close(), confirmForever(e)),
             },
             icon(BIN_ICON),
           ),
-          h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"),
+          h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel")),
           restore,
         ),
       ),
@@ -253,7 +260,7 @@ export function binView(): View {
     async function doRestore(): Promise<void> {
       const unticked = [...boxes].filter(([, b]) => !b.checked).map(([p]) => p);
       const only = unticked.length ? [...e.notes.map((n) => n.path), ...e.files.map((f) => f.path).filter((p) => !unticked.includes(p))] : undefined;
-      if (only && !only.length) return void (problem.textContent = "Tick at least one file to restore.");
+      if (only && !only.length) return void (problem.textContent = t("bin.tickOne"));
       restore.disabled = true;
       problem.textContent = "";
       try {
@@ -262,7 +269,7 @@ export function binView(): View {
         if (!result) return;
         dialog.close();
         const restored = result.notes[0];
-        showToast(restoredText(result), restored ? { action: { label: "Open", href: noteUrl(restored.to) } } : {});
+        showToast(restoredText(result), restored ? { action: { label: t("attachments.open"), href: noteUrl(restored.to) } } : {});
         await load();
       } catch (err) {
         restore.disabled = false;
@@ -277,27 +284,29 @@ export function binView(): View {
   function confirmForever(e: Entry): void {
     const note = e.notes[0];
     // "Delete", as the title asks "Delete forever?": the longer label breaks beside Cancel on a phone.
-    const remove = h("button", { type: "button", class: "danger" }, "Delete");
+    const remove = h("button", { type: "button", class: "danger" }, t("delete.delete"));
     const problem = h("p", { class: "error", role: "alert" });
-    const what = note
-      ? `"${noteName(note.path)}", all its versions${e.files.length ? ` and the ${e.files.length} ${e.files.length === 1 ? "file" : "files"} deleted with it` : ""}`
+    const text = note
+      ? e.files.length
+        ? t("bin.foreverNoteFiles", { name: noteName(note.path), count: e.files.length })
+        : t("bin.foreverNote", { name: noteName(note.path) })
       : e.files.length === 1
-        ? `"${baseName(e.files[0]!.path)}"`
-        : `these ${e.files.length} files`;
+        ? t("bin.foreverFile", { name: baseName(e.files[0]!.path) })
+        : t("bin.foreverFiles", { count: e.files.length });
     const dialog = h(
       "dialog",
       { class: "dialog confirm-dialog", "aria-labelledby": "forever-title" },
-      h("h2", { id: "forever-title" }, "Delete forever?"),
-      h("p", {}, `${what[0]!.toUpperCase()}${what.slice(1)} will be deleted. This cannot be undone.`),
+      h("h2", { id: "forever-title" }, t("bin.deleteForeverTitle")),
+      h("p", {}, text),
       problem,
-      h("div", { class: "dialog-actions" }, h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, "Cancel"), remove),
+      h("div", { class: "dialog-actions" }, h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, t("common.cancel")), remove),
     );
     remove.addEventListener("click", async () => {
       remove.disabled = true;
       try {
         await api("DELETE", `/api/bin?id=${encodeURIComponent(e.id)}`);
         dialog.close();
-        showToast("Deleted forever.");
+        showToast(t("bin.deletedForever"));
         await load();
       } catch (err) {
         remove.disabled = false;
@@ -314,11 +323,11 @@ export function binView(): View {
     { class: "attachments bin" },
     banner,
     h("div", { class: "search-form" }, filter),
-    h("div", { class: "attachment-controls" }, h("div", { class: "segmented", role: "group", "aria-label": "Show" }, allButton, notesButton, filesButton)),
+    h("div", { class: "attachment-controls" }, h("div", { class: "segmented", role: "group", "aria-label": t("widget.show") }, allButton, notesButton, filesButton)),
     summary,
     list,
   );
 
   void load();
-  return { title: "Bin", content };
+  return { title: t("menu.bin"), content };
 }

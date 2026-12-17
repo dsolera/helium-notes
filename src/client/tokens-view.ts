@@ -5,6 +5,7 @@
  * MCP server, the REST API); while both are off the group says so, and still lists the tokens
  * so they can be revoked.
  */
+import { joinList, t, tNodes } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
@@ -45,20 +46,29 @@ interface TokenList {
   enabled: Record<TokenInterface, boolean>;
 }
 
-const INTERFACE_NAMES: Record<TokenInterface, string> = { mcp: "MCP server", rest: "REST API" };
+const INTERFACE_NAMES: Record<TokenInterface, () => string> = { mcp: () => t("config.mcpEnabled.label"), rest: () => t("config.restEnabled.label") };
+
+/** Where a token or an app works: `MCP server and REST API`. */
+const whereNames = (interfaces: TokenInterface[]) => joinList(interfaces.map((i) => INTERFACE_NAMES[i]()));
 
 /** The expiries offered when making a token, in days; null for never. */
-const EXPIRIES: [string, number | null][] = [
-  ["30 days", 30],
-  ["90 days", 90],
-  ["1 year", 365],
-  ["Never", null],
+const EXPIRIES: [() => string, number | null][] = [
+  [() => t("tokens.days", { count: 30 }), 30],
+  [() => t("tokens.days", { count: 90 }), 90],
+  [() => t("tokens.years", { count: 1 }), 365],
+  [() => t("tokens.never"), null],
 ];
 
+/** When a token or an app was last used, and from where. */
+function lastUsed(at: number | null, ip: string | null | undefined): string {
+  if (at === null) return t("tokens.neverUsed");
+  return ip ? t("tokens.lastUsedFrom", { when: whenText(at), ip }) : t("tokens.lastUsed", { when: whenText(at) });
+}
+
 export function tokensSection(): HTMLElement {
-  const rows = h("div", { class: "settings-rows" }, row("Tokens", note("Loading…")));
+  const rows = h("div", { class: "settings-rows" }, row(t("tokens.tokens"), note(t("common.loading"))));
   const message = h("p", { class: "error", role: "alert" });
-  const create = h("button", { type: "button", class: "small-button", hidden: true }, "New…");
+  const create = h("button", { type: "button", class: "small-button", hidden: true }, t("tokens.new"));
   let enabled: Record<TokenInterface, boolean> = { mcp: false, rest: false };
 
   async function load(): Promise<void> {
@@ -70,16 +80,12 @@ export function tokensSection(): HTMLElement {
       const off = !on
         ? [
             row(
-              "Turned off",
-              note(
-                "Turn on the MCP server or the REST API in ",
-                h("a", { href: "/settings/config", "data-nav": true }, "Settings"),
-                ", then make a token here for each agent or script.",
-              ),
+              t("tokens.turnedOff"),
+              note(...tNodes("tokens.turnOn", { settings: h("a", { href: "/settings/config", "data-nav": true }, t("menu.settings")) })),
             ),
           ]
         : [];
-      const none = on && !list.tokens.length && !grants.length ? [row("No tokens", note("Make one for each agent or script, with New…."))] : [];
+      const none = on && !list.tokens.length && !grants.length ? [row(t("tokens.none"), note(t("tokens.noneHint")))] : [];
       rows.replaceChildren(...off, ...none, ...grants.map(grantRow), ...list.tokens.map(tokenRow));
       message.textContent = "";
     } catch (err) {
@@ -89,48 +95,52 @@ export function tokensSection(): HTMLElement {
 
   /** An app connected through OAuth: it renews its own access; Revoke ends it at once. */
   function grantRow(g: Grant): HTMLElement {
-    const revoke = h("button", { type: "button", class: "small-button danger" }, "Revoke");
+    const revoke = h("button", { type: "button", class: "small-button danger" }, t("tokens.revoke"));
     revoke.addEventListener("click", async () => {
-      if (!confirm(`Disconnect "${g.clientName}"? It can no longer reach your notes until it is connected again.`)) return;
+      if (!confirm(t("tokens.disconnectQuestion", { app: g.clientName }))) return;
       revoke.disabled = true;
       try {
         await api("DELETE", `/api/oauth/grants/${encodeURIComponent(g.id)}`);
-        showToast("App disconnected.");
+        showToast(t("tokens.disconnected"));
         await load();
       } catch (err) {
         message.textContent = errorMessage(err);
         revoke.disabled = false;
       }
     });
-    const where = g.interfaces.map((i) => INTERFACE_NAMES[i]).join(" and ");
-    const used = g.lastUsedAt === null ? "never used" : `last used ${whenText(g.lastUsedAt)}${g.lastIp ? ` from ${g.lastIp}` : ""}`;
     return row(
-      [g.clientName, h("span", { class: "badge" }, g.scope === "write" ? "Read and write" : "Read only")],
-      note(`Connected app (${g.redirectHost}), ${where}. Connected ${whenText(g.createdAt)}, ${used}; ends ${whenText(g.expiresAt)} unless used before.`),
+      [g.clientName, h("span", { class: "badge" }, g.scope === "write" ? t("tokens.readWrite") : t("tokens.readOnly"))],
+      note(
+        t("tokens.appNote", {
+          host: g.redirectHost,
+          where: whereNames(g.interfaces),
+          connected: whenText(g.createdAt),
+          used: lastUsed(g.lastUsedAt, g.lastIp),
+          ends: whenText(g.expiresAt),
+        }),
+      ),
       revoke,
     );
   }
 
-  function tokenRow(t: TokenInfo): HTMLElement {
-    const revoke = h("button", { type: "button", class: "small-button danger" }, "Revoke");
+  function tokenRow(token: TokenInfo): HTMLElement {
+    const revoke = h("button", { type: "button", class: "small-button danger" }, t("tokens.revoke"));
     revoke.addEventListener("click", async () => {
-      if (!confirm(`Revoke the token "${t.name}"? Whatever uses it can no longer reach your notes.`)) return;
+      if (!confirm(t("tokens.revokeQuestion", { name: token.name }))) return;
       revoke.disabled = true;
       try {
-        await api("DELETE", `/api/tokens/${encodeURIComponent(t.id)}`);
-        showToast("Token revoked.");
+        await api("DELETE", `/api/tokens/${encodeURIComponent(token.id)}`);
+        showToast(t("tokens.revoked"));
         await load();
       } catch (err) {
         message.textContent = errorMessage(err);
         revoke.disabled = false;
       }
     });
-    const where = t.interfaces.map((i) => INTERFACE_NAMES[i]).join(" and ");
-    const used = t.lastUsedAt === null ? "never used" : `last used ${whenText(t.lastUsedAt)}${t.lastIp ? ` from ${t.lastIp}` : ""}`;
-    const expires = t.expiresAt === null ? "never expires" : `expires ${whenText(t.expiresAt)}`;
+    const expires = token.expiresAt === null ? t("tokens.neverExpires") : t("tokens.expires", { when: whenText(token.expiresAt) });
     return row(
-      [t.name, h("span", { class: "badge" }, t.scope === "write" ? "Read and write" : "Read only")],
-      note(`${where}. Made ${whenText(t.createdAt)}, ${used}; ${expires}.`),
+      [token.name, h("span", { class: "badge" }, token.scope === "write" ? t("tokens.readWrite") : t("tokens.readOnly"))],
+      note(t("tokens.tokenNote", { where: whereNames(token.interfaces), made: whenText(token.createdAt), used: lastUsed(token.lastUsedAt, token.lastIp), expires })),
       revoke,
     );
   }
@@ -138,7 +148,7 @@ export function tokensSection(): HTMLElement {
   create.addEventListener("click", () => showNewTokenDialog(enabled, () => void load()));
 
   void load();
-  const section = group("Agents and API access", [], create);
+  const section = group(t("settings.groupAgents"), [], create);
   section.querySelector(".settings-rows")!.replaceWith(rows);
   section.append(message);
   return section;
@@ -150,39 +160,39 @@ export function tokensSection(): HTMLElement {
  */
 function showNewTokenDialog(enabled: Record<TokenInterface, boolean>, done: () => void): void {
   if (document.querySelector(".token-dialog")) return;
-  const name = h("input", { type: "text", name: "name", required: true, maxlength: 100, autocomplete: "off", placeholder: "Claude Code on the laptop" });
+  const name = h("input", { type: "text", name: "name", required: true, maxlength: 100, autocomplete: "off", placeholder: t("tokens.namePlaceholder") });
   const scope = h(
     "select",
     { name: "scope" },
-    h("option", { value: "read" }, "Read only"),
-    h("option", { value: "write" }, "Read and write"),
+    h("option", { value: "read" }, t("tokens.readOnly")),
+    h("option", { value: "write" }, t("tokens.readWrite")),
   );
-  const expiry = h("select", { name: "expiry" }, ...EXPIRIES.map(([label, days]) => h("option", { value: String(days) }, label)));
+  const expiry = h("select", { name: "expiry" }, ...EXPIRIES.map(([label, days]) => h("option", { value: String(days) }, label())));
   expiry.value = "90";
   const boxes = (["mcp", "rest"] as const)
     .filter((i) => enabled[i])
     .map((i, n) => ({ iface: i, box: h("input", { type: "checkbox", checked: n === 0 }) }));
   const password = passwordInput("current", "current-password");
   const error = h("p", { class: "error", role: "alert" });
-  const submit = h("button", { type: "submit", class: "primary" }, "Make token");
+  const submit = h("button", { type: "submit", class: "primary" }, t("tokens.make"));
   const form = h(
     "form",
     { class: "form" },
-    dialogHead("token-title", "New token", () => dialog.close()),
-    h("label", { class: "field" }, h("span", {}, "Name"), name),
-    h("label", { class: "field" }, h("span", {}, "Access"), scope),
+    dialogHead("token-title", t("tokens.newTitle"), () => dialog.close()),
+    h("label", { class: "field" }, h("span", {}, t("rename.name")), name),
+    h("label", { class: "field" }, h("span", {}, t("tokens.access")), scope),
     boxes.length > 1 &&
       h(
         "div",
-        { class: "dialog-files", role: "group", "aria-label": "Works with" },
-        h("p", { class: "muted" }, "Works with"),
-        ...boxes.map(({ iface, box }) => h("label", { class: "dialog-check" }, box, h("span", {}, INTERFACE_NAMES[iface]))),
+        { class: "dialog-files", role: "group", "aria-label": t("tokens.worksWith") },
+        h("p", { class: "muted" }, t("tokens.worksWith")),
+        ...boxes.map(({ iface, box }) => h("label", { class: "dialog-check" }, box, h("span", {}, INTERFACE_NAMES[iface]()))),
       ),
-    h("label", { class: "field" }, h("span", {}, "Expires after"), expiry),
+    h("label", { class: "field" }, h("span", {}, t("tokens.expiresAfter")), expiry),
     usernameHint(),
-    revealablePasswordField("Your password", password),
+    revealablePasswordField(t("tokens.yourPassword"), password),
     error,
-    h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), submit),
+    h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel")), submit),
   );
   const dialog = h("dialog", { class: "dialog token-dialog", "aria-labelledby": "token-title" }, form);
 
@@ -190,7 +200,7 @@ function showNewTokenDialog(enabled: Record<TokenInterface, boolean>, done: () =
     event.preventDefault();
     error.textContent = "";
     const interfaces = boxes.filter((b) => b.box.checked).map((b) => b.iface);
-    if (!interfaces.length) return void (error.textContent = "Choose where it works.");
+    if (!interfaces.length) return void (error.textContent = t("tokens.chooseWhere"));
     submit.disabled = true;
     try {
       const { token } = await api<{ token: string }>("POST", "/api/tokens", {
@@ -211,28 +221,22 @@ function showNewTokenDialog(enabled: Record<TokenInterface, boolean>, done: () =
 
   /** The token itself, once: to copy now, as it is never shown again. */
   function showSecret(token: string): void {
-    const field = h("input", { type: "text", readonly: true, value: token, class: "token-secret", "aria-label": "Token", spellcheck: "false" });
-    const copy = h("button", { type: "button" }, "Copy");
+    const field = h("input", { type: "text", readonly: true, value: token, class: "token-secret", "aria-label": t("tokens.token"), spellcheck: "false" });
+    const copy = h("button", { type: "button" }, t("tokens.copy"));
     copy.addEventListener("click", async () => {
       field.select();
       try {
         await navigator.clipboard.writeText(token);
-        showToast("Token copied.");
+        showToast(t("tokens.copied"));
       } catch {
         // No clipboard access (plain HTTP): the token is selected, to copy by hand.
       }
     });
     form.replaceChildren(
-      dialogHead("token-title", "Copy the token now", () => dialog.close()),
-      h(
-        "p",
-        {},
-        "It is not shown again. The agent or script sends it in the header ",
-        h("code", {}, "Authorization: Bearer <token>"),
-        ". Revoke it here when it is no longer needed.",
-      ),
+      dialogHead("token-title", t("tokens.copyNow"), () => dialog.close()),
+      h("p", {}, ...tNodes("tokens.copyNowText", { header: h("code", {}, "Authorization: Bearer <token>") })),
       h("div", { class: "field" }, field),
-      h("div", { class: "dialog-actions" }, copy, h("button", { type: "button", class: "primary", onclick: () => dialog.close() }, "Done")),
+      h("div", { class: "dialog-actions" }, copy, h("button", { type: "button", class: "primary", onclick: () => dialog.close() }, t("note.done"))),
     );
     field.focus();
     field.select();

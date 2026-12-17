@@ -4,6 +4,7 @@
  * dialog asks, for each, Keep both (the restored one numbered) or Replace (the one there goes to
  * the bin), neither chosen beforehand: nothing is lost either way.
  */
+import { t } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
@@ -28,7 +29,7 @@ const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 function described(clash: Clash): string {
   const name = clash.kind === "note" ? noteName(clash.path) : baseName(clash.path);
   const folder = clash.kind === "note" ? noteFolder(clash.path) : clash.path.slice(0, Math.max(0, clash.path.lastIndexOf("/")));
-  return `"${name}"${folder ? ` in ${folder}` : ""}`;
+  return folder ? t("delete.nameInFolder", { name, folder }) : t("delete.name", { name });
 }
 
 /**
@@ -38,12 +39,12 @@ function described(clash: Clash): string {
 function askChoices(clashes: Clash[]): Promise<Record<string, "keep" | "replace"> | null> {
   return new Promise((resolve) => {
     const choices: Record<string, "keep" | "replace"> = {};
-    const submit = h("button", { type: "submit", class: "primary", disabled: true }, "Restore");
+    const submit = h("button", { type: "submit", class: "primary", disabled: true }, t("bin.restore"));
     const update = () => (submit.disabled = clashes.some((c) => !choices[c.path]));
     let n = 0;
     const items = clashes.map((clash) => {
       const group = `clash-${++n}`;
-      const what = clash.kind === "note" ? "note" : "file";
+      const note = clash.kind === "note";
       const radio = (value: "keep" | "replace", label: string, detail: string) =>
         h(
           "label",
@@ -66,10 +67,20 @@ function askChoices(clashes: Clash[]): Promise<Record<string, "keep" | "replace"
         h(
           "p",
           { class: "muted" },
-          `Another ${what} has this name now` + (clash.links ? `, and ${clash.links} ${clash.links === 1 ? "note links" : "notes link"} to it.` : "."),
+          clash.links
+            ? note
+              ? t("restore.noteTakenLinked", { count: clash.links })
+              : t("restore.fileTakenLinked", { count: clash.links })
+            : note
+              ? t("restore.noteTaken")
+              : t("restore.fileTaken"),
         ),
-        radio("keep", "Keep both", `The restored ${what} gets a number.`),
-        radio("replace", "Replace", `The ${what} there now goes to the bin${clash.links ? `, and its links show the restored one` : ""}.`),
+        radio("keep", t("restore.keepBoth"), note ? t("restore.keepBothNote") : t("restore.keepBothFile")),
+        radio(
+          "replace",
+          t("restore.replace"),
+          note ? (clash.links ? t("restore.replaceNoteLinked") : t("restore.replaceNote")) : clash.links ? t("restore.replaceFileLinked") : t("restore.replaceFile"),
+        ),
       );
     });
     const dialog = h(
@@ -86,9 +97,9 @@ function askChoices(clashes: Clash[]): Promise<Record<string, "keep" | "replace"
             resolve(choices);
           },
         },
-        dialogHead("clash-title", clashes.length === 1 ? "The name is taken" : "Some names are taken", () => dialog.close()),
+        dialogHead("clash-title", clashes.length === 1 ? t("restore.nameTaken") : t("restore.namesTaken"), () => dialog.close()),
         ...items,
-        h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), submit),
+        h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel")), submit),
       ),
     );
     let done = false;
@@ -120,18 +131,23 @@ export async function restoreFromBin(id: string, only?: string[]): Promise<Resto
 export function restoredText(result: Restored): string {
   const note = result.notes[0];
   const files = result.files.length;
+  const restored = (from: string, to: string) => (to !== from ? t("restore.nameAs", { name: noteName(from), as: noteName(to) }) : t("delete.name", { name: noteName(from) }));
   const what = note
-    ? `Restored "${noteName(note.from)}"${note.to !== note.from ? ` as "${noteName(note.to)}"` : ""}${files ? ` and ${files} ${files === 1 ? "file" : "files"}` : ""}.`
+    ? files
+      ? t("restore.restoredWith", { note: restored(note.from, note.to), count: files })
+      : t("restore.restored", { note: restored(note.from, note.to) })
     : files === 1
-      ? `Restored "${baseName(result.files[0]!.to)}"${result.files[0]!.to !== result.files[0]!.from ? " with a number added" : ""}.`
-      : `Restored ${files} files.`;
-  const warned = result.warnings.map((w) => ` ${w.notes} ${w.notes === 1 ? "note linking" : "notes linking"} to "${baseName(w.path)}" by name now ${w.notes === 1 ? "shows" : "show"} this one.`);
-  return what + warned.join("");
+      ? result.files[0]!.to !== result.files[0]!.from
+        ? t("restore.fileNumbered", { name: baseName(result.files[0]!.to) })
+        : t("restore.restored", { note: t("delete.name", { name: baseName(result.files[0]!.to) }) })
+      : t("restore.files", { count: files });
+  const warned = result.warnings.map((w) => t("restore.linksByName", { count: w.notes, name: baseName(w.path) }));
+  return [what, ...warned].join(" ");
 }
 
 /** A message for a restore that failed. */
 export function restoreError(err: unknown): string {
-  return err instanceof ApiError && err.code === "not_found" ? "It is no longer in the bin: restored or emptied already." : errorMessage(err);
+  return err instanceof ApiError && err.code === "not_found" ? t("restore.gone") : errorMessage(err);
 }
 
 /** Writes back a note removed outside Markling, from its history. Answers its path. */

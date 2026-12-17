@@ -3,6 +3,7 @@
  * task boxes, `[ ]` open, `[/]` in progress, `[x]` done and `[-]` cancelled (shared/task-state.ts),
  * so the two less common ones need not be remembered. On a task already, it changes its box.
  */
+import { t } from "../shared/i18n";
 import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 
 /** A list item's start, then `[` and at most one box character, right before the cursor. */
@@ -10,11 +11,12 @@ const TYPED = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+)\[[ xX/-]?$/;
 /** The rest of a box after the cursor (`]`, with what is typed before it), replaced too. */
 const REST = /^[ xX/-]?\] ?/;
 
-const OPTIONS: [string, string][] = [
-  ["[ ] ", "open"],
-  ["[/] ", "in progress"],
-  ["[x] ", "done"],
-  ["[-] ", "cancelled"],
+/** Each box as written (syntax), with what it means in the language. */
+const OPTIONS: [string, () => string][] = [
+  ["[ ] ", () => t("taskState.open")],
+  ["[/] ", () => t("taskState.doing")],
+  ["[x] ", () => t("taskState.done")],
+  ["[-] ", () => t("taskState.cancelled")],
 ];
 
 export function taskCompletion(context: CompletionContext): CompletionResult | null {
@@ -27,7 +29,7 @@ export function taskCompletion(context: CompletionContext): CompletionResult | n
   const to = context.pos + after.length;
   const options: Completion[] = OPTIONS.map(([label, detail]) => ({
     label: label.trimEnd(),
-    detail,
+    detail: detail(),
     type: "task",
     apply: (view, _completion, applyFrom) => {
       view.dispatch({

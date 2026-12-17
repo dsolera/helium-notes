@@ -5,6 +5,7 @@
  * another page (Home, after a delete). Anything to decide or act on (a conflict, unsaved edits,
  * an error) is a banner in the page instead, never a toast: it would vanish before it is read.
  */
+import { t } from "../shared/i18n";
 import { h } from "./dom";
 
 /** A button at the end of the toast: a link (`href`, opened in the app) or an action (`run`). */
@@ -53,7 +54,7 @@ export function showToast(content: string | Node | (string | Node)[], options: T
   const { action } = options;
   const duration = options.duration === undefined ? (action ? DURATION_WITH_ACTION_MS : DURATION_MS) : options.duration;
 
-  const close = h("button", { type: "button", class: "toast-close", "aria-label": "Dismiss", title: "Dismiss" });
+  const close = h("button", { type: "button", class: "toast-close", "aria-label": t("toast.dismiss"), title: t("toast.dismiss") });
   close.innerHTML = CLOSE_ICON;
   const button =
     action &&

@@ -2,6 +2,7 @@
  * The Storage page (Requirements: 39), `/settings/storage`: rarely used, so not in the menu, but
  * opened from the Account page (Data) and from Settings (History and bin).
  */
+import { t } from "../shared/i18n";
 import { api, errorMessage } from "./api";
 import { formatNumber, formatSize } from "../shared/format";
 import { h } from "./dom";
@@ -31,12 +32,11 @@ export interface StorageUsage {
  * download as a ZIP file (server/export.ts), and notes to import from one (import-view.ts).
  */
 export function storageView(_ctx: ViewContext): View {
-  const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`;
   const size = (bytes: number, cls = "") => h("span", { class: `storage-size ${cls}`.trim() }, formatSize(bytes));
-  const measuring = row("Space used", note("Measuring…"));
+  const measuring = row(t("storage.spaceUsed"), note(t("storage.measuring")));
   // A plain link, not fetch: the browser saves the file as it arrives, without holding it in memory.
   // The history and the bin only when ticked (unticked whenever the page opens): they can be large.
-  const link = h("a", { download: "", class: "button-link small-button" }, "Download");
+  const link = h("a", { download: "", class: "button-link small-button" }, t("storage.download"));
   const historyBox = h("input", { type: "checkbox" });
   const binBox = h("input", { type: "checkbox" });
   const historySize = h("span", { class: "muted export-size" });
@@ -49,37 +49,37 @@ export function storageView(_ctx: ViewContext): View {
   binBox.addEventListener("change", update);
   update();
   const download = row(
-    "Download data folder",
+    t("storage.downloadTitle"),
     h(
       "div",
       {},
-      note("A ZIP file, to keep a copy or move Markling. The search index, password and logins are left out."),
-      h("label", { class: "dialog-check" }, historyBox, h("span", {}, "Include history ", historySize)),
-      h("label", { class: "dialog-check" }, binBox, h("span", {}, "Include the bin ", binSize)),
+      note(t("storage.downloadHint")),
+      h("label", { class: "dialog-check" }, historyBox, h("span", {}, t("storage.includeHistory"), " ", historySize)),
+      h("label", { class: "dialog-check" }, binBox, h("span", {}, t("storage.includeBin"), " ", binSize)),
     ),
     link,
   );
   const content = h(
     "div",
     { class: "settings storage" },
-    h("p", { class: "settings-intro" }, "Everything Markling keeps is in its data folder. Download it to keep a copy or move Markling; import notes from another app or a Markling download."),
-    group("Data folder", [measuring]),
-    group("Download and import", [download, importRow()]),
+    h("p", { class: "settings-intro" }, t("storage.intro")),
+    group(t("storage.dataFolder"), [measuring]),
+    group(t("storage.downloadImport"), [download, importRow()]),
   );
   void api<StorageUsage>("GET", "/api/storage").then(
     ({ notes, attachments, history, bin, other }) => {
       historySize.textContent = `(${formatSize(history.bytes)})`;
       binSize.textContent = `(${formatSize(bin.bytes)})`;
       measuring.replaceWith(
-        row("Notes", note(plural(notes.files, "note", "notes")), size(notes.bytes)),
-        row("Attachments", note(plural(attachments.files, "file", "files")), size(attachments.bytes)),
-        row("History", note("Earlier versions of notes"), size(history.bytes)),
-        row("Bin", note("Deleted notes and files"), size(bin.bytes)),
-        row("Other", note("Index, templates, settings, sessions"), size(other.bytes)),
-        row("Total", null, size(notes.bytes + attachments.bytes + history.bytes + bin.bytes + other.bytes, "storage-total")),
+        row(t("settings.groupNotes"), note(t("count.notes", { count: notes.files })), size(notes.bytes)),
+        row(t("attachments.title"), note(t("count.files", { count: attachments.files })), size(attachments.bytes)),
+        row(t("note.history"), note(t("storage.historyHint")), size(history.bytes)),
+        row(t("menu.bin"), note(t("storage.binHint")), size(bin.bytes)),
+        row(t("storage.other"), note(t("storage.otherHint")), size(other.bytes)),
+        row(t("storage.total"), null, size(notes.bytes + attachments.bytes + history.bytes + bin.bytes + other.bytes, "storage-total")),
       );
     },
     (err) => measuring.querySelector(".settings-note")!.replaceChildren(h("span", { class: "error" }, errorMessage(err))),
   );
-  return { title: "Storage", content };
+  return { title: t("storage.title"), content };
 }

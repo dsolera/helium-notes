@@ -10,7 +10,7 @@ import { TEST_HASH_COST } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
 import { moveTarget, noteVersion } from "./note-files";
-import { BLANK_TEMPLATE, JOURNAL_TEMPLATE } from "./templates";
+import { BLANK_TEMPLATE, journalTemplate } from "./templates";
 import { localDate } from "../shared/values";
 import { copySamples } from "./test-samples";
 
@@ -472,7 +472,7 @@ describe("note version", () => {
 });
 
 describe("journal", () => {
-  const journal = async () => (await (await get("/api/journal")).json()) as { folder: string | null; today: string; maps: string; mermaid: boolean; math: boolean; palette: string; font: string; dates: string; numbers: string };
+  const journal = async () => (await (await get("/api/journal")).json()) as { folder: string | null; today: string; maps: string; mermaid: boolean; math: boolean; palette: string; font: string; language: string; dates: string; numbers: string };
   const content = async (path: string) => {
     const res = await get(`/api/template?path=${q(path)}&title=${q(path.slice(path.lastIndexOf("/") + 1))}`);
     expect(res.status).toBe(200);
@@ -494,7 +494,7 @@ describe("journal", () => {
 
   test("the journal is off unless config.yaml names a valid folder; today is the server's", async () => {
     await withConfig("# nothing\n", async () => {
-      expect(await journal()).toEqual({ folder: null, today: localDate(new Date()), maps: DEFAULT_MAPS_URL, mermaid: false, math: false, palette: "slate", font: "argon", dates: "iso", numbers: "plain" });
+      expect(await journal()).toEqual({ folder: null, today: localDate(new Date()), maps: DEFAULT_MAPS_URL, mermaid: false, math: false, palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain" });
     });
     // Whether diagrams are drawn comes with it too (config.yaml's mermaid.enabled).
     await withConfig("mermaid:\n  enabled: true\n", async () => {
@@ -546,7 +546,7 @@ describe("journal", () => {
   test("an entry starts as the journal template, with its own day; other notes as the default", () =>
     withConfig("journal:\n  folder: Journal\n", async () => {
     expect(await content("Journal/2026-11-20")).toBe(
-      JOURNAL_TEMPLATE.replaceAll("{{weekday}}", "Friday").replaceAll("{{date}}", "2026-11-20"),
+      journalTemplate().replaceAll("{{weekday}}", "Friday").replaceAll("{{date}}", "2026-11-20"),
     );
     // Not entries: another folder, not a date, a date that does not exist, a subfolder.
     for (const path of ["2026-11-20", "Work/2026-11-20", "Journal/Ideas", "Journal/2026-02-30", "Journal/x/2026-11-20"]) {

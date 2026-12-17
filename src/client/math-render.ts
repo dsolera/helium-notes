@@ -14,6 +14,7 @@
  * Something that cannot be read stays as written, with the reason: a formula's under it (and as
  * its title inline), a calculation's on its line.
  */
+import { t } from "../shared/i18n";
 import DOMPurify from "dompurify";
 import temml from "temml";
 import { calcScope, evaluateBlock, evaluateInline, type CalcScope } from "../shared/calc";
@@ -31,7 +32,7 @@ export function mathml(tex: string, display: boolean, macros: Macros): string {
 /** Temml's message, without its "ParseError:" and the formula it quotes. */
 function texError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
-  return raw.replace(/^\s*ParseError:\s*/, "").replace(/\s+/g, " ").trim() || "The formula cannot be read.";
+  return raw.replace(/^\s*ParseError:\s*/, "").replace(/\s+/g, " ").trim() || t("math.unreadable");
 }
 
 /** An element holding MathML (only what `mathml` answers). */
@@ -79,7 +80,7 @@ function displayMath(target: HTMLElement, tex: string, line: string | undefined,
     el.title = tex;
     target.replaceWith(el);
   } catch (err) {
-    if (!target.nextElementSibling?.classList.contains("math-error")) target.after(errorLine(`Formula not shown: ${texError(err)}`));
+    if (!target.nextElementSibling?.classList.contains("math-error")) target.after(errorLine(t("math.notShown", { error: texError(err) })));
   }
 }
 
@@ -141,7 +142,7 @@ export function renderMath(root: HTMLElement): void {
       el.replaceWith(out);
     } catch (err) {
       el.classList.add("math-failed");
-      el.title = `Formula not shown: ${texError(err)}`;
+      el.title = t("math.notShown", { error: texError(err) });
     }
   }
   for (const code of root.querySelectorAll<HTMLElement>("code")) {

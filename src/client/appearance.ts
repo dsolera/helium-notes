@@ -12,22 +12,26 @@
  *
  * The text size is chosen on each device (Settings page), as what reads well depends on the
  * screen, and kept only in the `markling-text-size` cookie, also applied by index.html.
- * How dates and numbers are shown (`appearance.dates` and `appearance.numbers`, Requirements: 54)
+ * The language (`appearance.language`, `markling-language`) and how dates and numbers are shown
+ * (`appearance.dates` and `appearance.numbers`, Requirements: 54)
  * is kept the same way, in `markling-dates` and `markling-numbers`, read here when the app starts
  * (nothing is drawn before), and handed to shared/format.ts.
  *
  * Cookies, not localStorage, which is wiped when a session ends (device-cookie.ts).
  */
+import { t } from "../shared/i18n";
 import { readCookie, writeCookie } from "./device-cookie";
 import { applyTheme } from "./theme";
 import { validFont, validPalette, type FontName, type Palette } from "../shared/config-options";
 import { setFormats, validDateFormat, validNumberFormat } from "../shared/format";
+import { currentLanguage, setLanguage } from "../shared/i18n";
+import { loadTranslation, validLanguage } from "../shared/i18n/languages";
 
 export const TEXT_SIZES = ["small", "normal", "large"] as const;
 export type TextSize = (typeof TEXT_SIZES)[number];
 
 /** Each text size's name on the Settings page. */
-export const TEXT_SIZE_NAMES: Record<TextSize, string> = { small: "Small", normal: "Normal", large: "Large" };
+export const textSizeName = (size: TextSize) => ({ small: () => t("settings.textSizeSmall"), normal: () => t("settings.textSizeNormal"), large: () => t("settings.textSizeLarge") })[size]();
 
 const PALETTE_COOKIE = "markling-palette";
 const SIZE_COOKIE = "markling-text-size";
@@ -63,6 +67,7 @@ export function setPalette(value: unknown): void {
   applyTheme();
 }
 
+const LANGUAGE_COOKIE = "markling-language";
 const DATES_COOKIE = "markling-dates";
 const NUMBERS_COOKIE = "markling-numbers";
 
@@ -82,6 +87,36 @@ export function setFormatChoice(dates: unknown, numbers: unknown): void {
   if (d) writeCookie(DATES_COOKIE, d === "iso" ? null : d);
   if (n) writeCookie(NUMBERS_COOKIE, n === "plain" ? null : n);
   setFormats({ ...(d ? { dates: d } : {}), ...(n ? { numbers: n } : {}) });
+}
+
+/**
+ * The interface's language (Requirements: 54), as this device last knew it (the
+ * `markling-language` cookie, English without one): its catalog loaded before anything is drawn
+ * (main.ts), so a page never shows in English first. The local forms of dates and numbers follow
+ * the whole tag (shared/format.ts), and the page's `lang` says it to the browser (hyphenation,
+ * screen readers).
+ */
+export async function startLanguage(): Promise<void> {
+  await useLanguage(validLanguage(readCookie(LANGUAGE_COOKIE)) ?? "en");
+}
+
+async function useLanguage(tag: string): Promise<void> {
+  // A catalog that cannot be loaded (offline before this version's was kept): English, as the fallback.
+  setLanguage(tag, await loadTranslation(tag).catch(() => ({})));
+  setFormats({ locale: tag });
+  document.documentElement.lang = tag;
+}
+
+/**
+ * The language the server answered (anything else is ignored), kept as this device's copy. True
+ * when it changed: what is on screen is drawn again (main.ts) in the new language.
+ */
+export async function setLanguageChoice(value: unknown): Promise<boolean> {
+  const tag = validLanguage(value);
+  if (tag === null || tag === currentLanguage()) return false;
+  writeCookie(LANGUAGE_COOKIE, tag === "en" ? null : tag);
+  await useLanguage(tag);
+  return true;
 }
 
 /** The font in use: the server's last answer, or this device's copy of it. */

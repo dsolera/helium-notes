@@ -14,9 +14,11 @@
  * and Appearance this device's text size (appearance.ts), which are not options of the file: they
  * work even when it cannot be read.
  */
+import { t, tNodes } from "../shared/i18n";
 import { formatDate, formatNumber, withFormats } from "../shared/format";
+import { baseLanguage, LANGUAGE_NAMES, LANGUAGES, type Language } from "../shared/i18n/languages";
 import { api, ApiError, errorMessage } from "./api";
-import { savedTextSize, setFont, setFormatChoice, setPalette, setTextSize, TEXT_SIZE_NAMES, TEXT_SIZES, type TextSize } from "./appearance";
+import { savedTextSize, setFont, setFormatChoice, setLanguageChoice, setPalette, setTextSize, textSizeName, TEXT_SIZES, type TextSize } from "./appearance";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { folderOptions, suggestFolders } from "./folder-suggest";
@@ -30,10 +32,10 @@ import {
   configOption,
   MAX_REMIND_MINUTES,
   MAP_CHOICES,
-  FONT_NAMES,
+  fontName,
   FONTS,
   fontFamily,
-  PALETTE_NAMES,
+  paletteName,
   PALETTES,
   type ConfigKey,
   type ConfigState,
@@ -124,6 +126,7 @@ export function settingsView(): View {
       flashSaved(row);
       if (key === "appearance.palette") setPalette(next.options["appearance.palette"].value);
       if (key === "appearance.font") setFont(next.options["appearance.font"].value);
+      if (key === "appearance.language" && (await setLanguageChoice(next.options["appearance.language"].value))) return void location.reload();
       if (key === "appearance.dates" || key === "appearance.numbers") setFormatChoice(next.options["appearance.dates"].value, next.options["appearance.numbers"].value);
       if (key === "journal.folder") void journalInfo();
     } catch (err) {
@@ -135,13 +138,13 @@ export function settingsView(): View {
           return saveNow(key, value, false);
         }
         show(now);
-        message.textContent = "The settings were changed elsewhere meanwhile: they are shown as they are now, and your change was not saved.";
+        message.textContent = t("settings.changedElsewhere");
       } else if (err instanceof ApiError && err.data.key === key) {
-        showNote(row, `${configOption(key).hint}.`, true);
+        showNote(row, t("settings.giveHint", { hint: configOption(key).hint() }), true);
       } else if (err instanceof ApiError && err.code === "config_invalid") {
-        message.textContent = "The settings file in the data folder cannot be read, so nothing was saved. Fix it by hand, then reload this page.";
+        message.textContent = t("settings.invalidNotSaved");
       } else if (err instanceof ApiError && (err.code === "config_unsupported" || err.code === "edit_failed")) {
-        message.textContent = "The settings file in the data folder is written in a way this page cannot change safely, so nothing was saved. Change it by hand.";
+        message.textContent = t("settings.unsupported");
       } else {
         showNote(row, errorMessage(err), true);
       }
@@ -149,7 +152,7 @@ export function settingsView(): View {
   }
 
   function flashSaved(row: Row): void {
-    row.saved.textContent = "Saved";
+    row.saved.textContent = t("settings.saved");
     row.saved.classList.add("shown");
     setTimeout(() => {
       row.saved.classList.remove("shown");
@@ -161,9 +164,9 @@ export function settingsView(): View {
   function showNote(row: Row, error: string | null, keep = false): void {
     if (!state) return;
     const option = state.options[row.key];
-    const text = error ?? (option.invalid ? `The saved value is not valid, so the default is in use. ${configOption(row.key).hint}.` : null);
+    const text = error ?? (option.invalid ? t("settings.invalidValue", { hint: configOption(row.key).hint() }) : null);
     const offerReset = !state.error && (option.invalid !== null || (row.resettable && !same(option.value, configOption(row.key).default)));
-    const reset = h("button", { type: "button", class: "link-button", onclick: () => save(row.key, structuredClone(configOption(row.key).default)) }, "Reset");
+    const reset = h("button", { type: "button", class: "link-button", onclick: () => save(row.key, structuredClone(configOption(row.key).default)) }, t("settings.reset"));
     row.note.classList.toggle("error", text !== null);
     row.note.replaceChildren(...(text !== null ? [text] : row.hint), ...(offerReset ? [" ", reset] : []));
     if (keep) row.note.setAttribute("role", "alert");
@@ -178,7 +181,7 @@ export function settingsView(): View {
     const before = state;
     state = next;
     message.textContent = next.error
-      ? `The settings file in the data folder cannot be read, so the defaults are in use and nothing can be saved here until it is fixed by hand: ${next.error}`
+      ? t("settings.invalidFile", { error: next.error })
       : "";
     for (const row of rows) {
       const option = next.options[row.key];
@@ -196,14 +199,14 @@ export function settingsView(): View {
     const select = h(
       "select",
       { id, onchange: () => save("appearance.palette", select.value as (typeof PALETTES)[number]) },
-      ...PALETTES.map((p) => h("option", { value: p }, PALETTE_NAMES[p])),
+      ...PALETTES.map((p) => h("option", { value: p }, paletteName(p))),
     );
-    const { el, note, saved } = rowFrame("Palette", id, select);
+    const { el, note, saved } = rowFrame(configOption("appearance.palette").label(), id, select);
     return {
       key: "appearance.palette",
       el,
       note,
-      hint: ["The colours, on every device, in light and dark: Slate's cool greys, neutral Grey, or warm Paper."],
+      hint: [t("settings.paletteHint")],
       saved,
       controls: [select],
       fill(value) {
@@ -221,14 +224,14 @@ export function settingsView(): View {
     const select = h(
       "select",
       { id, onchange: () => save("appearance.font", select.value as (typeof FONTS)[number]) },
-      ...FONTS.map((f) => h("option", { value: f, style: `font-family: "${fontFamily(f)}"` }, FONT_NAMES[f])),
+      ...FONTS.map((f) => h("option", { value: f, style: `font-family: "${fontFamily(f)}"` }, fontName(f))),
     );
-    const { el, note, saved } = rowFrame("Font", id, select);
+    const { el, note, saved } = rowFrame(configOption("appearance.font").label(), id, select);
     return {
       key: "appearance.font",
       el,
       note,
-      hint: ["The one font, on every device: humanist Argon, neo-grotesque Neon, or slab serif Xenon."],
+      hint: [t("settings.fontHint")],
       saved,
       controls: [select],
       fill(value) {
@@ -262,6 +265,37 @@ export function settingsView(): View {
     };
   }
 
+  /**
+   * The interface's language (Requirements: 54), on every device like the palette: each named in
+   * itself. A tag written by hand in config.yaml (`en-GB`) is kept, shown as its language. A
+   * change draws this page again in it.
+   */
+  function languageRow(): Row<"appearance.language"> {
+    const id = nextId("language");
+    const select = h(
+      "select",
+      { id, onchange: () => save("appearance.language", select.value) },
+      ...LANGUAGES.map((l) => h("option", { value: l, lang: l }, LANGUAGE_NAMES[l])),
+    );
+    const { el, note, saved } = rowFrame(configOption("appearance.language").label(), id, select);
+    return {
+      key: "appearance.language",
+      el,
+      note,
+      hint: [t("settings.languageHint")],
+      saved,
+      controls: [select],
+      fill(value) {
+        const base = baseLanguage(value);
+        // A regional tag of a language listed: shown as that language, kept until another is chosen.
+        if (value !== base && !select.querySelector(`option[value="${CSS.escape(value)}"]`)) {
+          select.append(h("option", { value }, `${LANGUAGE_NAMES[base as Language] ?? base} (${value})`));
+        }
+        select.value = value;
+      },
+    };
+  }
+
   /** The text size, on this device only (a cookie, appearance.ts): not an option of the file, applied at once. */
   function textSizeRow(): HTMLElement {
     const id = nextId("text-size");
@@ -271,7 +305,7 @@ export function settingsView(): View {
         id,
         onchange: () => {
           setTextSize(select.value as TextSize);
-          frame.saved.textContent = "Saved";
+          frame.saved.textContent = t("settings.saved");
           frame.saved.classList.add("shown");
           setTimeout(() => {
             frame.saved.classList.remove("shown");
@@ -279,11 +313,11 @@ export function settingsView(): View {
           }, 1500);
         },
       },
-      ...TEXT_SIZES.map((t) => h("option", { value: t }, TEXT_SIZE_NAMES[t])),
+      ...TEXT_SIZES.map((size) => h("option", { value: size }, textSizeName(size))),
     );
     select.value = savedTextSize();
-    const frame = rowFrame("Text size", id, select);
-    frame.note.textContent = "On this device only: pick what reads well on its screen.";
+    const frame = rowFrame(t("settings.textSize"), id, select);
+    frame.note.textContent = t("settings.textSizeHint");
     return frame.el;
   }
 
@@ -295,19 +329,19 @@ export function settingsView(): View {
   });
 
   function dailyHint(zone?: string): (Node | string)[] {
-    return [`Tasks overdue or due today, once a day at this time${zone ? ` (${zone})` : ""}, to the devices that have them on.`];
+    return [zone ? t("settings.dailyHintZone", { zone }) : t("settings.dailyHint")];
   }
 
   function notificationsRow(): Row<"notifications.time"> {
     const timeId = nextId("time");
-    const on = toggle("Daily notification", () => {
+    const on = toggle(t("settings.daily"), () => {
       timeRow.hidden = !on.checked;
       if (on.checked && !time.value) time.value = configOption("notifications.time").default;
       save("notifications.time", on.checked ? time.value : "off");
     });
     const time = h("input", { id: timeId, type: "time", class: "settings-time", onchange: () => time.value && save("notifications.time", time.value) });
-    const timeRow = h("div", { class: "settings-sub settings-sub-inline" }, h("label", { for: timeId, class: "settings-sub-label" }, "Time"), time);
-    const { el, note, saved } = rowFrame("Daily notification", null, on, [timeRow]);
+    const timeRow = h("div", { class: "settings-sub settings-sub-inline" }, h("label", { for: timeId, class: "settings-sub-label" }, t("settings.time")), time);
+    const { el, note, saved } = rowFrame(t("settings.daily"), null, on, [timeRow]);
     return {
       key: "notifications.time",
       el,
@@ -330,7 +364,7 @@ export function settingsView(): View {
    */
   function remindRow(): Row<"notifications.remind"> {
     const id = nextId("number");
-    const on = toggle("Reminders", () => {
+    const on = toggle(t("settings.reminders"), () => {
       leadRow.hidden = !on.checked;
       const n = read();
       save("notifications.remind", on.checked ? (n ?? configOption("notifications.remind").default as number) : "off");
@@ -343,14 +377,14 @@ export function settingsView(): View {
     const leadRow = h(
       "div",
       { class: "settings-sub settings-sub-inline" },
-      h("label", { for: id, class: "settings-sub-label" }, "Before"),
-      h("span", { class: "settings-number-field" }, input, h("span", { class: "muted" }, "minutes")),
+      h("label", { for: id, class: "settings-sub-label" }, t("settings.before")),
+      h("span", { class: "settings-number-field" }, input, h("span", { class: "muted" }, t("settings.minutesUnit"))),
     );
-    const frame = rowFrame("Reminders", null, on, [leadRow]);
+    const frame = rowFrame(t("settings.reminders"), null, on, [leadRow]);
     const row: Row<"notifications.remind"> = {
       key: "notifications.remind",
       ...frame,
-      hint: ["A task with a time, such as [due: 2026-12-15 14:30], gets a notification of its own, this many minutes before it (0: at the time)."],
+      hint: [t("settings.remindersHint", { example: "[due: 2026-12-15 14:30]" })],
       controls: [on, input],
       pending: () => (document.activeElement === input && read() !== null ? read()! : undefined),
       fill(value) {
@@ -364,7 +398,7 @@ export function settingsView(): View {
     };
     commitOnEnter(input, () => {
       const n = read();
-      if (n === null) showNote(row as Row, `${configOption("notifications.remind").hint}.`, true);
+      if (n === null) showNote(row as Row, t("settings.giveHint", { hint: configOption("notifications.remind").hint() }), true);
       else save("notifications.remind", n);
     });
     return row;
@@ -373,7 +407,7 @@ export function settingsView(): View {
   // --- Notes ---------------------------------------------------------------------------------------
 
   function templatesRow(): HTMLElement {
-    const summary = h("span", { class: "settings-note" }, "What new notes and journal entries start from.");
+    const summary = h("span", { class: "settings-note" }, t("settings.templatesHint"));
     const count = h("span", { class: "settings-value" });
     void api<{ templates: string[] }>("GET", "/api/templates").then(
       ({ templates }) => {
@@ -383,12 +417,12 @@ export function settingsView(): View {
       },
       () => {},
     );
-    return linkRow(TEMPLATES_PAGE, "Templates", summary, count);
+    return linkRow(TEMPLATES_PAGE, t("settings.templates"), summary, count);
   }
 
   function journalRow(): Row<"journal.folder"> {
     const folderId = nextId("journal-folder");
-    const on = toggle("Journal", () => {
+    const on = toggle(configOption("journal.folder").label(), () => {
       folderRow.hidden = !on.checked;
       if (on.checked && !folder.value.trim()) folder.value = "Journal";
       save("journal.folder", read());
@@ -399,13 +433,13 @@ export function settingsView(): View {
     commitOnEnter(folder, () => {
       if (read()) save("journal.folder", read());
     });
-    const folderRow = h("div", { class: "settings-sub" }, h("label", { for: folderId, class: "settings-sub-label" }, "Folder"), folder);
-    const { el, note, saved } = rowFrame("Journal", null, on, [folderRow]);
+    const folderRow = h("div", { class: "settings-sub" }, h("label", { for: folderId, class: "settings-sub-label" }, t("settings.folder")), folder);
+    const { el, note, saved } = rowFrame(configOption("journal.folder").label(), null, on, [folderRow]);
     return {
       key: "journal.folder",
       el,
       note,
-      hint: ["One note per day, opened by Today."],
+      hint: [t("settings.journalHint")],
       saved,
       controls: [on, folder],
       pending: () => (document.activeElement === folder && read() ? read() : undefined),
@@ -419,13 +453,13 @@ export function settingsView(): View {
 
   /** Math and calculations (Requirements: 48): a switch, saved at once; off loses nothing, they show as written. */
   function mathRow(): Row<"math.enabled"> {
-    const on = toggle("Math", () => save("math.enabled", on.checked));
-    const { el, note, saved } = rowFrame("Math", null, on);
+    const on = toggle(configOption("math.enabled").label(), () => save("math.enabled", on.checked));
+    const { el, note, saved } = rowFrame(configOption("math.enabled").label(), null, on);
     return {
       key: "math.enabled",
       el,
       note,
-      hint: ["Typesets $…$, $$ … $$ and ```math formulas, and works out ```calc lines and `=expression`, when reading a note. Off, they show as written."],
+      hint: [t("settings.mathHint")],
       saved,
       controls: [on],
       fill(value) {
@@ -436,13 +470,13 @@ export function settingsView(): View {
 
   /** Mermaid diagrams (Requirements: 46): a switch, saved at once; off loses nothing, the blocks show as code. */
   function diagramsRow(): Row<"mermaid.enabled"> {
-    const on = toggle("Diagrams", () => save("mermaid.enabled", on.checked));
-    const { el, note, saved } = rowFrame("Diagrams", null, on);
+    const on = toggle(configOption("mermaid.enabled").label(), () => save("mermaid.enabled", on.checked));
+    const { el, note, saved } = rowFrame(configOption("mermaid.enabled").label(), null, on);
     return {
       key: "mermaid.enabled",
       el,
       note,
-      hint: ["Draws ```mermaid code blocks as diagrams when reading a note. Off, they show as code."],
+      hint: [t("settings.diagramsHint")],
       saved,
       controls: [on],
       fill(value) {
@@ -468,7 +502,7 @@ export function settingsView(): View {
         },
       },
       ...MAP_CHOICES.map((m) => h("option", { value: m.url }, m.name)),
-      h("option", { value: CUSTOM }, "Custom address…"),
+      h("option", { value: CUSTOM }, t("settings.mapsCustom")),
     );
     const url = h("input", { id: urlId, type: "url", spellcheck: "false", autocapitalize: "off", enterkeyhint: "done", placeholder: "https://…{lat}…{lon}" });
     commitOnEnter(url, () => {
@@ -477,16 +511,16 @@ export function settingsView(): View {
     const customRow = h(
       "div",
       { class: "settings-sub" },
-      h("label", { for: urlId, class: "settings-sub-label" }, "Address"),
+      h("label", { for: urlId, class: "settings-sub-label" }, t("settings.mapsAddress")),
       url,
-      h("p", { class: "settings-note" }, "{lat} and {lon} stand for the place's latitude and longitude."),
+      h("p", { class: "settings-note" }, t("settings.mapsAddressHint", { lat: "{lat}", lon: "{lon}" })),
     );
-    const { el, note, saved } = rowFrame("Open places in", selectId, select, [customRow]);
+    const { el, note, saved } = rowFrame(t("settings.maps"), selectId, select, [customRow]);
     return {
       key: "maps",
       el,
       note,
-      hint: ["Where a [location: …] opens."],
+      hint: [t("settings.mapsHint", { example: "[location: …]" })],
       saved,
       controls: [select, url],
       pending: () => (document.activeElement === url && url.value.trim() ? url.value.trim() : undefined),
@@ -505,7 +539,7 @@ export function settingsView(): View {
    * What turning an interface off revokes, as the confirmation says it: the tokens made only for
    * it, those made for both (which keep the other), and for MCP the connected apps.
    */
-  async function offMessage(iface: "mcp" | "rest", label: string): Promise<string> {
+  async function offMessage(iface: "mcp" | "rest"): Promise<string> {
     const [{ tokens }, { grants }] = await Promise.all([
       api<{ tokens: { interfaces: string[] }[] }>("GET", "/api/tokens"),
       api<{ grants: { interfaces: string[] }[] }>("GET", "/api/oauth/grants"),
@@ -513,13 +547,17 @@ export function settingsView(): View {
     const only = tokens.filter((t) => t.interfaces.length === 1 && t.interfaces[0] === iface).length;
     const both = tokens.filter((t) => t.interfaces.length > 1 && t.interfaces.includes(iface)).length;
     const apps = grants.filter((g) => g.interfaces.includes(iface)).length;
-    const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-    const gone = [only && count(only, "token", "tokens"), apps && count(apps, "connected app", "connected apps")].filter(Boolean).join(" and ");
-    const other = iface === "mcp" ? "REST API" : "MCP server";
+    const mcp = iface === "mcp";
     return [
-      `Turn off the ${label}?`,
-      gone ? `${gone} will be revoked: turning it on again does not bring ${only + apps === 1 ? "it" : "them"} back.` : "",
-      both ? `${count(both, "token", "tokens")} also made for the ${other} will keep working there.` : "",
+      mcp ? t("settings.offMcp") : t("settings.offRest"),
+      only && apps
+        ? t("settings.offRevokedBoth", { tokens: t("settings.offTokens", { count: only }), apps: t("settings.offApps", { count: apps }) })
+        : only
+          ? t("settings.offRevokedTokens", { count: only })
+          : apps
+            ? t("settings.offRevokedApps", { count: apps })
+            : "",
+      both ? (mcp ? t("settings.offBothRest", { count: both }) : t("settings.offBothMcp", { count: both })) : "",
     ]
       .filter(Boolean)
       .join(" ");
@@ -532,7 +570,7 @@ export function settingsView(): View {
    * that worked there.
    */
   function accessRow(key: "mcp.enabled" | "rest.enabled", hint: string): Row<typeof key> {
-    const label = configOption(key).label;
+    const label = configOption(key).label();
     const iface = key === "mcp.enabled" ? "mcp" : "rest";
     // Where clients reach it: this page's own address (so the right one behind a proxy too).
     const address = `${location.origin}${iface === "mcp" ? "/api/mcp" : "/api/v1"}`;
@@ -541,7 +579,7 @@ export function settingsView(): View {
       on.checked = true; // Until confirmed.
       let message: string;
       try {
-        message = await offMessage(iface, label);
+        message = await offMessage(iface);
       } catch (err) {
         showNote(row as Row, errorMessage(err), true);
         return;
@@ -557,11 +595,11 @@ export function settingsView(): View {
       note,
       hint: [
         hint,
-        " Its address: ",
-        h("code", { class: "settings-address" }, address),
-        ". Tokens are made in ",
-        h("a", { href: "/settings/account", "data-nav": true }, "Account"),
-        ".",
+        " ",
+        ...tNodes("settings.accessAddress", {
+          address: h("code", { class: "settings-address" }, address),
+          account: h("a", { href: "/settings/account", "data-nav": true }, t("menu.account")),
+        }),
       ],
       saved,
       controls: [on],
@@ -600,11 +638,11 @@ export function settingsView(): View {
     const panel = h(
       "div",
       { id: `${boxId}-panel`, class: "settings-sub", hidden: true },
-      h("label", { for: boxId, class: "settings-sub-label" }, "Names, one per line"),
+      h("label", { for: boxId, class: "settings-sub-label" }, t("settings.ignoreNames")),
       names,
-      h("p", { class: "settings-note" }, "Matched at any depth; * and ? match any text. Names starting with a dot are always skipped. Saved when you leave the box."),
+      h("p", { class: "settings-note" }, t("settings.ignoreHint")),
     );
-    const { el, note, saved } = rowFrame("Skipped files and folders", null, open, [panel]);
+    const { el, note, saved } = rowFrame(configOption("ignore").label(), null, open, [panel]);
     // The whole row opens and folds the box, as every fold does (fold.ts); the button stays the
     // control for the keyboard and screen readers.
     const main = el.querySelector<HTMLElement>(".settings-row-main")!;
@@ -624,7 +662,7 @@ export function settingsView(): View {
       fill(value) {
         names.value = value.join("\n");
         summary.textContent = String(value.length);
-        row.hint = [value.length ? value.join(", ") : "None: every file is listed."];
+        row.hint = [value.length ? value.join(", ") : t("settings.ignoreNone")];
       },
     };
     return row;
@@ -645,7 +683,7 @@ export function settingsView(): View {
     };
     const row: Row<typeof key> = {
       key,
-      ...rowFrame(configOption(key).label, id, h("span", { class: "settings-number-field" }, input, h("span", { class: "muted" }, unit))),
+      ...rowFrame(configOption(key).label(), id, h("span", { class: "settings-number-field" }, input, h("span", { class: "muted" }, unit))),
       hint: [hint],
       controls: [input],
       pending: () => (document.activeElement === input && read() !== null ? read()! : undefined),
@@ -655,7 +693,7 @@ export function settingsView(): View {
     };
     commitOnEnter(input, () => {
       const n = read();
-      if (n === null) showNote(row as Row, `${configOption(key).hint}.`, true);
+      if (n === null) showNote(row as Row, t("settings.giveHint", { hint: configOption(key).hint() }), true);
       else save(key, n);
     });
     return row;
@@ -663,26 +701,27 @@ export function settingsView(): View {
 
   const palette = paletteRow();
   const font = fontRow();
+  const language = languageRow();
   const sample = new Date(2026, 11, 17, 15, 4);
   const sampleDate = (dates: "iso" | "local") => withFormats({ dates }, () => formatDate(sample, { time: "minutes" }));
   const sampleNumber = (numbers: "plain" | "local") => withFormats({ numbers }, () => formatNumber(12345.6));
   const dates = formatRow(
     "appearance.dates",
-    "Dates",
+    configOption("appearance.dates").label(),
     [
-      ["iso", "ISO (default)"],
-      ["local", "Local"],
+      ["iso", t("settings.datesIso")],
+      ["local", t("settings.local")],
     ],
-    `How dates and times are shown, on every device: ${sampleDate("iso")} or ${sampleDate("local")}. Dates written in notes stay as written.`,
+    t("settings.datesHint", { iso: sampleDate("iso"), local: sampleDate("local") }),
   );
   const numbers = formatRow(
     "appearance.numbers",
-    "Numbers",
+    configOption("appearance.numbers").label(),
     [
-      ["plain", "Plain (default)"],
-      ["local", "Local"],
+      ["plain", t("settings.numbersPlain")],
+      ["local", t("settings.local")],
     ],
-    `How numbers and sizes are shown, on every device: ${sampleNumber("plain")} or ${sampleNumber("local")}. Numbers written in notes stay as written.`,
+    t("settings.numbersHint", { plain: sampleNumber("plain"), local: sampleNumber("local") }),
   );
   const notifications = notificationsRow();
   const remind = remindRow();
@@ -693,16 +732,16 @@ export function settingsView(): View {
   const ignore = ignoreRow();
   const mcp = accessRow(
     "mcp.enabled",
-    "Lets an AI agent, such as Claude, search, read and edit your notes, with a token or by signing in.",
+    t("settings.mcpHint"),
   );
   const rest = accessRow(
     "rest.enabled",
-    "Lets scripts and shortcuts read and change your notes and files with a token.",
+    t("settings.restHint"),
   );
-  const interval = numberRow("history.interval", "minutes", "Saves from one device or agent within this time make one version of a note.", 1, 1440);
-  const maxAge = numberRow("history.max-age", "days", "Earlier versions are thinned out as they age, then deleted after this.", 1, 36500);
-  const keepDays = numberRow("bin.keep-days", "days", "Deleted notes and files stay in the bin this long.", 1, 36500);
-  rows.push(...([palette, font, dates, numbers, notifications, remind, journal, diagrams, math, maps, ignore, mcp, rest, interval, maxAge, keepDays] as Row[]));
+  const interval = numberRow("history.interval", t("settings.minutesUnit"), t("settings.intervalHint"), 1, 1440);
+  const maxAge = numberRow("history.max-age", t("settings.daysUnit"), t("settings.maxAgeHint"), 1, 36500);
+  const keepDays = numberRow("bin.keep-days", t("settings.daysUnit"), t("settings.keepDaysHint"), 1, 36500);
+  rows.push(...([palette, font, language, dates, numbers, notifications, remind, journal, diagrams, math, maps, ignore, mcp, rest, interval, maxAge, keepDays] as Row[]));
 
   const group = (title: string, ...items: HTMLElement[]) => {
     const id = nextId("group");
@@ -713,22 +752,22 @@ export function settingsView(): View {
     "div",
     { class: "settings" },
     message,
-    group("Appearance", palette.el, font.el, dates.el, numbers.el, textSizeRow()),
-    group("Notifications", notifications.el, remind.el, ...device.rows),
-    group("Notes", templatesRow(), journal.el, diagrams.el, math.el),
-    group("Locations", maps.el),
-    group("Files", ignore.el),
+    group(t("settings.groupAppearance"), palette.el, font.el, language.el, dates.el, numbers.el, textSizeRow()),
+    group(t("settings.groupNotifications"), notifications.el, remind.el, ...device.rows),
+    group(t("settings.groupNotes"), templatesRow(), journal.el, diagrams.el, math.el),
+    group(t("settings.groupLocations"), maps.el),
+    group(t("settings.groupFiles"), ignore.el),
     group(
-      "History and bin",
+      t("settings.groupHistory"),
       interval.el,
       maxAge.el,
       keepDays.el,
-      linkRow(STORAGE_PAGE, "Download or import", h("span", { class: "settings-note" }, "Download them with the data folder, or import a Markling download's, in Storage.")),
+      linkRow(STORAGE_PAGE, t("settings.downloadOrImport"), h("span", { class: "settings-note" }, t("settings.downloadOrImportHint"))),
     ),
-    group("Agents and API access", mcp.el, rest.el),
+    group(t("settings.groupAgents"), mcp.el, rest.el),
   );
 
-  const loading = h("p", { class: "muted" }, "Loading…");
+  const loading = h("p", { class: "muted" }, t("common.loading"));
   const content = h("div", { class: "settings-page" }, loading);
   void api<ConfigState>("GET", "/api/config").then(
     (s) => {
@@ -748,5 +787,5 @@ export function settingsView(): View {
       if (value !== undefined) save(row.key, value as never);
     }
   };
-  return { title: "Settings", content, dispose: savePending, onHide: savePending };
+  return { title: t("menu.settings"), content, dispose: savePending, onHide: savePending };
 }

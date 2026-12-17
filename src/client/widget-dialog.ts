@@ -21,6 +21,8 @@
  *   scroll, side by side on a wide screen. On a phone (full screen), Settings and Preview are two
  *   panes, with the preview's number of rows on its switch.
  */
+import { t } from "../shared/i18n";
+import { formatNumber } from "../shared/format";
 import { dialogHead } from "./dialog-head";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
@@ -54,15 +56,18 @@ export interface WidgetDialogOptions {
   onClose?: () => void;
 }
 
-/** Ready-made starts for a new query widget. */
-const PRESETS: { label: string; body: string; settings: Record<string, string> }[] = [
-  { label: "Todo", body: "is:open", settings: { title: "Todo" } },
-  { label: "This week", body: "is:open due<=today+7", settings: { title: "This week" } },
-  { label: "Pinned", body: "#pinned", settings: { title: "Pinned", show: "notes", sort: "name" } },
-  { label: "Recently changed", body: "is:note", settings: { title: "Recently changed", show: "notes", sort: "modified" } },
+/**
+ * Ready-made starts for a new query widget: the search (syntax, never translated) and settings,
+ * the title written in the language of the interface, as the user would write it.
+ */
+const PRESETS: { label: () => string; body: string; settings: Record<string, string> }[] = [
+  { label: () => t("widgetDialog.presetTodo"), body: "is:open", settings: {} },
+  { label: () => t("widgetDialog.presetWeek"), body: "is:open due<=today+7", settings: {} },
+  { label: () => t("widgetDialog.presetPinned"), body: "#pinned", settings: { show: "notes", sort: "name" } },
+  { label: () => t("widgetDialog.presetRecent"), body: "is:note", settings: { show: "notes", sort: "modified" } },
 ];
 
-const KIND_LABELS: Record<DialogKind, string> = { query: "Query", tags: "Tags" };
+const KIND_LABELS: Record<DialogKind, () => string> = { query: () => t("widgetDialog.kindQuery"), tags: () => t("widgetDialog.kindTags") };
 
 /** How long the form rests before the preview is drawn again. */
 const PREVIEW_DELAY_MS = 300;
@@ -143,29 +148,29 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   };
 
   // What
-  const kindButtons = DIALOG_KINDS.map((k) => h("button", { type: "button", onclick: () => setKind(k) }, KIND_LABELS[k]));
+  const kindButtons = DIALOG_KINDS.map((k) => h("button", { type: "button", onclick: () => setKind(k) }, KIND_LABELS[k]()));
   const search = h("textarea", { name: "search", rows: 2, spellcheck: "false", autocapitalize: "off", autocomplete: "off", placeholder: "#garden is:open" });
   search.value = initial.kind === "query" ? initial.body : "";
   suggestQuery(search, { widget: true });
   const tryLine = h(
     "p",
     { class: "widget-try muted" },
-    "Try",
-    ...PRESETS.map((p) => h("button", { type: "button", class: "link-button", onclick: () => preset(p) }, p.label)),
+    t("widgetDialog.try"),
+    ...PRESETS.map((p) => h("button", { type: "button", class: "link-button", onclick: () => preset(p) }, p.label())),
   );
-  const queryFields = h("div", { class: "widget-fields" }, h("label", { class: "field" }, h("span", {}, "Search"), search), tryLine);
-  const show = choiceGroup("show", "Show", [
-    ["", "All"],
-    ["notes", "Notes"],
-    ["files", "Files"],
+  const queryFields = h("div", { class: "widget-fields" }, h("label", { class: "field" }, h("span", {}, t("nav.search")), search), tryLine);
+  const show = choiceGroup("show", t("widget.show"), [
+    ["", t("widget.showAll")],
+    ["notes", t("widget.showNotes")],
+    ["files", t("widget.showFiles")],
   ]);
   const include = h("input", { type: "text", name: "include", autocapitalize: "off", autocomplete: "off", placeholder: "#garden #work", value: tags.include });
   const exclude = h("input", { type: "text", name: "exclude", autocapitalize: "off", autocomplete: "off", placeholder: "#garden/archive", value: tags.exclude });
   const tagsFields = h(
     "div",
     { class: "widget-fields" },
-    h("label", { class: "field" }, h("span", {}, "Only these tags, with those under them"), include, h("small", { class: "muted" }, "Empty: every tag.")),
-    h("label", { class: "field" }, h("span", {}, "Leave out"), exclude),
+    h("label", { class: "field" }, h("span", {}, t("widgetDialog.include")), include, h("small", { class: "muted" }, t("widgetDialog.includeEmpty"))),
+    h("label", { class: "field" }, h("span", {}, t("widgetDialog.exclude")), exclude),
   );
 
   // How it looks
@@ -173,38 +178,38 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   title.addEventListener("input", () => (put("title", title.value.trim()), update()));
   const sortQuery = choiceGroup(
     "sort",
-    "Sort",
+    t("widget.sort"),
     [
-      ["relevance", "Best match"],
-      ["name", "Name"],
-      ["modified", "Last changed"],
+      ["relevance", t("widget.sortRelevance")],
+      ["name", t("widget.sortName")],
+      ["modified", t("widget.sortModified")],
     ],
-    "Best match: by name when the search has no words.",
+    t("widgetDialog.sortHint"),
   );
-  const sortTags = choiceGroup("sort", "Sort", [
-    ["count", "Most used"],
-    ["name", "Name"],
+  const sortTags = choiceGroup("sort", t("widget.sort"), [
+    ["count", t("widget.sortCount")],
+    ["name", t("widget.sortName")],
   ]);
   // Without the setting, a note says when it changed only when sorted by it (widgets.ts).
   const changedByDefault = () => settings.sort === "modified";
   const changed = checkbox(
-    "Say when each note last changed",
+    t("widgetDialog.changed"),
     () => (settings.changed ? settings.changed === "yes" : changedByDefault()),
     (on) => put("changed", on === changedByDefault() ? "" : on ? "yes" : "no"),
   );
   const group = checkbox(
-    "Group the tasks by note",
+    t("widgetDialog.group"),
     () => settings.group === "note",
     (on) => put("group", on ? "note" : ""),
   );
   const open = choiceGroup(
     "open",
-    "Opens at",
+    t("widget.open"),
     [
-      ["top", "Top of the note"],
-      ["line", "The line found"],
+      ["top", t("widget.openTop")],
+      ["line", t("widget.openLine")],
     ],
-    "Where a row opens its note.",
+    t("widgetDialog.openHint"),
   );
   const rows = h("input", { type: "number", name: "limit", min: "1", inputmode: "numeric", class: "widget-rows-input" });
   const rowsUnit = h("span", {});
@@ -213,12 +218,12 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
     const value = rows.value.trim();
     // A number out of range is left out until it is one; the field says so.
     const valid = (/^\d+$/.test(value) && Number(value) >= (s.min ?? 1)) || value === "";
-    rows.setCustomValidity(valid ? "" : `A whole number from ${s.min ?? 1}${s.max ? ` to ${s.max}` : ""}`);
+    rows.setCustomValidity(valid ? "" : s.max ? t("widgetDialog.rowsRange", { min: s.min ?? 1, max: s.max }) : t("widgetDialog.rowsFrom", { min: s.min ?? 1 }));
     put("limit", valid && value ? String(Math.min(Number(value), s.max ?? Infinity)) : "");
     update();
   });
-  const rowsField = h("label", { class: "widget-rows" }, h("span", {}, "Show at most"), rows, rowsUnit);
-  const titleField = h("label", { class: "field" }, h("span", {}, "Title"), title);
+  const rowsField = h("label", { class: "widget-rows" }, h("span", {}, t("widgetDialog.showAtMost")), rows, rowsUnit);
+  const titleField = h("label", { class: "field" }, h("span", {}, t("widget.title")), title);
 
   const dropped = h("p", { class: "muted widget-dropped" });
   const form = h(
@@ -227,8 +232,8 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
     h(
       "section",
       { class: "widget-group", "aria-labelledby": "widget-what" },
-      h("h3", { id: "widget-what", class: "widget-group-title" }, "What"),
-      h("div", { class: "segmented widget-kind", role: "group", "aria-label": "Kind" }, ...kindButtons),
+      h("h3", { id: "widget-what", class: "widget-group-title" }, t("widgetDialog.what")),
+      h("div", { class: "segmented widget-kind", role: "group", "aria-label": t("widgetDialog.kind") }, ...kindButtons),
       queryFields,
       tagsFields,
       show.el,
@@ -236,7 +241,7 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
     h(
       "section",
       { class: "widget-group", "aria-labelledby": "widget-how" },
-      h("h3", { id: "widget-how", class: "widget-group-title" }, "How it looks"),
+      h("h3", { id: "widget-how", class: "widget-group-title" }, t("widgetDialog.how")),
       titleField,
       sortQuery.el,
       sortTags.el,
@@ -257,30 +262,30 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   const preview = h(
     "section",
     { class: "widget-dialog-preview", "aria-labelledby": "widget-preview-title" },
-    h("h3", { id: "widget-preview-title", class: "widget-group-title" }, "Preview ", previewCount),
+    h("h3", { id: "widget-preview-title", class: "widget-group-title" }, t("widgetDialog.preview"), " ", previewCount),
     previewNote,
     previewRoot,
-    h("details", { class: "widget-text" }, h("summary", { class: "fold-row" }, h("span", {}, "Text"), foldChevron()), h("pre", {}, code)),
+    h("details", { class: "widget-text" }, h("summary", { class: "fold-row" }, h("span", {}, t("widgetDialog.text")), foldChevron()), h("pre", {}, code)),
   );
 
   // On a phone, two panes: the switch, with the preview's count.
   const paneCount = h("span", { class: "widget-preview-count" });
   const paneButtons = (["settings", "preview"] as const).map((pane) =>
-    h("button", { type: "button", "aria-pressed": String(pane === "settings"), onclick: () => setPane(pane) }, pane === "settings" ? "Settings" : "Preview", pane === "preview" ? paneCount : null),
+    h("button", { type: "button", "aria-pressed": String(pane === "settings"), onclick: () => setPane(pane) }, pane === "settings" ? t("menu.settings") : t("widgetDialog.preview"), pane === "preview" ? paneCount : null),
   );
-  const panes = h("div", { class: "segmented widget-panes", role: "group", "aria-label": "Show" }, ...paneButtons);
+  const panes = h("div", { class: "segmented widget-panes", role: "group", "aria-label": t("widget.show") }, ...paneButtons);
 
-  const submit = h("button", { type: "submit", class: "primary" }, isNew ? "Insert" : "Update");
+  const submit = h("button", { type: "submit", class: "primary" }, isNew ? t("widgetDialog.insert") : t("widgetDialog.update"));
   const dialog = h(
     "dialog",
     { class: "dialog full-on-phone widget-dialog", "aria-labelledby": "widget-title", "data-pane": "settings" },
     h(
       "form",
       { class: "form widget-dialog-frame", onsubmit: (e: Event) => (e.preventDefault(), done()) },
-      dialogHead("widget-title", "Widget", () => dialog.close()),
+      dialogHead("widget-title", t("widgetDialog.title"), () => dialog.close()),
       panes,
       h("div", { class: "widget-dialog-body" }, form, preview),
-      h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), submit),
+      h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel")), submit),
     ),
   );
 
@@ -303,7 +308,7 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   // Its rows counted as it is drawn, for the panes' switch and its heading.
   const counted = new MutationObserver(() => {
     const n = previewRoot.hidden ? 0 : previewWidget.querySelectorAll("li").length;
-    const text = n ? `· ${n}` : "";
+    const text = n ? `· ${formatNumber(n)}` : "";
     previewCount.textContent = text;
     paneCount.textContent = text ? ` ${text}` : "";
   });
@@ -335,7 +340,7 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   }
 
   function preset(p: (typeof PRESETS)[number]): void {
-    settings = { ...p.settings };
+    settings = { ...p.settings, title: p.label() };
     search.value = p.body;
     fill();
     update();
@@ -344,11 +349,11 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   /** The text fields from the settings (after a change of kind or a preset). */
   function fill(): void {
     title.value = settings.title ?? "";
-    title.placeholder = kind === "tags" ? "Tags" : "A heading over the list";
+    title.placeholder = kind === "tags" ? t("widget.tagsTitleExample") : t("widgetDialog.titlePlaceholder");
     rows.value = settings.limit ?? "";
     rows.placeholder = spec(kind, "limit")?.default ?? "";
     rows.max = String(spec(kind, "limit")?.max ?? "");
-    rowsUnit.textContent = kind === "tags" ? "tags" : "rows";
+    rowsUnit.textContent = kind === "tags" ? t("widgetDialog.unitTags") : t("widgetDialog.unitRows");
   }
 
   function update(): void {
@@ -370,7 +375,7 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
       .filter(([name]) => initial.kind === kind && !useful.has(name))
       .map(([name, value]) => `${name}=${value}`);
     const gone = [...options.dropped, ...unused];
-    dropped.textContent = gone.length ? `Not used here, so dropped: ${gone.join(" ")}` : "";
+    dropped.textContent = gone.length ? t("widgetDialog.dropped", { settings: gone.join(" ") }) : "";
     dropped.hidden = !gone.length;
     const d = draft();
     code.textContent = widgetBlock(d.kind, d.settings, d.body, options.fence).join("\n");
@@ -380,7 +385,7 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
 
   function drawPreview(): void {
     const d = draft();
-    const note = d.kind === "query" && !d.body.trim() ? "Write a search to see what it finds." : !navigator.onLine ? "The preview needs the server." : "";
+    const note = d.kind === "query" && !d.body.trim() ? t("widgetDialog.writeSearch") : !navigator.onLine ? t("widgetDialog.needsServer") : "";
     previewNote.textContent = note;
     previewNote.hidden = !note;
     previewRoot.hidden = Boolean(note);

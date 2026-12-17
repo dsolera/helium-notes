@@ -4,7 +4,7 @@
  * tap, the typed part in bold, a detail (such as its number of notes) at the right. A native `<datalist>`
  * cannot be styled, and looks different in every browser.
  */
-import { formatNumber } from "../shared/format";
+import { t } from "../shared/i18n";
 import { h } from "./dom";
 import { noteFolder } from "../shared/links";
 
@@ -14,8 +14,9 @@ export interface FolderOption {
   detail?: string;
 }
 
-/** "1 note", "3 files". */
-export const count = (n: number, one: string) => `${formatNumber(n)} ${one}${n === 1 ? "" : "s"}`;
+/** "1 note", "3 files", in the interface's language. */
+export const countNotes = (n: number) => t("count.notes", { count: n });
+export const countFiles = (n: number) => t("count.files", { count: n });
 
 /** Every folder of these notes, and every folder above one, with its number of notes (those under it too), by name. */
 export function folderOptions(paths: readonly string[]): FolderOption[] {
@@ -27,7 +28,7 @@ export function folderOptions(paths: readonly string[]): FolderOption[] {
       counts.set(folder, (counts.get(folder) ?? 0) + 1);
     }
   }
-  return [...counts].map(([folder, n]) => ({ folder, detail: count(n, "note") })).sort((a, b) => a.folder.localeCompare(b.folder));
+  return [...counts].map(([folder, n]) => ({ folder, detail: countNotes(n) })).sort((a, b) => a.folder.localeCompare(b.folder));
 }
 
 /** A suggestion, with where the typed text is in it (to show in bold). */
@@ -65,7 +66,7 @@ export function suggestFolders(input: HTMLInputElement, options: FolderOption[] 
   let all: FolderOption[] = Array.isArray(options) ? options : [];
   if (!Array.isArray(options)) options.then((o) => ((all = o), input === document.activeElement && refresh()), () => {});
   const id = `folder-suggestions-${++lists}`;
-  const list = h("ul", { id, class: "suggest-list", role: "listbox", "aria-label": "Folders", hidden: true });
+  const list = h("ul", { id, class: "suggest-list", role: "listbox", "aria-label": t("suggest.folders"), hidden: true });
   // After the field's label, not inside it, so the suggestions are not part of its name.
   (input.closest("label") ?? input).after(list);
   input.setAttribute("role", "combobox");

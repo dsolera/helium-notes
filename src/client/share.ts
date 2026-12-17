@@ -6,6 +6,7 @@
  * Offline, the text becomes a quick note (quick-notes.ts); files need a connection.
  * See docs/decisions.md, "Sharing to Markling".
  */
+import { t } from "../shared/i18n";
 import { api, errorMessage, NetworkError } from "./api";
 import { withName } from "./attachment-names";
 import { h } from "./dom";
@@ -85,8 +86,8 @@ export async function keepSharedOffline(): Promise<string | null> {
   const text = sharedMarkdown(shared);
   const kept = text && wasSignedIn() && keepQuickNote(text, Date.now());
   const files = shared.files.length;
-  const lost = files ? ` ${files === 1 ? "The file was" : `The ${files} files were`} not kept: sharing files needs a connection.` : "";
-  return kept ? `What you shared is kept as a quick note, saved once the server is back.${lost}` : `Nothing was kept: sharing needs a connection.`;
+  const lost = files ? t("share.filesLost", { count: files }) : "";
+  return kept ? [t("share.keptQuick"), lost].filter(Boolean).join(" ") : t("share.nothingKept");
 }
 
 /**
@@ -95,14 +96,14 @@ export async function keepSharedOffline(): Promise<string | null> {
  * that cannot be attached is reported, with a link to the note made from the rest.
  */
 export function shareView(ctx: ViewContext): View {
-  const status = h("p", { role: "status" }, "Saving what was shared…");
+  const status = h("p", { role: "status" }, t("share.saving"));
   const content = h("section", { class: "card narrow share" }, status);
 
   void (async () => {
     const shared = await readShared();
     if (!shared) {
-      status.textContent = "Nothing was shared, or it was already saved.";
-      content.append(h("p", {}, h("a", { href: "/", "data-nav": true }, "Home")));
+      status.textContent = t("share.nothing");
+      content.append(h("p", {}, h("a", { href: "/", "data-nav": true }, t("nav.home"))));
       return;
     }
     const now = new Date();
@@ -111,14 +112,14 @@ export function shareView(ctx: ViewContext): View {
     const failed: string[] = [];
     for (const [i, picked] of shared.files.entries()) {
       const file = withName(picked, now);
-      if (shared.files.length > 1) status.textContent = `Attaching "${file.name}" (${i + 1} of ${shared.files.length})…`;
+      if (shared.files.length > 1) status.textContent = t("attach.attachingOf", { name: file.name, n: i + 1, total: shared.files.length });
       try {
         const query = `note=${encodeURIComponent(base)}&name=${encodeURIComponent(file.name)}`;
         const { name } = await api<{ name: string }>("POST", `/api/attachment?${query}`, file);
         links.push(attachmentMarkdown(name));
       } catch (err) {
         if (err instanceof NetworkError && !links.length) return offline(err);
-        failed.push(`"${file.name}": ${errorMessage(err)}`);
+        failed.push(t("attach.failedFile", { name: file.name, error: errorMessage(err) }));
       }
     }
     const text = [sharedMarkdown(shared), ...links].filter(Boolean).join("\n\n");
@@ -131,7 +132,7 @@ export function shareView(ctx: ViewContext): View {
       path = await createNumberedNote(base, quickNoteContent(text));
     } catch (err) {
       if (err instanceof NetworkError && !links.length) return offline(err);
-      status.textContent = `The note could not be saved. ${errorMessage(err)}`;
+      status.textContent = t("share.notSaved", { error: errorMessage(err) });
       return;
     }
     await clearShared();
@@ -142,10 +143,10 @@ export function shareView(ctx: ViewContext): View {
     ctx.restart();
 
     function showFailures(note: string | null): void {
-      status.textContent = note ? `Saved as "${note}", but some files could not be attached:` : failed.length ? "Nothing could be saved:" : "Nothing was shared.";
+      status.textContent = note ? t("share.savedSomeFailed", { name: note }) : failed.length ? t("share.nothingSaved") : t("share.nothingShared");
       content.append(
         h("ul", {}, ...failed.map((f) => h("li", {}, f))),
-        h("p", {}, h("a", { href: note ? noteUrl(note) : "/", "data-nav": true }, note ? "Open the note" : "Home")),
+        h("p", {}, h("a", { href: note ? noteUrl(note) : "/", "data-nav": true }, note ? t("share.openNote") : t("nav.home"))),
       );
     }
   })();
@@ -153,8 +154,8 @@ export function shareView(ctx: ViewContext): View {
   /** Lost the connection before anything was saved: the same as sharing offline. */
   async function offline(err: unknown): Promise<void> {
     status.textContent = (await keepSharedOffline()) ?? errorMessage(err);
-    content.append(h("p", {}, h("a", { href: "/", "data-nav": true }, "Home")));
+    content.append(h("p", {}, h("a", { href: "/", "data-nav": true }, t("nav.home"))));
   }
 
-  return { title: "Share", content };
+  return { title: t("share.title"), content };
 }

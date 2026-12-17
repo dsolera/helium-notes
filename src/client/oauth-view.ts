@@ -7,6 +7,7 @@
  * goes back to the app. A request that cannot be trusted (an app or address not registered) is
  * shown as an error and never sent back.
  */
+import { t, tNodes } from "../shared/i18n";
 import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
 import { passwordInput, revealablePasswordField, usernameHint, type View } from "./views";
@@ -25,7 +26,7 @@ function requestParams(): Record<string, string> {
 
 export function oauthView(): View {
   const request = requestParams();
-  const body = h("div", {}, h("p", { class: "muted" }, "Loading…"));
+  const body = h("div", {}, h("p", { class: "muted" }, t("common.loading")));
   const content = h("section", { class: "card narrow oauth-consent" }, body);
 
   void api<{ client: string; redirectHost: string; scope: "read" | "write" }>("GET", `/api/oauth/request?${new URLSearchParams(request)}`).then(
@@ -33,23 +34,23 @@ export function oauthView(): View {
     (err) => {
       const message =
         err instanceof ApiError && err.code === "mcp_off"
-          ? "Agent access is off. Turn on the MCP server in Settings → Agents and API access, then connect the app again."
+          ? t("oauth.mcpOff")
           : err instanceof ApiError && typeof err.data.message === "string"
             ? err.data.message
             : errorMessage(err);
-      body.replaceChildren(h("p", { class: "error", role: "alert" }, message), h("p", {}, h("a", { href: "/", "data-nav": true }, "Back to Markling")));
+      body.replaceChildren(h("p", { class: "error", role: "alert" }, message), h("p", {}, h("a", { href: "/", "data-nav": true }, t("oauth.back"))));
     },
   );
-  return { title: "Connect an app", content };
+  return { title: t("oauth.title"), content };
 }
 
 function consentForm(request: Record<string, string>, client: string, redirectHost: string, asked: "read" | "write"): HTMLFormElement {
-  const scope = h("select", { name: "scope" }, h("option", { value: "read" }, "Read only"), h("option", { value: "write" }, "Read and write"));
+  const scope = h("select", { name: "scope" }, h("option", { value: "read" }, t("tokens.readOnly")), h("option", { value: "write" }, t("tokens.readWrite")));
   scope.value = asked;
   const password = passwordInput("current", "current-password");
   const error = h("p", { class: "error", role: "alert" });
-  const allow = h("button", { type: "submit", class: "primary" }, "Allow");
-  const deny = h("button", { type: "button" }, "Deny");
+  const allow = h("button", { type: "submit", class: "primary" }, t("oauth.allow"));
+  const deny = h("button", { type: "button" }, t("oauth.deny"));
 
   async function answer(allowIt: boolean): Promise<void> {
     error.textContent = "";
@@ -73,11 +74,11 @@ function consentForm(request: Record<string, string>, client: string, redirectHo
   const form = h(
     "form",
     { class: "form" },
-    h("p", {}, h("strong", {}, client), " asks to use your notes through Markling's MCP server. You will then go back to ", h("strong", {}, redirectHost), "."),
-    h("p", { class: "muted" }, "Allow it only if you just connected this app yourself. It can be revoked any time in Account → Agents and API access."),
-    h("label", { class: "field" }, h("span", {}, "Access"), scope),
+    h("p", {}, ...tNodes("oauth.asks", { client: h("strong", {}, client), host: h("strong", {}, redirectHost) })),
+    h("p", { class: "muted" }, t("oauth.warning")),
+    h("label", { class: "field" }, h("span", {}, t("tokens.access")), scope),
     usernameHint(),
-    revealablePasswordField("Your password", password),
+    revealablePasswordField(t("tokens.yourPassword"), password),
     error,
     h("div", { class: "dialog-actions" }, deny, allow),
   );

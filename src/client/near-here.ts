@@ -4,6 +4,7 @@
  * The query as typed, in the address and in widgets, keeps `here`. A position is kept for two
  * minutes, so a page with several widgets, or a search typed letter by letter, asks once.
  */
+import { t } from "../shared/i18n";
 import { MessageError } from "./api";
 import { canLocate, locate, type Fix } from "./geolocation";
 import { nearValue, parseNear } from "../shared/query";
@@ -42,7 +43,7 @@ export function fillHere(query: string, place: { lat: number; lon: number }): st
 function position(): Promise<Fix> {
   if (kept && Date.now() - kept.at < KEEP_MS) return Promise.resolve(kept.fix);
   if (!canLocate()) {
-    return Promise.reject(new MessageError("near:here needs this device's location, which browsers give only to a page over HTTPS."));
+    return Promise.reject(new MessageError(t("near.needsHttps", { term: "near:here" })));
   }
   finding ??= locate(navigator.geolocation, { good: GOOD_M, timeout: TIMEOUT_MS })
     .result.then((result) => {
@@ -52,8 +53,8 @@ function position(): Promise<Fix> {
       }
       throw new MessageError(
         "error" in result && result.error === "denied"
-          ? "near:here needs this device's location: allow it in the browser's settings for this site."
-          : "Could not find this device's location for near:here. Check that location is on.",
+          ? t("near.denied", { term: "near:here" })
+          : t("near.failed", { term: "near:here" }),
       );
     })
     .finally(() => {

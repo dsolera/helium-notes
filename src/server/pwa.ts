@@ -1,5 +1,6 @@
 // The installable app (Requirements: 31): the web app manifest and the service worker, both at
 // the top of the site. See docs/decisions.md, "Installable app (PWA)".
+import { t } from "../shared/i18n";
 import { serviceWorker } from "../client/sw";
 import type { Config } from "./config";
 import { FONT_PATHS } from "./fonts";
@@ -23,7 +24,7 @@ export async function manifest(dataDir: string) {
     id: "/",
     name: "Markling",
     short_name: "Markling",
-    description: "Personal notes in plain Markdown files",
+    description: t("app.description"),
     start_url: "/",
     scope: "/",
     display: "standalone",

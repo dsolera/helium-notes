@@ -6,7 +6,8 @@ import { registerFonts } from "./fonts";
 import { bottomBar, header } from "./header";
 import { HOME_PATH } from "../shared/home";
 import { notePathFromUrl } from "../shared/links";
-import { JOURNAL_PAGE, journalInfo, journalKnownOn, openToday } from "./journal";
+import { JOURNAL_PAGE, journalInfo, journalKnownOn, onLanguageChanged, openToday } from "./journal";
+import { startLanguage } from "./appearance";
 import { showHelpDialog } from "./help";
 import { installShortcuts } from "./shortcuts";
 import { installPrint } from "./print";
@@ -275,4 +276,7 @@ installShortcuts({
   },
 });
 
-void start();
+// The interface's language first (its catalog, from this device's copy), so nothing is drawn in
+// another; drawn again if the server says another (journal.ts).
+onLanguageChanged(() => void start());
+void startLanguage().then(() => start());

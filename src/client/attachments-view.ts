@@ -8,11 +8,12 @@
  * `?show=all`, `?show=unused` or `?show=missing` opens on that list (All without it), and choosing a list
  * puts it there; the menu's Attachments row links to `?show=missing` while files are missing.
  */
+import { t } from "../shared/i18n";
 import { formatDate, formatNumber, formatSize } from "../shared/format";
 import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage } from "./api";
 import { enableWhenChanged, field, h } from "./dom";
-import { count, suggestFolders, type FolderOption } from "./folder-suggest";
+import { countFiles, suggestFolders, type FolderOption } from "./folder-suggest";
 import { showToast } from "./toast";
 import { restoreError, restoreFromBin, restoredText } from "./bin-restore";
 import { BIN_ICON, icon } from "./header";
@@ -41,10 +42,10 @@ type Sort = "name" | "size" | "modified";
 /** What the list shows: every file, the unused ones, or the missing ones. */
 type Mode = "all" | "unused" | "missing";
 
-const SORTS: [Sort, string][] = [
-  ["name", "By folder and name"],
-  ["size", "Largest first"],
-  ["modified", "Latest first"],
+const SORTS: [Sort, () => string][] = [
+  ["name", () => t("attachments.sortName")],
+  ["size", () => t("attachments.sortSize")],
+  ["modified", () => t("attachments.sortModified")],
 ];
 
 
@@ -73,18 +74,18 @@ export function attachmentsView(): View {
   const filter = h("input", {
     type: "search",
     class: "search-input",
-    placeholder: "Filter by name or folder",
-    "aria-label": "Filter by name or folder",
+    placeholder: t("attachments.filter"),
+    "aria-label": t("attachments.filter"),
     autocapitalize: "off",
     spellcheck: "false",
     enterkeyhint: "search",
   });
-  const allButton = h("button", { type: "button", "aria-pressed": "true" }, "All");
-  const unusedButton = h("button", { type: "button", "aria-pressed": "false" }, "Unused");
-  const missingButton = h("button", { type: "button", "aria-pressed": "false" }, "Missing");
-  const sortSelect = h("select", { class: "attachment-sort", "aria-label": "Sort" }, ...SORTS.map(([v, label]) => h("option", { value: v }, label)));
-  const summary = h("p", { class: "search-status muted", role: "status" }, "Loading…");
-  const list = h("ul", { class: "item-list attachment-list", "aria-label": "Attachments" });
+  const allButton = h("button", { type: "button", "aria-pressed": "true" }, t("attachments.all"));
+  const unusedButton = h("button", { type: "button", "aria-pressed": "false" }, t("attachments.unused"));
+  const missingButton = h("button", { type: "button", "aria-pressed": "false" }, t("attachments.missing"));
+  const sortSelect = h("select", { class: "attachment-sort", "aria-label": t("widget.sort") }, ...SORTS.map(([v, label]) => h("option", { value: v }, label())));
+  const summary = h("p", { class: "search-status muted", role: "status" }, t("common.loading"));
+  const list = h("ul", { class: "item-list attachment-list", "aria-label": t("attachments.title") });
 
   /** Which list the buttons show as chosen. */
   function markMode(value: Mode): void {
@@ -147,9 +148,9 @@ export function attachmentsView(): View {
     const unused = files.filter((f) => f.usedIn.length === 0);
     const words = filter.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const matches = (f: { path: string }) => words.every((w) => f.path.toLowerCase().includes(w));
-    unusedButton.textContent = `Unused (${unused.length})`;
-    allButton.textContent = `All (${files.length})`;
-    missingButton.textContent = `Missing (${missing.length})`;
+    unusedButton.textContent = t("attachments.unusedCount", { count: unused.length });
+    allButton.textContent = t("attachments.allCount", { count: files.length });
+    missingButton.textContent = t("attachments.missingCount", { count: missing.length });
     if (mode === "missing") return showMissing(missing.filter(matches));
     const shown = (mode === "unused" ? unused : files).filter(matches);
     const order: Record<Sort, (a: Attachment, b: Attachment) => number> = {
@@ -160,9 +161,10 @@ export function attachmentsView(): View {
     shown.sort(order[sort]);
     const total = (list: Attachment[]) => formatSize(list.reduce((sum, f) => sum + f.size, 0));
     summary.textContent = !files.length
-      ? "No attachments yet. Files attached to notes, and any other file in the notes folder, show up here."
-      : `${files.length} ${files.length === 1 ? "file" : "files"}, ${total(files)}` +
-        (unused.length ? `. ${unused.length} unused, ${total(unused)}.` : ". Every file is used.");
+      ? t("attachments.none")
+      : unused.length
+        ? t("attachments.summaryUnused", { files: countFiles(files.length), size: total(files), unused: t("attachments.unusedSize", { count: unused.length, size: total(unused) }) })
+        : t("attachments.summaryAllUsed", { files: countFiles(files.length), size: total(files) });
     list.replaceChildren(
       ...shown.map((file) =>
         h(
@@ -189,15 +191,15 @@ export function attachmentsView(): View {
                 { class: "item-text" },
                 `${formatSize(file.size)} · `,
                 file.usedIn.length
-                  ? `Used in ${file.usedIn.map((n) => n.name).join(", ")}`
-                  : h("span", { class: "attachment-unused" }, "Unused"),
+                  ? t("attachments.usedIn", { notes: file.usedIn.map((n) => n.name).join(", ") })
+                  : h("span", { class: "attachment-unused" }, t("attachments.unused")),
               ),
             ),
           ),
         ),
       ),
     );
-    if (files.length && !shown.length) list.append(h("li", { class: "muted attachment-none" }, "No file matches."));
+    if (files.length && !shown.length) list.append(h("li", { class: "muted attachment-none" }, t("attachments.noMatch")));
   }
 
   /**
@@ -208,8 +210,8 @@ export function attachmentsView(): View {
   function showMissing(shown: MissingFile[]): void {
     const notes = new Set(missing.flatMap((f) => f.usedIn.map((n) => n.path))).size;
     summary.textContent = !missing.length
-      ? "No missing files: every image and file linked from a note is there."
-      : `${formatNumber(missing.length)} missing ${missing.length === 1 ? "file" : "files"}, linked from ${formatNumber(notes)} ${notes === 1 ? "note" : "notes"}. Open a note to fix its link, or put the file back.`;
+      ? t("attachments.noMissing")
+      : t("attachments.missingSummary", { files: t("attachments.missingFiles", { count: missing.length }), notes: t("attachments.linkedFromNotes", { count: notes }) });
     shown.sort((a, b) => a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name));
     list.replaceChildren(
       ...shown.map((file) =>
@@ -228,7 +230,7 @@ export function attachmentsView(): View {
               h(
                 "span",
                 { class: "item-text attachment-links" },
-                h("span", {}, "Linked from"),
+                h("span", {}, t("footer.linkedFrom")),
                 ...file.usedIn.map((n) => h("a", { href: `${noteUrl(n.path)}#L${n.line + 1}`, "data-nav": true, title: n.path }, n.name)),
               ),
             ),
@@ -236,7 +238,7 @@ export function attachmentsView(): View {
         ),
       ),
     );
-    if (missing.length && !shown.length) list.append(h("li", { class: "muted attachment-none" }, "No file matches."));
+    if (missing.length && !shown.length) list.append(h("li", { class: "muted attachment-none" }, t("attachments.noMatch")));
   }
 
   /** One file: preview, details, the notes using it, and Rename, move or delete. */
@@ -248,7 +250,7 @@ export function attachmentsView(): View {
       type: "text",
       name: "folder",
       value: file.folder,
-      placeholder: "top of the notes folder",
+      placeholder: t("common.topFolder"),
       autocapitalize: "sentences",
       spellcheck: "false",
       enterkeyhint: "done",
@@ -262,11 +264,11 @@ export function attachmentsView(): View {
       .map((f) => attachmentsFolderOf(f));
     const folders: FolderOption[] = [...new Set([...inFolder.keys(), ...missing])]
       .sort((a, b) => a.localeCompare(b))
-      .map((f) => ({ folder: f, ...(inFolder.has(f) ? { detail: count(inFolder.get(f)!, "file") } : {}) }));
+      .map((f) => ({ folder: f, ...(inFolder.has(f) ? { detail: countFiles(inFolder.get(f)!) } : {}) }));
     const error = h("p", { class: "error", role: "alert" });
-    const submit = h("button", { type: "submit", class: "primary" }, "Rename");
+    const submit = h("button", { type: "submit", class: "primary" }, t("rename.rename"));
     // Rename and Cancel only once the name or folder is changed (× closes it as it is).
-    const cancel = h("button", { type: "button", onclick: () => dialog.close() }, "Cancel");
+    const cancel = h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel"));
     const changed = enableWhenChanged([{ input: name }, { input: folder, normalize: (v) => v.trim().replace(/^\/+|\/+$/g, "") }], [submit, cancel]);
     const used = file.usedIn.length;
     const dialog = h(
@@ -280,14 +282,15 @@ export function attachmentsView(): View {
         h(
           "p",
           { class: "muted attachment-details" },
-          `${formatSize(file.size)}, changed ${formatDate(file.modified)}. `,
-          h("a", { href: fileUrl(file.path), target: "_blank", rel: "noopener" }, "Open"),
+          t("attachments.sizeChanged", { size: formatSize(file.size), date: formatDate(file.modified) }),
+          " ",
+          h("a", { href: fileUrl(file.path), target: "_blank", rel: "noopener" }, t("attachments.open")),
         ),
         used
           ? h(
               "div",
               { class: "attachment-used" },
-              h("p", {}, `Used in ${used} ${used === 1 ? "note" : "notes"}:`),
+              h("p", {}, t("attachments.usedInCount", { count: used })),
               h(
                 "ul",
                 {},
@@ -301,9 +304,9 @@ export function attachmentsView(): View {
                 ),
               ),
             )
-          : h("p", { class: "attachment-unused-note" }, "No note uses it."),
-        field("Name", name),
-        field("Folder", folder),
+          : h("p", { class: "attachment-unused-note" }, t("attachments.noNoteUses")),
+        field(t("rename.name"), name),
+        field(t("rename.folder"), folder),
         error,
         h(
           "div",
@@ -313,8 +316,8 @@ export function attachmentsView(): View {
             {
               type: "button",
               class: "danger icon-only dialog-aside",
-              "aria-label": "Delete file…",
-              title: "Delete file…",
+              "aria-label": t("attachments.deleteButton"),
+              title: t("attachments.deleteButton"),
               onclick: () => (dialog.close(), confirmDelete(file)),
             },
             icon(BIN_ICON),
@@ -329,12 +332,12 @@ export function attachmentsView(): View {
     async function rename(): Promise<void> {
       const newName = name.value.trim();
       const newFolder = folder.value.trim().replace(/^\/+|\/+$/g, "");
-      if (!newName) return void (error.textContent = "The name cannot be empty.");
-      if (newName.includes("/")) return void (error.textContent = "A name cannot contain /: to move the file, change its folder.");
+      if (!newName) return void (error.textContent = t("rename.emptyName"));
+      if (newName.includes("/")) return void (error.textContent = t("attachments.slashInName"));
       if (newName.startsWith(".") || newFolder.split("/").some((s) => s.startsWith("."))) {
-        return void (error.textContent = "Names starting with a dot are hidden from Markling.");
+        return void (error.textContent = t("rename.dotName"));
       }
-      if (/\.md$/i.test(newName)) return void (error.textContent = "A .md file would become a note: choose another extension.");
+      if (/\.md$/i.test(newName)) return void (error.textContent = t("attachments.mdName"));
       const to = newFolder ? `${newFolder}/${newName}` : newName;
       if (to === file.path) return void dialog.close();
       submit.disabled = true;
@@ -343,19 +346,23 @@ export function attachmentsView(): View {
         const result = await api<{ path: string; updated: string[] }>("POST", "/api/attachment/rename", { path: file.path, to });
         dialog.close();
         const n = result.updated.length;
-        const what = noteFolder(result.path) === file.folder ? "Renamed" : newName === file.name ? "Moved" : "Renamed and moved";
-        notice(n ? `${what} "${file.name}". Links updated in ${n} ${n === 1 ? "note" : "notes"}.` : `${what} "${file.name}".`);
+        const what = noteFolder(result.path) === file.folder ? "renamed" : newName === file.name ? "moved" : "renamedMoved";
+        const done =
+          what === "renamed" ? t("attachments.renamed", { name: file.name }) : what === "moved" ? t("attachments.moved", { name: file.name }) : t("attachments.renamedMoved", { name: file.name });
+        notice(n ? `${done} ${t("rename.linksUpdated", { count: n })}` : done);
         await load();
       } catch (err) {
         changed();
         const code = err instanceof ApiError ? err.code : null;
         error.textContent =
           code === "exists"
-            ? `There is already a file called "${newName}" ${newFolder ? `in ${newFolder}` : "at the top of the notes folder"}.`
+            ? newFolder
+              ? t("attachments.existsIn", { name: newName, folder: newFolder })
+              : t("attachments.existsTop", { name: newName })
             : code === "invalid_name"
-              ? 'Markling cannot use that name. Avoid < > : " | ? * and names starting with a dot.'
+              ? t("attachments.invalidName", { characters: '< > : " | ? *' })
               : code === "not_found"
-                ? "This file is no longer there: it was deleted or moved somewhere else."
+                ? t("attachments.notFound")
                 : errorMessage(err);
       }
     }
@@ -381,24 +388,19 @@ export function attachmentsView(): View {
   function confirmDelete(file: Attachment): void {
     const used = file.usedIn.length;
     const error = h("p", { class: "error", role: "alert" });
-    const remove = h("button", { type: "button", class: "danger" }, "Delete");
+    const remove = h("button", { type: "button", class: "danger" }, t("delete.delete"));
     const dialog = h(
       "dialog",
       { class: "dialog confirm-dialog", "aria-labelledby": "delete-file-title", "aria-describedby": "delete-file-text" },
-      h("h2", { id: "delete-file-title" }, "Delete this file?"),
+      h("h2", { id: "delete-file-title" }, t("attachments.deleteTitle")),
       h(
         "div",
         { id: "delete-file-text" },
-        h("p", {}, `"${file.name}"${file.folder ? ` in ${file.folder}` : ""} will be moved to the bin.`),
-        used > 0 &&
-          h(
-            "p",
-            {},
-            `${used} ${used === 1 ? "note uses" : "notes use"} it (${file.usedIn.map((n) => n.name).join(", ")}). ${used === 1 ? "Its link" : "Their links"} will show as missing.`,
-          ),
+        h("p", {}, t("delete.toBin", { note: file.folder ? t("delete.nameInFolder", { name: file.name, folder: file.folder }) : t("delete.name", { name: file.name }) })),
+        used > 0 && h("p", {}, t("attachments.usedBy", { count: used, notes: file.usedIn.map((n) => n.name).join(", ") })),
       ),
       error,
-      h("div", { class: "dialog-actions" }, h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, "Cancel"), remove),
+      h("div", { class: "dialog-actions" }, h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, t("common.cancel")), remove),
     );
     remove.addEventListener("click", async () => {
       remove.disabled = true;
@@ -408,12 +410,12 @@ export function attachmentsView(): View {
         dialog.close();
         banner.replaceChildren();
         // Undo: back from the bin (Requirements: 47).
-        showToast(`Deleted "${file.name}".`, bin ? { action: { label: "Undo", run: () => void undo(bin) } } : {});
+        showToast(t("delete.deleted", { note: t("delete.name", { name: file.name }) }), bin ? { action: { label: t("common.undo"), run: () => void undo(bin) } } : {});
         await load();
       } catch (err) {
         remove.disabled = false;
         error.textContent =
-          err instanceof ApiError && err.code === "not_found" ? "This file is no longer there: it was deleted or moved somewhere else." : errorMessage(err);
+          err instanceof ApiError && err.code === "not_found" ? t("attachments.notFound") : errorMessage(err);
       }
     });
     dialog.addEventListener("close", () => dialog.remove());
@@ -426,7 +428,7 @@ export function attachmentsView(): View {
     { class: "attachments" },
     banner,
     h("div", { class: "search-form" }, filter),
-    h("div", { class: "attachment-controls" }, h("div", { class: "segmented", role: "group", "aria-label": "Show" }, allButton, unusedButton, missingButton), sortSelect),
+    h("div", { class: "attachment-controls" }, h("div", { class: "segmented", role: "group", "aria-label": t("widget.show") }, allButton, unusedButton, missingButton), sortSelect),
     summary,
     list,
   );
@@ -441,8 +443,8 @@ export function attachmentsView(): View {
     else if (missing.some((f) => f.path === wanted)) {
       filter.value = wanted;
       setMode("missing");
-    } else notice(`"${wanted}" is no longer there: it was deleted or moved somewhere else.`, "error");
+    } else notice(t("attachments.wantedGone", { name: wanted }), "error");
   });
 
-  return { title: "Attachments", content };
+  return { title: t("attachments.title"), content };
 }

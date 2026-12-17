@@ -2,7 +2,7 @@ import { api } from "./api";
 import { setMapsUrl } from "./maps";
 import { setDiagramsOn } from "./diagram-switch";
 import { setMathOn } from "./math-switch";
-import { setFont, setFormatChoice, setPalette } from "./appearance";
+import { setFont, setFormatChoice, setLanguageChoice, setPalette } from "./appearance";
 import { noteUrl } from "../shared/links";
 import { editWhenOpened } from "./edit-next";
 import { localDate } from "../shared/values";
@@ -31,9 +31,18 @@ export interface JournalInfo {
   palette?: string;
   /** The app's font (`appearance.font`), kept by appearance.ts. */
   font?: string;
+  /** The interface's language (`appearance.language`), kept by appearance.ts. */
+  language?: string;
   /** How dates and numbers are shown (`appearance.dates`, `appearance.numbers`), kept by appearance.ts. */
   dates?: string;
   numbers?: string;
+}
+
+/** Called when the server's answer changed the language (main.ts draws the page again). */
+let languageChanged: (() => void) | null = null;
+
+export function onLanguageChanged(run: () => void): void {
+  languageChanged = run;
 }
 
 /** The last answer, for the Today button's highlight, and if the server cannot be asked. */
@@ -79,6 +88,8 @@ export async function journalInfo(): Promise<JournalInfo> {
     setPalette(known.palette);
     setFont(known.font);
     setFormatChoice(known.dates, known.numbers);
+    // Another language than this device's copy: the page is drawn again in it.
+    if (await setLanguageChoice(known.language)) languageChanged?.();
   } catch {
     known = { folder: known?.folder ?? null, today: localDate(new Date()) };
   }

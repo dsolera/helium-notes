@@ -3,8 +3,8 @@ import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ensureDataDirs } from "./storage";
-import { HOME_GUIDE } from "../shared/home";
-import { BLANK_TEMPLATE, JOURNAL_TEMPLATE } from "./templates";
+import { homeGuide } from "../shared/home";
+import { BLANK_TEMPLATE, journalTemplate } from "./templates";
 import { DEFAULT_CONFIG, ignoreTest, readSettings } from "./settings";
 import { DEFAULT_MAPS_URL } from "../shared/location";
 
@@ -16,9 +16,9 @@ test("first start: the notes folder with Home.md, and templates with Default.md 
   await ensureDataDirs(dataDir);
   expect((await readdir(dataDir)).sort()).toEqual(["config.yaml", "notes", "templates"]);
   expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe(DEFAULT_CONFIG);
-  expect(await readFile(join(dataDir, "notes", "Home.md"), "utf8")).toBe(HOME_GUIDE);
+  expect(await readFile(join(dataDir, "notes", "Home.md"), "utf8")).toBe(homeGuide());
   expect(await readFile(join(dataDir, "templates", "Default.md"), "utf8")).toBe(BLANK_TEMPLATE);
-  expect(await readFile(join(dataDir, "templates", "Journal.md"), "utf8")).toBe(JOURNAL_TEMPLATE);
+  expect(await readFile(join(dataDir, "templates", "Journal.md"), "utf8")).toBe(journalTemplate());
 });
 
 test("later starts: templates deleted on purpose stay deleted, and nothing is overwritten", async () => {
@@ -40,7 +40,7 @@ test("first start with a notes folder Docker made for a mounted volume: Home.md 
   await mkdir(join(dataDir, "notes", "Shared"), { recursive: true });
   await writeFile(join(dataDir, "notes", "Shared", "Groceries.md"), "Milk.\n");
   await ensureDataDirs(dataDir);
-  expect(await readFile(join(dataDir, "notes", "Home.md"), "utf8")).toBe(HOME_GUIDE);
+  expect(await readFile(join(dataDir, "notes", "Home.md"), "utf8")).toBe(homeGuide());
 });
 
 test("a notes folder the server cannot write to is refused at once", async () => {
@@ -67,7 +67,7 @@ test("config.yaml: written again when missing, as the default changes nothing: t
   await ensureDataDirs(dataDir);
   expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe(DEFAULT_CONFIG);
   const warnings: string[] = [];
-  expect(await readSettings(dataDir, (m) => warnings.push(m))).toEqual({ palette: "slate", font: "argon", dates: "iso", numbers: "plain", journalFolder: null, ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", remindMinutes: 0, mermaidEnabled: false, mathEnabled: false, mcpEnabled: false, restEnabled: false, historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000, binKeepMs: 30 * 86_400_000 });
+  expect(await readSettings(dataDir, (m) => warnings.push(m))).toEqual({ palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain", journalFolder: null, ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", remindMinutes: 0, mermaidEnabled: false, mathEnabled: false, mcpEnabled: false, restEnabled: false, historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000, binKeepMs: 30 * 86_400_000 });
   expect(warnings).toEqual([]);
 });
 
@@ -75,17 +75,17 @@ test("config.yaml: an existing one is never overwritten", async () => {
   await writeFile(join(dataDir, "config.yaml"), "journal:\n  folder: Diary\n");
   await ensureDataDirs(dataDir);
   expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe("journal:\n  folder: Diary\n");
-  expect(await readSettings(dataDir)).toEqual({ palette: "slate", font: "argon", dates: "iso", numbers: "plain", journalFolder: "Diary", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", remindMinutes: 0, mermaidEnabled: false, mathEnabled: false, mcpEnabled: false, restEnabled: false, historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000, binKeepMs: 30 * 86_400_000 });
+  expect(await readSettings(dataDir)).toEqual({ palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain", journalFolder: "Diary", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", remindMinutes: 0, mermaidEnabled: false, mathEnabled: false, mcpEnabled: false, restEnabled: false, historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000, binKeepMs: 30 * 86_400_000 });
 });
 
 test("config.yaml: the commented-out journal lines, uncommented, turn the journal on", async () => {
   await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(journal:|  folder:)/gm, "$1"));
-  expect(await readSettings(dataDir)).toEqual({ palette: "slate", font: "argon", dates: "iso", numbers: "plain", journalFolder: "Journal", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", remindMinutes: 0, mermaidEnabled: false, mathEnabled: false, mcpEnabled: false, restEnabled: false, historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000, binKeepMs: 30 * 86_400_000 });
+  expect(await readSettings(dataDir)).toEqual({ palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain", journalFolder: "Journal", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", remindMinutes: 0, mermaidEnabled: false, mathEnabled: false, mcpEnabled: false, restEnabled: false, historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000, binKeepMs: 30 * 86_400_000 });
 });
 
 test("config.yaml: the commented-out ignore lines, uncommented, replace the default list", async () => {
   await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(ignore:|  - )/gm, "$1"));
-  expect(await readSettings(dataDir)).toEqual({ palette: "slate", font: "argon", dates: "iso", numbers: "plain", journalFolder: null, ignore: ["@eaDir", "#recycle", "*.tmp"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", remindMinutes: 0, mermaidEnabled: false, mathEnabled: false, mcpEnabled: false, restEnabled: false, historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000, binKeepMs: 30 * 86_400_000 });
+  expect(await readSettings(dataDir)).toEqual({ palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain", journalFolder: null, ignore: ["@eaDir", "#recycle", "*.tmp"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", remindMinutes: 0, mermaidEnabled: false, mathEnabled: false, mcpEnabled: false, restEnabled: false, historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000, binKeepMs: 30 * 86_400_000 });
 });
 
 test("config.yaml: ignore, set empty, skips only dot names; invalid, keeps the default with a warning", async () => {

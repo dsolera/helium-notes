@@ -36,7 +36,9 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { CONFIG_OPTIONS, DEFAULT_IGNORE, DEFAULT_NOTIFY_TIME, optionsFromYaml, type ConfigKey, type ConfigValues, type FontName, type Palette } from "../shared/config-options";
-import type { DateFormat, NumberFormat } from "../shared/format";
+import { setFormats, type DateFormat, type NumberFormat } from "../shared/format";
+import { setLanguage } from "../shared/i18n";
+import { loadTranslation } from "../shared/i18n/languages";
 import { matchFolders } from "./folders";
 
 export { DEFAULT_IGNORE, DEFAULT_NOTIFY_TIME };
@@ -61,6 +63,8 @@ export interface Settings {
   palette: Palette;
   /** The app's one font on every device (`appearance.font`). */
   font: FontName;
+  /** The interface's language tag (`appearance.language`). */
+  language: string;
   /** How dates and numbers are shown on every device (`appearance.dates`, `appearance.numbers`). */
   dates: DateFormat;
   numbers: NumberFormat;
@@ -154,6 +158,20 @@ export function parseConfig(text: string | null): ConfigReading {
   return { error, options };
 }
 
+/** The language the server's texts are in now (notifications, messages the app shows); null before the first read. */
+let languageInUse: string | null = null;
+
+/**
+ * Puts the server's texts in `tag`'s language, and its local forms of dates and numbers, when it
+ * changed (Requirements: 54). The server's log stays English: it never goes through the catalog.
+ */
+async function useLanguage(tag: string): Promise<void> {
+  if (tag === languageInUse) return;
+  setLanguage(tag, await loadTranslation(tag));
+  setFormats({ locale: tag });
+  languageInUse = tag;
+}
+
 export async function readSettings(dataDir: string, log: (message: string) => void = console.warn): Promise<Settings> {
   const { error, options } = parseConfig(await readConfigText(dataDir));
   if (error) warn(`${CONFIG_FILE} is not valid YAML, using the defaults: ${error}`, log);
@@ -161,6 +179,7 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
     const invalid = options[option.key].invalid;
     if (invalid) warn(`${CONFIG_FILE}: ${invalid}`, log);
   }
+  await useLanguage(options["appearance.language"].value);
   let journalFolder = options["journal.folder"].value;
   // Spelt as the folder already there in another case (`Journal` for `journal`), where entries are saved.
   if (journalFolder) journalFolder = (await matchFolders(join(dataDir, "notes"), `${journalFolder}/x`)).slice(0, -2);
@@ -168,6 +187,7 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
   return {
     palette: options["appearance.palette"].value,
     font: options["appearance.font"].value,
+    language: options["appearance.language"].value,
     dates: options["appearance.dates"].value,
     numbers: options["appearance.numbers"].value,
     journalFolder,

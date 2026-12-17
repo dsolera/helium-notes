@@ -5,6 +5,7 @@
  * name, or a set that cannot be loaded (offline before its first use), shows the text as written,
  * underlined, with the reason on hover.
  */
+import { t } from "../shared/i18n";
 import { iconPrefix, iconProblem, iconSet, iconSvg, iconText } from "../shared/icons";
 
 export function drawIcons(root: HTMLElement): void {
@@ -34,7 +35,7 @@ export function drawIcons(root: HTMLElement): void {
       () => {
         for (const span of spans) {
           asText(span);
-          span.title = "Icon not loaded: offline";
+          span.title = t("icons.notLoaded");
         }
       },
     );

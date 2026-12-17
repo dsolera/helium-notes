@@ -10,6 +10,8 @@
  * While files are dragged over a page (not over the editor, which attaches them), an outline
  * says what a drop does; a drop never makes the browser leave Markling to open the file.
  */
+import { formatSize } from "../shared/format";
+import { joinList, t } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { field, h } from "./dom";
@@ -91,7 +93,7 @@ export function showNoteFromFileDialog(ctx: ViewContext, picked: File[], options
   const tooLarge = picked.filter((f) => f.size > MAX_NOTE_BYTES);
   const files = picked.filter((f) => f.size <= MAX_NOTE_BYTES);
   if (!files.length) {
-    showToast(`${tooLarge.map((f) => `"${f.name}"`).join(", ")} ${tooLarge.length === 1 ? "is" : "are"} too large for a note (5 MB at most).`);
+    showToast(t("drop.tooLarge", { count: tooLarge.length, names: joinList(tooLarge.map((f) => t("delete.name", { name: f.name }))), size: formatSize(MAX_NOTE_BYTES) }));
     options.onClose?.();
     return;
   }
@@ -101,7 +103,7 @@ export function showNoteFromFileDialog(ctx: ViewContext, picked: File[], options
     type: "text",
     name: "folder",
     value: options.folder,
-    placeholder: "top of the notes folder",
+    placeholder: t("common.topFolder"),
     autocapitalize: "sentences",
     spellcheck: "false",
     enterkeyhint: "done",
@@ -131,16 +133,19 @@ export function showNoteFromFileDialog(ctx: ViewContext, picked: File[], options
       used.add((folder() ? `${folder()}/${name}` : name).toLowerCase());
       row.proposed = name;
       row.input.value = name;
-      row.hint.textContent = name === original ? "" : `A note called "${original}" is there already.`;
+      row.hint.textContent = name === original ? "" : t("drop.taken", { name: original });
     }
   }
   folderInput.addEventListener("input", propose);
 
   const error = h("p", { class: "error", role: "alert" });
-  const createLabel = files.length === 1 ? "Create" : `Create ${files.length}`;
-  const submit = h("button", { type: "submit", class: "primary" }, options.link ? `${createLabel} and link` : createLabel);
-  const insert =
-    options.insert && h("button", { type: "button", onclick: () => void insertHere() }, "Insert here");
+  const n = files.length;
+  const submit = h(
+    "button",
+    { type: "submit", class: "primary" },
+    options.link ? (n === 1 ? t("drop.createLink") : t("drop.createLinkN", { count: n })) : n === 1 ? t("templates.create") : t("drop.createN", { count: n }),
+  );
+  const insert = options.insert && h("button", { type: "button", onclick: () => void insertHere() }, t("drop.insertHere"));
   const single = files.length === 1;
   const dialog = h(
     "dialog",
@@ -148,20 +153,29 @@ export function showNoteFromFileDialog(ctx: ViewContext, picked: File[], options
     h(
       "form",
       { class: "form", onsubmit: (e: Event) => (e.preventDefault(), void create()) },
-      dialogHead("note-file-title", single ? "New note from file" : `New notes from ${files.length} files`, () => dialog.close()),
+      dialogHead("note-file-title", single ? t("drop.title") : t("drop.titleN", { count: files.length }), () => dialog.close()),
       h(
         "p",
         { class: "muted" },
-        single ? `"${files[0]!.name}" becomes a note with its text` : "Each file becomes a note with its text",
-        options.link ? (single ? ", linked here." : ", each linked here.") : ".",
-        options.insert ? ` Or insert ${single ? "its" : "their"} text here instead.` : "",
+        [
+          single
+            ? options.link
+              ? t("drop.becomesLinked", { name: files[0]!.name })
+              : t("drop.becomes", { name: files[0]!.name })
+            : options.link
+              ? t("drop.eachBecomesLinked")
+              : t("drop.eachBecomes"),
+          options.insert ? (single ? t("drop.orInsertIts") : t("drop.orInsertTheir")) : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
       ),
-      ...rows.map((row) => h("div", {}, field(single ? "Name" : row.file.name, row.input), row.hint)),
-      field("Folder", folderInput),
+      ...rows.map((row) => h("div", {}, field(single ? t("rename.name") : row.file.name, row.input), row.hint)),
+      field(t("rename.folder"), folderInput),
       tooLarge.length > 0 &&
-        h("p", { class: "muted" }, `Left out, too large for a note (5 MB at most): ${tooLarge.map((f) => `"${f.name}"`).join(", ")}.`),
+        h("p", { class: "muted" }, t("drop.leftOut", { size: formatSize(MAX_NOTE_BYTES), names: joinList(tooLarge.map((f) => t("delete.name", { name: f.name }))) })),
       error,
-      h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), insert || null, submit),
+      h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel")), insert || null, submit),
     ),
   );
   dialog.addEventListener("close", () => {
@@ -195,7 +209,7 @@ export function showNoteFromFileDialog(ctx: ViewContext, picked: File[], options
       dialog.close();
     } catch (err) {
       busy(false);
-      error.textContent = `The file could not be read: ${err instanceof Error ? err.message : err}`;
+      error.textContent = t("drop.unreadable", { error: err instanceof Error ? err.message : String(err) });
     }
   }
 
@@ -205,15 +219,15 @@ export function showNoteFromFileDialog(ctx: ViewContext, picked: File[], options
   async function create(): Promise<void> {
     error.textContent = "";
     const where = folder();
-    if (where.split("/").some((s) => s.startsWith("."))) return void (error.textContent = "Names starting with a dot are hidden from Markling.");
+    if (where.split("/").some((s) => s.startsWith("."))) return void (error.textContent = t("rename.dotName"));
     for (const row of rows) {
       const name = row.input.value.trim();
       const problem = !name
-        ? "The name cannot be empty."
+        ? t("rename.emptyName")
         : name.includes("/")
-          ? "A name cannot contain /: put the folder in Folder."
+          ? t("drop.slashInName")
           : name.startsWith(".")
-            ? "Names starting with a dot are hidden from Markling."
+            ? t("rename.dotName")
             : null;
       if (problem) {
         row.hint.textContent = problem;
@@ -252,13 +266,13 @@ export function showNoteFromFileDialog(ctx: ViewContext, picked: File[], options
       const failed = rows[0]?.file.name ?? "";
       error.textContent =
         err instanceof NetworkError
-          ? "Markling cannot reach the server: try again once connected."
+          ? t("drop.offline")
           : err instanceof ApiError && err.code === "invalid_path"
-            ? `Markling cannot use the name for "${failed}".`
+            ? t("drop.invalidName", { name: failed })
             : err instanceof ApiError && err.code === "too_large"
-              ? `"${failed}" is too large for a note (5 MB at most).`
-              : `"${failed}": ${errorMessage(err)}`;
-      if (created.length) showToast(`Created ${created.length} ${created.length === 1 ? "note" : "notes"}; the others were not.`);
+              ? t("drop.tooLarge", { count: 1, names: t("delete.name", { name: failed }), size: formatSize(MAX_NOTE_BYTES) })
+              : t("attach.failedFile", { name: failed, error: errorMessage(err) });
+      if (created.length) showToast(t("drop.someCreated", { count: created.length }));
       return;
     }
     dialog.close();
@@ -268,11 +282,13 @@ export function showNoteFromFileDialog(ctx: ViewContext, picked: File[], options
       const all = known ? [...known, ...created] : null;
       const links = created.map((p) => `[[${all ? shortestWikilink(p, options.link!.from, all) : p}]]`);
       options.link.insert(links.join("\n"), links.length > 1);
-      showToast(created.length === 1 ? `Created "${created[0]}" and linked it here.` : `Created ${created.length} notes and linked them here.`);
+      showToast(created.length === 1 ? t("drop.createdLinked", { name: created[0]! }) : t("drop.createdLinkedN", { count: created.length }));
     } else if (created.length === 1) ctx.navigate(noteUrl(created[0]!));
     else {
       const first = created[0]!;
-      showToast(`Created ${created.length} notes${where ? ` in ${where}` : ""}.`, { action: { label: "Open", run: () => ctx.navigate(noteUrl(first)) } });
+      showToast(where ? t("drop.createdIn", { count: created.length, folder: where }) : t("drop.created", { count: created.length }), {
+        action: { label: t("attachments.open"), run: () => ctx.navigate(noteUrl(first)) },
+      });
     }
   }
 
@@ -310,7 +326,7 @@ function overEditor(event: DragEvent): boolean {
  * the browser open the file instead of the app.
  */
 export function watchNoteDrops(ctx: ViewContext, signedIn: () => boolean): void {
-  const overlay = h("div", { class: "drop-overlay", "aria-hidden": "true" }, h("p", {}, "Drop a Markdown file to create a note, or a ZIP file to import"));
+  const overlay = h("div", { class: "drop-overlay", "aria-hidden": "true" }, h("p", {}, t("drop.overlay")));
   let depth = 0;
   const hide = () => {
     depth = 0;
@@ -345,8 +361,8 @@ export function watchNoteDrops(ctx: ViewContext, signedIn: () => boolean): void 
     if (notes.length + zips.length < files.length) {
       showToast(
         notes.length + zips.length
-          ? "Only Markdown and ZIP files are taken here. To attach the others, drop them into a note being edited."
-          : "To attach a file, drop it into a note being edited. Markdown (.md) files dropped here become notes; ZIP files can be imported.",
+          ? t("drop.onlyMdZip")
+          : t("drop.attachInEditor"),
       );
     }
     const open = notePathFromUrl(location.pathname);

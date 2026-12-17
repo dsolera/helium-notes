@@ -4,6 +4,7 @@
  * this device, and sends today's one now to every device that has them on (Send now). The server
  * sends them (server/push.ts); the service worker shows them (sw.ts).
  */
+import { t } from "../shared/i18n";
 import { api, errorMessage, MessageError } from "./api";
 import { h } from "./dom";
 import { note, row } from "./rows";
@@ -20,13 +21,13 @@ interface PushInfo {
 
 /** Why this device cannot get notifications, or null when it can. */
 function unsupported(installed: boolean): string | null {
-  if (!window.isSecureContext) return "Needs HTTPS: open Markling at its https:// address to turn them on here.";
+  if (!window.isSecureContext) return t("push.needsHttps");
   const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (apple && !installed) return "On an iPhone or iPad, add Markling to the Home Screen (Share, then Add to Home Screen) and turn them on there.";
+  if (apple && !installed) return t("push.ios");
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-    return "This browser cannot show notifications from web apps.";
+    return t("push.unsupported");
   }
-  if (Notification.permission === "denied") return "Blocked: allow notifications for this site in the browser's settings, then reload.";
+  if (Notification.permission === "denied") return t("push.blocked");
   return null;
 }
 
@@ -42,7 +43,7 @@ function sameKey(a: ArrayBuffer | null | undefined, b: Uint8Array): boolean {
 }
 
 async function registration(): Promise<ServiceWorkerRegistration> {
-  const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new MessageError("The app's service worker is not running: reload and try again.")), 10_000));
+  const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new MessageError(t("push.noWorker"))), 10_000));
   return Promise.race([navigator.serviceWorker.ready, timeout]);
 }
 
@@ -68,10 +69,10 @@ export interface NotificationRows {
  * daily notification's time is.
  */
 export function notificationRows(installed: boolean, timeZone: (zone: string) => void): NotificationRows {
-  const deviceNote = note("Loading…");
+  const deviceNote = note(t("common.loading"));
   const sendNote = note();
-  const toggle = h("input", { type: "checkbox", role: "switch", class: "switch", "aria-label": "Notifications on this device", hidden: true });
-  const sendNow = h("button", { type: "button", class: "small-button" }, "Send");
+  const toggle = h("input", { type: "checkbox", role: "switch", class: "switch", "aria-label": t("push.onThisDevice"), hidden: true });
+  const sendNow = h("button", { type: "button", class: "small-button" }, t("push.send"));
   let info: PushInfo | null = null;
   let on = false;
   let daily = true;
@@ -92,14 +93,14 @@ export function notificationRows(installed: boolean, timeZone: (zone: string) =>
       [
         why ??
           (!on
-            ? "Off on this device."
+            ? t("push.off")
             : daily && reminders
-              ? "On: this device gets the daily notification and the reminders."
+              ? t("push.onBoth")
               : daily
-                ? "On: this device gets the daily notification."
+                ? t("push.onDaily")
                 : reminders
-                  ? "On: this device gets the reminders."
-                  : "On, but the daily notification and the reminders are off: only Send now reaches this device."),
+                  ? t("push.onReminders")
+                  : t("push.onNothing")),
       ],
     );
   }
@@ -115,8 +116,8 @@ export function notificationRows(installed: boolean, timeZone: (zone: string) =>
       sendNote,
       [
         info.devices === 0
-          ? "Today's notification, even with nothing due. No device has notifications on yet."
-          : `Today's notification, even with nothing due, to the ${info.devices === 1 ? "device" : `${info.devices} devices`} with them on.`,
+          ? t("push.sendNoDevice")
+          : t("push.sendTo", { count: info.devices }),
       ],
     );
     timeZone(info.timeZone);
@@ -128,7 +129,7 @@ export function notificationRows(installed: boolean, timeZone: (zone: string) =>
   }
 
   async function turnOn(publicKey: string): Promise<void> {
-    if ((await Notification.requestPermission()) !== "granted") throw new MessageError("Notifications were not allowed.");
+    if ((await Notification.requestPermission()) !== "granted") throw new MessageError(t("push.notAllowed"));
     const reg = await registration();
     const key = keyBytes(publicKey);
     let subscription = await reg.pushManager.getSubscription();
@@ -141,7 +142,7 @@ export function notificationRows(installed: boolean, timeZone: (zone: string) =>
       subscription ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
     } catch (err) {
       // The browser's reason (no push service, a private window): not the server's.
-      throw new MessageError(`This browser could not turn them on${err instanceof Error && err.message ? `: ${err.message}` : "."}`);
+      throw new MessageError(err instanceof Error && err.message ? t("push.failedWhy", { error: err.message }) : t("push.failed"));
     }
     await api("PUT", "/api/push", subscription.toJSON());
   }
@@ -170,11 +171,10 @@ export function notificationRows(installed: boolean, timeZone: (zone: string) =>
     sendNow.disabled = true;
     try {
       const { sent, failed } = await api<{ sent: number; failed: number }>("POST", "/api/push/send");
-      const devices = (n: number) => `${n} ${n === 1 ? "device" : "devices"}`;
       showToast(
         sent + failed === 0
-          ? "No device has notifications on."
-          : `Sent to ${devices(sent)}.${failed ? ` ${devices(failed)} could not be reached: see the server log.` : ""}`,
+          ? t("push.noDevice")
+          : [t("push.sent", { count: sent }), failed ? t("push.unreached", { count: failed }) : ""].filter(Boolean).join(" "),
       );
       if (failed) await load();
     } catch (err) {
@@ -186,7 +186,7 @@ export function notificationRows(installed: boolean, timeZone: (zone: string) =>
 
   void load();
   return {
-    rows: [row("This device", deviceNote, toggle), row("Send now", sendNote, sendNow)],
+    rows: [row(t("account.thisDevice"), deviceNote, toggle), row(t("push.sendNow"), sendNote, sendNow)],
     dailyChanged(value) {
       daily = value;
       showDevice();

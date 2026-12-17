@@ -14,7 +14,7 @@
  * built-in blank template (the name as the heading) is.
  *
  * `Journal.md` is what a journal entry starts as (Requirements: 25), however it is opened: Today,
- * a link, or its address. Without it, the built-in journal template (JOURNAL_TEMPLATE) is. Its
+ * a link, or its address. Without it, the built-in journal template (journalTemplate) is. Its
  * dates are the entry's day, not the day it is written: yesterday's entry written this morning
  * gets yesterday's date.
  *
@@ -26,6 +26,7 @@
  * - `{{time}}`: the time now, `HH:MM`.
  * Anything else between `{{` and `}}` stays as written: no scripting (Requirements: 28).
  */
+import { t } from "../shared/i18n";
 import { mkdir, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { localDate } from "../shared/values";
@@ -50,20 +51,22 @@ export const JOURNAL_NAME = "Journal";
  * the `#journal` tag, and a Notes section one level below it. No widget of tasks due: a query shows what is due when the entry is read, not on its
  * day, so an old entry would list today's tasks; the menu's Due item shows them instead.
  */
-export const JOURNAL_TEMPLATE = `## {{weekday}} {{date}}
+export function journalTemplate(): string {
+  return `## {{weekday}} {{date}}
 
 #journal
 
-### Notes
+### ${t("home.journalNotes")}
 
 `;
+}
 
 /** Default and Journal: always listed, never renamed or deleted from the app. */
 export const FIXED_NAMES: readonly string[] = [DEFAULT_NAME, JOURNAL_NAME];
 
 /** A fixed template's built-in text (used without its file, and by Reset), or null for another name. */
 export function builtInTemplate(name: string): string | null {
-  return name === DEFAULT_NAME ? BLANK_TEMPLATE : name === JOURNAL_NAME ? JOURNAL_TEMPLATE : null;
+  return name === DEFAULT_NAME ? BLANK_TEMPLATE : name === JOURNAL_NAME ? journalTemplate() : null;
 }
 
 /** The fixed name `name` is, ignoring case ("default": Default), or null. */
@@ -172,7 +175,7 @@ export async function readDefaultTemplate(dataDir: string): Promise<string> {
 
 /** The journal template: `Journal.md` when there is one, the built-in one otherwise. */
 export async function readJournalTemplate(dataDir: string): Promise<string> {
-  return (await readTemplate(dataDir, JOURNAL_NAME)) ?? JOURNAL_TEMPLATE;
+  return (await readTemplate(dataDir, JOURNAL_NAME)) ?? journalTemplate();
 }
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

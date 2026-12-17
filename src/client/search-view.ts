@@ -1,3 +1,4 @@
+import { t } from "../shared/i18n";
 import { showHelpDialog } from "./help";
 import { withHere } from "./near-here";
 import { api, errorMessage, MessageError } from "./api";
@@ -132,13 +133,18 @@ export function fileItem(file: FileResult): HTMLLIElement {
         h("span", { class: "item-name" }, ...markedText(file.marked)),
         file.folder && h("span", { class: "item-folder" }, file.folder),
       ),
-      h("span", { class: "item-text" }, used ? `Used in ${used}` : "Not used in any note"),
+      h("span", { class: "item-text" }, used ? t("attachments.usedIn", { notes: used }) : t("search.notUsed")),
     ),
   );
 }
 
 /** How a task's state is read out. */
-export const STATE_LABELS: Record<TaskState, string> = { open: "Open", doing: "In progress", done: "Done", cancelled: "Cancelled" };
+export const STATE_LABELS: Record<TaskState, () => string> = {
+  open: () => t("task.open"),
+  doing: () => t("task.doing"),
+  done: () => t("task.done"),
+  cancelled: () => t("task.cancelled"),
+};
 
 /** A task in a list: struck through once done or cancelled (styles.css); its box tells which. */
 export function taskResultClass(state: TaskState): string {
@@ -159,7 +165,7 @@ function taskItem(task: TaskResult): HTMLLIElement {
       h(
         "span",
         { class: "item-head" },
-        h("span", { class: `task-box ${task.state}`, role: "img", "aria-label": STATE_LABELS[task.state] }),
+        h("span", { class: `task-box ${task.state}`, role: "img", "aria-label": STATE_LABELS[task.state]() }),
         h("span", { class: "task-text" }, ...markedText(task.text)),
       ),
       taskDetails(task),
@@ -188,15 +194,15 @@ export function searchExamples(found: SearchExamples | null): [query: string, me
   const attribute = found?.attribute ?? "status:active";
   const [tag, other] = found?.tag && found.otherTag ? [found.tag, found.otherTag] : ["#garden", "#work"];
   return [
-    [found?.word ?? "garden", "words, and files by name"],
-    [found?.phrase ?? '"raised beds"', "these words in this order"],
-    [found?.tag ?? "#garden", "a tag, and the tags under it"],
-    [attribute, "an attribute's value"],
-    ["is:open due<today", "overdue tasks"],
-    ["is:done done>=today-7", "tasks done this week"],
-    [`${tag} OR ${other}`, "either tag"],
-    [`(${tag} ${attribute}) OR ${other}`, "all in the parentheses, or the other"],
-    ["is:open due<=today+7 OR is:doing", "open tasks due within a week, or in progress"],
+    [found?.word ?? "garden", t("search.tryWord")],
+    [found?.phrase ?? '"raised beds"', t("help.search2")],
+    [found?.tag ?? "#garden", t("search.tryTag")],
+    [attribute, t("search.tryAttribute")],
+    ["is:open due<today", t("search.tryOverdue")],
+    ["is:done done>=today-7", t("search.tryDoneWeek")],
+    [`${tag} OR ${other}`, t("search.tryEither")],
+    [`(${tag} ${attribute}) OR ${other}`, t("search.tryParentheses")],
+    ["is:open due<=today+7 OR is:doing", t("search.tryWeek")],
   ];
 }
 
@@ -253,14 +259,14 @@ export function searchView(ctx: ViewContext): View {
         void run(input.value);
       },
     },
-    "Show more",
+    t("search.showMore"),
   );
   const input = h("input", {
     type: "search",
     class: "search-input",
     value: initial,
-    placeholder: "Search notes",
-    "aria-label": "Search notes",
+    placeholder: t("search.placeholder"),
+    "aria-label": t("search.placeholder"),
     autocomplete: "off",
     autocapitalize: "off",
     spellcheck: "false",
@@ -287,20 +293,20 @@ export function searchView(ctx: ViewContext): View {
   const help = h(
     "details",
     { class: "search-help", open: readCookie(EXAMPLES_COOKIE) !== "folded" },
-    h("summary", { class: "fold-row" }, h("h2", { class: "search-help-title", id: "search-help-title" }, "Try"), foldChevron()),
+    h("summary", { class: "fold-row" }, h("h2", { class: "search-help-title", id: "search-help-title" }, t("widgetDialog.try")), foldChevron()),
     examples,
     h(
       "button",
       { type: "button", class: "search-help-link", onclick: () => showHelpDialog("search") },
-      h("span", {}, "All search terms"),
+      h("span", {}, t("search.allTerms")),
       icon(CHEVRON_ICON),
     ),
   );
   help.addEventListener("toggle", () => writeCookie(EXAMPLES_COOKIE, help.open ? null : "folded"));
   const list = h("ul", { class: "item-list search-results" });
-  const taskList = h("ul", { class: "item-list search-tasks", "aria-label": "Tasks" });
+  const taskList = h("ul", { class: "item-list search-tasks", "aria-label": t("widget.showTasks") });
   const fileList = h("ul", { class: "item-list search-files" });
-  const filesTitle = h("h2", { class: "search-group", id: "search-files", hidden: true }, "Files");
+  const filesTitle = h("h2", { class: "search-group", id: "search-files", hidden: true }, t("widget.showFiles"));
   fileList.setAttribute("aria-labelledby", "search-files");
   const content = h(
     "section",
@@ -353,7 +359,7 @@ export function searchView(ctx: ViewContext): View {
     try {
       // `near:here`: this device's position in its place (asked once in a while, near-here.ts).
       if (hasThisNote(q)) {
-        throw new MessageError(`"this" names the note a query widget is in. Here, name the note: links-to:"Garden plan".`);
+        throw new MessageError(t("search.thisOutside", { example: 'links-to:"Garden plan"' }));
       }
       const sent = await withHere(q);
       if (id !== latest) return;
@@ -368,8 +374,8 @@ export function searchView(ctx: ViewContext): View {
       // More of any kind than shown, and the server's limit not reached yet.
       showMore.hidden = !(body.more || body.moreFiles || body.moreTasks) || shown >= MAX_SHOWN;
       status.textContent = [
-        results.length || body.files.length || tasks.length ? "" : "Nothing matches.",
-        body.indexing ? "The index is still being built: some notes may be missing." : "",
+        results.length || body.files.length || tasks.length ? "" : t("widgets.nothing"),
+        body.indexing ? t("widgets.indexingNotes") : "",
       ]
         .filter(Boolean)
         .join(" ");
@@ -422,7 +428,7 @@ export function searchView(ctx: ViewContext): View {
   if (!initial) requestAnimationFrame(() => input.focus());
 
   return {
-    title: "Search",
+    title: t("nav.search"),
     content,
     dispose: () => {
       if (timer) clearTimeout(timer);

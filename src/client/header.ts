@@ -1,3 +1,4 @@
+import { t } from "../shared/i18n";
 import { h } from "./dom";
 import { CHEVRON_ICON } from "./fold";
 import { api } from "./api";
@@ -131,15 +132,15 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
     { id: "main-menu", class: "menu", popover: "auto", role: "menu" },
     dueMenuItem(icon),
     h("hr", { role: "separator" }),
-    menuLink(JOURNAL_PAGE, JOURNAL_ICON, "Journal", "needs-journal"),
+    menuLink(JOURNAL_PAGE, JOURNAL_ICON, t("menu.journal"), "needs-journal"),
     attachmentsMenuItem(icon, ATTACH_ICON),
-    menuLink("/settings/bin", BIN_ICON, "Bin"),
+    menuLink("/settings/bin", BIN_ICON, t("menu.bin")),
     h("hr", { role: "separator" }),
     themeChoice(),
     h("hr", { role: "separator" }),
-    menuLink("/settings/config", SETTINGS_ICON, "Settings"),
-    menuLink("/settings/account", ACCOUNT_ICON, "Account"),
-    h("button", { type: "button", role: "menuitem", onclick: onLogout }, icon(LOGOUT_ICON), "Log out"),
+    menuLink("/settings/config", SETTINGS_ICON, t("menu.settings")),
+    menuLink("/settings/account", ACCOUNT_ICON, t("menu.account")),
+    h("button", { type: "button", role: "menuitem", onclick: onLogout }, icon(LOGOUT_ICON), t("menu.logOut")),
     h("hr", { role: "separator" }),
     helpItem(),
   );
@@ -163,8 +164,8 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
         {
           type: "button",
           class: "icon-button editing-help",
-          "aria-label": "Help",
-          title: "Help",
+          "aria-label": t("menu.help"),
+          title: t("menu.help"),
           // The cursor stays in the note, and goes back there when the dialog closes.
           onmousedown: (e: Event) => e.preventDefault(),
           onclick: () => showHelpDialog("writing"),
@@ -178,8 +179,8 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
           href: "/",
           "data-nav": true,
           class: "icon-button nav-button",
-          "aria-label": "Home",
-          title: "Home",
+          "aria-label": t("nav.home"),
+          title: t("nav.home"),
           "aria-current": location.pathname === "/" && "page",
         },
         icon(HOME_ICON),
@@ -190,8 +191,8 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
           href: "/search",
           "data-nav": true,
           class: "icon-button nav-button",
-          "aria-label": "Search",
-          title: "Search (/)",
+          "aria-label": t("nav.search"),
+          title: t("nav.searchShortcut"),
           "aria-current": location.pathname === "/search" && "page",
         },
         icon(SEARCH_ICON),
@@ -199,7 +200,7 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
       onNewNote &&
         h(
           "button",
-          { type: "button", class: "icon-button nav-button", "aria-label": "New note", title: "New note", onclick: onNewNote },
+          { type: "button", class: "icon-button nav-button", "aria-label": t("nav.newNote"), title: t("nav.newNote"), onclick: onNewNote },
           icon(NEW_ICON),
         ),
       onToday &&
@@ -208,8 +209,8 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
           {
             type: "button",
             class: "icon-button nav-button needs-journal",
-            "aria-label": "Today",
-            title: "Today's journal",
+            "aria-label": t("nav.today"),
+            title: t("nav.todayTitle"),
             "aria-current": showingToday() && "page",
             onclick: onToday,
           },
@@ -222,8 +223,8 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
           class: "icon-button nav-button menu-button",
           popovertarget: "main-menu",
           "aria-haspopup": "menu",
-          "aria-label": "Menu",
-          title: "Menu",
+          "aria-label": t("nav.menu"),
+          title: t("nav.menu"),
         },
         icon(MENU_ICON),
       ),
@@ -232,32 +233,32 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
   );
 }
 
-const THEMES: [Theme, string][] = [
-  ["system", "Auto"],
-  ["light", "Light"],
-  ["dark", "Dark"],
+const THEMES: [Theme, () => string, () => string][] = [
+  ["system", () => t("menu.themeAuto"), () => t("menu.themeAutoTitle")],
+  ["light", () => t("menu.themeLight"), () => t("menu.themeLightTitle")],
+  ["dark", () => t("menu.themeDark"), () => t("menu.themeDarkTitle")],
 ];
 
 /** Theme for this device: Auto follows the system setting. */
 function themeChoice(): HTMLElement {
   const current = savedTheme();
-  const buttons = THEMES.map(([theme, label]) =>
+  const buttons = THEMES.map(([theme, label, tip]) =>
     h(
       "button",
       {
         type: "button",
         role: "menuitemradio",
         "aria-checked": String(theme === current),
-        title: theme === "system" ? "Follow the system setting" : `${label} theme`,
+        title: tip(),
         onclick: (event: MouseEvent) => {
           setTheme(theme);
           for (const b of buttons) b.setAttribute("aria-checked", String(b === event.currentTarget));
         },
       },
-      label,
+      label(),
     ),
   );
-  return h("div", { class: "menu-theme", role: "group", "aria-label": "Theme" }, icon(THEME_ICON), ...buttons);
+  return h("div", { class: "menu-theme", role: "group", "aria-label": t("menu.theme") }, icon(THEME_ICON), ...buttons);
 }
 
 /** A map pin: the editor's location button. */
@@ -292,10 +293,10 @@ function helpItem(): HTMLButtonElement {
   );
   void version.then((v) => {
     if (!v) return;
-    tag.replaceChildren(h("span", { class: "visually-hidden" }, "Markling version "), v);
+    tag.replaceChildren(h("span", { class: "visually-hidden" }, t("menu.version")), v);
     tag.hidden = false;
   });
-  return h("button", { type: "button", role: "menuitem", onclick: () => showHelpDialog() }, icon(HELP_ICON), "Help", tag);
+  return h("button", { type: "button", role: "menuitem", onclick: () => showHelpDialog() }, icon(HELP_ICON), t("menu.help"), tag);
 }
 
 /**
@@ -308,12 +309,12 @@ export function bottomBar({ onNewNote, onToday }: { onNewNote: () => void; onTod
   const named = (label: string) => ({ "aria-label": label, title: label });
   return h(
     "nav",
-    { class: "bottombar", "aria-label": "Main" },
-    h("a", { href: "/", "data-nav": true, "aria-current": location.pathname === "/" && "page", ...named("Home") }, icon(HOME_ICON)),
-    h("a", { href: "/search", "data-nav": true, "aria-current": location.pathname === "/search" && "page", ...named("Search") }, icon(SEARCH_ICON)),
-    h("button", { type: "button", onclick: onNewNote, ...named("New note") }, icon(NEW_ICON)),
-    h("button", { type: "button", class: "needs-journal", onclick: onToday, "aria-current": showingToday() && "page", ...named("Today") }, icon(todayIcon())),
-    h("button", { type: "button", class: "menu-button", popovertarget: "main-menu", "aria-haspopup": "menu", ...named("Menu") }, icon(MENU_ICON)),
+    { class: "bottombar", "aria-label": t("nav.main") },
+    h("a", { href: "/", "data-nav": true, "aria-current": location.pathname === "/" && "page", ...named(t("nav.home")) }, icon(HOME_ICON)),
+    h("a", { href: "/search", "data-nav": true, "aria-current": location.pathname === "/search" && "page", ...named(t("nav.search")) }, icon(SEARCH_ICON)),
+    h("button", { type: "button", onclick: onNewNote, ...named(t("nav.newNote")) }, icon(NEW_ICON)),
+    h("button", { type: "button", class: "needs-journal", onclick: onToday, "aria-current": showingToday() && "page", ...named(t("nav.today")) }, icon(todayIcon())),
+    h("button", { type: "button", class: "menu-button", popovertarget: "main-menu", "aria-haspopup": "menu", ...named(t("nav.menu")) }, icon(MENU_ICON)),
   );
 }
 

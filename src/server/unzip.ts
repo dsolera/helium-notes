@@ -12,6 +12,7 @@
  * Never trusts the archive: names are returned as written (import.ts checks them), and an entry
  * whose data inflates past its stated size, or does not match its CRC, fails while being read.
  */
+import { t } from "../shared/i18n";
 import { open, type FileHandle } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { Transform, type Readable, type TransformCallback } from "node:stream";
@@ -77,7 +78,7 @@ function dosTime(date: number, time: number): number {
 async function readAt(file: FileHandle, position: number, length: number): Promise<Buffer> {
   const buffer = Buffer.alloc(length);
   const { bytesRead } = await file.read(buffer, 0, length, position);
-  if (bytesRead !== length) throw new ZipError("The ZIP file is cut short.");
+  if (bytesRead !== length) throw new ZipError(t("zip.cutShort"));
   return buffer;
 }
 
@@ -93,7 +94,7 @@ async function findCentral(file: FileHandle, fileSize: number): Promise<{ count:
       break;
     }
   }
-  if (at < 0) throw new ZipError("This is not a ZIP file.");
+  if (at < 0) throw new ZipError(t("import.notZip"));
   let count = buf.readUInt16LE(at + 10);
   let size = buf.readUInt32LE(at + 12);
   let offset = buf.readUInt32LE(at + 16);
@@ -103,14 +104,14 @@ async function findCentral(file: FileHandle, fileSize: number): Promise<{ count:
     const locator = await readAt(file, eocdPos - 20, 20);
     if (locator.readUInt32LE(0) === EOCD64_LOCATOR) {
       const record = await readAt(file, Number(locator.readBigUInt64LE(8)), 56);
-      if (record.readUInt32LE(0) !== EOCD64) throw new ZipError("The ZIP file is damaged.");
+      if (record.readUInt32LE(0) !== EOCD64) throw new ZipError(t("zip.damaged"));
       count = Number(record.readBigUInt64LE(32));
       size = Number(record.readBigUInt64LE(40));
       offset = Number(record.readBigUInt64LE(48));
     }
   }
-  if (offset + size > fileSize) throw new ZipError("The ZIP file is cut short.");
-  if (size > MAX_CENTRAL) throw new ZipError("The ZIP file has too many entries.");
+  if (offset + size > fileSize) throw new ZipError(t("zip.cutShort"));
+  if (size > MAX_CENTRAL) throw new ZipError(t("zip.tooMany"));
   return { count, size, offset };
 }
 
@@ -138,7 +139,7 @@ export async function readZipEntries(path: string): Promise<ZipEntry[]> {
       const external = buf.readUInt32LE(p + 38);
       let offset = buf.readUInt32LE(p + 42);
       const end = p + 46 + nameLength + extraLength + commentLength;
-      if (end > buf.length) throw new ZipError("The ZIP file is damaged.");
+      if (end > buf.length) throw new ZipError(t("zip.damaged"));
       const nameBytes = buf.subarray(p + 46, p + 46 + nameLength);
       let name = decodeName(nameBytes, (flags & 0x0800) !== 0);
       let mtime = dosTime(date, time);
@@ -193,7 +194,7 @@ export async function readZipEntries(path: string): Promise<ZipEntry[]> {
       });
       p = end;
     }
-    if (entries.length !== central.count && central.count !== 0xffff) throw new ZipError("The ZIP file is damaged.");
+    if (entries.length !== central.count && central.count !== 0xffff) throw new ZipError(t("zip.damaged"));
     return entries;
   } finally {
     await file.close();
@@ -214,13 +215,13 @@ class Check extends Transform {
   }
   override _transform(chunk: Buffer, _enc: BufferEncoding, done: TransformCallback): void {
     this.size += chunk.length;
-    if (this.size > this.entry.size) return done(new ZipError(`${this.entry.name} is larger than the ZIP file says.`));
+    if (this.size > this.entry.size) return done(new ZipError(t("zip.larger", { name: this.entry.name })));
     this.crc = crc32(chunk, this.crc);
     done(null, chunk);
   }
   override _flush(done: TransformCallback): void {
     if (this.size !== this.entry.size || this.crc >>> 0 !== this.entry.crc >>> 0) {
-      return done(new ZipError(`${this.entry.name} is damaged in the ZIP file.`));
+      return done(new ZipError(t("zip.entryDamaged", { name: this.entry.name })));
     }
     done();
   }
@@ -235,7 +236,7 @@ export async function entryStream(path: string, entry: ZipEntry): Promise<Readab
   let start: number;
   try {
     const local = await readAt(file, entry.offset, 30);
-    if (local.readUInt32LE(0) !== LOCAL) throw new ZipError("The ZIP file is damaged.");
+    if (local.readUInt32LE(0) !== LOCAL) throw new ZipError(t("zip.damaged"));
     start = entry.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
   } finally {
     await file.close();

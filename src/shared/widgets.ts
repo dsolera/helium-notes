@@ -13,6 +13,7 @@
  *     #garden #work -#garden/archive
  *     ```
  */
+import { joinList, t } from "./i18n";
 import { parseSort, type Sort } from "./query";
 
 export const WIDGET_KINDS = ["query", "tags", "list"] as const;
@@ -127,80 +128,67 @@ export interface SettingSpec {
 
 const LIMIT_RANGE = { min: 1, max: MAX_LIMIT } as const;
 
+/**
+ * Gives `item` its words as getters, read from the catalog each time they are used, so they are in
+ * the interface's language of that moment (these tables are made when the module loads, before
+ * the language is known).
+ */
+function words<T extends object, P extends "label" | "help" | "unset" | "example">(item: T, texts: Record<P, () => string>): T & Record<P, string> {
+  for (const [prop, text] of Object.entries(texts) as [P, () => string][]) Object.defineProperty(item, prop, { get: text, enumerable: true });
+  return item as T & Record<P, string>;
+}
+
+/** A value of a choice, with its name in a form. */
+const value = (v: string, label: () => string): SettingValue => words({ value: v }, { label });
+
 const QUERY_SETTINGS: readonly SettingSpec[] = [
-  { name: "title", label: "Title", type: "text", example: "This week", help: "a title: a heading one level below the one above the widget" },
-  { name: "limit", label: "Rows", type: "int", ...LIMIT_RANGE, default: String(DEFAULT_LIMIT), help: `rows shown, 1 to ${MAX_LIMIT}` },
-  {
-    name: "show",
-    label: "Show",
-    type: "choice",
-    values: [
-      { value: "notes", label: "Notes" },
-      { value: "tasks", label: "Tasks" },
-      { value: "files", label: "Files" },
-    ],
-    unset: "All",
-    help: "one group only",
-  },
-  {
-    name: "sort",
-    label: "Sort",
-    type: "choice",
-    values: [
-      { value: "relevance", label: "Best match" },
-      { value: "name", label: "Name" },
-      { value: "modified", label: "Last changed" },
-    ],
-    // What the search does without it: best match when the query has words, by name otherwise.
-    default: "relevance",
-    help: "how notes and files are sorted: best match (by name when the search has no words), name or last changed",
-  },
-  {
-    name: "open",
-    label: "Opens at",
-    type: "choice",
-    values: [
-      { value: "top", label: "Top of the note" },
-      { value: "line", label: "The line found" },
-    ],
-    default: "top",
-    help: "a row opens its note at the top, or at the line found",
-  },
-  {
-    name: "changed",
-    label: "Changed",
-    type: "choice",
-    values: [
-      { value: "yes", label: "Yes" },
-      { value: "no", label: "No" },
-    ],
-    unset: "Default",
-    help: "whether notes say when they last changed; yes with sort=modified",
-  },
-  {
-    name: "group",
-    label: "Group tasks",
-    type: "choice",
-    values: [{ value: "note", label: "By note" }],
-    unset: "No",
-    help: "tasks under a heading for each note",
-  },
+  words({ name: "title", type: "text" as const }, { label: () => t("widget.title"), example: () => t("widget.titleExample"), help: () => t("widget.titleHelp") }),
+  words(
+    { name: "limit", type: "int" as const, ...LIMIT_RANGE, default: String(DEFAULT_LIMIT) },
+    { label: () => t("widget.rows"), help: () => t("widget.rowsHelp", { max: MAX_LIMIT }) },
+  ),
+  words(
+    {
+      name: "show",
+      type: "choice" as const,
+      values: [value("notes", () => t("widget.showNotes")), value("tasks", () => t("widget.showTasks")), value("files", () => t("widget.showFiles"))],
+    },
+    { label: () => t("widget.show"), unset: () => t("widget.showAll"), help: () => t("widget.showHelp") },
+  ),
+  words(
+    {
+      name: "sort",
+      type: "choice" as const,
+      values: [value("relevance", () => t("widget.sortRelevance")), value("name", () => t("widget.sortName")), value("modified", () => t("widget.sortModified"))],
+      // What the search does without it: best match when the query has words, by name otherwise.
+      default: "relevance",
+    },
+    { label: () => t("widget.sort"), help: () => t("widget.sortHelp") },
+  ),
+  words(
+    { name: "open", type: "choice" as const, values: [value("top", () => t("widget.openTop")), value("line", () => t("widget.openLine"))], default: "top" },
+    { label: () => t("widget.open"), help: () => t("widget.openHelp") },
+  ),
+  words(
+    { name: "changed", type: "choice" as const, values: [value("yes", () => t("widget.yes")), value("no", () => t("widget.no"))] },
+    { label: () => t("widget.changed"), unset: () => t("widget.default"), help: () => t("widget.changedHelp", { example: "sort=modified" }) },
+  ),
+  words(
+    { name: "group", type: "choice" as const, values: [value("note", () => t("widget.groupNote"))] },
+    { label: () => t("widget.group"), unset: () => t("widget.no"), help: () => t("widget.groupHelp") },
+  ),
 ];
 
 const TAGS_SETTINGS: readonly SettingSpec[] = [
-  { name: "title", label: "Title", type: "text", example: "Tags", help: "a title, as for query" },
-  { name: "limit", label: "Rows", type: "int", ...LIMIT_RANGE, default: String(DEFAULT_TAGS_LIMIT), help: "tags shown" },
-  {
-    name: "sort",
-    label: "Sort",
-    type: "choice",
-    values: [
-      { value: "count", label: "Most used" },
-      { value: "name", label: "Name" },
-    ],
-    default: "count",
-    help: "most used first, or by name",
-  },
+  words({ name: "title", type: "text" as const }, { label: () => t("widget.title"), example: () => t("widget.tagsTitleExample"), help: () => t("widget.tagsTitleHelp") }),
+  words(
+    { name: "limit", type: "int" as const, ...LIMIT_RANGE, default: String(DEFAULT_TAGS_LIMIT) },
+    { label: () => t("widget.rows"), help: () => t("widget.tagsRowsHelp") },
+  ),
+  words(
+    { name: "sort", type: "choice" as const, values: [value("count", () => t("widget.sortCount")), value("name", () => t("widget.sortName"))], default: "count" },
+    { label: () => t("widget.sort"), help: () => t("widget.tagsSortHelp") },
+  ),
 ];
 
 /** From this many ticked items, a list block (`done=fold`) folds them under their count. */
@@ -208,38 +196,24 @@ export const DONE_FOLD_MIN = 5;
 
 /** A list block's settings (list-block.ts). */
 export const LIST_SETTINGS: readonly SettingSpec[] = [
-  { name: "title", label: "Title", type: "text", example: "Groceries", help: "a title: a heading one level below the one above the list" },
-  {
-    name: "done",
-    label: "Ticked",
-    type: "choice",
-    values: [
-      { value: "fold", label: "Folded from five" },
-      { value: "show", label: "Shown" },
-      { value: "hide", label: "Hidden" },
-    ],
-    default: "fold",
-    help: `ticked items, after the open ones: folded under their count from ${DONE_FOLD_MIN}, all shown, or only counted`,
-  },
-  {
-    name: "add",
-    label: "Add field",
-    type: "choice",
-    values: [
-      { value: "yes", label: "Yes" },
-      { value: "no", label: "No" },
-    ],
-    default: "yes",
-    help: "a field to add items",
-  },
-  {
-    name: "sort",
-    label: "Sort",
-    type: "choice",
-    values: [{ value: "name", label: "Name" }],
-    unset: "As written",
-    help: "items by name; as written otherwise",
-  },
+  words({ name: "title", type: "text" as const }, { label: () => t("widget.title"), example: () => t("widget.listTitleExample"), help: () => t("widget.listTitleHelp") }),
+  words(
+    {
+      name: "done",
+      type: "choice" as const,
+      values: [value("fold", () => t("widget.doneFold", { count: DONE_FOLD_MIN })), value("show", () => t("widget.doneShow")), value("hide", () => t("widget.doneHide"))],
+      default: "fold",
+    },
+    { label: () => t("widget.done"), help: () => t("widget.doneHelp", { count: DONE_FOLD_MIN }) },
+  ),
+  words(
+    { name: "add", type: "choice" as const, values: [value("yes", () => t("widget.yes")), value("no", () => t("widget.no"))], default: "yes" },
+    { label: () => t("widget.add"), help: () => t("widget.addHelp") },
+  ),
+  words(
+    { name: "sort", type: "choice" as const, values: [value("name", () => t("widget.sortName"))] },
+    { label: () => t("widget.sort"), unset: () => t("widget.asWritten"), help: () => t("widget.listSortHelp") },
+  ),
 ];
 
 /** Each kind's settings, in the order they are written. */
@@ -252,10 +226,6 @@ export function settingExample(spec: SettingSpec): string {
   return `${spec.name}=${(spec.values ?? []).map((v) => v.value).join("|")}`;
 }
 
-/** `a, b or c`. */
-function either(words: readonly string[]): string {
-  return words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`;
-}
 
 /** A setting's value as the widget reads it (a number cut to its maximum), or an error. */
 function settingValue(spec: SettingSpec, value: string): { value: string } | { error: string } {
@@ -263,11 +233,13 @@ function settingValue(spec: SettingSpec, value: string): { value: string } | { e
   if (spec.type === "int") {
     const n = Number(value);
     const min = spec.min ?? 1;
-    if (!/^\d+$/.test(value) || !Number.isSafeInteger(n) || n < min) return { error: `${spec.name} must be a whole number from ${min}${spec.max ? ` to ${spec.max}` : " up"}` };
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(n) || n < min) {
+      return { error: spec.max ? t("widget.errorRange", { name: spec.name, min, max: spec.max }) : t("widget.errorFrom", { name: spec.name, min }) };
+    }
     return { value: String(spec.max ? Math.min(n, spec.max) : n) };
   }
   const values = (spec.values ?? []).map((v) => v.value);
-  return values.includes(value) ? { value } : { error: `${spec.name} must be ${either(values)}` };
+  return values.includes(value) ? { value } : { error: t("widget.errorChoice", { name: spec.name, values: joinList(values, "disjunction") }) };
 }
 
 /**
@@ -286,10 +258,10 @@ export function readSettingsFrom(specs: readonly SettingSpec[], info: string): {
   let rest = info.trim().replace(/^\S+\s*/, "");
   while (rest) {
     const m = SETTING.exec(rest);
-    if (!m) return { error: `Not a setting: ${rest.split(/\s/)[0]}` };
+    if (!m) return { error: t("widget.errorNotSetting", { text: rest.split(/\s/)[0]! }) };
     const name = m[1]!;
     const spec = specs.find((s) => s.name === name);
-    if (!spec) return { error: `Unknown setting: ${name} (${specs.map((s) => s.name).join(", ")})` };
+    if (!spec) return { error: t("widget.errorUnknown", { name, names: specs.map((s) => s.name).join(", ") }) };
     const value = settingValue(spec, m[2] ?? m[3]!);
     if ("error" in value) return value;
     settings[name] = value.value;
@@ -369,7 +341,7 @@ export function parseWidget(info: string, body: string): { widget: QueryWidget }
     changed: s.changed ? s.changed === "yes" : sort === "modified",
     group: s.group === "note" ? "note" : null,
   };
-  if (!widget.query) return { error: "No query: write it on the lines inside the block" };
+  if (!widget.query) return { error: t("widget.errorNoQuery") };
   return { widget };
 }
 
@@ -393,7 +365,7 @@ export function parseTagsWidget(info: string, body: string): { widget: TagsWidge
   for (const word of body.split(/[\s,]+/).filter(Boolean)) {
     const m = /^(-?)#?([\p{L}\p{N}_][\p{L}\p{N}_/-]*)$/u.exec(word);
     const tag = m?.[2]?.replace(/[/-]+$/, "").toLowerCase();
-    if (!m || !tag) return { error: `Inside the block: tags such as #garden, or -#garden to leave one out (not "${word}")` };
+    if (!m || !tag) return { error: t("widget.errorTags", { word }) };
     const list = m[1] ? widget.exclude : widget.include;
     if (!list.includes(tag)) list.push(tag);
   }

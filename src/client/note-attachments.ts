@@ -3,6 +3,7 @@
  * those only it uses along with it (unticked), or move them with it to its new folder (ticked).
  * The list comes from `GET /api/attachments?note=…`; the server checks again when it acts.
  */
+import { t } from "../shared/i18n";
 import { api } from "./api";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
@@ -27,13 +28,9 @@ export function splitAttachments(files: readonly NoteFile[], note: string): { ow
  */
 export function fileLabel(file: string, note: string): { name: string; folder: string } {
   const folder = noteFolder(file);
-  return { name: noteName(file), folder: isAttachmentsFolder(folder, noteFolder(note)) ? "" : folder || "top of the notes folder" };
+  return { name: noteName(file), folder: isAttachmentsFolder(folder, noteFolder(note)) ? "" : folder || t("common.topFolder") };
 }
 
-/** "the attachment", "the 2 attachments". */
-function theAttachments(n: number): string {
-  return n === 1 ? "the attachment" : `the ${n} attachments`;
-}
 
 /** The files `note` uses only, and how many it shares, or null when they cannot be listed (offline). */
 export async function loadAttachments(note: string): Promise<{ own: string[]; shared: number } | null> {
@@ -61,19 +58,14 @@ export function attachmentsOption(
   const box = h("input", { type: "checkbox", checked });
   const items = own.map((file) => {
     const { name, folder } = fileLabel(file, note);
-    return h("li", {}, name, folder && h("span", { class: "muted" }, ` in ${folder}`));
+    return h("li", {}, name, folder && h("span", { class: "muted" }, " ", t("attachmentsOption.inFolder", { folder })));
   });
   const element = h(
     "div",
     { class: "dialog-files" },
-    h("label", { class: "dialog-check" }, box, h("span", {}, `Also ${verb} ${theAttachments(own.length)} only this note uses`)),
-    h("details", {}, h("summary", { class: "fold-row" }, h("span", {}, own.length === 1 ? "Which one" : "Which ones"), foldChevron()), h("ul", {}, ...items)),
-    shared > 0 &&
-      h(
-        "p",
-        { class: "muted" },
-        `${shared} more ${shared === 1 ? "is" : "are"} used by other notes too, and ${shared === 1 ? "stays" : "stay"}${verb === "move" ? " where " + (shared === 1 ? "it is" : "they are") : ""}.`,
-      ),
+    h("label", { class: "dialog-check" }, box, h("span", {}, verb === "delete" ? t("attachmentsOption.alsoDelete", { count: own.length }) : t("attachmentsOption.alsoMove", { count: own.length }))),
+    h("details", {}, h("summary", { class: "fold-row" }, h("span", {}, t("attachmentsOption.which", { count: own.length })), foldChevron()), h("ul", {}, ...items)),
+    shared > 0 && h("p", { class: "muted" }, verb === "move" ? t("attachmentsOption.sharedStayWhere", { count: shared }) : t("attachmentsOption.sharedStay", { count: shared })),
   );
   return { element, box };
 }

@@ -17,6 +17,7 @@
  *   a refresh token (90 days from its last use, replaced at each use), and refreshes.
  * - The Account page lists the grants (`/api/oauth/grants`); revoking one ends all its tokens.
  */
+import { t } from "../../shared/i18n";
 import { Hono, type Context } from "hono";
 import { readSettings } from "../settings";
 import type { Auth } from "./auth";
@@ -141,17 +142,17 @@ type Checked =
  */
 function checkRequest(auth: Auth, origin: string, q: AuthorizationRequest): Checked {
   const client = q.client_id ? auth.oauth.client(q.client_id) : null;
-  if (!client) return { ok: false, error: "invalid_client", message: "This app is not registered with Markling. Connect it again from the app." };
+  if (!client) return { ok: false, error: "invalid_client", message: t("oauth.invalidClient") };
   if (!q.redirect_uri || !redirectAllowed(client, q.redirect_uri)) {
-    return { ok: false, error: "invalid_redirect", message: "The address this app asks to return to is not one it registered." };
+    return { ok: false, error: "invalid_redirect", message: t("oauth.invalidRedirect") };
   }
-  if (q.response_type !== "code") return { ok: false, error: "unsupported_response_type", message: "The app asked for something other than a code." };
+  if (q.response_type !== "code") return { ok: false, error: "unsupported_response_type", message: t("oauth.notCode") };
   if (!q.code_challenge || q.code_challenge_method !== "S256" || !/^[A-Za-z0-9_-]{43}$/.test(q.code_challenge)) {
-    return { ok: false, error: "invalid_request", message: "The app did not send a PKCE challenge (S256), which Markling requires." };
+    return { ok: false, error: "invalid_request", message: t("oauth.noPkce") };
   }
   const resource = mcpResource(origin);
   if (q.resource !== undefined && canonical(q.resource) !== canonical(resource)) {
-    return { ok: false, error: "invalid_target", message: `The app asks for access to ${q.resource}, not to this Markling's MCP server.` };
+    return { ok: false, error: "invalid_target", message: t("oauth.wrongResource", { resource: String(q.resource) }) };
   }
   const asked = (q.scope ?? "").split(/\s+/).filter(Boolean);
   return {

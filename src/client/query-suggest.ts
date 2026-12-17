@@ -18,9 +18,10 @@
  * closes the list; Ctrl+Space shows them anywhere, every term on an empty spot. A term ending
  * in `:` keeps the list open for its values.
  */
+import { t } from "../shared/i18n";
 import { api } from "./api";
 import { h } from "./dom";
-import { count, folderOptions, matchFolders } from "./folder-suggest";
+import { countNotes, folderOptions, matchFolders } from "./folder-suggest";
 import { noteFolder, noteName } from "../shared/links";
 import { IS_VALUES, LINKED_FROM, LINKS_TO, type IsWhat } from "../shared/query";
 
@@ -57,36 +58,36 @@ export interface Suggestions {
   chosen: boolean;
 }
 
-const IS_DETAIL: Record<IsWhat, string> = {
-  task: "every task",
-  open: "open tasks, in progress too",
-  done: "completed tasks",
-  doing: "tasks in progress",
-  cancelled: "cancelled tasks",
-  note: "every note",
-  tagged: "notes with a tag",
-  broken: "a link whose target is gone",
-  unresolved: "a link to a note not there yet",
+const IS_DETAIL: Record<IsWhat, () => string> = {
+  task: () => t("suggest.isTask"),
+  open: () => t("suggest.isOpen"),
+  done: () => t("suggest.isDone"),
+  doing: () => t("suggest.isDoing"),
+  cancelled: () => t("suggest.isCancelled"),
+  note: () => t("suggest.isNote"),
+  tagged: () => t("suggest.isTagged"),
+  broken: () => t("suggest.isBroken"),
+  unresolved: () => t("suggest.isUnresolved"),
 };
 
 /** The terms of the syntax itself, offered for a word being typed. */
-const KEYWORDS: [string, string][] = [
-  ["is:", "tasks, notes, links"],
-  ["has:", "an attribute, any value"],
-  ["changed:", "when a note last changed"],
-  ["folder:", "in a folder or one under it"],
-  ["near:", "with a location nearby"],
-  [`${LINKS_TO}:`, "notes linking to a note"],
-  [`${LINKED_FROM}:`, "what a note links to"],
+const KEYWORDS: [string, () => string][] = [
+  ["is:", () => t("suggest.is")],
+  ["has:", () => t("suggest.has")],
+  ["changed:", () => t("suggest.changed")],
+  ["folder:", () => t("suggest.folder")],
+  ["near:", () => t("suggest.near")],
+  [`${LINKS_TO}:`, () => t("suggest.linksTo")],
+  [`${LINKED_FROM}:`, () => t("suggest.linkedFrom")],
 ];
 
 /** Dates for `due`, `done`, `changed` and comparisons with them. */
-const DATES: [string, string][] = [
-  ["today", ""],
-  ["tomorrow", ""],
-  ["yesterday", ""],
-  ["today+7", "in a week"],
-  ["today-7", "a week ago"],
+const DATES: [string, () => string][] = [
+  ["today", () => ""],
+  ["tomorrow", () => ""],
+  ["yesterday", () => ""],
+  ["today+7", () => t("suggest.inAWeek")],
+  ["today-7", () => t("suggest.aWeekAgo")],
 ];
 
 /** Attributes whose values are dates by their meaning (Requirements: 21). */
@@ -162,7 +163,7 @@ export function querySuggestions(text: string, cursor: number, data: SuggestData
     const comma = token.lastIndexOf(",");
     const head = comma < 0 ? "#" : token.slice(0, comma + 1) + (token[comma + 1] === "#" ? "#" : "");
     const typed = token.slice(head.length);
-    const options = data.tags.map((t) => ({ folder: t.tag, detail: count(t.notes, "note") }));
+    const options = data.tags.map((t) => ({ folder: t.tag, detail: countNotes(t.notes) }));
     return result(
       matchFolders(options, typed).map((m) => ({
         label: "#" + m.folder,
@@ -184,11 +185,11 @@ export function querySuggestions(text: string, cursor: number, data: SuggestData
     const typed = rawValue.replace(/^"/, "");
     const starts = (value: string) => value.toLowerCase().startsWith(typed.toLowerCase());
     const values = (list: [string, string][]) => list.filter(([v]) => starts(v)).map(([v, d]) => item(head + v, typed, d, head + v));
-    if (op === ":" && name === "is") return result(values(IS_VALUES.map((v) => [v, IS_DETAIL[v]])), true);
-    if (op === ":" && name === "has") return result(values(data.attributes.map((a) => [a.name, count(a.notes, "note")])), true);
-    if (op === ":" && name === "near") return result(values([["here", "around this device"], ["here,2km", "within 2 km"]]), true);
+    if (op === ":" && name === "is") return result(values(IS_VALUES.map((v) => [v, IS_DETAIL[v]()])), true);
+    if (op === ":" && name === "has") return result(values(data.attributes.map((a) => [a.name, countNotes(a.notes)])), true);
+    if (op === ":" && name === "near") return result(values([["here", t("suggest.nearHere")], ["here,2km", t("suggest.within", { distance: "2 km" })]]), true);
     if (op === ":" && (name === LINKS_TO || name === LINKED_FROM)) {
-      const own: Suggestion[] = data.widget && starts("this") ? [item(head + "this", typed, "the note this widget is in")] : [];
+      const own: Suggestion[] = data.widget && starts("this") ? [item(head + "this", typed, t("suggest.thisNote"))] : [];
       return result([...own, ...noteSuggestions(data.notes ?? [], typed, head)], true);
     }
     if (op === ":" && name === "folder") {
@@ -203,11 +204,11 @@ export function querySuggestions(text: string, cursor: number, data: SuggestData
         true,
       );
     }
-    if (DATE_NAMES.has(name)) return result(values(DATES), true);
+    if (DATE_NAMES.has(name)) return result(values(DATES.map(([d, detail]) => [d, detail()])), true);
     const known = data.attributes.find((a) => a.name === name);
     if (!known || op !== ":") return null;
     return result(
-      known.values.filter((v) => starts(v.value)).map((v) => item(head + quoted(v.value), typed, count(v.notes, "note"), head + v.value)),
+      known.values.filter((v) => starts(v.value)).map((v) => item(head + quoted(v.value), typed, countNotes(v.notes), head + v.value)),
       true,
     );
   }
@@ -218,10 +219,10 @@ export function querySuggestions(text: string, cursor: number, data: SuggestData
   const lower = token.toLowerCase();
   const items: Suggestion[] = [];
   const afterTerm = /\S/.test(text.slice(0, start).replace(/-$/, ""));
-  if (afterTerm && text[start - 1] !== "-" && (token === "O" || (explicit && !token))) items.push(item("OR", token, "either term beside it"));
-  for (const [k, d] of KEYWORDS) if (k.startsWith(lower)) items.push(item(k, token, d));
+  if (afterTerm && text[start - 1] !== "-" && (token === "O" || (explicit && !token))) items.push(item("OR", token, t("suggest.or")));
+  for (const [k, d] of KEYWORDS) if (k.startsWith(lower)) items.push(item(k, token, d()));
   for (const a of data.attributes) {
-    if (a.name.startsWith(lower) && !KEYWORDS.some(([k]) => k === a.name + ":")) items.push(item(a.name + ":", token, `attribute, ${count(a.notes, "note")}`));
+    if (a.name.startsWith(lower) && !KEYWORDS.some(([k]) => k === a.name + ":")) items.push(item(a.name + ":", token, t("suggest.attribute", { notes: countNotes(a.notes) })));
   }
   return result(items, explicit);
 }
@@ -259,7 +260,7 @@ let lists = 0;
 export function suggestQuery(field: HTMLInputElement | HTMLTextAreaElement, { widget = false } = {}): void {
   let data: SuggestData = { tags: [], folders: [], attributes: [], widget };
   const id = `query-suggestions-${++lists}`;
-  const list = h("ul", { id, class: "suggest-list query-suggest", role: "listbox", "aria-label": "Search terms", hidden: true });
+  const list = h("ul", { id, class: "suggest-list query-suggest", role: "listbox", "aria-label": t("suggest.searchTerms"), hidden: true });
   field.setAttribute("role", "combobox");
   field.setAttribute("aria-autocomplete", "list");
   field.setAttribute("aria-controls", id);

@@ -9,6 +9,7 @@
  * Default and Journal are always listed, and can be edited, but neither renamed nor deleted:
  * Reset puts their built-in text back instead (the server refuses the rest too: notes.ts).
  */
+import { t } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage } from "./api";
 import { enableWhenChanged, field, h } from "./dom";
@@ -37,23 +38,23 @@ interface TemplateItem {
 }
 
 /** What Default and Journal are for, under their names. */
-const USES: Record<string, string> = {
-  Default: "New notes start from it, and so do links to notes not written yet.",
-  Journal: "Journal entries start from it.",
+const USES: Record<string, () => string> = {
+  Default: () => t("templates.usesDefault"),
+  Journal: () => t("templates.usesJournal"),
 };
 
 /** The words for a name the server refused (notes.ts). */
 function nameError(err: unknown, name: string): string {
   const code = err instanceof ApiError ? err.code : null;
-  if (code === "taken") return `There is already a template named "${name}".`;
-  if (code === "reserved") return "Default and Journal are the names of the built-in templates.";
-  if (code === "invalid_name") return "A name cannot contain / or \\, nor start with a dot or a space.";
+  if (code === "taken") return t("templates.taken", { name });
+  if (code === "reserved") return t("templates.reserved");
+  if (code === "invalid_name") return t("templates.invalidName");
   return errorMessage(err);
 }
 
 /** The list of templates: Default and Journal under Built-in, the others under Yours, whose heading has New template. */
 export function templatesView(ctx: ViewContext): View {
-  const status = h("p", { class: "muted", role: "status" }, "Loading…");
+  const status = h("p", { class: "muted", role: "status" }, t("common.loading"));
   let items: TemplateItem[] = [];
   const builtInRows = h("div", { class: "settings-rows" });
   const ownRows = h("div", { class: "settings-rows" });
@@ -67,20 +68,20 @@ export function templatesView(ctx: ViewContext): View {
   const content = h(
     "div",
     { class: "settings templates-page" },
-    h("p", { class: "settings-intro" }, "New notes start from the template chosen in New note. Placeholders such as {{title}} are filled in then."),
+    h("p", { class: "settings-intro" }, t("templates.intro", { example: "{{title}}" })),
     status,
-    group("templates-built-in", "Built-in", builtInRows),
-    group("templates-own", "Yours", ownRows, h("button", { type: "button", class: "small-button", onclick: () => showNewTemplateDialog() }, "+ New template")),
+    group("templates-built-in", t("templates.builtIn"), builtInRows),
+    group("templates-own", t("templates.yours"), ownRows, h("button", { type: "button", class: "small-button", onclick: () => showNewTemplateDialog() }, t("templates.newButton"))),
   );
 
-  const row = (t: TemplateItem) =>
+  const row = (item: TemplateItem) =>
     h(
       "a",
-      { href: templateUrl(t.name), "data-nav": true, class: "settings-row settings-link" },
+      { href: templateUrl(item.name), "data-nav": true, class: "settings-row settings-link" },
       h(
         "span",
         { class: "settings-row-main" },
-        h("span", { class: "settings-row-text" }, h("span", { class: "settings-label" }, t.name), h("span", { class: "settings-note" }, USES[t.name] ?? (t.firstLine || "Empty"))),
+        h("span", { class: "settings-row-text" }, h("span", { class: "settings-label" }, item.name), h("span", { class: "settings-note" }, USES[item.name]?.() ?? (item.firstLine || t("templates.empty")))),
         h("span", { class: "settings-control" }, chevron()),
       ),
     );
@@ -91,7 +92,7 @@ export function templatesView(ctx: ViewContext): View {
       status.remove();
       builtInRows.replaceChildren(...items.filter((t) => t.fixed).map(row));
       const own = items.filter((t) => !t.fixed);
-      ownRows.replaceChildren(...(own.length ? own.map(row) : [h("p", { class: "settings-row settings-note" }, "None yet.")]));
+      ownRows.replaceChildren(...(own.length ? own.map(row) : [h("p", { class: "settings-row settings-note" }, t("templates.noneYet"))]));
     },
     (err) => (status.textContent = errorMessage(err)),
   );
@@ -102,25 +103,25 @@ export function templatesView(ctx: ViewContext): View {
     const from = h(
       "select",
       { name: "from" },
-      h("option", { value: "" }, "Empty"),
-      ...items.map((t) => h("option", { value: t.name }, `A copy of ${t.name}`)),
+      h("option", { value: "" }, t("templates.empty")),
+      ...items.map((item) => h("option", { value: item.name }, t("templates.copyOf", { name: item.name }))),
     );
     const error = h("p", { class: "error", role: "alert" });
-    const submit = h("button", { type: "submit", class: "primary" }, "Create");
+    const submit = h("button", { type: "submit", class: "primary" }, t("templates.create"));
     const dialog = h(
       "dialog",
       { class: "dialog template-dialog", "aria-labelledby": "template-new-title" },
       h(
         "form",
         { class: "form", onsubmit: (e: Event) => (e.preventDefault(), void create()) },
-        dialogHead("template-new-title", "New template", () => dialog.close()),
-        field("Name", nameInput),
-        h("label", { class: "field" }, h("span", {}, "Start from"), from),
+        dialogHead("template-new-title", t("templates.newTitle"), () => dialog.close()),
+        field(t("rename.name"), nameInput),
+        h("label", { class: "field" }, h("span", {}, t("templates.startFrom")), from),
         error,
         h(
           "div",
           { class: "dialog-actions" },
-          h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"),
+          h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel")),
           submit,
         ),
       ),
@@ -132,7 +133,7 @@ export function templatesView(ctx: ViewContext): View {
 
     async function create(): Promise<void> {
       const name = nameInput.value.trim();
-      if (!name) return void (error.textContent = "Give the template a name.");
+      if (!name) return void (error.textContent = t("templates.giveName"));
       submit.disabled = true;
       error.textContent = "";
       try {
@@ -149,21 +150,21 @@ export function templatesView(ctx: ViewContext): View {
     }
   }
 
-  return { title: "Templates", content };
+  return { title: t("settings.templates"), content };
 }
 
 /** The save state, in full: the Done button's tooltip and the status read out. */
-const STATUS: Record<SaveState, string> = {
-  saved: "Saved",
-  pending: "Saving…",
-  saving: "Saving…",
-  offline: "Offline. Your changes are kept on this device and saved once the server is back.",
-  error: "Could not save. Your changes are kept on this device.",
-  conflict: "Not saved: this template was changed somewhere else.",
+const STATUS: Record<SaveState, () => string> = {
+  saved: () => t("save.saved"),
+  pending: () => t("save.saving"),
+  saving: () => t("save.saving"),
+  offline: () => t("save.offline"),
+  error: () => t("save.error"),
+  conflict: () => t("templates.saveConflict"),
 };
 
 /** The save state, in short, next to the Done check mark. */
-const STATUS_LABEL: Partial<Record<SaveState, string>> = { offline: "Offline", error: "Not saved", conflict: "Not saved" };
+const STATUS_LABEL: Partial<Record<SaveState, () => string>> = { offline: () => t("save.offlineShort"), error: () => t("save.notSaved"), conflict: () => t("save.notSaved") };
 
 /** One template, open in the editor from the start. */
 export function templateView(ctx: ViewContext): View {
@@ -171,7 +172,7 @@ export function templateView(ctx: ViewContext): View {
   const enc = encodeURIComponent(name);
   const banner = h("div", { class: "banners" });
   const status = h("span", { class: "visually-hidden", role: "status" });
-  const body = h("div", { class: "note-body" }, h("p", { class: "muted" }, "Loading…"));
+  const body = h("div", { class: "note-body" }, h("p", { class: "muted" }, t("common.loading")));
   /** Above the editor: what the template is for and the placeholders, then Reset for Default and Journal. */
   const bar = h("div", { class: "template-bar" });
   const content = h("div", { class: "note template-page" }, bar, banner, body);
@@ -223,7 +224,7 @@ export function templateView(ctx: ViewContext): View {
     } catch (err) {
       if (closed) return;
       body.replaceChildren(
-        h("p", { class: "error" }, err instanceof ApiError && err.code === "not_found" ? "There is no template with this name: it was renamed or deleted." : errorMessage(err)),
+        h("p", { class: "error" }, err instanceof ApiError && err.code === "not_found" ? t("templates.notFound") : errorMessage(err)),
       );
       return;
     }
@@ -233,7 +234,7 @@ export function templateView(ctx: ViewContext): View {
     // saved over the version they started from, or a conflict to settle when that changed.
     const draft = templateDrafts.get(name);
     if (draft && draft.content !== source.content) {
-      showToast("Your unsaved changes to this template were restored.");
+      showToast(t("templates.draftRestored"));
       await edit(draft.content, draft.base, draft.base === source.version ? source.content : null);
     } else {
       templateDrafts.remove(name);
@@ -242,9 +243,9 @@ export function templateView(ctx: ViewContext): View {
     // Renaming and deleting are on the name in the top bar, as for a note; Default and Journal,
     // which have neither, get Reset here instead.
     bar.replaceChildren(
-      h("p", { class: "settings-note" }, USES[name] ? `${USES[name]} ` : "", "Type {{ for a placeholder."),
+      h("p", { class: "settings-note" }, USES[name] ? `${USES[name]()} ` : "", t("templates.typePlaceholder", { braces: "{{" })),
       ...(builtIn !== null
-        ? [h("div", { class: "template-actions" }, h("button", { type: "button", class: "small-button", onclick: confirmReset }, "Reset to built-in…"))]
+        ? [h("div", { class: "template-actions" }, h("button", { type: "button", class: "small-button", onclick: confirmReset }, t("templates.resetButton")))]
         : []),
     );
   }
@@ -282,27 +283,27 @@ export function templateView(ctx: ViewContext): View {
   const onOnline = () => void saver?.flush();
 
   function showState(state: SaveState): void {
-    const label = STATUS_LABEL[state];
+    const label = STATUS_LABEL[state]?.();
     action.dataset.state = state;
     action.replaceChildren(...(label ? [h("span", { class: "save-label" }, label)] : []), icon(DONE_ICON));
-    action.title = state === "saved" ? "Done" : `Done. ${STATUS[state]}`;
+    action.title = state === "saved" ? t("note.done") : t("save.doneState", { state: STATUS[state]() });
     action.setAttribute("aria-label", action.title);
-    status.textContent = state === "pending" ? "" : STATUS[state];
+    status.textContent = state === "pending" ? "" : STATUS[state]();
   }
 
   function showConflict(other: Conflict): void {
     const keepMine: [string, () => void] = [
-      "Keep my version",
+      t("conflict.keepMine"),
       () => {
         banner.replaceChildren();
         void saver?.overwrite(other.version);
       },
     ];
     if (other.content === null || other.version === null) {
-      message("This template was deleted somewhere else while you were editing it.", [
+      message(t("templates.deletedElsewhere"), [
         keepMine,
         [
-          "Discard mine",
+          t("conflict.discardMine"),
           () => {
             templateDrafts.remove(name);
             leave();
@@ -311,10 +312,10 @@ export function templateView(ctx: ViewContext): View {
       ]);
       return;
     }
-    message("This template was changed somewhere else while you were editing it. Your version is kept on this device.", [
+    message(t("templates.changedElsewhere"), [
       keepMine,
       [
-        "Use the other version",
+        t("conflict.useOther"),
         () => {
           banner.replaceChildren();
           saver?.takeOther(other.version!, other.content!);
@@ -336,9 +337,9 @@ export function templateView(ctx: ViewContext): View {
     if (s.current === "conflict") return;
     message(
       s.current === "error"
-        ? "The server did not accept the changes. They are kept on this device."
-        : "Can't reach the server. Your changes are kept on this device, and saved as soon as it is back while this template is open.",
-      [["Leave anyway", () => leave()]],
+        ? t("unsaved.errorText")
+        : t("templates.offlineText"),
+      [[t("templates.leaveAnyway"), () => leave()]],
       "error",
     );
   }
@@ -350,12 +351,12 @@ export function templateView(ctx: ViewContext): View {
     const dialog = h(
       "dialog",
       { class: "dialog confirm-dialog", "aria-labelledby": "reset-title", "aria-describedby": "reset-text" },
-      h("h2", { id: "reset-title" }, `Reset ${name}?`),
-      h("p", { id: "reset-text" }, "Its text is replaced by the one Markling started with. Undo takes it back while this page is open."),
+      h("h2", { id: "reset-title" }, t("templates.resetTitle", { name })),
+      h("p", { id: "reset-text" }, t("templates.resetText")),
       h(
         "div",
         { class: "dialog-actions" },
-        h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, "Cancel"),
+        h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, t("common.cancel")),
         h(
           "button",
           {
@@ -367,7 +368,7 @@ export function templateView(ctx: ViewContext): View {
               editor?.focus();
             },
           },
-          "Reset",
+          t("settings.reset"),
         ),
       ),
     );
@@ -381,9 +382,9 @@ export function templateView(ctx: ViewContext): View {
     if (!saver || document.querySelector(".template-dialog")) return;
     const nameInput = h("input", { type: "text", name: "name", value: name, required: true, spellcheck: "false", autocapitalize: "sentences", enterkeyhint: "done" });
     const error = h("p", { class: "error", role: "alert" });
-    const submit = h("button", { type: "submit", class: "primary" }, "Rename");
+    const submit = h("button", { type: "submit", class: "primary" }, t("rename.rename"));
     // Rename and Cancel only once the name is changed (× closes it as it is).
-    const cancel = h("button", { type: "button", onclick: () => dialog.close() }, "Cancel");
+    const cancel = h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel"));
     const changed = enableWhenChanged([{ input: nameInput }], [submit, cancel]);
     const dialog = h(
       "dialog",
@@ -391,8 +392,8 @@ export function templateView(ctx: ViewContext): View {
       h(
         "form",
         { class: "form", onsubmit: (e: Event) => (e.preventDefault(), void rename()) },
-        dialogHead("template-rename-title", "Rename or delete", () => dialog.close()),
-        field("Name", nameInput),
+        dialogHead("template-rename-title", t("templates.renameTitle"), () => dialog.close()),
+        field(t("rename.name"), nameInput),
         error,
         h(
           "div",
@@ -402,8 +403,8 @@ export function templateView(ctx: ViewContext): View {
             {
               type: "button",
               class: "danger icon-only dialog-aside",
-              "aria-label": "Delete template…",
-              title: "Delete template…",
+              "aria-label": t("templates.deleteButton"),
+              title: t("templates.deleteButton"),
               onclick: () => (dialog.close(), showDeleteDialog()),
             },
             icon(BIN_ICON),
@@ -420,7 +421,7 @@ export function templateView(ctx: ViewContext): View {
 
     async function rename(): Promise<void> {
       const to = nameInput.value.trim();
-      if (!to) return void (error.textContent = "Give the template a name.");
+      if (!to) return void (error.textContent = t("templates.giveName"));
       if (to === name) return dialog.close();
       submit.disabled = true;
       error.textContent = "";
@@ -434,24 +435,24 @@ export function templateView(ctx: ViewContext): View {
         ctx.restart();
       } catch (err) {
         changed();
-        error.textContent = err instanceof ApiError ? nameError(err, to) : "Your changes are not saved yet, so the template was not renamed. Try again once they are.";
+        error.textContent = err instanceof ApiError ? nameError(err, to) : t("templates.notRenamed");
       }
     }
   }
 
   function showDeleteDialog(): void {
     const error = h("p", { class: "error", role: "alert" });
-    const submit = h("button", { type: "button", class: "danger", onclick: () => void remove() }, "Delete");
+    const submit = h("button", { type: "button", class: "danger", onclick: () => void remove() }, t("delete.delete"));
     const dialog = h(
       "dialog",
       { class: "dialog confirm-dialog", "aria-labelledby": "template-delete-title", "aria-describedby": "template-delete-text" },
-      h("h2", { id: "template-delete-title" }, "Delete this template?"),
-      h("p", { id: "template-delete-text" }, `"${name}" will be deleted. Notes made from it keep what it gave them. This cannot be undone.`),
+      h("h2", { id: "template-delete-title" }, t("templates.deleteTitle")),
+      h("p", { id: "template-delete-text" }, t("templates.deleteText", { name })),
       error,
       h(
         "div",
         { class: "dialog-actions" },
-        h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, "Cancel"),
+        h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, t("common.cancel")),
         submit,
       ),
     );
@@ -470,16 +471,16 @@ export function templateView(ctx: ViewContext): View {
         await api("DELETE", `/api/template?name=${enc}`, { base: version });
         await s.discard();
         dialog.close();
-        showToast(`Deleted the template "${name}".`);
+        showToast(t("templates.deleted", { name }));
         leave();
       } catch (err) {
         submit.disabled = false;
         error.textContent =
           err instanceof ApiError && err.code === "conflict"
-            ? "This template was changed somewhere else, so it was not deleted. Close this and check it first."
+            ? t("templates.deleteConflict")
             : err instanceof ApiError
               ? errorMessage(err)
-              : "Your changes are not saved yet, so the template was not deleted. Try again once they are.";
+              : t("templates.notDeleted");
       }
     }
   }
@@ -491,7 +492,7 @@ export function templateView(ctx: ViewContext): View {
     title: name,
     content,
     actions: [status, action],
-    onTitle: fixed ? undefined : { label: "Rename or delete", run: showRenameDialog },
+    onTitle: fixed ? undefined : { label: t("templates.renameTitle"), run: showRenameDialog },
     onHide: () => void saver?.flush(true),
     dispose() {
       closed = true;

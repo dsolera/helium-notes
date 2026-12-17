@@ -15,6 +15,7 @@
  * - A setting the widget would refuse is underlined, with the parser's message at the line's end,
  *   once the cursor has left the line (not while it is being typed).
  */
+import { t } from "../shared/i18n";
 import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import { startCompletion } from "@codemirror/autocomplete";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
@@ -26,7 +27,11 @@ import { showWidgetDialog, type WidgetDraft } from "./widget-dialog";
 import { languagesFor } from "./code-languages";
 
 /** What each kind shows, beside it in the list. */
-const KIND_DETAIL: Record<WidgetKind, string> = { query: "widget: a search's results", tags: "widget: the tags", list: "a list to tick, add to and clear in view mode" };
+const KIND_DETAIL: Record<WidgetKind, () => string> = {
+  query: () => t("widgetSuggest.query"),
+  tags: () => t("widgetSuggest.tags"),
+  list: () => t("widgetSuggest.list"),
+};
 
 /** The parsed tree up to `pos`: the opening line just typed must be in it. */
 function tree(state: EditorState, pos: number) {
@@ -141,8 +146,8 @@ function suggestions(context: CompletionContext, path: string): CompletionResult
   // Configure… ends the list; alone, only when asked for (Ctrl+Space, a tap).
   if (!result && !explicit) return null;
   const configure: Completion = {
-    label: "Configure…",
-    detail: "every setting, with a preview",
+    label: t("widgetSuggest.configure"),
+    detail: t("widgetSuggest.configureDetail"),
     type: "widget",
     boost: -99,
     apply: (view: EditorView) => void configureWidget(view, open.block.from, path),
@@ -303,7 +308,7 @@ function infoOptions(state: EditorState, open: Opening, from: number, to: number
     view.dispatch({ changes, selection: { anchor }, userEvent: "input.complete" });
   };
   const options: Completion[] = [
-    ...kinds.map((kind, i) => ({ label: kind, detail: KIND_DETAIL[kind], type: "widget", boost: 99 - i, apply: write(kind) })),
+    ...kinds.map((kind, i) => ({ label: kind, detail: KIND_DETAIL[kind](), type: "widget", boost: 99 - i, apply: write(kind) })),
     ...langs.map((l, i) => ({
       label: l.word,
       detail: l.others.length ? `${l.name} (${l.others.join(", ")})` : l.name,

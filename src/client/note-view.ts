@@ -1,3 +1,4 @@
+import { t, tNodes } from "../shared/i18n";
 import { formatDate, formatTime } from "../shared/format";
 import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage, NetworkError } from "./api";
@@ -13,11 +14,10 @@ import { drafts, type Draft } from "./drafts";
 import type { Editor, Insertion } from "./editor";
 import { ATTACH_ICON, BIN_ICON, chevron, CHEVRON_ICON, DONE_ICON, EDIT_ICON, HISTORY_ICON, icon } from "./header";
 import { readCookie, writeCookie } from "./device-cookie";
-import { count } from "./folder-suggest";
 import { linkSearch } from "../shared/query";
 import { historyUrl } from "./history-view";
 import { restoreError, restoreFromBin, restoredText, restoreOrphan } from "./bin-restore";
-import { HOME_CONTENT, HOME_PATH } from "../shared/home";
+import { homeContent, HOME_PATH } from "../shared/home";
 import { entryDate, neighbourEntries } from "../shared/journal";
 import { journalInfo, knownJournal } from "./journal";
 import { editRequested, editWhenOpened, takeEditRequest } from "./edit-next";
@@ -93,7 +93,7 @@ function folderPath(folder: string): HTMLElement {
     { class: "note-folder-path", title: folder },
     ...parts.flatMap((part, i) => [
       ...(i > 0 ? [h("span", { class: "note-folder-sep", "aria-hidden": "true" }, "/")] : []),
-      h("a", { href: folderSearchUrl(parts.slice(0, i + 1).join("/")), "data-nav": true, "aria-label": `Search in ${parts.slice(0, i + 1).join("/")}` }, part),
+      h("a", { href: folderSearchUrl(parts.slice(0, i + 1).join("/")), "data-nav": true, "aria-label": t("note.searchIn", { folder: parts.slice(0, i + 1).join("/") }) }, part),
     ]),
   );
 }
@@ -144,12 +144,12 @@ function journalNav(paths: string[], folder: string, date: string): HTMLElement 
             "data-nav": true,
             class: `journal-${side}`,
             rel: side === "previous" ? "prev" : "next",
-            "aria-label": `${side === "previous" ? "Previous" : "Next"} entry: ${day}`,
+            "aria-label": side === "previous" ? t("journal.previousEntry", { day }) : t("journal.nextEntry", { day }),
           },
           ...(side === "previous" ? [icon(PREVIOUS_ICON), h("span", {}, day)] : [h("span", {}, day), icon(NEXT_ICON)]),
         )
       : h("span", { class: `journal-${side}` });
-  return h("nav", { class: "journal-nav", "aria-label": "Journal" }, link(previous, "previous"), link(next, "next"));
+  return h("nav", { class: "journal-nav", "aria-label": t("menu.journal") }, link(previous, "previous"), link(next, "next"));
 }
 
 /**
@@ -188,13 +188,13 @@ const FOOTER_COOKIE = "markling-footer";
 const LINK_CHIPS = 8;
 
 /** The save state, in full: the Done button's tooltip and accessible name, and the banner. */
-const STATUS: Record<SaveState, string> = {
-  saved: "Saved",
-  pending: "Saving…",
-  saving: "Saving…",
-  offline: "Offline. Your changes are kept on this device and saved once the server is back.",
-  error: "Could not save. Your changes are kept on this device.",
-  conflict: "Not saved: this note was changed somewhere else.",
+const STATUS: Record<SaveState, () => string> = {
+  saved: () => t("save.saved"),
+  pending: () => t("save.saving"),
+  saving: () => t("save.saving"),
+  offline: () => t("save.offline"),
+  error: () => t("save.error"),
+  conflict: () => t("save.conflict"),
 };
 
 /**
@@ -204,10 +204,10 @@ const STATUS: Record<SaveState, string> = {
 const DONE_WAIT_MS = 5000;
 
 /** The save state, in short, next to the Done check mark. Saving shows as a dot on the icon. */
-const STATUS_LABEL: Partial<Record<SaveState, string>> = {
-  offline: "Offline",
-  error: "Not saved",
-  conflict: "Not saved",
+const STATUS_LABEL: Partial<Record<SaveState, () => string>> = {
+  offline: () => t("save.offlineShort"),
+  error: () => t("save.notSaved"),
+  conflict: () => t("save.notSaved"),
 };
 
 /** How long a note's body stays empty before saying "Loading…": the kept copy usually comes first. */
@@ -242,7 +242,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   // only when nothing is there after a moment, so it never flashes.
   const body = h("div", { class: "note-body" });
   setTimeout(() => {
-    if (!body.firstChild && !closed) body.append(h("p", { class: "muted" }, "Loading…"));
+    if (!body.firstChild && !closed) body.append(h("p", { class: "muted" }, t("common.loading")));
   }, LOADING_DELAY_MS);
   /** The previous and next journal entries, when this note is one (once loaded). */
   const journal = h("div", { class: "journal-slot" });
@@ -291,8 +291,8 @@ export function noteView(path: string, ctx: ViewContext): View {
       type: "button",
       class: "icon-button discard-button",
       hidden: true,
-      "aria-label": "Discard this new note",
-      title: "Discard this new note",
+      "aria-label": t("note.discardNew"),
+      title: t("note.discardNew"),
       onclick: () => confirmDiscard(),
     },
     icon(BIN_ICON),
@@ -301,8 +301,10 @@ export function noteView(path: string, ctx: ViewContext): View {
   function setAction(kind: "edit" | "done"): void {
     action.hidden = false;
     action.replaceChildren(icon(kind === "edit" ? EDIT_ICON : DONE_ICON));
-    action.setAttribute("aria-label", kind === "edit" ? "Edit" : "Done");
-    action.title = kind === "edit" ? "Edit" : "Done";
+    action.setAttribute("aria-label", kind === "edit" ? t("note.edit") : t("note.done"));
+    action.title = kind === "edit" ? t("note.edit") : t("note.done");
+    // What the button does, whatever its label says (the language, the save state).
+    action.dataset.mode = kind;
     delete action.dataset.state;
     status.textContent = "";
     action.onclick =
@@ -441,7 +443,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (template !== null) blank = template;
     if (closed) return;
     setAction("edit");
-    if (draft) setBody(h("p", { class: "muted" }, "This note does not exist yet."));
+    if (draft) setBody(h("p", { class: "muted" }, t("note.notYet")));
     // A journal entry is saved at once with its template, so the day has its entry even when
     // nothing is typed (its saved content unknown: the editor saves what it opened with).
     // Discard still deletes it. Not without the template: that would save the name alone.
@@ -458,15 +460,15 @@ export function noteView(path: string, ctx: ViewContext): View {
    */
   function offerHome(): void {
     action.hidden = true;
-    const create = h("button", { type: "button", class: "primary" }, "Create the home note");
+    const create = h("button", { type: "button", class: "primary" }, t("note.createHome"));
     const error = h("p", { class: "error", role: "alert" });
     create.addEventListener("click", async () => {
       create.disabled = true;
       error.textContent = "";
       try {
-        const { version, modified } = await api<{ version: string; modified?: number }>("PUT", `/api/note?path=${enc}`, { content: HOME_CONTENT, base: null });
+        const { version, modified } = await api<{ version: string; modified?: number }>("PUT", `/api/note?path=${enc}`, { content: homeContent(), base: null });
         if (closed) return;
-        note = { content: HOME_CONTENT, version, modified };
+        note = { content: homeContent(), version, modified };
         void keepNote(path, note, true);
         if (!notes.includes(path)) notes = [...notes, path];
         showView();
@@ -479,8 +481,8 @@ export function noteView(path: string, ctx: ViewContext): View {
       h(
         "section",
         { class: "card narrow" },
-        h("p", {}, "There is no home note. Markling shows ", h("code", {}, `${HOME_PATH}.md`), ", at the top of the notes folder, here."),
-        h("p", {}, "Create it with the recently changed notes and the tags? You can edit it afterwards."),
+        h("p", {}, ...tNodes("note.noHome", { file: h("code", {}, `${HOME_PATH}.md`) })),
+        h("p", {}, t("note.createHomeQuestion")),
         error,
         create,
       ),
@@ -490,9 +492,9 @@ export function noteView(path: string, ctx: ViewContext): View {
   /** Unsaved edits from an earlier visit (the app was closed before they were saved). */
   function offerDraft(draft: Draft): void {
     const when = formatDate(draft.updated, { time: "minutes" });
-    message(`This device has changes to this note from ${when} that were not saved.`, [
+    message(t("note.draftFound", { when }), [
       [
-        "Restore them",
+        t("note.draftRestore"),
         () => {
           banner.replaceChildren();
           // Same version as on the server: saving them is safe. Otherwise the save reports a conflict.
@@ -501,7 +503,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         },
       ],
       [
-        "Discard",
+        t("note.discard"),
         () => {
           drafts.remove(path);
           banner.replaceChildren();
@@ -597,7 +599,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       type: "text",
       name: "folder",
       value: folder,
-      placeholder: "top of the notes folder",
+      placeholder: t("common.topFolder"),
       autocapitalize: "sentences",
       spellcheck: "false",
       enterkeyhint: "done",
@@ -619,9 +621,9 @@ export function noteView(path: string, ctx: ViewContext): View {
       along.append(option.element);
       showAlong();
     });
-    const submit = h("button", { type: "submit", class: "primary" }, "Rename");
+    const submit = h("button", { type: "submit", class: "primary" }, t("rename.rename"));
     // Rename and Cancel only once the name or folder is changed (× closes it as it is).
-    const cancel = h("button", { type: "button", onclick: () => dialog.close() }, "Cancel");
+    const cancel = h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel"));
     const changed = enableWhenChanged([{ input: nameInput }, { input: folderInput, normalize: () => typedFolder() }], [submit, cancel]);
     const dialog = h(
       "dialog",
@@ -629,9 +631,9 @@ export function noteView(path: string, ctx: ViewContext): View {
       h(
         "form",
         { class: "form", onsubmit: (e: Event) => (e.preventDefault(), void rename()) },
-        dialogHead("rename-title", "Rename, move or delete", () => dialog.close()),
-        field("Name", nameInput),
-        field("Folder", folderInput),
+        dialogHead("rename-title", t("rename.title"), () => dialog.close()),
+        field(t("rename.name"), nameInput),
+        field(t("rename.folder"), folderInput),
         along,
         // Its earlier versions (Requirements: 47), only for a note saved already: a row of its
         // own, as the action row on a phone has room for the bin, Cancel and Rename only.
@@ -640,7 +642,7 @@ export function noteView(path: string, ctx: ViewContext): View {
             "a",
             { href: historyUrl(path), "data-nav": true, class: "dialog-link", onclick: () => dialog.close() },
             icon(HISTORY_ICON),
-            h("span", { class: "dialog-link-text" }, "History"),
+            h("span", { class: "dialog-link-text" }, t("note.history")),
             chevron(),
           ),
         error,
@@ -653,8 +655,8 @@ export function noteView(path: string, ctx: ViewContext): View {
             {
               type: "button",
               class: "danger icon-only dialog-aside",
-              "aria-label": "Delete note…",
-              title: "Delete note…",
+              "aria-label": t("rename.deleteNote"),
+              title: t("rename.deleteNote"),
               onclick: () => (dialog.close(), showDeleteDialog()),
             },
             icon(BIN_ICON),
@@ -669,10 +671,10 @@ export function noteView(path: string, ctx: ViewContext): View {
     async function rename(): Promise<void> {
       const newName = nameInput.value.trim();
       const newFolder = typedFolder();
-      if (!newName) return void (error.textContent = "The name cannot be empty.");
-      if (newName.includes("/")) return void (error.textContent = "A name cannot contain /: to move the note, change its folder.");
+      if (!newName) return void (error.textContent = t("rename.emptyName"));
+      if (newName.includes("/")) return void (error.textContent = t("rename.slashInName"));
       if (newName.startsWith(".") || newFolder.split("/").some((s) => s.startsWith("."))) {
-        return void (error.textContent = "Names starting with a dot are hidden from Markling.");
+        return void (error.textContent = t("rename.dotName"));
       }
       const to = newFolder ? `${newFolder}/${newName}` : newName;
       if (to === path) return void dialog.close();
@@ -682,7 +684,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       const base = editor ? await savedVersion() : current!.version;
       if (base === undefined) {
         changed();
-        return void (error.textContent = "The latest changes are not saved yet, so the note cannot be renamed. Try again once they are.");
+        return void (error.textContent = t("rename.notSavedYet"));
       }
       const fresh = !discardButton.hidden;
       if (base === null) {
@@ -716,10 +718,14 @@ export function noteView(path: string, ctx: ViewContext): View {
         await moveNote(path, result.path);
         const n = result.updated.length;
         const m = result.moved?.length ?? 0;
+        const kind = noteFolder(result.path) === folder ? "renamed" : noteName(result.path) === name ? "moved" : "renamedMoved";
         const what =
-          (noteFolder(result.path) === folder ? "Renamed" : noteName(result.path) === name ? "Moved" : "Renamed and moved") +
-          (m ? ` with ${m} ${m === 1 ? "attachment" : "attachments"}` : "");
-        showToast(n ? `${what}. Links updated in ${n} ${n === 1 ? "note" : "notes"}.` : `${what}. No other note linked to it.`);
+          kind === "renamed"
+            ? m ? t("rename.renamedWith", { count: m }) : t("rename.renamed")
+            : kind === "moved"
+              ? m ? t("rename.movedWith", { count: m }) : t("rename.moved")
+              : m ? t("rename.renamedMovedWith", { count: m }) : t("rename.renamedMoved");
+        showToast(t("rename.done", { what, links: t("rename.linksUpdated", { count: n }) }));
         dialog.close();
         if (editor) {
           // Everything was saved: the editor opens again on the note as it is now.
@@ -737,9 +743,9 @@ export function noteView(path: string, ctx: ViewContext): View {
           code === "exists"
             ? takenMessage(err instanceof ApiError && typeof err.data.path === "string" ? err.data.path : to)
             : code === "conflict"
-              ? "This note was changed somewhere else. Close this, open the note again and retry."
+              ? t("rename.conflict")
               : code === "invalid_name"
-                ? "Markling cannot use that name."
+                ? t("rename.invalidName")
                 : errorMessage(err);
       }
     }
@@ -768,7 +774,7 @@ export function noteView(path: string, ctx: ViewContext): View {
           "a",
           { href: historyUrl(path), "data-nav": true, class: "dialog-link", onclick: () => dialog.close() },
           icon(HISTORY_ICON),
-          h("span", { class: "dialog-link-text" }, "History"),
+          h("span", { class: "dialog-link-text" }, t("note.history")),
           chevron(),
         ),
       ),
@@ -793,8 +799,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     const current = note;
     const linking = new Set((backlinks ?? []).map((b) => b.path)).size;
     const error = h("p", { class: "error", role: "alert" });
-    const submit = h("button", { type: "button", class: "danger", onclick: () => void remove() }, "Delete");
-    const where = folder ? ` in ${folder}` : "";
+    const submit = h("button", { type: "button", class: "danger", onclick: () => void remove() }, t("delete.delete"));
+    const named = folder ? t("delete.nameInFolder", { name, folder }) : t("delete.name", { name });
     // The attachments only this note uses, offered unticked once listed.
     const extra = h("div", {});
     let extraBox: HTMLInputElement | null = null;
@@ -809,25 +815,20 @@ export function noteView(path: string, ctx: ViewContext): View {
     const dialog = h(
       "dialog",
       { class: "dialog confirm-dialog delete-dialog", "aria-labelledby": "delete-title", "aria-describedby": "delete-text" },
-      h("h2", { id: "delete-title" }, "Delete this note?"),
+      h("h2", { id: "delete-title" }, t("delete.title")),
       h(
         "div",
         { id: "delete-text" },
-        h("p", {}, `"${name}"${where} will be moved to the bin.`),
-        linking > 0 &&
-          h(
-            "p",
-            {},
-            `${linking} ${linking === 1 ? "note links" : "notes link"} to it. ${linking === 1 ? "Its link" : "Their links"} will show as missing.`,
-          ),
-        drafts.get(path) && h("p", {}, "The unsaved changes this device kept for it are deleted too."),
+        h("p", {}, t("delete.toBin", { note: named })),
+        linking > 0 && h("p", {}, t("delete.linking", { count: linking })),
+        drafts.get(path) && h("p", {}, t("delete.draftToo")),
       ),
       extra,
       error,
       h(
         "div",
         { class: "dialog-actions" },
-        h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, "Cancel"),
+        h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, t("common.cancel")),
         submit,
       ),
     );
@@ -853,7 +854,7 @@ export function noteView(path: string, ctx: ViewContext): View {
             void forgetNote(path);
             closeEditor();
             dialog.close();
-            showToast(`Deleted "${name}"${where}.`);
+            showToast(t("delete.deleted", { note: named }));
             history.replaceState(null, "", "/");
             ctx.restart();
             return;
@@ -872,9 +873,10 @@ export function noteView(path: string, ctx: ViewContext): View {
         const d = result.deleted?.length ?? 0;
         const k = result.kept?.length ?? 0;
         showToast(
-          `Deleted "${name}"${where}${d ? ` and ${d} ${d === 1 ? "attachment" : "attachments"}` : ""}.` +
-            (k ? ` ${k} ${k === 1 ? "attachment was" : "attachments were"} kept: another note uses ${k === 1 ? "it" : "them"} now.` : ""),
-          result.bin ? { action: { label: "Undo", run: () => void undoDelete(result.bin!) } } : {},
+          [d ? t("delete.deletedWith", { note: named, count: d }) : t("delete.deleted", { note: named }), k ? t("delete.attachmentsKept", { count: k }) : ""]
+            .filter(Boolean)
+            .join(" "),
+          result.bin ? { action: { label: t("common.undo"), run: () => void undoDelete(result.bin!) } } : {},
         );
         history.replaceState(null, "", "/");
         ctx.restart();
@@ -885,9 +887,9 @@ export function noteView(path: string, ctx: ViewContext): View {
         const code = err instanceof ApiError ? err.code : null;
         error.textContent =
           code === "conflict"
-            ? "This note was changed somewhere else, so it was not deleted. Close this, open the note again and check."
+            ? t("delete.conflict")
             : code === "not_found"
-              ? "This note is no longer there: it was deleted or moved somewhere else."
+              ? t("delete.notFound")
               : errorMessage(err);
       }
     }
@@ -905,7 +907,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       const restored = result.notes[0];
       ctx.navigate(restored ? noteUrl(restored.to) : "/settings/bin");
     } catch (err) {
-      showToast(restoreError(err), { action: { label: "Bin", href: "/settings/bin" } });
+      showToast(restoreError(err), { action: { label: t("menu.bin"), href: "/settings/bin" } });
     }
   }
 
@@ -918,8 +920,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     const found = await api<{ id?: string; orphan?: boolean }>("GET", `/api/bin/find?path=${enc}`).catch(() => null);
     if (closed || !found) return false;
     action.hidden = true;
-    const restore = h("button", { type: "button", class: "primary" }, "Restore");
-    const create = h("button", { type: "button" }, "Create a new note");
+    const restore = h("button", { type: "button", class: "primary" }, t("bin.restore"));
+    const create = h("button", { type: "button" }, t("note.createNew"));
     const problem = h("p", { class: "error", role: "alert" });
     restore.addEventListener("click", async () => {
       restore.disabled = true;
@@ -927,7 +929,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       try {
         if (found.orphan) {
           const restored = await restoreOrphan(path);
-          showToast(`Restored "${noteName(restored)}".`);
+          showToast(t("bin.restoredNote", { name: noteName(restored) }));
           ctx.navigate(noteUrl(restored));
           return;
         }
@@ -951,13 +953,13 @@ export function noteView(path: string, ctx: ViewContext): View {
       h(
         "div",
         { class: "deleted-note" },
-        h("p", {}, found.orphan ? `"${name}" was removed outside Markling. Its history is kept.` : `"${name}" is in the bin.`),
+        h("p", {}, found.orphan ? t("note.removedOutside", { name }) : t("note.inBin", { name })),
         h(
           "div",
           { class: "deleted-actions" },
           restore,
           create,
-          h("a", { href: historyUrl(path, found.id), "data-nav": true }, found.orphan ? "Open its history" : "Open in the bin"),
+          h("a", { href: historyUrl(path, found.id), "data-nav": true }, found.orphan ? t("note.openHistory") : t("note.openInBin")),
         ),
         problem,
       ),
@@ -1017,7 +1019,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         field(
           "changed",
           CLOCK_ICON,
-          "Changed",
+          t("footer.changed"),
           h(
             "time",
             { datetime: when.toISOString() },
@@ -1029,19 +1031,19 @@ export function noteView(path: string, ctx: ViewContext): View {
         ),
       );
     }
-    if (folder) fields.append(field("folder", FOLDER_ICON, "Folder", folderPath(folder)));
-    fields.append(field("size", SIZE_ICON, "Size", count(words, "word")));
+    if (folder) fields.append(field("folder", FOLDER_ICON, t("footer.folder"), folderPath(folder)));
+    fields.append(field("size", SIZE_ICON, t("footer.size"), t("footer.words", { count: words })));
 
     const open = readCookie(FOOTER_COOKIE) !== "folded";
     const toggle = h(
       "button",
-      { type: "button", class: "note-footer-toggle", "aria-expanded": String(open), "aria-label": "Details", title: "Details" },
+      { type: "button", class: "note-footer-toggle", "aria-expanded": String(open), "aria-label": t("footer.details"), title: t("footer.details") },
       foldChevron(),
     );
     // Its first row is the fold's row (fold.ts): a click anywhere on it but a folder's link
     // opens or folds the footer; the chevron's button is the control for the keyboard.
     const head = h("div", { class: "note-footer-head fold-row" }, fields, toggle);
-    const footer = h("footer", { class: `note-footer${open ? "" : " folded"}`, "aria-label": "About this note" }, head);
+    const footer = h("footer", { class: `note-footer${open ? "" : " folded"}`, "aria-label": t("footer.about") }, head);
     head.addEventListener("click", (e) => {
       if ((e.target as Element).closest("a")) return;
       const nowOpen = footer.classList.toggle("folded") === false;
@@ -1054,7 +1056,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       h(
         "a",
         { href: `/search?q=${encodeURIComponent(linkSearch(direction, path))}`, "data-nav": true, class: "note-links-search" },
-        "Search",
+        t("nav.search"),
         icon(CHEVRON_ICON),
       );
     const group = (title: string, n: number, direction: "to" | "from", ...content: HTMLElement[]) =>
@@ -1067,7 +1069,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (backlinks?.length) {
       // Each opens the linking note at the line of its link.
       const items = backlinks.map((b) => noteItem(b, b.context ? [document.createTextNode(b.context)] : [], b.line));
-      footer.append(group("Linked from", backlinks.length, "to", h("ul", { class: "item-list" }, ...items)));
+      footer.append(group(t("footer.linkedFrom"), backlinks.length, "to", h("ul", { class: "item-list" }, ...items)));
     }
     const notesTo = linksTo?.notes ?? [];
     const filesTo = linksTo?.files ?? [];
@@ -1084,14 +1086,14 @@ export function noteView(path: string, ctx: ViewContext): View {
       const more = chips.length - shown.length;
       footer.append(
         group(
-          "Links to",
+          t("footer.linksTo"),
           chips.length,
           "from",
           h(
             "ul",
             { class: "note-chips" },
             ...shown.map((c) => h("li", {}, h("a", { href: c.href, "data-nav": true, title: c.title }, icon(c.svg), h("span", {}, c.name)))),
-            ...(more > 0 ? [h("li", {}, h("a", { href: `/search?q=${encodeURIComponent(linkSearch("from", path))}`, "data-nav": true, class: "note-chips-more" }, `+${more} more`))] : []),
+            ...(more > 0 ? [h("li", {}, h("a", { href: `/search?q=${encodeURIComponent(linkSearch("from", path))}`, "data-nav": true, class: "note-chips-more" }, t("footer.more", { count: more })))] : []),
           ),
         ),
       );
@@ -1109,7 +1111,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     onNoteChanged: (changed: string) => void (changed === path && reloadNote()),
     onFix: (line: number) => {
       // As tapping Edit: only in view mode, once the note is loaded (not its kept copy alone).
-      if (editor || action.hidden || action.getAttribute("aria-label") !== "Edit") return;
+      if (editor || action.hidden || action.dataset.mode !== "edit") return;
       fixLine = line;
       action.click();
     },
@@ -1175,8 +1177,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (listConfirmed) note = listConfirmed;
     listConfirmed = null;
     if (!editor && !closed) redraw();
-    if (err instanceof ApiError && (err.status === 409 || err.status === 404)) showToast("The list changed somewhere else: here it is as it is now.");
-    else message(`The list could not be saved: ${errorMessage(err)}`, [], "error");
+    if (err instanceof ApiError && (err.status === 409 || err.status === 404)) showToast(t("list.changedElsewhere"));
+    else message(t("list.notSaved", { error: errorMessage(err) }), [], "error");
     // Changes sent after the one that failed may have been made: the note as the server has it.
     void reloadNote();
   }
@@ -1257,7 +1259,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        message("This note was changed somewhere else. Here is the latest version; check the task again if needed.");
+        message(t("note.taskConflict"));
         await load();
       } else {
         box.checked = !box.checked;
@@ -1313,12 +1315,12 @@ export function noteView(path: string, ctx: ViewContext): View {
       return;
     }
     const finding = (accuracy?: number) =>
-      showToast(accuracy === undefined ? "Finding your location…" : `Finding your location, ±${Math.round(accuracy)} m so far…`, {
+      showToast(accuracy === undefined ? t("location.finding") : t("location.findingSoFar", { metres: Math.round(accuracy) }), {
         duration: null,
         action:
           accuracy === undefined
-            ? { label: "Cancel", run: () => locating?.cancel() }
-            : { label: `Use\n±${Math.round(accuracy)} m`, run: () => locating?.use() },
+            ? { label: t("common.cancel"), run: () => locating?.cancel() }
+            : { label: t("location.use", { metres: Math.round(accuracy) }), run: () => locating?.use() },
       });
     let progress = finding();
     toolbar?.setBusy("location", true);
@@ -1332,14 +1334,14 @@ export function noteView(path: string, ctx: ViewContext): View {
         at.insert(`[location: ${formatLocation(result.fix)}]`, false, true);
         showToast(
           accuracy > POOR_ACCURACY_M
-            ? `Location added, but only to within ${Math.round(accuracy)} m`
-            : `Location added (±${Math.round(accuracy)} m)`,
+            ? t("location.addedRough", { metres: Math.round(accuracy) })
+            : t("location.added", { metres: Math.round(accuracy) }),
         );
       } else if ("error" in result) {
         showToast(
           result.error === "denied"
-            ? "Markling may not use this device's location: allow it in the browser's settings for this site."
-            : "Could not find this device's location. Check that location is on, or try again outdoors.",
+            ? t("location.denied")
+            : t("location.failed"),
           { duration: null },
         );
       } else progress.dismiss();
@@ -1388,9 +1390,10 @@ export function noteView(path: string, ctx: ViewContext): View {
     let progress: Toast | null = null;
     const job = (async () => {
       for (const [i, file] of files.entries()) {
-        const count = files.length > 1 ? ` (${i + 1} of ${files.length})` : "";
         uploadsBanner.replaceChildren();
-        progress = showToast(`Attaching "${file.name}"${count}…`, { duration: null });
+        progress = showToast(files.length > 1 ? t("attach.attachingOf", { name: file.name, n: i + 1, total: files.length }) : t("attach.attaching", { name: file.name }), {
+          duration: null,
+        });
         try {
           const query = `note=${encodeURIComponent(path)}&name=${encodeURIComponent(file.name)}`;
           // The server says where it went: `Attachments/`, or the folder of that name already there.
@@ -1398,7 +1401,7 @@ export function noteView(path: string, ctx: ViewContext): View {
           if (!filePaths.includes(attached)) filePaths = [...filePaths, attached];
           at.insert(attachmentMarkdown(saved, noteName(noteFolder(attached))), isImageName(saved));
         } catch (err) {
-          failed.push(`"${file.name}": ${errorMessage(err)}`);
+          failed.push(t("attach.failedFile", { name: file.name, error: errorMessage(err) }));
         }
       }
       done();
@@ -1409,9 +1412,9 @@ export function noteView(path: string, ctx: ViewContext): View {
               h(
                 "div",
                 { class: "banner error", role: "alert" },
-                h("p", {}, failed.length === 1 ? `Could not attach ${failed[0]}` : "Could not attach:"),
+                h("p", {}, failed.length === 1 ? t("attach.failedOne", { failure: failed[0]! }) : t("attach.failedMany")),
                 failed.length > 1 && h("ul", {}, ...failed.map((f) => h("li", {}, f))),
-                h("div", { class: "banner-actions" }, h("button", { type: "button", onclick: () => uploadsBanner.replaceChildren() }, "OK")),
+                h("div", { class: "banner-actions" }, h("button", { type: "button", onclick: () => uploadsBanner.replaceChildren() }, t("common.ok"))),
               ),
             ]
           : []),
@@ -1432,7 +1435,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     const resume = resumeAt;
     resumeAt = null;
     const line = fix ?? (fresh ? null : lineInView());
-    setBody(h("p", { class: "muted" }, "Loading the editor…"));
+    setBody(h("p", { class: "muted" }, t("note.loadingEditor")));
     let createEditor: typeof import("./editor").createEditor;
     try {
       ({ createEditor } = await import("./editor"));
@@ -1493,12 +1496,12 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   /** The save state, on the Done button: a dot while saving, a short label when not saved. */
   function showState(state: SaveState): void {
-    const label = STATUS_LABEL[state];
+    const label = STATUS_LABEL[state]?.();
     action.dataset.state = state;
     action.replaceChildren(...(label ? [h("span", { class: "save-label" }, label)] : []), icon(DONE_ICON));
-    action.title = state === "saved" ? "Done" : `Done. ${STATUS[state]}`;
+    action.title = state === "saved" ? t("note.done") : t("save.doneState", { state: STATUS[state]() });
     action.setAttribute("aria-label", action.title);
-    status.textContent = state === "pending" ? "" : STATUS[state];
+    status.textContent = state === "pending" ? "" : STATUS[state]();
     if (state === "saved" && unsavedDialog) {
       // Saved after all: finish what Done started.
       unsavedDialog.close();
@@ -1516,20 +1519,18 @@ export function noteView(path: string, ctx: ViewContext): View {
     const dialog = h(
       "dialog",
       { class: "dialog confirm-dialog", "aria-labelledby": "unsaved-title", "aria-describedby": "unsaved-text" },
-      h("h2", { id: "unsaved-title" }, offline ? "Can't reach the server" : "Can't save this note"),
+      h("h2", { id: "unsaved-title" }, offline ? t("unsaved.offlineTitle") : t("unsaved.errorTitle")),
       h(
         "p",
         { id: "unsaved-text" },
-        offline
-          ? "Your changes are kept on this device. While the note stays open, they are saved as soon as the server is back."
-          : "The server did not accept the changes. They are kept on this device.",
+        offline ? t("unsaved.offlineText") : t("unsaved.errorText"),
       ),
-      h("p", {}, "If you leave, Markling offers to restore them the next time you open this note."),
+      h("p", {}, t("unsaved.leaveText")),
       h(
         "div",
         { class: "dialog-actions" },
-        h("button", { type: "button", onclick: () => (dialog.close(), leave()) }, "Leave"),
-        h("button", { type: "button", class: "primary", autofocus: true, onclick: () => dialog.close() }, "Keep editing"),
+        h("button", { type: "button", onclick: () => (dialog.close(), leave()) }, t("unsaved.leave")),
+        h("button", { type: "button", class: "primary", autofocus: true, onclick: () => dialog.close() }, t("note.keepEditing")),
       ),
     );
     dialog.addEventListener("close", () => {
@@ -1543,17 +1544,17 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   function showConflict(other: Conflict): void {
     const keepMine: [string, () => void] = [
-      "Keep my version",
+      t("conflict.keepMine"),
       () => {
         banner.replaceChildren();
         void saver?.overwrite(other.version);
       },
     ];
     if (other.content === null || other.version === null) {
-      message("This note was deleted somewhere else while you were editing it.", [
+      message(t("conflict.deleted"), [
         keepMine,
         [
-          "Discard mine",
+          t("conflict.discardMine"),
           () => {
             drafts.remove(path);
             history.back();
@@ -1562,10 +1563,10 @@ export function noteView(path: string, ctx: ViewContext): View {
       ]);
       return;
     }
-    message("This note was changed somewhere else while you were editing it. Your version is kept on this device.", [
+    message(t("conflict.changed"), [
       keepMine,
       [
-        "Use the other version",
+        t("conflict.useOther"),
         () => {
           banner.replaceChildren();
           saver?.takeOther(other.version!, other.content!);
@@ -1600,7 +1601,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (version === null) {
       // A new note left without typing anything: it was never created.
       setAction("edit");
-      setBody(h("p", { class: "muted" }, "This note does not exist yet."));
+      setBody(h("p", { class: "muted" }, t("note.notYet")));
       return;
     }
     note = { content: text, version, modified: lastSaved ?? note?.modified };
@@ -1690,7 +1691,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (note) showView();
     else {
       setAction("edit");
-      setBody(h("p", { class: "muted" }, "This note does not exist yet."));
+      setBody(h("p", { class: "muted" }, t("note.notYet")));
     }
     const draft = drafts.get(path);
     if (draft) offerDraft(draft);
@@ -1704,13 +1705,13 @@ export function noteView(path: string, ctx: ViewContext): View {
     const dialog = h(
       "dialog",
       { class: "dialog confirm-dialog discard-dialog", "aria-labelledby": "discard-title", "aria-describedby": "discard-text" },
-      h("h2", { id: "discard-title" }, "Discard this note?"),
-      h("p", { id: "discard-text" }, `"${name}" and what you wrote in it are deleted. This cannot be undone.`),
+      h("h2", { id: "discard-title" }, t("discard.title")),
+      h("p", { id: "discard-text" }, t("discard.text", { name })),
       h(
         "div",
         { class: "dialog-actions" },
-        h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, "Keep editing"),
-        h("button", { type: "button", class: "danger", onclick: () => (dialog.close(), void discard()) }, "Discard"),
+        h("button", { type: "button", autofocus: true, onclick: () => dialog.close() }, t("note.keepEditing")),
+        h("button", { type: "button", class: "danger", onclick: () => (dialog.close(), void discard()) }, t("note.discard")),
       ),
     );
     dialog.addEventListener("close", () => dialog.remove());
@@ -1739,8 +1740,8 @@ export function noteView(path: string, ctx: ViewContext): View {
         if (code !== "not_found") {
           message(
             code === "conflict"
-              ? "This note was changed somewhere else, so it was not discarded."
-              : `The note could not be discarded: ${errorMessage(err)}`,
+              ? t("discard.conflict")
+              : t("discard.failed", { error: errorMessage(err) }),
             [],
             "error",
           );
@@ -1803,7 +1804,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         if (s && (s.busy || !s.isSaved)) return; // Typed meanwhile: the banner stays, with its choice.
         void showLatest().then(() => {
           const shown = saver ? saver.version : note?.version;
-          if (!closed && shown === version) showToast("Updated to the version changed somewhere else.");
+          if (!closed && shown === version) showToast(t("note.updatedToOther"));
         });
       },
       Math.max(0, lastActive + IDLE_MS - Date.now()),
@@ -1853,10 +1854,10 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (version === null) {
       // Deleted: while editing, as a conflict (keep mine creates it again); in view mode, a notice.
       if (s) s.reportConflict({ version: null, content: null });
-      else message("This note was deleted somewhere else. What is shown here is the last version this device saw.");
+      else message(t("note.deletedElsewhere"));
       return;
     }
-    message("This note was changed somewhere else.", [["Show the latest", () => void showLatest()]]);
+    message(t("note.changedElsewhere"), [[t("note.showLatest"), () => void showLatest()]]);
     showWhenIdle(version);
   }
 
@@ -1904,11 +1905,11 @@ export function noteView(path: string, ctx: ViewContext): View {
     content,
     actions: [status, discardButton, action],
     // Home stays where it is: no rename, move or delete, only its history.
-    onTitle: isHome ? { label: "History", run: showHomeDialog } : { label: "Rename, move or delete", run: showRenameDialog },
+    onTitle: isHome ? { label: t("note.history"), run: showHomeDialog } : { label: t("rename.title"), run: showRenameDialog },
     onHide: () => void saver?.flush(true),
     edit() {
       // As tapping Edit: only in view mode, once the note (or its starting text) is loaded.
-      if (!editor && !action.hidden && action.getAttribute("aria-label") === "Edit") action.click();
+      if (!editor && !action.hidden && action.dataset.mode === "edit") action.click();
     },
     dispose() {
       closed = true;

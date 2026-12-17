@@ -2,6 +2,7 @@
  * A Copy button on each code block in view mode: copies the block's text, as written, and shows
  * a tick for a moment. Always visible, since phones have no hover.
  */
+import { t } from "../shared/i18n";
 import { h } from "./dom";
 import { icon } from "./header";
 
@@ -49,19 +50,19 @@ export function addCopyButtons(root: HTMLElement): void {
   for (const pre of root.querySelectorAll<HTMLPreElement>("pre")) {
     const code = pre.querySelector(":scope > code");
     if (!code || pre.parentElement?.classList.contains("code-block")) continue;
-    const button = h("button", { type: "button", class: "code-copy", title: "Copy", "aria-label": "Copy code" }, icon(COPY_ICON));
+    const button = h("button", { type: "button", class: "code-copy", title: t("tokens.copy"), "aria-label": t("code.copy") }, icon(COPY_ICON));
     let timer: ReturnType<typeof setTimeout> | undefined;
     button.addEventListener("click", async () => {
       // Read at the click: colouring (code-highlight.ts) keeps the text as it is.
       const ok = await copyText(code.textContent ?? "");
       button.replaceChildren(icon(ok ? COPIED_ICON : COPY_ICON));
-      button.setAttribute("aria-label", ok ? "Copied" : "Copy failed");
-      button.title = ok ? "Copied" : "Copy failed";
+      button.setAttribute("aria-label", ok ? t("code.copied") : t("code.failed"));
+      button.title = ok ? t("code.copied") : t("code.failed");
       clearTimeout(timer);
       timer = setTimeout(() => {
         button.replaceChildren(icon(COPY_ICON));
-        button.setAttribute("aria-label", "Copy code");
-        button.title = "Copy";
+        button.setAttribute("aria-label", t("code.copy"));
+        button.title = t("tokens.copy");
       }, COPIED_MS);
     });
     const wrapper = h("div", { class: "code-block" });

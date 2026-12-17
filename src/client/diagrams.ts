@@ -18,6 +18,7 @@
  * shown at its own size, shrunk to the column when wider, and opens full screen to zoom and pan
  * (zoom.ts).
  */
+import { t } from "../shared/i18n";
 import { icons } from "@mermaid-js/plugin-icons";
 import mermaid from "mermaid";
 import { blockLanguage } from "./code-highlight";
@@ -272,7 +273,7 @@ export async function drawDiagrams(root: HTMLElement): Promise<void> {
       if (!block.parentNode || block.nextElementSibling?.classList.contains("diagram-error")) continue;
       const p = document.createElement("p");
       p.className = "diagram-error error";
-      p.textContent = `Diagram not drawn: ${diagramError(err)}`;
+      p.textContent = t("diagram.notDrawn", { error: diagramError(err) });
       block.after(p);
       continue;
     }

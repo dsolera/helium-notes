@@ -11,6 +11,8 @@
  * redrawn in another theme. Sizes are set as widths and heights, not a CSS scale, so both stay
  * sharp at any zoom.
  */
+import { formatNumber } from "../shared/format";
+import { t } from "../shared/i18n";
 import { h } from "./dom";
 import { icon } from "./header";
 
@@ -87,7 +89,7 @@ function watchSize(el: Element): void {
 }
 
 function zoomButton(label: string, el: Zoomable): HTMLButtonElement {
-  return h("button", { type: "button", class: "zoom-open", title: "Zoom", "aria-label": label, onclick: () => openViewer(el) }, icon(EXPAND_ICON));
+  return h("button", { type: "button", class: "zoom-open", title: t("zoom.zoom"), "aria-label": label, onclick: () => openViewer(el) }, icon(EXPAND_ICON));
 }
 
 /**
@@ -97,7 +99,7 @@ function zoomButton(label: string, el: Zoomable): HTMLButtonElement {
 export function zoomableDiagram(figure: HTMLElement): void {
   if (figure.classList.contains("zoomable")) return;
   figure.classList.add("zoomable");
-  figure.append(zoomButton("Zoom diagram", figure));
+  figure.append(zoomButton(t("zoom.diagram"), figure));
   figure.addEventListener("click", (event) => {
     if (!(event.target as Element).closest(".zoom-open")) openViewer(figure);
   });
@@ -120,7 +122,7 @@ export function zoomableImages(root: HTMLElement): void {
     if (img.closest("a, .zoomable")) continue;
     const holder = h("span", { class: "zoomable zoomable-image" });
     img.replaceWith(holder);
-    holder.append(img, zoomButton("Zoom image", img));
+    holder.append(img, zoomButton(t("zoom.image"), img));
     img.addEventListener("click", () => openViewer(img));
     watchSize(img);
     // A lazy image's own size is known once loaded, when its box may not change (a width given).
@@ -155,16 +157,16 @@ export function openViewer(el: Zoomable): void {
   const isImage = el instanceof HTMLImageElement;
   const content = h("div", { class: "zoom-content" });
   const stage = h("div", { class: "zoom-stage" }, content);
-  const percent = h("button", { type: "button", class: "zoom-level", title: "Fit or 100%" }, "");
+  const percent = h("button", { type: "button", class: "zoom-level", title: t("zoom.fitOr100") }, "");
   const button = (label: string, svg: string, onclick: () => void) =>
     h("button", { type: "button", class: "zoom-button", title: label, "aria-label": label, onclick }, icon(svg));
-  const close = h("button", { type: "button", class: "zoom-button zoom-close", title: "Close", "aria-label": "Close" }, icon(CLOSE_ICON));
+  const close = h("button", { type: "button", class: "zoom-button zoom-close", title: t("dialog.close"), "aria-label": t("dialog.close") }, icon(CLOSE_ICON));
   const dialog = h(
     "dialog",
-    { class: "zoom-dialog", "aria-label": isImage ? el.alt || "Image" : "Diagram", tabindex: "-1" },
+    { class: "zoom-dialog", "aria-label": isImage ? el.alt || t("zoom.imageName") : t("zoom.diagramName"), tabindex: "-1" },
     stage,
     close,
-    h("div", { class: "zoom-bar" }, button("Zoom out", MINUS_ICON, () => zoomBy(1 / STEP)), percent, button("Zoom in", PLUS_ICON, () => zoomBy(STEP))),
+    h("div", { class: "zoom-bar" }, button(t("zoom.out"), MINUS_ICON, () => zoomBy(1 / STEP)), percent, button(t("zoom.in"), PLUS_ICON, () => zoomBy(STEP))),
   );
 
   let width = 0;
@@ -195,8 +197,8 @@ export function openViewer(el: Zoomable): void {
       picture.style.height = `${height * scale}px`;
     }
     content.style.transform = `translate(${x}px, ${y}px)`;
-    percent.textContent = `${Math.round(scale * 100)}%`;
-    percent.setAttribute("aria-label", `Zoom ${Math.round(scale * 100)}%: ${fitted ? "show at 100%" : "fit to the screen"}`);
+    percent.textContent = `${formatNumber(Math.round(scale * 100))}%`;
+    percent.setAttribute("aria-label", fitted ? t("zoom.levelFitted", { percent: Math.round(scale * 100) }) : t("zoom.level", { percent: Math.round(scale * 100) }));
   };
 
   /** Zooms to `next`, keeping the point at (`px`, `py`) on the stage where it is (the centre by default). */

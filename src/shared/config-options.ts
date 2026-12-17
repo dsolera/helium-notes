@@ -8,7 +8,9 @@
  * Environment variables (port, user and group, time zone, trusted proxies) are not options here:
  * they are the container's, and never edited by Markling.
  */
+import { t } from "./i18n";
 import { validDateFormat, validNumberFormat, type DateFormat, type NumberFormat } from "./format";
+import { validLanguage } from "./i18n/languages";
 import { DEFAULT_MAPS_URL } from "./location";
 
 /** Each option's value, as Markling uses it. */
@@ -17,6 +19,8 @@ export interface ConfigValues {
   "appearance.palette": Palette;
   /** The app's one font, from the bundled Monaspace set, on every device (Requirements: 53). */
   "appearance.font": FontName;
+  /** The interface's language, on every device: a language tag such as `it` or `en-GB` (Requirements: 54). */
+  "appearance.language": string;
   /** How dates and times are shown, on every device: ISO (2026-12-17) or the language's own (Requirements: 54). */
   "appearance.dates": DateFormat;
   /** How numbers are shown, on every device: plain (1234.5) or the language's own (Requirements: 54). */
@@ -60,10 +64,10 @@ export interface ConfigOption<K extends ConfigKey = ConfigKey> {
   parse: (raw: unknown) => ConfigValues[K] | null;
   /** What the log and the Settings page say about an invalid value, after `config.yaml: `. */
   invalid: string;
-  /** Its name on the Settings page. */
-  label: string;
+  /** Its name on the Settings page, in the interface's language. */
+  label: () => string;
   /** What the Settings page asks for when a value is refused: the user's words, no option names. */
-  hint: string;
+  hint: () => string;
   /**
    * The explanation, then the examples, commented out, as written above it in config.yaml. Empty
    * for an option explained with another under the same key (`history.max-age`): docOf.
@@ -94,7 +98,7 @@ export const PALETTES = ["slate", "grey", "paper"] as const;
 export type Palette = (typeof PALETTES)[number];
 
 /** Each palette's name on the Settings page, the default saying so. */
-export const PALETTE_NAMES: Record<Palette, string> = { slate: "Slate (default)", grey: "Grey", paper: "Paper" };
+export const paletteName = (p: Palette) => ({ slate: () => t("config.palette.slate"), grey: () => t("config.palette.grey"), paper: () => t("config.palette.paper") })[p]();
 
 /** A palette's name, any case (`Grey`, `gray`), or null when there is no such palette. */
 export function validPalette(value: unknown): Palette | null {
@@ -111,8 +115,8 @@ export function validPalette(value: unknown): Palette | null {
 export const FONTS = ["argon", "neon", "xenon"] as const;
 export type FontName = (typeof FONTS)[number];
 
-/** Each font's name on the Settings page, the default saying so. */
-export const FONT_NAMES: Record<FontName, string> = { argon: "Argon (default)", neon: "Neon", xenon: "Xenon" };
+/** Each font's name on the Settings page, the default saying so (the names are the fonts', never translated). */
+export const fontName = (f: FontName) => (f === "argon" ? t("config.font.default", { name: "Argon" }) : f === "neon" ? "Neon" : "Xenon");
 
 /** A font's family name, as its files declare it: `Monaspace Argon`. */
 export const fontFamily = (font: FontName) => `Monaspace ${font[0]!.toUpperCase()}${font.slice(1)}`;
@@ -181,8 +185,8 @@ const appearancePalette: ConfigOption<"appearance.palette"> = {
   default: "slate",
   parse: validPalette,
   invalid: `appearance.palette must be one of ${PALETTES.join(", ")}; using slate`,
-  label: "Palette",
-  hint: "Pick one of the palettes",
+  label: () => t("config.appearancePalette.label"),
+  hint: () => t("config.appearancePalette.hint"),
   doc: `# Appearance, the same on every device (light or dark, and the text size, are
 # chosen on each device).
 # palette: the colours, each with a light and a dark version. slate (the
@@ -190,6 +194,9 @@ const appearancePalette: ConfigOption<"appearance.palette"> = {
 # off-white page and sepia.
 # font: the one font, a Monaspace typeface. argon (the default): humanist and
 # warm; neon: neo-grotesque; xenon: slab serif.
+# language: the language of the interface, as a language tag: en (the
+# default) or en-GB, for instance. Dates and numbers in local form follow it.
+# Tags, attributes, searches and the rest of the syntax stay in English.
 # dates: how dates and times are shown. iso (the default): 2026-12-17 15:04;
 # local: the language's own form, such as 17/12/2026 15:04. Dates written in
 # notes, such as [due: 2026-12-24], stay as written either way.
@@ -198,6 +205,7 @@ const appearancePalette: ConfigOption<"appearance.palette"> = {
 #appearance:
 #  palette: paper
 #  font: xenon
+#  language: en-GB
 #  dates: local
 #  numbers: local
 `,
@@ -210,8 +218,21 @@ const appearanceFont: ConfigOption<"appearance.font"> = {
   default: "argon",
   parse: validFont,
   invalid: `appearance.font must be one of ${FONTS.join(", ")}; using argon`,
-  label: "Font",
-  hint: "Pick one of the fonts",
+  label: () => t("config.appearanceFont.label"),
+  hint: () => t("config.appearanceFont.hint"),
+  // Explained, with its example, in appearance.palette's part of the file (docOf).
+  doc: "",
+};
+
+const appearanceLanguage: ConfigOption<"appearance.language"> = {
+  key: "appearance.language",
+  path: ["appearance", "language"],
+  nullIsUnset: true,
+  default: "en",
+  parse: validLanguage,
+  invalid: "appearance.language must be a language tag of a language Markling has, such as en or en-GB; using en",
+  label: () => t("config.appearanceLanguage.label"),
+  hint: () => t("config.appearanceLanguage.hint"),
   // Explained, with its example, in appearance.palette's part of the file (docOf).
   doc: "",
 };
@@ -223,8 +244,8 @@ const appearanceDates: ConfigOption<"appearance.dates"> = {
   default: "iso",
   parse: validDateFormat,
   invalid: "appearance.dates must be iso or local; using iso",
-  label: "Dates",
-  hint: "Pick ISO or local",
+  label: () => t("config.appearanceDates.label"),
+  hint: () => t("config.appearanceDates.hint"),
   // Explained, with its example, in appearance.palette's part of the file (docOf).
   doc: "",
 };
@@ -236,8 +257,8 @@ const appearanceNumbers: ConfigOption<"appearance.numbers"> = {
   default: "plain",
   parse: validNumberFormat,
   invalid: "appearance.numbers must be plain or local; using plain",
-  label: "Numbers",
-  hint: "Pick plain or local",
+  label: () => t("config.appearanceNumbers.label"),
+  hint: () => t("config.appearanceNumbers.hint"),
   // Explained, with its example, in appearance.palette's part of the file (docOf).
   doc: "",
 };
@@ -249,8 +270,8 @@ const journalFolder: ConfigOption<"journal.folder"> = {
   default: null,
   parse: validFolder,
   invalid: "journal.folder must be a folder inside the notes folder; the journal is off",
-  label: "Journal",
-  hint: "Give a folder inside the notes folder, such as Journal or Diary/Daily",
+  label: () => t("config.journalFolder.label"),
+  hint: () => t("config.journalFolder.hint"),
   doc: `# Journal: off until its folder, inside the notes folder, is named here.
 # Remove the # from the two lines below to turn it on. A nested folder works
 # too (Diary/Daily). New entries start from templates/Journal.md.
@@ -266,8 +287,8 @@ const ignore: ConfigOption<"ignore"> = {
   default: [...DEFAULT_IGNORE],
   parse: validPatterns,
   invalid: `ignore must be a list of file or folder names; using the default (${DEFAULT_IGNORE.join(", ")})`,
-  label: "Skipped files and folders",
-  hint: "Give names only, one per line, without / or \\",
+  label: () => t("config.ignore.label"),
+  hint: () => t("config.ignore.hint"),
   doc: `# Files and folders skipped in the notes folder: not listed, indexed or opened.
 # Each entry is a name (not a path) matched at any depth; * and ? match any text.
 # Names starting with a dot (.git) are always skipped. Without this option, the
@@ -288,8 +309,9 @@ const maps: ConfigOption<"maps"> = {
   default: DEFAULT_MAPS_URL,
   parse: validMapsUrl,
   invalid: "maps must be an http or https address with {lat} and {lon} in it; using Google Maps",
-  label: "Maps",
-  hint: "Give an http or https address with {lat} and {lon} in it",
+  label: () => t("config.maps.label"),
+  // The braces are written as they are: the placeholders of the address, not of the message.
+  hint: () => t("config.maps.hint", { lat: "{lat}", lon: "{lon}" }),
   doc: `# The map a [location: …] opens in, in view mode: an address where {lat} and
 # {lon} stand for the place's latitude and longitude. Without this option,
 # Google Maps (the first line). Remove the # from one of these lines to use it.
@@ -306,8 +328,8 @@ const notificationsTime: ConfigOption<"notifications.time"> = {
     return time === false ? "off" : time;
   },
   invalid: `notifications.time must be a time such as "07:30", or off; using ${DEFAULT_NOTIFY_TIME}`,
-  label: "Notifications of tasks due",
-  hint: "Give a time of day, or turn it off",
+  label: () => t("config.notificationsTime.label"),
+  hint: () => t("config.notificationsTime.hint"),
   doc: `# Notifications of tasks due, to the devices that turned them on in Settings.
 # time: once a day, at this time in the time zone (TZ), while open tasks are
 # overdue or due today. Without it, at 08:00; "off" stops the daily one (Send
@@ -331,8 +353,8 @@ const notificationsRemind: ConfigOption<"notifications.remind"> = {
     return validCount(0, MAX_REMIND_MINUTES)(raw);
   },
   invalid: `notifications.remind must be a number of minutes from 0 to ${MAX_REMIND_MINUTES}, or off; reminding at the task's time`,
-  label: "Reminders of tasks with a time",
-  hint: `Give a number of minutes before the task's time, from 0 to ${MAX_REMIND_MINUTES}, or turn them off`,
+  label: () => t("config.notificationsRemind.label"),
+  hint: () => t("config.notificationsRemind.hint", { max: MAX_REMIND_MINUTES }),
   // Explained, with its example, in notifications.time's part of the file (docOf).
   doc: "",
 };
@@ -344,8 +366,8 @@ const mermaidEnabled: ConfigOption<"mermaid.enabled"> = {
   default: false,
   parse: validSwitch,
   invalid: "mermaid.enabled must be true or false; diagrams stay off",
-  label: "Diagrams",
-  hint: "Turn it on or off",
+  label: () => t("config.mermaidEnabled.label"),
+  hint: () => t("config.mermaidEnabled.hint"),
   doc: `# Diagrams: a fenced code block starting with \`\`\`mermaid is drawn as a Mermaid
 # diagram (flowcharts, sequence diagrams, timelines, mind maps…) when reading
 # a note, and the diagrams AI agents write through MCP are checked for
@@ -363,8 +385,8 @@ const mathEnabled: ConfigOption<"math.enabled"> = {
   default: false,
   parse: validSwitch,
   invalid: "math.enabled must be true or false; math stays off",
-  label: "Math",
-  hint: "Turn it on or off",
+  label: () => t("config.mathEnabled.label"),
+  hint: () => t("config.mathEnabled.hint"),
   doc: `# Math: formulas written in LaTeX between dollars ($E = mc^2$ in a line,
 # $$ … $$ on lines of their own, or a \`\`\`math block) are typeset when reading
 # a note, and the lines of a \`\`\`calc block are evaluated, each shown with its
@@ -385,8 +407,8 @@ const mcpEnabled: ConfigOption<"mcp.enabled"> = {
   default: false,
   parse: validSwitch,
   invalid: "mcp.enabled must be true or false; agent access stays off",
-  label: "MCP server",
-  hint: "Turn it on or off",
+  label: () => t("config.mcpEnabled.label"),
+  hint: () => t("config.mcpEnabled.hint"),
   doc: `# Agent access: an MCP server at /api/mcp, for AI agents (Claude Code, the
 # Claude API) using a token made in Account, or signing in with OAuth. Off
 # unless turned on here or on the Settings page. While off, /api/mcp does not
@@ -403,8 +425,8 @@ const restEnabled: ConfigOption<"rest.enabled"> = {
   default: false,
   parse: validSwitch,
   invalid: "rest.enabled must be true or false; the REST API stays off",
-  label: "REST API",
-  hint: "Turn it on or off",
+  label: () => t("config.restEnabled.label"),
+  hint: () => t("config.restEnabled.hint"),
   doc: `# REST API at /api/v1, for scripts and shortcuts using a token made in
 # Account. Off unless turned on here or on the Settings page. While off,
 # /api/v1 does not exist.
@@ -435,8 +457,8 @@ const historyInterval: ConfigOption<"history.interval"> = {
   default: DEFAULT_HISTORY_INTERVAL,
   parse: validCount(1, 1440),
   invalid: `history.interval must be a number of minutes from 1 to 1440; using ${DEFAULT_HISTORY_INTERVAL}`,
-  label: "Versions while editing",
-  hint: "Give a number of minutes, from 1 to 1440",
+  label: () => t("config.historyInterval.label"),
+  hint: () => t("config.historyInterval.hint", { min: 1, max: 1440 }),
   doc: `# History: Markling keeps earlier versions of notes in /data/history.
 # interval: saves made within this many minutes, from the same device or
 # agent, replace the latest version instead of adding one (default 10).
@@ -456,8 +478,8 @@ const historyMaxAge: ConfigOption<"history.max-age"> = {
   default: DEFAULT_HISTORY_MAX_AGE,
   parse: validCount(1, 36500),
   invalid: `history.max-age must be a number of days from 1 to 36500; using ${DEFAULT_HISTORY_MAX_AGE}`,
-  label: "Keep versions for",
-  hint: "Give a number of days, from 1 to 36500",
+  label: () => t("config.historyMaxAge.label"),
+  hint: () => t("config.days.hint", { min: 1, max: 36500 }),
   // Explained, with its example, in history.interval's part of the file (docOf).
   doc: "",
 };
@@ -469,8 +491,8 @@ const binKeepDays: ConfigOption<"bin.keep-days"> = {
   default: DEFAULT_BIN_KEEP_DAYS,
   parse: validCount(1, 36500),
   invalid: `bin.keep-days must be a number of days from 1 to 36500; using ${DEFAULT_BIN_KEEP_DAYS}`,
-  label: "Keep deleted notes and files for",
-  hint: "Give a number of days, from 1 to 36500",
+  label: () => t("config.binKeepDays.label"),
+  hint: () => t("config.days.hint", { min: 1, max: 36500 }),
   doc: `# The bin: deleted notes (with their history) and files are kept in
 # /data/bin for this many days, then deleted for good. Without this option, 30.
 #bin:
@@ -482,6 +504,7 @@ const binKeepDays: ConfigOption<"bin.keep-days"> = {
 export const CONFIG_OPTIONS: readonly ConfigOption[] = [
   appearancePalette,
   appearanceFont,
+  appearanceLanguage,
   appearanceDates,
   appearanceNumbers,
   journalFolder,

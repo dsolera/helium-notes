@@ -1,3 +1,4 @@
+import { t } from "../shared/i18n";
 import { formatDate, formatTime } from "../shared/format";
 
 /**
@@ -15,17 +16,17 @@ import { formatDate, formatTime } from "../shared/format";
  */
 export function changedWhen(ms: number, now = new Date()): string {
   const minutes = Math.floor((now.getTime() - ms) / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 5) return "a few minutes ago";
-  if (minutes < 60) return `${minutes - (minutes % 5)} minutes ago`;
+  if (minutes < 1) return t("when.justNow");
+  if (minutes < 5) return t("when.fewMinutes");
+  if (minutes < 60) return t("when.minutesAgo", { count: minutes - (minutes % 5) });
   const hours = Math.floor(minutes / 60);
-  if (hours < 6) return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
+  if (hours < 6) return t("when.hoursAgo", { count: hours });
   const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
   const days = Math.round((day(now) - day(new Date(ms))) / 86_400_000);
   const time = () => formatTime(ms);
-  if (days <= 0) return `today ${time()}`;
-  if (days === 1) return `yesterday ${time()}`;
-  if (days < 7) return `${days} days ago`;
+  if (days <= 0) return t("when.today", { time: time() });
+  if (days === 1) return t("when.yesterday", { time: time() });
+  if (days < 7) return t("when.daysAgo", { count: days });
   return formatDate(ms);
 }
 

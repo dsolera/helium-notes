@@ -1,3 +1,4 @@
+import { joinList, t } from "../shared/i18n";
 import { api, onNoteWrite } from "./api";
 import { h } from "./dom";
 import { localDate } from "../shared/values";
@@ -40,9 +41,9 @@ export function dueSearchUrl(today: string): string {
 /** The menu button's name for screen readers, with what is due. */
 export function menuLabel(c: DueCounts | null): string {
   const parts: string[] = [];
-  if (c?.overdue) parts.push(`${c.overdue} overdue`);
-  if (c?.today) parts.push(`${c.today} due today`);
-  return parts.length ? `Menu (tasks: ${parts.join(", ")})` : "Menu";
+  if (c?.overdue) parts.push(t("due.overdue", { count: c.overdue }));
+  if (c?.today) parts.push(t("due.dueToday", { count: c.today }));
+  return parts.length ? t("due.menuLabel", { tasks: joinList(parts, "unit") }) : t("nav.menu");
 }
 
 /** The page title with the number due before it, as mail and chat apps do: "(3) Home". */
@@ -58,7 +59,7 @@ export function attachmentsUrl(missing: number): string {
 
 /** The Attachments item's name for screen readers, with the missing files. */
 export function attachmentsLabel(missing: number): string {
-  return missing > 0 ? `Attachments, ${missing} missing` : "Attachments";
+  return missing > 0 ? t("due.attachmentsMissing", { count: missing }) : t("attachments.title");
 }
 
 /** The last counts, kept for this tab so the dot does not flicker between pages; wiped with the rest (wipe.ts). */
@@ -123,8 +124,8 @@ function fillDueItem(item: HTMLElement, c: DueCounts | null): void {
   item.setAttribute("href", dueSearchUrl(localDate(new Date())));
   const counts = item.querySelector(".menu-due-counts")!;
   counts.replaceChildren(
-    ...(c?.overdue ? [h("span", { class: "due-count due-overdue" }, `${c.overdue} overdue`)] : []),
-    ...(c?.today ? [h("span", { class: "due-count due-today" }, `${c.today} today`)] : []),
+    ...(c?.overdue ? [h("span", { class: "due-count due-overdue" }, t("due.overdue", { count: c.overdue }))] : []),
+    ...(c?.today ? [h("span", { class: "due-count due-today" }, t("due.today2", { count: c.today }))] : []),
   );
 }
 
@@ -132,7 +133,7 @@ function fillDueItem(item: HTMLElement, c: DueCounts | null): void {
 function fillAttachmentsItem(item: HTMLElement, n: number): void {
   item.setAttribute("href", attachmentsUrl(n));
   item.setAttribute("aria-label", attachmentsLabel(n));
-  item.querySelector(".menu-counts")!.replaceChildren(...(n > 0 ? [h("span", { class: "due-count due-overdue" }, `${n} missing`)] : []));
+  item.querySelector(".menu-counts")!.replaceChildren(...(n > 0 ? [h("span", { class: "due-count due-overdue" }, t("due.missing", { count: n }))] : []));
 }
 
 /**
@@ -150,7 +151,7 @@ export function attachmentsMenuItem(icon: (svg: string) => HTMLElement, svg: str
       "aria-current": location.pathname === "/settings/attachments" && "page",
     },
     icon(svg),
-    "Attachments",
+    t("attachments.title"),
     h("span", { class: "menu-counts", "aria-hidden": "true" }),
   );
   fillAttachmentsItem(item, missing);
@@ -167,7 +168,7 @@ export function dueMenuItem(icon: (svg: string) => HTMLElement): HTMLAnchorEleme
     "a",
     { href: dueSearchUrl(localDate(new Date())), "data-nav": true, class: "menu-due", role: "menuitem" },
     icon(DUE_ICON),
-    "Due",
+    t("due.due"),
     h("span", { class: "menu-due-counts" }),
   );
   fillDueItem(item, countedOn === localDate(new Date()) ? counts : null);

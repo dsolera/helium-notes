@@ -1,3 +1,4 @@
+import { currentLanguage, t, tNodes } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
 import { api, errorMessage } from "./api";
 import { field, h } from "./dom";
@@ -65,10 +66,10 @@ const EYE_OFF_ICON =
  */
 export function revealablePasswordField(label: string, input: HTMLInputElement): HTMLElement {
   input.id ||= `password-${input.name}`;
-  const button = h("button", { type: "button", class: "icon-only password-toggle", "aria-label": "Show password", title: "Show password", "aria-pressed": "false" });
+  const button = h("button", { type: "button", class: "icon-only password-toggle", "aria-label": t("password.show"), title: t("password.show"), "aria-pressed": "false" });
   const show = (visible: boolean) => {
     input.type = visible ? "text" : "password";
-    const name = visible ? "Hide password" : "Show password";
+    const name = visible ? t("password.hide") : t("password.show");
     button.setAttribute("aria-label", name);
     button.title = name;
     button.setAttribute("aria-pressed", String(visible));
@@ -143,20 +144,18 @@ export function setupView(ctx: ViewContext): View {
     h(
       "p",
       {},
-      "Choose the password that protects your notes. To prove this is your server, enter the setup code printed in its log (for example with ",
-      h("code", {}, "docker logs markling"),
-      ").",
+      ...tNodes("setup.intro", { command: h("code", {}, "docker logs markling") }),
     ),
     form(
-      "Set password",
+      t("setup.submit"),
       [
         usernameHint(),
-        field("Setup code", code),
-        revealablePasswordField("New password", passwordInput("password", "new-password")),
-        revealablePasswordField("Repeat password", passwordInput("repeat", "new-password")),
+        field(t("setup.code"), code),
+        revealablePasswordField(t("password.new"), passwordInput("password", "new-password")),
+        revealablePasswordField(t("password.repeat"), passwordInput("repeat", "new-password")),
       ],
       async (data) => {
-        if (value(data, "password") !== value(data, "repeat")) throw formError("The passwords do not match.");
+        if (value(data, "password") !== value(data, "repeat")) throw formError(t("password.noMatch"));
         await api("POST", "/api/auth/setup", {
           code: value(data, "code"),
           password: value(data, "password"),
@@ -166,7 +165,7 @@ export function setupView(ctx: ViewContext): View {
       },
     ),
   );
-  return { title: "Welcome to Markling", content };
+  return { title: t("setup.title"), content };
 }
 
 export function loginView(ctx: ViewContext): View {
@@ -176,12 +175,12 @@ export function loginView(ctx: ViewContext): View {
   const content = h(
     "section",
     { class: "card narrow" },
-    form("Log in", [usernameHint(), revealablePasswordField("Password", password)], async (data) => {
+    form(t("login.submit"), [usernameHint(), revealablePasswordField(t("password.password"), password)], async (data) => {
       await api("POST", "/api/auth/login", { password: value(data, "password"), installed: isInstalled() });
       ctx.restart();
     }),
   );
-  return { title: "Log in", content };
+  return { title: t("login.submit"), content };
 }
 
 /** The row opening the Storage page, with the space used in all, once measured. */
@@ -191,7 +190,7 @@ function storageRow(): HTMLElement {
     (u) => (total.textContent = formatSize(u.notes.bytes + u.attachments.bytes + u.history.bytes + u.bin.bytes + u.other.bytes)),
     () => {},
   );
-  return linkRow(STORAGE_PAGE, "Storage", note("Space used, download the data folder, import notes."), total);
+  return linkRow(STORAGE_PAGE, t("storage.title"), note(t("account.storageHint")), total);
 }
 
 export interface NoteEntry {
@@ -206,9 +205,9 @@ export interface NoteEntry {
  * and a link to the Storage page (storage-view.ts: space used, download, import), with the total.
  */
 export function accountView(ctx: ViewContext): View {
-  const devices = h("div", { class: "settings-rows" }, row("Devices", note("Loading…")));
+  const devices = h("div", { class: "settings-rows" }, row(t("account.devices"), note(t("common.loading"))));
   const message = h("p", { class: "error", role: "alert" });
-  const endOthers = h("button", { type: "button", class: "small-button danger", hidden: true }, "Log out others");
+  const endOthers = h("button", { type: "button", class: "small-button danger", hidden: true }, t("account.endOthers"));
 
   async function load(): Promise<void> {
     try {
@@ -225,10 +224,10 @@ export function accountView(ctx: ViewContext): View {
    * is how to leave it.
    */
   function sessionRow(s: SessionInfo): HTMLElement {
-    const end = !s.current && h("button", { type: "button", class: "small-button danger" }, "End");
+    const end = !s.current && h("button", { type: "button", class: "small-button danger" }, t("account.end"));
     if (end)
       end.addEventListener("click", async () => {
-        if (!confirm(`End the session on ${s.device}? That device is logged out and its Markling data is wiped.`)) return;
+        if (!confirm(t("account.endQuestion", { device: s.device }))) return;
         end.disabled = true;
         try {
           await api("DELETE", `/api/sessions/${encodeURIComponent(s.id)}`);
@@ -238,21 +237,26 @@ export function accountView(ctx: ViewContext): View {
           end.disabled = false;
         }
       });
-    const used = s.current ? "in use now" : `last used ${whenText(s.lastUsedAt)}`;
+    const used = s.current ? t("account.inUse") : t("tokens.lastUsed", { when: whenText(s.lastUsedAt) });
+    const where = s.lastIp ? t("account.usedFrom", { used, ip: s.lastIp }) : used;
     return row(
-      [s.device, s.current && h("span", { class: "badge" }, "This device")],
-      note(`Logged in ${whenText(s.createdAt)}, ${used}${s.lastIp ? ` from ${s.lastIp}` : ""}${s.notifications ? ". Gets notifications" : ""}.`),
+      [s.device, s.current && h("span", { class: "badge" }, t("account.thisDevice"))],
+      note(
+        s.notifications
+          ? t("account.sessionNotified", { when: whenText(s.createdAt), used: where })
+          : t("account.session", { when: whenText(s.createdAt), used: where }),
+      ),
       end,
     );
   }
 
   endOthers.addEventListener("click", async () => {
-    if (!confirm("Log out every device except this one? Their Markling data is wiped.")) return;
+    if (!confirm(t("account.endOthersQuestion"))) return;
     endOthers.disabled = true;
     try {
       const { ended } = await api<{ ended: number }>("POST", "/api/sessions/end-others");
       message.textContent = "";
-      showToast(`${ended} ${ended === 1 ? "device" : "devices"} logged out.`);
+      showToast(t("account.ended", { count: ended }));
       await load();
     } catch (err) {
       message.textContent = errorMessage(err);
@@ -261,29 +265,28 @@ export function accountView(ctx: ViewContext): View {
     }
   });
 
-  const changePassword = h("button", { type: "button", class: "small-button" }, "Change…");
+  const changePassword = h("button", { type: "button", class: "small-button" }, t("account.change"));
   changePassword.addEventListener("click", () =>
     showPasswordDialog((ended, revoked) => {
-      const access = revoked ? ` ${revoked} access ${revoked === 1 ? "token or connected app" : "tokens and connected apps"} revoked.` : "";
-      showToast(`Password changed. ${ended} other ${ended === 1 ? "device" : "devices"} logged out.${access}`);
+      showToast([t("password.changed"), t("password.othersEnded", { count: ended }), revoked ? t("password.accessRevoked", { count: revoked }) : ""].filter(Boolean).join(" "));
       void load();
     }),
   );
 
   void load();
-  const devicesGroup = group("Devices", [], endOthers);
+  const devicesGroup = group(t("account.devices"), [], endOthers);
   devicesGroup.querySelector(".settings-rows")!.replaceWith(devices);
   const content = h(
     "div",
     { class: "settings account" },
-    h("p", { class: "settings-intro" }, "End a session you do not recognize, or one on a lost device: it is logged out and its Markling data wiped."),
+    h("p", { class: "settings-intro" }, t("account.intro")),
     message,
     devicesGroup,
-    group("Login", [row("Password", note("Changing it logs out every other device and wipes its Markling data."), changePassword)]),
+    group(t("account.login"), [row(t("password.password"), note(t("account.passwordHint")), changePassword)]),
     tokensSection(),
-    group("Data", [storageRow()]),
+    group(t("account.data"), [storageRow()]),
   );
-  return { title: "Account", content };
+  return { title: t("menu.account"), content };
 }
 
 /**
@@ -295,26 +298,26 @@ function showPasswordDialog(done: (ended: number, revoked: number) => void): voi
   if (document.querySelector(".password-dialog")) return;
   const current = passwordInput("current", "current-password");
   const error = h("p", { class: "error", role: "alert" });
-  const submit = h("button", { type: "submit", class: "primary" }, "Change");
+  const submit = h("button", { type: "submit", class: "primary" }, t("password.change"));
   const revoke = h("input", { type: "checkbox", checked: true });
   const form = h(
     "form",
     { class: "form" },
-    dialogHead("password-title", "Change password", () => dialog.close()),
+    dialogHead("password-title", t("password.changeTitle"), () => dialog.close()),
     usernameHint(),
-    revealablePasswordField("Current password", current),
-    revealablePasswordField("New password", passwordInput("password", "new-password")),
-    revealablePasswordField("Repeat new password", passwordInput("repeat", "new-password")),
-    h("label", { class: "dialog-check" }, revoke, h("span", {}, "Also revoke every access token and connected app")),
+    revealablePasswordField(t("password.current"), current),
+    revealablePasswordField(t("password.new"), passwordInput("password", "new-password")),
+    revealablePasswordField(t("password.repeatNew"), passwordInput("repeat", "new-password")),
+    h("label", { class: "dialog-check" }, revoke, h("span", {}, t("password.revokeAll"))),
     error,
-    h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"), submit),
+    h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel")), submit),
   );
   const dialog = h("dialog", { class: "dialog password-dialog", "aria-labelledby": "password-title" }, form);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = new FormData(form);
     error.textContent = "";
-    if (value(data, "password") !== value(data, "repeat")) return void (error.textContent = "The new passwords do not match.");
+    if (value(data, "password") !== value(data, "repeat")) return void (error.textContent = t("password.newNoMatch"));
     submit.disabled = true;
     try {
       const { ended, revoked } = await api<{ ended: number; revoked: number }>("POST", "/api/auth/password", {
@@ -335,10 +338,10 @@ function showPasswordDialog(done: (ended: number, revoked: number) => void): voi
   current.focus();
 }
 
-const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 
 /** When something happened or ends, for devices and tokens: in words within a day, else the date and time (shared/format.ts). */
 export function whenText(ms: number): string {
+  const relative = new Intl.RelativeTimeFormat(currentLanguage(), { numeric: "auto" });
   const minutes = Math.round((ms - Date.now()) / 60_000);
   if (Math.abs(minutes) < 60) return relative.format(minutes, "minute");
   const hours = Math.round(minutes / 60);

@@ -1,9 +1,9 @@
 import { constants } from "node:fs";
 import { access, mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { HOME_GUIDE, HOME_PATH } from "../shared/home";
+import { homeGuide, HOME_PATH } from "../shared/home";
 import { CONFIG_FILE, DEFAULT_CONFIG } from "./settings";
-import { BLANK_TEMPLATE, DEFAULT_NAME, JOURNAL_NAME, JOURNAL_TEMPLATE, TEMPLATES_DIR } from "./templates";
+import { BLANK_TEMPLATE, DEFAULT_NAME, JOURNAL_NAME, journalTemplate, TEMPLATES_DIR } from "./templates";
 
 /**
  * Folder of the data volume holding the notes, in subfolders of any depth, with their
@@ -22,7 +22,7 @@ export const NOTES_DIR = "notes";
  *
  * Without a notes folder, it is created. On a first start (no notes folder, or no templates
  * folder: Docker may have made the notes folder, as root, for a volume mounted in it), the home
- * note, `Home.md`, is written if missing, with its guide (HOME_GUIDE in shared/home.ts). Only
+ * note, `Home.md`, is written if missing, with its guide (homeGuide in shared/home.ts). Only
  * then: after that, `/` offers to create a missing one, with the widgets alone. A notes folder the server cannot write to is refused (EACCES).
  *
  * Without `config.yaml`, at any start, it is written with every option commented out
@@ -40,14 +40,14 @@ export async function ensureDataDirs(dataDir: string): Promise<void> {
   // Refused at once, with the startup message saying how to fix it, rather than at the first save.
   await access(notes, constants.W_OK);
   if (firstStart) {
-    await writeFile(join(notes, HOME_PATH + ".md"), HOME_GUIDE, { flag: "wx" }).catch((err: NodeJS.ErrnoException) => {
+    await writeFile(join(notes, HOME_PATH + ".md"), homeGuide(), { flag: "wx" }).catch((err: NodeJS.ErrnoException) => {
       if (err.code !== "EEXIST") throw err;
     });
   }
   if (!(await stat(templates).catch(() => null))) {
     await mkdir(templates);
     await writeFile(join(templates, DEFAULT_NAME + ".md"), BLANK_TEMPLATE, { flag: "wx" });
-    await writeFile(join(templates, JOURNAL_NAME + ".md"), JOURNAL_TEMPLATE, { flag: "wx" });
+    await writeFile(join(templates, JOURNAL_NAME + ".md"), journalTemplate(), { flag: "wx" });
   }
   // "wx": never overwrites, even one created meanwhile by hand.
   await writeFile(join(dataDir, CONFIG_FILE), DEFAULT_CONFIG, { flag: "wx" }).catch((err: NodeJS.ErrnoException) => {

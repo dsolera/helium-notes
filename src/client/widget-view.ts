@@ -20,6 +20,7 @@
  * once more a little later: on Android, coming back to the foreground often happens before the
  * network is back, and the reader should not see an error for a moment.
  */
+import { joinList, t, tNodes } from "../shared/i18n";
 import { withHere } from "./near-here";
 import { withThisNote } from "../shared/query";
 import { changedLabel } from "./changed-when";
@@ -80,7 +81,7 @@ function drawFirst(el: HTMLElement, title: HTMLElement | null, options: WidgetOp
     return true;
   }
   if (options.offline) {
-    el.replaceChildren(...(title ? [title] : []), h("p", { class: "widget-status muted" }, "Not available offline."));
+    el.replaceChildren(...(title ? [title] : []), h("p", { class: "widget-status muted" }, t("widgets.notOffline")));
     return false;
   }
   el.setAttribute("aria-busy", "true");
@@ -97,8 +98,8 @@ function drawFirst(el: HTMLElement, title: HTMLElement | null, options: WidgetOp
  */
 function offlineNotice(el: HTMLElement, kept: number, sayOffline = true): void {
   el.querySelector(".widget-offline")?.remove();
-  const when = `results from ${changedWhen(kept)}.`;
-  const notice = h("p", { class: "widget-status muted widget-offline" }, sayOffline ? `Offline: ${when}` : when[0]!.toUpperCase() + when.slice(1));
+  const when = changedWhen(kept);
+  const notice = h("p", { class: "widget-status muted widget-offline" }, sayOffline ? t("widgets.offlineResults", { when }) : t("widgets.resultsFrom", { when }));
   const title = el.querySelector(".widget-title");
   if (title) title.after(notice);
   else el.prepend(notice);
@@ -139,7 +140,7 @@ function failed(el: HTMLElement, title: HTMLElement | null, kind: string, err: u
     else if (err instanceof NetworkError && el.dataset.kept) offlineNotice(el, Number(el.dataset.kept));
     return;
   }
-  el.replaceChildren(...(title ? [title] : []), h("p", { class: "widget-status error" }, `${title ? "" : kind + ": "}${errorMessage(err)}`));
+  el.replaceChildren(...(title ? [title] : []), h("p", { class: "widget-status error" }, title ? errorMessage(err) : t("widgets.error", { kind, error: errorMessage(err) })));
 }
 
 /**
@@ -175,12 +176,12 @@ export function fillWidgets(root: HTMLElement, options: WidgetOptions): void {
     }
     if (el.dataset.kind === "tags") {
       const parsed = parseTagsWidget(info, text);
-      if ("error" in parsed) showError(el, "Tags widget", parsed.error, options);
+      if ("error" in parsed) showError(el, t("widgets.tagsWidget"), parsed.error, options);
       else void fillTags(el, parsed.widget, options);
       continue;
     }
     const parsed = parseWidget(info, text);
-    if ("error" in parsed) showError(el, "Query widget", parsed.error, options);
+    if ("error" in parsed) showError(el, t("widgets.queryWidget"), parsed.error, options);
     else void fill(el, parsed.widget, options);
   }
 }
@@ -196,9 +197,9 @@ function showError(el: HTMLElement, kind: string, error: string, options: Widget
   const line = el.dataset.line ? Number(el.dataset.line) : NaN;
   const fix =
     options.onFix && !options.offline && Number.isInteger(line)
-      ? h("button", { type: "button", class: "widget-fix", onclick: () => options.onFix!(line) }, "Fix…")
+      ? h("button", { type: "button", class: "widget-fix", onclick: () => options.onFix!(line) }, t("widgets.fix"))
       : null;
-  el.replaceChildren(h("p", { class: "widget-status error" }, `${kind}: ${error}`, ...(fix ? [" ", fix] : [])));
+  el.replaceChildren(h("p", { class: "widget-status error" }, t("widgets.error", { kind, error }), ...(fix ? [" ", fix] : [])));
 }
 
 /**
@@ -218,7 +219,7 @@ async function fillTags(el: HTMLElement, w: TagsWidget, options: WidgetOptions, 
     body = await api("GET", "/api/tags");
   } catch (err) {
     if (widgetKey(el) !== key) return;
-    return failed(el, titleFor(), "Tags widget", err, retried ? null : () => void fillTags(el, w, options, true));
+    return failed(el, titleFor(), t("widgets.tagsWidget"), err, retried ? null : () => void fillTags(el, w, options, true));
   }
   if (!el.isConnected || widgetKey(el) !== key) return;
   drawFresh(el, options, body, () => drawTags(el, w, titleFor(), body));
@@ -229,7 +230,7 @@ type TagsBody = { tags: { tag: string; notes: number }[]; indexing: boolean };
 
 function drawTags(el: HTMLElement, w: TagsWidget, title: HTMLElement | null, body: TagsBody): void {
   const tree = tagTree(body.tags, w);
-  const list = h("ul", { class: "widget-tags", "aria-label": "Tags" });
+  const list = h("ul", { class: "widget-tags", "aria-label": t("widgetDialog.kindTags") });
   const show = (all: boolean) => list.replaceChildren(...(all ? tree : tree.slice(0, w.limit)).map(tagRow));
   show(false);
   const more =
@@ -244,19 +245,27 @@ function drawTags(el: HTMLElement, w: TagsWidget, title: HTMLElement | null, bod
           (e.currentTarget as HTMLElement).remove();
         },
       },
-      `Show all ${tree.length}`,
+      t("widgets.showAll", { count: tree.length }),
     );
   el.replaceChildren(
     ...(title ? [title] : []),
-    ...(tree.length ? [list] : [h("p", { class: "widget-status muted" }, w.include.length ? `No notes tagged ${w.include.map((t) => "#" + t).join(" or ")}.` : body.tags.length ? "No tags left." : "No tags yet.")]),
+    ...(tree.length
+      ? [list]
+      : [
+          h(
+            "p",
+            { class: "widget-status muted" },
+            w.include.length ? t("widgets.noTagged", { tags: joinList(w.include.map((tag) => "#" + tag), "disjunction") }) : body.tags.length ? t("widgets.noTagsLeft") : t("widgets.noTags"),
+          ),
+        ]),
     ...(more ? [more] : []),
-    ...(body.indexing ? [h("p", { class: "widget-status muted" }, "The index is still being built: some tags may be missing.")] : []),
+    ...(body.indexing ? [h("p", { class: "widget-status muted" }, t("widgets.indexingTags"))] : []),
   );
   el.dataset.filled = "true";
 }
 
 function tagRow(node: TagNode): HTMLLIElement {
-  const count = `${node.notes} ${node.notes === 1 ? "note" : "notes"}`;
+  const count = t("count.notes", { count: node.notes });
   return h(
     "li",
     {},
@@ -291,7 +300,7 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, ret
     body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(query)}&limit=${w.limit + 1}${sort}`);
   } catch (err) {
     if (widgetKey(el) !== key) return;
-    return failed(el, titleFor(), "Query widget", err, retried ? null : () => void fill(el, w, options, true));
+    return failed(el, titleFor(), t("widgets.queryWidget"), err, retried ? null : () => void fill(el, w, options, true));
   }
   // Gone, or changed meanwhile (the dialog's preview): a later answer is coming.
   if (!el.isConnected || widgetKey(el) !== key) return;
@@ -306,7 +315,7 @@ function drawQuery(el: HTMLElement, w: QueryWidget, options: WidgetOptions, titl
   if (w.show === null || w.show === "notes") {
     const notes = rowsShown(body.results, body.more, w.limit, options.path);
     const rows = notes.rows.map((r) => noteItem(r, w.changed ? [changedLabel(r.modified)] : [], w.open === "line" ? (r.line ?? undefined) : undefined));
-    groups.push({ name: "Notes", lists: [list("Notes", rows)], count: rows.length, more: notes.more });
+    groups.push({ name: t("widget.showNotes"), lists: [list(t("widget.showNotes"), rows)], count: rows.length, more: notes.more });
   }
   if (w.show === null || w.show === "tasks") {
     const tasks = rowsShown(body.tasks, body.moreTasks, w.limit, null);
@@ -319,26 +328,36 @@ function drawQuery(el: HTMLElement, w: QueryWidget, options: WidgetOptions, titl
             h("p", { class: "widget-note" }, h("a", { href: noteUrl(rows[0]!.path), "data-nav": true, title: rows[0]!.folder ? `${rows[0]!.folder}/${rows[0]!.name}` : rows[0]!.name }, rows[0]!.name)),
             list(rows[0]!.name, rows.map((t) => taskRow(t, el, w, options))),
           ])
-        : [list("Tasks", tasks.rows.map((t) => taskRow(t, el, w, options)))];
-    groups.push({ name: "Tasks", lists, count: tasks.rows.length, more: tasks.more });
+        : [list(t("widget.showTasks"), tasks.rows.map((task) => taskRow(task, el, w, options)))];
+    groups.push({ name: t("widget.showTasks"), lists, count: tasks.rows.length, more: tasks.more });
   }
   if (w.show === null || w.show === "files") {
     const files = rowsShown(body.files, body.moreFiles, w.limit, null);
-    groups.push({ name: "Files", lists: [list("Files", files.rows.map(fileItem))], count: files.rows.length, more: files.more });
+    groups.push({ name: t("widget.showFiles"), lists: [list(t("widget.showFiles"), files.rows.map(fileItem))], count: files.rows.length, more: files.more });
   }
 
   const shown = groups.filter((g) => g.count > 0);
   const onlySelf = (w.show === null || w.show === "notes") && body.results.some((r) => r.path === options.path);
-  const empty = onlySelf ? "Only this note matches" : "Nothing matches";
+
   const more = groups.some((g) => g.more);
   el.replaceChildren(
     ...(title ? [title] : []),
     ...shown.flatMap((g) => [...(shown.length > 1 ? [h("p", { class: "widget-group" }, g.name)] : []), ...g.lists]),
     // Without a title, the query says what found nothing. When the note the widget sits in was
     // the only match, left out, it says so: "Nothing" would be wrong.
-    ...(shown.length === 0 ? [h("p", { class: "widget-status muted" }, ...(title ? [`${empty}.`] : [`${empty} `, h("code", {}, w.query), "."]))] : []),
-    ...(body.indexing ? [h("p", { class: "widget-status muted" }, "The index is still being built: some notes may be missing.")] : []),
-    ...(more ? [h("a", { class: "widget-more", href: searchUrl(w, options.path), "data-nav": true }, "More in search")] : []),
+    ...(shown.length === 0
+      ? [
+          h(
+            "p",
+            { class: "widget-status muted" },
+            ...(title
+              ? [onlySelf ? t("widgets.onlySelf") : t("widgets.nothing")]
+              : tNodes(onlySelf ? "widgets.onlySelfQuery" : "widgets.nothingQuery", { query: h("code", {}, w.query) })),
+          ),
+        ]
+      : []),
+    ...(body.indexing ? [h("p", { class: "widget-status muted" }, t("widgets.indexingNotes"))] : []),
+    ...(more ? [h("a", { class: "widget-more", href: searchUrl(w, options.path), "data-nav": true }, t("widgets.moreInSearch"))] : []),
   );
   el.style.minHeight = "";
   el.dataset.filled = "true";
@@ -355,7 +374,7 @@ function taskRow(task: TaskResult, el: HTMLElement, w: QueryWidget, options: Wid
     type: "checkbox",
     class: `widget-checkbox ${task.state}`,
     checked: closed,
-    "aria-label": closed ? (task.state === "cancelled" ? "Cancelled, mark as open" : "Mark as not done") : "Mark as done",
+    "aria-label": closed ? (task.state === "cancelled" ? t("task.cancelledOpen") : t("task.markNotDone")) : t("task.markDone"),
   });
   if (options.preview) box.disabled = true;
   else box.addEventListener("change", () => void tick(task, box, el, w, options));
@@ -424,17 +443,17 @@ async function tick(task: TaskResult, box: HTMLInputElement, el: HTMLElement, w:
     const next = now && now.text === plain(task.text) ? setTask(note.content, task.line, box.checked, localDate(new Date())) : null;
     if (next === null) {
       await fill(el, w, options);
-      showNotice(el, `${task.name} changed: here are the latest results. Tick the task again if needed.`);
+      showNotice(el, t("widgets.taskChanged", { name: task.name }));
       return;
     }
     await api("PUT", `/api/note?path=${enc}`, { content: next, base: note.version });
   } catch (err) {
     if (err instanceof ApiError && err.status === 409) {
       await fill(el, w, options);
-      showNotice(el, `${task.name} was changed somewhere else: here are the latest results. Tick the task again if needed.`);
+      showNotice(el, t("widgets.taskConflict", { name: task.name }));
     } else if (err instanceof ApiError && err.status === 404) {
       await fill(el, w, options);
-      showNotice(el, `${task.name} no longer exists.`);
+      showNotice(el, t("widgets.taskGone", { name: task.name }));
     } else failed(errorMessage(err));
     return;
   }

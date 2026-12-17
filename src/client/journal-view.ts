@@ -1,3 +1,5 @@
+import { monthRange, spokenDate, weekdayName } from "../shared/format";
+import { t, tNodes } from "../shared/i18n";
 import { api, errorMessage } from "./api";
 import { h } from "./dom";
 import { JOURNAL_PAGE, journalInfo } from "./journal";
@@ -5,17 +7,8 @@ import { entryDate } from "../shared/journal";
 import { noteUrl } from "../shared/links";
 import type { NoteEntry, View } from "./views";
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-/** Weeks start on Monday. */
-const WEEKDAYS: [short: string, long: string][] = [
-  ["Mo", "Monday"],
-  ["Tu", "Tuesday"],
-  ["We", "Wednesday"],
-  ["Th", "Thursday"],
-  ["Fr", "Friday"],
-  ["Sa", "Saturday"],
-  ["Su", "Sunday"],
-];
+/** Weeks start on Monday: a week of days to name them by, in the language (shared/format.ts). */
+const WEEK = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i));
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -45,8 +38,7 @@ export function monthWeeks(year: number, month: number): (string | null)[][] {
 /** The text a screen reader says for a day: "Monday 30 November 2026". */
 function longDate(date: string): string {
   const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  const weekday = WEEKDAYS[(new Date(y, m - 1, d).getDay() + 6) % 7]![1];
-  return `${weekday} ${d} ${MONTHS[m - 1]} ${y}`;
+  return spokenDate(new Date(y, m - 1, d));
 }
 
 /** Columns of months: three on a desktop, two on a tablet, one on a phone (the widths of styles.css). */
@@ -58,10 +50,7 @@ const MAX_WEEKS = 6;
 
 /** "July – December 2026", or "November 2026 – April 2027" across a year. */
 function rangeTitle(first: { year: number; month: number }, last: { year: number; month: number }): string {
-  if (first.year === last.year && first.month === last.month) return `${MONTHS[last.month]} ${last.year}`;
-  return first.year === last.year
-    ? `${MONTHS[first.month]} – ${MONTHS[last.month]} ${last.year}`
-    : `${MONTHS[first.month]} ${first.year} – ${MONTHS[last.month]} ${last.year}`;
+  return monthRange(new Date(first.year, first.month, 1), new Date(last.year, last.month, 1));
 }
 
 /**
@@ -74,7 +63,7 @@ function rangeTitle(first: { year: number; month: number }, last: { year: number
  * With the journal off, the page says how to turn it on.
  */
 export function journalView(): View {
-  const content = h("section", { class: "journal-page" }, h("p", { class: "muted" }, "Loading…"));
+  const content = h("section", { class: "journal-page" }, h("p", { class: "muted" }, t("common.loading")));
   let onResize = () => {};
   let frame = 0;
   const resized = () => {
@@ -90,7 +79,7 @@ export function journalView(): View {
           h(
             "div",
             { class: "card narrow" },
-            h("p", {}, "The journal is off. Turn it on in ", h("a", { href: "/settings/config", "data-nav": true }, "Settings"), ", naming its folder inside the notes folder."),
+            h("p", {}, ...tNodes("journal.off", { settings: h("a", { href: "/settings/config", "data-nav": true }, t("menu.settings")) })),
           ),
         );
         return;
@@ -112,7 +101,7 @@ export function journalView(): View {
       const title = h("h2", { class: "calendar-title", "aria-live": "polite" });
       const months = h("div", { class: "calendar-months" });
       const summary = h("p", { class: "calendar-summary muted" });
-      const thisMonth = h("button", { type: "button", class: "calendar-today" }, "This month");
+      const thisMonth = h("button", { type: "button", class: "calendar-today" }, t("journal.thisMonth"));
       const previous = h("button", { type: "button", class: "icon-button", onclick: () => step(-count) }, "‹");
       const next = h("button", { type: "button", class: "icon-button", onclick: () => step(count) }, "›");
 
@@ -138,7 +127,7 @@ export function journalView(): View {
                       "data-nav": true,
                       class: has ? "calendar-day has-entry" : "calendar-day",
                       "aria-current": date === today && "date",
-                      "aria-label": `${longDate(date)}${has ? ", entry" : ""}`,
+                      "aria-label": has ? t("journal.dayWithEntry", { day: longDate(date) }) : longDate(date),
                     },
                     String(Number(date.slice(8))),
                   ),
@@ -147,7 +136,7 @@ export function journalView(): View {
             ),
           ),
         );
-        const name = `${MONTHS[month]} ${year}`;
+        const name = monthRange(new Date(year, month, 1));
         return h(
           "div",
           { class: "calendar-month" },
@@ -155,7 +144,7 @@ export function journalView(): View {
           h(
             "table",
             { class: "calendar", "aria-label": name },
-            h("thead", {}, h("tr", {}, ...WEEKDAYS.map(([short, long]) => h("th", { scope: "col" }, h("abbr", { title: long }, short))))),
+            h("thead", {}, h("tr", {}, ...WEEK.map((day) => h("th", { scope: "col" }, h("abbr", { title: weekdayName(day, "long") }, weekdayName(day)))))),
             grid,
           ),
         );
@@ -171,11 +160,12 @@ export function journalView(): View {
         months.replaceChildren(...shownMonths.map(monthTable));
         const keys = shownMonths.map(keyOf);
         const n = [...entries].filter((d) => keys.includes(d.slice(0, 7))).length;
-        const where = count === 1 ? "this month" : `in these ${count} months`;
-        summary.textContent = n === 0 ? `No entries ${where}.` : n === 1 ? `1 entry ${where}.` : `${n} entries ${where}.`;
+        summary.textContent = count === 1 ? t("journal.entriesMonth", { count: n }) : t("journal.entriesMonths", { count: n, months: count });
         thisMonth.hidden = keys.includes(keyOf(now));
-        const unit = count === 1 ? "month" : "months";
-        for (const [button, label] of [[previous, `Previous ${unit}`], [next, `Next ${unit}`]] as const) {
+        for (const [button, label] of [
+          [previous, count === 1 ? t("journal.previousMonth") : t("journal.previousMonths", { count })],
+          [next, count === 1 ? t("journal.nextMonth") : t("journal.nextMonths", { count })],
+        ] as const) {
           button.setAttribute("aria-label", label);
           button.title = label;
         }
@@ -233,7 +223,7 @@ export function journalView(): View {
   );
 
   return {
-    title: "Journal",
+    title: t("menu.journal"),
     content,
     dispose() {
       removeEventListener("resize", resized);

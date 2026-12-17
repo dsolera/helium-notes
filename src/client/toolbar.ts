@@ -1,3 +1,4 @@
+import { t, type PlainKey } from "../shared/i18n";
 import { h, isIOS } from "./dom";
 import type { EditorAction } from "./editor";
 import type { TableContext } from "./editor-table";
@@ -62,51 +63,51 @@ const ALIGN_ICONS: Record<string, string> = {
   center: svg('<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>'),
   right: svg('<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>'),
 };
-const ALIGN_NAMES: Record<string, string> = { none: "not aligned", left: "left", center: "centre", right: "right" };
+const ALIGN_NAMES: Record<string, PlainKey> = { none: "toolbar.alignNone", left: "toolbar.alignLeft", center: "toolbar.alignCenter", right: "toolbar.alignRight" };
 /** Pipes in straight lines between cells of text: the table tidied. */
 const TIDY_ICON = svg('<path d="M3.5 4v16M12 4v16M20.5 4v16"/><path d="M6 8h3M14.5 8h3.5M6 12h2M14.5 12h2M6 16h3M14.5 16h3.5"/>');
 
 /** A label drawn as text, with a class to style it (styles.css), or an icon. */
 type Label = { text: string; class: string } | { svg: string };
 
-/** Each button: its accessible name, its label, and its keyboard shortcut (shown on desktop). */
-const ACTIONS: Record<EditorAction, { name: string; label: Label; keys?: string }> = {
-  undo: { name: "Undo", label: { svg: UNDO_ICON }, keys: "Mod+Z" },
-  redo: { name: "Redo", label: { svg: REDO_ICON }, keys: "Mod+Shift+Z" },
-  task: { name: "Task", label: { svg: TASK_ICON } },
-  wikilink: { name: "Link to a note", label: { text: "[[]]", class: "tb-text" }, keys: "[[" },
+/** Each button: its accessible name (a catalog key), its label, and its keyboard shortcut (shown on desktop). */
+const ACTIONS: Record<EditorAction, { name: PlainKey; label: Label; keys?: string }> = {
+  undo: { name: "toolbar.undo", label: { svg: UNDO_ICON }, keys: "Mod+Z" },
+  redo: { name: "toolbar.redo", label: { svg: REDO_ICON }, keys: "Mod+Shift+Z" },
+  task: { name: "toolbar.task", label: { svg: TASK_ICON } },
+  wikilink: { name: "toolbar.wikilink", label: { text: "[[]]", class: "tb-text" }, keys: "[[" },
   // A tag pill, as tags look in the note: not mistaken for the heading's H.
-  tag: { name: "Tag", label: { text: "#tag", class: "tb-tag" }, keys: "#" },
-  due: { name: "Due date", label: { text: "due", class: "tb-text" } },
-  attach: { name: "Attach a file or photo", label: { svg: ATTACH_ICON } },
-  location: { name: "Insert location", label: { svg: LOCATION_ICON } },
-  heading: { name: "Heading", label: { text: "H", class: "tb-heading" } },
-  bullets: { name: "Bulleted list", label: { svg: BULLETS_ICON } },
-  numbers: { name: "Numbered list", label: { svg: NUMBERS_ICON } },
-  indent: { name: "Indent", label: { svg: INDENT_ICON }, keys: "Tab" },
-  outdent: { name: "Outdent", label: { svg: OUTDENT_ICON }, keys: "Shift+Tab" },
-  bold: { name: "Bold", label: { text: "B", class: "tb-bold" }, keys: "Mod+B" },
-  italic: { name: "Italic", label: { text: "I", class: "tb-italic" }, keys: "Mod+I" },
-  strike: { name: "Strikethrough", label: { text: "S", class: "tb-strike" }, keys: "Mod+Shift+X" },
-  highlight: { name: "Highlight", label: { text: "ab", class: "tb-highlight" } },
-  link: { name: "Web link", label: { svg: LINK_ICON }, keys: "Mod+K" },
-  quote: { name: "Quote", label: { svg: QUOTE_ICON } },
+  tag: { name: "toolbar.tag", label: { text: "#tag", class: "tb-tag" }, keys: "#" },
+  due: { name: "toolbar.due", label: { text: "due", class: "tb-text" } },
+  attach: { name: "toolbar.attach", label: { svg: ATTACH_ICON } },
+  location: { name: "toolbar.location", label: { svg: LOCATION_ICON } },
+  heading: { name: "toolbar.heading", label: { text: "H", class: "tb-heading" } },
+  bullets: { name: "toolbar.bullets", label: { svg: BULLETS_ICON } },
+  numbers: { name: "toolbar.numbers", label: { svg: NUMBERS_ICON } },
+  indent: { name: "toolbar.indent", label: { svg: INDENT_ICON }, keys: "Tab" },
+  outdent: { name: "toolbar.outdent", label: { svg: OUTDENT_ICON }, keys: "Shift+Tab" },
+  bold: { name: "toolbar.bold", label: { text: "B", class: "tb-bold" }, keys: "Mod+B" },
+  italic: { name: "toolbar.italic", label: { text: "I", class: "tb-italic" }, keys: "Mod+I" },
+  strike: { name: "toolbar.strike", label: { text: "S", class: "tb-strike" }, keys: "Mod+Shift+X" },
+  highlight: { name: "toolbar.highlight", label: { text: "ab", class: "tb-highlight" } },
+  link: { name: "toolbar.link", label: { svg: LINK_ICON }, keys: "Mod+K" },
+  quote: { name: "toolbar.quote", label: { svg: QUOTE_ICON } },
   // Code's label is drawn like inline code: in a grey box.
-  code: { name: "Code", label: { text: "a", class: "tb-code" }, keys: "Mod+E" },
-  codeblock: { name: "Code block", label: { svg: CODE_BLOCK_ICON } },
-  icon: { name: "Icon", label: { svg: ICON_ICON } },
-  widget: { name: "Widget", label: { svg: WIDGET_ICON } },
-  help: { name: "Help", label: { svg: HELP_ICON } },
-  find: { name: "Find and replace", label: { svg: SEARCH_ICON }, keys: "Mod+F" },
-  table: { name: "Table", label: { svg: TABLE_ICON } },
-  rowAbove: { name: "Row above", label: { svg: ROW_ABOVE_ICON } },
-  rowBelow: { name: "Row below", label: { svg: ROW_BELOW_ICON }, keys: "Enter" },
-  rowDelete: { name: "Delete row", label: { svg: ROW_DELETE_ICON } },
-  columnLeft: { name: "Column left", label: { svg: COLUMN_LEFT_ICON } },
-  columnRight: { name: "Column right", label: { svg: COLUMN_RIGHT_ICON } },
-  columnDelete: { name: "Delete column", label: { svg: COLUMN_DELETE_ICON } },
-  align: { name: "Align column", label: { svg: ALIGN_ICONS.none! } },
-  tidy: { name: "Tidy table", label: { svg: TIDY_ICON } },
+  code: { name: "toolbar.code", label: { text: "a", class: "tb-code" }, keys: "Mod+E" },
+  codeblock: { name: "toolbar.codeblock", label: { svg: CODE_BLOCK_ICON } },
+  icon: { name: "toolbar.icon", label: { svg: ICON_ICON } },
+  widget: { name: "toolbar.widget", label: { svg: WIDGET_ICON } },
+  help: { name: "toolbar.help", label: { svg: HELP_ICON } },
+  find: { name: "toolbar.find", label: { svg: SEARCH_ICON }, keys: "Mod+F" },
+  table: { name: "toolbar.table", label: { svg: TABLE_ICON } },
+  rowAbove: { name: "toolbar.rowAbove", label: { svg: ROW_ABOVE_ICON } },
+  rowBelow: { name: "toolbar.rowBelow", label: { svg: ROW_BELOW_ICON }, keys: "Enter" },
+  rowDelete: { name: "toolbar.rowDelete", label: { svg: ROW_DELETE_ICON } },
+  columnLeft: { name: "toolbar.columnLeft", label: { svg: COLUMN_LEFT_ICON } },
+  columnRight: { name: "toolbar.columnRight", label: { svg: COLUMN_RIGHT_ICON } },
+  columnDelete: { name: "toolbar.columnDelete", label: { svg: COLUMN_DELETE_ICON } },
+  align: { name: "toolbar.align", label: { svg: ALIGN_ICONS.none! } },
+  tidy: { name: "toolbar.tidy", label: { svg: TIDY_ICON } },
 };
 
 /**
@@ -177,7 +178,8 @@ const canShow = (action: EditorAction) => action !== "location" || canLocate();
 
 /** A button that runs `action` and never takes the focus from the editor. */
 function button(action: EditorAction, onAction: (action: EditorAction) => void, desktop: boolean): HTMLButtonElement {
-  const { name, label, keys } = ACTIONS[action];
+  const { label, keys } = ACTIONS[action];
+  const name = t(ACTIONS[action].name);
   const title = desktop && keys ? `${name} (${shortcut(keys)})` : name;
   const el = h("button", { type: "button", tabindex: "-1", "aria-label": name, title, "data-action": action });
   // Only real shortcuts: `[[` and `#` are typed, not pressed.
@@ -252,7 +254,7 @@ export function formattingToolbar(shell: Element, onAction: (action: EditorActio
   if (!matchMedia("(pointer: coarse)").matches) return desktopToolbar(shell, onAction, available);
   // The buttons scroll sideways inside the bar, which keeps its background and border still.
   const scroller = h("div", { class: "format-toolbar-scroll" }, ...PHONE.filter(available).map((a) => button(a, onAction, false)));
-  const el = h("div", { class: "format-toolbar", role: "toolbar", "aria-label": "Formatting" }, scroller);
+  const el = h("div", { class: "format-toolbar", role: "toolbar", "aria-label": t("toolbar.formatting") }, scroller);
   // A touch between the buttons too, which starts a scroll. Cancelling pointerdown does not stop
   // the scroll (only touchstart would).
   keepFocus(el);
@@ -317,11 +319,11 @@ function desktopToolbar(shell: Element, onAction: (action: EditorAction) => void
     h("div", { class: "desktop-toolbar-group", role: "group" }, ...group.filter(available).map((a) => button(a, onAction, true))),
   );
   const blocks = groups[BLOCKS]!;
-  const tableGroup = h("div", { class: "desktop-toolbar-group", role: "group", "aria-label": "Table", hidden: true }, ...TABLE_GROUP.map((a) => button(a, onAction, true)));
+  const tableGroup = h("div", { class: "desktop-toolbar-group", role: "group", "aria-label": t("toolbar.table"), hidden: true }, ...TABLE_GROUP.map((a) => button(a, onAction, true)));
   groups.splice(BLOCKS + 1, 0, tableGroup);
   // The groups sit in a box shifted left by one divider, whose left strip is clipped, so the group
   // that starts a row (the first, or one wrapped) has its divider cut off.
-  const el = h("div", { class: "desktop-toolbar", role: "toolbar", "aria-label": "Formatting" }, h("div", { class: "desktop-toolbar-groups" }, ...groups));
+  const el = h("div", { class: "desktop-toolbar", role: "toolbar", "aria-label": t("toolbar.formatting") }, h("div", { class: "desktop-toolbar-groups" }, ...groups));
   keepFocus(el);
   const findHost = h("div", { class: "find-host" });
   (shell.querySelector(".topbar") ?? shell).append(el, findHost);
@@ -345,7 +347,7 @@ function desktopToolbar(shell: Element, onAction: (action: EditorAction) => void
       const align = table.align ?? "none";
       const button = tableGroup.querySelector('[data-action="align"]')!;
       if (button.getAttribute("data-align") === align) return;
-      const name = `Align column (now ${ALIGN_NAMES[align]})`;
+      const name = t("toolbar.alignNow", { align: t(ALIGN_NAMES[align]!) });
       button.setAttribute("data-align", align);
       button.setAttribute("aria-label", name);
       button.setAttribute("title", name);

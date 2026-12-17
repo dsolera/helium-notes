@@ -9,6 +9,7 @@
  * The sets, terms and categories are loaded when it opens (chunks kept by the service worker once
  * used); offline before then, it says so.
  */
+import { t } from "../shared/i18n";
 import { formatNumber } from "../shared/format";
 import type { EditorView } from "@codemirror/view";
 import type { IconifyJSON } from "@iconify/types";
@@ -67,7 +68,7 @@ export function dialogSections(entries: readonly IconEntry[], categories: readon
   const recentTiles = recent
     .map((text) => ({ name: text.replace(/\/outline$/, ""), outline: text.endsWith("/outline") }))
     .filter((t) => byName.has(t.name) && (!t.outline || byName.get(t.name)!.outline) && (!filter.outline || t.outline));
-  return recentTiles.length ? [{ title: "Recent", tiles: recentTiles }, { title: "All icons", tiles: found }] : [{ title: null, tiles: found }];
+  return recentTiles.length ? [{ title: t("icons.recent"), tiles: recentTiles }, { title: t("icons.all"), tiles: found }] : [{ title: null, tiles: found }];
 }
 
 /** `recent` with `text` first, once, at most MAX_RECENT. */
@@ -115,21 +116,21 @@ export function showIconDialog(options: IconDialogOptions): void {
   const search = h("input", {
     type: "search",
     class: "icon-dialog-search",
-    placeholder: "Search: car, money, arrow…",
-    "aria-label": "Search icons",
+    placeholder: t("icons.searchPlaceholder"),
+    "aria-label": t("icons.search"),
     autocapitalize: "off",
     autocomplete: "off",
     spellcheck: "false",
     enterkeyhint: "search",
   });
-  const category = h("select", { class: "icon-dialog-category", "aria-label": "Category" }, h("option", { value: "all" }, "All icons"), h("option", { value: "brands" }, "Brands"));
-  const outline = h("button", { type: "button", class: "icon-dialog-outline", "aria-pressed": "false" }, "Outline");
-  const status = h("p", { class: "icon-dialog-status muted", role: "status" }, "Loading the icons…");
+  const category = h("select", { class: "icon-dialog-category", "aria-label": t("icons.category") }, h("option", { value: "all" }, t("icons.all")), h("option", { value: "brands" }, t("icons.brands")));
+  const outline = h("button", { type: "button", class: "icon-dialog-outline", "aria-pressed": "false" }, t("icons.outline"));
+  const status = h("p", { class: "icon-dialog-status muted", role: "status" }, t("icons.loading"));
   const grid = h("div", { class: "icon-dialog-grid" });
   const dialog = h(
     "dialog",
     { class: "dialog full-on-phone icon-dialog", "aria-labelledby": "icon-dialog-title" },
-    dialogHead("icon-dialog-title", "Icon", () => dialog.close()),
+    dialogHead("icon-dialog-title", t("toolbar.icon"), () => dialog.close()),
     h("div", { class: "icon-dialog-filters" }, search, h("div", { class: "icon-dialog-row" }, category, outline)),
     status,
     grid,
@@ -182,11 +183,11 @@ export function showIconDialog(options: IconDialogOptions): void {
     const filter = { query: search.value, category: category.value, outline: outline.getAttribute("aria-pressed") === "true" };
     const sections = dialogSections(loaded.entries, loaded.categories, readRecent(), filter);
     const count = sections.at(-1)!.tiles.length;
-    status.textContent = count ? `${formatNumber(count)} ${count === 1 ? "icon" : "icons"}` : "No icon matches.";
+    status.textContent = t("icons.count", { count });
     grid.replaceChildren(
       ...sections.flatMap((s) => [
         ...(s.title ? [h("h3", { class: "icon-dialog-section" }, s.title)] : []),
-        h("div", { class: "icon-dialog-tiles", role: "group", "aria-label": s.title ?? "Icons" }, ...s.tiles.map(tileButton)),
+        h("div", { class: "icon-dialog-tiles", role: "group", "aria-label": s.title ?? t("icons.icons") }, ...s.tiles.map(tileButton)),
       ]),
     );
     grid.scrollTop = 0;
@@ -229,7 +230,7 @@ export function showIconDialog(options: IconDialogOptions): void {
       draw();
     },
     () => {
-      status.textContent = "The icons are not loaded yet, and cannot be while offline.";
+      status.textContent = t("icons.offline");
     },
   );
 }

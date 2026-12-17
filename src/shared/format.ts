@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 /**
  * Dates, times, numbers and sizes as the interface shows them (Requirements: 54), in the forms
  * chosen in config.yaml: `appearance.dates` (`iso`, the default: 2026-12-17 15:04; `local`: the
@@ -84,9 +85,20 @@ function dateTimeFormat(options: Intl.DateTimeFormatOptions): Intl.DateTimeForma
   return f;
 }
 
-/** The short weekday name in the language: `Wed`, `mer`. */
-export function weekdayName(when: Date | number): string {
-  return dateTimeFormat({ weekday: "short" }).format(when);
+/** The weekday's name in the language: `Wed`, `mer`; `long`: `Wednesday`, `mercoledì`. */
+export function weekdayName(when: Date | number, width: "short" | "long" = "short"): string {
+  return dateTimeFormat({ weekday: width }).format(when);
+}
+
+/** A month and its year, in the language: `December 2026`, `dicembre 2026`; with `last`, the range up to it: `July – December 2026`. */
+export function monthRange(first: Date, last = first): string {
+  const f = dateTimeFormat({ month: "long", year: "numeric" });
+  return first.getFullYear() === last.getFullYear() && first.getMonth() === last.getMonth() ? f.format(first) : f.formatRange(first, last);
+}
+
+/** A day in words, as a screen reader says it: `Monday 30 November 2026` (in the language's order). */
+export function spokenDate(when: Date): string {
+  return dateTimeFormat({ weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(when);
 }
 
 export interface DateOptions {
@@ -128,7 +140,7 @@ export function formatNumber(n: number, decimals?: number): string {
 
 /** A size: 12 bytes, 340 KB, 1.2 MB (1,2 MB with local numbers in Italian). */
 export function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${formatNumber(bytes)} ${bytes === 1 ? "byte" : "bytes"}`;
+  if (bytes < 1024) return t("format.bytes", { count: bytes });
   const units = ["KB", "MB", "GB"];
   let value = bytes / 1024;
   let unit = 0;

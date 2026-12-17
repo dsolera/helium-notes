@@ -9,6 +9,7 @@
  * server is asked, in the Widget dialog's preview, and for a block not at the top of the note (in a
  * quote or a list item: no `data-block`).
  */
+import { t } from "../shared/i18n";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { showToast } from "./toast";
@@ -44,7 +45,7 @@ const openFolds = new Set<string>();
 export function drawList(el: HTMLElement, options: ListViewOptions): void {
   const parsed = parseListSettings(el.dataset.info ?? "");
   if ("error" in parsed) {
-    options.onError(el, "List", parsed.error);
+    options.onError(el, t("help.lists"), parsed.error);
     return;
   }
   const settings = parsed.settings;
@@ -83,8 +84,8 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
         {
           type: "button",
           class: "list-remove",
-          "aria-label": `Remove ${item.text}`,
-          title: "Remove",
+          "aria-label": t("list.removeItem", { text: item.text }),
+          title: t("list.remove"),
           onclick: () => removed(item, change({ op: "remove", item: i, text: item.text }), change),
         },
         "×",
@@ -94,7 +95,7 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
     if (live) {
       text.setAttribute("role", "button");
       text.tabIndex = 0;
-      text.setAttribute("aria-label", `Edit ${item.text}`);
+      text.setAttribute("aria-label", t("list.editItem", { text: item.text }));
       text.addEventListener("click", () => editItem(text, item, (newText) => change({ op: "edit", item: i, text: item.text, newText })));
       text.addEventListener("keydown", (e) => {
         if (e.key !== "Enter" && e.key !== " ") return;
@@ -102,27 +103,27 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
         text.click();
       });
     }
-    return h("li", { class: item.checked ? "list-item done" : "list-item", "data-item": String(i) }, h("label", { class: "widget-box", title: item.checked ? "Untick" : "Tick" }, box), text, remove);
+    return h("li", { class: item.checked ? "list-item done" : "list-item", "data-item": String(i) }, h("label", { class: "widget-box", title: item.checked ? t("list.untick") : t("list.tick") }, box), text, remove);
   };
 
   const { open, done } = shownOrder(items, settings.sort);
   const head: HTMLElement[] = [];
   if (settings.title) head.push(options.title(el, settings.title));
-  if (!items.length) head.push(h("p", { class: "widget-status muted" }, "Nothing on the list."));
+  if (!items.length) head.push(h("p", { class: "widget-status muted" }, t("list.empty")));
   if (open.length) head.push(h("ul", { class: "widget-list list-items" }, ...open.map(row)));
 
   // The ticked items, under the add field, and at their end the two actions on them, small and
   // in text: inside the fold when folded, beside the count when only counted.
   const tail: HTMLElement[] = [];
   if (done.length) {
-    const count = `${done.length} done`;
+    const count = t("list.done", { count: done.length });
     const actions =
       live &&
       h(
         "span",
         { class: "list-actions" },
-        h("button", { type: "button", onclick: () => removed(null, change({ op: "clear" }), change) }, "Remove ticked"),
-        h("button", { type: "button", onclick: () => change({ op: "reset" }) }, "Untick all"),
+        h("button", { type: "button", onclick: () => removed(null, change({ op: "clear" }), change) }, t("list.removeTicked")),
+        h("button", { type: "button", onclick: () => change({ op: "reset" }) }, t("list.untickAll")),
       );
     const list = () => h("ul", { class: "widget-list list-items" }, ...done.map(row));
     if (settings.done === "hide") tail.push(h("div", { class: "list-done-row" }, h("span", { class: "list-count" }, count), actions));
@@ -156,14 +157,14 @@ function addForm(change: (op: ListOp) => ListOpResult | null): HTMLFormElement {
     type: "text",
     name: "item",
     class: "list-add-input",
-    placeholder: "Add an item",
-    "aria-label": "Add an item",
+    placeholder: t("list.addItem"),
+    "aria-label": t("list.addItem"),
     autocomplete: "off",
     autocapitalize: "sentences",
     enterkeyhint: "enter",
     maxlength: String(MAX_ITEM_LENGTH),
   });
-  const button = h("button", { type: "submit", class: "list-add-button", "aria-label": "Add", title: "Add" }, "+");
+  const button = h("button", { type: "submit", class: "list-add-button", "aria-label": t("list.add"), title: t("list.add") }, "+");
   // Tapping + must not take the focus from the field: the keyboard stays open.
   button.addEventListener("pointerdown", (e) => e.preventDefault());
   button.addEventListener("mousedown", (e) => e.preventDefault());
@@ -175,7 +176,7 @@ function addForm(change: (op: ListOp) => ListOpResult | null): HTMLFormElement {
     const result = change({ op: "add", text });
     if (!result) return;
     input.value = "";
-    if (result.ok && result.existing) showToast(`${text}: on the list already`);
+    if (result.ok && result.existing) showToast(t("list.already", { text }));
   });
   return form;
 }
@@ -196,7 +197,7 @@ function editItem(text: HTMLElement, item: ListItem, save: (newText: string) => 
     type: "text",
     class: "list-edit-input",
     value: item.text,
-    "aria-label": `Edit ${item.text}`,
+    "aria-label": t("list.editItem", { text: item.text }),
     autocomplete: "off",
     autocapitalize: "sentences",
     enterkeyhint: "done",
@@ -384,6 +385,6 @@ function enableMoving(el: HTMLElement, items: ListItem[], change: (op: ListOp) =
 function removed(item: ListItem | null, result: ListOpResult | null, change: (op: ListOp) => ListOpResult | null): void {
   if (!result?.ok || !result.removed?.length) return;
   const items = result.removed;
-  const what = item ? `Removed ${item.text}` : items.length === 1 ? "Removed 1 item" : `Removed ${items.length} items`;
-  showToast(what, { action: { label: "Undo", run: () => void change({ op: "restore", items }) } });
+  const what = item ? t("list.removed", { text: item.text }) : t("list.removedItems", { count: items.length });
+  showToast(what, { action: { label: t("common.undo"), run: () => void change({ op: "restore", items }) } });
 }

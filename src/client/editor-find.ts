@@ -10,6 +10,7 @@
  * - Replace all is one change: one Undo puts every match back.
  * - Typing in the field goes to the first match from where the cursor was when Find opened.
  */
+import { t } from "../shared/i18n";
 import {
   closeSearchPanel,
   findNext,
@@ -138,9 +139,9 @@ export function countMatches(state: EditorState, query: SearchQuery, limit = COU
 
 /** The count as the Find bar shows it. */
 export function countLabel({ count, more, current }: MatchCount): string {
-  if (!count) return "No matches";
-  const total = more ? `${count}+` : String(count);
-  return current ? `${current} of ${total}` : `${total} ${count === 1 && !more ? "match" : "matches"}`;
+  if (!count) return t("find.none");
+  if (current) return more ? t("find.currentOfMore", { current, total: count }) : t("find.currentOf", { current, total: count });
+  return more ? t("find.more", { count }) : t("find.matches", { count });
 }
 
 /** Text written as a regular expression that matches it exactly. */
@@ -292,8 +293,8 @@ class FindPanel implements Panel {
       type: "text",
       class: "find-input",
       "main-field": "true",
-      placeholder: "Find",
-      "aria-label": "Find",
+      placeholder: t("find.find"),
+      "aria-label": t("find.find"),
       "aria-describedby": countId,
       autocomplete: "off",
       autocapitalize: "off",
@@ -304,8 +305,8 @@ class FindPanel implements Panel {
     this.replace = h("input", {
       type: "text",
       class: "find-input",
-      placeholder: "Replace with",
-      "aria-label": "Replace with",
+      placeholder: t("find.replaceWith"),
+      "aria-label": t("find.replaceWith"),
       autocomplete: "off",
       autocapitalize: "off",
       autocorrect: "off",
@@ -316,22 +317,22 @@ class FindPanel implements Panel {
     this.error = h("p", { class: "find-error", role: "alert" });
 
     this.toggles = {
-      caseSensitive: toggle("Match case", null, "Aa", "caseSensitive"),
-      wholeWord: toggle("Whole words", null, "ab", "wholeWord"),
-      regexp: toggle("Regular expression", null, ".*", "regexp"),
-      inSelection: toggle("Only in the selection", IN_SELECTION, null, "inSelection"),
+      caseSensitive: toggle(t("find.matchCase"), null, "Aa", "caseSensitive"),
+      wholeWord: toggle(t("find.wholeWords"), null, "ab", "wholeWord"),
+      regexp: toggle(t("find.regexp"), null, ".*", "regexp"),
+      inSelection: toggle(t("find.inSelection"), IN_SELECTION, null, "inSelection"),
     };
-    this.replaceToggle = button("Replace", REPLACE, null, () => this.showReplace(!replaceShown), "find-button find-replace-toggle");
-    const previous = button(`Previous match (Shift+Enter)`, CHEVRON_UP, null, () => this.move(findPrevious));
-    const next = button(`Next match (Enter)`, CHEVRON_DOWN, null, () => this.move(findNext));
-    const replaceOne = button("Replace (Enter)", null, "Replace", () => this.replaceOne(), "find-button find-text-button");
-    const replaceEvery = button(`Replace all (${altEnter})`, null, "All", () => this.replaceEvery(), "find-button find-text-button");
+    this.replaceToggle = button(t("find.replace"), REPLACE, null, () => this.showReplace(!replaceShown), "find-button find-replace-toggle");
+    const previous = button(t("find.previous", { keys: "Shift+Enter" }), CHEVRON_UP, null, () => this.move(findPrevious));
+    const next = button(t("find.next", { keys: "Enter" }), CHEVRON_DOWN, null, () => this.move(findNext));
+    const replaceOne = button(t("find.replaceOne", { keys: "Enter" }), null, t("find.replace"), () => this.replaceOne(), "find-button find-text-button");
+    const replaceEvery = button(t("find.replaceAll", { keys: altEnter }), null, t("find.all"), () => this.replaceEvery(), "find-button find-text-button");
     this.actions = [previous, next, replaceOne, replaceEvery];
-    const close = button("Close (Escape)", CLOSE, null, () => closeFind(view));
+    const close = button(t("find.close", { keys: "Escape" }), CLOSE, null, () => closeFind(view));
 
     this.dom = h(
       "div",
-      { class: "find-bar", role: "search", "aria-label": "Find in the note", "data-editor": editorId(view) },
+      { class: "find-bar", role: "search", "aria-label": t("find.inNote"), "data-editor": editorId(view) },
       h("div", { class: "find-field find-search" }, this.find, this.count),
       h("div", { class: "find-group find-options" }, ...Object.values(this.toggles)),
       h("div", { class: "find-group find-nav" }, previous, next, this.replaceToggle, close),
@@ -416,7 +417,7 @@ class FindPanel implements Panel {
     const { count } = countMatches(this.view.state, query, Infinity);
     if (!count) return;
     replaceAll(this.view);
-    showToast(`Replaced ${count} ${count === 1 ? "match" : "matches"}`);
+    showToast(t("find.replaced", { count }));
   }
 
   private showReplace(shown: boolean): void {
@@ -468,7 +469,7 @@ class FindPanel implements Panel {
     const scope = state.field(findScope, false);
     this.toggles.inSelection.setAttribute("aria-disabled", String(!scope || scope.from === scope.to));
     const error = patternError(options);
-    this.error.textContent = error ? `Not a valid pattern: ${error}` : "";
+    this.error.textContent = error ? t("find.invalid", { error }) : "";
     this.find.toggleAttribute("aria-invalid", Boolean(error));
     const counted = options.search && !error ? countMatches(state, query) : null;
     this.count.textContent = counted ? countLabel(counted) : "";

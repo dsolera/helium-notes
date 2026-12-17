@@ -47,6 +47,8 @@
  * `ignore` list of config.yaml skips, encrypted entries, other compression methods, and a second
  * file with the same name as another in another case.
  */
+import { formatSize } from "../shared/format";
+import { t } from "../shared/i18n";
 import type { Dirent } from "node:fs";
 import { createWriteStream } from "node:fs";
 import { randomBytes } from "node:crypto";
@@ -212,22 +214,22 @@ async function fileCrc(file: string): Promise<number> {
 /** Why a path inside the archive cannot become a note or an attachment; null when it can. */
 function refusal(path: string, ignored: IgnoreTest): string | null {
   const segments = path.split("/");
-  if (segments.some((s) => s === "" || s === "." || s === "..") || /[\0]/.test(path)) return "Its path leaves the ZIP file's folder.";
-  if (segments.some(ignored)) return "Skipped by the ignore list in config.yaml.";
+  if (segments.some((s) => s === "" || s === "." || s === "..") || /[\0]/.test(path)) return t("zip.pathLeaves");
+  if (segments.some(ignored)) return t("zip.ignored", { option: "ignore" });
   if (isNoteName(path)) {
-    if (!validNotePath(path.slice(0, -NOTE_EXT.length)) || path.length > 1000) return "Markling does not accept this note's name.";
+    if (!validNotePath(path.slice(0, -NOTE_EXT.length)) || path.length > 1000) return t("zip.badNoteName");
   } else if (!validAttachmentPath(path)) {
     const name = segments.at(-1)!;
-    return attachmentName(name) === name ? "Markling does not accept a folder's name in its path." : "Markling does not accept this file's name.";
+    return attachmentName(name) === name ? t("zip.badFolderName") : t("zip.badFileName");
   }
   return null;
 }
 
 /** Why an entry cannot be read at all; null when it can. */
 function unusable(entry: ZipEntry): string | null {
-  if (entry.symlink) return "A symbolic link.";
-  if (entry.encrypted) return "Encrypted in the ZIP file.";
-  if (!readable(entry)) return "Compressed in a way Markling cannot read (only stored and deflated files).";
+  if (entry.symlink) return t("zip.symlink");
+  if (entry.encrypted) return t("zip.encrypted");
+  if (!readable(entry)) return t("zip.compression");
   return null;
 }
 
@@ -325,19 +327,19 @@ export async function planImport(dataDir: string, entries: ZipEntry[], now = Dat
     }
     const path = segments.join("/");
     if (taken.has(path.toLowerCase())) {
-      skip("Another file in the ZIP file has the same name in another case.");
+      skip(t("zip.caseTwin"));
       continue;
     }
     taken.add(path.toLowerCase());
 
     const target = await resolveWritablePath(notesDir, path);
     if (!target) {
-      skip("Its folder is not a folder here, or is outside the notes folder.");
+      skip(t("zip.folderNotHere"));
       continue;
     }
     const there = await stat(target).catch(() => null);
     if (!there) add(entry, "notes", path, target, "new");
-    else if (!there.isFile()) skip("A folder here has that name.");
+    else if (!there.isFile()) skip(t("zip.folderHere"));
     else add(entry, "notes", path, target, (await same(target, there, entry)) ? "same" : "conflict");
   }
 
@@ -351,11 +353,11 @@ export async function planImport(dataDir: string, entries: ZipEntry[], now = Dat
     const refused = entry.symlink
       ? unusable(entry)
       : path.includes("/") || !name
-        ? "Not a template: templates are .md files directly in the templates folder."
+        ? t("zip.notTemplate")
         : !validName(name)
-          ? "Markling does not accept this template's name."
+          ? t("zip.badTemplateName")
           : entry.size > MAX_TEMPLATE_BYTES
-            ? `Too large for a template (${MAX_TEMPLATE_BYTES / 1024} KB at most).`
+            ? t("zip.templateTooLarge", { size: formatSize(MAX_TEMPLATE_BYTES) })
             : unusable(entry);
     if (refused) {
       skip(refused);
@@ -363,7 +365,7 @@ export async function planImport(dataDir: string, entries: ZipEntry[], now = Dat
     }
     const spelt = fixedNameLike(name!) ?? existing.find((t) => t.toLowerCase() === name!.toLowerCase()) ?? name!;
     if (takenTemplates.has(spelt.toLowerCase())) {
-      skip("Another template in the ZIP file has the same name in another case.");
+      skip(t("zip.templateCaseTwin"));
       continue;
     }
     takenTemplates.add(spelt.toLowerCase());
@@ -375,7 +377,7 @@ export async function planImport(dataDir: string, entries: ZipEntry[], now = Dat
       continue;
     }
     const target = join(dataDir, TEMPLATES_DIR, file);
-    if (await lstat(target).catch(() => null)) skip("Something here that is not a template has that name.");
+    if (await lstat(target).catch(() => null)) skip(t("zip.notTemplateHere"));
     else add(entry, "templates", file, target, "new");
   }
 
@@ -428,7 +430,7 @@ export async function planImport(dataDir: string, entries: ZipEntry[], now = Dat
     const id = slash < 0 ? path : path.slice(0, slash);
     const parsed = parseEntryId(id);
     if (!parsed || safeSourceName(parsed.source) !== parsed.source) {
-      skip("Not an entry of the bin.");
+      skip(t("zip.notBinEntry"));
       continue;
     }
     if (now - parsed.time >= keepMs) {
@@ -438,7 +440,7 @@ export async function planImport(dataDir: string, entries: ZipEntry[], now = Dat
     const inside = path.slice(slash + 1);
     const reason =
       slash < 0
-        ? "Not an entry of the bin."
+        ? t("zip.notBinEntry")
         : inside.startsWith("notes/")
           ? (() => {
               const read = versionPath(inside.slice("notes/".length), ignored);
@@ -446,7 +448,7 @@ export async function planImport(dataDir: string, entries: ZipEntry[], now = Dat
             })()
           : inside.startsWith("files/")
             ? refusal(inside.slice("files/".length), ignored)
-            : "Not an entry of the bin.";
+            : t("zip.notBinEntry");
     const refused = reason ?? unusable(entry);
     if (refused) {
       skip(refused);
@@ -479,7 +481,7 @@ function versionPath(path: string, ignored: IgnoreTest): { note: string; id: str
   const folder = path.slice(0, Math.max(slash, 0));
   const id = path.slice(slash + 1);
   const parsed = parseVersionName(id);
-  if (slash < 0 || !folder.endsWith(NOTE_EXT) || folder.endsWith(`/${NOTE_EXT}`) || folder === NOTE_EXT || !parsed || safeSourceName(parsed.source) !== parsed.source) return "Not a version of a note.";
+  if (slash < 0 || !folder.endsWith(NOTE_EXT) || folder.endsWith(`/${NOTE_EXT}`) || folder === NOTE_EXT || !parsed || safeSourceName(parsed.source) !== parsed.source) return t("zip.notVersion");
   return refusal(folder, ignored) ?? { note: folder.slice(0, -NOTE_EXT.length), id };
 }
 
@@ -566,7 +568,7 @@ export async function applyImport(
         await extract(zip, item.entry, target, null);
         result.versions++;
       } catch (err) {
-        result.skipped.push({ name: item.entry.name, reason: err instanceof ZipError ? err.message : "It could not be written." });
+        result.skipped.push({ name: item.entry.name, reason: err instanceof ZipError ? err.message : t("zip.notWritten") });
       }
     }
     history!.imported(note);
@@ -617,7 +619,7 @@ export async function applyImport(
       if (item.state === "new") result.added++;
       else result.replaced++;
     } catch (err) {
-      result.skipped.push({ name: item.entry.name, reason: err instanceof ZipError ? err.message : "It could not be written." });
+      result.skipped.push({ name: item.entry.name, reason: err instanceof ZipError ? err.message : t("zip.notWritten") });
     }
   }
   // Histories of notes not in the archive (deleted there, or skipped): merged, the note here, if
@@ -637,7 +639,7 @@ export async function applyImport(
         result.binEntries++;
       } catch (err) {
         await bin.remove(id);
-        result.skipped.push({ name: `${BIN_DIR}/${item.id}`, reason: err instanceof ZipError ? err.message : "It could not be written." });
+        result.skipped.push({ name: `${BIN_DIR}/${item.id}`, reason: err instanceof ZipError ? err.message : t("zip.notWritten") });
       }
     }
   }

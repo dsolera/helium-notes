@@ -1,3 +1,4 @@
+import { t } from "../shared/i18n";
 import { mapUrl, parseLocation } from "../shared/location";
 import { knownMapsUrl } from "./maps";
 import { FOLD_CHEVRON_HTML } from "./fold";
@@ -73,7 +74,7 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     }
     const link = resolveWikilink(target, path, notes);
     const cls = link.exists ? "wikilink" : "wikilink missing";
-    const title = link.exists ? "" : ` title="${md.utils.escapeHtml(`${link.path} does not exist yet`)}"`;
+    const title = link.exists ? "" : ` title="${md.utils.escapeHtml(t("note.missingLink", { name: link.path }))}"`;
     return `<a href="${md.utils.escapeHtml(noteUrl(link.path) + hash)}" class="${cls}" data-nav${title}>${md.utils.escapeHtml(text)}</a>`;
   };
 

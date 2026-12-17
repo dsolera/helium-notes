@@ -2,6 +2,7 @@
  * Writing quick notes offline (Requirements: 34): the box on the "Cannot connect" screen and in a
  * dialog, and the notice once they are saved. The store and the sending are in quick-notes.ts.
  */
+import { t } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
 import { errorMessage } from "./api";
 import { h } from "./dom";
@@ -13,7 +14,7 @@ import { defaultNoteName } from "./new-note";
 import { keepQuickDraft, pendingQuickNotes, quickDraft, setQuickDraft, wasSignedIn } from "./quick-notes";
 import type { View } from "./views";
 
-const KEPT = "Kept on this device. It becomes a note once Markling reaches the server.";
+const kept = () => t("quick.kept");
 
 /**
  * A box to write a quick note in. Every change is kept on the device at once (as a draft), so
@@ -25,8 +26,8 @@ function quickNoteBox(): { element: HTMLElement; focus: () => void; dispose: () 
   let written = draft?.written ?? null;
   const text = h("textarea", {
     class: "quick-note-text",
-    "aria-label": "Quick note",
-    placeholder: "Write a note…",
+    "aria-label": t("quick.title"),
+    placeholder: t("quick.placeholder"),
     rows: "8",
   });
   text.value = draft?.text ?? "";
@@ -44,12 +45,12 @@ function quickNoteBox(): { element: HTMLElement; focus: () => void; dispose: () 
     if (!text.value.trim()) return void text.focus();
     keepQuickDraft();
     if (quickDraft()) {
-      status.textContent = "This device has no room left to keep the note. Copy it somewhere safe.";
+      status.textContent = t("quick.noRoom");
       return;
     }
     text.value = "";
     written = null;
-    status.textContent = KEPT;
+    status.textContent = kept();
     showWaiting();
     text.focus();
   }
@@ -59,7 +60,7 @@ function quickNoteBox(): { element: HTMLElement; focus: () => void; dispose: () 
     waiting.replaceChildren(
       ...(notes.length
         ? [
-            h("p", {}, notes.length === 1 ? "1 quick note waiting to be saved:" : `${notes.length} quick notes waiting to be saved:`),
+            h("p", {}, t("quick.waiting", { count: notes.length })),
             h(
               "ul",
               {},
@@ -77,7 +78,7 @@ function quickNoteBox(): { element: HTMLElement; focus: () => void; dispose: () 
     "form",
     { class: "form quick-note", onsubmit: (e: Event) => (e.preventDefault(), keep()) },
     text,
-    h("div", { class: "dialog-actions" }, h("button", { type: "submit", class: "primary" }, "Keep")),
+    h("div", { class: "dialog-actions" }, h("button", { type: "submit", class: "primary" }, t("quick.keep"))),
     status,
     waiting,
   );
@@ -99,15 +100,15 @@ function firstLine(text: string): string {
 export function offlineView(err: unknown, retry: () => Promise<void>, notice: string | null = null): View {
   const box = wasSignedIn() ? quickNoteBox() : null;
   const message = h("p", {}, errorMessage(err));
-  const again = h("button", { type: "button" }, "Try again");
+  const again = h("button", { type: "button" }, t("quick.tryAgain"));
   again.addEventListener("click", async () => {
     again.disabled = true;
     await retry();
     again.disabled = false;
-    if (again.isConnected) message.textContent = "Still cannot reach the server.";
+    if (again.isConnected) message.textContent = t("quick.stillOffline");
   });
   return {
-    title: "Cannot connect",
+    title: t("quick.cannotConnect"),
     content: h(
       "div",
       { class: "narrow offline" },
@@ -117,8 +118,8 @@ export function offlineView(err: unknown, retry: () => Promise<void>, notice: st
         h(
           "section",
           { class: "card" },
-          h("h2", {}, "Quick note"),
-          h("p", { class: "muted" }, "Write it now: it is kept on this device and saved as a new note once the server is back."),
+          h("h2", {}, t("quick.title")),
+          h("p", { class: "muted" }, t("quick.writeNow")),
           box.element,
         ),
       // Notes kept for reading offline (offline-notes.ts), when there are any.
@@ -135,8 +136,8 @@ export function showQuickNoteDialog(): void {
   const dialog = h(
     "dialog",
     { class: "dialog quick-note-dialog", "aria-labelledby": "quick-note-title" },
-    dialogHead("quick-note-title", "Quick note", () => dialog.close()),
-    h("p", { class: "muted" }, "Markling can't reach the server. Write the note here: it is kept on this device and saved as a new note once the server is back."),
+    dialogHead("quick-note-title", t("quick.title"), () => dialog.close()),
+    h("p", { class: "muted" }, t("quick.offlineDialog")),
     box.element,
   );
   dialog.addEventListener("close", () => {
@@ -154,13 +155,13 @@ export function showQuickNoteDialog(): void {
  */
 export function quickNotesSentToast(paths: string[]): void {
   if (paths.length === 1) {
-    showToast("The quick note written offline is saved.", { action: { label: "Open", href: noteUrl(paths[0]!) } });
+    showToast(t("quick.savedOne"), { action: { label: t("attachments.open"), href: noteUrl(paths[0]!) } });
     return;
   }
   const folders = new Set(paths.map(noteFolder));
   const [folder] = folders;
   showToast(
-    `The ${paths.length} quick notes written offline are saved.`,
-    folders.size === 1 ? { action: { label: "Show", href: `${folderSearchUrl(folder || "/")}&sort=modified` } } : {},
+    t("quick.savedMany", { count: paths.length }),
+    folders.size === 1 ? { action: { label: t("widget.show"), href: `${folderSearchUrl(folder || "/")}&sort=modified` } } : {},
   );
 }

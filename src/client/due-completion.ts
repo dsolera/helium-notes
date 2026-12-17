@@ -5,7 +5,8 @@
  * replaces the date, keeping a time written after it. Shown when `[due: ` is typed (typing a
  * word narrows it), after the toolbar's due date, and when an existing due date is tapped.
  */
-import { formatDate } from "../shared/format";
+import { t } from "../shared/i18n";
+import { formatDate, weekdayName } from "../shared/format";
 import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState, TransactionSpec } from "@codemirror/state";
@@ -48,15 +49,14 @@ export function attributeValueAt(state: EditorState, pos: number, name: string):
   return { from: line.from + start, to: line.from + end, closed: close >= 0 };
 }
 
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
 /** The suggested dates on the device's date `now`: label and `YYYY-MM-DD`. */
 export function dueChoices(now: Date): { label: string; date: string }[] {
   const day = (n: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
-  const weekday = { format: (d: Date) => WEEKDAYS[d.getDay()]! };
+  // The weekday's name in the language, with a capital as the other choices have.
+  const weekday = { format: (d: Date) => weekdayName(d, "long").replace(/^\p{Ll}/u, (c) => c.toUpperCase()) };
   const choices = [
-    { label: "Today", date: localDate(now) },
-    { label: "Tomorrow", date: localDate(now, 1) },
+    { label: t("due.today"), date: localDate(now) },
+    { label: t("due.tomorrow"), date: localDate(now, 1) },
   ];
   // The next two working days after tomorrow, by name.
   for (let n = 2, found = 0; found < 2; n++) {
@@ -65,11 +65,11 @@ export function dueChoices(now: Date): { label: string; date: string }[] {
     choices.push({ label: weekday.format(d), date: localDate(now, n) });
     found++;
   }
-  choices.push({ label: "In a week", date: localDate(now, 7) });
+  choices.push({ label: t("due.inAWeek"), date: localDate(now, 7) });
   // The same day next month, or its last day when it has fewer (Jan 31: Feb 28).
   const month = new Date(now.getFullYear(), now.getMonth() + 1, 1);
   const last = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  choices.push({ label: "In a month", date: localDate(new Date(month.getFullYear(), month.getMonth(), Math.min(now.getDate(), last))) });
+  choices.push({ label: t("due.inAMonth"), date: localDate(new Date(month.getFullYear(), month.getMonth(), Math.min(now.getDate(), last))) });
   return choices;
 }
 
@@ -116,8 +116,8 @@ export function dueCompletion(context: CompletionContext, now = new Date()): Com
         if (at) view.dispatch(setDue(view.state, at, choice.date));
       },
     }));
-  if (matches("Pick a date…")) {
-    options.push({ label: "Pick a date…", type: "date", boost: -99, apply: (view: EditorView) => pickDate(view, value.from) });
+  if (matches(t("due.pick"))) {
+    options.push({ label: t("due.pick"), type: "date", boost: -99, apply: (view: EditorView) => pickDate(view, value.from) });
   }
   return options.length ? { from: value.from, to: value.to, options, filter: false } : null;
 }

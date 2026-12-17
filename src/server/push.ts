@@ -10,6 +10,7 @@
  * minute reminded of in `.auth/reminded`, so a restart never sends one twice. See
  * docs/decisions.md, "Notifications of tasks due" and "Reminders of tasks with a time".
  */
+import { joinList, t } from "../shared/i18n";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Hono } from "hono";
@@ -91,30 +92,30 @@ export function reminderMessages(tasks: { text: string; due: string; path: strin
   // In the form chosen for dates (appearance.dates, shared/format.ts): `at 09:30`, `on 2026-12-24 at 09:30`.
   const when = (due: string) => {
     const at = new Date(`${due.slice(0, 10)}T${due.slice(11, 16)}`);
-    return due.slice(0, 10) === today ? `at ${formatTime(at)}` : `on ${formatDate(at)} at ${formatTime(at)}`;
+    return due.slice(0, 10) === today ? t("push.at", { time: formatTime(at) }) : t("push.onAt", { date: formatDate(at), time: formatTime(at) });
   };
   if (tasks.length <= REMINDERS_ALONE) {
-    return tasks.map((t) => ({
-      title: taskLine(t.text),
-      body: `Due ${when(t.due)}, in ${t.name}`,
-      url: `${noteUrl(t.path)}#L${t.line + 1}`,
-      tag: `task:${t.path}:${t.line}`,
+    return tasks.map((task) => ({
+      title: taskLine(task.text),
+      body: t("push.reminderBody", { when: when(task.due), name: task.name }),
+      url: `${noteUrl(task.path)}#L${task.line + 1}`,
+      tag: `task:${task.path}:${task.line}`,
     }));
   }
-  const lines = tasks.slice(0, REMINDERS_ALONE).map((t) => `• ${taskLine(t.text)}, ${when(t.due)}`);
-  lines.push(`and ${formatNumber(tasks.length - REMINDERS_ALONE)} more`);
-  return [{ title: `${formatNumber(tasks.length)} tasks due`, body: lines.join("\n"), url: `/search?q=${encodeURIComponent(`is:open due<=${today}`)}`, tag: "reminders" }];
+  const lines = tasks.slice(0, REMINDERS_ALONE).map((task) => `• ${t("push.taskWhen", { task: taskLine(task.text), when: when(task.due) })}`);
+  lines.push(t("push.andMore", { count: tasks.length - REMINDERS_ALONE }));
+  return [{ title: t("push.tasksDue", { count: tasks.length }), body: lines.join("\n"), url: `/search?q=${encodeURIComponent(`is:open due<=${today}`)}`, tag: "reminders" }];
 }
 
 /** The notification's text from the counts and the first tasks (earliest first). */
 export function dueMessage(counts: { overdue: number; today: number }, tasks: { text: string }[], today: string): DueMessage {
   const url = `/search?q=${encodeURIComponent(`is:open due<=${today}`)}`;
   const count = counts.overdue + counts.today;
-  if (count === 0) return { title: "Nothing due today", body: "No open tasks are overdue or due today.", url, count };
-  const parts = [counts.overdue && `${formatNumber(counts.overdue)} overdue`, counts.today && `${formatNumber(counts.today)} due today`].filter(Boolean);
-  const lines = tasks.slice(0, TASKS_SHOWN).map((t) => `• ${taskLine(t.text)}`);
-  if (count > lines.length) lines.push(`and ${formatNumber(count - lines.length)} more`);
-  return { title: parts.join(", "), body: lines.join("\n"), url, count };
+  if (count === 0) return { title: t("push.nothingDue"), body: t("push.nothingDueBody"), url, count };
+  const parts = [counts.overdue && t("due.overdue", { count: counts.overdue }), counts.today && t("due.dueToday", { count: counts.today })].filter((p): p is string => Boolean(p));
+  const lines = tasks.slice(0, TASKS_SHOWN).map((task) => `• ${taskLine(task.text)}`);
+  if (count > lines.length) lines.push(t("push.andMore", { count: count - lines.length }));
+  return { title: joinList(parts, "unit"), body: lines.join("\n"), url, count };
 }
 
 export interface NotifierOptions {
@@ -245,7 +246,7 @@ export class Notifier {
     if (!tasks.length) return 0;
     for (const message of withFormats({ dates, numbers }, () => reminderMessages(tasks, localDate(now)))) {
       const { sent, failed } = await this.deliver(message, { TTL: REMINDER_TTL_SECONDS, urgency: "high" });
-      this.log(`Reminder of ${message.tag === "reminders" ? message.title : "a task"} sent to ${sent} ${sent === 1 ? "device" : "devices"}${failed ? `, ${failed} failed` : ""}`);
+      this.log(`Reminder of ${message.tag === "reminders" ? `${tasks.length} tasks` : "a task"} sent to ${sent} ${sent === 1 ? "device" : "devices"}${failed ? `, ${failed} failed` : ""}`);
     }
     return tasks.length;
   }

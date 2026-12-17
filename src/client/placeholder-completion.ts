@@ -4,17 +4,18 @@
  * written marked, so they stand out from the text they will replace. Only in templates: in a note,
  * `{{` is ordinary text.
  */
+import { t } from "../shared/i18n";
 import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import { Decoration, MatchDecorator, ViewPlugin, type DecorationSet, type EditorView, type ViewUpdate } from "@codemirror/view";
 
 /** The placeholders offered, as written between the braces, with what each becomes. */
-export const PLACEHOLDERS: readonly { name: string; detail: string }[] = [
-  { name: "title", detail: "the new note's name" },
-  { name: "date", detail: "today, YYYY-MM-DD (a journal entry's day)" },
-  { name: "date+7", detail: "a week from that day; any number, + or -" },
-  { name: "date-1", detail: "the day before" },
-  { name: "weekday", detail: "that day's name: Friday" },
-  { name: "time", detail: "the time now, HH:MM" },
+export const PLACEHOLDERS: readonly { name: string; detail: () => string }[] = [
+  { name: "title", detail: () => t("placeholder.title") },
+  { name: "date", detail: () => t("placeholder.date") },
+  { name: "date+7", detail: () => t("placeholder.datePlus") },
+  { name: "date-1", detail: () => t("placeholder.dateMinus") },
+  { name: "weekday", detail: () => t("placeholder.weekday") },
+  { name: "time", detail: () => t("placeholder.time") },
 ];
 
 /**
@@ -29,7 +30,7 @@ export function placeholderCompletion(context: CompletionContext): CompletionRes
   const closed = after === "}}";
   const options: Completion[] = PLACEHOLDERS.map(({ name, detail }) => ({
     label: name,
-    detail,
+    detail: detail(),
     type: "variable",
     apply: (view: EditorView, _completion: Completion, start: number, end: number) => {
       const insert = closed ? name : `${name}}}`;

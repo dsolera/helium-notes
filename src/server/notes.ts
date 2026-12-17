@@ -267,11 +267,11 @@ export function notesRoutes(store: NoteStore) {
    * whether ```mermaid blocks are drawn as diagrams (`mermaid.enabled`, Requirements: 46), and
    * `math`, whether math is typeset and calculations evaluated (`math.enabled`, Requirements: 48),
    * and `palette` and `font`, the app's colours and font (`appearance.*`, Requirements: 53), and
-   * `dates` and `numbers`, how they are shown (Requirements: 54).
+   * `language`, the interface's language, and `dates` and `numbers`, how they are shown (Requirements: 54).
    */
   r.get("/journal", async (c) => {
-    const { journalFolder, mapsUrl, mermaidEnabled, mathEnabled, palette, font, dates, numbers } = await readSettings(dataDir);
-    return c.json({ folder: journalFolder, today: localDate(new Date()), maps: mapsUrl, mermaid: mermaidEnabled, math: mathEnabled, palette, font, dates, numbers }, 200, {
+    const { journalFolder, mapsUrl, mermaidEnabled, mathEnabled, palette, font, language, dates, numbers } = await readSettings(dataDir);
+    return c.json({ folder: journalFolder, today: localDate(new Date()), maps: mapsUrl, mermaid: mermaidEnabled, math: mathEnabled, palette, font, language, dates, numbers }, 200, {
       "Cache-Control": "no-store",
     });
   });

@@ -1,3 +1,4 @@
+import { t } from "../shared/i18n";
 import { h } from "./dom";
 import { headingSlug } from "../shared/links";
 import type { Editor } from "./editor";
@@ -179,13 +180,13 @@ export function createToc(source: TocSource, container: HTMLElement, topBarBotto
   const rail = h("button", {
     type: "button",
     class: "toc-rail",
-    "aria-label": "Contents",
-    title: "Contents",
+    "aria-label": t("toc.contents"),
+    title: t("toc.contents"),
     "aria-expanded": "false",
     "aria-haspopup": "true",
   });
   const panel = h("div", { class: "toc-panel", hidden: true });
-  const nav = h("nav", { class: "toc", "aria-label": "Contents", hidden: true }, rail, panel);
+  const nav = h("nav", { class: "toc", "aria-label": t("toc.contents"), hidden: true }, rail, panel);
   container.append(nav);
 
   let entries: TocEntry[] = [];
@@ -301,7 +302,7 @@ export function createToc(source: TocSource, container: HTMLElement, topBarBotto
     sheet = h(
       "dialog",
       { class: "dialog toc-sheet", "aria-labelledby": "toc-sheet-title" },
-      h("h2", { id: "toc-sheet-title" }, "Contents"),
+      h("h2", { id: "toc-sheet-title" }, t("toc.contents")),
       h("div", { class: "toc-sheet-list" }, ...sheetLinks),
     );
     sheet.addEventListener("close", () => sheet?.remove());

@@ -1,3 +1,4 @@
+import { t } from "../../shared/i18n";
 import { readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 
 export const MIN_PASSWORD_LENGTH = 8;
@@ -6,8 +7,8 @@ export const MAX_PASSWORD_LENGTH = 512;
 /** Returns a message explaining why a new password is not accepted, or null when it is fine. */
 export function checkNewPassword(password: string): string | null {
   const length = [...password].length;
-  if (length < MIN_PASSWORD_LENGTH) return `The password must be at least ${MIN_PASSWORD_LENGTH} characters long.`;
-  if (length > MAX_PASSWORD_LENGTH) return `The password must be at most ${MAX_PASSWORD_LENGTH} characters long.`;
+  if (length < MIN_PASSWORD_LENGTH) return t("password.tooShort", { count: MIN_PASSWORD_LENGTH });
+  if (length > MAX_PASSWORD_LENGTH) return t("password.tooLong", { count: MAX_PASSWORD_LENGTH });
   return null;
 }
 

@@ -1,3 +1,4 @@
+import { t } from "../shared/i18n";
 import { wipeLocalData } from "./wipe";
 
 export class ApiError extends Error {
@@ -96,38 +97,39 @@ export function errorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     switch (err.code) {
       case "wrong_password":
-        return "Wrong password.";
+        return t("error.wrongPassword");
       case "wrong_setup_code":
-        return "Wrong setup code. Check the server log for the current one.";
+        return t("error.wrongSetupCode");
       case "weak_password":
-        return typeof err.data.message === "string" ? err.data.message : "Choose a longer password.";
+        return typeof err.data.message === "string" ? err.data.message : t("error.weakPassword");
       case "too_many_attempts":
-        return `Too many attempts. Try again in ${formatWait(Number(err.data.retryAfter))}.`;
+        return tooManyAttempts(Number(err.data.retryAfter));
       case "already_set":
-        return "A password is already set. Reload the page to log in.";
+        return t("error.alreadySet");
       case "unauthenticated":
-        return "Your session has ended. Log in again.";
+        return t("error.unauthenticated");
       case "too_large":
-        return "The file is too large (100 MB at most).";
+        return t("error.tooLarge");
       case "notes_and_tasks":
-        return "A search finds notes or tasks, not both: is:note cannot be on one side of an OR with is:task, is:open and the like on the other.";
+        return t("error.notesAndTasks");
       case "password_required":
-        return "Enter your password.";
+        return t("error.passwordRequired");
       case "interface_off":
-        return "That access is off: turn it on in Settings first.";
+        return t("error.interfaceOff");
       case "too_many_tokens":
-        return "There are too many tokens: revoke some first.";
+        return t("error.tooManyTokens");
       case "note_file":
-        return "Markdown files are notes: put them in the notes folder rather than attaching them.";
+        return t("error.noteFile");
       default:
-        return `Something went wrong (${err.code}).`;
+        return t("error.other", { code: err.code });
     }
   }
-  return "The server cannot be reached. Check your connection and try again.";
+  return t("error.offline");
 }
 
-function formatWait(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds <= 1) return "a moment";
-  if (seconds < 90) return `${seconds} seconds`;
-  return `${Math.ceil(seconds / 60)} minutes`;
+/** Too many attempts, and how long to wait: a moment, seconds, or minutes. */
+function tooManyAttempts(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 1) return t("error.tooManyAttemptsMoment");
+  if (seconds < 90) return t("error.tooManyAttemptsSeconds", { count: seconds });
+  return t("error.tooManyAttemptsMinutes", { count: Math.ceil(seconds / 60) });
 }
