@@ -180,7 +180,7 @@ const en = {
   "note.discardNew": "Discard this new note",
   "note.notYet": "This note does not exist yet.",
   "note.createHome": "Create the home note",
-  "note.noHome": "There is no home note. Markling shows {file}, at the top of the notes folder, here.",
+  "note.noHome": "There is no home note. Markling shows {file}, in the root folder, here.",
   "note.createHomeQuestion": "Create it with the recently changed notes and the tags? You can edit it afterwards.",
   "note.draftFound": "This device has changes to this note from {when} that were not saved.",
   "note.draftRestore": "Restore them",
@@ -299,7 +299,7 @@ const en = {
   "suggest.attribute": "attribute, {notes}",
 
   // More
-  "common.topFolder": "top of the notes folder",
+  "common.topFolder": "root folder",
   "note.updatedToOther": "Updated to the version changed somewhere else.",
   "suggest.thisNote": "the note this widget is in",
 
@@ -425,7 +425,7 @@ const en = {
   "attachments.moved": "Moved \"{name}\".",
   "attachments.renamedMoved": "Renamed and moved \"{name}\".",
   "attachments.existsIn": "There is already a file called \"{name}\" in {folder}.",
-  "attachments.existsTop": "There is already a file called \"{name}\" at the top of the notes folder.",
+  "attachments.existsTop": "There is already a file called \"{name}\" in the root folder.",
   "attachments.invalidName": "Markling cannot use that name. Avoid {characters} and names starting with a dot.",
   "attachments.notFound": "This file is no longer there: it was deleted or moved somewhere else.",
   "attachments.deleteTitle": "Delete this file?",
@@ -666,7 +666,7 @@ const en = {
   "bin.moreFiles": { one: "+{count} file", other: "+{count} files" },
   "bin.orphan": "Removed outside Markling · last version {when}",
   "bin.deletedWith": "Deleted with it ({count})",
-  "bin.topFolder": "Top of the notes folder",
+  "bin.topFolder": "Root folder",
   "bin.entryNote": "{folder}. {deleted}; {left}.",
   "bin.openVersions": { one: "Open ({count} version)", other: "Open ({count} versions)" },
   "bin.deleteForeverButton": "Delete forever…",
@@ -867,7 +867,7 @@ const en = {
   // Help: more search terms
   "help.search17": "notes linking to that note (or file), named as in a [[link]]; in a widget, links-to:this is the note it is in",
   "help.search18": "the notes and files that note links to; linked-from:this in a widget",
-  "help.search19": "notes, files and tasks in the folder or one under it; folder:/ the top",
+  "help.search19": "notes, files and tasks in the folder or one under it; folder:/ the root folder",
   "help.search20": "without it; works with any term",
   "help.search21": "either term; OR (in capitals) joins only the terms beside it",
   "help.search22": "parentheses: all the terms inside, as one term; -( … ) leaves them out together",
@@ -1060,7 +1060,7 @@ const en = {
   "newNote.blank": "Blank (no template)",
   "newNote.template": "Template",
   "newNote.templateGone": "The template \"{name}\" is no longer there.",
-  "newNote.takenTop": "There is already a note called \"{name}\" at the top of the notes folder.",
+  "newNote.takenTop": "There is already a note called \"{name}\" in the root folder.",
   "newNote.takenIn": "There is already a note called \"{name}\" in {folder}.",
 
   // List blocks (list-view.ts) and diagrams (diagrams.ts)

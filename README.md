@@ -354,7 +354,7 @@ Search is the magnifier in the top or bottom bar (or `/`). The search box and th
 | `is:tagged` | notes with at least one tag; `-is:tagged` the notes without one |
 | `links-to:"Garden plan"`, `links-to:report.pdf` | notes that link to that note or attachment, each with the line of its link. Named as in a `[[link]]`: by name, or by path when names repeat (`links-to:"Projects/Garden plan"`). In a query widget, `links-to:this` is the note the widget is in. Takes the place of an attribute called `links-to` |
 | `linked-from:"Garden plan"` | the notes and files that note links to or shows; `linked-from:this` in a widget. Takes the place of an attribute called `linked-from` |
-| `folder:Projects`, `folder:"My stuff"` | notes, files and tasks in the folder or a folder under it (`folder:Projects` also finds `Projects/Garden`); `folder:/` those at the top of the notes folder |
+| `folder:Projects`, `folder:"My stuff"` | notes, files and tasks in the folder or a folder under it (`folder:Projects` also finds `Projects/Garden`); `folder:/` those in the root folder, the top of the notes folder |
 | `-compost`, `-#garden`, `-is:done` | without it; alone, everything else (`-is:done` is every task not done: open, in progress or cancelled) |
 | `#garden OR #work`, `status:waiting OR status:blocked` | either term: `OR`, in capitals, joins the terms just beside it |
 | `(#garden is:open) OR #work`, `-(#garden is:done)` | the terms in parentheses, all of them, as one term: on one side of an `OR`, or left out together |
@@ -489,7 +489,7 @@ It keeps a copy of the app itself on the device, so it starts even when the serv
 
 When the server cannot be reached (installed or not):
 
-* **Quick notes:** the "Cannot connect" screen, and `+`, offer a box to write a note. It is kept on the device and sent once the server is back, as a note of its own at the top of the notes folder named by the date and time.
+* **Quick notes:** the "Cannot connect" screen, and `+`, offer a box to write a note. It is kept on the device and sent once the server is back, as a note of its own in the root folder (the top of the notes folder), named by the date and time.
 * **Recent notes:** the 50 notes opened last on this device can be read, without their images, and their widgets show their last results. They cannot be edited offline.
 
 Logging out removes everything Markling kept on the device: the app's copy, recent notes, quick notes not sent yet and unsaved changes.

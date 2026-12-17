@@ -8,5 +8,5 @@ test("the suggested name is the local date and time, zero-padded", () => {
 
 test("a taken name: the note there, as it is spelt", () => {
   expect(takenMessage("Shared/Plan")).toBe('There is already a note called "Plan" in Shared.');
-  expect(takenMessage("Ideas")).toBe('There is already a note called "Ideas" at the top of the notes folder.');
+  expect(takenMessage("Ideas")).toBe('There is already a note called "Ideas" in the root folder.');
 });

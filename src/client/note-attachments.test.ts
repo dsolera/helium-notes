@@ -28,6 +28,6 @@ describe("fileLabel", () => {
     expect(fileLabel("Projects/Attachments/seedlings.png", "Projects/Garden plan")).toEqual({ name: "seedlings.png", folder: "" });
     expect(fileLabel("Projects/Attachments/seedlings.png", "Garden plan")).toEqual({ name: "seedlings.png", folder: "Projects/Attachments" });
     expect(fileLabel("photos/tray.png", "projects/Garden plan")).toEqual({ name: "tray.png", folder: "photos" });
-    expect(fileLabel("tray.png", "projects/Garden plan")).toEqual({ name: "tray.png", folder: "top of the notes folder" });
+    expect(fileLabel("tray.png", "projects/Garden plan")).toEqual({ name: "tray.png", folder: "root folder" });
   });
 });
