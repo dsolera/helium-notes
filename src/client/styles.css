@@ -1830,10 +1830,24 @@ details[open] > summary > .fold-chevron,
   color: var(--muted);
 }
 
-/* Folded: the time and folder alone on one line (the folder wrapping under on a narrow screen). */
+/*
+ * Folded: the time and folder alone on one line (the folder wrapping under on a narrow screen),
+ * centred on the chevron's 44px row, at any text size, rather than placed by padding as the open
+ * footer's labels are. The row keeps its height, so the space under the note does not change.
+ */
+.note-footer.folded .note-footer-head {
+  align-items: center;
+  padding-bottom: 0;
+}
+
+.note-footer.folded .note-footer-toggle {
+  margin-bottom: 0;
+}
+
 .note-footer.folded .note-fields {
   column-gap: 1.5rem;
   row-gap: 0.25rem;
+  padding-top: 0;
 }
 
 .note-footer.folded .note-field {

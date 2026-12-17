@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { EditorSelection, EditorState, type Extension, type TransactionSpec } from "@codemirror/state";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { continueList, emptiedFirstItem, moveItem, nestList, renumberAfterDelete, cycleHeading, insertCodeBlock, insertDue, insertLink, insertTag, insertWikilink, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
+import { deleteCharBackward, insertNewlineAndIndent, undo, history } from "@codemirror/commands";
+import { continueList, emptiedFirstItem, moveItem, nestList, renumberAfterDelete, renumberAfterSplit, cycleHeading, insertCodeBlock, insertDue, insertLink, insertTag, insertWikilink, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
 
 /** Applies a command to `doc`, where `|` marks the cursor and `^…^` a selection. */
 function run(doc: string, command: (s: EditorState) => TransactionSpec | null, extensions: Extension = []): string {
@@ -463,5 +464,79 @@ describe("numbers after deleting list items", () => {
   test("only deleting does it: typing, pasting or cutting a gap by hand leaves numbers alone", () => {
     expect(del("1. One\n^2. Two\n^3. Three", "input.type")).toBe("1. One\n3. Three");
     expect(del("1. One\n^2. Two\n^3. Three", "delete.cut")).toBe("1. One\n2. Three");
+  });
+});
+
+describe("numbers when a list is split or joined", () => {
+  /** An editor state as the editor has it (editor.ts): Markdown, the history and the renumbering filter, the cursor at `|`. */
+  const start = (doc: string) =>
+    EditorState.create({
+      doc: doc.replace("|", ""),
+      selection: EditorSelection.cursor(doc.indexOf("|")),
+      extensions: [
+        markdown({ base: markdownLanguage }),
+        history(),
+        emptiedFirstItem,
+        EditorState.transactionFilter.of((tr) => {
+          const extra = renumberAfterDelete(tr) ?? renumberAfterSplit(tr);
+          return extra ? [tr, extra] : tr;
+        }),
+      ],
+    });
+  type Command = (target: { state: EditorState; dispatch: (tr: import("@codemirror/state").Transaction) => void }) => boolean;
+  const press = (state: EditorState, command: Command) => {
+    let next = state;
+    command({ state, dispatch: (tr) => (next = tr.state) });
+    return next;
+  };
+  /** Enter as the editor has it: list continuation, else a plain new line. */
+  const enter = (state: EditorState) => {
+    const spec = continueList(state);
+    return spec ? state.update(spec).state : press(state, insertNewlineAndIndent);
+  };
+  const text = (state: EditorState) => state.doc.toString();
+
+  test("Enter twice in a list: the lower part starts again from 1", () => {
+    expect(text(enter(enter(start("1. a\n2. b|\n3. c\n4. d"))))).toBe("1. a\n2. b\n\n1. c\n2. d");
+  });
+
+  test("Enter at the start of an item: the same", () => {
+    expect(text(enter(start("1. a\n2. b\n|3. c\n4. d")))).toBe("1. a\n2. b\n\n1. c\n2. d");
+    expect(text(enter(start("1) a\n2) b\n|3) c")))).toBe("1) a\n2) b\n\n1) c");
+  });
+
+  test("the lines under an item move with its number; a nested list's split is its own", () => {
+    expect(text(enter(start("9. i\n|10. j\n    * sub")))).toBe("9. i\n\n1. j\n   * sub");
+    // The cursor before a nested item's number: an empty line above it, the outer list untouched.
+    expect(text(enter(start("1. a\n   1. x\n   |2. y\n2. b")))).toBe("1. a\n   1. x\n\n   1. y\n2. b");
+    expect(text(enter(start("1. a\n   1. x\n |  2. y\n2. b")))).toBe("1. a\n   1. x\n\n   1. y\n2. b");
+    expect(text(enter(start("> 1. a\n> 2. b\n> |3. c")))).toBe("> 1. a\n> 2. b\n>\n> 1. c");
+  });
+
+  test("joined again, the numbers run on from the first list's", () => {
+    const split = enter(start("1. a\n2. b\n|3. c\n4. d"));
+    const blank = text(split).indexOf("\n\n") + 1;
+    // Backspace needs only the state and dispatch of the view it is given here.
+    const joined = press(split.update({ selection: EditorSelection.cursor(blank + 1) }).state, deleteCharBackward as unknown as Command);
+    expect(text(joined)).toBe("1. a\n2. b\n3. c\n4. d");
+  });
+
+  test("one Undo brings back the line and the numbers together", () => {
+    expect(text(press(enter(start("1. a\n2. b\n|3. c\n4. d")), undo))).toBe("1. a\n2. b\n3. c\n4. d");
+  });
+
+  test("numbers chosen by hand, and every item 1., stay as written", () => {
+    expect(text(enter(start("1. a\n5. b\n|9. c")))).toBe("1. a\n5. b\n\n9. c");
+    expect(text(enter(start("1. a\n1. b\n|1. c")))).toBe("1. a\n1. b\n\n1. c");
+  });
+
+  test("not a split: an item typed after a blank line, Enter at the end of a list, a new item", () => {
+    const typed = start("1. a\n2. b\n\n|");
+    expect(text(typed.update({ changes: { from: typed.doc.length, insert: "3. c" }, userEvent: "input.type" }).state)).toBe("1. a\n2. b\n\n3. c");
+    expect(text(enter(start("1. a\n2. b|")))).toBe("1. a\n2. b\n3. ");
+    expect(text(enter(start("1. a|\n2. b\n3. c")))).toBe("1. a\n2. \n3. b\n4. c");
+    // Only edits made here: a change with no user event (a note loaded, a remote version) is left alone.
+    const s = start("1. a\n2. b\n3. c");
+    expect(text(s.update({ changes: { from: 9, insert: "\n" } }).state)).toBe("1. a\n2. b\n\n3. c");
   });
 });

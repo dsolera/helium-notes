@@ -27,6 +27,7 @@ import {
   nestList,
   emptiedFirstItem,
   renumberAfterDelete,
+  renumberAfterSplit,
   cycleHeading,
   insertCodeBlock,
   insertDue,
@@ -424,10 +425,11 @@ export function createEditor(
         history(),
         // Deleting an item that is not the last of a numbered list numbers the rest again, in the
         // same change, so one Undo brings both back (editor-commands.ts). A first item emptied
-        // before its line is deleted is remembered, so the rest starts from its number.
+        // before its line is deleted is remembered, so the rest starts from its number. A list
+        // split in two numbers its lower part from 1, the same way.
         emptiedFirstItem,
         EditorState.transactionFilter.of((tr) => {
-          const renumber = renumberAfterDelete(tr);
+          const renumber = renumberAfterDelete(tr) ?? renumberAfterSplit(tr);
           return renumber ? [tr, renumber] : tr;
         }),
         columnSelection(),

@@ -4,7 +4,7 @@
  * state to a transaction, so they are tested without a browser (editor-commands.test.ts).
  */
 import { insertNewlineContinueMarkup } from "@codemirror/lang-markdown";
-import { ChangeSet, EditorSelection, StateField, type EditorState, type Text, type Transaction, type TransactionSpec } from "@codemirror/state";
+import { ChangeSet, EditorSelection, StateField, type SelectionRange, type EditorState, type Text, Transaction, type TransactionSpec } from "@codemirror/state";
 
 /** A task item: optional indent and blockquote, a list marker, `[ ]`, `[x]`, `[/]` or `[-]`. */
 const TASK = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+)\[[ xX/-]\] ?/;
@@ -483,6 +483,73 @@ export function renumberAfterDelete(tr: Transaction): TransactionSpec | null {
   return changes.length ? { changes, sequential: true } : null;
 }
 
+/**
+ * After an edit that splits a numbered list in two (Enter twice in it, which leaves an empty line,
+ * or Enter at the start of an item): a blank line right above an item, where view mode splits a
+ * list (markdown-parse.ts). The lower list is a list of its own then, so it is numbered again from 1 (3, 4 becomes
+ * 1, 2). Only when the list was numbered in sequence before, as renumberAfterDelete; a list
+ * joined again is numbered on from the first by renumberAfterDelete. Not for Undo and Redo,
+ * which bring back the numbers as they were. Returns the extra change, or null.
+ */
+export function renumberAfterSplit(tr: Transaction): TransactionSpec | null {
+  if (!tr.docChanged || tr.isUserEvent("undo") || tr.isUserEvent("redo") || !tr.annotation(Transaction.userEvent)) return null;
+  const before = tr.startState.doc;
+  const after = tr.newDoc;
+  const oldLines = docLines(before);
+  const lines = docLines(after);
+  const number = (text: string) => Number(nestLine(text).marker!.slice(0, -1));
+  /** An item's text after its number: the same item before and after the edit when equal. */
+  const body = (text: string) => {
+    const line = nestLine(text);
+    return text.slice(line.quote.length + line.indent + line.marker!.length);
+  };
+  /** The line (0-based) of the old document that line `n` of the new one was. */
+  const oldLine = (n: number) => before.lineAt(tr.changes.invertedDesc.mapPos(after.line(n + 1).from, 1)).number - 1;
+  /** The line (0-based) of the new document that line `o` of the old one is now. */
+  const newLine = (o: number) => after.lineAt(tr.changes.mapPos(before.line(o + 1).from, 1)).number - 1;
+  const done = new Set<number>();
+  const split = (n: number) => {
+    const items = listOf(lines, n);
+    const first = items[0]!;
+    if (done.has(first)) return;
+    done.add(first);
+    // Split as view mode splits lists: at a blank line right above an item (markdown-parse.ts).
+    if (first === 0 || !nestLine(lines[first - 1]!).blank) return;
+    // The list's first item, the same item as before the edit, was not its list's first then.
+    const o = oldLine(first);
+    if (!numberedItem(oldLines[o]!) || body(oldLines[o]!) !== body(lines[first]!)) return;
+    const old = listOf(oldLines, o);
+    const k = old.indexOf(o);
+    if (k < 1) return;
+    // An item above it then is still there, above it, in another list now: the nearest one left
+    // (Enter twice removes the empty item that was just above it).
+    const kept = old
+      .slice(0, k)
+      .reverse()
+      .map((i) => ({ i, p: newLine(i) }))
+      .find(({ i, p }) => p < first && numberedItem(lines[p]!) && body(lines[p]!) === body(oldLines[i]!));
+    if (!kept || listOf(lines, kept.p).includes(first)) return;
+    // Numbered in sequence before, and its part still in sequence: numbers chosen by hand stay.
+    const from = number(oldLines[old[0]!]!);
+    if (!old.every((i, j) => number(oldLines[i]!) === from + j)) return;
+    const at = number(lines[first]!);
+    if (at === 1 || !items.every((i, j) => number(lines[i]!) === at + j)) return;
+    renumber(lines, items, 1);
+  };
+  tr.changes.iterChangedRanges((_fromA, _toA, _fromB, toB) => {
+    // The first item after the change, past the empty lines it left: the lower list's first.
+    const n = after.lineAt(toB).number - 1;
+    for (let i = n; i < Math.min(lines.length, n + 3); i++) {
+      if (nestLine(lines[i]!).blank) continue;
+      if (numberedItem(lines[i]!)) split(i);
+      break;
+    }
+    if (n < lines.length && numberedItem(lines[n]!)) split(n);
+  });
+  const changes = lineChanges(after, docLines(after), lines);
+  return changes.length ? { changes, sequential: true } : null;
+}
+
 /** The lines of a document, as plain strings. */
 function docLines(doc: Text): string[] {
   const lines: string[] = [];
@@ -589,8 +656,26 @@ const ITEM_START =/^\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+(?:\[[ xX/-]\]\s+)?$/;
  * Enter: CodeMirror's list continuation (insertNewlineContinueMarkup). At the start of an item's
  * text, it inserts the new item above, but leaves that one's marker without the space after it
  * (`*`, `2.`, `* [ ]`): this puts the space back, so typing there writes the item's text.
+ * Before an item's marker, in its indentation, an empty line goes above the item, which stays as
+ * it is: CodeMirror's continuation there numbered the list around it on (2 became 3). The list
+ * split there is numbered again by renumberAfterSplit.
  */
 export function continueList(state: EditorState): TransactionSpec | null {
+  const ranges = state.selection.ranges;
+  const beforeMarker = (range: SelectionRange) => {
+    const line = state.doc.lineAt(range.head);
+    const item = nestLine(line.text);
+    return range.empty && item.marker !== undefined && !item.blank && range.head - line.from <= item.quote.length + item.indent && range.head - line.from >= item.quote.trimEnd().length;
+  };
+  if (ranges.some((r) => r.head - state.doc.lineAt(r.head).from > 0) && ranges.every(beforeMarker)) {
+    const changes = state.changes(
+      ranges.map((r) => {
+        const line = state.doc.lineAt(r.head);
+        return { from: line.from, insert: `${nestLine(line.text).quote.trimEnd()}\n` };
+      }),
+    );
+    return { changes, selection: state.selection.map(changes, 1), scrollIntoView: true, userEvent: "input" };
+  }
   const done: Transaction[] = [];
   if (!insertNewlineContinueMarkup({ state, dispatch: (tr) => done.push(tr) }) || !done[0]) return null;
   const tr = done[0];
