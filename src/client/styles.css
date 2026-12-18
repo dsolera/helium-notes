@@ -1608,8 +1608,31 @@ button.danger {
 }
 
 button.history-back {
-  margin: 0 0 0.75rem;
+  margin: 0;
   padding: 0 0.75rem;
+}
+
+/* All versions at the left, Older and Newer at the right (history-view.ts), wrapping on a narrow phone. */
+.history-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+
+.history-steps {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.history-steps :is(button, .button-link) {
+  padding: 0 0.75rem;
+}
+
+.history-flip {
+  display: inline;
+  min-height: 0;
 }
 
 .history-version-title {
