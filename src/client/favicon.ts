@@ -8,10 +8,15 @@
 export type Dot = "overdue" | "today" | null;
 
 /**
- * The dot's colours. Fixed, not the page's: the tab strip follows the browser's theme, not
- * Markling's. The due dates' red and amber, saturated enough to read on light and dark tabs.
+ * The dot's colours: styles.css's --due-dot-overdue and --due-dot-today, the menu button's dot's
+ * too, so the two always match. Fixed, not the theme's: the tab strip follows the browser's theme,
+ * not Markling's. These are their values, used if the stylesheet cannot be read.
  */
 const COLOURS = { overdue: "#d23f31", today: "#e08a1e" } as const;
+
+function dotColour(dot: "overdue" | "today"): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(`--due-dot-${dot}`).trim() || COLOURS[dot];
+}
 
 const SIZE = 64;
 
@@ -82,7 +87,7 @@ export async function setFaviconDot(dot: Dot): Promise<void> {
   g.arc(x, y, r + SIZE * 0.07, 0, Math.PI * 2);
   g.fill();
   g.globalCompositeOperation = "source-over";
-  g.fillStyle = COLOURS[dot];
+  g.fillStyle = dotColour(dot);
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);
   g.fill();

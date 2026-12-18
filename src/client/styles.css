@@ -73,6 +73,13 @@
    */
   --due-overdue-fg: var(--danger);
   --due-overdue-bg: light-dark(#f9ebe8, #33201e);
+  /*
+   * The due dot's red and amber, on the menu button and the tab's icon alike (favicon.ts reads
+   * these): fixed whatever the theme and palette, as the tab strip follows the browser's theme,
+   * and saturated, a signal rather than text, so they read on light and dark bars.
+   */
+  --due-dot-overdue: #d23f31;
+  --due-dot-today: #e08a1e;
   --due-today-fg: light-dark(#94530f, #e2a66a);
   --due-today-bg: light-dark(#f8e9d7, #33261a);
   --due-tomorrow-fg: light-dark(#76630c, #d3c070);
@@ -539,8 +546,8 @@ html:has(.menu:popover-open) {
 
 /*
  * The due dot (due.ts, Requirements: 21): on the menu button, in both bars, while open tasks are
- * overdue (red) or due today (amber), in the due dates' own colours; ringed with the bar's colour
- * so it stands apart from the icon's lines.
+ * overdue (red) or due today (amber), in the same fixed colours as the dot on the tab's icon
+ * (--due-dot-*); ringed with the bar's colour so it stands apart from the icon's lines.
  */
 .menu-button .icon {
   position: relative;
@@ -554,12 +561,12 @@ html:has(.menu:popover-open) {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--due-today-fg);
+  background: var(--due-dot-today);
   box-shadow: 0 0 0 2px var(--bar-bg);
 }
 
 :root[data-due="overdue"] .menu-button .icon::after {
-  background: var(--due-overdue-fg);
+  background: var(--due-dot-overdue);
 }
 
 /*
