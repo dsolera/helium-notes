@@ -1814,3 +1814,12 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **Shrunk whole, keeping its shape:** a `max-height` alone squashes an image given a width (`![[photo.png|300]]`), so when an image loads its `max-width` also gets the width at which it is 75vh tall (`imageMaxWidth`: `min(100%, its width, 75vh × width / height)`; SVG files without the own-width cap, as before). `max-height: 75vh` with `object-fit: contain` holds it until it loads.
 * **The Zoom holder** gets the same `max-width`: sized to fit its image, it took the image's width as if the `%` in its `max-width` were not there, so a narrowed image left its Zoom button out to the right.
 * **The window, not the column:** `vh` follows the window's height, the measure of what fits on screen; on a phone that is the larger viewport height, a small difference.
+
+## Tags widget: nested tags side by side (2026-12-18)
+
+**Decision (built in 0.114.3, the user's request).** Requirements 27: nested tags no longer take a row each, and a tag with many nested ones no longer leaves empty cells beside it.
+
+* **Short names:** a nested tag shows only the part after its parent's name, `/veg` under `#garden` (`/apples` under `/fruit`), in the same pill; its link, title and accessible name keep the whole tag (`#garden/veg: 1 note`). The slash says it continues the tag above; a bare `#veg` would read as a tag of its own.
+* **Side by side:** a tag's nested tags flow in a wrapping row under it, indented 1.5rem as before, 1.5rem apart (the links' hover backgrounds reach 0.5rem past each side). One with nested tags of its own takes the whole line, so they can go under it. Each keeps its 44px touch target.
+* **Masonry on a computer:** from 768px the list is CSS columns (`columns: auto 15rem`, or `columns=1…4`), not the grid: each top-level tag with its nested ones stays whole in one column (`break-inside: avoid`) and the browser balances the columns' heights. In the grid, a row was as tall as its tallest cell, so `#garden` with six nested tags left the cells under its neighbours empty. The order now reads down each column, then across, rather than along the rows; sorted by count, the most used tags fill the first column.
+* **Considered:** keeping the reading order along the rows with a script placing each tag in the shortest column (true masonry; CSS's own `masonry` layout is not in browsers yet): more code, redrawn on every resize, for an order few would notice in a list of tags. Nested tags spilling into the neighbouring columns would part them from their parent.

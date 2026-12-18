@@ -239,7 +239,7 @@ type TagsBody = { tags: { tag: string; notes: number }[]; indexing: boolean };
 function drawTags(el: HTMLElement, w: TagsWidget, title: HTMLElement | null, body: TagsBody): void {
   const tree = tagTree(body.tags, w);
   const list = h("ul", { class: "widget-tags", "aria-label": t("widgetDialog.kindTags") });
-  const show = (all: boolean) => list.replaceChildren(...(all ? tree : tree.slice(0, w.limit)).map(tagRow));
+  const show = (all: boolean) => list.replaceChildren(...(all ? tree : tree.slice(0, w.limit)).map((node) => tagRow(node)));
   show(false);
   const more =
     tree.length > w.limit &&
@@ -272,18 +272,23 @@ function drawTags(el: HTMLElement, w: TagsWidget, title: HTMLElement | null, bod
   el.dataset.filled = "true";
 }
 
-function tagRow(node: TagNode): HTMLLIElement {
+/**
+ * A tag's row, its nested tags in a list under it. A nested tag shows only the part after its
+ * parent's name (`/veg` under `#garden`); its title and accessible name keep the whole tag.
+ */
+function tagRow(node: TagNode, parent?: TagNode): HTMLLIElement {
   const count = t("count.notes", { count: node.notes });
+  const label = `#${node.tag}: ${count}`;
   return h(
     "li",
     {},
     h(
       "a",
-      { class: "widget-tag", href: tagUrl(node.tag), "data-nav": true, title: `#${node.tag}: ${count}` },
-      h("span", { class: "hashtag" }, `#${node.tag}`),
+      { class: "widget-tag", href: tagUrl(node.tag), "data-nav": true, title: label, "aria-label": label },
+      h("span", { class: "hashtag" }, parent ? node.tag.slice(parent.tag.length) : `#${node.tag}`),
       h("span", { class: "widget-tag-count" }, String(node.notes)),
     ),
-    node.children.length > 0 && h("ul", { class: "widget-tags" }, ...node.children.map(tagRow)),
+    node.children.length > 0 && h("ul", { class: "widget-tags" }, ...node.children.map((child) => tagRow(child, node))),
   );
 }
 

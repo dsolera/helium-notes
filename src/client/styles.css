@@ -4744,8 +4744,25 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   list-style: none;
 }
 
+/*
+ * Nested tags flow side by side under their parent, indented, wrapping when the line is full,
+ * instead of one row each. One with tags of its own takes the whole line, so they can go under
+ * it. The gap leaves room for the links' hover backgrounds, which reach 0.5rem past each side.
+ */
 .markdown .widget ul.widget-tags ul.widget-tags {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.5rem;
   padding-left: 1.5rem;
+}
+
+.markdown .widget ul.widget-tags ul.widget-tags > li {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.markdown .widget ul.widget-tags ul.widget-tags > li:has(> ul) {
+  flex-basis: 100%;
 }
 
 .markdown .widget ul.widget-tags > li {
@@ -4812,37 +4829,63 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
  * On wider screens the rows of widgets and backlinks fill two columns, left to right then down,
  * so the rows are not mostly empty space (not a list block's: one column, in the order written).
  * A widget's `columns=1…4` sets its own number (`data-columns`, widget-view.ts). The rows side by
- * side share their height (the link fills its row), so their hover backgrounds line up. A tag
- * with nested tags keeps them in its cell, under it.
+ * side share their height (the link fills its row), so their hover backgrounds line up. Tags
+ * are laid out apart, in columns of their own (below).
  */
 @media (min-width: 768px) {
   .markdown .widget:not(.list-widget) ul.widget-list,
-  .markdown .widget > ul.widget-tags,
   .note-links .item-list {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 1.5rem;
   }
 
-  /* Tags are short: as many columns as fit, at least 15rem each (four in the full column). */
-  .markdown .widget > ul.widget-tags {
-    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  /*
+   * Tags in a masonry: newspaper columns, each tag with its nested tags kept whole in one, the
+   * columns balanced in height, so a tag with many nested ones leaves no empty cells beside it.
+   * Read down, then across. Tags are short: as many columns as fit, at least 15rem each (four in
+   * the full column), or the widget's `columns`.
+   */
+  .markdown .widget:not(.list-widget) > ul.widget-tags {
+    display: block;
+    columns: auto 15rem;
+    column-gap: 1.5rem;
   }
 
-  .markdown .widget[data-columns="1"]:not(.list-widget) > :is(ul.widget-list, ul.widget-tags) {
+  .markdown .widget > ul.widget-tags > li {
+    break-inside: avoid;
+  }
+
+  .markdown .widget[data-columns="1"]:not(.list-widget) > ul.widget-list {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .markdown .widget[data-columns="2"]:not(.list-widget) > :is(ul.widget-list, ul.widget-tags) {
+  .markdown .widget[data-columns="2"]:not(.list-widget) > ul.widget-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .markdown .widget[data-columns="3"]:not(.list-widget) > :is(ul.widget-list, ul.widget-tags) {
+  .markdown .widget[data-columns="3"]:not(.list-widget) > ul.widget-list {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .markdown .widget[data-columns="4"]:not(.list-widget) > :is(ul.widget-list, ul.widget-tags) {
+  .markdown .widget[data-columns="4"]:not(.list-widget) > ul.widget-list {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .markdown .widget[data-columns="1"] > ul.widget-tags {
+    columns: 1;
+  }
+
+  .markdown .widget[data-columns="2"] > ul.widget-tags {
+    columns: 2;
+  }
+
+  .markdown .widget[data-columns="3"] > ul.widget-tags {
+    columns: 3;
+  }
+
+  .markdown .widget[data-columns="4"] > ul.widget-tags {
+    columns: 4;
   }
 
   .markdown .widget:not(.list-widget) ul.widget-list > li:not(.widget-task),
