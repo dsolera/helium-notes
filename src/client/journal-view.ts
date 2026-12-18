@@ -1,5 +1,5 @@
 import { monthRange, spokenDate, weekdayName } from "../shared/format";
-import { t, tNodes } from "../shared/i18n";
+import { currentLanguage, t, tNodes } from "../shared/i18n";
 import { api, errorMessage } from "./api";
 import { h } from "./dom";
 import { JOURNAL_PAGE, journalInfo } from "./journal";
@@ -40,6 +40,9 @@ function longDate(date: string): string {
   const [y, m, d] = date.split("-").map(Number) as [number, number, number];
   return spokenDate(new Date(y, m - 1, d));
 }
+
+/** A title starting with a capital, as headings do, though the language writes month names in lower case (`dicembre 2026`). */
+const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase(currentLanguage()) + text.slice(1);
 
 /** Columns of months: three on a desktop, two on a tablet, one on a phone (the widths of styles.css). */
 const WIDE = "(min-width: 1100px)";
@@ -136,7 +139,7 @@ export function journalView(): View {
             ),
           ),
         );
-        const name = monthRange(new Date(year, month, 1));
+        const name = capitalized(monthRange(new Date(year, month, 1)));
         return h(
           "div",
           { class: "calendar-month" },
@@ -153,7 +156,7 @@ export function journalView(): View {
       function show(): void {
         const first = add(shown, -(count - 1));
         const shownMonths = Array.from({ length: count }, (_, i) => add(first, i));
-        title.textContent = rangeTitle(first, shown);
+        title.textContent = capitalized(rangeTitle(first, shown));
         const key = keyOf(shown);
         const url = key === keyOf(now) ? JOURNAL_PAGE : `${JOURNAL_PAGE}?month=${key}`;
         if (location.pathname + location.search !== url) history.replaceState(history.state, "", url);

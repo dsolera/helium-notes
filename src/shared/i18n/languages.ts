@@ -7,11 +7,11 @@
 import en from "./en";
 import type { Message, Plural, Translation } from "./index";
 
-export const LANGUAGES = ["en"] as const;
+export const LANGUAGES = ["en", "it"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 /** Each language's name, in itself. */
-export const LANGUAGE_NAMES: Record<Language, string> = { en: "English" };
+export const LANGUAGE_NAMES: Record<Language, string> = { en: "English", it: "Italiano" };
 
 /**
  * The pseudo-language, for checking the interface (docs/dev-environment.md): English made
@@ -40,6 +40,8 @@ export function validLanguage(value: unknown): string | null {
 export async function loadTranslation(tag: string): Promise<Partial<Translation>> {
   if (tag === PSEUDO) return pseudoTranslation();
   switch (baseLanguage(tag)) {
+    case "it":
+      return (await import("./it")).default;
     default:
       return {};
   }

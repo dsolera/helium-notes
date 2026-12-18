@@ -94,3 +94,30 @@ test("the pseudo-language: every message, accented and longer, placeholders and 
   expect(text.length).toBeGreaterThan("Something went wrong (boom).".length * 1.3);
   expect(t("footer.words", { count: 2 })).toContain("2 ŵöŕđš");
 });
+
+/**
+ * Each translation: every key, each message the same kind as English (text or plural forms), the
+ * same placeholders, and the plural forms its language's rules use.
+ */
+test("each translation: every key, the same placeholders, its language's plural forms", async () => {
+  const { LANGUAGES, loadTranslation } = await import("./languages");
+  const names = (s: string) => [...new Set([...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!))].sort();
+  for (const language of LANGUAGES.filter((l) => l !== "en")) {
+    const translation = (await loadTranslation(language)) as Record<string, string | Plural>;
+    expect(Object.keys(translation).sort(), language).toEqual(Object.keys(en).sort());
+    const categories = new Intl.PluralRules(language).resolvedOptions().pluralCategories;
+    for (const [key, english] of Object.entries(en) as [string, string | Plural][]) {
+      const message = translation[key]!;
+      expect(typeof message, `${language} ${key}`).toBe(typeof english);
+      if (typeof english === "string") {
+        expect(names(message as string), `${language} ${key}`).toEqual(names(english));
+        continue;
+      }
+      const forms = message as Plural;
+      const all = names(Object.values(english).join(" ")).filter((n) => n !== "count");
+      for (const category of categories) expect(forms[category as keyof Plural], `${language} ${key} ${category}`).toBeString();
+      if (english.zero !== undefined) expect(forms.zero, `${language} ${key} zero`).toBeString();
+      for (const form of Object.values(forms)) expect(names(form!).filter((n) => n !== "count"), `${language} ${key}`).toEqual(all);
+    }
+  }
+});

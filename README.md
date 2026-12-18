@@ -516,7 +516,7 @@ Installed on Android from Chrome (or another Chromium browser: Edge, Samsung Int
 
 * **Font**: **Argon** (the default: humanist and warm), **Neon** (neo-grotesque), or **Xenon** (slab serif, bookish), all of the [Monaspace](https://monaspace.githubnext.com/) family, so notes keep their layout and ligatures in each. Like the palette, the same on every device (`font: xenon` under `appearance:`); each device downloads only the font in use.
 
-* **Language**: the language of the interface (menus, dialogs, messages, Help, notifications), the same on every device: `language: en` under `appearance:`, a language tag such as `en` or `en-GB` (English is the only one so far). Tags, attributes, searches, widget settings and the rest of the syntax stay as they are, in English, whatever the language. Local dates and numbers follow the language's tag.
+* **Language**: the language of the interface (menus, dialogs, messages, Help, notifications), the same on every device: `language: en` under `appearance:`, a language tag such as `en`, `en-GB` or `it`: English (the default) or Italian. Tags, attributes, searches, widget settings and the rest of the syntax stay as they are, in English, whatever the language. Local dates and numbers follow the language's tag.
 
 * **Dates** and **Numbers**: how the interface shows them, the same on every device. Dates are **ISO** by default (`2026-12-17 15:04`), or **Local**, in your language's form (`17/12/2026, 15:04` in Italian); numbers and sizes are **Plain** by default (`12345.6`, `1.2 MB`), or **Local** (`12.345,6`, `1,2 MB`). Only what is shown changes: dates and numbers written in notes (`[due: 2026-12-24]`), searches and calculation results stay as they are.
 

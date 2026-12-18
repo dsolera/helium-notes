@@ -903,9 +903,13 @@ button.danger {
   resize: vertical;
 }
 
-/* Wide enough for the longest choice (Slate (default), Custom address…) beside the arrow, in every browser. */
+/*
+ * Wide enough for the longest choice beside the arrow, in every browser: Slate (default) and
+ * Custom address… in English, Ardesia (predefinita) in Italian, on a computer; half the screen on
+ * a phone, where the row's text needs the rest.
+ */
 .settings select {
-  max-width: 13rem;
+  max-width: min(17rem, 50vw);
 }
 
 /* Reset, at the end of a row's line: a button that reads as a link, as tall as the text. */
