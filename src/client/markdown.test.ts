@@ -592,3 +592,22 @@ describe("icons", () => {
     expect(html("icon\\:car")).toContain("icon:car");
   });
 });
+
+describe("bare web addresses next to formatting marks", () => {
+  const html = (src: string) => createRenderer()(src, { path: "X", notes: [], files: [] }).replace(/\n/g, "");
+  const link = (url: string) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`;
+
+  test("a strike-through or highlight ending with an address still closes", () => {
+    expect(html("- [x] ~~Read https://example.com/a~~")).toContain(`<s>Read ${link("https://example.com/a")}</s>`);
+    expect(html("~~see https://example.com~~ next")).toBe(`<p data-line="0"><s>see ${link("https://example.com")}</s> next</p>`);
+    expect(html("==see https://example.com==")).toContain(`<mark>see ${link("https://example.com")}</mark>`);
+    expect(html("_see https://example.com_")).toContain(`<em>see ${link("https://example.com")}</em>`);
+    expect(html("**see https://example.com**")).toContain(`see ${link("https://example.com")}</strong>`);
+  });
+
+  test("addresses keep what belongs to them", () => {
+    expect(html("see https://x.com/?t=YWJj== ok")).toContain(link("https://x.com/?t=YWJj=="));
+    expect(html("a https://example.com/~user/ b")).toContain(link("https://example.com/~user/"));
+    expect(html("_see https://example.com/a_b_ ok_")).toContain(link("https://example.com/a_b_"));
+  });
+});

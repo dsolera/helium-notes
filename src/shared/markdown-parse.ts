@@ -28,6 +28,7 @@ export function createParser() {
   md.inline.ruler.before("link", "hashtag", hashtagRule);
   md.inline.ruler.before("link", "attribute", attributeRule);
   md.inline.ruler.before("linkify", "icon", iconRule);
+  md.inline.ruler.at("linkify", linkifyRule);
   md.inline.ruler.before("emphasis", "mark", markTokenize);
   md.inline.ruler2.before("emphasis", "mark", markPostProcess);
   md.inline.ruler.before("html_inline", "html_tag", htmlTagRule);
@@ -491,6 +492,51 @@ function hashtagRule(state: StateInline, silent: boolean): boolean {
 }
 
 const COLON = 0x3a;
+
+/**
+ * Web addresses written bare (`https://example.com`) become links: markdown-it's own linkify rule,
+ * but an address ends before a `~` run at its end, as GFM's autolinks do, and before a closing
+ * `==` when a highlight was opened earlier in the paragraph, so `~~see https://example.com~~` and
+ * `==see https://example.com==` keep their strike-through and highlight (the marks were taken as
+ * part of the address, and the formatting never closed). Trailing `*` are left out as before; an
+ * address ending in `==` outside a highlight (`?t=YWJj==`) keeps them. `_see https://example.com_`
+ * links the address too, which linkify-it alone refuses.
+ */
+function linkifyRule(state: StateInline, silent: boolean): boolean {
+  if (!state.md.options.linkify || state.linkLevel > 0) return false;
+  const pos = state.pos;
+  if (pos + 3 > state.posMax || state.src.charCodeAt(pos) !== COLON || state.src.slice(pos + 1, pos + 3) !== "//") return false;
+  const protoMin = pos - Math.min(10, state.pending.length, pos);
+  let protoStart = pos;
+  while (protoStart > protoMin && /[A-Za-z0-9+.-]/.test(state.src[protoStart - 1]!)) protoStart--;
+  if (protoStart === pos || !/[A-Za-z]/.test(state.src[protoStart]!)) return false;
+  const protoLength = pos - protoStart;
+  // With `_` closing emphasis right after it, linkify-it finds no address at all (`example.com_`
+  // is no host): looked for again without the marks that end the word.
+  const word = /^\S*/.exec(state.src.slice(protoStart))![0];
+  const link = state.md.linkify.matchAtStart(state.src.slice(protoStart)) ?? state.md.linkify.matchAtStart(word.replace(/[_*~]+$/, ""));
+  if (!link) return false;
+  let url = link.url;
+  if (url.length <= protoLength) return false;
+  url = url.replace(/[*~]+$/, "");
+  if (url.endsWith("==") && state.src.slice(0, protoStart).includes("==")) url = url.replace(/=+$/, "");
+  if (url.length <= protoLength + 2) return false;
+  const fullUrl = state.md.normalizeLink(url);
+  if (!state.md.validateLink(fullUrl)) return false;
+  if (!silent) {
+    state.pending = state.pending.slice(0, -protoLength);
+    const open = state.push("link_open", "a", 1);
+    open.attrs = [["href", fullUrl]];
+    open.markup = "linkify";
+    open.info = "auto";
+    state.push("text", "", 0).content = state.md.normalizeLinkText(url);
+    const close = state.push("link_close", "a", -1);
+    close.markup = "linkify";
+    close.info = "auto";
+  }
+  state.pos += url.length - protoLength;
+  return true;
+}
 
 /**
  * Icons (Requirements: 51): `icon:car`, `icon:bell/outline` (icons.ts, iconAt, for the rule). The
