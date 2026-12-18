@@ -54,15 +54,15 @@ export function belowFold(tops: readonly number[], windowHeight: number): boolea
 }
 
 /**
- * The headings listed: every one, the note's `#` title too (a first heading that is a `#`, at the
- * top of the note or its only one), but counted apart: of the others, the three highest levels,
+ * The headings listed: every one, the note's `#` title too (a first heading that is the note's only
+ * `#`; with several, they are all at the outer level, none a title), but counted apart: of the others, the three highest levels,
  * indented by rank, so a note with `##` and `####` only indents once, and none below TOC_MIN of
  * them, so a title and one section make no table. The title is at the outer level, the others one
  * in (depth 1 to 3).
  */
 export function tocEntries(headings: readonly TocHeading[]): TocEntry[] {
   const first = headings[0];
-  const titled = first?.level === 1 && (first.top || headings.filter((x) => x.level === 1).length === 1);
+  const titled = first?.level === 1 && headings.filter((x) => x.level === 1).length === 1;
   const rest = headings.map((x, at) => ({ ...x, at })).slice(titled ? 1 : 0);
   const levels = [...new Set(rest.map((x) => x.level))].sort((a, b) => a - b).slice(0, 3);
   const shift = titled ? 1 : 0;

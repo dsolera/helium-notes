@@ -14,13 +14,13 @@ describe("table of contents entries", () => {
     ]);
   });
 
-  test("the title at the top stays apart even with other # headings", () => {
+  test("several # headings are all at the outer level, none a title", () => {
     const entries = tocEntries([{ ...heading(1, "Plan"), top: true }, heading(2, "A"), heading(1, "B"), heading(2, "C")]);
     expect(entries.map((e) => [e.text, e.depth])).toEqual([
       ["Plan", 0],
-      ["A", 2],
-      ["B", 1],
-      ["C", 2],
+      ["A", 1],
+      ["B", 0],
+      ["C", 1],
     ]);
   });
 
