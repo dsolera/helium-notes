@@ -90,13 +90,13 @@ describe("widget kinds and languages after a fence", () => {
 
 describe("settings on a widget's opening line", () => {
   const C = "Configure…";
-  const query = ["title=", "limit=", "show=", "sort=", "open=", "changed=", "group="];
+  const query = ["title=", "limit=", "show=", "sort=", "open=", "changed=", "group=", "columns="];
 
   test("after a space, the ones not written yet; a word narrows them", () => {
     expect(suggest("```query |\n#x\n```")).toEqual([...query, C]);
     expect(suggest("```query limit=5 |\n#x\n```")).toEqual([...query.filter((s) => s !== "limit="), C]);
     expect(suggest("```query s|\n```")).toEqual(["show=", "sort=", C]);
-    expect(suggest("```tags |\n```")).toEqual(["title=", "limit=", "sort=", C]);
+    expect(suggest("```tags |\n```")).toEqual(["title=", "limit=", "sort=", "columns=", C]);
     expect(suggest("```query zz|\n```")).toBeNull();
     expect(suggest("```query zz|\n```", true)).toEqual([C]);
   });
@@ -150,7 +150,7 @@ test("mistakes on widgets' opening lines, from the parser", () => {
   const found = widgetMistakes(state, 0, doc.length).map((m) => [state.sliceDoc(m.from, m.to), m.error]);
   expect(found).toEqual([
     ["sort=date", "sort must be relevance, name or modified"],
-    ["colour=red", "Unknown setting: colour (title, limit, sort)"],
+    ["colour=red", "Unknown setting: colour (title, limit, sort, columns)"],
   ]);
 });
 

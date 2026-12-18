@@ -5,7 +5,7 @@
  * and the client code that fills them (widget-view.ts). Each kind's settings are described once
  * (WIDGET_SETTINGS), for the parser, the Help dialog and the editor's widget tools.
  *
- *     ```query title="This week" limit=5 show=tasks sort=name open=line changed=no group=note
+ *     ```query title="This week" limit=5 show=tasks sort=name open=line changed=no group=note columns=3
  *     is:open due<=today+7
  *     ```
  *
@@ -13,6 +13,7 @@
  *     #garden #work -#garden/archive
  *     ```
  */
+import { formatNumber } from "./format";
 import { joinList, t } from "./i18n";
 import { parseSort, type Sort } from "./query";
 
@@ -46,6 +47,8 @@ export interface QueryWidget {
   changed: boolean;
   /** `group=note`: the tasks under a heading for each note they are in, instead of one list. */
   group: "note" | null;
+  /** Columns of rows on a computer (`columns=1…4`); phones always have one. */
+  columns: number;
 }
 
 export const OPENS = ["top", "line"] as const;
@@ -66,9 +69,14 @@ export interface TagsWidget {
   include: string[];
   /** Never these tags, nor the tags nested under them, even inside an included one. */
   exclude: string[];
+  /** Columns of tags on a computer (`columns=1…4`); null for as many as fit. Phones have one. */
+  columns: number | null;
 }
 
 export const DEFAULT_LIMIT = 10;
+/** A query widget's columns on a computer without the setting. */
+export const DEFAULT_COLUMNS = 2;
+export const MAX_COLUMNS = 4;
 export const DEFAULT_TAGS_LIMIT = 20;
 export const MAX_LIMIT = 100;
 
@@ -141,6 +149,9 @@ function words<T extends object, P extends "label" | "help" | "unset" | "example
 /** A value of a choice, with its name in a form. */
 const value = (v: string, label: () => string): SettingValue => words({ value: v }, { label });
 
+/** `columns=1|2|3|4`: rows side by side on a computer. */
+const columnValues = () => Array.from({ length: MAX_COLUMNS }, (_, i) => value(String(i + 1), () => formatNumber(i + 1)));
+
 const QUERY_SETTINGS: readonly SettingSpec[] = [
   words({ name: "title", type: "text" as const }, { label: () => t("widget.title"), example: () => t("widget.titleExample"), help: () => t("widget.titleHelp") }),
   words(
@@ -177,6 +188,10 @@ const QUERY_SETTINGS: readonly SettingSpec[] = [
     { name: "group", type: "choice" as const, values: [value("note", () => t("widget.groupNote"))] },
     { label: () => t("widget.group"), unset: () => t("widget.no"), help: () => t("widget.groupHelp") },
   ),
+  words(
+    { name: "columns", type: "choice" as const, values: columnValues(), default: String(DEFAULT_COLUMNS) },
+    { label: () => t("widget.columns"), help: () => t("widget.columnsHelp", { columns: formatNumber(DEFAULT_COLUMNS) }) },
+  ),
 ];
 
 const TAGS_SETTINGS: readonly SettingSpec[] = [
@@ -188,6 +203,10 @@ const TAGS_SETTINGS: readonly SettingSpec[] = [
   words(
     { name: "sort", type: "choice" as const, values: [value("count", () => t("widget.sortCount")), value("name", () => t("widget.sortName"))], default: "count" },
     { label: () => t("widget.sort"), help: () => t("widget.tagsSortHelp") },
+  ),
+  words(
+    { name: "columns", type: "choice" as const, values: columnValues() },
+    { label: () => t("widget.columns"), unset: () => t("widget.columnsFit"), help: () => t("widget.tagsColumnsHelp") },
   ),
 ];
 
@@ -340,6 +359,7 @@ export function parseWidget(info: string, body: string): { widget: QueryWidget }
     open: OPENS.find((v) => v === s.open) ?? "top",
     changed: s.changed ? s.changed === "yes" : sort === "modified",
     group: s.group === "note" ? "note" : null,
+    columns: s.columns ? Number(s.columns) : DEFAULT_COLUMNS,
   };
   if (!widget.query) return { error: t("widget.errorNoQuery") };
   return { widget };
@@ -361,6 +381,7 @@ export function parseTagsWidget(info: string, body: string): { widget: TagsWidge
     sort: s.sort === "name" ? "name" : "count",
     include: [],
     exclude: [],
+    columns: s.columns ? Number(s.columns) : null,
   };
   for (const word of body.split(/[\s,]+/).filter(Boolean)) {
     const m = /^(-?)#?([\p{L}\p{N}_][\p{L}\p{N}_/-]*)$/u.exec(word);

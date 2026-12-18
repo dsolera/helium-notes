@@ -176,14 +176,22 @@ export function fillWidgets(root: HTMLElement, options: WidgetOptions): void {
     }
     if (el.dataset.kind === "tags") {
       const parsed = parseTagsWidget(info, text);
+      setColumns(el, "error" in parsed ? null : parsed.widget.columns);
       if ("error" in parsed) showError(el, t("widgets.tagsWidget"), parsed.error, options);
       else void fillTags(el, parsed.widget, options);
       continue;
     }
     const parsed = parseWidget(info, text);
+    setColumns(el, "error" in parsed ? null : parsed.widget.columns);
     if ("error" in parsed) showError(el, t("widgets.queryWidget"), parsed.error, options);
     else void fill(el, parsed.widget, options);
   }
+}
+
+/** Its rows' columns on a computer (`columns=`), read by styles.css; none for the default layout. */
+function setColumns(el: HTMLElement, columns: number | null): void {
+  if (columns === null) delete el.dataset.columns;
+  else el.dataset.columns = String(columns);
 }
 
 /** A list block (list-view.ts), drawn from the block itself: at once, and again after each change. */

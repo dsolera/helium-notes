@@ -1,6 +1,6 @@
 /** The full-screen viewer's sums: fitting, zooming at a point, keeping the picture on screen. */
 import { expect, test } from "bun:test";
-import { clampOffset, fitScale, toggledScale, zoomOffset } from "./zoom";
+import { clampOffset, fitScale, imageMaxWidth, toggledScale, zoomOffset } from "./zoom";
 
 test("a picture is fitted with a margin, and never enlarged", () => {
   // 1736 by 100 on a 412 by 900 screen: the width decides, less 16px each side.
@@ -30,4 +30,11 @@ test("double tap switches between fitted and 100%, or 200% for a picture that fi
   expect(toggledScale(true, 0.25)).toBe(1);
   expect(toggledScale(true, 1)).toBe(2);
   expect(toggledScale(false, 0.25)).toBe(0.25);
+});
+
+test("images: the column, their own width (not SVG), and 75% of the window's height", () => {
+  expect(imageMaxWidth(1200, 800, false)).toBe("min(100%, 1200px, 112.5vh)");
+  expect(imageMaxWidth(600, 1800, false)).toBe("min(100%, 600px, 25vh)");
+  expect(imageMaxWidth(300, 100, true)).toBe("min(100%, 225vh)");
+  expect(imageMaxWidth(300, 0, true)).toBe("");
 });

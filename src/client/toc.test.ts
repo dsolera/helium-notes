@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { belowFold, currentIndex, tocEntries, type TocHeading } from "./toc";
+import { belowFold, currentIndex, pinnedPlace, tocEntries, type TocHeading } from "./toc";
 
 const heading = (level: number, text: string): TocHeading => ({ level, text, anchor: text.toLowerCase() });
 
@@ -93,5 +93,13 @@ describe("entries keep their place among all the headings", () => {
       ["D", 3],
       ["C", 5],
     ]);
+  });
+});
+
+describe("pinned beside the note", () => {
+  test("only with 15rem or more right of the column, at most 22rem wide, 1rem from each side", () => {
+    expect(pinnedPlace(1500, 1700, 16)).toBe(null);
+    expect(pinnedPlace(1400, 1640, 16)).toEqual({ left: 1416, width: 208 });
+    expect(pinnedPlace(1200, 1920, 16)).toEqual({ left: 1216, width: 352 });
   });
 });

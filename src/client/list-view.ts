@@ -13,7 +13,8 @@ import { t } from "../shared/i18n";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { showToast } from "./toast";
-import { cleanItemText, MAX_ITEM_LENGTH, parseListItems, parseListSettings, shownOrder, type ListItem, type ListOp, type ListOpResult } from "../shared/list-block";
+import { cleanItemText, MAX_ITEM_LENGTH, parseListItems, parseListSettings, plainItemText, shownOrder, type ListItem, type ListOp, type ListOpResult } from "../shared/list-block";
+import { createItemParser } from "../shared/markdown-parse";
 import { DONE_FOLD_MIN } from "../shared/widgets";
 
 export interface ListViewOptions {
@@ -31,6 +32,21 @@ export interface ListViewOptions {
   onError: (el: HTMLElement, kind: string, error: string) => void;
   /** Its title: a heading one level below the one above (widget-view.ts). */
   title: (el: HTMLElement, text: string) => HTMLElement;
+}
+
+let itemParser: ReturnType<typeof createItemParser> | null = null;
+
+/**
+ * An item's text as shown: its inline Markdown (bold, italic, struck, code, highlight) drawn, the
+ * rest as text. The parser allows no HTML, links or other markup, so its output is only those tags.
+ */
+function itemText(text: string): HTMLSpanElement {
+  itemParser ??= createItemParser();
+  // In a span of its own: the item's box is a flex row, where spaces between the text and a
+  // formatted word would be lost.
+  const inner = h("span", {});
+  inner.innerHTML = itemParser.renderInline(text);
+  return h("span", { class: "task-text list-text", "data-text": text }, inner);
 }
 
 /** The ticked items folded under their count that the reader opened, by note and block. */
@@ -60,7 +76,9 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
 
   const row = (i: number) => {
     const item = items[i]!;
-    const box = h("input", { type: "checkbox", class: "widget-checkbox", checked: item.checked, disabled: !live, "aria-label": item.text });
+    // Names in labels and toasts without their marks, as they are shown.
+    const name = plainItemText(item.text);
+    const box = h("input", { type: "checkbox", class: "widget-checkbox", checked: item.checked, disabled: !live, "aria-label": name });
     box.addEventListener("change", () => {
       if (!change({ op: box.checked ? "check" : "uncheck", item: i, text: item.text })) box.checked = !box.checked;
     });
@@ -84,18 +102,18 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
         {
           type: "button",
           class: "list-remove",
-          "aria-label": t("list.removeItem", { text: item.text }),
+          "aria-label": t("list.removeItem", { text: name }),
           title: t("list.remove"),
           onclick: () => removed(item, change({ op: "remove", item: i, text: item.text }), change),
         },
         "×",
       );
     // Only the box ticks (its label a 44px square around it); the text is edited where it is.
-    const text = h("span", { class: "task-text list-text" }, item.text);
+    const text = itemText(item.text);
     if (live) {
       text.setAttribute("role", "button");
       text.tabIndex = 0;
-      text.setAttribute("aria-label", t("list.editItem", { text: item.text }));
+      text.setAttribute("aria-label", t("list.editItem", { text: name }));
       text.addEventListener("click", () => editItem(text, item, (newText) => change({ op: "edit", item: i, text: item.text, newText })));
       text.addEventListener("keydown", (e) => {
         if (e.key !== "Enter" && e.key !== " ") return;
@@ -176,7 +194,7 @@ function addForm(change: (op: ListOp) => ListOpResult | null): HTMLFormElement {
     const result = change({ op: "add", text });
     if (!result) return;
     input.value = "";
-    if (result.ok && result.existing) showToast(t("list.already", { text }));
+    if (result.ok && result.existing) showToast(t("list.already", { text: plainItemText(text) }));
   });
   return form;
 }
@@ -184,7 +202,7 @@ function addForm(change: (op: ListOp) => ListOpResult | null): HTMLFormElement {
 /** Puts the focus on the checkbox of the item with this text, once the list is drawn again. */
 function focusItem(el: HTMLElement, text: string): void {
   for (const li of el.querySelectorAll<HTMLElement>(".list-item")) {
-    if (li.querySelector(".list-text")?.textContent === text) return li.querySelector<HTMLInputElement>(".widget-checkbox")?.focus();
+    if (li.querySelector<HTMLElement>(".list-text")?.dataset.text === text) return li.querySelector<HTMLInputElement>(".widget-checkbox")?.focus();
   }
 }
 
@@ -197,7 +215,7 @@ function editItem(text: HTMLElement, item: ListItem, save: (newText: string) => 
     type: "text",
     class: "list-edit-input",
     value: item.text,
-    "aria-label": t("list.editItem", { text: item.text }),
+    "aria-label": t("list.editItem", { text: plainItemText(item.text) }),
     autocomplete: "off",
     autocapitalize: "sentences",
     enterkeyhint: "done",
@@ -385,6 +403,6 @@ function enableMoving(el: HTMLElement, items: ListItem[], change: (op: ListOp) =
 function removed(item: ListItem | null, result: ListOpResult | null, change: (op: ListOp) => ListOpResult | null): void {
   if (!result?.ok || !result.removed?.length) return;
   const items = result.removed;
-  const what = item ? t("list.removed", { text: item.text }) : t("list.removedItems", { count: items.length });
+  const what = item ? t("list.removed", { text: plainItemText(item.text) }) : t("list.removedItems", { count: items.length });
   showToast(what, { action: { label: t("common.undo"), run: () => void change({ op: "restore", items }) } });
 }

@@ -2690,10 +2690,16 @@ details[open] > summary > .fold-chevron,
   border-bottom-color: var(--table-head-line);
 }
 
+/*
+ * Never taller than 75% of the window: zoom.ts narrows each image to that height when it loads,
+ * keeping its shape; the max-height holds it until then.
+ */
 .markdown img {
   display: block;
   max-width: 100%;
+  max-height: 75vh;
   height: auto;
+  object-fit: contain;
   border-radius: 0.5rem;
 }
 
@@ -4571,6 +4577,22 @@ button.icon-only {
   text-decoration: line-through;
 }
 
+/*
+ * An item's inline Markdown (list-view.ts): bold full black or white, as `**` in a note; in a
+ * ticked item everything muted with the rest of its text, a highlight only faintly tinted.
+ */
+.markdown .list-widget .list-text strong {
+  color: var(--bold);
+}
+
+.markdown .list-widget .list-item.done .task-text :is(strong, code, mark) {
+  color: inherit;
+}
+
+.markdown .list-widget .list-item.done .task-text mark {
+  background: color-mix(in srgb, var(--mark-bg) 40%, transparent);
+}
+
 .markdown .list-widget .list-remove {
   flex: none;
   width: 44px;
@@ -4758,9 +4780,10 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
 
 /*
  * On wider screens the rows of widgets and backlinks fill two columns, left to right then down,
- * so the rows are not mostly empty space (not a list block's: one column, in the order written). The two rows side by side share their height (the
- * link fills its row), so their hover backgrounds line up. A tag with nested tags keeps them in
- * its cell, under it.
+ * so the rows are not mostly empty space (not a list block's: one column, in the order written).
+ * A widget's `columns=1…4` sets its own number (`data-columns`, widget-view.ts). The rows side by
+ * side share their height (the link fills its row), so their hover backgrounds line up. A tag
+ * with nested tags keeps them in its cell, under it.
  */
 @media (min-width: 768px) {
   .markdown .widget:not(.list-widget) ul.widget-list,
@@ -4774,6 +4797,22 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   /* Tags are short: as many columns as fit, at least 15rem each (four in the full column). */
   .markdown .widget > ul.widget-tags {
     grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  }
+
+  .markdown .widget[data-columns="1"]:not(.list-widget) > :is(ul.widget-list, ul.widget-tags) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .markdown .widget[data-columns="2"]:not(.list-widget) > :is(ul.widget-list, ul.widget-tags) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .markdown .widget[data-columns="3"]:not(.list-widget) > :is(ul.widget-list, ul.widget-tags) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .markdown .widget[data-columns="4"]:not(.list-widget) > :is(ul.widget-list, ul.widget-tags) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .markdown .widget:not(.list-widget) ul.widget-list > li:not(.widget-task),
@@ -5165,6 +5204,74 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   .toc-link:hover {
     background: var(--surface);
   }
+}
+
+/*
+ * The list's head, with the pin (toc.ts), shown only where the list can be pinned: a wide margin
+ * right of the text column, with a mouse.
+ */
+.toc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.25rem 0 1rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.toc-head[hidden] {
+  display: none;
+}
+
+.toc-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  min-height: 0;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 0.375rem;
+}
+
+.toc-pin:hover {
+  color: var(--fg);
+  background: var(--surface);
+}
+
+.toc-pin[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+/*
+ * Pinned (toc.ts): the list stays open in the margin right of the text column, instead of the
+ * dashes, from the rail's top to the window's bottom, scrolling by itself; no box around it.
+ */
+.toc.is-pinned {
+  left: var(--toc-left);
+  right: auto;
+  width: var(--toc-width);
+}
+
+.toc.is-pinned .toc-panel {
+  position: static;
+  width: auto;
+  /* The rail's first dash is 22px under the top bar: the list's head starts at the top bar. */
+  margin-top: -1rem;
+  max-height: calc(100dvh - var(--toc-top, calc(env(safe-area-inset-top) + 4.625rem)) + 0.5rem);
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.toc.is-pinned .toc-link {
+  padding-block: 0.25rem;
 }
 
 /* Touch screens: the list as a sheet at the bottom of the screen, over the bottom bar. */

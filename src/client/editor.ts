@@ -416,6 +416,19 @@ export function createEditor(
     input.click();
   }
 
+  // Code blocks are coloured by their language's grammar, loaded when first used, with the same
+  // classes and colours as in view mode (code-highlight.ts); Markdown by Markling's own
+  // (markdown-code.ts). HTML: only the tags view mode allows are marked, the rest is text
+  // (HtmlTags), and `<` offers no HTML tags. Also parses other notes for their headings.
+  const noteLanguage = markdown({
+    base: markdownLanguage,
+    codeLanguages: fenceLanguage,
+    completeHTMLTags: false,
+    extensions: [Frontmatter, ...NOTE_SYNTAX],
+  });
+  /** Other notes' headings, for suggestions after `[[Note#`. */
+  const otherHeadings = new Map<string, Promise<OutlineHeading[]>>();
+
   const view = new EditorView({
     parent,
     state: EditorState.create({
@@ -458,19 +471,10 @@ export function createEditor(
             },
           ]),
         ),
-        // Code blocks are coloured by their language's grammar, loaded when first used, with the
-        // same classes and colours as in view mode (code-highlight.ts); Markdown by Markling's own
-        // (markdown-code.ts).
-        // HTML: only the tags view mode allows are marked, the rest is text (HtmlTags), and `<`
-        // offers no HTML tags.
-        markdown({
-          base: markdownLanguage,
-          codeLanguages: fenceLanguage,
-          completeHTMLTags: false,
-          extensions: [Frontmatter, ...NOTE_SYNTAX],
-        }),
+        // Markling's Markdown (noteLanguage, above).
+        noteLanguage,
         // After #, the tags of every note, most used first (tag-completion.ts). After [[ or ![[,
-        // the notes and files (link-completion.ts). After a list marker and [, the task boxes
+        // the notes and files, and after [[# or [[Note#, that note's headings (link-completion.ts). After a list marker and [, the task boxes
         // (task-completion.ts). In a [due: …] value, dates (due-completion.ts); in [repeat: …],
         // the rules, and a dialog for others (repeat-completion.ts). On a fenced block's opening
         // line, the widgets and their settings (widget-completion.ts). After icon:, the icons
@@ -484,12 +488,25 @@ export function createEditor(
             widgetCompletion(options.path ?? ""),
             tagCompletion(() => api<{ tags: TagCount[] }>("GET", "/api/tags").then((r) => r.tags)),
             iconCompletion(),
-            linkCompletion(options.path ?? "", () =>
-              api<{ notes: { path: string }[]; files?: string[] }>("GET", "/api/notes").then((r) => ({
-                notes: r.notes.map((n) => n.path),
-                files: r.files ?? [],
-                journal: knownJournal()?.folder ?? null,
-              })),
+            linkCompletion(
+              options.path ?? "",
+              () =>
+                api<{ notes: { path: string }[]; files?: string[] }>("GET", "/api/notes").then((r) => ({
+                  notes: r.notes.map((n) => n.path),
+                  files: r.files ?? [],
+                  journal: knownJournal()?.folder ?? null,
+                })),
+              // Another note's headings, read once per editor, parsed as the editor would.
+              (path) => {
+                let found = otherHeadings.get(path);
+                if (!found) {
+                  found = api<{ content: string }>("GET", `/api/note?path=${encodeURIComponent(path)}`)
+                    .then((note) => outline(EditorState.create({ doc: note.content, extensions: noteLanguage }), 500))
+                    .catch(() => (otherHeadings.delete(path), []));
+                  otherHeadings.set(path, found);
+                }
+                return found;
+              },
             ),
           ],
           icons: false,

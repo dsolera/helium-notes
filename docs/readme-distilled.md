@@ -17,7 +17,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Custom icon | `icon.svg`, `icon.png` in `/data` | Icon routes or rules change |
 | Ignored files | Dot names, the `ignore` option, its default | Skipping rules change |
 | Several people, with shared notes | Compose and `docker run` with a shared mount; owners, first start, links, backups | Anything about mounts or moves across them |
-| Notes and editing | Edit/Done, autosave, conflicts, toolbars, moving list items, tables, Find and replace, column selection, New note, rename/move/delete, the footer (fields, links, Search, folding), printing, TOC, code blocks, HTML tags | Editing or note-level actions change |
+| Notes and editing | Edit/Done, autosave, conflicts, toolbars, moving list items, tables, Find and replace, column selection, New note, rename/move/delete, the footer (fields, links, Search, folding), printing, TOC (pinning it), code blocks, HTML tags | Editing or note-level actions change |
 | Tags and attributes | Tags, attributes, YAML frontmatter (read as attributes and tags), `location` and the `maps` option | Syntax, frontmatter or the map option changes |
 | Links and images | Table of link and embed syntax; resolution rules; zooming images and diagrams full screen | Link syntax or resolution changes |
 | Icons | `icon:name` and `icon:name/outline` (Font Awesome Free names), where they work, no words added, unknown names and offline, the toolbar's Icon dialog (search, categories, Outline, recent), suggestions after `icon:` (search terms, `/outline`, in Mermaid blocks), agents warned | Icon syntax or suggestions change |

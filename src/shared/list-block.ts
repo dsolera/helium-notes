@@ -10,8 +10,10 @@
  *     ```
  *
  * A line is an item: `- [ ] text` open, `- [x] text` ticked (`*` or `+` work too), `- text` or
- * bare text open. Blank lines are not items. Its text is plain text: no Markdown, no tags, no
- * attributes (`[due: …]` is words; ticking never writes `[done: …]`), not a task for searches.
+ * bare text open. Blank lines are not items. Its text is one line with a little inline Markdown
+ * (bold, italic, struck, code, highlight: markdown-parse.ts, createItemParser) and nothing else:
+ * no links, tags or attributes (`[due: …]` is words; ticking never writes `[done: …]`), not a
+ * task for searches.
  *
  * Only blocks at the top of the note (not in a quote or a list item) can be changed from view
  * mode; the others are drawn read only. Blocks are numbered in the note's order, from 0, among
@@ -86,10 +88,23 @@ export function cleanItemText(text: string): string {
   return text.replace(/\s+/g, " ").trim().slice(0, MAX_ITEM_LENGTH).trim();
 }
 
+/**
+ * An item's text without its formatting marks (`**Milk**` → `Milk`), for sorting by name and for
+ * finding an item already there: what the reader sees, roughly. Marks are `**`, `__`, `~~`, `==`,
+ * backticks, and a `*` or `_` at a word's edge (`snake_case` keeps its `_`); `\*` is a `*`.
+ */
+export function plainItemText(text: string): string {
+  return text
+    .replace(/\*\*|__|~~|==|`/g, "")
+    .replace(/(^|[\s(])[*_]+(?=\S)|(?<=[^\s\\])[*_]+(?=$|[\s).,;:!?])/g, "$1")
+    .replace(/\\([\\`*_~=])/g, "$1")
+    .trim();
+}
+
 /** The items in the order a list shows them: open first, then ticked, each as written or by name. */
 export function shownOrder(items: readonly ListItem[], sort: ListSettings["sort"]): { open: number[]; done: number[] } {
   const order = items.map((_, i) => i);
-  if (sort === "name") order.sort((a, b) => items[a]!.text.localeCompare(items[b]!.text, undefined, { sensitivity: "base", numeric: true }) || a - b);
+  if (sort === "name") order.sort((a, b) => plainItemText(items[a]!.text).localeCompare(plainItemText(items[b]!.text), undefined, { sensitivity: "base", numeric: true }) || a - b);
   return { open: order.filter((i) => !items[i]!.checked), done: order.filter((i) => items[i]!.checked) };
 }
 
@@ -256,7 +271,7 @@ export function applyListOp(md: Parser, source: string, block: number, op: ListO
   switch (op.op) {
     case "add": {
       const text = cleanItemText(op.text);
-      const same = found.items.find((it) => it.text.toLowerCase() === text.toLowerCase());
+      const same = found.items.find((it) => plainItemText(it.text).toLowerCase() === plainItemText(text).toLowerCase());
       if (same) {
         if (same.checked) set(same.line, ticked(same.line, false));
         return { ok: true, content: lines.join("\n"), existing: true };

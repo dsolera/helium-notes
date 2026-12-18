@@ -44,6 +44,20 @@ export function createParser() {
 }
 
 /**
+ * The inline Markdown a list block's item may hold (Requirements: 49): `**bold**`, `*italic*`
+ * (and `_`), `~~struck~~`, `` `code` `` and `==highlight==`, with `\` escapes. Nothing else:
+ * no links, tags, attributes, icons, math or HTML, so an item stays a line of text (`[due: …]`
+ * is words). Its `renderInline` output holds only `strong`, `em`, `s`, `code` and `mark`.
+ */
+export function createItemParser() {
+  const md = new MarkdownIt("zero", { html: false });
+  md.enable(["emphasis", "strikethrough", "backticks", "escape"]);
+  md.inline.ruler.before("emphasis", "mark", markTokenize);
+  md.inline.ruler2.before("emphasis", "mark", markPostProcess);
+  return md;
+}
+
+/**
  * Two lists separated by a blank line stay two lists (Requirements: 8). CommonMark joins them
  * into one loose list: the items of both spaced apart, and a numbered list after a blank line
  * counting on from the first (1, 2, then 3, 4). Here a list is split wherever a blank line comes

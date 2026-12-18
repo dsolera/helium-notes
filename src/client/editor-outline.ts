@@ -32,11 +32,13 @@ export function plainHeadingText(source: string): string {
     .trim();
 }
 
-/** All the headings of the note, in order (empty ones left out). */
-export function outline(state: EditorState): OutlineHeading[] {
+/**
+ * All the headings of the note, in order (empty ones left out). A long note may not be parsed to
+ * its end yet: the parser is given `timeout` ms more, then what there is is used.
+ */
+export function outline(state: EditorState, timeout = 50): OutlineHeading[] {
   const { doc } = state;
-  // A long note may not be parsed to its end yet: give it a moment, then use what there is.
-  const tree = ensureSyntaxTree(state, doc.length, 50);
+  const tree = ensureSyntaxTree(state, doc.length, timeout);
   if (!tree) return [];
   const headings: OutlineHeading[] = [];
   const firstText = doc.toString().search(/\S/);

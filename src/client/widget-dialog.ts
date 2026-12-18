@@ -29,7 +29,7 @@ import { foldChevron } from "./fold";
 import { suggestQuery } from "./query-suggest";
 import { fillWidgets } from "./widget-view";
 import { searchesTasks } from "../shared/query";
-import { widgetBlock, WIDGET_SETTINGS, writeInfo, type SettingSpec } from "../shared/widgets";
+import { MAX_COLUMNS, widgetBlock, WIDGET_SETTINGS, writeInfo, type SettingSpec } from "../shared/widgets";
 
 /** The widgets the dialog builds: a list block's body is its items, written in the note. */
 export const DIALOG_KINDS = ["query", "tags"] as const;
@@ -79,9 +79,9 @@ const PREVIEW_DELAY_MS = 300;
  * when they changed and where a row opens.
  */
 export function usefulSettings(kind: DialogKind, settings: Readonly<Record<string, string>>, body: string): Set<string> {
-  if (kind === "tags") return new Set(["title", "limit", "sort"]);
-  if (searchesTasks(body)) return new Set(["title", "limit", "open", "group"]);
-  const out = new Set(["title", "limit", "sort"]);
+  if (kind === "tags") return new Set(["title", "limit", "sort", "columns"]);
+  if (searchesTasks(body)) return new Set(["title", "limit", "open", "group", "columns"]);
+  const out = new Set(["title", "limit", "sort", "columns"]);
   const show = settings.show;
   if (show === "notes" || show === "files") out.add("show");
   if (show !== "files") out.add("changed").add("open");
@@ -211,6 +211,10 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
     ],
     t("widgetDialog.openHint"),
   );
+  // Columns: 1 to 4 (a query widget's default is 2; tags fit as many as they can without it).
+  const columnChoices = (unset: [string, string][]) => [...unset, ...Array.from({ length: MAX_COLUMNS }, (_, i): [string, string] => [String(i + 1), formatNumber(i + 1)])];
+  const columnsQuery = choiceGroup("columns", t("widget.columns"), columnChoices([]), t("widgetDialog.columnsHint"));
+  const columnsTags = choiceGroup("columns", t("widget.columns"), columnChoices([["", t("widget.columnsFit")]]), t("widgetDialog.columnsHint"));
   const rows = h("input", { type: "number", name: "limit", min: "1", inputmode: "numeric", class: "widget-rows-input" });
   const rowsUnit = h("span", {});
   rows.addEventListener("input", () => {
@@ -249,6 +253,8 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
       group.el,
       open.el,
       rowsField,
+      columnsQuery.el,
+      columnsTags.el,
     ),
     dropped,
   );
@@ -369,7 +375,9 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
     changed.el.hidden = !useful.has("changed");
     group.el.hidden = !useful.has("group");
     open.el.hidden = !useful.has("open");
-    for (const c of [show, sortQuery, sortTags, open, changed, group]) c.refresh();
+    columnsQuery.el.hidden = kind !== "query";
+    columnsTags.el.hidden = kind !== "tags";
+    for (const c of [show, sortQuery, sortTags, open, changed, group, columnsQuery, columnsTags]) c.refresh();
     // What the block had that is not a setting, or does nothing for this widget, goes on Update.
     const unused = Object.entries(initial.settings)
       .filter(([name]) => initial.kind === kind && !useful.has(name))

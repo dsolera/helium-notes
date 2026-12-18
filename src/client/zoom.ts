@@ -127,28 +127,56 @@ export function zoomableImages(root: HTMLElement): void {
     watchSize(img);
     // A lazy image's own size is known once loaded, when its box may not change (a width given).
     if (!img.complete) img.addEventListener("load", () => checkSize(img), { once: true });
+    else capImage(img);
   }
+}
+
+/** The most of the window's height an image in a note takes. */
+export const IMAGE_MAX_VH = 75;
+
+/**
+ * An image's `max-width`, from its own size: the column, its own width (not for SVG files, which
+ * stay sharp at any size), and the width at which it is 75% of the window's height, so a tall
+ * image is shrunk whole, keeping its shape (a `max-height` alone would squash one given a width).
+ */
+export function imageMaxWidth(width: number, height: number, svg: boolean): string {
+  const caps = ["100%"];
+  if (!svg) caps.push(`${width}px`);
+  if (height > 0) caps.push(`${+((IMAGE_MAX_VH * width) / height).toFixed(4)}vh`);
+  return caps.length === 1 ? "" : `min(${caps.join(", ")})`;
 }
 
 /**
  * Images in rendered Markdown (notes, their history, offline copies) are never drawn larger than
  * their own size, 100%: one CSS pixel for each of the file's pixels. styles.css shrinks them to
  * the column; a width written in the note (`![[photo.png|300]]`, `300x200`) may shrink one more,
- * but no longer enlarges a smaller image, which only blurs it. Set when each loads (its size is
- * known only then), from one listener for the whole app. Not SVG files: they stay sharp at any
- * size, and many have no size of their own.
+ * but no longer enlarges a smaller image, which only blurs it. Nor are they taller than 75% of the
+ * window (imageMaxWidth). Set when each loads (its size is known only then), from one listener for
+ * the whole app. SVG files may be enlarged: they stay sharp at any size, and many have no size of
+ * their own.
  */
 export function keepImagesAtOwnSize(): void {
   document.addEventListener(
     "load",
     (event) => {
       const img = event.target;
-      if (!(img instanceof HTMLImageElement) || !img.closest(".markdown") || !img.naturalWidth) return;
-      if (/\.svgz?(?:$|[?#&])/i.test(decodeURIComponent(img.src))) return;
-      img.style.maxWidth = `min(100%, ${img.naturalWidth}px)`;
+      if (img instanceof HTMLImageElement && img.closest(".markdown")) capImage(img);
     },
     true,
   );
+}
+
+/**
+ * Sets a loaded image's max-width (imageMaxWidth), and its Zoom holder's too: the holder is as
+ * wide as the image would be without a max-width in % (a width written in the note), so it would
+ * stay wider than a tall image narrowed to the window's height, its Zoom button away from it.
+ */
+function capImage(img: HTMLImageElement): void {
+  if (!img.naturalWidth) return;
+  const max = imageMaxWidth(img.naturalWidth, img.naturalHeight, /\.svgz?(?:$|[?#&])/i.test(decodeURIComponent(img.src)));
+  img.style.maxWidth = max;
+  const holder = img.parentElement;
+  if (holder?.classList.contains("zoomable-image")) holder.style.maxWidth = max;
 }
 
 /** Opens the viewer on an image or a diagram. */

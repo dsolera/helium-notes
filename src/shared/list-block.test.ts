@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { createParser, extractNote } from "./markdown-parse";
-import { applyListOp, parseListItems, parseListLine, parseListSettings, readListOp, shownOrder, type ListOp } from "./list-block";
+import { createItemParser, createParser, extractNote } from "./markdown-parse";
+import { applyListOp, parseListItems, parseListLine, parseListSettings, plainItemText, readListOp, shownOrder, type ListOp } from "./list-block";
 
 const md = createParser();
 const apply = (source: string, op: ListOp, block = 0) => applyListOp(md, source, block, op);
@@ -142,4 +142,34 @@ test("the index: a list block's items are the note's words, never tasks", () => 
   expect(note.tasks).toEqual([]);
   expect(note.attributes).toEqual([]);
   expect(note.tags).toEqual([]);
+});
+
+describe("inline formatting in items", () => {
+  const render = (text: string) => createItemParser().renderInline(text);
+
+  test("bold, italic, struck, code and highlight are drawn", () => {
+    expect(render("**Milk** and *eggs*, _fresh_")).toBe("<strong>Milk</strong> and <em>eggs</em>, <em>fresh</em>");
+    expect(render("~~Bread~~ `2 kg` ==now==")).toBe("<s>Bread</s> <code>2 kg</code> <mark>now</mark>");
+    expect(render("\\*not italic\\*")).toBe("*not italic*");
+  });
+
+  test("nothing else: no links, tags, attributes, HTML or headings", () => {
+    expect(render("[Shop](https://example.com) https://example.com [[Note]] #tag [due: 2026-12-24]")).toBe(
+      "[Shop](https://example.com) https://example.com [[Note]] #tag [due: 2026-12-24]",
+    );
+    expect(render('<b onclick="x()">Hi</b> & ![img](a.png)')).toBe("&lt;b onclick=&quot;x()&quot;&gt;Hi&lt;/b&gt; &amp; ![img](a.png)");
+  });
+
+  test("their text without the marks", () => {
+    expect(plainItemText("**Milk** and *eggs*, _fresh_")).toBe("Milk and eggs, fresh");
+    expect(plainItemText("~~Bread~~ `2 kg` ==now==")).toBe("Bread 2 kg now");
+    expect(plainItemText("snake_case 2*3 \\*star")).toBe("snake_case 2*3 *star");
+  });
+
+  test("sorted by name and found when added again without the marks", () => {
+    const items = parseListItems("- [ ] **Milk**\n- [ ] Apples\n- [ ] *Bananas*");
+    expect(shownOrder(items, "name").open).toEqual([1, 2, 0]);
+    const added = applyListOp(createParser(), "```list\n- [x] **Milk**\n```", 0, { op: "add", text: "milk" });
+    expect(added).toMatchObject({ ok: true, existing: true, content: "```list\n- [ ] **Milk**\n```" });
+  });
 });

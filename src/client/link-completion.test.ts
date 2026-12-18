@@ -3,7 +3,7 @@ import { CompletionContext } from "@codemirror/autocomplete";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
-import { linkBeforeCursor, linkChoice, linkCompletion, linkOptions } from "./link-completion";
+import { headingBeforeCursor, headingChoice, headingOptions, linkBeforeCursor, linkChoice, linkCompletion, linkOptions } from "./link-completion";
 import { Attribute, Embed, Hashtag, Highlight } from "./markdown-syntax";
 
 const extensions = markdown({ base: markdownLanguage, extensions: [Highlight, Hashtag, Attribute, Embed] });
@@ -117,4 +117,66 @@ test("the source offers the targets after [[, none elsewhere", async () => {
   const result = await ask("See [[‸");
   expect(result!.options.map((o) => o.label)).toContain("Garden plan");
   expect(await ask("See ‸")).toBe(null);
+});
+
+describe("headings after #", () => {
+  const heading = (doc: string) => {
+    const { state, pos } = stateAt(doc);
+    return headingBeforeCursor(state, pos);
+  };
+
+  test("after [[# and [[Note#, open or closed; not in embeds, escaped or code", () => {
+    expect(heading("See [[#‸")).toMatchObject({ target: "", typed: "", closed: false });
+    expect(heading("See [[#Rai‸")).toMatchObject({ target: "", typed: "Rai" });
+    expect(heading("See [[Garden plan#Be‸ds]] now")).toMatchObject({ target: "Garden plan", typed: "Be", closed: true });
+    expect(heading("[[Garden plan#Beds‸|the beds]]")).toMatchObject({ closed: true });
+    expect(heading("![[photo.png#‸")).toBe(null);
+    expect(heading("\\[[#‸")).toBe(null);
+    expect(heading("`[[#‸`")).toBe(null);
+    expect(heading("[[Garden plan|text#‸")).toBe(null);
+  });
+
+  test("each text once, in the note's order, without the title or text a link cannot hold", () => {
+    const options = headingOptions([
+      { level: 2, text: "Garden plan", line: 0, top: true },
+      { level: 3, text: "Raised beds", line: 2, top: false },
+      { level: 3, text: "Compost", line: 5, top: false },
+      { level: 4, text: "raised beds", line: 7, top: false },
+      { level: 3, text: "A | B", line: 9, top: false },
+    ]);
+    expect(options.map((o) => [o.label, o.detail])).toEqual([
+      ["Raised beds", "###"],
+      ["Compost", "###"],
+    ]);
+    expect(options[0]!.boost!).toBeGreaterThan(options[1]!.boost!);
+  });
+
+  test("choosing one writes its text and closes the link", () => {
+    const apply = (doc: string, label: string) => {
+      const { state, pos } = stateAt(doc);
+      const found = headingBeforeCursor(state, pos)!;
+      const next = state.update(headingChoice(state, label, found.from, pos)).state;
+      const text = next.doc.toString();
+      const at = next.selection.main.head;
+      return text.slice(0, at) + "^" + text.slice(at);
+    };
+    expect(apply("See [[#Ra‸", "Raised beds")).toBe("See [[#Raised beds]]^");
+    expect(apply("See [[Garden plan#Ra‸ds]] now", "Raised beds")).toBe("See [[Garden plan#Raised beds]]^ now");
+  });
+
+  test("the source offers this note's headings, and another's from the loader", async () => {
+    const asked: string[] = [];
+    const source = linkCompletion("Welcome", async () => TARGETS, async (path) => {
+      asked.push(path);
+      return [{ level: 2, text: "Next steps", line: 3, top: false }];
+    });
+    const ask = async (doc: string) => {
+      const { state, pos } = stateAt(doc);
+      return (await source(new CompletionContext(state, pos, false)))?.options.map((o) => o.label) ?? null;
+    };
+    expect(await ask("## Welcome\n\n### Getting started\n\nSee [[#‸")).toEqual(["Getting started"]);
+    expect(await ask("See [[Garden plan#‸")).toEqual(["Next steps"]);
+    expect(asked).toEqual(["projects/Garden plan"]);
+    expect(await ask("See [[Nowhere#‸")).toBe(null);
+  });
 });

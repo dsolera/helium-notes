@@ -4,12 +4,17 @@
  * typed. Each is written as its shortest link (shared/links.ts, as renaming writes them): its name,
  * with folders only when another note or file has the same name. An embed (`![[`) offers files
  * only, since notes cannot be embedded. Not in code, where `[[` is plain text.
+ *
+ * After `#` in a link (`[[#`, `[[Garden plan#`), the headings of that note are offered: this
+ * note's from the editor's syntax tree, another's read from the server when first asked for.
+ * Each is written as its text, which the link's section is found by (links.ts, headingSlug).
  */
 import type { Completion, CompletionContext, CompletionResult, CompletionSource } from "@codemirror/autocomplete";
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState, TransactionSpec } from "@codemirror/state";
 import { entryDate } from "../shared/journal";
-import { noteFolder, noteName, resolveEmbed, shortestWikilink } from "../shared/links";
+import { noteFolder, noteName, resolveEmbed, resolveWikilink, shortestWikilink } from "../shared/links";
+import { outline, type OutlineHeading } from "./editor-outline";
 
 /**
  * The notes (paths without `.md`), the other files (paths with their extension), and the journal
@@ -23,6 +28,10 @@ export interface LinkTargets {
 
 /** `[[` or `![[` and the target typed so far, right before the cursor: up to `|` or `#`. */
 const TYPED = /(!?)\[\[([^[\]|#\n]*)$/;
+/** `[[`, a note's target (none for this note) and `#`, then the heading typed so far, right before the cursor. */
+const TYPED_HEADING = /(!?)\[\[([^[\]|#\n]*)#([^[\]|\n]*)$/;
+/** The rest of a heading after the cursor. */
+const REST_HEADING = /^[^[\]|\n]*/;
 /** The rest of a target after the cursor, while editing one in the middle. */
 const REST = /^[^[\]|#\n]*/;
 /** Where `[[` is code, not a link. */
@@ -56,6 +65,69 @@ export function linkBeforeCursor(state: EditorState, pos: number): LinkTyping | 
   const next = after.slice(rest.length);
   const closed = next.startsWith("]]") || next.startsWith("|") || next.startsWith("#");
   return { from, to: closed ? pos + rest.length : pos, typed: m[2]!, embed: m[1] === "!", closed };
+}
+
+/** A heading being typed in a link: where it starts and ends, the note's target ("" for this note), and what is typed. */
+export interface HeadingTyping {
+  from: number;
+  to: number;
+  target: string;
+  typed: string;
+  /** Whether `]]` (or `|`) already follows the heading, so none is added. */
+  closed: boolean;
+}
+
+/** Whether the link starting at `from` (after its `[[`) is in code, where `[[` is text. */
+function inCode(state: EditorState, from: number): boolean {
+  for (let node: ReturnType<ReturnType<typeof syntaxTree>["resolveInner"]> | null = syntaxTree(state).resolveInner(from, -1); node; node = node.parent) {
+    if (CODE.has(node.name)) return true;
+  }
+  return false;
+}
+
+/** The heading the cursor is in, after `[[#` or `[[Note#`; null elsewhere, and in an embed. */
+export function headingBeforeCursor(state: EditorState, pos: number): HeadingTyping | null {
+  const line = state.doc.lineAt(pos);
+  const before = state.sliceDoc(line.from, pos);
+  const m = TYPED_HEADING.exec(before);
+  if (!m || m[1]) return null;
+  const start = before.length - m[0].length;
+  if (start > 0 && before[start - 1] === "\\") return null;
+  if (inCode(state, line.from + start + 2)) return null;
+  const from = pos - m[3]!.length;
+  const after = state.sliceDoc(pos, line.to);
+  const rest = REST_HEADING.exec(after)![0];
+  const next = after.slice(rest.length);
+  const closed = next.startsWith("]]") || next.startsWith("|");
+  return { from, to: closed ? pos + rest.length : pos, target: m[2]!.trim(), typed: m[3]!, closed };
+}
+
+/**
+ * The headings offered, in the note's order: each text once (a second heading with the same text
+ * cannot be linked to by it), not the note's title (its first line) nor those a link cannot hold
+ * (`]]`, `|`), with their level as the detail.
+ */
+export function headingOptions(headings: readonly OutlineHeading[]): Completion[] {
+  const seen = new Set<string>();
+  const options: Completion[] = [];
+  for (const heading of headings) {
+    const key = heading.text.toLowerCase();
+    if (heading.top || seen.has(key) || /\]\]|\|/.test(heading.text)) continue;
+    seen.add(key);
+    // Equal matches in the note's order, not by name: a fraction only breaks ties.
+    options.push({ label: heading.text, detail: "#".repeat(heading.level), type: "heading", boost: -Math.min(options.length, 999) / 1000 });
+  }
+  return options;
+}
+
+/** Writes the chosen heading in place of what was typed, closing the link with `]]` when it is open, the cursor after it. */
+export function headingChoice(state: EditorState, label: string, from: number, to: number): TransactionSpec {
+  const now = headingBeforeCursor(state, to);
+  const closed = now?.closed ?? false;
+  const end = closed ? Math.max(to, now!.to) : to;
+  const insert = label + (closed ? "" : "]]");
+  const skip = closed && state.sliceDoc(end, end + 2) === "]]" ? 2 : 0;
+  return { changes: { from, to: end, insert }, selection: { anchor: from + insert.length + skip }, userEvent: "input.complete" };
 }
 
 /**
@@ -104,13 +176,34 @@ export function linkChoice(state: EditorState, label: string, from: number, to: 
  * when offline), filtered by CodeMirror as more is typed. Choosing one writes it and closes the
  * link (`]]`) when it is not closed yet, the cursor after it.
  */
-export function linkCompletion(path: string, load: () => Promise<LinkTargets>): CompletionSource {
+export function linkCompletion(
+  path: string,
+  load: () => Promise<LinkTargets>,
+  /** Another note's headings (none when it cannot be read). */
+  noteHeadings: (path: string) => Promise<readonly OutlineHeading[]> = async () => [],
+): CompletionSource {
   let targets: Promise<LinkTargets | null> | null = null;
+  const loadTargets = () => (targets ??= load().catch(() => ((targets = null), null)));
   return async (context: CompletionContext): Promise<CompletionResult | null> => {
+    const heading = headingBeforeCursor(context.state, context.pos);
+    if (heading) {
+      let headings: readonly OutlineHeading[];
+      if (!heading.target) headings = outline(context.state);
+      else {
+        const loaded = await loadTargets();
+        const note = loaded && resolveWikilink(heading.target, path, loaded.notes);
+        if (!note?.exists) return null;
+        headings = note.path === path ? outline(context.state) : await noteHeadings(note.path);
+      }
+      const options = headingOptions(headings).map(
+        (option): Completion => ({ ...option, apply: (view, completion, from, to) => view.dispatch(headingChoice(view.state, completion.label, from, to)) }),
+      );
+      if (!options.length) return null;
+      return { from: heading.from, to: context.pos, options, validFor: /^[^[\]|\n]*$/ };
+    }
     const found = linkBeforeCursor(context.state, context.pos);
     if (!found) return null;
-    targets ??= load().catch(() => ((targets = null), null));
-    const loaded = await targets;
+    const loaded = await loadTargets();
     if (!loaded) return null;
     const options = linkOptions(loaded, path, found.embed).map(
       (option): Completion => ({

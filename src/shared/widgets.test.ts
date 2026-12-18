@@ -14,13 +14,13 @@ describe("query widgets", () => {
 
   test("the query from the body, defaults for the rest", () => {
     expect(parseWidget("query", "is:open\n  due<=today+7\n\n")).toEqual({
-      widget: { query: "is:open due<=today+7", title: null, limit: 10, show: null, sort: null, open: "top", changed: false, group: null },
+      widget: { query: "is:open due<=today+7", title: null, limit: 10, show: null, sort: null, open: "top", changed: false, group: null, columns: 2 },
     });
   });
 
   test("settings, quoted or not", () => {
     expect(parseWidget('query title="This week" limit=5 show=tasks sort=modified open=line', "is:open")).toEqual({
-      widget: { query: "is:open", title: "This week", limit: 5, show: "tasks", sort: "modified", open: "line", changed: true, group: null },
+      widget: { query: "is:open", title: "This week", limit: 5, show: "tasks", sort: "modified", open: "line", changed: true, group: null, columns: 2 },
     });
     expect(parseWidget("query limit=500", "#x")).toMatchObject({ widget: { limit: 100 } });
     expect(parseWidget('query title=""', "#x")).toMatchObject({ widget: { title: null } });
@@ -30,6 +30,15 @@ describe("query widgets", () => {
     expect(parseWidget("query", "is:open")).toMatchObject({ widget: { group: null } });
     expect(parseWidget("query group=note", "is:open")).toMatchObject({ widget: { group: "note" } });
     expect(parseWidget("query group=folder", "is:open")).toEqual({ error: "group must be note" });
+  });
+
+  test("columns=1…4 on a computer, 2 without it; others refused", () => {
+    expect(parseWidget("query columns=3", "#x")).toMatchObject({ widget: { columns: 3 } });
+    expect(parseWidget("query columns=1", "#x")).toMatchObject({ widget: { columns: 1 } });
+    expect(parseWidget("query columns=5", "#x")).toEqual({ error: "columns must be 1, 2, 3 or 4" });
+    expect(parseTagsWidget("tags columns=4", "")).toMatchObject({ widget: { columns: 4 } });
+    expect(writeInfo("query", { columns: "2" })).toBe("query");
+    expect(writeInfo("tags", { columns: "2" })).toBe("tags columns=2");
   });
 
   test("when notes last changed: shown when sorted by it, unless changed= says otherwise", () => {
@@ -49,9 +58,9 @@ describe("query widgets", () => {
 
 describe("tags widgets", () => {
   test("defaults, settings, and tags to include or leave out", () => {
-    expect(parseTagsWidget("tags", "")).toEqual({ widget: { title: null, limit: 20, sort: "count", include: [], exclude: [] } });
+    expect(parseTagsWidget("tags", "")).toEqual({ widget: { title: null, limit: 20, sort: "count", include: [], exclude: [], columns: null } });
     expect(parseTagsWidget('tags title="Topics" limit=5 sort=name', "  #Garden/Veg/\n")).toEqual({
-      widget: { title: "Topics", limit: 5, sort: "name", include: ["garden/veg"], exclude: [] },
+      widget: { title: "Topics", limit: 5, sort: "name", include: ["garden/veg"], exclude: [], columns: null },
     });
     expect(parseTagsWidget("tags", "garden")).toMatchObject({ widget: { include: ["garden"] } });
     expect(parseTagsWidget("tags", "#garden #Work\n-#garden/archive, -journal #garden")).toMatchObject({
@@ -130,8 +139,8 @@ describe("the settings' one description", () => {
   });
 
   test("Help's lines", () => {
-    expect(WIDGET_SETTINGS.query.map(settingExample)).toEqual(['title="This week"', "limit=10", "show=notes|tasks|files", "sort=relevance|name|modified", "open=top|line", "changed=yes|no", "group=note"]);
-    expect(WIDGET_SETTINGS.tags.map(settingExample)).toEqual(['title="Tags"', "limit=20", "sort=count|name"]);
+    expect(WIDGET_SETTINGS.query.map(settingExample)).toEqual(['title="This week"', "limit=10", "show=notes|tasks|files", "sort=relevance|name|modified", "open=top|line", "changed=yes|no", "group=note", "columns=1|2|3|4"]);
+    expect(WIDGET_SETTINGS.tags.map(settingExample)).toEqual(['title="Tags"', "limit=20", "sort=count|name", "columns=1|2|3|4"]);
   });
 
   test("only the settings written, checked, the last one winning", () => {
@@ -139,7 +148,7 @@ describe("the settings' one description", () => {
     expect(readSettings("query", "query limit=500")).toEqual({ settings: { limit: "100" } });
     expect(readSettings("query", "query open=top")).toEqual({ settings: { open: "top" } });
     expect(readSettings("query", "query")).toEqual({ settings: {} });
-    expect(readSettings("query", "query colour=red")).toEqual({ error: "Unknown setting: colour (title, limit, show, sort, open, changed, group)" });
+    expect(readSettings("query", "query colour=red")).toEqual({ error: "Unknown setting: colour (title, limit, show, sort, open, changed, group, columns)" });
     expect(readSettings("query", "query show=all")).toEqual({ error: "show must be notes, tasks or files" });
     expect(readSettings("tags", "tags limit=1.5")).toEqual({ error: "limit must be a whole number from 1 to 100" });
     expect(readSettings("tags", "tags show=notes")).toHaveProperty("error");

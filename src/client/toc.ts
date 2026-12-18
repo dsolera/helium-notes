@@ -1,5 +1,7 @@
 import { t } from "../shared/i18n";
+import { readCookie, writeCookie } from "./device-cookie";
 import { h } from "./dom";
+import { icon } from "./header";
 import { headingSlug } from "../shared/links";
 import type { Editor } from "./editor";
 import { uniqueAnchor } from "./markdown";
@@ -14,6 +16,11 @@ import { uniqueAnchor } from "./markdown";
  * "Table of contents while editing") the same table lists the headings of the text being written,
  * and choosing one scrolls the editor to its line. Where the headings come from, and how to get
  * to one, is a TocSource.
+ *
+ * With a mouse, the list can be pinned (decisions.md, "Pinning the table of contents"): it then
+ * stays open beside the note, in the margin right of the text column, instead of the dashes.
+ * Only while that margin is wide enough (canPin); per device (a cookie); a narrower window shows
+ * the dashes again, and the list pinned once there is room.
  */
 
 /** A heading of the note, as the table of contents lists it. */
@@ -163,6 +170,28 @@ export interface Toc {
  */
 const RAIL_BELOW_TOP_BAR = 22;
 
+/** The cookie that keeps the list pinned on this device. */
+export const PIN_COOKIE = "markling-toc";
+/** The narrowest margin right of the text column the list is pinned in, in rem. */
+export const PIN_ROOM_REM = 15;
+/** The widest the pinned list gets, in rem, and the space on each side of it. */
+const PIN_WIDTH_REM = 22;
+const PIN_GAP_REM = 1;
+
+/**
+ * Where the pinned list goes and how wide it is, in px, from the text column's right edge and the
+ * window's width; null when the margin is narrower than PIN_ROOM_REM.
+ */
+export function pinnedPlace(columnRight: number, windowWidth: number, rem: number): { left: number; width: number } | null {
+  const room = windowWidth - columnRight;
+  if (room < PIN_ROOM_REM * rem) return null;
+  return { left: columnRight + PIN_GAP_REM * rem, width: Math.min(PIN_WIDTH_REM * rem, room - 2 * PIN_GAP_REM * rem) };
+}
+
+/** A pushpin, Markling's own line icon (decisions.md, "Interface icons"). */
+const PIN_ICON =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8"/><path d="M9.5 3v6.5L6 14h12l-3.5-4.5V3"/><path d="M12 14v7"/></svg>';
+
 /** How long the dashes stay after scrolling stops, on touch screens. */
 const SHOW_AFTER_SCROLL_MS = 1500;
 /** How long the list stays open after the pointer leaves it, so it does not flicker. */
@@ -185,6 +214,8 @@ export function createToc(source: TocSource, container: HTMLElement, topBarBotto
     "aria-expanded": "false",
     "aria-haspopup": "true",
   });
+  const pin = h("button", { type: "button", class: "toc-pin", "aria-pressed": "false", onclick: () => setPinned(!wantPinned) }, icon(PIN_ICON));
+  const head = h("div", { class: "toc-head", hidden: true }, h("span", {}, t("toc.contents")), pin);
   const panel = h("div", { class: "toc-panel", hidden: true });
   const nav = h("nav", { class: "toc", "aria-label": t("toc.contents"), hidden: true }, rail, panel);
   container.append(nav);
@@ -197,6 +228,9 @@ export function createToc(source: TocSource, container: HTMLElement, topBarBotto
   let closeTimer = 0;
   let scrollTimer = 0;
   let frame = 0;
+  /** Whether the list is pinned on this device, and whether it is now (with a mouse, and room for it). */
+  let wantPinned = readCookie(PIN_COOKIE) === "pinned";
+  let pinned = false;
 
   function build(): void {
     const next = tocEntries(source.headings());
@@ -207,7 +241,7 @@ export function createToc(source: TocSource, container: HTMLElement, topBarBotto
     rail.style.setProperty("--toc-count", String(entries.length));
     rail.replaceChildren(...entries.map((e) => h("span", { class: "toc-dash", "data-depth": e.depth })));
     links = entries.map((e) => tocLink(e));
-    panel.replaceChildren(...links);
+    panel.replaceChildren(head, ...links);
     current = -1;
     update();
   }
@@ -238,6 +272,7 @@ export function createToc(source: TocSource, container: HTMLElement, topBarBotto
   function update(): void {
     frame = 0;
     nav.style.setProperty("--toc-top", `${topBarBottom() + RAIL_BELOW_TOP_BAR}px`);
+    place();
     const tops = source.tops();
     const entryTops = entries.map((e) => tops[e.at]!);
     const scrolled = source.scrolled();
@@ -260,6 +295,46 @@ export function createToc(source: TocSource, container: HTMLElement, topBarBotto
       if (i === current) link.setAttribute("aria-current", "location");
       else link.removeAttribute("aria-current");
     });
+    // Pinned, the list follows the reading, as the dashes do: its own scrolling only (scrollIntoView
+    // could stop the page's smooth scroll to a heading).
+    const link = links[current];
+    if (pinned && !nav.hidden && link) {
+      if (link.offsetTop < panel.scrollTop) panel.scrollTop = link.offsetTop;
+      else if (link.offsetTop + link.offsetHeight > panel.scrollTop + panel.clientHeight) panel.scrollTop = link.offsetTop + link.offsetHeight - panel.clientHeight;
+    }
+  }
+
+  /**
+   * Pins the list beside the note, or puts the dashes back: pinned when it is wanted and there is
+   * room for it (with a mouse only). The pin is offered only where the list could be pinned.
+   */
+  function place(): void {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const spot = hover.matches ? pinnedPlace(container.getBoundingClientRect().right, document.documentElement.clientWidth, rem) : null;
+    head.hidden = !spot;
+    const next = wantPinned && spot !== null;
+    if (spot) {
+      nav.style.setProperty("--toc-left", `${spot.left}px`);
+      nav.style.setProperty("--toc-width", `${spot.width}px`);
+    }
+    if (next === pinned) return;
+    pinned = next;
+    nav.classList.toggle("is-pinned", pinned);
+    rail.hidden = pinned;
+    clearTimeout(closeTimer);
+    panel.hidden = !pinned;
+    rail.setAttribute("aria-expanded", String(pinned));
+  }
+
+  function setPinned(on: boolean): void {
+    wantPinned = on;
+    writeCookie(PIN_COOKIE, on ? "pinned" : null);
+    pin.setAttribute("aria-pressed", String(on));
+    const label = on ? t("toc.unpin") : t("toc.pin");
+    pin.setAttribute("aria-label", label);
+    pin.title = label;
+    place();
+    if (!on && !nav.matches(":hover")) close(false);
   }
 
   function onScroll(): void {
@@ -283,6 +358,7 @@ export function createToc(source: TocSource, container: HTMLElement, topBarBotto
 
   function close(delayed: boolean): void {
     clearTimeout(closeTimer);
+    if (pinned) return;
     const shut = () => {
       panel.hidden = true;
       rail.setAttribute("aria-expanded", "false");
@@ -324,7 +400,7 @@ export function createToc(source: TocSource, container: HTMLElement, topBarBotto
     if (!nav.contains(event.relatedTarget as Node | null) && !nav.matches(":hover")) close(false);
   });
   nav.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !panel.hidden) {
+    if (event.key === "Escape" && !panel.hidden && !pinned) {
       event.preventDefault();
       close(false);
       rail.focus();
@@ -353,6 +429,7 @@ export function createToc(source: TocSource, container: HTMLElement, topBarBotto
     rebuild = window.setTimeout(build, 100);
   };
   const unwatch = source.watch?.(refresh);
+  setPinned(wantPinned);
   build();
 
   return {
