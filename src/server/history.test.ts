@@ -312,10 +312,14 @@ describe("the bin", () => {
     clock += 11 * MINUTE;
     await save("Projects/New one", "b\n");
     clock += 31 * DAY;
+    const lines: string[] = [];
+    store = new NoteStore(dataDir, index, undefined, { now: () => clock, log: (m) => lines.push(m) });
     await store.maintain();
     expect(deleted.ok && (await store.binList()).entries).toEqual([]);
     // Both older than a day, in different hours of the same day: the later one kept.
     expect((await versions("Projects/New one")).map((v) => v.content)).toEqual(["b\n"]);
+    // The log names the notes thinned, with how many versions each lost.
+    expect(lines).toContain("History: 1 earlier version thinned out: Projects/New one (1)");
   });
 });
 

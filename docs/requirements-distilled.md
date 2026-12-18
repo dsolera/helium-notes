@@ -139,7 +139,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Security events in the log (built)
 
-52. The server's log names, with the device and client address: wrong passwords and setup codes (and when further attempts are held back), also where the password is asked again; logins, logouts, devices ended, password changes; tokens made, revoked or refused (unknown, expired, other interface), apps disconnected, MCP/REST turned on or off; everything deleted for good (bin entries by hand or expired, orphan histories, a history version, a discarded new note, a template); ZIP downloads and imports. Never a secret or a note's text. Built (0.106.0).
+52. The server's log names, with the device and client address: wrong passwords and setup codes (and when further attempts are held back), also where the password is asked again; logins, logouts, devices ended, password changes; tokens made, revoked or refused (unknown, expired, other interface), apps disconnected, MCP/REST turned on or off; everything deleted for good (bin entries by hand or expired, orphan histories, a history version, versions thinned (by note), a discarded new note, a template); ZIP downloads and imports. Never a secret or a note's text. Built (0.106.0).
 
 ### Appearance (built)
 

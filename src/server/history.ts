@@ -375,16 +375,20 @@ export class History {
     const now = this.now();
     const openFiles = new Set([...this.open.values()].map((o) => o.file));
     let deleted = 0;
+    const thinnedPaths: string[] = [];
     for (const path of await this.paths()) {
       const folder = this.folder(path);
       const versions = await listVersions(folder);
       const kept = thinned(versions, now, historyMaxAgeMs, await live(path));
+      let fromThis = 0;
       for (const v of versions) {
         const file = join(folder, v.id);
         if (kept.has(v.id) || openFiles.has(file)) continue;
         await rm(file, { force: true });
-        deleted++;
+        fromThis++;
       }
+      if (fromThis) thinnedPaths.push(`${path} (${fromThis})`);
+      deleted += fromThis;
       if (kept.size < versions.length) {
         this.latest.delete(path);
         if (!(await readdir(folder).catch(() => [])).length) {
@@ -393,7 +397,10 @@ export class History {
         }
       }
     }
-    if (deleted) this.options.log?.(`History: ${deleted} earlier version${deleted === 1 ? "" : "s"} thinned out`);
+    if (deleted) {
+      const shown = thinnedPaths.length > 10 ? [...thinnedPaths.slice(0, 10), `${thinnedPaths.length - 10} more notes`] : thinnedPaths;
+      this.options.log?.(`History: ${deleted} earlier version${deleted === 1 ? "" : "s"} thinned out: ${shown.join(", ")}`);
+    }
     return deleted;
   }
 
