@@ -4,21 +4,33 @@ import { belowFold, currentIndex, pinnedPlace, tocEntries, type TocHeading } fro
 const heading = (level: number, text: string): TocHeading => ({ level, text, anchor: text.toLowerCase() });
 
 describe("table of contents entries", () => {
-  test("leave out the note's title and indent by level", () => {
+  test("list the note's title at the outer level, the rest one in", () => {
     const entries = tocEntries([heading(1, "Plan"), heading(2, "Layout"), heading(3, "Beds"), heading(2, "Soil")]);
-    expect(entries.map((e) => [e.text, e.depth])).toEqual([
-      ["Layout", 0],
-      ["Beds", 1],
-      ["Soil", 0],
+    expect(entries.map((e) => [e.text, e.depth, e.at])).toEqual([
+      ["Plan", 0, 0],
+      ["Layout", 1, 1],
+      ["Beds", 2, 2],
+      ["Soil", 1, 3],
     ]);
   });
 
-  test("the title at the top goes even with other # headings", () => {
+  test("the title at the top stays apart even with other # headings", () => {
     const entries = tocEntries([{ ...heading(1, "Plan"), top: true }, heading(2, "A"), heading(1, "B"), heading(2, "C")]);
     expect(entries.map((e) => [e.text, e.depth])).toEqual([
+      ["Plan", 0],
+      ["A", 2],
+      ["B", 1],
+      ["C", 2],
+    ]);
+  });
+
+  test("three levels besides the title", () => {
+    const entries = tocEntries([heading(1, "Plan"), heading(2, "A"), heading(3, "B"), heading(4, "C"), heading(5, "D")]);
+    expect(entries.map((e) => [e.text, e.depth])).toEqual([
+      ["Plan", 0],
       ["A", 1],
-      ["B", 0],
-      ["C", 1],
+      ["B", 2],
+      ["C", 3],
     ]);
   });
 
@@ -41,8 +53,8 @@ describe("table of contents entries", () => {
     ]);
   });
 
-  test("from two headings, the title left out", () => {
-    expect(tocEntries([heading(1, "Plan"), heading(2, "A"), heading(2, "B")]).map((e) => e.text)).toEqual(["A", "B"]);
+  test("from two headings besides the title", () => {
+    expect(tocEntries([heading(1, "Plan"), heading(2, "A"), heading(2, "B")]).map((e) => e.text)).toEqual(["Plan", "A", "B"]);
     expect(tocEntries([heading(2, "A"), heading(2, "B")]).map((e) => e.text)).toEqual(["A", "B"]);
   });
 
@@ -85,9 +97,10 @@ describe("the heading marked", () => {
 });
 
 describe("entries keep their place among all the headings", () => {
-  test("`at` counts the title and the headings left out", () => {
+  test("`at` counts the headings left out", () => {
     const entries = tocEntries([{ ...heading(1, "Plan"), top: true }, heading(2, "A"), heading(3, "B"), heading(5, "D"), heading(6, "too deep"), heading(3, "C")]);
     expect(entries.map((e) => [e.text, e.at])).toEqual([
+      ["Plan", 0],
       ["A", 1],
       ["B", 2],
       ["D", 3],

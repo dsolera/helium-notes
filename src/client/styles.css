@@ -5117,6 +5117,11 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   width: 5px;
 }
 
+/* A fourth level only under a `#` title (toc.ts, tocEntries). */
+.toc-dash[data-depth="3"]::before {
+  width: 3px;
+}
+
 .toc-dash.is-current::before {
   background: var(--accent);
 }
@@ -5147,6 +5152,10 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
 
   .toc-dash[data-depth="2"]::before {
     width: 7px;
+  }
+
+  .toc-dash[data-depth="3"]::before {
+    width: 4px;
   }
 
   .toc-rail {
@@ -5195,6 +5204,10 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
 
 .toc-link[data-depth="2"] {
   --toc-indent: 4ch;
+}
+
+.toc-link[data-depth="3"] {
+  --toc-indent: 6ch;
 }
 
 .toc-link[aria-current="location"] {

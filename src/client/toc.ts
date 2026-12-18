@@ -32,7 +32,7 @@ export interface TocHeading {
   top?: boolean;
 }
 
-/** A listed heading and how far it is indented: 0, 1 or 2; `at` is its place among all the headings. */
+/** A listed heading and how far it is indented: 0 to 3; `at` is its place among all the headings. */
 export interface TocEntry extends TocHeading {
   depth: number;
   at: number;
@@ -54,18 +54,21 @@ export function belowFold(tops: readonly number[], windowHeight: number): boolea
 }
 
 /**
- * The headings listed: not the note's title (a first heading that is a `#`, at the top of the
- * note or its only one), and only the
- * three highest levels left, indented by rank, so a note with `##` and `####` only indents once.
- * Empty below TOC_MIN.
+ * The headings listed: every one, the note's `#` title too (a first heading that is a `#`, at the
+ * top of the note or its only one), but counted apart: of the others, the three highest levels,
+ * indented by rank, so a note with `##` and `####` only indents once, and none below TOC_MIN of
+ * them, so a title and one section make no table. The title is at the outer level, the others one
+ * in (depth 1 to 3).
  */
 export function tocEntries(headings: readonly TocHeading[]): TocEntry[] {
   const first = headings[0];
   const titled = first?.level === 1 && (first.top || headings.filter((x) => x.level === 1).length === 1);
   const rest = headings.map((x, at) => ({ ...x, at })).slice(titled ? 1 : 0);
   const levels = [...new Set(rest.map((x) => x.level))].sort((a, b) => a - b).slice(0, 3);
-  const entries = rest.filter((x) => levels.includes(x.level)).map((x) => ({ ...x, depth: levels.indexOf(x.level) }));
-  return entries.length >= TOC_MIN ? entries : [];
+  const shift = titled ? 1 : 0;
+  const entries = rest.filter((x) => levels.includes(x.level)).map((x) => ({ ...x, depth: levels.indexOf(x.level) + shift }));
+  if (entries.length < TOC_MIN) return [];
+  return titled ? [{ ...first, at: 0, depth: 0 }, ...entries] : entries;
 }
 
 /**
