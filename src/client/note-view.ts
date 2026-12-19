@@ -485,7 +485,12 @@ export function noteView(path: string, ctx: ViewContext): View {
     banner.replaceChildren();
     setBody(kept);
     const draft = drafts.get(path);
-    if (draft && draft.content !== note.content) offerDraft(draft);
+    const offered = !!draft && draft.content !== note.content;
+    if (offered) offerDraft(draft);
+    // Asked to edit (Today, New note): in the editor at once, as online, unless edits kept here
+    // are offered first (restoring them opens it).
+    const editing = takeEditRequest(path);
+    if (editing && !offered) void edit(note.content, note.version, note.content);
     return true;
   }
 
@@ -500,16 +505,20 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (closed || (state !== "draft" && state !== "new")) return false;
     offline = true;
     note = null;
+    takeEditRequest(path); // It opens in the editor anyway.
     const draft = drafts.get(path);
     if (state === "draft" && draft) {
       void edit(draft.content, null, null, true);
       return true;
     }
     const journalFolder = knownJournal()?.folder;
-    const text = await offlineNoteText(name, null, journalFolder ? entryDate(path, journalFolder) : null);
+    const day = journalFolder ? entryDate(path, journalFolder) : null;
+    const text = await offlineNoteText(name, null, day);
     if (closed) return true;
     blank = text;
-    void edit(text, null, text, true);
+    // A journal entry is kept at once with its template, as online it is saved at once (the day
+    // has its entry even when nothing is typed); Discard drops it.
+    void edit(text, null, day ? null : text, true);
     return true;
   }
 

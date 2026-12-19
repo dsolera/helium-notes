@@ -45,8 +45,37 @@ export function onLanguageChanged(run: () => void): void {
   languageChanged = run;
 }
 
-/** The last answer, for the Today button's highlight, and if the server cannot be asked. */
-let known: JournalInfo | null = null;
+/**
+ * The journal folder as last answered, kept on this device (localStorage, cleared by the session
+ * wipe), so Today works offline after the app was closed (Requirements: 25, 34).
+ */
+const FOLDER_KEY = "markling:journal-folder";
+
+function storedFolder(): string | null | undefined {
+  try {
+    const raw = localStorage.getItem(FOLDER_KEY);
+    return raw === null ? undefined : (JSON.parse(raw) as string | null);
+  } catch {
+    return undefined;
+  }
+}
+
+function storeFolder(folder: string | null): void {
+  try {
+    localStorage.setItem(FOLDER_KEY, JSON.stringify(folder));
+  } catch {
+    // Storage unavailable: Today offline only within this page.
+  }
+}
+
+/**
+ * The last answer, for the Today button's highlight, and if the server cannot be asked; at first
+ * the folder kept on this device, with this device's date, until the server answers.
+ */
+let known: JournalInfo | null = (() => {
+  const folder = storedFolder();
+  return folder === undefined ? null : { folder, today: localDate(new Date()) };
+})();
 
 /** Today's entry path, as far as already known (no request): null before the first answer, or when off. */
 export function knownTodayPath(): string | null {
@@ -66,6 +95,9 @@ export function journalKnownOn(): boolean {
   return Boolean(known?.folder);
 }
 
+// The buttons of the first page follow the folder kept on the device, before the server answers.
+if (typeof document !== "undefined") queueMicrotask(() => reflect());
+
 /**
  * Shows or hides what only makes sense with a journal (Today, the menu's Journal: `.needs-journal`),
  * through a class on the page's root, so the buttons already on screen follow at once.
@@ -75,13 +107,15 @@ function reflect(): void {
 }
 
 /**
- * Asks the server for the journal folder and today's date. Offline, the last answer (off when
- * there was none) with this device's date: the note then reports that it cannot be loaded.
+ * Asks the server for the journal folder and today's date. Offline, the last answer (kept on the
+ * device; off when there was none) with this device's date: Today opens that entry as any note
+ * offline (note-view.ts: its kept copy, or a new entry from the journal template kept here).
  * Run at every navigation (main.ts), so a change to config.yaml shows without a reload.
  */
 export async function journalInfo(): Promise<JournalInfo> {
   try {
     known = await api<JournalInfo>("GET", "/api/journal");
+    storeFolder(known.folder);
     setMapsUrl(known.maps);
     setDiagramsOn(known.mermaid);
     setMathOn(known.math);

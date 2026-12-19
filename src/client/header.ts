@@ -101,7 +101,7 @@ export interface HeaderOptions {
   onToday?: () => void;
   /**
    * Without a session because the server cannot be reached, on a device that had one: Home,
-   * Search and New note stay (notes are read, listed and created offline, Requirements: 34).
+   * Search, New note and Today stay (notes are read, listed and created offline, Requirements: 34).
    */
   offline?: boolean;
 }
@@ -131,8 +131,8 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
       : title,
   );
   // Without a session (setup, login): no menu or navigation, only the screen's own buttons.
-  // Offline on a device that had one, Home, Search and New note stay (below; on phones in the
-  // bottom bar), but not Today or the menu, which need the server.
+  // Offline on a device that had one, Home, Search, New note and Today stay (below; on phones in
+  // the bottom bar), but not the menu, whose pages need the server.
   if (!signedIn && !offline) return h("header", { class: "topbar" }, h("div", { class: "topbar-row" }, heading, ...actions));
   const online = signedIn;
 
@@ -216,8 +216,7 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
           { type: "button", class: "icon-button nav-button", "aria-label": t("nav.newNote"), title: t("nav.newNote"), onclick: onNewNote },
           icon(NEW_ICON),
         ),
-      online &&
-        onToday &&
+      onToday &&
         h(
           "button",
           {
@@ -320,7 +319,7 @@ function helpItem(): HTMLButtonElement {
  * the same buttons are in the top bar), while a note is edited (the formatting toolbar takes its
  * place) and while the on-screen keyboard is open (keyboard.ts). Opens the same menu as the top bar's.
  */
-/** `offline`: Home, Search and New note only (Today and the menu need the server; header). */
+/** `offline`: no menu, which needs the server (header). */
 export function bottomBar({ onNewNote, onToday, offline = false }: { onNewNote: () => void; onToday: () => void; offline?: boolean }): HTMLElement {
   const named = (label: string) => ({ "aria-label": label, title: label });
   return h(
@@ -329,7 +328,7 @@ export function bottomBar({ onNewNote, onToday, offline = false }: { onNewNote: 
     h("a", { href: "/", "data-nav": true, "aria-current": location.pathname === "/" && "page", ...named(t("nav.home")) }, icon(HOME_ICON)),
     h("a", { href: "/search", "data-nav": true, "aria-current": location.pathname === "/search" && "page", ...named(t("nav.search")) }, icon(SEARCH_ICON)),
     h("button", { type: "button", onclick: onNewNote, ...named(t("nav.newNote")) }, icon(NEW_ICON)),
-    !offline && h("button", { type: "button", class: "needs-journal", onclick: onToday, "aria-current": showingToday() && "page", ...named(t("nav.today")) }, icon(todayIcon())),
+    h("button", { type: "button", class: "needs-journal", onclick: onToday, "aria-current": showingToday() && "page", ...named(t("nav.today")) }, icon(todayIcon())),
     !offline && h("button", { type: "button", class: "menu-button", popovertarget: "main-menu", "aria-haspopup": "menu", ...named(t("nav.menu")) }, icon(MENU_ICON)),
   );
 }
