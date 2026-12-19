@@ -1,17 +1,17 @@
 /**
  * The interface's languages (Requirements: 54): those with a catalog, each named in its own
- * language for the Settings page. `appearance.language` is a language tag (`it`, `fr`, `en-GB`): the
+ * language for the Settings page. `appearance.language` is a language tag (`it`, `es`, `fr`, `en-GB`): the
  * text comes from its language's catalog, the local forms of dates and numbers from the whole tag.
  * A translation is loaded only when used (its own chunk in the browser).
  */
 import en from "./en";
 import type { Message, Plural, Translation } from "./index";
 
-export const LANGUAGES = ["en", "fr", "it"] as const;
+export const LANGUAGES = ["en", "es", "fr", "it"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 /** Each language's name, in itself. */
-export const LANGUAGE_NAMES: Record<Language, string> = { en: "English", fr: "Français", it: "Italiano" };
+export const LANGUAGE_NAMES: Record<Language, string> = { en: "English", es: "Español", fr: "Français", it: "Italiano" };
 
 /**
  * The pseudo-language, for checking the interface (docs/dev-environment.md): English made
@@ -40,6 +40,8 @@ export function validLanguage(value: unknown): string | null {
 export async function loadTranslation(tag: string): Promise<Partial<Translation>> {
   if (tag === PSEUDO) return pseudoTranslation();
   switch (baseLanguage(tag)) {
+    case "es":
+      return (await import("./es")).default;
     case "fr":
       return (await import("./fr")).default;
     case "it":

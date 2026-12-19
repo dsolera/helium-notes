@@ -132,3 +132,14 @@ test("French: 0 and 1 are singular, a million takes \"de\", and no-break spaces 
   const texts = Object.values(fr).flatMap((m) => (typeof m === "string" ? [m] : Object.values(m)));
   expect(texts.filter((s) => / [:;?!]|« | »/.test(s!))).toEqual([]);
 });
+
+test("Spanish: one, \"de\" for a million, « » without spaces, ¿ before a question", async () => {
+  const { loadTranslation } = await import("./languages");
+  const es = await loadTranslation("es");
+  setLanguage("es", es);
+  expect([0, 1, 2, 1_000_000].map((count) => t("footer.words", { count }))).toEqual(["0 palabras", "1 palabra", "2 palabras", "1000000 de palabras"]);
+  expect(t("delete.name", { name: "Plan" })).toBe("«Plan»");
+  const texts = Object.values(es).flatMap((m) => (typeof m === "string" ? [m] : Object.values(m))) as string[];
+  // A question is opened with ¿ (code, syntax and placeholders aside).
+  expect(texts.filter((s) => /^[^¿`]*\?$/.test(s) && !s.includes("¿"))).toEqual([]);
+});
