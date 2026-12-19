@@ -143,3 +143,11 @@ test("Spanish: one, \"de\" for a million, « » without spaces, ¿ before a ques
   // A question is opened with ¿ (code, syntax and placeholders aside).
   expect(texts.filter((s) => /^[^¿`]*\?$/.test(s) && !s.includes("¿"))).toEqual([]);
 });
+
+test("German: one and other, „…“ around names", async () => {
+  const { loadTranslation } = await import("./languages");
+  setLanguage("de", await loadTranslation("de"));
+  expect([0, 1, 2].map((count) => t("footer.words", { count }))).toEqual(["0 Wörter", "1 Wort", "2 Wörter"]);
+  expect(t("rename.linksUpdated", { count: 0 })).toBe("Keine andere Notiz hat darauf verlinkt.");
+  expect(t("delete.name", { name: "Plan" })).toBe("„Plan“");
+});
