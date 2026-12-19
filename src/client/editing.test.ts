@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Draft, DraftStore } from "./drafts";
+import type { Draft, DraftBase, DraftStore } from "./drafts";
 import { ConflictError, NoteSaver, type SaveFn, type SaveState } from "./saver";
 import { setTask } from "./tasks";
 
@@ -116,9 +116,19 @@ describe("tasks", () => {
   });
 });
 
-function memoryDrafts(): DraftStore & { map: Map<string, Draft> } {
+function memoryDrafts(): DraftStore & { map: Map<string, Draft>; bases: Map<string, DraftBase> } {
   const map = new Map<string, Draft>();
-  return { map, get: (p) => map.get(p) ?? null, set: (p, d) => void map.set(p, d), remove: (p) => void map.delete(p) };
+  const bases = new Map<string, DraftBase>();
+  return {
+    map,
+    bases,
+    get: (p) => map.get(p) ?? null,
+    set: (p, d) => void map.set(p, d),
+    remove: (p) => void (map.delete(p), bases.delete(p)),
+    getBase: (p) => bases.get(p) ?? null,
+    setBase: (p, b) => void bases.set(p, b),
+    paths: () => [...map.keys()],
+  };
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -166,22 +176,92 @@ function server(content: string | null): FakeServer {
   return s;
 }
 
-function saver(srv: FakeServer, drafts = memoryDrafts(), saved: string | null = srv.content) {
+function saver(srv: FakeServer, drafts = memoryDrafts(), saved: string | null = srv.content, merging = false, base: string | null = srv.version) {
   const states: SaveState[] = [];
   const conflicts: unknown[] = [];
+  const merged: string[] = [];
   const s = new NoteSaver({
     path: "Note",
-    base: srv.version,
+    base,
     saved,
     save: srv.save,
     drafts,
     onState: (st) => states.push(st),
-    onConflict: (c) => conflicts.push(c),
+    onConflict: (c, overlaps) => conflicts.push(overlaps === undefined ? c : { ...c, overlaps }),
+    ...(merging ? { onMerged: (text: string) => void merged.push(text) } : {}),
     delay: 20,
     retryDelay: 30,
   });
-  return { s, states, conflicts, drafts };
+  return { s, states, conflicts, drafts, merged };
 }
+
+describe("merging with changes made elsewhere", () => {
+  const BASE = "# Plan\n\n- Beans\n- Peas\n";
+
+  test("edits to other lines are merged, shown and saved over the other version", async () => {
+    const srv = server(BASE);
+    const { s, merged, conflicts, drafts } = saver(srv, memoryDrafts(), BASE, true);
+    s.change(BASE.replace("Beans", "Broad beans"));
+    // The text it started from is kept beside the draft, once.
+    expect(drafts.bases.get("Note")).toEqual({ version: "v0", content: BASE });
+    srv.content = BASE + "\nWater daily\n";
+    srv.version = "vX";
+    await until(() => s.current === "saved" && srv.version !== "vX");
+    const both = BASE.replace("Beans", "Broad beans") + "\nWater daily\n";
+    expect(merged).toEqual([both]);
+    expect(srv.content).toBe(both);
+    expect(srv.calls.at(-1)).toEqual({ content: both, base: "vX" });
+    expect(conflicts).toEqual([]);
+    expect(drafts.map.has("Note")).toBe(false);
+    expect(drafts.bases.has("Note")).toBe(false);
+  });
+
+  test("the same lines changed on both sides: a conflict with the count; the rest kept whichever side wins there", async () => {
+    const srv = server(BASE);
+    const { s, conflicts } = saver(srv, memoryDrafts(), BASE, true);
+    const mine = BASE.replace("Beans", "Runner beans").replace("# Plan", "# Plan 2027");
+    s.change(mine);
+    srv.content = BASE.replace("Beans", "French beans");
+    srv.version = "vX";
+    await until(() => s.current === "conflict");
+    expect(conflicts).toEqual([{ version: "vX", content: BASE.replace("Beans", "French beans"), overlaps: 1 }]);
+    await s.resolveOverlaps("theirs");
+    expect(srv.content).toBe(BASE.replace("Beans", "French beans").replace("# Plan", "# Plan 2027"));
+  });
+
+  test("a change noticed before saving is merged at once", async () => {
+    const srv = server(BASE);
+    const { s, merged } = saver(srv, memoryDrafts(), BASE, true);
+    s.change(BASE + "Mine\n");
+    srv.content = "Top\n" + BASE;
+    srv.version = "vX";
+    s.reportConflict({ version: "vX", content: srv.content });
+    expect(merged).toEqual(["Top\n" + BASE + "Mine\n"]);
+    await until(() => s.current === "saved" && srv.content === "Top\n" + BASE + "Mine\n");
+  });
+
+  test("a draft restored from an older version merges with the text kept beside it", async () => {
+    const srv = server(BASE.replace("Peas", "Sweet peas"));
+    srv.version = "vX";
+    const drafts = memoryDrafts();
+    drafts.setBase("Note", { version: "v0", content: BASE });
+    // As the note view restores it: its base version, its text unknown to the editor.
+    const { s, merged } = saver(srv, drafts, null, true, "v0");
+    s.change(BASE.replace("Beans", "Broad beans"));
+    await until(() => s.current === "saved" && srv.version !== "vX");
+    expect(merged[0]).toBe(BASE.replace("Beans", "Broad beans").replace("Peas", "Sweet peas"));
+  });
+
+  test("without the text it started from, or with the note deleted: a conflict as before", async () => {
+    const srv = server(BASE);
+    const { s, conflicts } = saver(srv, memoryDrafts(), null, true, "v0");
+    s.change("mine");
+    srv.content = "other";
+    srv.version = "vX";
+    await until(() => s.current === "conflict");
+    expect(conflicts).toEqual([{ version: "vX", content: "other" }]);
+  });
+});
 
 describe("autosave", () => {
   test("keeps a draft at once and saves after a pause, once for many changes", async () => {

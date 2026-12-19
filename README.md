@@ -10,7 +10,7 @@ A personal, mobile-first note-taking app that stores notes as plain Markdown fil
 * Mermaid diagrams, if turned on, which AI agents can draw into notes too;
 * math, if turned on: LaTeX formulas typeset, and calculations worked out line by line;
 * a daily journal, templates, an attachment manager;
-* an installable app that opens offline, takes quick notes and keeps lists working without a connection, and receives what other apps share on Android.
+* an installable app that opens offline, takes quick notes and edits the recent notes and their lists without a connection, and receives what other apps share on Android.
 
 The full specification is [docs/requirements.md](docs/requirements.md); why things are the way they are is in [docs/decisions-distilled.md](docs/decisions-distilled.md) (short) and [docs/decisions.md](docs/decisions.md) (complete).
 
@@ -172,7 +172,7 @@ docker run -d --name markling-alice --restart unless-stopped \
 
 ### Notes and editing
 
-A note opens in view mode. The pencil in the top bar (or `e`) opens the editor; **Done** (the check mark, or Ctrl+Enter, or Escape) goes back. While editing, everything is saved a second after you stop typing and when the app is hidden or closed; Done waits for the save. A small dot on Done means a save is on its way, and "Offline" or "Not saved" says when it cannot be done: your changes are also kept on the device, and offered back the next time the note is opened. Markling never writes over a change made elsewhere: if the note changed on another device or in another editor, it shows a banner and lets you keep your version or take the other one.
+A note opens in view mode. The pencil in the top bar (or `e`) opens the editor; **Done** (the check mark, or Ctrl+Enter, or Escape) goes back. While editing, everything is saved a second after you stop typing and when the app is hidden or closed; Done waits for the save. A small dot on Done means a save is on its way, and "Offline" or "Not saved" says when it cannot be done: your changes are also kept on the device, and saved as soon as the server can be reached, even if you left the note (they are also offered back the next time it is opened). Markling never writes over a change made elsewhere: if the note changed on another device or in another editor, your changes are merged with it, line by line, and a message says so. Only if both of you changed the same lines does a banner ask which to keep there (yours or theirs; the rest is merged either way).
 
 On a phone, a toolbar above the keyboard adds a task, a link (`[[ ]]`), a tag, a due date, the device's location or an attachment, and undoes. Scrolled sideways, it has the rest, ending with **?**, which opens Help at its Writing section (on a computer, **?** is beside Done), and among them indent and outdent, and the star, which opens the icons ([Icons](#icons)). On a computer, Alt+↑ and ↓ move the list item the cursor is in, with its sub-items, past the item above or below it, staying at its level and in its list (renumbering a numbered list); outside a list they move the line. Typing `[[` or `#` suggests notes, files and tags; `#` inside a link (`[[#`, `[[Garden plan#`) suggests that note's headings. Pasting from a web page or an office app keeps its formatting as Markdown (headings, bold, lists, links, tables); Ctrl+Shift+V pastes plain text.
 
@@ -491,7 +491,7 @@ It keeps a copy of the app itself on the device, so it starts even when the serv
 When the server cannot be reached (installed or not):
 
 * **Quick notes:** the "Cannot connect" screen, and `+`, offer a box to write a note. It is kept on the device and sent once the server is back, as a note of its own in the root folder (the top of the notes folder), named by the date and time.
-* **Recent notes:** the 50 notes opened last on this device can be read, without their images, and their widgets show their last results. They cannot be edited offline, but their lists can be used: the changes are sent once the server is back (see [Lists](#lists)).
+* **Recent notes:** the 50 notes opened last on this device can be read, without their images, and their widgets show their last results. They can be edited too: the pencil opens the editor, and the changes are saved once the server is back, merged with any made elsewhere meanwhile (even if you left the note). The editor is kept on the device once the installed app has been used online. Their lists work as well (see [Lists](#lists)). Creating, renaming and deleting notes, and attaching files, need the server; a new note offline is a quick note.
 
 Logging out removes everything Markling kept on the device: the app's copy, recent notes, quick notes and list changes not sent yet, and unsaved changes.
 

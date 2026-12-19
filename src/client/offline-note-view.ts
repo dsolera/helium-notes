@@ -1,8 +1,8 @@
 /**
- * Reading notes offline (Requirements: 34): a note kept on this device (offline-notes.ts),
- * shown when the server cannot be reached, read only but for its list blocks, whose changes wait
- * on the device until they can be sent (list-outbox.ts, Requirements: 49), and the list of the
- * notes kept.
+ * Notes offline (Requirements: 34): a note kept on this device (offline-notes.ts), shown by the
+ * note view when the server cannot be reached (note-view.ts, which also edits it), its list blocks
+ * changed in place, their changes waiting on the device until they can be sent (list-outbox.ts,
+ * Requirements: 49), and the list of the notes kept.
  */
 import { t } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
@@ -24,14 +24,14 @@ import { createParser, type Parser } from "../shared/markdown-parse";
 import { loadKeptWidgets } from "./widget-cache";
 import { noteItem } from "./search-view";
 import { headingAt } from "./toc";
-import type { View } from "./views";
 
 let render: ReturnType<typeof createRenderer> | null = null;
 let listParser: Parser | null = null;
 
 /**
- * The kept copy of the note at `path`, read only, under a banner saying it is offline; null when
- * this device has none. `retry` checks the server again (and shows the note itself if it answers).
+ * The kept copy of the note at `path`, under a strip saying it is offline; null when this device
+ * has none. `retry` checks the server again (and shows the note itself if it answers). Tasks stay
+ * read only; Edit (the note view's) edits the whole note.
  */
 export async function keptNoteBody(path: string, retry: () => void): Promise<HTMLElement | null> {
   const [note, index] = await Promise.all([keptNote(path), keptIndex(), loadKeptWidgets(path), loadListOutbox()]);
@@ -102,12 +102,6 @@ function safeDecode(text: string): string {
   } catch {
     return text;
   }
-}
-
-/** The screen for a kept note, when the app cannot reach the server; null when none is kept. */
-export async function offlineNoteView(path: string, retry: () => void): Promise<View | null> {
-  const content = await keptNoteBody(path, retry);
-  return content && { title: noteName(path), content };
 }
 
 /** The notes kept on this device, the most recently opened first, each a link to it. */

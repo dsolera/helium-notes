@@ -1,3 +1,4 @@
+import { mergeTexts } from "../shared/merge";
 import type { DraftStore } from "./drafts";
 
 export type SaveState = "saved" | "pending" | "saving" | "offline" | "conflict" | "error";
@@ -29,7 +30,17 @@ export interface SaverOptions {
   save: SaveFn;
   drafts: DraftStore;
   onState: (state: SaveState) => void;
-  onConflict: (current: Conflict) => void;
+  /**
+   * The note changed elsewhere and the edits could not be merged with it: `overlaps` places
+   * where both changed the same lines (resolveOverlaps), or none when it was not tried (no base
+   * text, the note deleted, or no `onMerged`).
+   */
+  onConflict: (current: Conflict, overlaps?: number) => void;
+  /**
+   * The edits merged with a version saved elsewhere (merge.ts): the text to show, then saved.
+   * Without it, a change elsewhere is always a conflict.
+   */
+  onMerged?: (text: string) => void;
   /** Pause after the last change before saving. */
   delay?: number;
   /** Pause before saving again after a failed attempt. */
@@ -42,7 +53,10 @@ export interface SaverOptions {
  * - it is saved to the server after a short pause, and at once on flush (app hidden, leaving
  *   the editor);
  * - saves carry the version they started from, so a note changed elsewhere is never
- *   overwritten: the conflict is reported and saving stops until it is resolved;
+ *   overwritten: the edits are merged with it (merge.ts, with `onMerged`) and saved, or, where
+ *   both changed the same lines, the conflict is reported and saving stops until it is resolved;
+ * - the text the edits started from is kept beside the draft, so edits restored or sent later
+ *   (after offline editing) can still be merged;
  * - when the server cannot be reached, saving is retried; the draft stays meanwhile.
  * Only one save is in flight at a time.
  */
@@ -55,6 +69,10 @@ export class NoteSaver {
   private state: SaveState = "saved";
   /** Discarded (discard()): nothing is saved or kept any more. */
   private discarded = false;
+  /** The version whose text is kept beside the draft (keepDraft). */
+  private baseKept: string | null = null;
+  /** A merge that found overlaps, waiting for resolveOverlaps. */
+  private pendingMerge: { base: string; theirs: string; version: string } | null = null;
 
   constructor(private readonly o: SaverOptions) {
     this.base = o.base;
@@ -85,12 +103,12 @@ export class NoteSaver {
     if (this.discarded) return;
     this.latest = content;
     if (this.isSaved) {
-      this.o.drafts.remove(this.o.path);
+      this.dropDraft();
       this.clearTimer();
       if (this.state !== "conflict") this.setState("saved");
       return;
     }
-    this.o.drafts.set(this.o.path, { content, base: this.base, updated: Date.now() });
+    this.keepDraft(content);
     if (this.state === "conflict") return;
     if (this.state !== "offline" && this.state !== "saving") this.setState("pending");
     this.schedule(this.o.delay ?? 1000);
@@ -121,12 +139,27 @@ export class NoteSaver {
   reportConflict(current: Conflict): void {
     if (this.state === "conflict") return;
     this.clearTimer();
+    const overlaps = this.merge(current);
+    if (overlaps === 0) return;
     this.setState("conflict");
-    this.o.onConflict(current);
+    this.o.onConflict(current, overlaps ?? undefined);
+  }
+
+  /**
+   * After a conflict with overlaps: the merge made again, taking `prefer`'s side where both
+   * changed the same lines (the other changes of both sides kept), and saved.
+   */
+  resolveOverlaps(prefer: "mine" | "theirs"): Promise<void> {
+    const p = this.pendingMerge;
+    if (!p) return Promise.resolve();
+    const { text } = mergeTexts(p.base, this.latest ?? p.base, p.theirs, prefer);
+    this.useMerged(text, p.version, p.theirs);
+    return this.flush();
   }
 
   /** Resolves a conflict by saving this content over the version given (the other one). */
   overwrite(otherVersion: string | null): Promise<void> {
+    this.pendingMerge = null;
     // Nothing typed yet (a conflict noticed before any edit): what this editor shows is the
     // version it started from.
     if (this.latest === null) this.latest = this.saved ?? "";
@@ -138,10 +171,11 @@ export class NoteSaver {
 
   /** Resolves a conflict by taking the other version: the edits here are dropped. */
   takeOther(version: string, content: string): void {
+    this.pendingMerge = null;
     this.base = version;
     this.saved = content;
     this.latest = content;
-    this.o.drafts.remove(this.o.path);
+    this.dropDraft();
     this.setState("saved");
   }
 
@@ -156,7 +190,7 @@ export class NoteSaver {
     this.latest = null;
     while (this.inflight) await this.inflight.catch(() => {});
     this.clearTimer();
-    this.o.drafts.remove(this.o.path);
+    this.dropDraft();
     return this.base;
   }
 
@@ -173,11 +207,11 @@ export class NoteSaver {
       this.base = version;
       this.saved = content;
       if (this.isSaved) {
-        this.o.drafts.remove(this.o.path);
+        this.dropDraft();
         this.setState("saved");
       } else {
         // Typed while saving: keep the draft on the new version and save again.
-        this.o.drafts.set(this.o.path, { content: this.latest!, base: version, updated: Date.now() });
+        this.keepDraft(this.latest!);
         this.setState("pending");
         this.schedule(this.o.delay ?? 1000);
       }
@@ -188,15 +222,18 @@ export class NoteSaver {
         this.base = err.current.version;
         this.saved = content;
         if (this.isSaved) {
-          this.o.drafts.remove(this.o.path);
+          this.dropDraft();
           this.setState("saved");
         } else {
           this.setState("pending");
           this.schedule(this.o.delay ?? 1000);
         }
       } else if (err instanceof ConflictError) {
+        // Changed elsewhere: merged and saved again, or the conflict reported.
+        const overlaps = this.merge(err.current);
+        if (overlaps === 0) return;
         this.setState("conflict");
-        this.o.onConflict(err.current);
+        this.o.onConflict(err.current, overlaps ?? undefined);
       } else if (err instanceof RefusedError) {
         this.setState("error");
       } else {
@@ -204,6 +241,65 @@ export class NoteSaver {
         this.schedule(this.o.retryDelay ?? 10_000);
       }
     }
+  }
+
+  /** Keeps the edits on the device, and the text they started from once per version (merge.ts). */
+  private keepDraft(content: string): void {
+    this.o.drafts.set(this.o.path, { content, base: this.base, updated: Date.now() });
+    if (this.saved !== null && this.base !== null && this.baseKept !== this.base) {
+      this.o.drafts.setBase(this.o.path, { version: this.base, content: this.saved });
+      this.baseKept = this.base;
+    }
+  }
+
+  /** The text the edits started from: the version saved, or the one kept beside a restored draft. */
+  private baseText(): string | null {
+    if (this.saved !== null) return this.saved;
+    const kept = this.o.drafts.getBase(this.o.path);
+    return kept && kept.version === this.base ? kept.content : null;
+  }
+
+  /**
+   * Merges the edits with `current`, the note as saved elsewhere: 0 when merged (shown with
+   * onMerged, to be saved), the number of overlaps when both changed the same lines (kept for
+   * resolveOverlaps), null when it cannot be tried.
+   */
+  private merge(current: Conflict): number | null {
+    this.pendingMerge = null;
+    if (!this.o.onMerged || current.version === null || current.content === null) return null;
+    const base = this.baseText();
+    if (base === null) return null;
+    const { text, overlaps } = mergeTexts(base, this.latest ?? base, current.content);
+    if (overlaps) {
+      this.pendingMerge = { base, theirs: current.content, version: current.version };
+      return overlaps;
+    }
+    this.useMerged(text, current.version, current.content);
+    return 0;
+  }
+
+  /** Edits from now on over `version` (its text `theirs`), showing `text`, saved when it differs. */
+  private useMerged(text: string, version: string, theirs: string): void {
+    this.pendingMerge = null;
+    this.base = version;
+    this.saved = theirs;
+    this.latest = text;
+    if (this.isSaved) {
+      this.dropDraft();
+      this.setState("saved");
+    } else {
+      this.keepDraft(text);
+      this.setState("pending");
+    }
+    // Shown first (the editor reports the text back through change()), then saved at once.
+    this.o.onMerged!(text);
+    if (!this.isSaved) this.schedule(0);
+  }
+
+  /** The draft and the text it started from, removed: everything is saved, or dropped. */
+  private dropDraft(): void {
+    this.o.drafts.remove(this.o.path);
+    this.baseKept = null;
   }
 
   private schedule(ms: number): void {

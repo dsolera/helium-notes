@@ -17,7 +17,6 @@ import { showNewNoteDialog } from "./new-note";
 import { noteView } from "./note-view";
 import { watchNoteDrops } from "./note-drop";
 import { offlineView, quickNotesSentToast } from "./quick-note-view";
-import { offlineNoteView } from "./offline-note-view";
 import { keepQuickDraft, markSignedIn, sendQuickNotes, wasSignedIn } from "./quick-notes";
 import { keepSharedOffline, SHARE_PAGE, shareView } from "./share";
 import { searchView } from "./search-view";
@@ -32,6 +31,9 @@ import { TEMPLATE_PAGE, TEMPLATES_PAGE, templatesView, templateView } from "./te
 import { accountView, loginView, setupView, type View, type ViewContext } from "./views";
 import { STORAGE_PAGE, storageView } from "./storage-view";
 import { wipeLocalData } from "./wipe";
+import { onDraftsSent, sendDrafts } from "./draft-sync";
+import { keptNote } from "./offline-notes";
+import { showToast } from "./toast";
 import { allQueuedListOps, loadListOutbox, onListSync, sendListOps, type ListSync } from "./list-outbox";
 import { joinList, t } from "../shared/i18n";
 import { plainItemText } from "../shared/list-block";
@@ -54,12 +56,17 @@ void loadListOutbox();
 
 /**
  * List changes that could not be made once sent (an item changed or removed elsewhere meanwhile,
- * or the note gone): a banner above whatever screen is shown, kept across screens until OK.
+ * or the note gone), and edits left offline that overlap changes made elsewhere: a banner above
+ * whatever screen is shown, kept across screens until OK.
  */
-const listBanners = h("div", { class: "banners list-sync-banners" });
+const syncBanners = h("div", { class: "banners sync-banners" });
 onListSync((sync) => {
   const text = listSyncMessage(sync);
-  if (!text) return;
+  if (text) syncBanner(text, sync.note ? sync.path : null);
+});
+
+/** A banner above whatever screen is shown, with Open for the note `path` (not on its own screen) and OK. */
+function syncBanner(text: string, path: string | null): void {
   const banner: HTMLElement = h(
     "div",
     { class: "banner notice", role: "status" },
@@ -68,15 +75,15 @@ onListSync((sync) => {
       "div",
       { class: "banner-actions" },
       // Open, unless the note is the one on screen.
-      sync.note &&
-        notePathFromUrl(location.pathname) !== sync.path &&
+      path !== null &&
+        notePathFromUrl(location.pathname) !== path &&
         h(
           "button",
           {
             type: "button",
             onclick: () => {
               banner.remove();
-              ctx.navigate(noteUrl(sync.path));
+              ctx.navigate(noteUrl(path));
             },
           },
           t("attachments.open"),
@@ -84,8 +91,34 @@ onListSync((sync) => {
       h("button", { type: "button", onclick: () => banner.remove() }, t("common.ok")),
     ),
   );
-  listBanners.append(banner);
+  syncBanners.append(banner);
+}
+
+/** Says what became of edits left offline (draft-sync.ts): saved in a toast, overlapping in a banner. */
+onDraftsSent((sent) => {
+  const saved = [...sent.saved, ...sent.merged];
+  if (saved.length === 1) showToast(sent.merged.length ? t("draft.mergedOne", { note: noteName(saved[0]!) }) : t("draft.savedOne", { note: noteName(saved[0]!) }));
+  else if (saved.length) showToast(t("draft.savedMany", { count: saved.length }));
+  // Once per page: the draft stays until the note is opened, and is tried again at each start.
+  for (const path of sent.overlapping) {
+    if (overlapShown.has(path)) continue;
+    overlapShown.add(path);
+    syncBanner(t("draft.overlapping", { note: noteName(path) }), path);
+  }
 });
+const overlapShown = new Set<string>();
+
+/**
+ * Loads the editor once the app has started online, so the service worker keeps it (sw.ts keeps
+ * what is loaded through it) and a note can be edited offline later. Only where a worker controls
+ * the page, when the browser is idle.
+ */
+function keepEditorOffline(): void {
+  if (!navigator.serviceWorker?.controller) return;
+  const load = () => void import("./editor").catch(() => {});
+  if ("requestIdleCallback" in window) requestIdleCallback(load, { timeout: 10_000 });
+  else setTimeout(load, 3000);
+}
 
 function listSyncMessage(sync: ListSync): string | null {
   const note = noteName(sync.path);
@@ -147,7 +180,7 @@ function render(view: View, signedIn: boolean): void {
         onNewNote: () => showNewNoteDialog(ctx),
         onToday: () => void openToday(ctx),
       }),
-      h("main", { class: "content" }, listBanners, view.content),
+      h("main", { class: "content" }, syncBanners, view.content),
       signedIn && bottomBar({ onNewNote: () => showNewNoteDialog(ctx), onToday: () => void openToday(ctx) }),
     ),
   );
@@ -230,13 +263,14 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
       notice = await keepSharedOffline();
       history.replaceState(null, "", "/");
     }
-    // A note this device kept is shown read only; anything else is the "Cannot connect" screen.
+    // A note this device kept is shown, to read and edit (the note view finds the server gone
+    // and shows its copy); anything else is the "Cannot connect" screen.
     const retry = () => start({ onlyIfEnded: true });
     const notePath = notice === null && wasSignedIn() ? routeNotePath() : null;
-    const kept = notePath === null ? null : await offlineNoteView(notePath, () => void retry());
+    const kept = notePath !== null && (await keptNote(notePath)) !== null;
     // Moved on meanwhile (a link tapped while the check was waiting): that navigation renders.
     if (startedAt !== starts) return;
-    render(kept ?? offlineView(err, retry, notice), false);
+    render(kept ? noteView(notePath!, ctx) : offlineView(err, retry, notice), false);
     if (kept) window.scrollTo(0, 0);
     return;
   }
@@ -244,14 +278,16 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
   if (state === "authenticated") {
     markSignedIn();
     registerServiceWorker();
-    if (!options.onlyIfEnded || !signedIn) {
-      signedIn = true;
-      showRoute();
-    }
+    // Back online while editing a note opened offline: the editor stays (its saver sends the edits).
+    if (!options.onlyIfEnded || (!signedIn && !current?.busy?.())) showRoute();
+    signedIn = true;
     void sendQuickNotes().then((paths) => {
       if (paths.length) quickNotesSentToast(paths);
     });
     void sendListOps();
+    // Edits left unsaved offline: saved now, merged with changes made elsewhere.
+    void sendDrafts();
+    keepEditorOffline();
     // Whether the journal is on (config.yaml may have changed): shows or hides Today and Journal.
     void journalInfo();
     // Tasks overdue or due today: the menu's dot, the app icon's count (due.ts).

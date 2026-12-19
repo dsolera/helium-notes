@@ -125,7 +125,9 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
       ? h("button", { type: "button", class: "title-button", title: onTitle.label, "aria-label": `${title}: ${onTitle.label}`, onclick: onTitle.run }, title)
       : title,
   );
-  if (!signedIn) return h("header", { class: "topbar" }, h("div", { class: "topbar-row" }, heading));
+  // Without a session (setup, login) or offline: no menu or navigation, only the screen's own
+  // buttons (a note kept on the device: Edit, then Done).
+  if (!signedIn) return h("header", { class: "topbar" }, h("div", { class: "topbar-row" }, heading, ...actions));
 
   const menu = h(
     "div",

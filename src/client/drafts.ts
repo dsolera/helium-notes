@@ -13,14 +13,31 @@ export interface Draft {
 
 const PREFIX = "markling:draft:";
 
+/** The text a draft's edits started from, by its version: to merge them with changes made elsewhere. */
+export interface DraftBase {
+  version: string;
+  content: string;
+}
+
 export interface DraftStore {
   get(path: string): Draft | null;
   set(path: string, draft: Draft): void;
+  /** Removes the draft and its base. */
   remove(path: string): void;
+  /** The text the edits started from (merge.ts), kept once per version beside the draft. */
+  getBase(path: string): DraftBase | null;
+  setBase(path: string, base: DraftBase): void;
+  /** The paths with a draft. */
+  paths(): string[];
 }
 
-/** A store of drafts kept under `prefix` in localStorage. */
+/**
+ * A store of drafts kept under `prefix` in localStorage (`markling:draft:`), each with its base
+ * under a prefix of its own (`markling:draft-base:`), written when the version changes, not at
+ * every key.
+ */
 function draftStore(prefix: string): DraftStore {
+  const baseKey = (path: string) => `${prefix.replace(/:$/, "-base:")}${path}`;
   return {
     get(path) {
       try {
@@ -42,8 +59,37 @@ function draftStore(prefix: string): DraftStore {
     remove(path) {
       try {
         localStorage.removeItem(prefix + path);
+        localStorage.removeItem(baseKey(path));
       } catch {
         // Nothing to remove.
+      }
+    },
+    getBase(path) {
+      try {
+        const raw = localStorage.getItem(baseKey(path));
+        const b = raw ? (JSON.parse(raw) as DraftBase) : null;
+        return b && typeof b.version === "string" && typeof b.content === "string" ? b : null;
+      } catch {
+        return null;
+      }
+    },
+    setBase(path, base) {
+      try {
+        localStorage.setItem(baseKey(path), JSON.stringify(base));
+      } catch {
+        // Storage full: the edits can still be saved, only not merged.
+      }
+    },
+    paths() {
+      try {
+        const out: string[] = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (key?.startsWith(prefix)) out.push(key.slice(prefix.length));
+        }
+        return out;
+      } catch {
+        return [];
       }
     },
   };

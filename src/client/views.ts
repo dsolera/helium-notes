@@ -23,6 +23,8 @@ export interface View {
   onHide?: () => void;
   /** The `e` shortcut: starts editing (a note in view mode). */
   edit?: () => void;
+  /** Whether it must not be replaced by itself (a note being edited, offline when the server comes back). */
+  busy?: () => boolean;
 }
 
 export interface ViewContext {

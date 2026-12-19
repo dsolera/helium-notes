@@ -37,6 +37,7 @@ import { localDate } from "../shared/values";
 import { articleSource, createToc, editorSource, headingAt, scrollToHeading, type Toc } from "./toc";
 import { drawListWidget, fillWidgets } from "./widget-view";
 import { redrawListBlock } from "./list-view";
+import { editingNotes, onDraftsSent } from "./draft-sync";
 import { loadListOutbox, onListSync, onListWaiting, queuedListOps, queueListOp, whenListOpsSent, withQueuedListOps, type ListSync } from "./list-outbox";
 import { applyListOp, type ListOp, type ListOpResult } from "../shared/list-block";
 import { createParser, type Parser } from "../shared/markdown-parse";
@@ -280,6 +281,11 @@ export function noteView(path: string, ctx: ViewContext): View {
   let provisional: string | null = null;
   /** Whether the server has answered for the note (load). */
   let answered = false;
+  /**
+   * The server could not be reached: the copy kept on this device is shown, and can be edited
+   * (Requirements: 34), its edits saved once the server is back (saver.ts, draft-sync.ts).
+   */
+  let offline = false;
   /** The text the editor opened with, to know whether discarding loses anything. */
   let startText = "";
 
@@ -400,13 +406,10 @@ export function noteView(path: string, ctx: ViewContext): View {
     } catch (err) {
       answered = true;
       provisional = null;
-      // Lost the server since the app checked it: the copy kept on this device, if any.
-      const kept = err instanceof NetworkError ? await keptNoteBody(path, () => ctx.restart()) : null;
+      // Lost the server (or never had it): the copy kept on this device, if any, to read and edit.
+      if (err instanceof NetworkError && (await showOffline())) return;
       if (closed) return;
-      if (kept) {
-        action.hidden = true;
-        setBody(kept);
-      } else setBody(h("p", { class: "error" }, errorMessage(err)));
+      setBody(h("p", { class: "error" }, errorMessage(err)));
       return;
     }
 
@@ -457,6 +460,31 @@ export function noteView(path: string, ctx: ViewContext): View {
       // A note deleted or removed outside Markling: offered back first, unless asked to edit.
       if (editing || !(await offerDeleted(start))) start();
     }
+  }
+
+  /**
+   * The copy of the note kept on this device, offline (offline-note-view.ts), with Edit: the
+   * editor opens on it, its version the one the edits start from, and the edits are saved once the
+   * server is back, merged with any change made elsewhere meanwhile. Unsaved edits left here are
+   * offered, as online. False when this device keeps no copy.
+   */
+  async function showOffline(): Promise<boolean> {
+    const kept = await keptNoteBody(path, () => ctx.restart());
+    const copy = keptNoteNow(path);
+    if (closed || !kept || !copy) return false;
+    offline = true;
+    note = { content: copy.content, version: copy.version, modified: copy.modified };
+    const index = keptIndexNow();
+    if (index) {
+      notes = index.notes;
+      filePaths = index.files;
+    }
+    setAction("edit");
+    banner.replaceChildren();
+    setBody(kept);
+    const draft = drafts.get(path);
+    if (draft && draft.content !== note.content) offerDraft(draft);
+    return true;
   }
 
   /**
@@ -1171,6 +1199,12 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   const stopListSync = onListSync(listSynced);
+  // This note's edits, left offline, saved meanwhile (draft-sync.ts): the note as it is now.
+  const stopDraftsSent = onDraftsSent((sent) => {
+    if (closed || editor || ![...sent.saved, ...sent.merged].includes(path)) return;
+    banner.replaceChildren();
+    void reloadNote();
+  });
   const stopListWaiting = onListWaiting(redrawLists);
 
   /** The note drawn again where the reader is. */
@@ -1428,7 +1462,14 @@ export function noteView(path: string, ctx: ViewContext): View {
       drafts,
       onState: showState,
       onConflict: showConflict,
+      // Merged with a change made elsewhere (merge.ts): shown in place, the cursor kept.
+      onMerged: (text) => {
+        banner.replaceChildren();
+        editor?.setContent(text);
+        showToast(t("save.merged"));
+      },
     });
+    editingNotes.add(path);
     // The toolbar first: it gives the editor the place of its Find bar.
     toolbar = formattingToolbar(content.closest(".shell") ?? document.body, (action) => editor?.run(action));
     editor = createEditor(host, text, (changed) => {
@@ -1494,7 +1535,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         { id: "unsaved-text" },
         offline ? t("unsaved.offlineText") : t("unsaved.errorText"),
       ),
-      h("p", {}, t("unsaved.leaveText")),
+      h("p", {}, offline ? t("unsaved.leaveOfflineText") : t("unsaved.leaveText")),
       h(
         "div",
         { class: "dialog-actions" },
@@ -1511,7 +1552,19 @@ export function noteView(path: string, ctx: ViewContext): View {
     dialog.showModal();
   }
 
-  function showConflict(other: Conflict): void {
+  function showConflict(other: Conflict, overlaps?: number): void {
+    if (overlaps) {
+      // The rest merged already: only where both changed the same lines is a choice.
+      const keep = (prefer: "mine" | "theirs") => () => {
+        banner.replaceChildren();
+        void saver?.resolveOverlaps(prefer);
+      };
+      message(t("conflict.overlaps", { count: overlaps }), [
+        [t("conflict.keepMineThere"), keep("mine")],
+        [t("conflict.keepTheirsThere"), keep("theirs")],
+      ]);
+      return;
+    }
     const keepMine: [string, () => void] = [
       t("conflict.keepMine"),
       () => {
@@ -1657,6 +1710,11 @@ export function noteView(path: string, ctx: ViewContext): View {
     closeEditor();
     banner.replaceChildren();
     forgetTargetLine();
+    // Still offline: the kept copy again, with the edits offered (and sent once the server is back).
+    if (offline && navigator.onLine === false) {
+      void showOffline().then(() => window.scrollTo(0, 0));
+      return;
+    }
     if (note) showView();
     else {
       setAction("edit");
@@ -1726,6 +1784,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   function closeEditor(): void {
+    editingNotes.delete(path);
     content.closest(".shell")?.classList.remove("is-editing");
     discardButton.hidden = true;
     discardButton.disabled = false;
@@ -1880,10 +1939,12 @@ export function noteView(path: string, ctx: ViewContext): View {
       // As tapping Edit: only in view mode, once the note (or its starting text) is loaded.
       if (!editor && !action.hidden && action.dataset.mode === "edit") action.click();
     },
+    busy: () => editor !== null,
     dispose() {
       closed = true;
       stopListSync();
       stopListWaiting();
+      stopDraftsSent();
       clearInterval(checkTimer);
       clearTimeout(idleTimer);
       for (const type of activityEvents) document.removeEventListener(type, onActivity, { capture: true });
