@@ -11,7 +11,7 @@
  *
  * Kept in the device's IndexedDB (`markling-offline`, store `list-ops`, offline-notes.ts), in the
  * order made, with a copy in memory for drawing at once; in memory alone when IndexedDB cannot be
- * used. Cleared by the session wipe (wipe.ts), like quick notes. Sent by the page (not the service
+ * used. Cleared by the session wipe (wipe.ts), like unsaved edits. Sent by the page (not the service
  * worker), when a change is made, at start, back online or in the foreground (main.ts), and every
  * RETRY_MS while waiting; one tab at a time (Web Locks), oldest first, a note's changes together.
  */

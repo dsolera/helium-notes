@@ -16,8 +16,8 @@ import { watchKeyboard } from "./keyboard";
 import { keepTemplatesOffline, showNewNoteDialog } from "./new-note";
 import { noteView } from "./note-view";
 import { watchNoteDrops } from "./note-drop";
-import { offlineView, quickNotesSentToast } from "./quick-note-view";
-import { keepQuickDraft, markSignedIn, sendQuickNotes, wasSignedIn } from "./quick-notes";
+import { offlineView } from "./offline-view";
+import { markSignedIn, wasSignedIn } from "./signed-in";
 import { keepSharedOffline, SHARE_PAGE, shareView } from "./share";
 import { searchView } from "./search-view";
 import { applyTheme } from "./theme";
@@ -31,7 +31,7 @@ import { TEMPLATE_PAGE, TEMPLATES_PAGE, templatesView, templateView } from "./te
 import { accountView, loginView, setupView, type View, type ViewContext } from "./views";
 import { STORAGE_PAGE, storageView } from "./storage-view";
 import { wipeLocalData } from "./wipe";
-import { onDraftsSent, sendDrafts } from "./draft-sync";
+import { adoptQuickNotes, onDraftsSent, sendDrafts } from "./draft-sync";
 import { offlineNoteState } from "./offline-note-view";
 import { showToast } from "./toast";
 import { allQueuedListOps, loadListOutbox, onListSync, sendListOps, type ListSync } from "./list-outbox";
@@ -49,8 +49,8 @@ closeDialogsOnTapOutside();
 const app = document.getElementById("app")!;
 
 
-// A quick note being typed when the app was closed or killed: kept, to be sent with the others.
-keepQuickDraft();
+// Quick notes an earlier version kept offline: notes created offline now, sent with the drafts.
+adoptQuickNotes();
 // List changes made offline and not sent yet: notes are drawn with them (list-outbox.ts).
 void loadListOutbox();
 
@@ -184,7 +184,7 @@ function render(view: View, signedIn: boolean, offline = false): void {
         offline,
       }),
       h("main", { class: "content" }, syncBanners, view.content),
-      signedIn && bottomBar({ onNewNote: () => showNewNoteDialog(ctx), onToday: () => void openToday(ctx) }),
+      (signedIn || offline) && bottomBar({ onNewNote: () => showNewNoteDialog(ctx), onToday: () => void openToday(ctx), offline: !signedIn }),
     ),
   );
   reflectDue();
@@ -260,26 +260,31 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
   try {
     ({ state } = await api<{ state: string }>("GET", "/api/auth/status"));
   } catch (err) {
-    // Offline: keep what is on screen (and on the device); it is checked again once back online.
-    // A quick note can be written meanwhile (Requirements: 34).
+    // Offline: keep what is on screen (and on the device); it is checked again once back online
+    // (Requirements: 34).
     wentOffline = true;
     if (options.onlyIfEnded) return;
     signedIn = false;
-    // Shared from another app while offline (Requirements: 35): the text becomes a quick note.
+    // Shared from another app while offline (Requirements: 35): the text becomes a note created
+    // on this device, opened in the editor below; with nothing to keep, a notice.
     let notice: string | null = null;
     if (location.pathname === SHARE_PAGE) {
-      notice = await keepSharedOffline();
-      history.replaceState(null, "", "/");
+      const kept = await keepSharedOffline();
+      history.replaceState(null, "", kept?.path ? noteUrl(kept.path) : "/");
+      if (kept?.path && kept.message) showToast(kept.message);
+      else notice = kept?.message ?? null;
     }
     // A note this device kept is shown, to read and edit (the note view finds the server gone
     // and shows its copy), and a note created offline or a new one opens in the editor
-    // (offlineNoteState); anything else is the "Cannot connect" screen.
+    // (offlineNoteState); Search lists the notes kept; anything else is "Cannot connect".
     const retry = () => start({ onlyIfEnded: true });
-    const notePath = notice === null && wasSignedIn() ? routeNotePath() : null;
+    const known = notice === null && wasSignedIn();
+    const notePath = known ? routeNotePath() : null;
     const kept = notePath !== null && (await offlineNoteState(notePath)) !== null;
     // Moved on meanwhile (a link tapped while the check was waiting): that navigation renders.
     if (startedAt !== starts) return;
-    render(kept ? noteView(notePath!, ctx) : offlineView(err, retry, notice), false, wasSignedIn());
+    if (known && location.pathname === "/search") render(searchView(ctx), false, true);
+    else render(kept ? noteView(notePath!, ctx) : offlineView(err, retry, notice), false, wasSignedIn());
     if (kept) window.scrollTo(0, 0);
     return;
   }
@@ -290,9 +295,6 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
     // Back online while editing a note opened offline: the editor stays (its saver sends the edits).
     if (!options.onlyIfEnded || (!signedIn && !current?.busy?.())) showRoute();
     signedIn = true;
-    void sendQuickNotes().then((paths) => {
-      if (paths.length) quickNotesSentToast(paths);
-    });
     void sendListOps();
     // Edits left unsaved offline: saved now, merged with changes made elsewhere.
     void sendDrafts();

@@ -17,6 +17,7 @@ import { api, ApiError, NetworkError } from "./api";
 import { drafts as noteDrafts, type DraftStore } from "./drafts";
 import { keepNote, keptNote } from "./offline-notes";
 import { mergeTexts } from "../shared/merge";
+import { defaultNoteName } from "../shared/values";
 
 /** What became of the drafts sent. */
 export interface DraftsSent {
@@ -131,6 +132,35 @@ export async function createNumbered(path: string, content: string, put: PutNote
     }
   }
   throw new ApiError(409, "conflict", {});
+}
+
+/**
+ * Quick notes written offline by an earlier version (until 0.121.0), still waiting on this device:
+ * each becomes a note created offline (a draft without a base, named by when it was written, as
+ * New note names one), sent with the other drafts. The text left in a quick-note box too. Run once
+ * at start (main.ts); then the old keys are gone.
+ */
+export function adoptQuickNotes(store: DraftStore = noteDrafts, storage: Pick<Storage, "getItem" | "removeItem"> = localStorage): void {
+  const read = (key: string): unknown => {
+    try {
+      return JSON.parse(storage.getItem(key) ?? "null");
+    } catch {
+      return null;
+    }
+  };
+  const queue = read("markling:quick-notes");
+  const draft = read("markling:quick-draft");
+  const notes = [...(Array.isArray(queue) ? queue : []), ...(draft ? [draft] : [])].filter(
+    (n): n is { text: string; written: number } => typeof n?.text === "string" && n.text.trim() !== "" && typeof n.written === "number",
+  );
+  for (const note of notes) {
+    const base = defaultNoteName(new Date(note.written));
+    let path = base;
+    for (let n = 2; store.get(path); n++) path = `${base} ${n}`;
+    store.set(path, { content: note.text.endsWith("\n") ? note.text : `${note.text}\n`, base: null, updated: note.written });
+  }
+  storage.removeItem("markling:quick-notes");
+  storage.removeItem("markling:quick-draft");
 }
 
 /**

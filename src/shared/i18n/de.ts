@@ -1019,6 +1019,9 @@ const de: Translation = {
   "search.tryWeek": "offene Aufgaben, die innerhalb einer Woche fällig sind, oder laufende",
   "search.showMore": "Mehr anzeigen",
   "search.placeholder": "Notizen durchsuchen",
+  "search.offlineKept": "Offline: Die Suche braucht den Server. Diese Notizen sind auf diesem Gerät:",
+  "search.offlineNone": "Offline: Die Suche braucht den Server, und auf diesem Gerät sind noch keine Notizen.",
+  "search.createdOffline": "Offline erstellt, noch nicht gespeichert",
   "search.allTerms": "Alle Suchbegriffe",
   "search.thisOutside": "„this“ bezeichnet die Notiz, in der ein Abfrage-Widget steht. Hier nenne die Notiz: {example}.",
 
@@ -1045,7 +1048,7 @@ const de: Translation = {
   "push.unreached": { one: "{count} Gerät war nicht erreichbar: siehe Serverprotokoll.", other: "{count} Geräte waren nicht erreichbar: siehe Serverprotokoll." },
   "push.sendNow": "Jetzt senden",
 
-  // Journal calendar (journal-view.ts) and quick notes (quick-note-view.ts)
+  // Journal calendar (journal-view.ts) and the "Cannot connect" screen (offline-view.ts)
   "journal.off": "Das Journal ist ausgeschaltet. Schalte es unter {settings} ein und gib seinen Ordner im Notizenordner an.",
   "journal.thisMonth": "Dieser Monat",
   "journal.entriesMonth": { zero: "Keine Einträge in diesem Monat.", one: "{count} Eintrag in diesem Monat.", other: "{count} Einträge in diesem Monat." },
@@ -1054,20 +1057,8 @@ const de: Translation = {
   "journal.nextMonth": "Nächster Monat",
   "journal.previousMonths": "Vorherige {count} Monate",
   "journal.nextMonths": "Nächste {count} Monate",
-  "quick.kept": "Auf diesem Gerät aufbewahrt. Sie wird zu einer Notiz, sobald Markling den Server erreicht.",
-  "quick.title": "Schnelle Notiz",
-  "quick.placeholder": "Schreibe eine Notiz…",
-  "quick.noRoom": "Dieses Gerät hat keinen Platz mehr, um die Notiz aufzubewahren. Kopiere sie an einen sicheren Ort.",
-  "quick.stillOffline": "Der Server ist immer noch nicht erreichbar.",
-  "quick.cannotConnect": "Keine Verbindung",
-  "quick.savedOne": "Die offline geschriebene schnelle Notiz ist gespeichert.",
-  "quick.savedMany": "Die {count} offline geschriebenen schnellen Notizen sind gespeichert.",
 
   // More
-  "quick.waiting": { one: "{count} schnelle Notiz wartet aufs Speichern:", other: "{count} schnelle Notizen warten aufs Speichern:" },
-  "quick.keep": "Behalten",
-  "quick.tryAgain": "Erneut versuchen",
-  "quick.writeNow": "Schreibe sie jetzt: Sie wird auf diesem Gerät aufbewahrt und als neue Notiz gespeichert, sobald der Server wieder da ist.",
 
   // New note dialog (new-note.ts)
   "newNote.blank": "Leer (keine Vorlage)",
@@ -1106,6 +1097,9 @@ const de: Translation = {
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "Die auf diesem Gerät aufbewahrte Kopie und wann. Änderungen werden gespeichert, sobald der Server wieder da ist, auch die an Listen.",
   "offline.strip": "Offline · {when}",
+  "offline.tryAgain": "Erneut versuchen",
+  "offline.stillOffline": "Der Server ist immer noch nicht erreichbar.",
+  "offline.cannotConnect": "Keine Verbindung",
   "offline.retry": "Erneut versuchen",
   "offline.others": "Andere",
   "offline.kept": "Aufbewahrt: {when}",
@@ -1120,7 +1114,6 @@ const de: Translation = {
   "oauth.asks": "{client} möchte deine Notizen über den MCP-Server von Markling verwenden. Danach geht es zurück zu {host}.",
   "oauth.warning": "Erlaube es nur, wenn du diese App gerade selbst verbunden hast. Der Zugriff lässt sich jederzeit unter Konto → Agenten und API-Zugriff widerrufen.",
   "share.filesLost": { one: "Die Datei wurde nicht aufbewahrt: Das Teilen von Dateien braucht eine Verbindung.", other: "Die {count} Dateien wurden nicht aufbewahrt: Das Teilen von Dateien braucht eine Verbindung." },
-  "share.keptQuick": "Was du geteilt hast, wird als schnelle Notiz aufbewahrt und gespeichert, sobald der Server wieder da ist.",
   "share.nothingKept": "Nichts wurde aufbewahrt: Teilen braucht eine Verbindung.",
   "share.saving": "Geteiltes wird gespeichert…",
   "share.nothing": "Es wurde nichts geteilt, oder es ist schon gespeichert.",

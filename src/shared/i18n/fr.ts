@@ -1019,6 +1019,9 @@ const fr: Translation = {
   "search.tryWeek": "les tâches ouvertes à échéance dans la semaine, ou en cours",
   "search.showMore": "Afficher plus",
   "search.placeholder": "Rechercher dans les notes",
+  "search.offlineKept": "Hors ligne : la recherche nécessite le serveur. Ces notes sont sur cet appareil :",
+  "search.offlineNone": "Hors ligne : la recherche nécessite le serveur, et cet appareil ne conserve encore aucune note.",
+  "search.createdOffline": "Créée hors ligne, pas encore enregistrée",
   "search.allTerms": "Tous les termes de recherche",
   "search.thisOutside": "« this » désigne la note qui contient un widget query. Ici, nommez la note : {example}.",
 
@@ -1045,7 +1048,7 @@ const fr: Translation = {
   "push.unreached": { one: "{count} appareil n'a pas pu être joint : voir le journal du serveur.", many: "{count} d'appareils n'ont pas pu être joints : voir le journal du serveur.", other: "{count} appareils n'ont pas pu être joints : voir le journal du serveur." },
   "push.sendNow": "Envoyer maintenant",
 
-  // Journal calendar (journal-view.ts) and quick notes (quick-note-view.ts)
+  // Journal calendar (journal-view.ts) and the "Cannot connect" screen (offline-view.ts)
   "journal.off": "Le journal est désactivé. Activez-le dans {settings}, en nommant son dossier dans le dossier des notes.",
   "journal.thisMonth": "Ce mois-ci",
   "journal.entriesMonth": { zero: "Aucune entrée ce mois-ci.", one: "{count} entrée ce mois-ci.", many: "{count} d'entrées ce mois-ci.", other: "{count} entrées ce mois-ci." },
@@ -1054,20 +1057,8 @@ const fr: Translation = {
   "journal.nextMonth": "Mois suivant",
   "journal.previousMonths": "{count} mois précédents",
   "journal.nextMonths": "{count} mois suivants",
-  "quick.kept": "Conservée sur cet appareil. Elle devient une note dès que Markling joint le serveur.",
-  "quick.title": "Note rapide",
-  "quick.placeholder": "Écrivez une note…",
-  "quick.noRoom": "Cet appareil n'a plus de place pour conserver la note. Copiez-la en lieu sûr.",
-  "quick.stillOffline": "Toujours impossible de joindre le serveur.",
-  "quick.cannotConnect": "Connexion impossible",
-  "quick.savedOne": "La note rapide écrite hors ligne est enregistrée.",
-  "quick.savedMany": "Les {count} notes rapides écrites hors ligne sont enregistrées.",
 
   // More
-  "quick.waiting": { one: "{count} note rapide en attente d'enregistrement :", many: "{count} de notes rapides en attente d'enregistrement :", other: "{count} notes rapides en attente d'enregistrement :" },
-  "quick.keep": "Garder",
-  "quick.tryAgain": "Réessayer",
-  "quick.writeNow": "Écrivez-la maintenant : elle est conservée sur cet appareil et enregistrée comme nouvelle note dès le retour du serveur.",
 
   // New note dialog (new-note.ts)
   "newNote.blank": "Vide (sans modèle)",
@@ -1106,6 +1097,9 @@ const fr: Translation = {
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "La copie conservée sur cet appareil, et sa date. Les modifications sont enregistrées dès que le serveur est de retour ; celles des listes aussi.",
   "offline.strip": "Hors ligne · {when}",
+  "offline.tryAgain": "Réessayer",
+  "offline.stillOffline": "Toujours impossible de joindre le serveur.",
+  "offline.cannotConnect": "Connexion impossible",
   "offline.retry": "Réessayer",
   "offline.others": "Autres",
   "offline.kept": "Conservée {when}",
@@ -1120,7 +1114,6 @@ const fr: Translation = {
   "oauth.asks": "{client} demande à utiliser vos notes via le serveur MCP de Markling. Vous retournerez ensuite sur {host}.",
   "oauth.warning": "N'autorisez que si vous venez de connecter vous-même cette application. L'accès peut être révoqué à tout moment dans Compte → Agents et accès API.",
   "share.filesLost": { one: "Le fichier n'a pas été conservé : partager des fichiers nécessite une connexion.", many: "Les {count} de fichiers n'ont pas été conservés : partager des fichiers nécessite une connexion.", other: "Les {count} fichiers n'ont pas été conservés : partager des fichiers nécessite une connexion." },
-  "share.keptQuick": "Ce que vous avez partagé est conservé comme note rapide, enregistrée dès le retour du serveur.",
   "share.nothingKept": "Rien n'a été conservé : le partage nécessite une connexion.",
   "share.saving": "Enregistrement de ce qui a été partagé…",
   "share.nothing": "Rien n'a été partagé, ou c'est déjà enregistré.",

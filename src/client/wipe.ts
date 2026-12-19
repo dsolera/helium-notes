@@ -3,7 +3,7 @@ import { clearWidgetMemory } from "./widget-cache";
 import { clearListOutbox } from "./list-outbox";
 
 /**
- * Wipes everything Markling keeps on this device: storage (unsaved edits, offline quick notes),
+ * Wipes everything Markling keeps on this device: storage (unsaved edits, notes created offline),
  * list changes not sent yet (list-outbox.ts), notes kept for reading offline (offline-notes.ts)
  * and widgets' last results (widget-cache.ts),
  * IndexedDB, caches and service workers. Called whenever the server says this device has no

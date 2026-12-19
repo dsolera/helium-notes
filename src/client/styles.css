@@ -3220,8 +3220,7 @@ details[open] > summary > .fold-chevron,
 }
 
 /* While a note is edited, the top bar keeps only the note's own buttons (Done). */
-.is-editing .topbar .nav-button,
-.is-editing .topbar .offline-new {
+.is-editing .topbar .nav-button {
   display: none;
 }
 
@@ -5442,55 +5441,14 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   margin: 0 0 0.75rem;
 }
 
-.offline .dialog-actions,
-.quick-note .dialog-actions {
+.offline .dialog-actions {
   margin-top: 0;
 }
 
-.quick-note {
-  gap: 0.75rem;
-}
-
-.quick-note-text {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 10rem;
-  padding: 0.5rem 0.75rem;
-  font: inherit;
-  font-size: max(1rem, 16px);
-  color: inherit;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  resize: vertical;
-}
-
-.quick-note-waiting p {
-  margin: 0;
-}
-
-.quick-note-waiting ul {
-  margin: 0.25rem 0 0;
-  padding-left: 1.25rem;
-  overflow-wrap: anywhere;
-}
-
-.quick-note-name {
-  font-weight: var(--weight-strong);
-}
-
-/*
- * On wider screens the quick note gets room to write: a column of 80 characters (the narrow
- * cards of the phone layout would leave most of the screen empty) and a taller box, in the
- * dialog too.
- */
+/* On wider screens the "Cannot connect" screen is a column of 80 characters, as notes are. */
 @media (min-width: 768px) {
   .offline.narrow {
     max-width: 80ch;
-  }
-
-  .quick-note-text {
-    min-height: max(16rem, 45vh);
   }
 }
 

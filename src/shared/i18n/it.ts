@@ -1018,6 +1018,9 @@ const it: Translation = {
   "search.tryWeek": "attività aperte in scadenza entro una settimana, o in corso",
   "search.showMore": "Mostra altro",
   "search.placeholder": "Cerca nelle note",
+  "search.offlineKept": "Offline: per cercare serve il server. Queste note sono su questo dispositivo:",
+  "search.offlineNone": "Offline: per cercare serve il server, e questo dispositivo non conserva ancora note.",
+  "search.createdOffline": "Creata offline, non ancora salvata",
   "search.allTerms": "Tutti i termini di ricerca",
   "search.thisOutside": "«this» indica la nota in cui si trova un widget query. Qui, indica la nota per nome: {example}.",
 
@@ -1044,7 +1047,7 @@ const it: Translation = {
   "push.unreached": { one: "{count} dispositivo non è raggiungibile: vedi il log del server.", many: "{count} di dispositivi non sono raggiungibili: vedi il log del server.", other: "{count} dispositivi non sono raggiungibili: vedi il log del server." },
   "push.sendNow": "Invia ora",
 
-  // Journal calendar (journal-view.ts) and quick notes (quick-note-view.ts)
+  // Journal calendar (journal-view.ts) and the "Cannot connect" screen (offline-view.ts)
   "journal.off": "Il diario è disattivato. Attivalo in {settings}, indicando la sua cartella dentro la cartella delle note.",
   "journal.thisMonth": "Questo mese",
   "journal.entriesMonth": { zero: "Nessuna pagina questo mese.", one: "{count} pagina questo mese.", many: "{count} di pagine questo mese.", other: "{count} pagine questo mese." },
@@ -1053,20 +1056,8 @@ const it: Translation = {
   "journal.nextMonth": "Mese successivo",
   "journal.previousMonths": "Precedenti {count} mesi",
   "journal.nextMonths": "Successivi {count} mesi",
-  "quick.kept": "Conservata su questo dispositivo. Diventa una nota appena Markling raggiunge il server.",
-  "quick.title": "Nota rapida",
-  "quick.placeholder": "Scrivi una nota…",
-  "quick.noRoom": "Questo dispositivo non ha più spazio per conservare la nota. Copiala in un posto sicuro.",
-  "quick.stillOffline": "Il server è ancora irraggiungibile.",
-  "quick.cannotConnect": "Impossibile connettersi",
-  "quick.savedOne": "La nota rapida scritta offline è stata salvata.",
-  "quick.savedMany": "Le {count} note rapide scritte offline sono state salvate.",
 
   // More
-  "quick.waiting": { one: "{count} nota rapida in attesa di essere salvata:", many: "{count} di note rapide in attesa di essere salvate:", other: "{count} note rapide in attesa di essere salvate:" },
-  "quick.keep": "Conserva",
-  "quick.tryAgain": "Riprova",
-  "quick.writeNow": "Scrivila ora: viene conservata su questo dispositivo e salvata come nuova nota appena il server torna raggiungibile.",
 
   // New note dialog (new-note.ts)
   "newNote.blank": "Vuota (senza modello)",
@@ -1105,6 +1096,9 @@ const it: Translation = {
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "La copia conservata su questo dispositivo, e quando. Le modifiche vengono salvate quando il server torna raggiungibile; anche quelle alle liste.",
   "offline.strip": "Offline · {when}",
+  "offline.tryAgain": "Riprova",
+  "offline.stillOffline": "Il server è ancora irraggiungibile.",
+  "offline.cannotConnect": "Impossibile connettersi",
   "offline.retry": "Riprova",
   "offline.others": "Altre",
   "offline.kept": "Conservata {when}",
@@ -1119,7 +1113,6 @@ const it: Translation = {
   "oauth.asks": "{client} chiede di usare le tue note tramite il server MCP di Markling. Poi tornerai a {host}.",
   "oauth.warning": "Consentilo solo se hai appena connesso tu questa app. Si può revocare in qualsiasi momento in Account → Agenti e accesso API.",
   "share.filesLost": { one: "Il file non è stato conservato: condividere file richiede una connessione.", many: "I {count} di file non sono stati conservati: condividere file richiede una connessione.", other: "I {count} file non sono stati conservati: condividere file richiede una connessione." },
-  "share.keptQuick": "Ciò che hai condiviso è conservato come nota rapida, salvata appena il server torna raggiungibile.",
   "share.nothingKept": "Non è stato conservato nulla: condividere richiede una connessione.",
   "share.saving": "Salvataggio di ciò che è stato condiviso…",
   "share.nothing": "Non è stato condiviso nulla, oppure è già stato salvato.",

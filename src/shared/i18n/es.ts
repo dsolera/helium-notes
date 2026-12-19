@@ -1019,6 +1019,9 @@ const es: Translation = {
   "search.tryWeek": "tareas abiertas que vencen en una semana, o en curso",
   "search.showMore": "Mostrar más",
   "search.placeholder": "Buscar en las notas",
+  "search.offlineKept": "Sin conexión: para buscar hace falta el servidor. Estas notas están en este dispositivo:",
+  "search.offlineNone": "Sin conexión: para buscar hace falta el servidor, y este dispositivo aún no conserva notas.",
+  "search.createdOffline": "Creada sin conexión, aún sin guardar",
   "search.allTerms": "Todos los términos de búsqueda",
   "search.thisOutside": "«this» nombra la nota que contiene un widget query. Aquí, nombra la nota: {example}.",
 
@@ -1045,7 +1048,7 @@ const es: Translation = {
   "push.unreached": { one: "No se ha podido llegar a {count} dispositivo: consulta el registro del servidor.", many: "No se ha podido llegar a {count} de dispositivos: consulta el registro del servidor.", other: "No se ha podido llegar a {count} dispositivos: consulta el registro del servidor." },
   "push.sendNow": "Enviar ahora",
 
-  // Journal calendar (journal-view.ts) and quick notes (quick-note-view.ts)
+  // Journal calendar (journal-view.ts) and the "Cannot connect" screen (offline-view.ts)
   "journal.off": "El diario está desactivado. Actívalo en {settings}, indicando su carpeta dentro de la carpeta de notas.",
   "journal.thisMonth": "Este mes",
   "journal.entriesMonth": { zero: "Ninguna entrada este mes.", one: "{count} entrada este mes.", many: "{count} de entradas este mes.", other: "{count} entradas este mes." },
@@ -1054,20 +1057,8 @@ const es: Translation = {
   "journal.nextMonth": "Mes siguiente",
   "journal.previousMonths": "{count} meses anteriores",
   "journal.nextMonths": "{count} meses siguientes",
-  "quick.kept": "Se conserva en este dispositivo. Se convierte en una nota cuando Markling contacte con el servidor.",
-  "quick.title": "Nota rápida",
-  "quick.placeholder": "Escribe una nota…",
-  "quick.noRoom": "Este dispositivo no tiene espacio para conservar la nota. Cópiala en un lugar seguro.",
-  "quick.stillOffline": "Sigue sin poder contactar con el servidor.",
-  "quick.cannotConnect": "No se puede conectar",
-  "quick.savedOne": "La nota rápida escrita sin conexión se ha guardado.",
-  "quick.savedMany": "Las {count} notas rápidas escritas sin conexión se han guardado.",
 
   // More
-  "quick.waiting": { one: "{count} nota rápida pendiente de guardar:", many: "{count} de notas rápidas pendientes de guardar:", other: "{count} notas rápidas pendientes de guardar:" },
-  "quick.keep": "Conservar",
-  "quick.tryAgain": "Reintentar",
-  "quick.writeNow": "Escríbela ahora: se conserva en este dispositivo y se guarda como nota nueva en cuanto vuelva el servidor.",
 
   // New note dialog (new-note.ts)
   "newNote.blank": "En blanco (sin plantilla)",
@@ -1106,6 +1097,9 @@ const es: Translation = {
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "La copia conservada en este dispositivo, y cuándo. Los cambios se guardan cuando vuelve el servidor; también los de las listas.",
   "offline.strip": "Sin conexión · {when}",
+  "offline.tryAgain": "Reintentar",
+  "offline.stillOffline": "Sigue sin poder contactar con el servidor.",
+  "offline.cannotConnect": "No se puede conectar",
   "offline.retry": "Reintentar",
   "offline.others": "Otras",
   "offline.kept": "Conservada {when}",
@@ -1120,7 +1114,6 @@ const es: Translation = {
   "oauth.asks": "{client} pide usar tus notas a través del servidor MCP de Markling. Después volverás a {host}.",
   "oauth.warning": "Permítelo solo si acabas de conectar tú esta aplicación. Se puede revocar en cualquier momento en Cuenta → Agentes y acceso a la API.",
   "share.filesLost": { one: "El archivo no se ha conservado: compartir archivos necesita conexión.", many: "Los {count} de archivos no se han conservado: compartir archivos necesita conexión.", other: "Los {count} archivos no se han conservado: compartir archivos necesita conexión." },
-  "share.keptQuick": "Lo que has compartido se conserva como nota rápida, que se guarda en cuanto vuelva el servidor.",
   "share.nothingKept": "No se ha conservado nada: compartir necesita conexión.",
   "share.saving": "Guardando lo compartido…",
   "share.nothing": "No se ha compartido nada, o ya estaba guardado.",

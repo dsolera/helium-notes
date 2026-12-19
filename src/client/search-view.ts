@@ -1,12 +1,15 @@
 import { t } from "../shared/i18n";
 import { showHelpDialog } from "./help";
 import { withHere } from "./near-here";
-import { api, errorMessage, MessageError } from "./api";
+import { api, errorMessage, MessageError, NetworkError } from "./api";
+import { keptIndex, keptNotes } from "./offline-notes";
+import { keptNotesList } from "./offline-note-view";
+import { drafts } from "./drafts";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { readCookie, writeCookie } from "./device-cookie";
 import { CHEVRON_ICON, icon, SEARCH_ICON } from "./header";
-import { fileUrl, noteUrl, attachmentUrl } from "../shared/links";
+import { fileUrl, noteUrl, attachmentUrl, noteFolder, noteName } from "../shared/links";
 import { hasThisNote, parseSort } from "../shared/query";
 import { suggestQuery } from "./query-suggest";
 import { parseRepeat } from "../shared/repeat";
@@ -304,6 +307,8 @@ export function searchView(ctx: ViewContext): View {
   );
   help.addEventListener("toggle", () => writeCookie(EXAMPLES_COOKIE, help.open ? null : "folded"));
   const list = h("ul", { class: "item-list search-results" });
+  /** Offline: the notes this device can show instead of results (showKept). */
+  const keptList = h("div", { class: "search-kept", hidden: true });
   const taskList = h("ul", { class: "item-list search-tasks", "aria-label": t("widget.showTasks") });
   const fileList = h("ul", { class: "item-list search-files" });
   const filesTitle = h("h2", { class: "search-group", id: "search-files", hidden: true }, t("widget.showFiles"));
@@ -315,6 +320,7 @@ export function searchView(ctx: ViewContext): View {
     // through it to the box (styles.css).
     h("form", { role: "search", class: "search-form", onsubmit: (e: Event) => (e.preventDefault(), submit()) }, icon(SEARCH_ICON), input),
     status,
+    keptList,
     help,
     list,
     taskList,
@@ -329,8 +335,37 @@ export function searchView(ctx: ViewContext): View {
   let results: SearchResult[] = [];
   let tasks: TaskResult[] = [];
 
+  /**
+   * Offline (Requirements: 34): searching needs the server's index, so the notes this device can
+   * show are listed instead, whatever was typed: those created offline and not sent yet, then
+   * those kept, the most recently opened first. Each opens as offline (note-view.ts).
+   */
+  async function showKept(id: number): Promise<void> {
+    const [kept, index] = await Promise.all([keptNotes(), keptIndex()]);
+    if (id !== latest) return;
+    const created = drafts.paths().filter((p) => drafts.get(p)?.base === null && !index.notes.includes(p));
+    results = [];
+    tasks = [];
+    list.replaceChildren();
+    taskList.replaceChildren();
+    fileList.replaceChildren();
+    filesTitle.hidden = true;
+    showMore.hidden = true;
+    help.hidden = true;
+    status.classList.remove("error");
+    status.textContent = kept.length || created.length ? t("search.offlineKept") : t("search.offlineNone");
+    keptList.replaceChildren(
+      ...(created.length
+        ? [h("ul", { class: "item-list" }, ...created.map((p) => noteItem({ path: p, name: noteName(p), folder: noteFolder(p) }, [document.createTextNode(t("search.createdOffline"))])))]
+        : []),
+      ...(kept.length ? [keptNotesList(kept)] : []),
+    );
+    keptList.hidden = false;
+  }
+
   async function run(q: string): Promise<void> {
     const id = ++latest;
+    keptList.hidden = true;
     const more = shown > PAGE ? `&n=${shown}` : "";
     history.replaceState(null, "", q.trim() ? `/search?q=${encodeURIComponent(q)}${sortParam}${more}` : "/search");
     if (!q.trim()) {
@@ -349,8 +384,8 @@ export function searchView(ctx: ViewContext): View {
         const body = await api<SearchResponse>("GET", "/api/search?q=");
         if (id !== latest) return;
         lastExamples = body.examples ?? null;
-      } catch {
-        // Offline: the last ones, or the made-up ones.
+      } catch (err) {
+        if (err instanceof NetworkError) return showKept(id);
       }
       if (id === latest) showExamples(lastExamples);
       return;
@@ -382,6 +417,7 @@ export function searchView(ctx: ViewContext): View {
       status.classList.remove("error");
     } catch (err) {
       if (id !== latest) return;
+      if (err instanceof NetworkError) return showKept(id);
       showMore.hidden = true;
       status.textContent = errorMessage(err);
       status.classList.add("error");

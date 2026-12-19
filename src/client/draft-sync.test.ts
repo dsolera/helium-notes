@@ -1,7 +1,7 @@
 /** Edits left offline, sent once the server is back (draft-sync.ts, Requirements: 34). */
 import { describe, expect, test } from "bun:test";
 import { ApiError, NetworkError } from "./api";
-import { editingNotes, sendDrafts, type PutNote } from "./draft-sync";
+import { adoptQuickNotes, editingNotes, sendDrafts, type PutNote } from "./draft-sync";
 import type { Draft, DraftBase, DraftStore } from "./drafts";
 
 function store(): DraftStore & { map: Map<string, Draft>; bases: Map<string, DraftBase> } {
@@ -93,4 +93,18 @@ describe("drafts sent once back online", () => {
     expect(await sendDrafts(drafts, put)).toEqual({ saved: [], merged: [], overlapping: [], renamed: [] });
     expect(drafts.paths()).toEqual(["Note"]);
   });
+});
+
+test("quick notes left by an earlier version become notes created offline, then the old keys go", () => {
+  const drafts = store();
+  const at = new Date(2026, 11, 1, 14, 5).getTime();
+  const old = new Map<string, string>([
+    ["markling:quick-notes", JSON.stringify([{ id: "a", text: "First", written: at }, { id: "b", text: "Second\n", written: at }])],
+    ["markling:quick-draft", JSON.stringify({ text: "  ", written: at })],
+  ]);
+  adoptQuickNotes(drafts, { getItem: (k) => old.get(k) ?? null, removeItem: (k) => void old.delete(k) });
+  expect(drafts.paths()).toEqual(["2026-12-01 14.05", "2026-12-01 14.05 2"]);
+  expect(drafts.get("2026-12-01 14.05")).toEqual({ content: "First\n", base: null, updated: at });
+  expect(drafts.get("2026-12-01 14.05 2")?.content).toBe("Second\n");
+  expect(old.size).toBe(0);
 });

@@ -29,7 +29,7 @@ export function parseNumber(text: string): number | null {
 
 /**
  * The name a new note gets when none is given: the local date and time, as "2026-11-30 14.05"
- * (the New note dialog's first suggestion, quick notes, shared pages, the REST API's quick capture).
+ * (the New note dialog's first suggestion, notes shared offline, shared pages, the REST API's quick capture).
  */
 export function defaultNoteName(now: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");

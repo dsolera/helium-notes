@@ -100,7 +100,7 @@ export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string, ext
    * Something shared from another app (Requirements: 35; the manifest's share_target): its title,
    * text, link and files are kept in SHARE_CACHE, replacing an earlier share, and the page at
    * /share makes a note of them. Handled here rather than by the server so that it works offline
-   * (the text becomes a quick note) and needs nothing new on the server.
+   * (the text becomes a note created offline) and needs nothing new on the server.
    */
   async function receiveShare(req: Request): Promise<Response> {
     try {

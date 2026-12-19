@@ -100,8 +100,8 @@ export interface HeaderOptions {
   /** Today: opens today's journal entry (journal.ts). */
   onToday?: () => void;
   /**
-   * Without a session because the server cannot be reached, on a device that had one: New note
-   * stays in the top bar (notes are created offline, Requirements: 34).
+   * Without a session because the server cannot be reached, on a device that had one: Home,
+   * Search and New note stay (notes are read, listed and created offline, Requirements: 34).
    */
   offline?: boolean;
 }
@@ -130,39 +130,38 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
       ? h("button", { type: "button", class: "title-button", title: onTitle.label, "aria-label": `${title}: ${onTitle.label}`, onclick: onTitle.run }, title)
       : title,
   );
-  // Without a session (setup, login) or offline: no menu or navigation, only the screen's own
-  // buttons (a note kept on the device: Edit, then Done), and offline New note, on phones too
-  // (no bottom bar), hidden while editing as the others.
-  if (!signedIn) {
-    const newNote =
-      offline &&
-      onNewNote &&
-      h("button", { type: "button", class: "icon-button offline-new", "aria-label": t("nav.newNote"), title: t("nav.newNote"), onclick: onNewNote }, icon(NEW_ICON));
-    return h("header", { class: "topbar" }, h("div", { class: "topbar-row" }, heading, ...actions, newNote));
-  }
+  // Without a session (setup, login): no menu or navigation, only the screen's own buttons.
+  // Offline on a device that had one, Home, Search and New note stay (below; on phones in the
+  // bottom bar), but not Today or the menu, which need the server.
+  if (!signedIn && !offline) return h("header", { class: "topbar" }, h("div", { class: "topbar-row" }, heading, ...actions));
+  const online = signedIn;
 
-  const menu = h(
-    "div",
-    { id: "main-menu", class: "menu", popover: "auto", role: "menu" },
-    dueMenuItem(icon),
-    h("hr", { role: "separator" }),
-    menuLink(JOURNAL_PAGE, JOURNAL_ICON, t("menu.journal"), "needs-journal"),
-    attachmentsMenuItem(icon, ATTACH_ICON),
-    menuLink("/settings/bin", BIN_ICON, t("menu.bin")),
-    h("hr", { role: "separator" }),
-    themeChoice(),
-    h("hr", { role: "separator" }),
-    menuLink("/settings/config", SETTINGS_ICON, t("menu.settings")),
-    menuLink("/settings/account", ACCOUNT_ICON, t("menu.account")),
-    h("button", { type: "button", role: "menuitem", onclick: onLogout }, icon(LOGOUT_ICON), t("menu.logOut")),
-    h("hr", { role: "separator" }),
-    helpItem(),
-  );
+  const menu =
+    online &&
+    h(
+      "div",
+      { id: "main-menu", class: "menu", popover: "auto", role: "menu" },
+      dueMenuItem(icon),
+      h("hr", { role: "separator" }),
+      menuLink(JOURNAL_PAGE, JOURNAL_ICON, t("menu.journal"), "needs-journal"),
+      attachmentsMenuItem(icon, ATTACH_ICON),
+      menuLink("/settings/bin", BIN_ICON, t("menu.bin")),
+      h("hr", { role: "separator" }),
+      themeChoice(),
+      h("hr", { role: "separator" }),
+      menuLink("/settings/config", SETTINGS_ICON, t("menu.settings")),
+      menuLink("/settings/account", ACCOUNT_ICON, t("menu.account")),
+      h("button", { type: "button", role: "menuitem", onclick: onLogout }, icon(LOGOUT_ICON), t("menu.logOut")),
+      h("hr", { role: "separator" }),
+      helpItem(),
+    );
   // Close the menu once an item is chosen; it stays open on a theme change, to see the result.
-  menu.addEventListener("click", (event) => {
-    const item = (event.target as Element).closest("a, button");
-    if (item && !item.closest(".menu-theme")) menu.hidePopover();
-  });
+  if (menu) {
+    menu.addEventListener("click", (event) => {
+      const item = (event.target as Element).closest("a, button");
+      if (item && !item.closest(".menu-theme")) menu.hidePopover();
+    });
+  }
 
   return h(
     "header",
@@ -217,7 +216,8 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
           { type: "button", class: "icon-button nav-button", "aria-label": t("nav.newNote"), title: t("nav.newNote"), onclick: onNewNote },
           icon(NEW_ICON),
         ),
-      onToday &&
+      online &&
+        onToday &&
         h(
           "button",
           {
@@ -230,18 +230,19 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
           },
           icon(todayIcon()),
         ),
-      h(
-        "button",
-        {
-          type: "button",
-          class: "icon-button nav-button menu-button",
-          popovertarget: "main-menu",
-          "aria-haspopup": "menu",
-          "aria-label": t("nav.menu"),
-          title: t("nav.menu"),
-        },
-        icon(MENU_ICON),
-      ),
+      online &&
+        h(
+          "button",
+          {
+            type: "button",
+            class: "icon-button nav-button menu-button",
+            popovertarget: "main-menu",
+            "aria-haspopup": "menu",
+            "aria-label": t("nav.menu"),
+            title: t("nav.menu"),
+          },
+          icon(MENU_ICON),
+        ),
       menu,
     ),
   );
@@ -319,7 +320,8 @@ function helpItem(): HTMLButtonElement {
  * the same buttons are in the top bar), while a note is edited (the formatting toolbar takes its
  * place) and while the on-screen keyboard is open (keyboard.ts). Opens the same menu as the top bar's.
  */
-export function bottomBar({ onNewNote, onToday }: { onNewNote: () => void; onToday: () => void }): HTMLElement {
+/** `offline`: Home, Search and New note only (Today and the menu need the server; header). */
+export function bottomBar({ onNewNote, onToday, offline = false }: { onNewNote: () => void; onToday: () => void; offline?: boolean }): HTMLElement {
   const named = (label: string) => ({ "aria-label": label, title: label });
   return h(
     "nav",
@@ -327,8 +329,8 @@ export function bottomBar({ onNewNote, onToday }: { onNewNote: () => void; onTod
     h("a", { href: "/", "data-nav": true, "aria-current": location.pathname === "/" && "page", ...named(t("nav.home")) }, icon(HOME_ICON)),
     h("a", { href: "/search", "data-nav": true, "aria-current": location.pathname === "/search" && "page", ...named(t("nav.search")) }, icon(SEARCH_ICON)),
     h("button", { type: "button", onclick: onNewNote, ...named(t("nav.newNote")) }, icon(NEW_ICON)),
-    h("button", { type: "button", class: "needs-journal", onclick: onToday, "aria-current": showingToday() && "page", ...named(t("nav.today")) }, icon(todayIcon())),
-    h("button", { type: "button", class: "menu-button", popovertarget: "main-menu", "aria-haspopup": "menu", ...named(t("nav.menu")) }, icon(MENU_ICON)),
+    !offline && h("button", { type: "button", class: "needs-journal", onclick: onToday, "aria-current": showingToday() && "page", ...named(t("nav.today")) }, icon(todayIcon())),
+    !offline && h("button", { type: "button", class: "menu-button", popovertarget: "main-menu", "aria-haspopup": "menu", ...named(t("nav.menu")) }, icon(MENU_ICON)),
   );
 }
 

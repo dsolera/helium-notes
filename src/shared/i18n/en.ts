@@ -1023,6 +1023,9 @@ const en = {
   "search.tryWeek": "open tasks due within a week, or in progress",
   "search.showMore": "Show more",
   "search.placeholder": "Search notes",
+  "search.offlineKept": "Offline: searching needs the server. These notes are on this device:",
+  "search.offlineNone": "Offline: searching needs the server, and this device keeps no notes yet.",
+  "search.createdOffline": "Created offline, not saved yet",
   "search.allTerms": "All search terms",
   "search.thisOutside": "\"this\" names the note a query widget is in. Here, name the note: {example}.",
 
@@ -1049,7 +1052,7 @@ const en = {
   "push.unreached": { one: "{count} device could not be reached: see the server log.", other: "{count} devices could not be reached: see the server log." },
   "push.sendNow": "Send now",
 
-  // Journal calendar (journal-view.ts) and quick notes (quick-note-view.ts)
+  // Journal calendar (journal-view.ts) and the "Cannot connect" screen (offline-view.ts)
   "journal.off": "The journal is off. Turn it on in {settings}, naming its folder inside the notes folder.",
   "journal.thisMonth": "This month",
   "journal.entriesMonth": { zero: "No entries this month.", one: "{count} entry this month.", other: "{count} entries this month." },
@@ -1058,20 +1061,8 @@ const en = {
   "journal.nextMonth": "Next month",
   "journal.previousMonths": "Previous {count} months",
   "journal.nextMonths": "Next {count} months",
-  "quick.kept": "Kept on this device. It becomes a note once Markling reaches the server.",
-  "quick.title": "Quick note",
-  "quick.placeholder": "Write a note…",
-  "quick.noRoom": "This device has no room left to keep the note. Copy it somewhere safe.",
-  "quick.stillOffline": "Still cannot reach the server.",
-  "quick.cannotConnect": "Cannot connect",
-  "quick.savedOne": "The quick note written offline is saved.",
-  "quick.savedMany": "The {count} quick notes written offline are saved.",
 
   // More
-  "quick.waiting": { one: "{count} quick note waiting to be saved:", other: "{count} quick notes waiting to be saved:" },
-  "quick.keep": "Keep",
-  "quick.tryAgain": "Try again",
-  "quick.writeNow": "Write it now: it is kept on this device and saved as a new note once the server is back.",
 
   // New note dialog (new-note.ts)
   "newNote.blank": "Blank (no template)",
@@ -1110,6 +1101,9 @@ const en = {
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "The copy kept on this device, and when. Edits are saved once the server is back; lists too.",
   "offline.strip": "Offline · {when}",
+  "offline.tryAgain": "Try again",
+  "offline.stillOffline": "Still cannot reach the server.",
+  "offline.cannotConnect": "Cannot connect",
   "offline.retry": "Retry",
   "offline.others": "Others",
   "offline.kept": "Kept {when}",
@@ -1124,7 +1118,6 @@ const en = {
   "oauth.asks": "{client} asks to use your notes through Markling's MCP server. You will then go back to {host}.",
   "oauth.warning": "Allow it only if you just connected this app yourself. It can be revoked any time in Account → Agents and API access.",
   "share.filesLost": { one: "The file was not kept: sharing files needs a connection.", other: "The {count} files were not kept: sharing files needs a connection." },
-  "share.keptQuick": "What you shared is kept as a quick note, saved once the server is back.",
   "share.nothingKept": "Nothing was kept: sharing needs a connection.",
   "share.saving": "Saving what was shared…",
   "share.nothing": "Nothing was shared, or it was already saved.",

@@ -3,7 +3,8 @@
  * keeps the shared title, text, link and files in the `share-inbox` cache and opens /share
  * (sw.ts); this page makes a new note of them, named by the date and time as New note names one,
  * at the top of the notes folder, with the files attached next to it, and opens it for editing.
- * Offline, the text becomes a quick note (quick-notes.ts); files need a connection.
+ * Offline, the text becomes a note created on this device, opened for editing and created on the
+ * server once it is back (keepSharedOffline, draft-sync.ts); files need a connection.
  * See docs/decisions.md, "Sharing to Markling".
  */
 import { t } from "../shared/i18n";
@@ -13,7 +14,11 @@ import { h } from "./dom";
 import { attachmentMarkdown, noteUrl } from "../shared/links";
 import { defaultNoteName } from "./new-note";
 import { editWhenOpened } from "./edit-next";
-import { createNumberedNote, keepQuickNote, quickNoteContent, wasSignedIn } from "./quick-notes";
+import { showToast } from "./toast";
+import { wasSignedIn } from "./signed-in";
+import { createNumbered } from "./draft-sync";
+import { drafts } from "./drafts";
+import { keptIndex } from "./offline-notes";
 import type { View, ViewContext } from "./views";
 
 export const SHARE_PAGE = "/share";
@@ -75,19 +80,31 @@ export function sharedMarkdown(s: Pick<Shared, "title" | "text" | "url">): strin
   return parts.join("\n\n");
 }
 
+/** A note's content: the text as written, ending with a line break as files usually do. */
+function noteContent(text: string): string {
+  return text.endsWith("\n") ? text : `${text}\n`;
+}
+
 /**
- * Offline (main.ts, before the "Cannot connect" screen): the text shared becomes a quick note,
- * sent once the server is back. Answers what to tell the user, or null when nothing was shared.
+ * Offline (main.ts, and the share page losing the server): the text shared becomes a note created
+ * on this device, named by the date and time ("… 2" when the device knows that name), created on
+ * the server once it is back. Answers its path (to open it in the editor) and what to tell the
+ * user (files not kept, or nothing kept); null when nothing was shared.
  */
-export async function keepSharedOffline(): Promise<string | null> {
+export async function keepSharedOffline(now = new Date()): Promise<{ path: string | null; message: string | null } | null> {
   const shared = await readShared();
   await clearShared();
   if (!shared) return null;
   const text = sharedMarkdown(shared);
-  const kept = text && wasSignedIn() && keepQuickNote(text, Date.now());
   const files = shared.files.length;
-  const lost = files ? t("share.filesLost", { count: files }) : "";
-  return kept ? [t("share.keptQuick"), lost].filter(Boolean).join(" ") : t("share.nothingKept");
+  const lost = files ? t("share.filesLost", { count: files }) : null;
+  if (!text || !wasSignedIn()) return { path: null, message: t("share.nothingKept") };
+  const base = defaultNoteName(now);
+  const taken = new Set([...(await keptIndex()).notes, ...drafts.paths()].map((p) => p.toLowerCase()));
+  let path = base;
+  for (let n = 2; taken.has(path.toLowerCase()); n++) path = `${base} ${n}`;
+  drafts.set(path, { content: noteContent(text), base: null, updated: now.getTime() });
+  return { path, message: lost };
 }
 
 /**
@@ -129,7 +146,7 @@ export function shareView(ctx: ViewContext): View {
     }
     let path: string;
     try {
-      path = await createNumberedNote(base, quickNoteContent(text));
+      path = await createNumbered(base, noteContent(text));
     } catch (err) {
       if (err instanceof NetworkError && !links.length) return offline(err);
       status.textContent = t("share.notSaved", { error: errorMessage(err) });
@@ -153,7 +170,14 @@ export function shareView(ctx: ViewContext): View {
 
   /** Lost the connection before anything was saved: the same as sharing offline. */
   async function offline(err: unknown): Promise<void> {
-    status.textContent = (await keepSharedOffline()) ?? errorMessage(err);
+    const kept = await keepSharedOffline();
+    if (kept?.path) {
+      if (kept.message) showToast(kept.message);
+      history.replaceState(null, "", noteUrl(kept.path));
+      ctx.restart();
+      return;
+    }
+    status.textContent = kept?.message ?? errorMessage(err);
     content.append(h("p", {}, h("a", { href: "/", "data-nav": true }, t("nav.home"))));
   }
 
