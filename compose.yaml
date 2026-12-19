@@ -11,7 +11,7 @@
 services:
   markling:
     # Keep in sync with BUN_VERSION in the Dockerfile.
-    image: oven/bun:1.4
+    image: oven/bun:1.5
     working_dir: /app
     # Run as the host user so files created in the repo and in ./data belong to you.
     user: "${UID:-1000}:${GID:-1000}"

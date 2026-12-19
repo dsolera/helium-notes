@@ -556,7 +556,7 @@ docker run --rm -it --init --name markling-dev \
   -e TZ="${TZ:-$(cat /etc/timezone 2>/dev/null || echo UTC)}" \
   -e MARKLING_DATA_DIR=/data \
   -e MARKLING_PORT=3000 \
-  oven/bun:1.4 sh -c "bun install && bun run dev"
+  oven/bun:1.5 sh -c "bun install && bun run dev"
 ```
 
 Open `http://<host-ip>:3000` (the Pi's or the VM's address) from a computer or phone on the local network. Changes to the server reload automatically and the client uses hot module replacement. Development data is stored in `./data`, mounted at `/data` as in production, and is not committed.
@@ -607,8 +607,8 @@ Type-check and test:
 docker compose run --rm markling bun run typecheck
 docker compose run --rm markling bun run test
 # or
-docker run --rm -v "$PWD:/app" -w /app --user "$(id -u):$(id -g)" -e HOME=/tmp oven/bun:1.4 bun run typecheck
-docker run --rm -v "$PWD:/app" -w /app --tmpfs /tmp:exec --user "$(id -u):$(id -g)" -e HOME=/tmp oven/bun:1.4 bun run test
+docker run --rm -v "$PWD:/app" -w /app --user "$(id -u):$(id -g)" -e HOME=/tmp oven/bun:1.5 bun run typecheck
+docker run --rm -v "$PWD:/app" -w /app --tmpfs /tmp:exec --user "$(id -u):$(id -g)" -e HOME=/tmp oven/bun:1.5 bun run test
 ```
 
 The report lists only the tests that fail, each with its error, then the totals ([bunfig.toml](bunfig.toml)), so one run shows everything needed. Add paths or `-t <name pattern>` to run some tests only, e.g. `bun run test src/server/auth`. Run them with `bun run test`, not `bun test`: the script raises the per-test timeout to 30 s, which also covers `beforeEach` and `afterEach`, so a busy host does not fail them. Keep `/tmp` in memory (`tmpfs` in [compose.yaml](compose.yaml), `--tmpfs` above): the tests make throwaway data folders there, and on the Pi's SD card their database writes were the main reason a run took 172 s instead of 9 s, and timed out. They also hash passwords at a low cost (`TEST_HASH_COST`), where the app uses argon2id's full cost.
@@ -618,7 +618,7 @@ Index and search benchmark: generates a large notes folder (5,000 notes by defau
 ```sh
 docker compose run --rm markling bun scripts/bench-index.ts 5000
 # or
-docker run --rm -v "$PWD:/app" -w /app --user "$(id -u):$(id -g)" -e HOME=/tmp oven/bun:1.4 bun scripts/bench-index.ts 5000
+docker run --rm -v "$PWD:/app" -w /app --user "$(id -u):$(id -g)" -e HOME=/tmp oven/bun:1.5 bun scripts/bench-index.ts 5000
 ```
 
 ## Build the image
