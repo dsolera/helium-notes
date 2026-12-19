@@ -121,3 +121,14 @@ test("each translation: every key, the same placeholders, its language's plural 
     }
   }
 });
+
+test("French: 0 and 1 are singular, a million takes \"de\", and no-break spaces before : ; ? ! and inside « »", async () => {
+  const { loadTranslation } = await import("./languages");
+  const fr = await loadTranslation("fr");
+  setLanguage("fr", fr);
+  expect([0, 1, 2, 1_000_000].map((count) => t("footer.words", { count }))).toEqual(["0 mot", "1 mot", "2 mots", "1000000 de mots"]);
+  expect(t("rename.linksUpdated", { count: 0 })).toBe("Aucune autre note n'y renvoyait.");
+  expect(t("delete.name", { name: "Plan" })).toBe("« Plan »");
+  const texts = Object.values(fr).flatMap((m) => (typeof m === "string" ? [m] : Object.values(m)));
+  expect(texts.filter((s) => / [:;?!]|« | »/.test(s!))).toEqual([]);
+});
