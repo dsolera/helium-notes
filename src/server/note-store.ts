@@ -38,11 +38,29 @@ import { fillTemplate, readJournalTemplate } from "./templates";
 import { localDate } from "../shared/values";
 import { NOTES_DIR } from "./storage";
 import { WriteQueue } from "./write-queue";
+import { ListOpLog } from "./list-op-log";
 
 /** Why an operation did nothing: a code (the API's `error`), with what the caller needs to know. */
 export type Failure<E extends string = string, Extra = {}> = { ok: false; error: E } & Extra;
 
 /** A version check that failed: the note as it is now (null when there is none), so nothing is lost. */
+/** A change to a list block (editLists): its id, if the client gave one, and the block's opening line as seen. */
+export interface ListChange {
+  id?: string;
+  block: number;
+  /** The block's opening line's info, as the client saw it: finds it if blocks were added above. */
+  fence?: string;
+  op: ListOp;
+}
+
+/** What became of a change to a list block (editLists). */
+export interface ListChangeResult {
+  id?: string;
+  status: "applied" | "duplicate" | "gone" | "not_found";
+  removed?: RemovedItem[];
+  existing?: boolean;
+}
+
 export type Conflict = Failure<"conflict", { version: string | null; content: string | null }>;
 
 /** The source of a change when the caller names none (tests). */
@@ -68,6 +86,8 @@ export class NoteStore {
   readonly history: History;
   /** Deleted notes and files (Requirements: 47). */
   readonly bin: Bin;
+  /** The list changes made, by id, so one sent again is not made twice (list-op-log.ts). */
+  readonly listOps: ListOpLog;
   private readonly md = createParser();
   /** The server's log: problems, and what is deleted for good (with who asked). */
   readonly log: (message: string) => void;
@@ -82,6 +102,7 @@ export class NoteStore {
     this.log = options.log ?? console.warn;
     this.history = new History(dataDir, { now: options.now, settings: () => readSettings(dataDir), log: this.log });
     this.bin = new Bin(dataDir, options.now);
+    this.listOps = new ListOpLog(dataDir, options.now);
   }
 
   /**
@@ -206,48 +227,84 @@ export class NoteStore {
   }
 
   /**
-   * Changes a list block of a note (Requirements: 49): `block` is its number among the note's
-   * list blocks at the top (list-block.ts, listBlocks), `op` the change, made on the file as it is
-   * now, in the write queue, so it needs no version. Nothing is written when nothing changes.
-   * Answers the note as it is then (with the change), its version and what was removed (for
-   * Undo); `not_found` for no such note or block, `conflict` (with the note as it is) when the
-   * item is not there any more.
+   * Changes a list block in a note (Requirements: 49): `block` numbers the note's list blocks at
+   * the top (list-block.ts, listBlocks), `op` the change, made on the file as it is now, in the
+   * write queue, so it needs no version (editLists, with one change). Answers the note as it is
+   * then (with the change), its version, what was removed (for Undo), `existing` for an item
+   * added that was there, `gone` for an item named that is not there any more (nothing changed);
+   * `not_found` for no such note or block.
    */
   async editList(
     rawPath: string,
     block: number,
     op: ListOp,
     source: Source = UNKNOWN_SOURCE,
+    options: { id?: string; fence?: string } = {},
   ): Promise<
-    | { ok: true; path: string; content: string; version: string; modified: number; removed?: RemovedItem[]; existing?: boolean }
+    | { ok: true; path: string; content: string; version: string; modified: number; removed?: RemovedItem[]; existing?: boolean; gone?: boolean; duplicate?: boolean }
     | Failure<"not_found" | "too_large">
-    | (Conflict & { path: string })
   > {
+    const edited = await this.editLists(rawPath, [{ ...options, block, op }], source);
+    if (!edited.ok) return edited;
+    const { results, ...note } = edited;
+    const { status, removed, existing } = results[0]!;
+    if (status === "not_found") return { ok: false, error: "not_found" };
+    return { ...note, ...(removed ? { removed } : {}), ...(existing ? { existing } : {}), ...(status === "gone" ? { gone: true } : {}), ...(status === "duplicate" ? { duplicate: true } : {}) };
+  }
+
+  /**
+   * Several changes to a note's list blocks, made in order on the file as it is, in one turn of
+   * the write queue: one write, one version in the history. A change with an `id` made before
+   * (list-op-log.ts) is not made again (`duplicate`); the others are `applied`, `gone` (the item
+   * is not there any more: nothing changed) or `not_found` (no such block). The ids are
+   * remembered once the note is written. `too_large` writes nothing.
+   */
+  async editLists(
+    rawPath: string,
+    changes: readonly ListChange[],
+    source: Source = UNKNOWN_SOURCE,
+  ): Promise<{ ok: true; path: string; content: string; version: string; modified: number; results: ListChangeResult[] } | Failure<"not_found" | "too_large">> {
     const path = await matchNote(this.notesDir, rawPath);
     const file = await resolveNotePath(this.notesDir, path + NOTE_EXT);
     if (!file) return { ok: false, error: "not_found" };
     return this.queue.run(async () => {
       const current = await Bun.file(file).text().catch(() => null);
       if (current === null) return { ok: false, error: "not_found" } as const;
-      const result = applyListOp(this.md, current, block, op);
-      if (!result.ok) {
-        if (result.error === "not_found") return { ok: false, error: "not_found" } as const;
-        return { ok: false, error: "conflict", version: noteVersion(current), content: current, path } as const;
+      let content = current;
+      const results: ListChangeResult[] = [];
+      const made: string[] = [];
+      for (const change of changes) {
+        if (change.id !== undefined && (made.includes(change.id) || (await this.listOps.has(change.id)))) {
+          results.push({ id: change.id, status: "duplicate" });
+          continue;
+        }
+        if (change.id !== undefined) made.push(change.id);
+        const result = applyListOp(this.md, content, change.block, change.op, change.fence);
+        if (!result.ok) {
+          results.push({ ...(change.id !== undefined ? { id: change.id } : {}), status: "not_found" });
+          continue;
+        }
+        content = result.content;
+        results.push({
+          ...(change.id !== undefined ? { id: change.id } : {}),
+          status: result.gone ? "gone" : "applied",
+          ...(result.removed ? { removed: result.removed } : {}),
+          ...(result.existing ? { existing: true } : {}),
+        });
       }
-      const { content, removed, existing } = result;
-      const extra = { ...(removed ? { removed } : {}), ...(existing ? { existing } : {}) };
-      if (content === current) {
-        const modified = (await this.mtime(file)) ?? Date.now();
-        return { ok: true, path, content, version: noteVersion(content), modified, ...extra } as const;
+      if (content !== current) {
+        if (Buffer.byteLength(content) > MAX_NOTE_BYTES) return { ok: false, error: "too_large" } as const;
+        const before = await this.mtime(file);
+        await this.versioned(path, () => this.history.keep(path, current, before));
+        await writeAtomically(file, content);
+        await this.versioned(path, () => this.history.record(path, content, source));
+        await this.index.update(path, content).catch(() => {}); // The next re-scan catches up.
       }
-      if (Buffer.byteLength(content) > MAX_NOTE_BYTES) return { ok: false, error: "too_large" } as const;
-      const before = await this.mtime(file);
-      await this.versioned(path, () => this.history.keep(path, current, before));
-      await writeAtomically(file, content);
-      await this.versioned(path, () => this.history.record(path, content, source));
-      await this.index.update(path, content).catch(() => {}); // The next re-scan catches up.
+      // After the note: a crash in between makes the changes again when sent again, which
+      // changes nothing more (list-block.ts). The note is written whatever happens here.
+      await this.listOps.record(made).catch((err) => this.log(`Lists: could not remember the changes made: ${err instanceof Error ? err.message : String(err)}`));
       const modified = (await this.mtime(file)) ?? Date.now();
-      return { ok: true, path, content, version: noteVersion(content), modified, ...extra } as const;
+      return { ok: true, path, content, version: noteVersion(content), modified, results } as const;
     });
   }
 

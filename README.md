@@ -10,7 +10,7 @@ A personal, mobile-first note-taking app that stores notes as plain Markdown fil
 * Mermaid diagrams, if turned on, which AI agents can draw into notes too;
 * math, if turned on: LaTeX formulas typeset, and calculations worked out line by line;
 * a daily journal, templates, an attachment manager;
-* an installable app that opens offline, takes quick notes without a connection and receives what other apps share on Android.
+* an installable app that opens offline, takes quick notes and keeps lists working without a connection, and receives what other apps share on Android.
 
 The full specification is [docs/requirements.md](docs/requirements.md); why things are the way they are is in [docs/decisions-distilled.md](docs/decisions-distilled.md) (short) and [docs/decisions.md](docs/decisions.md) (complete).
 
@@ -406,8 +406,9 @@ Apples
 * **The field under the open items** adds an item (Enter, or +) at the end of the block, written like its last item. The field stays ready, keyboard open, for the next one. An item already on the list (in any case) is unticked instead, so it keeps its place.
 * Ticked items come under the field, and at their end two small links: **Remove ticked** (with Undo) for the end of the shopping trip, and **Untick all** to start again with the same list. When the ticked items are folded, they are inside the fold.
 * Settings on its first line, suggested while editing as for widgets: `title="…"` (a heading one level below the one above, as for widgets, but not a link), `done=fold|show|hide` (ticked items folded under their count, **5 done**, once there are five, the default; always shown; or only counted), `add=no` (no field), `sort=name` (each group by name rather than as written).
-* Each change is saved by itself, on the note as it is then, so the same list used on two phones in the shop never conflicts: an item ticked on one shows on the other the next time it loads the note. Only a change to an item removed meanwhile is refused, and the list then shows as it is now. A shopping trip of changes makes one version in the note's history.
-* A list works this way only at the top level of a note, not inside a quote or a list item, where it is shown read only. Offline, lists are shown read only too.
+* Each change is saved by itself, on the note as it is then, so the same list used on two phones in the shop never conflicts: an item ticked on one shows on the other the next time it loads the note. A change to an item removed meanwhile changes nothing. **Remove ticked** and **Untick all** act on the ticked items you see, so one ticked on the other phone meanwhile stays ticked. A shopping trip of changes makes one version in the note's history.
+* **Offline**, in the shop with no signal, a list in one of the notes kept on the device works as usual. Each change is kept on the device and sent once the server can be reached again; meanwhile the list says how many are waiting ("2 changes waiting to be sent"). A change sent twice (a weak connection that lost the answer) is made once. If a change could not be made because its item was changed or removed elsewhere meanwhile, a banner says which, until you tap OK. Logging out with changes waiting asks first: they would be lost.
+* A list works this way only at the top level of a note, not inside a quote or a list item, where it is shown read only.
 * An agent can change lists too, with MCP's `edit_list` (docs/mcp.md).
 
 The sample notes have one, [Shopping list](samples/notes/Shopping%20list.md), with a list per aisle.
@@ -490,9 +491,9 @@ It keeps a copy of the app itself on the device, so it starts even when the serv
 When the server cannot be reached (installed or not):
 
 * **Quick notes:** the "Cannot connect" screen, and `+`, offer a box to write a note. It is kept on the device and sent once the server is back, as a note of its own in the root folder (the top of the notes folder), named by the date and time.
-* **Recent notes:** the 50 notes opened last on this device can be read, without their images, and their widgets show their last results. They cannot be edited offline.
+* **Recent notes:** the 50 notes opened last on this device can be read, without their images, and their widgets show their last results. They cannot be edited offline, but their lists can be used: the changes are sent once the server is back (see [Lists](#lists)).
 
-Logging out removes everything Markling kept on the device: the app's copy, recent notes, quick notes not sent yet and unsaved changes.
+Logging out removes everything Markling kept on the device: the app's copy, recent notes, quick notes and list changes not sent yet, and unsaved changes.
 
 Installed on Android from Chrome (or another Chromium browser: Edge, Samsung Internet), Markling appears in the share sheet of other apps; Firefox does not support this, so install it from Chrome to share into it. Whatever you share (text, a web page, photos or other files) becomes a new note named by the date and time, with the files attached, and opens for editing. Without a connection, shared text becomes a quick note, saved once the server is back; files need a connection.
 

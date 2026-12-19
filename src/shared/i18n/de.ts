@@ -235,8 +235,6 @@ const de: Translation = {
   "footer.linkedFrom": "Verlinkt von",
   "footer.linksTo": "Verlinkt auf",
   "footer.more": "+{count} weitere",
-  "list.changedElsewhere": "Die Liste wurde anderswo geändert: Hier ist sie, wie sie jetzt ist.",
-  "list.notSaved": "Die Liste konnte nicht gespeichert werden: {error}",
   "location.finding": "Dein Standort wird ermittelt…",
   "location.findingSoFar": "Dein Standort wird ermittelt, bisher ±{metres} m…",
   "location.use": "Verwenden\n±{metres} m",
@@ -1087,9 +1085,13 @@ const de: Translation = {
   "list.already": "{text}: schon auf der Liste",
   "list.removed": "{text} entfernt",
   "list.removedItems": { one: "{count} Eintrag entfernt", other: "{count} Einträge entfernt" },
+  "list.waiting": { one: "{count} Änderung wartet aufs Senden", other: "{count} Änderungen warten aufs Senden" },
+  "list.notMade": { one: "{count} Änderung an einer Liste in „{note}“ wurde nicht gemacht: Der Eintrag wurde anderswo geändert oder entfernt ({items}).", other: "{count} Änderungen an Listen in „{note}“ wurden nicht gemacht: Die Einträge wurden anderswo geändert oder entfernt ({items})." },
+  "list.notSent": "Die Listenänderungen in „{note}“ konnten nicht gespeichert werden: {error}",
+  "list.logOutQuestion": { one: "{count} offline gemachte Listenänderung ist noch nicht gesendet und geht verloren. Trotzdem abmelden?", other: "{count} offline gemachte Listenänderungen sind noch nicht gesendet und gehen verloren. Trotzdem abmelden?" },
 
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
-  "offline.stripTitle": "Die auf diesem Gerät aufbewahrte Kopie und wann. Zum Bearbeiten braucht es den Server.",
+  "offline.stripTitle": "Die auf diesem Gerät aufbewahrte Kopie und wann. Zum Bearbeiten braucht es den Server; Listen kannst du hier ändern, sie werden später gesendet.",
   "offline.strip": "Offline · {when}",
   "offline.retry": "Erneut versuchen",
   "offline.others": "Andere",

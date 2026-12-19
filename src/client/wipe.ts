@@ -1,9 +1,11 @@
 import { clearRecentNotes, closeOfflineStore, OFFLINE_DB } from "./offline-notes";
 import { clearWidgetMemory } from "./widget-cache";
+import { clearListOutbox } from "./list-outbox";
 
 /**
  * Wipes everything Markling keeps on this device: storage (unsaved edits, offline quick notes),
- * notes kept for reading offline (offline-notes.ts) and widgets' last results (widget-cache.ts),
+ * list changes not sent yet (list-outbox.ts), notes kept for reading offline (offline-notes.ts)
+ * and widgets' last results (widget-cache.ts),
  * IndexedDB, caches and service workers. Called whenever the server says this device has no
  * valid session. Over HTTPS the server's Clear-Site-Data header does the same; this covers
  * plain HTTP and browsers that ignore the header.
@@ -11,6 +13,7 @@ import { clearWidgetMemory } from "./widget-cache";
 export async function wipeLocalData(): Promise<void> {
   clearWidgetMemory();
   clearRecentNotes();
+  clearListOutbox();
   try {
     localStorage.clear();
     sessionStorage.clear();

@@ -50,10 +50,10 @@ describe("changes to a list block", () => {
     expect(content("```list\n- [ ] Pay [due: 2026-12-01]\n```", { op: "check", item: 0, text: "Pay [due: 2026-12-01]" })).toBe("```list\n- [x] Pay [due: 2026-12-01]\n```");
   });
 
-  test("an item moved since is found by its text; one gone is refused", () => {
+  test("an item moved since is found by its text; one gone changes nothing, and says so", () => {
     const moved = NOTE.replace("- [ ] Milk\n", "- [ ] Eggs\n- [ ] Milk\n");
     expect(content(moved, { op: "check", item: 0, text: "Milk" })).toBe(moved.replace("- [ ] Milk", "- [x] Milk"));
-    expect(apply(NOTE, { op: "check", item: 0, text: "Cheese" })).toEqual({ ok: false, error: "gone" });
+    expect(apply(NOTE, { op: "check", item: 0, text: "Cheese" })).toEqual({ ok: true, content: NOTE, gone: true });
     expect(apply(NOTE, { op: "check", item: 0, text: "Milk" }, 1)).toEqual({ ok: false, error: "not_found" });
   });
 
@@ -71,7 +71,7 @@ describe("changes to a list block", () => {
     expect(content(NOTE, { op: "edit", item: 2, text: "Apples", newText: "Pears" })).toBe(NOTE.replace("\nApples\n", "\nPears\n"));
     expect(content("```list\r\n  - [ ] A  \r\n```", { op: "edit", item: 0, text: "A", newText: "B" })).toBe("```list\r\n  - [ ] B\r\n```");
     expect(apply(NOTE, { op: "edit", item: 0, text: "Milk", newText: "Milk" })).toEqual({ ok: true, content: NOTE });
-    expect(apply(NOTE, { op: "edit", item: 0, text: "Cheese", newText: "Brie" })).toEqual({ ok: false, error: "gone" });
+    expect(apply(NOTE, { op: "edit", item: 0, text: "Cheese", newText: "Brie" })).toEqual({ ok: true, content: NOTE, gone: true });
     expect(readListOp({ op: "edit", item: 0, text: "Milk", newText: "Oat milk" })).toEqual({ op: "edit", item: 0, text: "Milk", newText: "Oat milk" });
     expect(readListOp({ op: "edit", item: 0, text: "Milk", newText: "  " })).toBeNull();
   });
@@ -99,9 +99,9 @@ describe("changes to a list block", () => {
     expect(content(NOTE, { op: "move", item: 3, text: "Tea", to: 0, toText: "Milk", after: false })).toBe(NOTE.replace("- [ ] Milk\n", "- Tea\n- [ ] Milk\n").replace("\n- Tea\n```", "\n```"));
     expect(content(NOTE, { op: "move", item: 0, text: "Milk", to: 2, toText: "Apples", after: true })).toBe(NOTE.replace("- [ ] Milk\n", "").replace("Apples\n", "Apples\n- [ ] Milk\n"));
     expect(content(NOTE, { op: "move", item: 0, text: "Milk", to: 3, toText: "Tea", after: false })).toBe(NOTE.replace("- [ ] Milk\n", "").replace("- Tea", "- [ ] Milk\n- Tea"));
-    // Found by text when moved meanwhile; refused when either is gone.
+    // Found by text when moved meanwhile; nothing done when either is gone.
     expect(content(NOTE, { op: "move", item: 9, text: "Tea", to: 9, toText: "Milk", after: false })).toStartWith("# Shop\n\n```list\n- Tea\n- [ ] Milk");
-    expect(apply(NOTE, { op: "move", item: 0, text: "Milk", to: 1, toText: "Cheese", after: false })).toEqual({ ok: false, error: "gone" });
+    expect(apply(NOTE, { op: "move", item: 0, text: "Milk", to: 1, toText: "Cheese", after: false })).toEqual({ ok: true, content: NOTE, gone: true });
     expect(content(NOTE, { op: "move", item: 0, text: "Milk", to: 0, toText: "Milk", after: true })).toBe(NOTE);
     expect(readListOp({ op: "move", item: 0, text: "Milk", to: 2, toText: "Tea", after: true })).toEqual({ op: "move", item: 0, text: "Milk", to: 2, toText: "Tea", after: true });
     expect(readListOp({ op: "move", item: 0, text: "Milk", to: 2, toText: "Tea" })).toBeNull();
@@ -127,11 +127,71 @@ describe("changes to a list block", () => {
     expect(readListOp({ op: "check", item: -1, text: "Milk" })).toBeNull();
     expect(readListOp({ op: "remove", item: 1.5, text: "Milk" })).toBeNull();
     expect(readListOp({ op: "clear" })).toEqual({ op: "clear" });
+    expect(readListOp({ op: "reset", seen: [{ item: 1, text: "Bread", x: 2 }] })).toEqual({ op: "reset", seen: [{ item: 1, text: "Bread" }] });
+    expect(readListOp({ op: "clear", seen: [{ item: -1, text: "Bread" }] })).toBeNull();
+    expect(readListOp({ op: "clear", seen: "Bread" })).toBeNull();
     expect(readListOp({ op: "restore", items: [{ at: 0, line: "- [x] Milk" }] })).toEqual({ op: "restore", items: [{ at: 0, line: "- [x] Milk" }] });
     expect(readListOp({ op: "restore", items: [{ at: 0, line: "- [x] Milk\n```" }] })).toBeNull();
     expect(readListOp({ op: "restore", items: [] })).toBeNull();
     expect(readListOp({ op: "delete-note" })).toBeNull();
     expect(readListOp(null)).toBeNull();
+  });
+});
+
+describe("each change made twice does nothing more (a change sent again, or replayed)", () => {
+  const twice = (source: string, op: ListOp, fence?: string) => {
+    const once = applyListOp(md, source, 0, op, fence);
+    if (!once.ok) throw new Error(once.error);
+    const again = applyListOp(md, once.content, 0, op, fence);
+    if (!again.ok) throw new Error(again.error);
+    return [once.content, again.content];
+  };
+  const ops: [string, ListOp][] = [
+    ["add", { op: "add", text: "Rice" }],
+    ["check", { op: "check", item: 0, text: "Milk" }],
+    ["uncheck", { op: "uncheck", item: 1, text: "Bread" }],
+    ["remove", { op: "remove", item: 2, text: "Apples" }],
+    ["move", { op: "move", item: 3, text: "Tea", to: 0, toText: "Milk", after: false }],
+    ["edit", { op: "edit", item: 0, text: "Milk", newText: "Oat milk" }],
+    ["clear", { op: "clear", seen: [{ item: 1, text: "Bread" }] }],
+    ["reset", { op: "reset", seen: [{ item: 1, text: "Bread" }] }],
+    ["restore", { op: "restore", items: [{ at: 1, line: "- [x] Butter" }] }],
+  ];
+  for (const [name, op] of ops) {
+    test(name, () => {
+      const [once, again] = twice(NOTE, op);
+      expect(once).not.toBe(NOTE);
+      expect(again).toBe(once);
+    });
+  }
+
+  test("a removal made already is not made again, and says the item is gone", () => {
+    const r = applyListOp(md, NOTE, 0, { op: "remove", item: 2, text: "Apples" });
+    expect(r).toMatchObject({ ok: true });
+    if (!r.ok) return;
+    expect(applyListOp(md, r.content, 0, { op: "remove", item: 2, text: "Apples" })).toEqual({ ok: true, content: r.content, gone: true });
+  });
+
+  test("Remove ticked and Untick all act only on the items seen ticked", () => {
+    // Tea ticked on another device after this one drew the list: it stays.
+    const later = NOTE.replace("- Tea", "- [x] Tea");
+    const seen = [{ item: 1, text: "Bread" }];
+    expect(content(later, { op: "clear", seen })).toBe(later.replace("* [x] Bread\n", ""));
+    expect(content(later, { op: "reset", seen })).toBe(later.replace("* [x] Bread", "* [ ] Bread"));
+    // An item seen ticked but unticked elsewhere since is left open, not removed.
+    expect(content(NOTE.replace("* [x] Bread", "* [ ] Bread"), { op: "clear", seen })).toBe(NOTE.replace("* [x] Bread", "* [ ] Bread"));
+    // Without `seen` (MCP, scripts): every ticked item.
+    expect(content(later, { op: "clear" })).toBe(later.replace("* [x] Bread\n", "").replace("- [x] Tea\n", ""));
+  });
+
+  test("a block is found by its opening line when one was added above it", () => {
+    const two = '```list title="Hardware"\n- [ ] Nails\n```\n\n' + NOTE;
+    // Block 0 as the client numbered it (before Hardware was added), named by its opening line.
+    const r = applyListOp(md, two, 0, { op: "check", item: 0, text: "Milk" }, "list");
+    expect(r).toMatchObject({ ok: true, content: two.replace("- [ ] Milk", "- [x] Milk") });
+    // Several blocks with that opening line: as numbered.
+    const same = "```list\n- [ ] A\n```\n\n```list\n- [ ] B\n```\n";
+    expect(applyListOp(md, same, 1, { op: "check", item: 0, text: "B" }, "list")).toMatchObject({ ok: true, content: same.replace("- [ ] B", "- [x] B") });
   });
 });
 

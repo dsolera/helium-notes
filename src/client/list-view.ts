@@ -5,16 +5,19 @@
  * remove every ticked item or untick them all. Each change goes to the note view (`onListOp`),
  * which applies it to the note at once and sends it to the server (note-view.ts).
  *
- * Read only (boxes disabled, no field, no buttons) offline, in the kept copy shown while the
- * server is asked, in the Widget dialog's preview, and for a block not at the top of the note (in a
- * quote or a list item: no `data-block`).
+ * Offline too, in the copy kept on this device (offline-note-view.ts): the changes wait on the
+ * device until they can be sent (list-outbox.ts), and the list says how many are waiting. Read
+ * only (boxes disabled, no field, no buttons) in the kept copy shown while the server is asked, in
+ * the Widget dialog's preview, and for a block not at the top of the note (in a quote or a list
+ * item: no `data-block`).
  */
 import { t } from "../shared/i18n";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { showToast } from "./toast";
-import { cleanItemText, MAX_ITEM_LENGTH, parseListItems, parseListSettings, plainItemText, shownOrder, type ListItem, type ListOp, type ListOpResult } from "../shared/list-block";
-import { createItemParser } from "../shared/markdown-parse";
+import { cleanItemText, listBlocks, MAX_ITEM_LENGTH, parseListItems, parseListSettings, plainItemText, shownOrder, type ListItem, type ListOp, type ListOpResult } from "../shared/list-block";
+import { createItemParser, type Parser } from "../shared/markdown-parse";
+import { listOpsWaiting } from "./list-outbox";
 import { DONE_FOLD_MIN } from "../shared/widgets";
 
 export interface ListViewOptions {
@@ -67,7 +70,7 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
   const settings = parsed.settings;
   const items = parseListItems(el.dataset.query ?? "");
   const block = el.dataset.block === undefined ? null : Number(el.dataset.block);
-  const live = block !== null && !!options.onListOp && !options.offline && !options.keptOnly && !options.preview;
+  const live = block !== null && !!options.onListOp && !options.keptOnly && !options.preview;
   const change = (op: ListOp) => (live ? options.onListOp!(el, block, op) : null);
   const foldKey = `${options.path}#${block ?? el.dataset.line}`;
   // Items keep the order written unless sorted by name: only then can they be moved.
@@ -125,6 +128,7 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
   };
 
   const { open, done } = shownOrder(items, settings.sort);
+  const seenDone = () => done.map((i) => ({ item: i, text: items[i]!.text }));
   const head: HTMLElement[] = [];
   if (settings.title) head.push(options.title(el, settings.title));
   if (!items.length) head.push(h("p", { class: "widget-status muted" }, t("list.empty")));
@@ -140,8 +144,9 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
       h(
         "span",
         { class: "list-actions" },
-        h("button", { type: "button", onclick: () => removed(null, change({ op: "clear" }), change) }, t("list.removeTicked")),
-        h("button", { type: "button", onclick: () => change({ op: "reset" }) }, t("list.untickAll")),
+        // Only the ticked items shown: one ticked on another device meanwhile stays as it is.
+        h("button", { type: "button", onclick: () => removed(null, change({ op: "clear", seen: seenDone() }), change) }, t("list.removeTicked")),
+        h("button", { type: "button", onclick: () => change({ op: "reset", seen: seenDone() }) }, t("list.untickAll")),
       );
     const list = () => h("ul", { class: "widget-list list-items" }, ...done.map(row));
     if (settings.done === "hide") tail.push(h("div", { class: "list-done-row" }, h("span", { class: "list-count" }, count), actions));
@@ -162,11 +167,37 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
     bottom = h("div", { class: "list-done" });
     el.replaceChildren(top, bottom);
   }
+  // Changes made here that the server has not had yet (offline): how many, under the list.
+  const unsent = live ? listOpsWaiting(options.path, block) : 0;
+  if (unsent) tail.push(h("p", { class: "widget-status muted list-waiting", role: "status" }, t("list.waiting", { count: unsent })));
   top.replaceChildren(...head);
   bottom.replaceChildren(...tail);
   const form = el.querySelector<HTMLFormElement>(":scope > .list-add");
   if (live && settings.add && !form) top.after(addForm(change));
   else if (!(live && settings.add)) form?.remove();
+}
+
+/**
+ * A list block drawn again after a change to the note's text (`before` to `after`), in place
+ * (`draw`), and the source lines of what follows it in the note moved by the lines it gained or
+ * lost, so ticking a task below it, or a link to a line, still finds the right line. False when
+ * the block is not in the new text: the note is to be drawn again whole.
+ */
+export function redrawListBlock(el: HTMLElement, md: Parser, block: number, before: string, after: string, draw: () => void): boolean {
+  const token = listBlocks(md.parse(after, {}))[block];
+  if (!token) return false;
+  el.dataset.query = token.content;
+  const delta = after.split("\n").length - before.split("\n").length;
+  const from = Number(el.dataset.line);
+  const article = el.closest("article");
+  if (delta && article) {
+    for (const node of article.querySelectorAll<HTMLElement>("[data-line]")) {
+      const line = Number(node.dataset.line);
+      if (Number.isInteger(line) && line > from) node.dataset.line = String(line + delta);
+    }
+  }
+  draw();
+  return true;
 }
 
 /** The field under the open items: Enter (or +) adds what is typed, and the field stays ready for the next. */

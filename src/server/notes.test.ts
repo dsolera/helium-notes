@@ -253,11 +253,44 @@ describe("list blocks (POST /api/note/list)", () => {
     expect(found.tasks).toEqual([]);
   });
 
-  test("refuses an item gone (with the note), a block or note not there, bad bodies, and no session", async () => {
+  test("changes several at once, each with an id made once; an item gone changes nothing", async () => {
+    await writeFile(join(dataDir, "notes", "Groceries.md"), LIST);
+    const ops = [
+      { id: "aaaaaaaa-1", block: 0, fence: "list", op: "add", text: "Eggs" },
+      { id: "aaaaaaaa-2", block: 0, fence: "list", op: "check", item: 0, text: "Milk" },
+      { id: "aaaaaaaa-3", block: 0, fence: "list", op: "check", item: 0, text: "Cheese" },
+      { id: "aaaaaaaa-4", block: 0, fence: "list", op: "remove", item: 1, text: "Bread" },
+    ];
+    let res = await post("Groceries", { edit: "list-test", ops });
+    expect(res.status).toBe(200);
+    let body = (await res.json()) as { content: string; results: { id: string; status: string }[] };
+    const after = "# Groceries\n\n```list\n- [x] Milk\n- [ ] Eggs\n```\n";
+    expect(body.content).toBe(after);
+    expect(body.results.map((r) => r.status)).toEqual(["applied", "applied", "gone", "applied"]);
+    // Sent again (the answer lost): made once. Another Bread added meanwhile is not removed.
+    await writeFile(join(dataDir, "notes", "Groceries.md"), after.replace("- [ ] Eggs", "- [ ] Eggs\n- [ ] Bread"));
+    res = await post("Groceries", { edit: "list-test", ops });
+    body = (await res.json()) as typeof body;
+    expect(body.results.map((r) => r.status)).toEqual(["duplicate", "duplicate", "duplicate", "duplicate"]);
+    expect(body.content).toBe(after.replace("- [ ] Eggs", "- [ ] Eggs\n- [ ] Bread"));
+    // One change with an id answers as made the second time too.
+    const one = { id: "bbbbbbbb-1", block: 0, op: "uncheck", item: 0, text: "Milk" };
+    expect(((await (await post("Groceries", one)).json()) as { duplicate?: boolean }).duplicate).toBeUndefined();
+    expect(((await (await post("Groceries", one)).json()) as { duplicate?: boolean }).duplicate).toBe(true);
+    // Remembered in the data folder, not in the index.
+    expect(Object.keys(JSON.parse(await readFile(join(dataDir, ".list-ops.json"), "utf8")))).toContain("aaaaaaaa-4");
+    // Several need an id each, and at least one change.
+    expect((await post("Groceries", { ops: [{ block: 0, op: "clear" }] })).status).toBe(400);
+    expect((await post("Groceries", { ops: [] })).status).toBe(400);
+    expect((await post("Groceries", { ops: [{ id: "x", block: 0, op: "clear" }] })).status).toBe(400);
+    expect((await post("Nowhere", { ops })).status).toBe(404);
+  });
+
+  test("an item gone changes nothing; refuses a block or note not there, bad bodies, and no session", async () => {
     await writeFile(join(dataDir, "notes", "Groceries.md"), LIST);
     const gone = await post("Groceries", { block: 0, op: "check", item: 0, text: "Cheese" });
-    expect(gone.status).toBe(409);
-    expect(((await gone.json()) as { content: string }).content).toBe(LIST);
+    expect(gone.status).toBe(200);
+    expect(await gone.json()).toMatchObject({ content: LIST, gone: true });
     expect((await post("Groceries", { block: 1, op: "clear" })).status).toBe(404);
     expect((await post("Nowhere", { block: 0, op: "clear" })).status).toBe(404);
     expect((await post("Groceries", { block: 0, op: "add", text: " " })).status).toBe(400);

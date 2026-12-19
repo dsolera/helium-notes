@@ -6,7 +6,8 @@ import { requester, type AuthEnv } from "./auth/routes";
 import { describeDevice } from "./auth/device";
 import { appSource, type Source } from "./history";
 import { moveFile, noteVersion, writeAtomically } from "./note-files";
-import type { Failure, NoteStore } from "./note-store";
+import type { Failure, ListChange, NoteStore } from "./note-store";
+import { isListOpId } from "./list-op-log";
 import {
   BLANK_TEMPLATE,
   builtInTemplate,
@@ -80,6 +81,21 @@ function refuse(c: Context<AuthEnv>, failure: Failure<string, object>) {
 function answer<T extends { ok: true }>(c: Context<AuthEnv>, result: T, status: 200 | 201 = 200) {
   const { ok: _, ...body } = result;
   return c.json(body, status);
+}
+
+/** The most list changes sent at once (POST /api/note/list with `ops`). */
+const MAX_LIST_CHANGES = 500;
+
+/** A list change sent by a client (`{block, fence?, id?, op, …}`), checked; null when it is not one. */
+function readListChange(body: unknown): ListChange | null {
+  const op = readListOp(body);
+  if (!op) return null;
+  const b = body as Record<string, unknown>;
+  const block = b.block;
+  if (typeof block !== "number" || !Number.isSafeInteger(block) || block < 0) return null;
+  if (b.id !== undefined && !isListOpId(b.id)) return null;
+  if (b.fence !== undefined && (typeof b.fence !== "string" || b.fence.length > 1000)) return null;
+  return { block, op, ...(b.id !== undefined ? { id: b.id as string } : {}), ...(b.fence !== undefined ? { fence: b.fence as string } : {}) };
 }
 
 /**
@@ -312,19 +328,28 @@ export function notesRoutes(store: NoteStore) {
   });
 
   /**
-   * Changes a list block in a note from view mode (Requirements: 49): `POST /api/note/list?path=…`
-   * with `{block, edit?, op, …}` (list-block.ts, ListOp: `add` with `text`; `check`, `uncheck`,
-   * `remove` with `item` and `text`; `edit` with those and `newText`; `move`; `clear`; `reset`; `restore` with `items`). No version: the
-   * change is made on the note as it is (NoteStore.editList). Answers the note's content and
-   * version after it, and `removed` (for Undo) or `existing`; 404 without such a note or block,
-   * 409 `conflict` with the note when the item is gone.
+   * Changes list blocks in a note from view mode (Requirements: 49): `POST /api/note/list?path=…`
+   * with one change, `{block, fence?, id?, edit?, op, …}` (list-block.ts, ListOp: `add` with
+   * `text`; `check`, `uncheck`, `remove` with `item` and `text`; `edit` with those and `newText`;
+   * `move`; `clear` and `reset` with `seen`; `restore` with `items`), or several in order,
+   * `{edit?, ops: [{block, fence?, id, op, …}, …]}`: the changes queued on a device (list-outbox.ts).
+   * No version: each change is made on the note as it is (NoteStore.editLists); one with an `id`
+   * made before is not made again. One change answers the note's content and version after it,
+   * and `removed` (for Undo), `existing`, `gone` or `duplicate`; several answer the note and
+   * `results`, each change's `id` and `status` (`applied`, `duplicate`, `gone`, `not_found`).
+   * 404 without such a note (or, for one change, block).
    */
   r.post("/note/list", async (c) => {
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
-    const op = readListOp(body);
-    const block = body?.block;
-    if (!op || typeof block !== "number" || !Number.isSafeInteger(block) || block < 0) return c.json({ error: "invalid_request" }, 400);
-    const changed = await store.editList(c.req.query("path") ?? "", block, op, sourceOf(c, body?.edit));
+    if (Array.isArray(body?.ops)) {
+      const changes = body.ops.length > 0 && body.ops.length <= MAX_LIST_CHANGES ? body.ops.map(readListChange) : [null];
+      if (changes.some((ch) => !ch || ch.id === undefined)) return c.json({ error: "invalid_request" }, 400);
+      const edited = await store.editLists(c.req.query("path") ?? "", changes as ListChange[], sourceOf(c, body.edit));
+      return edited.ok ? answer(c, edited) : refuse(c, edited);
+    }
+    const change = readListChange(body);
+    if (!change) return c.json({ error: "invalid_request" }, 400);
+    const changed = await store.editList(c.req.query("path") ?? "", change.block, change.op, sourceOf(c, body?.edit), { id: change.id, fence: change.fence });
     return changed.ok ? answer(c, changed) : refuse(c, changed);
   });
 

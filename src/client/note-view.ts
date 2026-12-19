@@ -36,7 +36,9 @@ import { setTask } from "./tasks";
 import { localDate } from "../shared/values";
 import { articleSource, createToc, editorSource, headingAt, scrollToHeading, type Toc } from "./toc";
 import { drawListWidget, fillWidgets } from "./widget-view";
-import { applyListOp, listBlocks, type ListOp, type ListOpResult } from "../shared/list-block";
+import { redrawListBlock } from "./list-view";
+import { loadListOutbox, onListSync, onListWaiting, queuedListOps, queueListOp, whenListOpsSent, withQueuedListOps, type ListSync } from "./list-outbox";
+import { applyListOp, type ListOp, type ListOpResult } from "../shared/list-block";
 import { createParser, type Parser } from "../shared/markdown-parse";
 import { keptWidgetsLoaded, loadKeptWidgets } from "./widget-cache";
 import { locate, type Locating } from "./geolocation";
@@ -310,7 +312,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     action.onclick =
       kind === "edit"
         ? // After the list changes on their way (changeList): the editor starts from the version they make.
-          () => void listQueue.then(() => edit(note?.content ?? blank, note?.version ?? null, note?.content ?? blank))
+          () => void whenListOpsSent(path).then(() => edit(note?.content ?? blank, note?.version ?? null, note?.content ?? blank))
         : () => void done();
   }
 
@@ -343,13 +345,14 @@ export function noteView(path: string, ctx: ViewContext): View {
     const now = keptNoteNow(path);
     const nowIndex = keptIndexNow();
     if (now && nowIndex && keptWidgetsLoaded(path)) return drawKeptCopy(now, nowIndex);
-    const [kept, index] = await Promise.all([keptNote(path), keptIndex(), loadKeptWidgets(path)]);
+    const [kept, index] = await Promise.all([keptNote(path), keptIndex(), loadKeptWidgets(path), loadListOutbox()]);
     if (kept) drawKeptCopy(kept, index);
   }
 
   function drawKeptCopy(kept: KeptNote, index: KeptIndex): void {
     if (answered || closed) return;
-    note = { content: kept.content, version: kept.version, modified: kept.modified };
+    // With the list changes made here and not sent yet (list-outbox.ts).
+    note = { content: queuedListOps(path) ? withQueuedListOps((listParser ??= createParser()), path, kept.content) : kept.content, version: kept.version, modified: kept.modified };
     notes = index.notes;
     filePaths = index.files;
     provisional = kept.version;
@@ -375,17 +378,19 @@ export function noteView(path: string, ctx: ViewContext): View {
         journalInfo(),
         // Its widgets' last results, drawn with the note (widget-cache.ts).
         loadKeptWidgets(path),
+        loadListOutbox(),
       ]);
       if (closed) return;
       answered = true;
       // The kept copy drawn meanwhile is still the note, linking to the same notes: it stays.
       const sameAsKept = provisional !== null && loaded?.version === provisional && sameList(notes, list.notes.map((n) => n.path)) && sameList(filePaths, list.files ?? []);
       if (!sameAsKept) provisional = null;
-      note = loaded;
+      // Kept as the server has it; drawn with the list changes made here and not sent yet.
+      void (loaded ? keepNote(path, loaded, true) : forgetNote(path));
+      note = loaded && queuedListOps(path) ? { ...loaded, content: withQueuedListOps((listParser ??= createParser()), path, loaded.content) } : loaded;
       notes = list.notes.map((n) => n.path);
       filePaths = list.files ?? [];
-      // Kept on this device for reading offline (offline-notes.ts), with the list to resolve links.
-      void (loaded ? keepNote(path, loaded, true) : forgetNote(path));
+      // The list to resolve links offline (offline-notes.ts), with the note kept above.
       void keepIndex(notes, filePaths);
       backlinks = links?.backlinks ?? null;
       linksTo = links?.linksTo ?? null;
@@ -1118,97 +1123,61 @@ export function noteView(path: string, ctx: ViewContext): View {
     onListOp: (el: HTMLElement, block: number, op: ListOp) => changeList(el, block, op),
   };
 
-  /** Changes to list blocks sent and not answered yet, sent one after the other (changeList). */
-  let listQueue: Promise<void> = Promise.resolve();
-  let listPending = 0;
-  /** The note as the server last had it, before the changes being sent; null when none are. */
-  let listConfirmed: Note | null = null;
-  /** Whether a change in the current run failed: the note goes back to listConfirmed. */
-  let listFailed: unknown = null;
-  /** Names this view's list changes, so a run of them makes one version in the history. */
-  const listEditId = "list-" + Math.random().toString(36).slice(2, 12);
-
   /**
    * A change to a list block from view mode (Requirements: 49): made at once on the note shown,
    * the list drawn again in place (a ticked item moves at once; the add field keeps the focus),
-   * then sent to the server, which makes it on the file as it is then (list-block.ts). Changes are
-   * sent in order; once all are answered, a note the server has otherwise (changed elsewhere
-   * meanwhile) is drawn again, and a failed run puts the note back as the server has it, with why.
-   * Null (nothing done) while editing or before the server has answered for the note.
+   * then kept on this device and sent (list-outbox.ts), which the server makes on the file as it
+   * is then (list-block.ts). Offline, it waits on the device; once sent, the note is drawn as the
+   * server has it (listSynced). Null (nothing done) while editing or before the server has
+   * answered for the note.
    */
   function changeList(el: HTMLElement, block: number, op: ListOp): ListOpResult | null {
     if (!note || editor || closed || provisional !== null) return null;
     listParser ??= createParser();
     const before = note.content;
-    const result = applyListOp(listParser, before, block, op);
+    const fence = el.dataset.info ?? "";
+    const result = applyListOp(listParser, before, block, op, fence);
     if (!result.ok) {
       void reloadNote();
       return null;
     }
     if (result.content === before) return result;
-    listConfirmed ??= note;
     note = { ...note, content: result.content };
-    redrawList(el, block, before, result.content);
-    listPending++;
-    listQueue = listQueue.then(async () => {
-      try {
-        const saved = await api<{ content: string; version: string; modified: number }>("POST", `/api/note/list?path=${enc}`, { block, edit: listEditId, ...op });
-        if (--listPending > 0 || listFailed) return finishList();
-        const shown = note!.content;
-        note = { content: saved.content, version: saved.version, modified: saved.modified };
-        listConfirmed = null;
-        void keepNote(path, note, false);
-        // Changed elsewhere too: the note as the server has it.
-        if (saved.content !== shown && !editor && !closed) redraw();
-      } catch (err) {
-        listPending--;
-        listFailed ??= err;
-        finishList();
-      }
-    });
+    // Queued first (at once, in memory), so the list drawn counts it among the changes waiting.
+    void queueListOp(path, block, fence, op);
+    if (!redrawListBlock(el, listParser, block, before, result.content, () => drawListWidget(el, widgetOptions))) redraw();
     return result;
   }
 
-  /** At the end of a run of list changes where one failed: the note as the server has it, and why. */
-  function finishList(): void {
-    if (listPending > 0 || !listFailed) return;
-    const err = listFailed;
-    listFailed = null;
-    if (listConfirmed) note = listConfirmed;
-    listConfirmed = null;
-    if (!editor && !closed) redraw();
-    if (err instanceof ApiError && (err.status === 409 || err.status === 404)) showToast(t("list.changedElsewhere"));
-    else message(t("list.notSaved", { error: errorMessage(err) }), [], "error");
-    // Changes sent after the one that failed may have been made: the note as the server has it.
-    void reloadNote();
+  /**
+   * A note's list changes sent (list-outbox.ts): once none is left waiting, the note as the server
+   * has it, drawn again if it differs from the one shown (changed elsewhere too); refused, the
+   * note as the server has it. What could not be made is said by main.ts, on any screen.
+   */
+  function listSynced(sync: ListSync): void {
+    if (sync.path !== path || closed || editor || !answered) return;
+    if (!sync.note) return void reloadNote();
+    if (queuedListOps(path) > 0) return;
+    const shown = note?.content;
+    note = sync.note;
+    if (sync.note.content !== shown) redraw();
+    else redrawLists();
   }
+
+  /** The list blocks drawn again where they are (their count of changes waiting), the add field keeping the focus. */
+  function redrawLists(): void {
+    if (closed || editor || provisional !== null) return;
+    for (const el of body.querySelectorAll<HTMLElement>(".list-widget[data-block]")) drawListWidget(el, widgetOptions);
+  }
+
+  const stopListSync = onListSync(listSynced);
+  const stopListWaiting = onListWaiting(redrawLists);
 
   /** The note drawn again where the reader is. */
   function redraw(): void {
     const y = window.scrollY;
     showView();
     window.scrollTo(0, y);
-  }
-
-  /**
-   * A list block drawn again after a change, in place, and the source lines of what follows it
-   * in the note moved by the lines it gained or lost, so ticking a task below it, or a link to a
-   * line, still finds the right line.
-   */
-  function redrawList(el: HTMLElement, block: number, before: string, after: string): void {
-    const token = listBlocks(listParser!.parse(after, {}))[block];
-    if (!token) return redraw();
-    el.dataset.query = token.content;
-    const delta = after.split("\n").length - before.split("\n").length;
-    const from = Number(el.dataset.line);
-    const article = el.closest("article");
-    if (delta && article) {
-      for (const node of article.querySelectorAll<HTMLElement>("[data-line]")) {
-        const line = Number(node.dataset.line);
-        if (Number.isInteger(line) && line > from) node.dataset.line = String(line + delta);
-      }
-    }
-    drawListWidget(el, widgetOptions);
   }
 
   /**
@@ -1222,7 +1191,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       void keepNote(path, latest, false);
       if (editor || closed) return;
       const y = window.scrollY;
-      note = latest;
+      note = queuedListOps(path) ? { ...latest, content: withQueuedListOps((listParser ??= createParser()), path, latest.content) } : latest;
       showView();
       window.scrollTo(0, y);
     } catch {
@@ -1232,8 +1201,8 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   /** Checks or unchecks a task in view mode and saves the note (Requirements: 11). */
   async function toggleTask(article: HTMLElement, box: HTMLInputElement): Promise<void> {
-    // After the list changes on their way (changeList), so the save starts from their version.
-    if (listPending > 0) await listQueue;
+    // After the list changes waiting (changeList), so the save starts from their version.
+    await whenListOpsSent(path);
     const next = note && setTask(note.content, Number(box.dataset.line), box.checked, localDate(new Date()));
     if (!note || next === null) {
       box.checked = !box.checked;
@@ -1823,7 +1792,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     const s = saver;
     if (closed || checking || document.visibilityState !== "visible" || navigator.onLine === false) return;
     // List changes on their way: the version known is about to change.
-    if (s ? s.busy || s.current === "conflict" : !note || listPending > 0) return;
+    if (s ? s.busy || s.current === "conflict" : !note || queuedListOps(path) > 0) return;
     const known = s ? s.version : note!.version;
     checking = true;
     let version: string | null;
@@ -1841,7 +1810,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       checking = false;
     }
     // Saved, edited or reloaded here meanwhile: this answer may be about an older state.
-    if (closed || saver !== s || (s ? s.busy || s.version !== known : note?.version !== known || listPending > 0)) return;
+    if (closed || saver !== s || (s ? s.busy || s.version !== known : note?.version !== known || queuedListOps(path) > 0)) return;
     if (version === known || version === noticed) return;
     noticed = version;
     if (s && !s.isSaved) {
@@ -1913,6 +1882,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     },
     dispose() {
       closed = true;
+      stopListSync();
+      stopListWaiting();
       clearInterval(checkTimer);
       clearTimeout(idleTimer);
       for (const type of activityEvents) document.removeEventListener(type, onActivity, { capture: true });

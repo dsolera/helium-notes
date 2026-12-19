@@ -19,6 +19,7 @@ import type { Dirent } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { Hono } from "hono";
+import { LIST_OPS_FILE } from "./list-op-log";
 import { AUTH_DIR } from "./auth/auth";
 import { requester, type AuthEnv } from "./auth/routes";
 import { BIN_DIR } from "./bin";
@@ -48,7 +49,7 @@ export async function exportFiles(dataDir: string, options: ExportOptions = {}):
         const path = join(dir, entry.name);
         const name = prefix + entry.name;
         if (entry.isDirectory()) return walk(path, name + "/");
-        if (!entry.isFile() || name.startsWith(INDEX_FILE) || name.startsWith(`${AUTH_DIR}/`) || name.startsWith(`${IMPORT_DIR}/`) || (!options.history && name.startsWith(`${HISTORY_DIR}/`)) || (!options.bin && name.startsWith(`${BIN_DIR}/`)) || name.endsWith("-shm")) return;
+        if (!entry.isFile() || name.startsWith(INDEX_FILE) || name === LIST_OPS_FILE || name.startsWith(`${AUTH_DIR}/`) || name.startsWith(`${IMPORT_DIR}/`) || (!options.history && name.startsWith(`${HISTORY_DIR}/`)) || (!options.bin && name.startsWith(`${BIN_DIR}/`)) || name.endsWith("-shm")) return;
         const info = await stat(path).catch(() => null);
         if (info) files.push({ name, path, size: info.size });
       }),

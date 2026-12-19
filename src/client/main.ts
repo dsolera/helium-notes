@@ -1,11 +1,11 @@
 import "./frame-guard";
-import { api, setSessionEndedHandler } from "./api";
+import { api, errorMessage, setSessionEndedHandler } from "./api";
 import { AUTHORIZE_PAGE, oauthView } from "./oauth-view";
 import { closeDialogsOnTapOutside, h } from "./dom";
 import { registerFonts } from "./fonts";
 import { bottomBar, header } from "./header";
 import { HOME_PATH } from "../shared/home";
-import { notePathFromUrl } from "../shared/links";
+import { notePathFromUrl, noteName, noteUrl } from "../shared/links";
 import { JOURNAL_PAGE, journalInfo, journalKnownOn, onLanguageChanged, openToday } from "./journal";
 import { startLanguage } from "./appearance";
 import { showHelpDialog } from "./help";
@@ -32,6 +32,9 @@ import { TEMPLATE_PAGE, TEMPLATES_PAGE, templatesView, templateView } from "./te
 import { accountView, loginView, setupView, type View, type ViewContext } from "./views";
 import { STORAGE_PAGE, storageView } from "./storage-view";
 import { wipeLocalData } from "./wipe";
+import { allQueuedListOps, loadListOutbox, onListSync, sendListOps, type ListSync } from "./list-outbox";
+import { joinList, t } from "../shared/i18n";
+import { plainItemText } from "../shared/list-block";
 
 registerFonts();
 applyTheme();
@@ -46,6 +49,51 @@ const app = document.getElementById("app")!;
 
 // A quick note being typed when the app was closed or killed: kept, to be sent with the others.
 keepQuickDraft();
+// List changes made offline and not sent yet: notes are drawn with them (list-outbox.ts).
+void loadListOutbox();
+
+/**
+ * List changes that could not be made once sent (an item changed or removed elsewhere meanwhile,
+ * or the note gone): a banner above whatever screen is shown, kept across screens until OK.
+ */
+const listBanners = h("div", { class: "banners list-sync-banners" });
+onListSync((sync) => {
+  const text = listSyncMessage(sync);
+  if (!text) return;
+  const banner: HTMLElement = h(
+    "div",
+    { class: "banner notice", role: "status" },
+    h("p", {}, text),
+    h(
+      "div",
+      { class: "banner-actions" },
+      // Open, unless the note is the one on screen.
+      sync.note &&
+        notePathFromUrl(location.pathname) !== sync.path &&
+        h(
+          "button",
+          {
+            type: "button",
+            onclick: () => {
+              banner.remove();
+              ctx.navigate(noteUrl(sync.path));
+            },
+          },
+          t("attachments.open"),
+        ),
+      h("button", { type: "button", onclick: () => banner.remove() }, t("common.ok")),
+    ),
+  );
+  listBanners.append(banner);
+});
+
+function listSyncMessage(sync: ListSync): string | null {
+  const note = noteName(sync.path);
+  if (sync.error) return t("list.notSent", { note, error: errorMessage(sync.error) });
+  if (!sync.notMade.length) return null;
+  const items = [...new Set(sync.notMade.map((e) => ("text" in e.op ? plainItemText(e.op.text) : "")).filter(Boolean))];
+  return t("list.notMade", { count: sync.notMade.length, note, items: joinList(items) });
+}
 
 const routes: Record<string, (ctx: ViewContext) => View> = {
   "/search": searchView,
@@ -99,7 +147,7 @@ function render(view: View, signedIn: boolean): void {
         onNewNote: () => showNewNoteDialog(ctx),
         onToday: () => void openToday(ctx),
       }),
-      h("main", { class: "content" }, view.content),
+      h("main", { class: "content" }, listBanners, view.content),
       signedIn && bottomBar({ onNewNote: () => showNewNoteDialog(ctx), onToday: () => void openToday(ctx) }),
     ),
   );
@@ -119,6 +167,9 @@ function showRoute(): void {
 }
 
 async function logout(): Promise<void> {
+  // Changes made offline would be lost with the rest of this device's data.
+  const unsent = allQueuedListOps();
+  if (unsent && !confirm(t("list.logOutQuestion", { count: unsent }))) return;
   try {
     await api("POST", "/api/auth/logout");
   } catch {
@@ -200,6 +251,7 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
     void sendQuickNotes().then((paths) => {
       if (paths.length) quickNotesSentToast(paths);
     });
+    void sendListOps();
     // Whether the journal is on (config.yaml may have changed): shows or hides Today and Journal.
     void journalInfo();
     // Tasks overdue or due today: the menu's dot, the app icon's count (due.ts).

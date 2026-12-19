@@ -239,8 +239,6 @@ const en = {
   "footer.linkedFrom": "Linked from",
   "footer.linksTo": "Links to",
   "footer.more": "+{count} more",
-  "list.changedElsewhere": "The list changed somewhere else: here it is as it is now.",
-  "list.notSaved": "The list could not be saved: {error}",
   "location.finding": "Finding your location…",
   "location.findingSoFar": "Finding your location, ±{metres} m so far…",
   "location.use": "Use\n±{metres} m",
@@ -1091,9 +1089,13 @@ const en = {
   "list.already": "{text}: on the list already",
   "list.removed": "Removed {text}",
   "list.removedItems": { one: "Removed {count} item", other: "Removed {count} items" },
+  "list.waiting": { one: "{count} change waiting to be sent", other: "{count} changes waiting to be sent" },
+  "list.notMade": { one: "{count} change to a list in \"{note}\" was not made: its item was changed or removed elsewhere ({items}).", other: "{count} changes to lists in \"{note}\" were not made: their items were changed or removed elsewhere ({items})." },
+  "list.notSent": "The list changes in \"{note}\" could not be saved: {error}",
+  "list.logOutQuestion": { one: "{count} list change made offline has not been sent yet and will be lost. Log out anyway?", other: "{count} list changes made offline have not been sent yet and will be lost. Log out anyway?" },
 
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
-  "offline.stripTitle": "The copy kept on this device, and when. Editing needs the server.",
+  "offline.stripTitle": "The copy kept on this device, and when. Editing needs the server; lists can be changed here and are sent later.",
   "offline.strip": "Offline · {when}",
   "offline.retry": "Retry",
   "offline.others": "Others",

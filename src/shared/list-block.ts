@@ -20,9 +20,11 @@
  * those at the top, so the renderer and the server name the same one (listBlocks).
  *
  * Every change is made on the file as it is when it arrives (applyListOp), item by item, so a
- * tick from a list drawn a while ago, or from another device, never needs the note's version:
- * an item is found by its place among the block's items and its text, and only a change to an
- * item gone meanwhile is refused.
+ * tick from a list drawn a while ago, from another device, or queued offline, never needs the
+ * note's version: an item is found by its place among the block's items and its text. Each change
+ * says what the list should become, not what to toggle, so making it twice changes nothing more
+ * (a change sent again after a lost answer, or replayed over a note that has it already): one on
+ * an item gone meanwhile changes nothing and says so (`gone`).
  */
 import type { Token } from "markdown-it";
 import type { Parser } from "./markdown-parse";
@@ -131,8 +133,18 @@ interface Block {
   items: (ListItem & { line: number })[];
 }
 
-function findBlock(md: Parser, source: string, n: number): Block | null {
-  const token = listBlocks(md.parse(source, {}))[n];
+/**
+ * Block `n`, or, when `fence` (its opening line's info, as the client saw it) is given and block
+ * `n` has another, the only block with that info: a list block added above it meanwhile does not
+ * send a change to the wrong list. Several or none with that info: block `n`, as numbered.
+ */
+function findBlock(md: Parser, source: string, n: number, fence?: string): Block | null {
+  const blocks = listBlocks(md.parse(source, {}));
+  let token = blocks[n];
+  if (fence !== undefined && token?.info.trim() !== fence.trim()) {
+    const same = blocks.filter((b) => b.info.trim() === fence.trim());
+    if (same.length === 1) token = same[0];
+  }
   if (!token) return null;
   const start = token.map![0];
   // The body's lines: those of its content (which ends with a line break when not empty).
@@ -162,16 +174,30 @@ export interface RemovedItem {
  *   just after it with `after`, its line moved in the file (the lines between, blank ones too, stay).
  * - `edit`: the item at `item` (with `text`) given the text `newText` (cleaned as an added one),
  *   its marker and box kept.
- * - `clear`: every ticked item removed. `reset`: every ticked item unticked.
- * - `restore`: lines removed by `remove` or `clear` put back at their places (Undo).
+ * - `clear`: ticked items removed; `reset`: ticked items unticked. With `seen`, only those items
+ *   (the ticked ones the reader saw), so an item ticked elsewhere meanwhile stays as it is.
+ * - `restore`: lines removed by `remove` or `clear` put back at their places (Undo), each unless
+ *   that item is at its place already.
+ *
+ * Each can be made twice to the same effect: `check` sets the box rather than toggling it, an
+ * item already gone is not removed again, an edit already made is not made again.
  */
 export type ListOp =
   | { op: "add"; text: string }
   | { op: "check" | "uncheck" | "remove"; item: number; text: string }
   | { op: "move"; item: number; text: string; to: number; toText: string; after: boolean }
   | { op: "edit"; item: number; text: string; newText: string }
-  | { op: "clear" | "reset" }
+  | { op: "clear" | "reset"; seen?: SeenItem[] }
   | { op: "restore"; items: RemovedItem[] };
+
+/** An item as the reader saw it: its place among the block's items and its text. */
+export interface SeenItem {
+  item: number;
+  text: string;
+}
+
+/** The most items one change may name (`seen`, `restore`). */
+const MAX_ITEMS = 1000;
 
 /** A change sent by a client, checked; null when it is not one. */
 export function readListOp(body: unknown): ListOp | null {
@@ -194,11 +220,16 @@ export function readListOp(body: unknown): ListOp | null {
       return { op: "move", item: b.item as number, text: b.text, to: b.to as number, toText: b.toText, after: b.after };
     }
     case "clear":
-    case "reset":
-      return { op: b.op };
+    case "reset": {
+      if (b.seen === undefined) return { op: b.op };
+      const seen = b.seen;
+      if (!Array.isArray(seen) || seen.length > MAX_ITEMS) return null;
+      const ok = seen.every((s) => s && typeof s === "object" && Number.isSafeInteger(s.item) && s.item >= 0 && typeof s.text === "string");
+      return ok ? { op: b.op, seen: seen.map((s: SeenItem) => ({ item: s.item, text: s.text })) } : null;
+    }
     case "restore": {
       const items = b.items;
-      if (!Array.isArray(items) || items.length === 0 || items.length > 1000) return null;
+      if (!Array.isArray(items) || items.length === 0 || items.length > MAX_ITEMS) return null;
       const ok = items.every((r) => r && typeof r === "object" && Number.isSafeInteger(r.at) && r.at >= 0 && typeof r.line === "string" && !/[\r\n]/.test(r.line) && parseListLine(r.line));
       return ok ? { op: "restore", items: items.map((r: RemovedItem) => ({ at: r.at, line: r.line })) } : null;
     }
@@ -216,17 +247,20 @@ export type ListOpResult =
       removed?: RemovedItem[];
       /** `add` found the item there already: unticked, or left as it was. */
       existing?: boolean;
+      /** The item named is not in the block any more: nothing changed. */
+      gone?: boolean;
     }
-  | { ok: false; error: "not_found" | "gone" };
+  | { ok: false; error: "not_found" };
 
 /**
- * A note's source with a change made to its list block number `block` (listBlocks): only the
- * lines of the items concerned change, written as they were but for the box, and new lines take
- * the marker and indentation of the block's last item, and the note's line endings. `not_found`
- * when there is no such block, `gone` when the item is not in it any more.
+ * A note's source with a change made to its list block number `block` (listBlocks; `fence`, its
+ * opening line's info, finds it if blocks were added above: findBlock): only the lines of the
+ * items concerned change, written as they were but for the box, and new lines take the marker
+ * and indentation of the block's last item, and the note's line endings. `not_found` when there
+ * is no such block; an item not in it any more changes nothing, with `gone`.
  */
-export function applyListOp(md: Parser, source: string, block: number, op: ListOp): ListOpResult {
-  const found = findBlock(md, source, block);
+export function applyListOp(md: Parser, source: string, block: number, op: ListOp, fence?: string): ListOpResult {
+  const found = findBlock(md, source, block, fence);
   if (!found) return { ok: false, error: "not_found" };
   const lines = source.split("\n");
   const crlf = /\r\n/.test(source);
@@ -267,6 +301,12 @@ export function applyListOp(md: Parser, source: string, block: number, op: ListO
 
   /** An item by its place, when its text is still there, else the first with that text; -1 when gone. */
   const find = (item: number, text: string) => (found.items[item]?.text === text ? item : found.items.findIndex((it) => it.text === text));
+  const gone: ListOpResult = { ok: true, content: source, gone: true };
+  /** The items seen (`seen`), found as they are now and ticked, or every ticked one without it. */
+  const tickedItems = (seen: SeenItem[] | undefined) =>
+    seen
+      ? [...new Set(seen.map((s) => find(s.item, s.text)))].filter((at) => at >= 0 && found.items[at]!.checked)
+      : found.items.flatMap((it, i) => (it.checked ? [i] : []));
 
   switch (op.op) {
     case "add": {
@@ -282,7 +322,7 @@ export function applyListOp(md: Parser, source: string, block: number, op: ListO
     case "move": {
       const from = find(op.item, op.text);
       const to = find(op.to, op.toText);
-      if (from < 0 || to < 0) return { ok: false, error: "gone" };
+      if (from < 0 || to < 0) return gone;
       if (from === to) return { ok: true, content: source };
       const fromLine = found.items[from]!.line;
       const [moved] = lines.splice(fromLine, 1);
@@ -293,9 +333,10 @@ export function applyListOp(md: Parser, source: string, block: number, op: ListO
       return { ok: true, content: lines.join("\n") };
     }
     case "edit": {
-      const at = find(op.item, op.text);
-      if (at < 0) return { ok: false, error: "gone" };
       const text = cleanItemText(op.newText);
+      const at = find(op.item, op.text);
+      // Made already (sent again, or replayed): the new text is where the item was.
+      if (at < 0) return found.items[op.item]?.text === text ? { ok: true, content: source } : gone;
       if (!text || text === found.items[at]!.text) return { ok: true, content: source };
       const line = found.items[at]!.line;
       // Everything before the text (indentation, marker, box) stays as written.
@@ -307,7 +348,7 @@ export function applyListOp(md: Parser, source: string, block: number, op: ListO
     case "uncheck":
     case "remove": {
       const at = find(op.item, op.text);
-      if (at < 0) return { ok: false, error: "gone" };
+      if (at < 0) return gone;
       if (op.op === "remove") {
         const removed = remove([at]);
         return { ok: true, content: lines.join("\n"), removed };
@@ -317,21 +358,24 @@ export function applyListOp(md: Parser, source: string, block: number, op: ListO
       return { ok: true, content: lines.join("\n") };
     }
     case "clear": {
-      const picked = found.items.flatMap((it, i) => (it.checked ? [i] : []));
-      const removed = remove(picked);
+      const removed = remove(tickedItems(op.seen).sort((a, b) => a - b));
       return { ok: true, content: lines.join("\n"), removed };
     }
     case "reset": {
-      for (const it of found.items) if (it.checked) set(it.line, ticked(it.line, false));
+      for (const at of tickedItems(op.seen)) set(found.items[at]!.line, ticked(found.items[at]!.line, false));
       return { ok: true, content: lines.join("\n") };
     }
     case "restore": {
       // Each at its place among the items as they are by then, the first places first, so
       // the items put back before it count.
       for (const r of [...op.items].sort((a, b) => a.at - b.at)) {
-        const now = findBlock(md, lines.join("\n"), block);
+        const now = findBlock(md, lines.join("\n"), block, fence);
         if (!now) break;
-        insert(now.items[r.at]?.line ?? now.end, [r.line]);
+        // Put back already (Undo sent again): the same item at its place.
+        const back = parseListLine(r.line)!;
+        const there = now.items[r.at];
+        if (there && there.text === back.text && there.checked === back.checked) continue;
+        insert(there?.line ?? now.end, [r.line]);
       }
       return { ok: true, content: lines.join("\n") };
     }

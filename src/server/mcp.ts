@@ -323,9 +323,10 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
       let last: { content: string; version: string; modified: number } | null = null;
       for (const op of ops) {
         const changed = await store.editList(clean, block, op, source);
-        if (changed.ok) last = changed;
-        else if (changed.error === "conflict") missing.push("text" in op ? op.text : "");
-        else if (changed.error === "too_large") return refusal("The note would be too large: 5 MB at most.");
+        if (changed.ok) {
+          last = changed;
+          if (changed.gone) missing.push("text" in op ? op.text : "");
+        } else if (changed.error === "too_large") return refusal("The note would be too large: 5 MB at most.");
         else return refusal(`There is no note at "${clean}", or it has no list block ${block} (blocks are numbered from 0, at the top of the note only).`);
       }
       const note = last ?? (await store.read(clean));

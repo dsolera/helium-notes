@@ -234,8 +234,6 @@ const it: Translation = {
   "footer.linkedFrom": "Collegata da",
   "footer.linksTo": "Collega a",
   "footer.more": "+{count} altri",
-  "list.changedElsewhere": "La lista è cambiata altrove: eccola com'è ora.",
-  "list.notSaved": "Impossibile salvare la lista: {error}",
   "location.finding": "Ricerca della tua posizione…",
   "location.findingSoFar": "Ricerca della tua posizione, finora ±{metres} m…",
   "location.use": "Usa\n±{metres} m",
@@ -1086,9 +1084,13 @@ const it: Translation = {
   "list.already": "{text}: già nella lista",
   "list.removed": "Rimosso {text}",
   "list.removedItems": { one: "Rimossa {count} voce", many: "Rimosse {count} di voci", other: "Rimosse {count} voci" },
+  "list.waiting": { one: "{count} modifica in attesa di invio", many: "{count} di modifiche in attesa di invio", other: "{count} modifiche in attesa di invio" },
+  "list.notMade": { one: "{count} modifica a una lista in «{note}» non è stata fatta: la sua voce è stata cambiata o rimossa altrove ({items}).", many: "{count} di modifiche alle liste in «{note}» non sono state fatte: le loro voci sono state cambiate o rimosse altrove ({items}).", other: "{count} modifiche alle liste in «{note}» non sono state fatte: le loro voci sono state cambiate o rimosse altrove ({items})." },
+  "list.notSent": "Impossibile salvare le modifiche alle liste in «{note}»: {error}",
+  "list.logOutQuestion": { one: "{count} modifica a una lista fatta offline non è ancora stata inviata e andrà persa. Uscire comunque?", many: "{count} di modifiche alle liste fatte offline non sono ancora state inviate e andranno perse. Uscire comunque?", other: "{count} modifiche alle liste fatte offline non sono ancora state inviate e andranno perse. Uscire comunque?" },
 
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
-  "offline.stripTitle": "La copia conservata su questo dispositivo, e quando. Modificare richiede il server.",
+  "offline.stripTitle": "La copia conservata su questo dispositivo, e quando. Modificare richiede il server; le liste si possono cambiare qui e vengono inviate dopo.",
   "offline.strip": "Offline · {when}",
   "offline.retry": "Riprova",
   "offline.others": "Altre",

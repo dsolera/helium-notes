@@ -208,18 +208,21 @@ const NOTES = "notes";
 const META = "meta";
 const WIDGETS = "widgets";
 const INDEX_KEY = "index";
+/** List changes waiting to be sent (list-outbox.ts). */
+export const LIST_OPS = "list-ops";
 
 let connection: Promise<IDBDatabase> | null = null;
 
 function open(): Promise<IDBDatabase> {
   connection ??= new Promise<IDBDatabase>((resolve, reject) => {
-    // Version 2 added the widgets' last results.
-    const req = indexedDB.open(OFFLINE_DB, 2);
+    // Version 2 added the widgets' last results, 3 the list changes waiting.
+    const req = indexedDB.open(OFFLINE_DB, 3);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(NOTES)) db.createObjectStore(NOTES, { keyPath: "path" });
       if (!db.objectStoreNames.contains(META)) db.createObjectStore(META);
       if (!db.objectStoreNames.contains(WIDGETS)) db.createObjectStore(WIDGETS, { keyPath: "path" });
+      if (!db.objectStoreNames.contains(LIST_OPS)) db.createObjectStore(LIST_OPS, { keyPath: "seq", autoIncrement: true });
     };
     req.onsuccess = () => {
       const db = req.result;
@@ -239,6 +242,11 @@ export function closeOfflineStore(): void {
   const current = connection;
   connection = null;
   void current?.then((db) => db.close(), () => {});
+}
+
+/** A transaction on one store of the device's database, for the other modules keeping things in it. */
+export async function runOffline<T>(store: string, mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest | void): Promise<T> {
+  return run<T>(store, mode, work);
 }
 
 async function run<T>(store: string, mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDBRequest | void): Promise<T> {

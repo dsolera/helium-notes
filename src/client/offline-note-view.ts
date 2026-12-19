@@ -1,6 +1,8 @@
 /**
  * Reading notes offline (Requirements: 34): a note kept on this device (offline-notes.ts),
- * shown read only when the server cannot be reached, and the list of the notes kept.
+ * shown when the server cannot be reached, read only but for its list blocks, whose changes wait
+ * on the device until they can be sent (list-outbox.ts, Requirements: 49), and the list of the
+ * notes kept.
  */
 import { t } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
@@ -14,29 +16,55 @@ import { h } from "./dom";
 import { noteFolder, noteName } from "../shared/links";
 import { createRenderer } from "./markdown";
 import { keptIndex, keptNote, keptNotes, type KeptNote } from "./offline-notes";
-import { fillWidgets } from "./widget-view";
+import { drawListWidget, fillWidgets, type WidgetOptions } from "./widget-view";
+import { redrawListBlock } from "./list-view";
+import { loadListOutbox, queueListOp, withQueuedListOps } from "./list-outbox";
+import { applyListOp } from "../shared/list-block";
+import { createParser, type Parser } from "../shared/markdown-parse";
 import { loadKeptWidgets } from "./widget-cache";
 import { noteItem } from "./search-view";
 import { headingAt } from "./toc";
 import type { View } from "./views";
 
 let render: ReturnType<typeof createRenderer> | null = null;
+let listParser: Parser | null = null;
 
 /**
  * The kept copy of the note at `path`, read only, under a banner saying it is offline; null when
  * this device has none. `retry` checks the server again (and shows the note itself if it answers).
  */
 export async function keptNoteBody(path: string, retry: () => void): Promise<HTMLElement | null> {
-  const [note, index] = await Promise.all([keptNote(path), keptIndex(), loadKeptWidgets(path)]);
+  const [note, index] = await Promise.all([keptNote(path), keptIndex(), loadKeptWidgets(path), loadListOutbox()]);
   if (!note) return null;
   render ??= createRenderer();
+  listParser ??= createParser();
+  const md = listParser;
+  // With the list changes made here and not sent yet.
+  let content = withQueuedListOps(md, path, note.content);
   const article = h("article", { class: "markdown" });
   // Safe: the renderer escapes all text and drops raw HTML from the note (markdown.ts).
-  article.innerHTML = render(note.content, { path, notes: index.notes, files: index.files });
+  article.innerHTML = render(content, { path, notes: index.notes, files: index.files });
   // Read only: ticking a task needs the server.
   for (const box of article.querySelectorAll<HTMLInputElement>(".task-checkbox")) box.disabled = true;
   // Widgets are answered by the server's index: their last results, read only, if any (widget-view.ts).
-  fillWidgets(article, { path, onNoteChanged: () => {}, offline: true });
+  // List blocks change here, as online: each change kept on the device, to be sent later.
+  const options: WidgetOptions = {
+    path,
+    onNoteChanged: () => {},
+    offline: true,
+    onListOp: (el, block, op) => {
+      const before = content;
+      const fence = el.dataset.info ?? "";
+      const result = applyListOp(md, before, block, op, fence);
+      if (!result.ok || result.content === before) return result.ok ? result : null;
+      content = result.content;
+      // Queued first (at once, in memory), so the list drawn counts it among the changes waiting.
+      void queueListOp(path, block, fence, op);
+      redrawListBlock(el, md, block, before, content, () => drawListWidget(el, options));
+      return result;
+    },
+  };
+  fillWidgets(article, options);
   addCopyButtons(article);
   zoomableImages(article);
   renderMathWhenOn(article);

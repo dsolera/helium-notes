@@ -235,8 +235,6 @@ const es: Translation = {
   "footer.linkedFrom": "Enlazada desde",
   "footer.linksTo": "Enlaza a",
   "footer.more": "+{count} más",
-  "list.changedElsewhere": "La lista se ha cambiado en otro lugar: aquí está tal como es ahora.",
-  "list.notSaved": "No se ha podido guardar la lista: {error}",
   "location.finding": "Buscando tu ubicación…",
   "location.findingSoFar": "Buscando tu ubicación, ±{metres} m por ahora…",
   "location.use": "Usar\n±{metres} m",
@@ -1087,9 +1085,13 @@ const es: Translation = {
   "list.already": "{text}: ya está en la lista",
   "list.removed": "Quitado: {text}",
   "list.removedItems": { one: "{count} elemento quitado", many: "{count} de elementos quitados", other: "{count} elementos quitados" },
+  "list.waiting": { one: "{count} cambio pendiente de enviar", many: "{count} de cambios pendientes de enviar", other: "{count} cambios pendientes de enviar" },
+  "list.notMade": { one: "{count} cambio en una lista de «{note}» no se ha hecho: su elemento se cambió o se quitó en otro lugar ({items}).", many: "{count} de cambios en listas de «{note}» no se han hecho: sus elementos se cambiaron o se quitaron en otro lugar ({items}).", other: "{count} cambios en listas de «{note}» no se han hecho: sus elementos se cambiaron o se quitaron en otro lugar ({items})." },
+  "list.notSent": "No se han podido guardar los cambios en las listas de «{note}»: {error}",
+  "list.logOutQuestion": { one: "{count} cambio en una lista hecho sin conexión aún no se ha enviado y se perderá. ¿Cerrar sesión de todos modos?", many: "{count} de cambios en listas hechos sin conexión aún no se han enviado y se perderán. ¿Cerrar sesión de todos modos?", other: "{count} cambios en listas hechos sin conexión aún no se han enviado y se perderán. ¿Cerrar sesión de todos modos?" },
 
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
-  "offline.stripTitle": "La copia conservada en este dispositivo, y cuándo. Para editar hace falta el servidor.",
+  "offline.stripTitle": "La copia conservada en este dispositivo, y cuándo. Para editar hace falta el servidor; las listas se pueden cambiar aquí y se envían después.",
   "offline.strip": "Sin conexión · {when}",
   "offline.retry": "Reintentar",
   "offline.others": "Otras",

@@ -235,8 +235,6 @@ const fr: Translation = {
   "footer.linkedFrom": "Liée depuis",
   "footer.linksTo": "Liens vers",
   "footer.more": "+{count} de plus",
-  "list.changedElsewhere": "La liste a été modifiée ailleurs : la voici telle qu'elle est maintenant.",
-  "list.notSaved": "La liste n'a pas pu être enregistrée : {error}",
   "location.finding": "Recherche de votre position…",
   "location.findingSoFar": "Recherche de votre position, ±{metres} m pour l'instant…",
   "location.use": "Utiliser\n±{metres} m",
@@ -1087,9 +1085,13 @@ const fr: Translation = {
   "list.already": "{text} : déjà sur la liste",
   "list.removed": "Retiré : {text}",
   "list.removedItems": { one: "{count} élément retiré", many: "{count} d'éléments retirés", other: "{count} éléments retirés" },
+  "list.waiting": { one: "{count} modification en attente d'envoi", many: "{count} de modifications en attente d'envoi", other: "{count} modifications en attente d'envoi" },
+  "list.notMade": { one: "{count} modification d'une liste de « {note} » n'a pas été faite : son élément a été modifié ou retiré ailleurs ({items}).", many: "{count} de modifications de listes de « {note} » n'ont pas été faites : leurs éléments ont été modifiés ou retirés ailleurs ({items}).", other: "{count} modifications de listes de « {note} » n'ont pas été faites : leurs éléments ont été modifiés ou retirés ailleurs ({items})." },
+  "list.notSent": "Les modifications des listes de « {note} » n'ont pas pu être enregistrées : {error}",
+  "list.logOutQuestion": { one: "{count} modification de liste faite hors ligne n'a pas encore été envoyée et sera perdue. Se déconnecter quand même ?", many: "{count} de modifications de listes faites hors ligne n'ont pas encore été envoyées et seront perdues. Se déconnecter quand même ?", other: "{count} modifications de listes faites hors ligne n'ont pas encore été envoyées et seront perdues. Se déconnecter quand même ?" },
 
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
-  "offline.stripTitle": "La copie conservée sur cet appareil, et sa date. La modification nécessite le serveur.",
+  "offline.stripTitle": "La copie conservée sur cet appareil, et sa date. La modification nécessite le serveur ; les listes peuvent être modifiées ici et sont envoyées plus tard.",
   "offline.strip": "Hors ligne · {when}",
   "offline.retry": "Réessayer",
   "offline.others": "Autres",
