@@ -911,12 +911,32 @@ button.danger {
 }
 
 /*
- * Wide enough for the longest choice beside the arrow, in every browser: Slate (default) and
- * Custom address… in English, Ardesia (predefinita) in Italian, on a computer; half the screen on
- * a phone, where the row's text needs the rest.
+ * On a phone a row with a select puts it under its explanation, as wide as the row, so the
+ * longest choice in any language fits and the text keeps the whole width. From a tablet up it
+ * stays beside the text, wide enough for the longest choice beside the arrow in every browser
+ * (Slate (default) and Custom address… in English, Ardesia (predefinita) in Italian).
  */
-.settings select {
-  max-width: min(17rem, 50vw);
+.settings-row-main:has(> .settings-control > select) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.settings-control > select {
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .settings-row-main:has(> .settings-control > select) {
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .settings-control > select {
+    width: auto;
+    max-width: min(17rem, 50vw);
+  }
 }
 
 /* Reset, at the end of a row's line: a button that reads as a link, as tall as the text. */
