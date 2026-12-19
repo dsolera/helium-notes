@@ -13,7 +13,7 @@ import { installShortcuts } from "./shortcuts";
 import { installPrint } from "./print";
 import { journalView } from "./journal-view";
 import { watchKeyboard } from "./keyboard";
-import { showNewNoteDialog } from "./new-note";
+import { keepTemplatesOffline, showNewNoteDialog } from "./new-note";
 import { noteView } from "./note-view";
 import { watchNoteDrops } from "./note-drop";
 import { offlineView, quickNotesSentToast } from "./quick-note-view";
@@ -32,7 +32,7 @@ import { accountView, loginView, setupView, type View, type ViewContext } from "
 import { STORAGE_PAGE, storageView } from "./storage-view";
 import { wipeLocalData } from "./wipe";
 import { onDraftsSent, sendDrafts } from "./draft-sync";
-import { keptNote } from "./offline-notes";
+import { offlineNoteState } from "./offline-note-view";
 import { showToast } from "./toast";
 import { allQueuedListOps, loadListOutbox, onListSync, sendListOps, type ListSync } from "./list-outbox";
 import { joinList, t } from "../shared/i18n";
@@ -100,6 +100,7 @@ onDraftsSent((sent) => {
   if (saved.length === 1) showToast(sent.merged.length ? t("draft.mergedOne", { note: noteName(saved[0]!) }) : t("draft.savedOne", { note: noteName(saved[0]!) }));
   else if (saved.length) showToast(t("draft.savedMany", { count: saved.length }));
   // Once per page: the draft stays until the note is opened, and is tried again at each start.
+  for (const { from, to } of sent.renamed) syncBanner(t("draft.renamed", { note: noteName(from), saved: noteName(to) }), to);
   for (const path of sent.overlapping) {
     if (overlapShown.has(path)) continue;
     overlapShown.add(path);
@@ -163,7 +164,8 @@ const ctx: ViewContext = {
 /** The screen shown now, told when it is replaced or the app is hidden. */
 let current: View | null = null;
 
-function render(view: View, signedIn: boolean): void {
+/** `offline`: no session because the server cannot be reached, on a device that had one (New note stays). */
+function render(view: View, signedIn: boolean, offline = false): void {
   current?.dispose?.();
   current = view;
   setPageTitle(view.title);
@@ -179,6 +181,7 @@ function render(view: View, signedIn: boolean): void {
         onTitle: view.onTitle,
         onNewNote: () => showNewNoteDialog(ctx),
         onToday: () => void openToday(ctx),
+        offline,
       }),
       h("main", { class: "content" }, syncBanners, view.content),
       signedIn && bottomBar({ onNewNote: () => showNewNoteDialog(ctx), onToday: () => void openToday(ctx) }),
@@ -241,6 +244,10 @@ function routeNotePath(): string | null {
 /** Whether an app screen (not setup or login) is shown. */
 let signedIn = false;
 
+/** The server could not be reached since the last start that reached it: what is kept on the device is refreshed. */
+let wentOffline = false;
+window.addEventListener("offline", () => (wentOffline = true));
+
 /**
  * Asks the server whether this device still has a session, then shows the current route or the
  * setup/login screen. Run on start, on every navigation, when the app comes back to the
@@ -255,6 +262,7 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
   } catch (err) {
     // Offline: keep what is on screen (and on the device); it is checked again once back online.
     // A quick note can be written meanwhile (Requirements: 34).
+    wentOffline = true;
     if (options.onlyIfEnded) return;
     signedIn = false;
     // Shared from another app while offline (Requirements: 35): the text becomes a quick note.
@@ -264,13 +272,14 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
       history.replaceState(null, "", "/");
     }
     // A note this device kept is shown, to read and edit (the note view finds the server gone
-    // and shows its copy); anything else is the "Cannot connect" screen.
+    // and shows its copy), and a note created offline or a new one opens in the editor
+    // (offlineNoteState); anything else is the "Cannot connect" screen.
     const retry = () => start({ onlyIfEnded: true });
     const notePath = notice === null && wasSignedIn() ? routeNotePath() : null;
-    const kept = notePath !== null && (await keptNote(notePath)) !== null;
+    const kept = notePath !== null && (await offlineNoteState(notePath)) !== null;
     // Moved on meanwhile (a link tapped while the check was waiting): that navigation renders.
     if (startedAt !== starts) return;
-    render(kept ? noteView(notePath!, ctx) : offlineView(err, retry, notice), false);
+    render(kept ? noteView(notePath!, ctx) : offlineView(err, retry, notice), false, wasSignedIn());
     if (kept) window.scrollTo(0, 0);
     return;
   }
@@ -288,6 +297,10 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
     // Edits left unsaved offline: saved now, merged with changes made elsewhere.
     void sendDrafts();
     keepEditorOffline();
+    // The templates' text, to create notes offline (new-note.ts): asked again at once when back
+    // online, since they may have changed elsewhere meanwhile.
+    keepTemplatesOffline(wentOffline);
+    wentOffline = false;
     // Whether the journal is on (config.yaml may have changed): shows or hides Today and Journal.
     void journalInfo();
     // Tasks overdue or due today: the menu's dot, the app icon's count (due.ts).

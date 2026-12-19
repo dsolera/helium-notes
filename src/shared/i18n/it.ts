@@ -262,6 +262,8 @@ const it: Translation = {
   "conflict.overlaps": { one: "Questa nota è stata cambiata anche altrove, nelle stesse righe delle tue modifiche ({count} punto). Il resto è unito. Quale tenere lì?", many: "Questa nota è stata cambiata anche altrove, nelle stesse righe delle tue modifiche ({count} di punti). Il resto è unito. Quale tenere lì?", other: "Questa nota è stata cambiata anche altrove, nelle stesse righe delle tue modifiche ({count} punti). Il resto è unito. Quale tenere lì?" },
   "conflict.keepMineThere": "Tieni le mie lì",
   "conflict.keepTheirsThere": "Tieni le altre lì",
+  "conflict.taken": "Nel frattempo è stata creata altrove una nota di nome «{name}».",
+  "conflict.saveNumbered": "Salva la mia con un nuovo nome",
   "discard.title": "Scartare questa nota?",
   "discard.text": "«{name}» e ciò che hai scritto vengono eliminati. Non si può annullare.",
   "discard.conflict": "Questa nota è stata cambiata altrove, quindi non è stata scartata.",
@@ -418,6 +420,7 @@ const it: Translation = {
   "attachments.missingSummary": "{files}, {notes}. Apri una nota per correggere il suo collegamento, o rimetti a posto il file.",
   "attachments.sizeChanged": "{size}, modificato {date}.",
   "attachments.open": "Apri",
+  "attachments.offline": "Per allegare file serve la connessione al server.",
   "attachments.usedInCount": { one: "Usato in {count} nota:", many: "Usato in {count} di note:", other: "Usato in {count} note:" },
   "attachments.noNoteUses": "Nessuna nota lo usa.",
   "attachments.deleteButton": "Elimina file…",
@@ -1064,7 +1067,6 @@ const it: Translation = {
   "quick.keep": "Conserva",
   "quick.tryAgain": "Riprova",
   "quick.writeNow": "Scrivila ora: viene conservata su questo dispositivo e salvata come nuova nota appena il server torna raggiungibile.",
-  "quick.offlineDialog": "Markling non raggiunge il server. Scrivi qui la nota: viene conservata su questo dispositivo e salvata come nuova nota appena il server torna raggiungibile.",
 
   // New note dialog (new-note.ts)
   "newNote.blank": "Vuota (senza modello)",
@@ -1097,6 +1099,8 @@ const it: Translation = {
   "draft.mergedOne": "Le tue modifiche offline a «{note}» sono salvate, unite alle modifiche fatte altrove.",
   "draft.savedMany": { one: "Le tue modifiche offline a {count} nota sono salvate.", many: "Le tue modifiche offline a {count} di note sono salvate.", other: "Le tue modifiche offline a {count} note sono salvate." },
   "draft.overlapping": "Le tue modifiche offline a «{note}» toccano le stesse righe di modifiche fatte altrove: aprila per scegliere quali tenere.",
+  "draft.renamed": "«{note}», creata offline, è salvata come «{saved}»: nel frattempo è stata creata altrove una nota con il suo nome.",
+  "draft.savedAs": "Salvata come «{note}»",
 
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "La copia conservata su questo dispositivo, e quando. Le modifiche vengono salvate quando il server torna raggiungibile; anche quelle alle liste.",

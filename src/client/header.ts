@@ -99,6 +99,11 @@ export interface HeaderOptions {
   onNewNote?: () => void;
   /** Today: opens today's journal entry (journal.ts). */
   onToday?: () => void;
+  /**
+   * Without a session because the server cannot be reached, on a device that had one: New note
+   * stays in the top bar (notes are created offline, Requirements: 34).
+   */
+  offline?: boolean;
 }
 
 /** Whether today's journal entry is the page shown, as far as already known. */
@@ -117,7 +122,7 @@ function showingToday(): boolean {
  * The menu is a popover: the browser opens it on tap, and closes it on a tap outside or Escape,
  * without depending on hover.
  */
-export function header({ title, signedIn, onLogout, actions = [], onTitle, onNewNote, onToday }: HeaderOptions): HTMLElement {
+export function header({ title, signedIn, onLogout, actions = [], onTitle, onNewNote, onToday, offline }: HeaderOptions): HTMLElement {
   const heading = h(
     "h1",
     { class: "page-title" },
@@ -126,8 +131,15 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
       : title,
   );
   // Without a session (setup, login) or offline: no menu or navigation, only the screen's own
-  // buttons (a note kept on the device: Edit, then Done).
-  if (!signedIn) return h("header", { class: "topbar" }, h("div", { class: "topbar-row" }, heading, ...actions));
+  // buttons (a note kept on the device: Edit, then Done), and offline New note, on phones too
+  // (no bottom bar), hidden while editing as the others.
+  if (!signedIn) {
+    const newNote =
+      offline &&
+      onNewNote &&
+      h("button", { type: "button", class: "icon-button offline-new", "aria-label": t("nav.newNote"), title: t("nav.newNote"), onclick: onNewNote }, icon(NEW_ICON));
+    return h("header", { class: "topbar" }, h("div", { class: "topbar-row" }, heading, ...actions, newNote));
+  }
 
   const menu = h(
     "div",

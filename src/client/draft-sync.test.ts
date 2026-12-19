@@ -24,8 +24,9 @@ function server(notes: Record<string, [string, string]>, reachable = true) {
   const srv = { notes: new Map(Object.entries(notes)), reachable, n: 0 };
   const put: PutNote = async (path, content, base) => {
     if (!srv.reachable) throw new NetworkError("offline");
-    const [current, version] = srv.notes.get(path)!;
-    if (base !== version) throw new ApiError(409, "conflict", { version, content: current });
+    const there = srv.notes.get(path);
+    if (!there && base !== null) throw new ApiError(409, "conflict", { version: null, content: null });
+    if (there && base !== there[1]) throw new ApiError(409, "conflict", { version: there[1], content: there[0], path });
     const next = `v${++srv.n}`;
     srv.notes.set(path, [content, next]);
     return { version: next };
@@ -49,17 +50,32 @@ describe("drafts sent once back online", () => {
     drafts.setBase("Changed", { version: "b1", content: BASE });
     drafts.set("Clash", draft(BASE.replace("Beans", "Runner beans"), "c1"));
     drafts.setBase("Clash", { version: "c1", content: BASE });
-    // A note not created yet, and one open in an editor here: left alone.
+    // A note created offline: created. One open in an editor here: left to its saver.
     drafts.set("New", draft("New note", null));
     drafts.set("Open", draft("x", "o1"));
     editingNotes.add("Open");
     const sent = await sendDrafts(drafts, put);
     editingNotes.delete("Open");
-    expect(sent).toEqual({ saved: ["Same"], merged: ["Changed"], overlapping: ["Clash"] });
+    expect(sent).toEqual({ saved: ["Same", "New"], merged: ["Changed"], overlapping: ["Clash"], renamed: [] });
+    expect(srv.notes.get("New")![0]).toBe("New note");
     expect(srv.notes.get("Same")![0]).toBe(BASE + "Mine\n");
     expect(srv.notes.get("Changed")![0]).toBe(BASE.replace("Peas", "Sweet peas") + "Water daily\n");
     expect(srv.notes.get("Clash")![0]).toBe(BASE.replace("Beans", "French beans"));
-    expect(drafts.paths().sort()).toEqual(["Clash", "New", "Open"]);
+    expect(drafts.paths().sort()).toEqual(["Clash", "Open"]);
+  });
+
+  test("a note created offline whose name was taken meanwhile: created under the first free number", async () => {
+    const drafts = store();
+    const { srv, put } = server({ "Projects/Plan": ["Theirs", "a1"], "Projects/Plan 2": ["Also theirs", "b1"] });
+    drafts.set("Projects/Plan", draft("Mine", null));
+    expect((await sendDrafts(drafts, put)).renamed).toEqual([{ from: "Projects/Plan", to: "Projects/Plan 3" }]);
+    expect(srv.notes.get("Projects/Plan 3")![0]).toBe("Mine");
+    expect(srv.notes.get("Projects/Plan")![0]).toBe("Theirs");
+    expect(drafts.paths()).toEqual([]);
+    // Created already by a try whose answer was lost: that one.
+    drafts.set("Projects/Plan", draft("Mine", null));
+    expect((await sendDrafts(drafts, put)).renamed).toEqual([{ from: "Projects/Plan", to: "Projects/Plan 3" }]);
+    expect(srv.notes.has("Projects/Plan 4")).toBe(false);
   });
 
   test("a save that reached the server already counts as saved", async () => {
@@ -74,7 +90,7 @@ describe("drafts sent once back online", () => {
     const drafts = store();
     const { put } = server({ Note: [BASE, "v1"] }, false);
     drafts.set("Note", draft(BASE + "Mine\n", "v1"));
-    expect(await sendDrafts(drafts, put)).toEqual({ saved: [], merged: [], overlapping: [] });
+    expect(await sendDrafts(drafts, put)).toEqual({ saved: [], merged: [], overlapping: [], renamed: [] });
     expect(drafts.paths()).toEqual(["Note"]);
   });
 });

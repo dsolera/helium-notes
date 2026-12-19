@@ -110,6 +110,7 @@ export function keptIndexNow(): KeptIndex | null {
 export function clearRecentNotes(): void {
   recent.clear();
   recentIndex = null;
+  templatesNow = null;
 }
 
 /**
@@ -184,6 +185,34 @@ export async function keptIndex(store: NoteStore = defaultStore()): Promise<Kept
   return { notes: (await store.all()).map((n) => n.path), files: [], kept: 0 };
 }
 
+/**
+ * The templates' text, unfilled, as last listed online (`GET /api/templates?content=1`), to create
+ * notes offline (new-note.ts, Requirements: 34): each template's, and what a note starts as by
+ * default, as a journal entry and from Blank.
+ */
+export interface KeptTemplates {
+  names: string[];
+  templates: Record<string, string>;
+  default: string;
+  journal: string;
+  blank: string;
+  kept: number;
+}
+
+let templatesNow: KeptTemplates | null = null;
+
+/** Keeps the templates for offline use. */
+export async function keepTemplates(templates: KeptTemplates): Promise<void> {
+  templatesNow = templates;
+  if (typeof indexedDB !== "undefined") await run<void>(META, "readwrite", (s) => void s.put(templates, TEMPLATES_KEY)).catch(() => {});
+}
+
+/** The templates kept on this device, or null when none were kept yet. */
+export async function keptTemplates(): Promise<KeptTemplates | null> {
+  if (templatesNow || typeof indexedDB === "undefined") return templatesNow;
+  return (templatesNow = await run<KeptTemplates | undefined>(META, "readonly", (s) => s.get(TEMPLATES_KEY)).then((t) => t ?? null, () => null));
+}
+
 /** An in-memory store, for tests. */
 export function memoryStore(): NoteStore {
   const notes = new Map<string, KeptNote>();
@@ -208,6 +237,7 @@ const NOTES = "notes";
 const META = "meta";
 const WIDGETS = "widgets";
 const INDEX_KEY = "index";
+const TEMPLATES_KEY = "templates";
 /** List changes waiting to be sent (list-outbox.ts). */
 export const LIST_OPS = "list-ops";
 

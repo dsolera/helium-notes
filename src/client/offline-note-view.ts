@@ -16,6 +16,8 @@ import { h } from "./dom";
 import { noteFolder, noteName } from "../shared/links";
 import { createRenderer } from "./markdown";
 import { keptIndex, keptNote, keptNotes, type KeptNote } from "./offline-notes";
+import { drafts } from "./drafts";
+import { HOME_PATH } from "../shared/home";
 import { drawListWidget, fillWidgets, type WidgetOptions } from "./widget-view";
 import { redrawListBlock } from "./list-view";
 import { loadListOutbox, queueListOp, withQueuedListOps } from "./list-outbox";
@@ -26,6 +28,22 @@ import { noteItem } from "./search-view";
 import { headingAt } from "./toc";
 
 let render: ReturnType<typeof createRenderer> | null = null;
+
+/**
+ * What a note's address can show offline (Requirements: 34): the copy kept on this device
+ * (`kept`), a note created offline and not sent yet (`draft`), a new note, for a name that no
+ * note had when the notes were last listed here (`new`: as online, a link to a missing note
+ * creates it), or nothing (null: the "Cannot connect" screen). Never a new Home.
+ */
+export async function offlineNoteState(path: string): Promise<"kept" | "draft" | "new" | null> {
+  if (await keptNote(path)) return "kept";
+  const draft = drafts.get(path);
+  if (draft && draft.base === null) return "draft";
+  if (path === HOME_PATH) return null;
+  const index = await keptIndex();
+  const lower = path.toLowerCase();
+  return index.kept > 0 && !index.notes.some((n) => n.toLowerCase() === lower) ? "new" : null;
+}
 let listParser: Parser | null = null;
 
 /**

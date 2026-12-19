@@ -263,6 +263,8 @@ const fr: Translation = {
   "conflict.overlaps": { one: "Cette note a aussi été modifiée ailleurs, sur les mêmes lignes que vos modifications ({count} endroit). Le reste est fusionné. Que garder à cet endroit ?", many: "Cette note a aussi été modifiée ailleurs, sur les mêmes lignes que vos modifications ({count} d'endroits). Le reste est fusionné. Que garder à ces endroits ?", other: "Cette note a aussi été modifiée ailleurs, sur les mêmes lignes que vos modifications ({count} endroits). Le reste est fusionné. Que garder à ces endroits ?" },
   "conflict.keepMineThere": "Garder les miennes là",
   "conflict.keepTheirsThere": "Garder les autres là",
+  "conflict.taken": "Une note nommée « {name} » a été créée ailleurs entre-temps.",
+  "conflict.saveNumbered": "Enregistrer la mienne sous un nouveau nom",
   "discard.title": "Abandonner cette note ?",
   "discard.text": "« {name} » et ce que vous y avez écrit sont supprimés. Cette action est irréversible.",
   "discard.conflict": "Cette note a été modifiée ailleurs, donc elle n'a pas été abandonnée.",
@@ -419,6 +421,7 @@ const fr: Translation = {
   "attachments.missingSummary": "{files}, {notes}. Ouvrez une note pour corriger son lien, ou remettez le fichier en place.",
   "attachments.sizeChanged": "{size}, modifié {date}.",
   "attachments.open": "Ouvrir",
+  "attachments.offline": "Joindre des fichiers nécessite une connexion au serveur.",
   "attachments.usedInCount": { one: "Utilisé dans {count} note :", many: "Utilisé dans {count} de notes :", other: "Utilisé dans {count} notes :" },
   "attachments.noNoteUses": "Aucune note ne l'utilise.",
   "attachments.deleteButton": "Supprimer le fichier…",
@@ -1065,7 +1068,6 @@ const fr: Translation = {
   "quick.keep": "Garder",
   "quick.tryAgain": "Réessayer",
   "quick.writeNow": "Écrivez-la maintenant : elle est conservée sur cet appareil et enregistrée comme nouvelle note dès le retour du serveur.",
-  "quick.offlineDialog": "Markling ne parvient pas à joindre le serveur. Écrivez la note ici : elle est conservée sur cet appareil et enregistrée comme nouvelle note dès le retour du serveur.",
 
   // New note dialog (new-note.ts)
   "newNote.blank": "Vide (sans modèle)",
@@ -1098,6 +1100,8 @@ const fr: Translation = {
   "draft.mergedOne": "Vos modifications hors ligne de « {note} » sont enregistrées, fusionnées avec les modifications faites ailleurs.",
   "draft.savedMany": { one: "Vos modifications hors ligne de {count} note sont enregistrées.", many: "Vos modifications hors ligne de {count} de notes sont enregistrées.", other: "Vos modifications hors ligne de {count} notes sont enregistrées." },
   "draft.overlapping": "Vos modifications hors ligne de « {note} » touchent les mêmes lignes que des modifications faites ailleurs : ouvrez-la pour choisir lesquelles garder.",
+  "draft.renamed": "« {note} », créée hors ligne, est enregistrée sous « {saved} » : une note de ce nom a été créée ailleurs entre-temps.",
+  "draft.savedAs": "Enregistrée sous « {note} »",
 
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "La copie conservée sur cet appareil, et sa date. Les modifications sont enregistrées dès que le serveur est de retour ; celles des listes aussi.",

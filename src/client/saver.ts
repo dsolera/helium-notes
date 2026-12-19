@@ -266,7 +266,8 @@ export class NoteSaver {
    */
   private merge(current: Conflict): number | null {
     this.pendingMerge = null;
-    if (!this.o.onMerged || current.version === null || current.content === null) return null;
+    // A note not created yet whose name was taken meanwhile: another note, not to be merged into.
+    if (!this.o.onMerged || this.base === null || current.version === null || current.content === null) return null;
     const base = this.baseText();
     if (base === null) return null;
     const { text, overlaps } = mergeTexts(base, this.latest ?? base, current.content);

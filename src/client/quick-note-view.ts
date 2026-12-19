@@ -1,9 +1,8 @@
 /**
- * Writing quick notes offline (Requirements: 34): the box on the "Cannot connect" screen and in a
- * dialog, and the notice once they are saved. The store and the sending are in quick-notes.ts.
+ * Writing quick notes offline (Requirements: 34): the box on the "Cannot connect" screen, and
+ * the notice once they are saved (New note offline creates the note itself: new-note.ts). The store and the sending are in quick-notes.ts.
  */
 import { t } from "../shared/i18n";
-import { dialogHead } from "./dialog-head";
 import { errorMessage } from "./api";
 import { h } from "./dom";
 import { noteFolder, noteUrl } from "../shared/links";
@@ -127,26 +126,6 @@ export function offlineView(err: unknown, retry: () => Promise<void>, notice: st
     ),
     dispose: box?.dispose,
   };
-}
-
-/** The quick-note box in a dialog, for when the server is lost while the app is open (New note). */
-export function showQuickNoteDialog(): void {
-  if (document.querySelector(".quick-note-dialog")) return;
-  const box = quickNoteBox();
-  const dialog = h(
-    "dialog",
-    { class: "dialog quick-note-dialog", "aria-labelledby": "quick-note-title" },
-    dialogHead("quick-note-title", t("quick.title"), () => dialog.close()),
-    h("p", { class: "muted" }, t("quick.offlineDialog")),
-    box.element,
-  );
-  dialog.addEventListener("close", () => {
-    box.dispose();
-    dialog.remove();
-  });
-  document.body.append(dialog);
-  dialog.showModal();
-  box.focus();
 }
 
 /**

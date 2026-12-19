@@ -6,7 +6,9 @@ import { field, h } from "./dom";
 import { noteFolder, notePathFromUrl, noteUrl } from "../shared/links";
 import { folderOptions, suggestFolders } from "./folder-suggest";
 import { editWhenOpened } from "./edit-next";
-import { showQuickNoteDialog } from "./quick-note-view";
+import { drafts } from "./drafts";
+import { keepTemplates, keptIndex, keptTemplates, type KeptTemplates } from "./offline-notes";
+import { fillTemplate } from "../shared/template-fill";
 import type { NoteEntry, ViewContext } from "./views";
 
 /** The default template's name: `Default.md` in the templates folder, chosen at first when it exists. */
@@ -21,6 +23,11 @@ const DEFAULT_TEMPLATE = "Default";
  * is told apart by its label and a separator. Create fills the
  * template, creates the note at once (a save that refuses an existing note) and opens it for
  * editing.
+ *
+ * Offline (Requirements: 34), the folders come from the list kept on the device, the templates
+ * from their text kept there (keepTemplatesOffline), filled here, and the note is created on the
+ * device: kept as a draft of a note not created yet and opened in the editor, then created once
+ * the server is back (saver.ts, draft-sync.ts), under a numbered name if one was taken meanwhile.
  */
 export function showNewNoteDialog(ctx: ViewContext): void {
   if (document.querySelector(".new-note-dialog")) return;
@@ -57,12 +64,24 @@ export function showNewNoteDialog(ctx: ViewContext): void {
   dialog.addEventListener("close", () => dialog.remove());
 
   // The folders and templates arrive while the name is typed; without them, the dialog still works.
+  // Offline: those last listed on this device.
   suggestFolders(
     folderInput,
-    api<{ notes: NoteEntry[] }>("GET", "/api/notes").then(({ notes }) => folderOptions(notes.map((n) => n.path))),
+    api<{ notes: NoteEntry[] }>("GET", "/api/notes").then(
+      ({ notes }) => folderOptions(notes.map((n) => n.path)),
+      () => keptIndex().then((index) => folderOptions(index.notes)),
+    ),
   );
-  void api<{ templates: string[] }>("GET", "/api/templates").then(
-    ({ templates }) => {
+  void api<TemplatesAnswer>("GET", "/api/templates?content=1")
+    .then(
+      (answer) => {
+        void keepTemplates(keptFrom(answer));
+        return answer.templates;
+      },
+      () => keptTemplates().then((kept) => kept?.names ?? Promise.reject()),
+    )
+    .then(
+    (templates) => {
       const names = [...templates.filter((t) => t === DEFAULT_TEMPLATE), ...templates.filter((t) => t !== DEFAULT_TEMPLATE)];
       const options = names.map((t) => h("option", { value: t }, t));
       // A separator line where the browser draws one (Chrome, Safari); ignored elsewhere.
@@ -95,10 +114,12 @@ export function showNewNoteDialog(ctx: ViewContext): void {
       ctx.navigate(noteUrl(saved.path));
     } catch (err) {
       submit.disabled = false;
-      // Offline: a quick note instead, saved once the server is back (Requirements: 34).
+      // Offline: created on this device, then on the server once it is back (Requirements: 34).
       if (err instanceof NetworkError) {
+        const taken = await createOffline(path, name, template);
+        if (taken) return void (error.textContent = takenMessage(taken));
         dialog.close();
-        showQuickNoteDialog();
+        ctx.navigate(noteUrl(path));
         return;
       }
       const code = err instanceof ApiError ? err.code : null;
@@ -118,6 +139,64 @@ export function showNewNoteDialog(ctx: ViewContext): void {
   // The suggested name is selected, so typing replaces it; Create keeps it.
   nameInput.focus();
   nameInput.select();
+}
+
+/** What `GET /api/templates?content=1` answers. */
+interface TemplatesAnswer {
+  templates: string[];
+  contents: { templates: Record<string, string>; default: string; journal: string; blank: string };
+}
+
+function keptFrom(answer: TemplatesAnswer): KeptTemplates {
+  return { names: answer.templates, ...answer.contents, kept: Date.now() };
+}
+
+/** The built-in blank template, when the device has kept none (templates.ts on the server). */
+const BLANK = "## {{title}}\n\n";
+
+/** When the templates were last asked for (keepTemplatesOffline), in ms; 0 when that failed. */
+let templatesAsked = 0;
+/** How often starts ask for them again: every navigation is a start. */
+const TEMPLATES_EVERY_MS = 5 * 60_000;
+
+/**
+ * Keeps the templates' text on this device, to create notes offline, so a template changed
+ * elsewhere (another device, the Templates page, the file) is the one used offline: at an online
+ * start at most every TEMPLATES_EVERY_MS, always with `fresh` (back online after being offline,
+ * main.ts), and whenever the New note dialog lists them online.
+ */
+export function keepTemplatesOffline(fresh = false): void {
+  if (!fresh && Date.now() - templatesAsked < TEMPLATES_EVERY_MS) return;
+  templatesAsked = Date.now();
+  api<TemplatesAnswer>("GET", "/api/templates?content=1").then(
+    (answer) => keepTemplates(keptFrom(answer)),
+    () => (templatesAsked = 0),
+  );
+}
+
+/**
+ * The text a note created offline starts as: template `template` (Blank for ""), or, with
+ * `template` null, the default one (a journal entry's for `journalDay`), filled here.
+ */
+export async function offlineNoteText(title: string, template: string | null, journalDay?: string | null): Promise<string> {
+  const kept = await keptTemplates();
+  const text = template === null ? (journalDay ? kept?.journal : kept?.default) : template ? kept?.templates[template] : kept?.blank;
+  return fillTemplate(text ?? BLANK, { title, now: new Date(), day: journalDay ?? undefined });
+}
+
+/**
+ * Creates a note on this device, offline: its text from the template, kept as a draft of a note
+ * not created yet, which the editor opens and which is created once the server is back. Answers
+ * the note there already with that name (as far as this device knows: the notes last listed, and
+ * notes created offline), or null.
+ */
+async function createOffline(path: string, title: string, template: string): Promise<string | null> {
+  const lower = path.toLowerCase();
+  const index = await keptIndex();
+  const taken = [...index.notes, ...drafts.paths()].find((p) => p.toLowerCase() === lower);
+  if (taken) return taken;
+  drafts.set(path, { content: await offlineNoteText(title, template), base: null, updated: Date.now() });
+  return null;
 }
 
 /** The name suggested for a new note: the local date and time, as "2026-11-30 14.05" (shared/values.ts). */

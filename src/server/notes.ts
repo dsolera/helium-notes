@@ -119,11 +119,24 @@ export function notesRoutes(store: NoteStore) {
 
   /**
    * `GET /api/templates`: the templates' names, for the New note dialog, and `items`, for the
-   * Templates page: Default and Journal first, with or without their file (templates.ts).
+   * Templates page: Default and Journal first, with or without their file (templates.ts). With
+   * `content=1`, also `contents`: each template's text, unfilled, and the text a note starts as
+   * by default (`default`), as a journal entry (`journal`) and from Blank (`blank`), which the app
+   * keeps to create notes offline (Requirements: 34).
    */
-  r.get("/templates", async (c) =>
-    c.json({ templates: await listTemplates(dataDir), items: await listTemplateItems(dataDir) }, 200, { "Cache-Control": "no-store" }),
-  );
+  r.get("/templates", async (c) => {
+    const templates = await listTemplates(dataDir);
+    const body: Record<string, unknown> = { templates, items: await listTemplateItems(dataDir) };
+    if (c.req.query("content") === "1") {
+      const texts: Record<string, string> = {};
+      for (const name of templates) {
+        const text = await readTemplate(dataDir, name);
+        if (text !== null) texts[name] = text;
+      }
+      body.contents = { templates: texts, default: await readDefaultTemplate(dataDir), journal: await readJournalTemplate(dataDir), blank: BLANK_TEMPLATE };
+    }
+    return c.json(body, 200, { "Cache-Control": "no-store" });
+  });
 
   /**
    * Whether `name` can be a new template's name, or why not: refused outright (`invalid_name`),

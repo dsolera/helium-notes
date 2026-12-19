@@ -267,6 +267,8 @@ const en = {
   "conflict.overlaps": { one: "This note was also changed somewhere else, in the same lines as your changes ({count} place). The rest is merged. Which to keep there?", other: "This note was also changed somewhere else, in the same lines as your changes ({count} places). The rest is merged. Which to keep there?" },
   "conflict.keepMineThere": "Keep mine there",
   "conflict.keepTheirsThere": "Keep theirs there",
+  "conflict.taken": "A note named \"{name}\" was created somewhere else meanwhile.",
+  "conflict.saveNumbered": "Save mine under a new name",
   "discard.title": "Discard this note?",
   "discard.text": "\"{name}\" and what you wrote in it are deleted. This cannot be undone.",
   "discard.conflict": "This note was changed somewhere else, so it was not discarded.",
@@ -423,6 +425,7 @@ const en = {
   "attachments.missingSummary": "{files}, {notes}. Open a note to fix its link, or put the file back.",
   "attachments.sizeChanged": "{size}, changed {date}.",
   "attachments.open": "Open",
+  "attachments.offline": "Attaching files needs a connection to the server.",
   "attachments.usedInCount": { one: "Used in {count} note:", other: "Used in {count} notes:" },
   "attachments.noNoteUses": "No note uses it.",
   "attachments.deleteButton": "Delete file…",
@@ -1069,7 +1072,6 @@ const en = {
   "quick.keep": "Keep",
   "quick.tryAgain": "Try again",
   "quick.writeNow": "Write it now: it is kept on this device and saved as a new note once the server is back.",
-  "quick.offlineDialog": "Markling can't reach the server. Write the note here: it is kept on this device and saved as a new note once the server is back.",
 
   // New note dialog (new-note.ts)
   "newNote.blank": "Blank (no template)",
@@ -1102,6 +1104,8 @@ const en = {
   "draft.mergedOne": "Your offline changes to \"{note}\" are saved, merged with changes made elsewhere.",
   "draft.savedMany": { one: "Your offline changes to {count} note are saved.", other: "Your offline changes to {count} notes are saved." },
   "draft.overlapping": "Your offline changes to \"{note}\" touch the same lines as changes made elsewhere: open it to choose which to keep.",
+  "draft.renamed": "\"{note}\", created offline, is saved as \"{saved}\": a note with its name was created elsewhere meanwhile.",
+  "draft.savedAs": "Saved as \"{note}\"",
 
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "The copy kept on this device, and when. Edits are saved once the server is back; lists too.",

@@ -28,7 +28,8 @@ import { withName } from "./attachment-names";
 import { attachmentMarkdown, attachmentUrl, isImageName, noteFolder, noteName, noteUrl } from "../shared/links";
 import { createRenderer } from "./markdown";
 import { forgetNote, keepIndex, keepNote, keptIndex, keptIndexNow, keptNote, keptNoteNow, moveNote, type KeptIndex, type KeptNote } from "./offline-notes";
-import { keptNoteBody } from "./offline-note-view";
+import { keptNoteBody, offlineNoteState } from "./offline-note-view";
+import { offlineNoteText } from "./new-note";
 import { noteItem } from "./search-view";
 import { attachmentsOption, loadAttachments } from "./note-attachments";
 import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, type SaveState } from "./saver";
@@ -37,7 +38,7 @@ import { localDate } from "../shared/values";
 import { articleSource, createToc, editorSource, headingAt, scrollToHeading, type Toc } from "./toc";
 import { drawListWidget, fillWidgets } from "./widget-view";
 import { redrawListBlock } from "./list-view";
-import { editingNotes, onDraftsSent } from "./draft-sync";
+import { createNumbered, editingNotes, onDraftsSent } from "./draft-sync";
 import { loadListOutbox, onListSync, onListWaiting, queuedListOps, queueListOp, whenListOpsSent, withQueuedListOps, type ListSync } from "./list-outbox";
 import { applyListOp, type ListOp, type ListOpResult } from "../shared/list-block";
 import { createParser, type Parser } from "../shared/markdown-parse";
@@ -406,8 +407,9 @@ export function noteView(path: string, ctx: ViewContext): View {
     } catch (err) {
       answered = true;
       provisional = null;
-      // Lost the server (or never had it): the copy kept on this device, if any, to read and edit.
-      if (err instanceof NetworkError && (await showOffline())) return;
+      // Lost the server (or never had it): the copy kept on this device, if any, to read and edit,
+      // or a note created offline, or a new one (offlineNoteState).
+      if (err instanceof NetworkError && ((await showOffline()) || (await createOffline()))) return;
       if (closed) return;
       setBody(h("p", { class: "error" }, errorMessage(err)));
       return;
@@ -484,6 +486,30 @@ export function noteView(path: string, ctx: ViewContext): View {
     setBody(kept);
     const draft = drafts.get(path);
     if (draft && draft.content !== note.content) offerDraft(draft);
+    return true;
+  }
+
+  /**
+   * Offline, a note this device has no copy of: one created offline and not sent yet opens in the
+   * editor with its text, a new one (a link to a missing note, as online) with the default
+   * template (the journal's for an entry), filled here (new-note.ts). Created on the server once
+   * it is back (saver.ts, draft-sync.ts). False for anything else.
+   */
+  async function createOffline(): Promise<boolean> {
+    const state = await offlineNoteState(path);
+    if (closed || (state !== "draft" && state !== "new")) return false;
+    offline = true;
+    note = null;
+    const draft = drafts.get(path);
+    if (state === "draft" && draft) {
+      void edit(draft.content, null, null, true);
+      return true;
+    }
+    const journalFolder = knownJournal()?.folder;
+    const text = await offlineNoteText(name, null, journalFolder ? entryDate(path, journalFolder) : null);
+    if (closed) return true;
+    blank = text;
+    void edit(text, null, text, true);
     return true;
   }
 
@@ -1277,6 +1303,8 @@ export function noteView(path: string, ctx: ViewContext): View {
       // `edit`: this editor's saves within history.interval make one version (Requirements: 47).
       const saved = await api<{ version: string; modified?: number }>("PUT", `/api/note?path=${enc}`, { content: text, base, edit: editId }, { keepalive });
       lastSaved = saved.modified ?? Date.now();
+      // The server answered: no longer the copy kept offline (attaching works again).
+      offline = false;
       void keepNote(path, { content: text, version: saved.version, modified: saved.modified }, false);
       return saved;
     } catch (err) {
@@ -1352,7 +1380,26 @@ export function noteView(path: string, ctx: ViewContext): View {
     });
   }
 
+  /**
+   * Whether the server cannot be reached as far as this view knows: opened offline and not saved
+   * since, the device offline, or the last save could not reach it. Attaching needs the server.
+   */
+  function serverUnreachable(): boolean {
+    return offline || navigator.onLine === false || saver?.current === "offline";
+  }
+
+  /** The toolbar's attachment button, faint offline, a tap saying why (Requirements: 34). */
+  function markAttach(): void {
+    toolbar?.setUnavailable("attach", serverUnreachable() ? t("attachments.offline") : null);
+  }
+
   function attachFiles(dropped: File[], at: Insertion): void {
+    // Offline: files are attached on the server, so none is (pasted or dropped ones neither).
+    if (serverUnreachable()) {
+      showToast(t("attachments.offline"));
+      at.release();
+      return;
+    }
     // Markdown files are not attached: they are offered as new notes, or their text inserted
     // here (note-drop.ts); a ZIP file asks whether to import it or attach it (import-view.ts).
     // The dialogs come one after the other; the place is kept until they and the uploads are done.
@@ -1490,6 +1537,9 @@ export function noteView(path: string, ctx: ViewContext): View {
     });
     toc = createToc(editorSource(editor, topBarBottom), content, topBarBottom, topBar());
     window.addEventListener("online", onOnline);
+    window.addEventListener("online", markAttach);
+    window.addEventListener("offline", markAttach);
+    markAttach();
     // A restored draft, or edits whose base is unknown: save them now (or find the conflict).
     if (saved !== text) saver.change(text);
     // A new note: write after what its template put there (the heading), not before it.
@@ -1506,6 +1556,7 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   /** The save state, on the Done button: a dot while saving, a short label when not saved. */
   function showState(state: SaveState): void {
+    markAttach();
     const label = STATUS_LABEL[state]?.();
     action.dataset.state = state;
     action.replaceChildren(...(label ? [h("span", { class: "save-label" }, label)] : []), icon(DONE_ICON));
@@ -1553,6 +1604,24 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   function showConflict(other: Conflict, overlaps?: number): void {
+    // A note not created yet (offline, or a link to a missing note) whose name another note took
+    // meanwhile: never written over or merged into; saved under a numbered name, or dropped.
+    if (saver?.version === null && other.version !== null) {
+      message(t("conflict.taken", { name }), [
+        [t("conflict.saveNumbered"), () => void saveNumbered()],
+        [
+          t("conflict.discardMine"),
+          () => {
+            banner.replaceChildren();
+            void saver?.discard().then(() => {
+              closeEditor();
+              ctx.back();
+            });
+          },
+        ],
+      ]);
+      return;
+    }
     if (overlaps) {
       // The rest merged already: only where both changed the same lines is a choice.
       const keep = (prefer: "mine" | "theirs") => () => {
@@ -1596,6 +1665,24 @@ export function noteView(path: string, ctx: ViewContext): View {
         },
       ],
     ]);
+  }
+
+  /** The note being written, saved as a new note under the first free numbered name, and opened there in the editor. */
+  async function saveNumbered(): Promise<void> {
+    const s = saver;
+    if (!s || !editor) return;
+    banner.replaceChildren();
+    try {
+      const to = await createNumbered(path, editor.content());
+      await s.discard();
+      if (closed) return;
+      closeEditor();
+      showToast(t("draft.savedAs", { note: noteName(to) }));
+      editWhenOpened(to);
+      ctx.navigate(noteUrl(to));
+    } catch (err) {
+      message(errorMessage(err), [], "error");
+    }
   }
 
   /** Leaves edit mode once everything is saved. */
@@ -1711,7 +1798,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     banner.replaceChildren();
     forgetTargetLine();
     // Still offline: the kept copy again, with the edits offered (and sent once the server is back).
-    if (offline && navigator.onLine === false) {
+    // A note created offline has none: "not created yet", with its text offered, as online.
+    if (offline && navigator.onLine === false && note) {
       void showOffline().then(() => window.scrollTo(0, 0));
       return;
     }
@@ -1789,6 +1877,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     discardButton.hidden = true;
     discardButton.disabled = false;
     window.removeEventListener("online", onOnline);
+    window.removeEventListener("online", markAttach);
+    window.removeEventListener("offline", markAttach);
     locating?.cancel();
     saver?.dispose();
     editor?.destroy();

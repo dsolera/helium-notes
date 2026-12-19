@@ -263,6 +263,8 @@ const de: Translation = {
   "conflict.overlaps": { one: "Diese Notiz wurde auch anderswo geändert, in denselben Zeilen wie deine Änderungen ({count} Stelle). Der Rest ist zusammengeführt. Was soll dort bleiben?", other: "Diese Notiz wurde auch anderswo geändert, in denselben Zeilen wie deine Änderungen ({count} Stellen). Der Rest ist zusammengeführt. Was soll dort bleiben?" },
   "conflict.keepMineThere": "Dort meine behalten",
   "conflict.keepTheirsThere": "Dort die anderen behalten",
+  "conflict.taken": "Inzwischen wurde anderswo eine Notiz namens „{name}“ erstellt.",
+  "conflict.saveNumbered": "Meine unter neuem Namen speichern",
   "discard.title": "Diese Notiz verwerfen?",
   "discard.text": "„{name}“ und was du darin geschrieben hast, werden gelöscht. Das lässt sich nicht rückgängig machen.",
   "discard.conflict": "Diese Notiz wurde anderswo geändert, daher wurde sie nicht verworfen.",
@@ -419,6 +421,7 @@ const de: Translation = {
   "attachments.missingSummary": "{files}, {notes}. Öffne eine Notiz, um ihren Link zu korrigieren, oder lege die Datei zurück.",
   "attachments.sizeChanged": "{size}, geändert {date}.",
   "attachments.open": "Öffnen",
+  "attachments.offline": "Zum Anhängen von Dateien braucht es eine Verbindung zum Server.",
   "attachments.usedInCount": { one: "Verwendet in {count} Notiz:", other: "Verwendet in {count} Notizen:" },
   "attachments.noNoteUses": "Keine Notiz verwendet sie.",
   "attachments.deleteButton": "Datei löschen…",
@@ -1065,7 +1068,6 @@ const de: Translation = {
   "quick.keep": "Behalten",
   "quick.tryAgain": "Erneut versuchen",
   "quick.writeNow": "Schreibe sie jetzt: Sie wird auf diesem Gerät aufbewahrt und als neue Notiz gespeichert, sobald der Server wieder da ist.",
-  "quick.offlineDialog": "Markling erreicht den Server nicht. Schreibe die Notiz hier: Sie wird auf diesem Gerät aufbewahrt und als neue Notiz gespeichert, sobald der Server wieder da ist.",
 
   // New note dialog (new-note.ts)
   "newNote.blank": "Leer (keine Vorlage)",
@@ -1098,6 +1100,8 @@ const de: Translation = {
   "draft.mergedOne": "Deine Offline-Änderungen an „{note}“ sind gespeichert, mit anderswo gemachten Änderungen zusammengeführt.",
   "draft.savedMany": { one: "Deine Offline-Änderungen an {count} Notiz sind gespeichert.", other: "Deine Offline-Änderungen an {count} Notizen sind gespeichert." },
   "draft.overlapping": "Deine Offline-Änderungen an „{note}“ betreffen dieselben Zeilen wie anderswo gemachte Änderungen: Öffne sie, um zu wählen, welche bleiben.",
+  "draft.renamed": "„{note}“, offline erstellt, ist als „{saved}“ gespeichert: Inzwischen wurde anderswo eine Notiz mit diesem Namen erstellt.",
+  "draft.savedAs": "Als „{note}“ gespeichert",
 
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "Die auf diesem Gerät aufbewahrte Kopie und wann. Änderungen werden gespeichert, sobald der Server wieder da ist, auch die an Listen.",

@@ -3220,7 +3220,8 @@ details[open] > summary > .fold-chevron,
 }
 
 /* While a note is edited, the top bar keeps only the note's own buttons (Done). */
-.is-editing .topbar .nav-button {
+.is-editing .topbar .nav-button,
+.is-editing .topbar .offline-new {
   display: none;
 }
 
@@ -3734,7 +3735,7 @@ details[open] > summary > .fold-chevron,
  * Undo and Redo with nothing to undo or redo (toolbar.ts): faint, and no hover or press colour.
  * After the rules above, which they override.
  */
-:is(.format-toolbar, .desktop-toolbar) button[aria-disabled="true"] {
+:is(.format-toolbar, .desktop-toolbar) button:is([aria-disabled="true"], [data-unavailable]) {
   color: var(--icon);
   opacity: 0.35;
   background: none;
@@ -5486,10 +5487,6 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
 @media (min-width: 768px) {
   .offline.narrow {
     max-width: 80ch;
-  }
-
-  .quick-note-dialog {
-    width: min(80ch, calc(100% - 2rem));
   }
 
   .quick-note-text {

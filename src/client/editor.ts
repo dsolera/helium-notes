@@ -18,7 +18,9 @@ import { ensureSyntaxTree, HighlightStyle, syntaxHighlighting, syntaxTree } from
 import { EditorState, Prec, type TransactionSpec } from "@codemirror/state";
 import { crosshairCursor, drawSelection, EditorView, keymap, type KeyBinding } from "@codemirror/view";
 import { classHighlighter, tags as t } from "@lezer/highlight";
-import { api } from "./api";
+import { api, NetworkError } from "./api";
+import { keptIndex, keptNote } from "./offline-notes";
+import { drafts } from "./drafts";
 import { h } from "./dom";
 import { showHelpDialog } from "./help";
 import {
@@ -488,19 +490,35 @@ export function createEditor(
             widgetCompletion(options.path ?? ""),
             tagCompletion(() => api<{ tags: TagCount[] }>("GET", "/api/tags").then((r) => r.tags)),
             iconCompletion(),
+            // Offline (Requirements: 34): the notes and files last listed on this device, with the
+            // notes created offline, and other notes' headings from their kept copies; tags
+            // need the server (none suggested).
             linkCompletion(
               options.path ?? "",
               () =>
-                api<{ notes: { path: string }[]; files?: string[] }>("GET", "/api/notes").then((r) => ({
-                  notes: r.notes.map((n) => n.path),
-                  files: r.files ?? [],
-                  journal: knownJournal()?.folder ?? null,
-                })),
+                api<{ notes: { path: string }[]; files?: string[] }>("GET", "/api/notes").then(
+                  (r) => ({
+                    notes: r.notes.map((n) => n.path),
+                    files: r.files ?? [],
+                    journal: knownJournal()?.folder ?? null,
+                  }),
+                  async (err) => {
+                    if (!(err instanceof NetworkError)) throw err;
+                    const index = await keptIndex();
+                    const created = drafts.paths().filter((p) => drafts.get(p)?.base === null && !index.notes.includes(p));
+                    return { notes: [...index.notes, ...created], files: index.files, journal: knownJournal()?.folder ?? null };
+                  },
+                ),
               // Another note's headings, read once per editor, parsed as the editor would.
               (path) => {
                 let found = otherHeadings.get(path);
                 if (!found) {
                   found = api<{ content: string }>("GET", `/api/note?path=${encodeURIComponent(path)}`)
+                    .catch(async (err) => {
+                      const kept = err instanceof NetworkError ? await keptNote(path) : null;
+                      if (!kept) throw err;
+                      return kept;
+                    })
                     .then((note) => outline(EditorState.create({ doc: note.content, extensions: noteLanguage }), 500))
                     .catch(() => (otherHeadings.delete(path), []));
                   otherHeadings.set(path, found);

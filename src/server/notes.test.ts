@@ -383,6 +383,13 @@ describe("templates", () => {
     await mkdir(dir, { recursive: true });
     try {
       await writeFile(join(dir, "Meeting.md"), "# {{title}}\n\n#meeting\n");
+      // Their text unfilled, kept by the app to create notes offline.
+      const kept = (await (await get("/api/templates?content=1")).json()) as { contents: { templates: Record<string, string>; default: string; journal: string; blank: string } };
+      expect(kept.contents.templates).toEqual({ Meeting: "# {{title}}\n\n#meeting\n" });
+      expect(kept.contents.default).toBe(BLANK_TEMPLATE);
+      expect(kept.contents.blank).toBe(BLANK_TEMPLATE);
+      expect(kept.contents.journal).toBe(journalTemplate());
+      expect(await (await get("/api/templates")).json()).not.toHaveProperty("contents");
       await writeFile(join(dir, "Default.md"), "# {{title}}\n\n#inbox\n");
       expect(await list()).toEqual(["Default", "Meeting"]);
       expect(await content(`name=Meeting&title=${q("Team sync")}`)).toBe("# Team sync\n\n#meeting\n");

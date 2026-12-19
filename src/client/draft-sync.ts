@@ -6,9 +6,12 @@
  * it stays on the device, offered when the note is opened, where the editor asks which to keep.
  * See docs/decisions.md, "Editing notes offline".
  *
+ * Drafts of notes not created yet (no base: created offline, or a link to a missing note) are
+ * created; when the name was taken meanwhile by another note, under a numbered name ("Plan 2",
+ * createNumbered), which a banner says (main.ts).
+ *
  * Run by the page when start() finds a session (main.ts), one run at a time, skipping the notes
- * open in an editor here (their saver sends them). Drafts of notes not created yet (no base) are
- * left to be offered, as before.
+ * open in an editor here (their saver sends them).
  */
 import { api, ApiError, NetworkError } from "./api";
 import { drafts as noteDrafts, type DraftStore } from "./drafts";
@@ -23,10 +26,15 @@ export interface DraftsSent {
   merged: string[];
   /** Left on the device: they change the same lines as a change made elsewhere. */
   overlapping: string[];
+  /** Created offline, saved under another name: theirs was taken meanwhile. */
+  renamed: { from: string; to: string }[];
 }
 
-/** Saves a note over `base`: its new version, or throws (ApiError 409 with the note as it is). */
-export type PutNote = (path: string, content: string, base: string) => Promise<{ version: string; modified?: number }>;
+/**
+ * Saves a note over `base` (null: creates it): its new version and path (as the server spells
+ * it), or throws (ApiError 409 with the note as it is).
+ */
+export type PutNote = (path: string, content: string, base: string | null) => Promise<{ version: string; modified?: number; path?: string }>;
 
 /** The notes open in an editor in this page: their drafts are the saver's to send. */
 export const editingNotes = new Set<string>();
@@ -54,10 +62,22 @@ export function sendDrafts(store: DraftStore = noteDrafts, put: PutNote = putNot
 }
 
 async function send(store: DraftStore, put: PutNote): Promise<DraftsSent> {
-  const sent: DraftsSent = { saved: [], merged: [], overlapping: [] };
+  const sent: DraftsSent = { saved: [], merged: [], overlapping: [], renamed: [] };
   for (const path of store.paths()) {
     const draft = store.get(path);
-    if (!draft || draft.base === null || editingNotes.has(path)) continue;
+    if (!draft || editingNotes.has(path)) continue;
+    if (draft.base === null) {
+      try {
+        const to = await createNumbered(path, draft.content, put);
+        if (store.get(path)?.content === draft.content) store.remove(path);
+        if (to === path) sent.saved.push(path);
+        else sent.renamed.push({ from: path, to });
+      } catch (err) {
+        if (err instanceof NetworkError || !(err instanceof ApiError)) break;
+        // Refused (an invalid name): offered when the note is opened, as before.
+      }
+      continue;
+    }
     try {
       const saved = await put(path, draft.content, draft.base);
       await done(store, path, draft.content, draft.content, saved);
@@ -90,8 +110,27 @@ async function send(store: DraftStore, put: PutNote): Promise<DraftsSent> {
       }
     }
   }
-  if (sent.saved.length || sent.merged.length || sent.overlapping.length) listeners.forEach((fn) => fn(sent));
+  if (sent.saved.length || sent.merged.length || sent.overlapping.length || sent.renamed.length) listeners.forEach((fn) => fn(sent));
   return sent;
+}
+
+/**
+ * Creates a note at `path`, or, when a note is there already with other text, at the first free
+ * numbered name ("Plan 2", "Plan 3"…; in the same folder): the path it was created at. One there
+ * with exactly this text is this note, created by a try whose answer was lost.
+ */
+export async function createNumbered(path: string, content: string, put: PutNote = putNote): Promise<string> {
+  for (let n = 1; n <= 100; n++) {
+    const at = n === 1 ? path : `${path} ${n}`;
+    try {
+      return (await put(at, content, null)).path ?? at;
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.status !== 409) throw err;
+      const there = err.data as { content?: string | null; path?: string };
+      if (there.content === content) return there.path ?? at;
+    }
+  }
+  throw new ApiError(409, "conflict", {});
 }
 
 /**

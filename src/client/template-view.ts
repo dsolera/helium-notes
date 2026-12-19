@@ -18,6 +18,7 @@ import type { Editor } from "./editor";
 import { BIN_ICON, chevron, DONE_ICON, icon } from "./header";
 import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, type SaveState } from "./saver";
 import { showToast } from "./toast";
+import { keepTemplatesOffline } from "./new-note";
 import { formattingToolbar, type Toolbar } from "./toolbar";
 import type { View, ViewContext } from "./views";
 
@@ -500,7 +501,11 @@ export function templateView(ctx: ViewContext): View {
       content.closest(".shell")?.classList.remove("is-editing");
       if (saver) {
         const s = saver;
-        void s.flush(true).finally(() => s.dispose());
+        // Then the templates kept for creating notes offline, with this one as saved (new-note.ts).
+        void s.flush(true).finally(() => {
+          s.dispose();
+          keepTemplatesOffline(true);
+        });
       }
       editor?.destroy();
       toolbar?.destroy();

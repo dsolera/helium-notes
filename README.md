@@ -10,7 +10,7 @@ A personal, mobile-first note-taking app that stores notes as plain Markdown fil
 * Mermaid diagrams, if turned on, which AI agents can draw into notes too;
 * math, if turned on: LaTeX formulas typeset, and calculations worked out line by line;
 * a daily journal, templates, an attachment manager;
-* an installable app that opens offline, takes quick notes and edits the recent notes and their lists without a connection, and receives what other apps share on Android.
+* an installable app that opens offline, takes quick notes, creates notes and edits the recent ones and their lists without a connection, and receives what other apps share on Android.
 
 The full specification is [docs/requirements.md](docs/requirements.md); why things are the way they are is in [docs/decisions-distilled.md](docs/decisions-distilled.md) (short) and [docs/decisions.md](docs/decisions.md) (complete).
 
@@ -490,8 +490,10 @@ It keeps a copy of the app itself on the device, so it starts even when the serv
 
 When the server cannot be reached (installed or not):
 
-* **Quick notes:** the "Cannot connect" screen, and `+`, offer a box to write a note. It is kept on the device and sent once the server is back, as a note of its own in the root folder (the top of the notes folder), named by the date and time.
-* **Recent notes:** the 50 notes opened last on this device can be read, without their images, and their widgets show their last results. They can be edited too: the pencil opens the editor, and the changes are saved once the server is back, merged with any made elsewhere meanwhile (even if you left the note). The editor is kept on the device once the installed app has been used online. Their lists work as well (see [Lists](#lists)). Creating, renaming and deleting notes, and attaching files, need the server; a new note offline is a quick note.
+* **Quick notes:** the "Cannot connect" screen offers a box to write a note. It is kept on the device and sent once the server is back, as a note of its own in the root folder (the top of the notes folder), named by the date and time.
+* **Recent notes:** the 50 notes opened last on this device can be read, without their images, and their widgets show their last results. They can be edited too: the pencil opens the editor, and the changes are saved once the server is back, merged with any made elsewhere meanwhile (even if you left the note). The editor is kept on the device once the installed app has been used online. Their lists work as well (see [Lists](#lists)).
+* **New notes:** `+` (in the top bar while offline) works as usual, with the folders and templates this device last saw, and so does a link to a note that does not exist yet. The note is created once the server is back. If a note with its name was created elsewhere meanwhile, yours is saved as "Plan 2" instead, and Markling says so. Templates changed elsewhere are picked up as soon as the app is back online.
+* **Not offline:** renaming and deleting notes, and attaching files (the paperclip is faint, and tapping it says why). While writing, link suggestions offer the notes this device last saw, and tags are not suggested.
 
 Logging out removes everything Markling kept on the device: the app's copy, recent notes, quick notes and list changes not sent yet, and unsaved changes.
 

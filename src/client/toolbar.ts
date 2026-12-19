@@ -3,6 +3,7 @@ import { h, isIOS } from "./dom";
 import type { EditorAction } from "./editor";
 import type { TableContext } from "./editor-table";
 import { canLocate } from "./geolocation";
+import { showToast } from "./toast";
 import { ATTACH_ICON, HELP_ICON, icon, LOCATION_ICON, SEARCH_ICON } from "./header";
 
 const UNDO_ICON =
@@ -189,7 +190,12 @@ function button(action: EditorAction, onAction: (action: EditorAction) => void, 
   el.append("svg" in label ? icon(label.svg) : h("span", { class: `toolbar-label ${label.class}`, "aria-hidden": "true" }, label.text));
   // Not `disabled`, which would let a click on it take the focus from the editor.
   if (action === "undo" || action === "redo") el.setAttribute("aria-disabled", "true");
-  el.addEventListener("click", () => el.getAttribute("aria-disabled") !== "true" && onAction(action));
+  el.addEventListener("click", () => {
+    if (el.getAttribute("aria-disabled") === "true") return;
+    // Unavailable for now (setUnavailable): says why instead.
+    if (el.dataset.unavailable) return void showToast(el.dataset.unavailable);
+    onAction(action);
+  });
   return el;
 }
 
@@ -197,6 +203,14 @@ function button(action: EditorAction, onAction: (action: EditorAction) => void, 
 function markHistory(bar: HTMLElement, undo: boolean, redo: boolean): void {
   bar.querySelector('[data-action="undo"]')?.setAttribute("aria-disabled", String(!undo));
   bar.querySelector('[data-action="redo"]')?.setAttribute("aria-disabled", String(!redo));
+}
+
+/** Marks a button unavailable for now, with why (Toolbar.setUnavailable), or usable again. */
+function markUnavailable(bar: HTMLElement, action: EditorAction, why: string | null): void {
+  const button = bar.querySelector<HTMLElement>(`[data-action="${action}"]`);
+  if (!button) return;
+  if (why) button.dataset.unavailable = why;
+  else delete button.dataset.unavailable;
 }
 
 /** Keeps the focus (and a phone's keyboard) in the editor when the bar is pressed anywhere. */
@@ -219,6 +233,11 @@ export interface Toolbar {
   findHost: HTMLElement;
   /** Marks a button as working (the location being found): drawn pulsing, `aria-pressed`. */
   setBusy(action: EditorAction, busy: boolean): void;
+  /**
+   * A button that cannot be used now (attaching offline): faint as Undo with nothing to undo, a
+   * tap saying `why` in a toast; null makes it usable again.
+   */
+  setUnavailable(action: EditorAction, why: string | null): void;
   /** Marks a button as on (Find, while its bar is open). */
   setPressed(action: EditorAction, pressed: boolean): void;
   /** Undo and Redo: dimmed, and doing nothing, while there is nothing to undo or redo. */
@@ -288,6 +307,7 @@ export function formattingToolbar(shell: Element, onAction: (action: EditorActio
     el,
     findHost,
     setHistory: (undo, redo) => markHistory(el, undo, redo),
+    setUnavailable: (action, why) => markUnavailable(el, action, why),
     setBusy(action, busy) {
       const button = el.querySelector(`[data-action="${action}"]`);
       button?.classList.toggle("busy", busy);
@@ -331,6 +351,7 @@ function desktopToolbar(shell: Element, onAction: (action: EditorAction) => void
     el,
     findHost,
     setHistory: (undo, redo) => markHistory(el, undo, redo),
+    setUnavailable: (action, why) => markUnavailable(el, action, why),
     setBusy(action, busy) {
       const b = el.querySelector(`[data-action="${action}"]`);
       b?.classList.toggle("busy", busy);
