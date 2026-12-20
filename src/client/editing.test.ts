@@ -433,6 +433,66 @@ describe("autosave", () => {
     expect(drafts.map.has("Note")).toBe(false);
   });
 
+  describe("a save whose answer was lost, then more typed before the next try", () => {
+    /** A server that saves the first text sent but whose answer never arrives (timed out). */
+    function losingFirstAnswer(content: string) {
+      const srv = server(content);
+      const save = srv.save;
+      let lose = true;
+      srv.save = async (text, base, keepalive) => {
+        const result = await save(text, base, keepalive);
+        if (lose) {
+          lose = false;
+          throw new TypeError("timed out");
+        }
+        return result;
+      };
+      return srv;
+    }
+
+    test("lines added at the end: saved, never a conflict with its own text", async () => {
+      const srv = losingFirstAnswer("# Plan\n\nIntro\n");
+      const { s, conflicts, drafts } = saver(srv, memoryDrafts(), srv.content, true);
+      s.change("# Plan\n\nIntro\nFirst line\n");
+      await s.flush();
+      expect(s.current).toBe("offline");
+      expect(srv.content).toBe("# Plan\n\nIntro\nFirst line\n");
+      s.change("# Plan\n\nIntro\nFirst line\nSecond line\n");
+      await until(() => s.current === "saved");
+      expect(conflicts).toEqual([]);
+      expect(srv.content).toBe("# Plan\n\nIntro\nFirst line\nSecond line\n");
+      expect(s.version).toBe(srv.version);
+      expect(drafts.map.has("Note")).toBe(false);
+    });
+
+    test("the same line typed on: saved, never a conflict with its own text", async () => {
+      const srv = losingFirstAnswer("Shopping: milk\n");
+      const { s, conflicts, merged } = saver(srv, memoryDrafts(), srv.content, true);
+      s.change("Shopping: milk, eggs\n");
+      await s.flush();
+      s.change("Shopping: milk, eggs, bread\n");
+      await until(() => s.current === "saved");
+      expect(conflicts).toEqual([]);
+      expect(merged).toEqual([]); // Nothing to merge: the screen is left alone.
+      expect(srv.content).toBe("Shopping: milk, eggs, bread\n");
+    });
+
+    test("a change made elsewhere is still one: merged, or a conflict", async () => {
+      const srv = server("Shopping: milk\n");
+      srv.online = false;
+      const { s, conflicts } = saver(srv, memoryDrafts(), srv.content, true);
+      s.change("Shopping: milk, eggs\n");
+      await s.flush();
+      expect(s.current).toBe("offline");
+      // Not what this editor sent: someone else's text.
+      srv.content = "Shopping: milk, butter\n";
+      srv.version = "other";
+      srv.online = true;
+      await until(() => s.current === "conflict");
+      expect(conflicts).toEqual([{ version: "other", content: "Shopping: milk, butter\n", overlaps: 1 }]);
+    });
+  });
+
   test("a new note is created by its first save, and not at all when nothing is typed", async () => {
     const srv = server(null);
     const untouched = saver(srv, memoryDrafts(), "# New\n\n");

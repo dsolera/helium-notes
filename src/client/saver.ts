@@ -1,6 +1,9 @@
 import { mergeTexts } from "../shared/merge";
 import type { DraftStore } from "./drafts";
 
+/** How many unanswered saves are remembered (`unanswered`): each failed try adds the text then typed, and only a lost answer needs one. */
+const MAX_UNANSWERED = 20;
+
 export type SaveState = "saved" | "pending" | "saving" | "offline" | "conflict" | "error";
 
 /** The other version of a note, when a save found it changed elsewhere (null: deleted). */
@@ -73,6 +76,12 @@ export class NoteSaver {
   private baseKept: string | null = null;
   /** A merge that found overlaps, waiting for resolveOverlaps. */
   private pendingMerge: { base: string; theirs: string; version: string } | null = null;
+  /**
+   * Texts sent over the current base whose answer never came (timed out, connection lost): the
+   * server may have saved any of them. A conflict showing one of them is this editor's own save,
+   * not a change made elsewhere. Emptied whenever the base changes.
+   */
+  private unanswered: string[] = [];
 
   constructor(private readonly o: SaverOptions) {
     this.base = o.base;
@@ -160,6 +169,7 @@ export class NoteSaver {
   /** Resolves a conflict by saving this content over the version given (the other one). */
   overwrite(otherVersion: string | null): Promise<void> {
     this.pendingMerge = null;
+    this.unanswered = [];
     // Nothing typed yet (a conflict noticed before any edit): what this editor shows is the
     // version it started from.
     if (this.latest === null) this.latest = this.saved ?? "";
@@ -172,6 +182,7 @@ export class NoteSaver {
   /** Resolves a conflict by taking the other version: the edits here are dropped. */
   takeOther(version: string, content: string): void {
     this.pendingMerge = null;
+    this.unanswered = [];
     this.base = version;
     this.saved = content;
     this.latest = content;
@@ -206,6 +217,7 @@ export class NoteSaver {
       const { version } = await this.o.save(content, this.base, keepalive);
       this.base = version;
       this.saved = content;
+      this.unanswered = [];
       if (this.isSaved) {
         this.dropDraft();
         this.setState("saved");
@@ -216,17 +228,25 @@ export class NoteSaver {
         this.schedule(this.o.delay ?? 1000);
       }
     } catch (err) {
-      if (err instanceof ConflictError && err.current.version !== null && err.current.content === content) {
-        // The server has exactly this content already: an earlier save reached it, but its
-        // answer did not reach us (it timed out). Not a conflict.
-        this.base = err.current.version;
-        this.saved = content;
+      const own =
+        err instanceof ConflictError && err.current.version !== null && err.current.content !== null
+          ? err.current.content === content || this.unanswered.includes(err.current.content)
+          : false;
+      if (own) {
+        // The server has what this editor sent: an earlier save reached it, but its answer did
+        // not reach us (it timed out), and typing may have gone on since. Not a conflict: that
+        // text is the base now, and what was typed since is saved over it.
+        const { version: theirs, content: text } = (err as ConflictError).current as { version: string; content: string };
+        this.base = theirs;
+        this.saved = text;
+        this.unanswered = [];
         if (this.isSaved) {
           this.dropDraft();
           this.setState("saved");
         } else {
+          this.keepDraft(this.latest!);
           this.setState("pending");
-          this.schedule(this.o.delay ?? 1000);
+          this.schedule(0);
         }
       } else if (err instanceof ConflictError) {
         // Changed elsewhere: merged and saved again, or the conflict reported.
@@ -237,6 +257,9 @@ export class NoteSaver {
       } else if (err instanceof RefusedError) {
         this.setState("error");
       } else {
+        // No answer: the server may have saved it anyway (seen at the next try).
+        if (!this.unanswered.includes(content)) this.unanswered.push(content);
+        if (this.unanswered.length > MAX_UNANSWERED) this.unanswered.shift();
         this.setState("offline");
         this.schedule(this.o.retryDelay ?? 10_000);
       }
@@ -282,6 +305,7 @@ export class NoteSaver {
   /** Edits from now on over `version` (its text `theirs`), showing `text`, saved when it differs. */
   private useMerged(text: string, version: string, theirs: string): void {
     this.pendingMerge = null;
+    this.unanswered = [];
     this.base = version;
     this.saved = theirs;
     this.latest = text;

@@ -38,7 +38,7 @@ import { localDate } from "../shared/values";
 import { articleSource, createToc, editorSource, headingAt, scrollToHeading, type Toc } from "./toc";
 import { drawListWidget, fillWidgets } from "./widget-view";
 import { redrawListBlock } from "./list-view";
-import { createNumbered, editingNotes, onDraftsSent } from "./draft-sync";
+import { createNumbered, editingNotes, onDraftsSent, sendDrafts } from "./draft-sync";
 import { loadListOutbox, onListSync, onListWaiting, queuedListOps, queueListOp, whenListOpsSent, withQueuedListOps, type ListSync } from "./list-outbox";
 import { applyListOp, type ListOp, type ListOpResult } from "../shared/list-block";
 import { createParser, type Parser } from "../shared/markdown-parse";
@@ -1520,6 +1520,8 @@ export function noteView(path: string, ctx: ViewContext): View {
       onConflict: showConflict,
       // Merged with a change made elsewhere (merge.ts): shown in place, the cursor kept.
       onMerged: (text) => {
+        // Left meanwhile (dispose): the editor is gone; the merged text is in the draft.
+        if (closed) return;
         banner.replaceChildren();
         editor?.setContent(text);
         showToast(t("save.merged"));
@@ -2051,7 +2053,14 @@ export function noteView(path: string, ctx: ViewContext): View {
       window.removeEventListener("online", onBackOnline);
       if (saver) {
         const s = saver;
-        void s.flush(true).finally(() => s.dispose());
+        // Left while editing (Back): no longer this page's to send, so the drafts sent at
+        // start (draft-sync.ts) take it from here; at once when this last save did not land
+        // (offline, or merged with a change made elsewhere and not saved yet).
+        editingNotes.delete(path);
+        void s.flush(true).finally(() => {
+          s.dispose();
+          if (!s.isSaved) void sendDrafts();
+        });
       }
       window.removeEventListener("online", onOnline);
       locating?.cancel();
