@@ -11,10 +11,11 @@
  * createNumbered), which a banner says (main.ts).
  *
  * Run by the page when start() finds a session (main.ts), one run at a time, skipping the notes
- * open in an editor here (their saver sends them).
+ * open in an editor, here or in another tab (edit-lock.ts): their saver sends them.
  */
 import { api, ApiError, NetworkError } from "./api";
 import { drafts as noteDrafts, type DraftStore } from "./drafts";
+import { notesEdited } from "./edit-lock";
 import { keepNote, keptNote } from "./offline-notes";
 import { mergeTexts } from "../shared/merge";
 import { defaultNoteName } from "../shared/values";
@@ -57,16 +58,17 @@ export function onDraftsSent(listener: (sent: DraftsSent) => void): () => void {
 let running: Promise<DraftsSent> | null = null;
 
 /** Sends the drafts waiting; one run at a time. Stops at the first network failure. */
-export function sendDrafts(store: DraftStore = noteDrafts, put: PutNote = putNote): Promise<DraftsSent> {
-  running ??= send(store, put).finally(() => (running = null));
+export function sendDrafts(store: DraftStore = noteDrafts, put: PutNote = putNote, edited: () => Promise<Set<string>> = notesEdited): Promise<DraftsSent> {
+  running ??= send(store, put, edited).finally(() => (running = null));
   return running;
 }
 
-async function send(store: DraftStore, put: PutNote): Promise<DraftsSent> {
+async function send(store: DraftStore, put: PutNote, edited: () => Promise<Set<string>>): Promise<DraftsSent> {
   const sent: DraftsSent = { saved: [], merged: [], overlapping: [], renamed: [] };
+  const elsewhere = await edited();
   for (const path of store.paths()) {
     const draft = store.get(path);
-    if (!draft || editingNotes.has(path)) continue;
+    if (!draft || editingNotes.has(path) || elsewhere.has(path)) continue;
     if (draft.base === null) {
       try {
         const to = await createNumbered(path, draft.content, put);

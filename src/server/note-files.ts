@@ -4,7 +4,7 @@
  */
 import { constants as fsConstants, type Dirent } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { chmod, copyFile, mkdir, readdir, realpath, rename, rm, rmdir, stat, utimes, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, open, readdir, realpath, rename, rm, rmdir, stat, utimes } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
 import { matchFolders, matchPath } from "./folders";
 import { attachmentsFolderOf, isAttachmentsFolder } from "../shared/links";
@@ -93,14 +93,50 @@ export async function resolveWritablePath(notesDir: string, relative: string): P
 }
 
 /**
- * Replaces a file's content atomically: written to a hidden temporary file next to it, then
- * renamed over it, so a crash never leaves a half-written note. Keeps the file's permissions.
+ * A file's text as notes are read (UTF-8, a byte order mark dropped, as `Bun.file().text()`
+ * does, so versions are the same), and its bytes as well when they are not valid UTF-8: the text
+ * then has U+FFFD in their place, and writing it back would lose them for good, so whatever keeps
+ * the note as it was (History.keep) keeps the bytes instead.
  */
-export async function writeAtomically(file: string, content: string): Promise<void> {
-  await mkdir(dirname(file), { recursive: true });
-  const tmp = join(dirname(file), `.markling-${randomBytes(6).toString("hex")}.tmp`);
+export async function readNoteBytes(file: string): Promise<{ text: string; bytes?: Uint8Array }> {
+  const bytes = await Bun.file(file).bytes();
   try {
-    await writeFile(tmp, content);
+    return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
+  } catch {
+    return { text: new TextDecoder("utf-8").decode(bytes), bytes };
+  }
+}
+
+/** Flushes a file, or a folder (the names in it), to the disk. A file system that cannot flush a folder is left as it is. */
+async function syncPath(path: string, folder = false): Promise<void> {
+  const handle = await open(path, "r");
+  try {
+    await handle.sync();
+  } catch (err) {
+    if (!folder) throw err;
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * Replaces a file's content atomically: written to a hidden temporary file next to it, flushed
+ * to the disk, renamed over it, and the folder flushed too, so neither a crash nor a power cut
+ * leaves a half-written or empty note, and the new name is there after one. Keeps the file's
+ * permissions.
+ */
+export async function writeAtomically(file: string, content: string | Uint8Array): Promise<void> {
+  const dir = dirname(file);
+  await mkdir(dir, { recursive: true });
+  const tmp = join(dir, `.markling-${randomBytes(6).toString("hex")}.tmp`);
+  try {
+    const handle = await open(tmp, "wx");
+    try {
+      await handle.writeFile(content);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
     const mode = (await stat(file).catch(() => null))?.mode;
     if (mode !== undefined) await chmod(tmp, mode & 0o7777);
     await rename(tmp, file);
@@ -108,6 +144,7 @@ export async function writeAtomically(file: string, content: string): Promise<vo
     await rm(tmp, { force: true });
     throw err;
   }
+  await syncPath(dir, true).catch(() => {});
 }
 
 /**
@@ -141,7 +178,9 @@ export async function moveFile(source: string, target: string): Promise<void> {
     await copyFile(source, tmp, fsConstants.COPYFILE_EXCL);
     await chmod(tmp, info.mode & 0o7777);
     await utimes(tmp, info.atime, info.mtime);
+    await syncPath(tmp);
     await rename(tmp, target);
+    await syncPath(dirname(target), true).catch(() => {});
   } catch (err) {
     await rm(tmp, { force: true });
     throw err;

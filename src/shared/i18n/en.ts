@@ -180,6 +180,7 @@ const en = {
   "note.done": "Done",
   "note.discardNew": "Discard this new note",
   "note.notYet": "This note does not exist yet.",
+  "note.editedInOtherTab": "This note is being edited in another tab or window. Finish there first.",
   "note.createHome": "Create the home note",
   "note.noHome": "There is no home note. Markling shows {file}, in the root folder, here.",
   "note.createHomeQuestion": "Create it with the recently changed notes and the tags? You can edit it afterwards.",

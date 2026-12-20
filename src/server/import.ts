@@ -576,7 +576,7 @@ export async function applyImport(
   /** After a merge, the note as it is here stays its history's latest version (as `existing`). */
   const keepHere = async (note: string, file: string) => {
     const there = await stat(file).catch(() => null);
-    if (there?.isFile()) await history!.keep(note, await Bun.file(file).text(), there.mtimeMs, EXISTING).catch(() => {});
+    if (there?.isFile()) await history!.keep(note, await Bun.file(file).text(), there.mtimeMs, EXISTING, file).catch(() => {});
   };
 
   // One bin entry for the imported text of the notes kept as they were here, made when needed.
@@ -610,7 +610,7 @@ export async function applyImport(
       }
       const previous = item.state === "conflict" ? await stat(target).catch(() => null) : null;
       // A note replaced keeps what it was in its history.
-      if (note && history && previous) await history.keep(note, await Bun.file(target).text(), previous.mtimeMs).catch(() => {});
+      if (note && history && previous) await history.keep(note, await Bun.file(target).text(), previous.mtimeMs, undefined, target).catch(() => {});
       if (merging) await merge(note);
       const made = await extract(zip, item.entry, target, previous);
       if (note && history) await history.record(note, await Bun.file(target).text(), source).catch(() => {});

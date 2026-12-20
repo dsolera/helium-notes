@@ -182,7 +182,7 @@ export class NoteStore {
       const currentVersion = current === null ? null : noteVersion(current);
       if (currentVersion !== base) return { ok: false, error: "conflict", version: currentVersion, content: current, path } as const;
       const before = current === null ? undefined : await this.mtime(file);
-      await this.versioned(path, () => this.history.keep(path, current, before));
+      await this.versioned(path, () => this.history.keep(path, current, before, undefined, file));
       await writeAtomically(file, content);
       if (givenTime) await utimes(file, givenTime, givenTime).catch(() => {});
       await this.versioned(path, () => this.history.record(path, content, source));
@@ -217,7 +217,7 @@ export class NoteStore {
       const content = start === "" || start.endsWith("\n") ? start + line : `${start}\n${line}`;
       if (Buffer.byteLength(content) > MAX_NOTE_BYTES) return { ok: false, error: "too_large" } as const;
       const before = current === null ? undefined : await this.mtime(file);
-      await this.versioned(path, () => this.history.keep(path, current, before));
+      await this.versioned(path, () => this.history.keep(path, current, before, undefined, file));
       await writeAtomically(file, content);
       await this.versioned(path, () => this.history.record(path, content, source));
       await this.index.update(path, content).catch(() => {}); // The next re-scan catches up.
@@ -295,7 +295,7 @@ export class NoteStore {
       if (content !== current) {
         if (Buffer.byteLength(content) > MAX_NOTE_BYTES) return { ok: false, error: "too_large" } as const;
         const before = await this.mtime(file);
-        await this.versioned(path, () => this.history.keep(path, current, before));
+        await this.versioned(path, () => this.history.keep(path, current, before, undefined, file));
         await writeAtomically(file, content);
         await this.versioned(path, () => this.history.record(path, content, source));
         await this.index.update(path, content).catch(() => {}); // The next re-scan catches up.
@@ -385,7 +385,7 @@ export class NoteStore {
 
       // The note as it is on disk stays in its history, which moves with it.
       const sourceTime = await this.mtime(sourceFile);
-      await this.versioned(path, () => this.history.keep(path, content, sourceTime));
+      await this.versioned(path, () => this.history.keep(path, content, sourceTime, undefined, sourceFile));
       await moveFile(sourceFile, target);
       if (!sameFile) await removeEmptyFolders(notesDir, sourceFile); // The folder it leaves, if left empty.
       await this.versioned(to, () => this.history.move(path, to));
@@ -484,7 +484,7 @@ export class NoteStore {
    * cannot be kept or moved: the note then stays.
    */
   private async binNote(id: string, path: string, file: string, content: string): Promise<void> {
-    await this.history.keep(path, content, await this.mtime(file));
+    await this.history.keep(path, content, await this.mtime(file), undefined, file);
     const folder = await this.history.release(path);
     const target = this.bin.noteFolder(id, path);
     if (!folder || !target) throw new Error(`no history for ${path}`);
@@ -506,7 +506,7 @@ export class NoteStore {
   private async writeLinks(path: string, file: string, text: string, source: Source): Promise<void> {
     const before = await Bun.file(file).text().catch(() => null);
     const time = await this.mtime(file);
-    await this.versioned(path, () => this.history.keep(path, before, time));
+    await this.versioned(path, () => this.history.keep(path, before, time, undefined, file));
     await writeAtomically(file, text);
     // Its own version: never merged into an edit of that note under way.
     this.history.close(path);

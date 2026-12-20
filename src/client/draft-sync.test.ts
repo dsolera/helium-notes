@@ -86,6 +86,17 @@ describe("drafts sent once back online", () => {
     expect(drafts.paths()).toEqual([]);
   });
 
+  test("a note open in an editor in another tab is left to that editor", async () => {
+    const drafts = store();
+    const { srv, put } = server({ Note: [BASE, "v1"], Other: [BASE, "w1"] });
+    drafts.set("Note", draft(BASE + "Typing in the other tab\n", "v1"));
+    drafts.set("Other", draft(BASE + "Left behind\n", "w1"));
+    const sent = await sendDrafts(drafts, put, async () => new Set(["Note"]));
+    expect(sent.saved).toEqual(["Other"]);
+    expect(srv.notes.get("Note")![0]).toBe(BASE);
+    expect(drafts.paths()).toEqual(["Note"]);
+  });
+
   test("still offline: everything stays", async () => {
     const drafts = store();
     const { put } = server({ Note: [BASE, "v1"] }, false);

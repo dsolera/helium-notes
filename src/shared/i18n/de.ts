@@ -176,6 +176,7 @@ const de: Translation = {
   "note.done": "Fertig",
   "note.discardNew": "Diese neue Notiz verwerfen",
   "note.notYet": "Diese Notiz gibt es noch nicht.",
+  "note.editedInOtherTab": "Diese Notiz wird in einem anderen Tab oder Fenster bearbeitet. Bitte zuerst dort abschließen.",
   "note.createHome": "Startnotiz erstellen",
   "note.noHome": "Es gibt keine Startnotiz. Markling zeigt hier {file} aus dem Stammordner.",
   "note.createHomeQuestion": "Mit den zuletzt geänderten Notizen und den Tags erstellen? Du kannst sie danach bearbeiten.",

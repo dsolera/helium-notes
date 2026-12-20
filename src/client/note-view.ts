@@ -39,6 +39,7 @@ import { articleSource, createToc, editorSource, headingAt, scrollToHeading, typ
 import { drawListWidget, fillWidgets } from "./widget-view";
 import { redrawListBlock } from "./list-view";
 import { createNumbered, editingNotes, onDraftsSent, sendDrafts } from "./draft-sync";
+import { lockNote, notesEdited } from "./edit-lock";
 import { loadListOutbox, onListSync, onListWaiting, queuedListOps, queueListOp, whenListOpsSent, withQueuedListOps, type ListSync } from "./list-outbox";
 import { applyListOp, type ListOp, type ListOpResult } from "../shared/list-block";
 import { createParser, type Parser } from "../shared/markdown-parse";
@@ -278,6 +279,15 @@ export function noteView(path: string, ctx: ViewContext): View {
   /** The table of contents, in view mode and while editing (toc.ts). */
   let toc: Toc | null = null;
   let closed = false;
+  /** Releases this note's edit lock (edit-lock.ts), held while the editor is open. */
+  let unlockEdit: (() => Promise<void>) | null = null;
+  /** The editor being opened: waiting for the lock. */
+  let opening = false;
+  function unlock(): Promise<void> {
+    const released = unlockEdit?.() ?? Promise.resolve();
+    unlockEdit = null;
+    return released;
+  }
   /** The version drawn from the copy kept on this device while the server is asked (drawKept), else null. */
   let provisional: string | null = null;
   /** Whether the server has answered for the note (load). */
@@ -415,7 +425,9 @@ export function noteView(path: string, ctx: ViewContext): View {
       return;
     }
 
-    const draft = drafts.get(path);
+    // Being edited in another tab: the draft is that editor's, neither offered nor removed here.
+    const draft = (await notesEdited()).has(path) ? null : drafts.get(path);
+    if (closed) return;
     const offered = !!draft && !(note && draft.content === note.content);
     if (draft && !offered) drafts.remove(path);
     else if (draft) offerDraft(draft);
@@ -484,7 +496,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     setAction("edit");
     banner.replaceChildren();
     setBody(kept);
-    const draft = drafts.get(path);
+    const draft = (await notesEdited()).has(path) ? null : drafts.get(path);
+    if (closed) return true;
     const offered = !!draft && draft.content !== note.content;
     if (offered) offerDraft(draft);
     // Asked to edit (Today, New note): in the editor at once, as online, unless edits kept here
@@ -1485,7 +1498,17 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   /** `fresh`: a new note, which Discard deletes (a note that does not exist yet is always one). */
   async function edit(text: string, base: string | null, saved: string | null, fresh = base === null): Promise<void> {
-    if (editor) return;
+    if (editor || opening) return;
+    // One editor per note on this device: another tab editing it keeps it (edit-lock.ts).
+    opening = true;
+    const release = await lockNote(path).finally(() => (opening = false));
+    if (closed) return void release?.();
+    if (!release) {
+      showToast(t("note.editedInOtherTab"));
+      if (!note) setBody(h("p", { class: "muted" }, t("note.notYet")));
+      return;
+    }
+    unlockEdit = release;
     editId = Math.random().toString(36).slice(2, 12);
     // Where the reader was, to open the editor there (before the note is replaced), or the
     // widget whose Fix… was tapped.
@@ -1499,10 +1522,11 @@ export function noteView(path: string, ctx: ViewContext): View {
     try {
       ({ createEditor } = await import("./editor"));
     } catch (err) {
+      void unlock();
       setBody(h("p", { class: "error" }, errorMessage(err)));
       return;
     }
-    if (closed) return;
+    if (closed) return void unlock();
     setAction("done");
     content.closest(".shell")?.classList.add("is-editing");
     discardButton.hidden = !fresh;
@@ -1884,6 +1908,7 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   function closeEditor(): void {
     editingNotes.delete(path);
+    void unlock();
     content.closest(".shell")?.classList.remove("is-editing");
     discardButton.hidden = true;
     discardButton.disabled = false;
@@ -2057,11 +2082,13 @@ export function noteView(path: string, ctx: ViewContext): View {
         // start (draft-sync.ts) take it from here; at once when this last save did not land
         // (offline, or merged with a change made elsewhere and not saved yet).
         editingNotes.delete(path);
-        void s.flush(true).finally(() => {
+        // The lock is kept until then, so another tab does not open the note meanwhile.
+        void s.flush(true).finally(async () => {
           s.dispose();
+          await unlock();
           if (!s.isSaved) void sendDrafts();
         });
-      }
+      } else void unlock();
       window.removeEventListener("online", onOnline);
       locating?.cancel();
       editor?.destroy();

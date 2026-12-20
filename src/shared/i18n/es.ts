@@ -176,6 +176,7 @@ const es: Translation = {
   "note.done": "Hecho",
   "note.discardNew": "Descartar esta nota nueva",
   "note.notYet": "Esta nota aún no existe.",
+  "note.editedInOtherTab": "Esta nota se está editando en otra pestaña o ventana. Termina allí primero.",
   "note.createHome": "Crear la nota de inicio",
   "note.noHome": "No hay nota de inicio. Markling muestra aquí {file}, de la carpeta raíz.",
   "note.createHomeQuestion": "¿Crearla con las notas cambiadas recientemente y las etiquetas? Podrás editarla después.",

@@ -16,7 +16,7 @@
 import type { Dirent } from "node:fs";
 import { readdir, rm, rmdir, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { moveFile, NOTE_EXT, noteVersion, writeAtomically } from "./note-files";
+import { moveFile, NOTE_EXT, noteVersion, readNoteBytes, writeAtomically } from "./note-files";
 
 /** The folder of the data volume holding the history. */
 export const HISTORY_DIR = "history";
@@ -193,11 +193,11 @@ export class History {
     return version;
   }
 
-  /** Writes a version, numbered when its second is taken; answers its file. */
-  private async write(path: string, content: string, source: string, time: number): Promise<string> {
+  /** Writes a version, numbered when its second is taken (`bytes` in place of the text, when given: see keep); answers its file. */
+  private async write(path: string, content: string, source: string, time: number, bytes?: Uint8Array): Promise<string> {
     const folder = this.folder(path);
     const file = join(folder, await freeName(folder, time, safeSourceName(source)));
-    await writeAtomically(file, content);
+    await writeAtomically(file, bytes ?? content);
     this.latest.set(path, noteVersion(content));
     return file;
   }
@@ -208,16 +208,23 @@ export class History {
    * version, or from `existing` when there is none yet (a note never changed in Markling). `modified` is the
    * file's modification time, used as the version's time when it falls after the latest one and
    * not in the future. Ends any version that could still be replaced. `source` replaces
-   * `outside` (an import keeps the note as it was here as `existing`).
+   * `outside` (an import keeps the note as it was here as `existing`). `file`, the note's file:
+   * when it is not valid UTF-8 (a note written elsewhere in another encoding), `disk` has U+FFFD
+   * in place of what could not be read, so its bytes are kept instead, as they are, and the log
+   * says so: what Markling writes next is UTF-8, and the original stays in the history.
    */
-  async keep(path: string, disk: string | null, modified?: number, source?: string): Promise<void> {
+  async keep(path: string, disk: string | null, modified?: number, source?: string, file?: string): Promise<void> {
     if (disk === null) return;
     if ((await this.latestVersion(path)) === noteVersion(disk)) return;
     this.open.delete(path);
     const now = this.now();
     const [newest] = await this.versions(path);
     const time = modified !== undefined && modified <= now && (!newest || modified >= newest.time + 1000) ? modified : now;
-    await this.write(path, disk, source ?? (newest ? OUTSIDE : EXISTING), time);
+    // Only when U+FFFD is there: a note in UTF-8 is not read twice.
+    const raw = file !== undefined && disk.includes("\uFFFD") ? await readNoteBytes(file).catch(() => null) : null;
+    const bytes = raw?.bytes && raw.text === disk ? raw.bytes : undefined;
+    await this.write(path, disk, source ?? (newest ? OUTSIDE : EXISTING), time, bytes);
+    if (bytes) this.options.log?.(`History: ${path} is not UTF-8; its bytes are kept as they were in its history, and Markling writes it as UTF-8 from now on`);
   }
 
   /**

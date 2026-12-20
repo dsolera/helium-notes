@@ -139,6 +139,54 @@ describe("versions", () => {
     expect(list[0]!.content).toEndWith("- one more\n");
   });
 
+  describe("a note that is not UTF-8 (written elsewhere in Latin-1)", () => {
+    // "Café menu" in Latin-1: é is the single byte 0xE9, which UTF-8 cannot read.
+    const LATIN1 = new Uint8Array([...Buffer.from("# Caf"), 0xe9, ...Buffer.from(" menu\n")]);
+    /** The bytes of the note's versions, newest first. */
+    const versionBytes = async (path: string) => {
+      const list = await store.versions(path);
+      return Promise.all(list.map((v) => readFile(join(dataDir, "history", path + ".md", v.id))));
+    };
+
+    test("its bytes are kept as they were before a save writes it as UTF-8, and the log says so", async () => {
+      const logged: string[] = [];
+      store = new NoteStore(dataDir, index, undefined, { now: () => clock, log: (m) => logged.push(m) });
+      await writeFile(join(notes, "Menu.md"), LATIN1);
+      const shown = await read("Menu");
+      expect(shown).toBe("# Caf� menu\n");
+      await save("Menu", "# Café menu\n");
+      expect(await read("Menu")).toBe("# Café menu\n");
+      const [saved, existing] = await versionBytes("Menu");
+      expect(new Uint8Array(existing!)).toEqual(LATIN1);
+      expect(saved!.toString("utf8")).toBe("# Café menu\n");
+      expect(logged.some((m) => m.includes("Menu is not UTF-8"))).toBe(true);
+      // Once there, not kept again: the next save adds its own version only.
+      clock += DAY;
+      await save("Menu", "# Café menu\n\nSoup\n");
+      expect((await store.versions("Menu")).map((v) => v.source)).toEqual(["Chrome on Android", "Chrome on Android", "existing"]);
+    });
+
+    test("ticking a list and deleting it keep the bytes too", async () => {
+      await writeFile(join(notes, "Menu.md"), Buffer.concat([Buffer.from(LATIN1), Buffer.from("\n```list\n- [ ] soup\n```\n")]));
+      const ticked = await store.editList("Menu", 0, { op: "check", item: 0, text: "soup" }, PHONE);
+      expect(ticked.ok).toBe(true);
+      expect(new Uint8Array((await versionBytes("Menu")).at(-1)!).slice(0, LATIN1.length)).toEqual(LATIN1);
+
+      await writeFile(join(notes, "Other.md"), LATIN1);
+      const deleted = await store.delete("Other", noteVersion(await read("Other")), [], PHONE);
+      expect(deleted.ok).toBe(true);
+      const entry = (deleted as { bin: string }).bin;
+      const kept = await readdir(join(dataDir, "bin", entry, "notes", "Other.md"));
+      expect(new Uint8Array(await readFile(join(dataDir, "bin", entry, "notes", "Other.md", kept[0]!)))).toEqual(LATIN1);
+    });
+
+    test("a note in UTF-8 is kept as text, as before", async () => {
+      await save("Projects/Ideas", "changed\n");
+      const [, existing] = await versionBytes("Projects/Ideas");
+      expect(existing!.toString("utf8")).toBe(await Bun.file(join(dataDir, "history", "Projects/Ideas.md", (await store.versions("Projects/Ideas"))[1]!.id)).text());
+    });
+  });
+
   test("one version can be deleted; the folder goes with the last", async () => {
     await save("Projects/New one", "a\n");
     const [v] = await store.versions("Projects/New one");
