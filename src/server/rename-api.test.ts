@@ -269,11 +269,78 @@ describe("notes differing only in case: the one there is the same note", () => {
     expect(await read("Projects/Ideas")).toBe(upper);
   });
 
+  test("two new notes created at once in different case: one note, the other refused as taken", async () => {
+    const [a, b] = await Promise.all([put("Projects/Seed list", "First.\n", null), put("projects/SEED LIST", "Second.\n", null)]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    expect((await readdir(join(notes, "Projects"))).filter((n) => n.toLowerCase() === "seed list.md")).toHaveLength(1);
+  });
+
+  test("Home by a path in another case: still Home, never deleted", async () => {
+    const res = await api.fetch(
+      new Request("http://markling.test/api/note?path=home", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({ base: noteVersion(await read("Home")) }),
+      }),
+      {},
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "home" });
+    expect(await exists("Home.md")).toBe(true);
+  });
+
   test("a note's own name changed in case only: renamed", async () => {
     const res = await rename("Projects/Ideas", "Projects/IDEAS");
     expect(res.status).toBe(200);
     expect(((await res.json()) as { path: string }).path).toBe("Projects/IDEAS");
     expect((await readdir(join(notes, "Projects"))).filter((n) => n.toLowerCase() === "ideas.md")).toEqual(["IDEAS.md"]);
+  });
+});
+
+describe("an editor elsewhere still on the old name", () => {
+  const put = (path: string, content: string, base: string | null) =>
+    api.fetch(
+      new Request(`http://markling.test/api/note?path=${encodeURIComponent(path)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({ content, base }),
+      }),
+      {},
+    );
+  const version = (path: string) => api.fetch(new Request(`http://markling.test/api/note/version?path=${encodeURIComponent(path)}`, { headers: { Cookie: cookie } }), {});
+
+  test("its save is refused, saying where the note went, through later renames too; nothing made at the old name", async () => {
+    const base = noteVersion(await read("Projects/Ideas"));
+    expect((await rename("Projects/Ideas", "Work/Ideas list")).status).toBe(200);
+    let res = await put("projects/ideas", "Mine.\n", base);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: "conflict", version: null, content: null, renamed: "Work/Ideas list" });
+    expect(await exists("Projects/Ideas.md")).toBe(false);
+    // Checking for changes finds it too.
+    res = await version("Projects/Ideas");
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "not_found", renamed: "Work/Ideas list" });
+    // Renamed again: the old name leads to the latest.
+    expect((await rename("Work/Ideas list", "Work/Ideas archive")).status).toBe(200);
+    expect(await (await version("Projects/Ideas")).json()).toEqual({ error: "not_found", renamed: "Work/Ideas archive" });
+  });
+
+  test("a note deleted, or a name taken again, is not followed", async () => {
+    const base = noteVersion(await read("Projects/Ideas"));
+    expect((await rename("Projects/Ideas", "Work/Ideas list")).status).toBe(200);
+    // A new note at the old name: that one is the note there.
+    expect((await put("Projects/Ideas", "A new one.\n", null)).status).toBe(200);
+    expect(await (await put("Projects/Ideas", "Mine.\n", base)).json()).toMatchObject({ error: "conflict", content: "A new one.\n" });
+    expect(await (await version("Projects/Ideas")).json()).toMatchObject({ version: noteVersion("A new one.\n") });
+    // Never renamed here: deleted, as before.
+    expect(await (await version("Projects/Never here")).json()).toEqual({ error: "not_found" });
+  });
+
+  test("renamed back: the old name is the note again", async () => {
+    expect((await rename("Projects/Ideas", "Work/Ideas list")).status).toBe(200);
+    expect((await rename("Work/Ideas list", "Projects/Ideas")).status).toBe(200);
+    expect(await (await version("Work/Ideas list")).json()).toEqual({ error: "not_found", renamed: "Projects/Ideas" });
+    expect((await version("Projects/Ideas")).status).toBe(200);
   });
 });
 

@@ -174,9 +174,9 @@ export function notesRoutes(store: NoteStore) {
    * Saves a template: `PUT /api/template/source?name=…` with `{content, base}`, as a note is saved
    * (`PUT /api/note`). `base` null creates it, refused when the name is taken (in any case). A
    * file changed since `base` is never overwritten: 409 with the current version and content.
-   * Default and Journal without their file are created by a save with no base.
+   * Default and Journal without their file are created by a save with no base. In the notes'
+   * write queue, as every change to templates (an import writes them too).
    */
-  let templateWriting = Promise.resolve();
   r.put("/template/source", async (c) => {
     const name = c.req.query("name") ?? "";
     const body = (await c.req.json().catch(() => null)) as { content?: unknown; base?: unknown } | null;
@@ -186,7 +186,7 @@ export function notesRoutes(store: NoteStore) {
     const { content, base } = body as { content: string; base: string | null };
     if (Buffer.byteLength(content) > MAX_TEMPLATE_BYTES) return c.json({ error: "too_large" }, 413);
     if (!validName(name)) return c.json({ error: "invalid_name" }, 400);
-    const result = templateWriting.then(async () => {
+    return store.queue.run(async () => {
       const existing = await templateFile(dataDir, name);
       if (!existing) {
         const refused = await newTemplateName(name);
@@ -200,11 +200,6 @@ export function notesRoutes(store: NoteStore) {
       await writeAtomically(file, content);
       return c.json({ name, version: noteVersion(content) });
     });
-    templateWriting = result.then(
-      () => {},
-      () => {},
-    );
-    return result;
   });
 
   /**
@@ -217,7 +212,7 @@ export function notesRoutes(store: NoteStore) {
     if (!body || typeof body.from !== "string" || typeof body.to !== "string") return c.json({ error: "invalid_request" }, 400);
     const { from, to } = body as { from: string; to: string };
     if (fixedNameLike(from) === from) return c.json({ error: "fixed" }, 403);
-    const result = templateWriting.then(async () => {
+    return store.queue.run(async () => {
       if (!(await templateFile(dataDir, from))) return c.json({ error: "not_found" }, 404);
       if (to === from) return c.json({ name: to });
       const refused = await newTemplateName(to, from);
@@ -226,11 +221,6 @@ export function notesRoutes(store: NoteStore) {
       await moveFile(join(dir, from + ".md"), join(dir, to + ".md"));
       return c.json({ name: to });
     });
-    templateWriting = result.then(
-      () => {},
-      () => {},
-    );
-    return result;
   });
 
   /**
@@ -244,7 +234,7 @@ export function notesRoutes(store: NoteStore) {
     if (!body || typeof body.base !== "string") return c.json({ error: "invalid_request" }, 400);
     const base = body.base;
     if (fixedNameLike(name) === name) return c.json({ error: "fixed" }, 403);
-    const result = templateWriting.then(async () => {
+    return store.queue.run(async () => {
       if (!(await templateFile(dataDir, name))) return c.json({ error: "not_found" }, 404);
       const content = await Bun.file(join(dataDir, TEMPLATES_DIR, name + ".md")).text();
       if (noteVersion(content) !== base) return c.json({ error: "conflict", version: noteVersion(content), content }, 409);
@@ -253,11 +243,6 @@ export function notesRoutes(store: NoteStore) {
       store.log(`Deleted for good: template ${name} (templates have no bin), ${requester(c)}`);
       return c.json({ name });
     });
-    templateWriting = result.then(
-      () => {},
-      () => {},
-    );
-    return result;
   });
 
   /**
@@ -319,8 +304,13 @@ export function notesRoutes(store: NoteStore) {
    * elsewhere without fetching the content (Requirements: 6).
    */
   r.get("/note/version", async (c) => {
-    const version = await store.version(c.req.query("path") ?? "");
-    if (version === null) return c.json({ error: "not_found" }, 404);
+    const path = c.req.query("path") ?? "";
+    const version = await store.version(path);
+    // Renamed or moved in Markling: where it went, so an open editor follows it.
+    if (version === null) {
+      const renamed = await store.renamedTo(path);
+      return c.json({ error: "not_found", ...(renamed ? { renamed } : {}) }, 404);
+    }
     return c.json({ version }, 200, { "Cache-Control": "no-store" });
   });
 
@@ -328,7 +318,8 @@ export function notesRoutes(store: NoteStore) {
    * Saves a note: `PUT /api/note?path=…` with `{content, base, modified?, edit?}` (NoteStore.save);
    * `edit` names the editor saving, whose saves within `history.interval` make one version.
    * `base` null creates a new note. 409 `conflict` with the current version, content and path
-   * when the note changed since `base`, or exists already for a new note.
+   * when the note changed since `base`, or exists already for a new note; and `renamed`, its path
+   * now, when it is gone because Markling renamed or moved it.
    */
   r.put("/note", async (c) => {
     const body = (await c.req.json().catch(() => null)) as { content?: unknown; base?: unknown; modified?: unknown; edit?: unknown } | null;

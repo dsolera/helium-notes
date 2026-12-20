@@ -16,6 +16,7 @@ import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWi
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree, HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { EditorState, Prec, type TransactionSpec } from "@codemirror/state";
+import { asLf, usesCrlf, withEndings } from "../shared/line-endings";
 import { crosshairCursor, drawSelection, EditorView, keymap, type KeyBinding } from "@codemirror/view";
 import { classHighlighter, tags as t } from "@lezer/highlight";
 import { api, NetworkError } from "./api";
@@ -370,7 +371,13 @@ export function createEditor(
   onChange: (content: string) => void,
   options: EditorOptions = {},
 ): Editor {
-  const crlf = content.includes("\r\n");
+  // The editor works in LF: CodeMirror splits the text on any line ending (\r\n, \r, \n) and
+  // joins it with \n, so text pasted or typed is always split into lines. A note written with
+  // CRLF is given back with CRLF (`written`), and one mixing both with the one most of its lines
+  // have (shared/line-endings.ts). (A CRLF line separator in the editor left lines pasted with \n
+  // inside one line, and table edits counted its two characters where the editor counts one.)
+  const crlf = usesCrlf(content);
+  const written = (text: string) => withEndings(text, crlf);
   /** Places waiting for attachments' links, moved by every edit (see Insertion). */
   const places = new Set<{ pos: number }>();
   /** Whether there is an edit to undo, and one to redo, as last reported (onHistory). */
@@ -436,7 +443,6 @@ export function createEditor(
     state: EditorState.create({
       doc: content,
       extensions: [
-        crlf ? EditorState.lineSeparator.of("\r\n") : [],
         history(),
         // Deleting an item that is not the last of a numbered list numbers the rest again, in the
         // same change, so one Undo brings both back (editor-commands.ts). A first item emptied
@@ -581,7 +587,7 @@ export function createEditor(
           if (!update.docChanged) return;
           // Text typed where a link will go stays after the link.
           for (const place of places) place.pos = update.changes.mapPos(place.pos, -1);
-          onChange(update.state.sliceDoc());
+          onChange(written(update.state.sliceDoc()));
         }),
         EditorView.domEventHandlers({
           paste(event, view) {
@@ -609,10 +615,10 @@ export function createEditor(
     }),
   });
   return {
-    content: () => view.state.sliceDoc(),
+    content: () => written(view.state.sliceDoc()),
     setContent(text) {
       // Only the part that differs: the cursor and the scroll stay where they are around it.
-      const change = changedRange(view.state.doc.toString(), text);
+      const change = changedRange(view.state.doc.toString(), asLf(text));
       if (change) view.dispatch({ changes: change });
     },
     focus(atEnd = false) {

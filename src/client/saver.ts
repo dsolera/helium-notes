@@ -10,6 +10,8 @@ export type SaveState = "saved" | "pending" | "saving" | "offline" | "conflict" 
 export interface Conflict {
   version: string | null;
   content: string | null;
+  /** Gone because it was renamed or moved in Markling: its path now. */
+  renamed?: string;
 }
 
 /** Thrown by a SaveFn when the note changed since `base`. */

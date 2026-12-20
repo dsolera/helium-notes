@@ -428,11 +428,20 @@ export function noteView(path: string, ctx: ViewContext): View {
     // Being edited in another tab: the draft is that editor's, neither offered nor removed here.
     const draft = (await notesEdited()).has(path) ? null : drafts.get(path);
     if (closed) return;
+    const editing = takeEditRequest(path);
+    if (editing?.restore) editingNotes.delete(path); // Kept for this view by followRename.
+    // Renamed elsewhere while it was being edited here (followRename): the edits not saved yet
+    // follow it into the editor, without asking; merged by the saver if the rename changed it.
+    if (note && editing?.restore && draft) {
+      showView();
+      resumeAt = editing.cursor ?? null;
+      void edit(draft.content, draft.base, draft.base === note.version ? note.content : null);
+      return;
+    }
     const offered = !!draft && !(note && draft.content === note.content);
     if (draft && !offered) drafts.remove(path);
     else if (draft) offerDraft(draft);
 
-    const editing = takeEditRequest(path);
     // Unsaved changes offered: the reader chooses first (restoring them opens the editor).
     if (note && editing && !(offered && !editing.fresh)) {
       showView();
@@ -1331,8 +1340,8 @@ export function noteView(path: string, ctx: ViewContext): View {
       return saved;
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
-        const data = err.data as { version?: string | null; content?: string | null };
-        throw new ConflictError({ version: data.version ?? null, content: data.content ?? null });
+        const data = err.data as { version?: string | null; content?: string | null; renamed?: unknown };
+        throw new ConflictError({ version: data.version ?? null, content: data.content ?? null, ...(typeof data.renamed === "string" ? { renamed: data.renamed } : {}) });
       }
       if (err instanceof ApiError && err.status < 500) throw new RefusedError(err.message);
       throw err;
@@ -1639,6 +1648,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   function showConflict(other: Conflict, overlaps?: number): void {
+    // Not deleted: renamed or moved in Markling meanwhile. The editor goes with it.
+    if (other.renamed && other.version === null) return void followRename(other.renamed);
     // A note not created yet (offline, or a link to a missing note) whose name another note took
     // meanwhile: never written over or merged into; saved under a numbered name, or dropped.
     if (saver?.version === null && other.version !== null) {
@@ -1700,6 +1711,38 @@ export function noteView(path: string, ctx: ViewContext): View {
         },
       ],
     ]);
+  }
+
+  /**
+   * The note was renamed or moved in Markling (another device, an agent) while it was edited
+   * here: the editor opens again at its new address, the cursor where it was, with the edits not
+   * saved yet (their draft, and the text they started from, moved there: never saved under the
+   * old name, which would make it again), merged with the note as it is there if the rename
+   * changed it (its own links). Its copy kept for offline reading moves too.
+   */
+  let following = false;
+  async function followRename(to: string): Promise<void> {
+    const s = saver;
+    if (closed || !s || following || to === path) return;
+    following = true;
+    const draft = drafts.get(path);
+    const base = drafts.getBase(path);
+    if (draft) {
+      drafts.set(to, draft);
+      if (base) drafts.setBase(to, base);
+    }
+    const cursor = editor?.cursor();
+    // Dropped here (the draft removed from the old name only): its edits are the draft moved.
+    await s.discard();
+    if (closed || saver !== s) return;
+    closeEditor();
+    await moveNote(path, to);
+    // Its draft is the next view's to open, not the drafts sent at the restart's.
+    if (draft) editingNotes.add(to);
+    editWhenOpened(to, { fresh: false, cursor, restore: draft !== null });
+    history.replaceState(null, "", noteUrl(to));
+    showToast(t("note.followedRename", { path: to }));
+    ctx.restart();
   }
 
   /** The note being written, saved as a new note under the first free numbered name, and opened there in the editor. */
@@ -1981,11 +2024,15 @@ export function noteView(path: string, ctx: ViewContext): View {
     const known = s ? s.version : note!.version;
     checking = true;
     let version: string | null;
+    let renamed: string | null = null;
     try {
       version = await api<{ version: string }>("GET", `/api/note/version?path=${enc}`).then(
         (r) => r.version,
         (err) => {
-          if (err instanceof ApiError && err.status === 404) return null;
+          if (err instanceof ApiError && err.status === 404) {
+            if (typeof err.data.renamed === "string") renamed = err.data.renamed;
+            return null;
+          }
           throw err;
         },
       );
@@ -1998,10 +2045,20 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (closed || saver !== s || (s ? s.busy || s.version !== known : note?.version !== known || queuedListOps(path) > 0)) return;
     if (version === known || version === noticed) return;
     noticed = version;
+    // Renamed or moved in Markling: the editor follows it; view mode says where it went.
+    if (renamed !== null) {
+      const to: string = renamed;
+      if (s) return void followRename(to);
+      message(t("note.renamedElsewhere", { path: to }), [[t("note.openRenamed"), () => ctx.navigate(noteUrl(to))]]);
+      return;
+    }
     if (s && !s.isSaved) {
       // Unsaved edits: the conflict, as a save would find it, with the other version's text.
       const other = version === null ? null : await api<Note>("GET", `/api/note?path=${enc}`).catch(() => undefined);
       if (other === undefined) return void (noticed = undefined); // Try again at the next check.
+      // Saved here meanwhile (merged with that change already, maybe): this text is older than
+      // the version now edited, and merging it would take back what was saved. The next check sees.
+      if (closed || saver !== s || s.busy || s.version !== known) return void (noticed = undefined);
       if (saver === s) s.reportConflict(other ? { version: other.version, content: other.content } : { version: null, content: null });
       return;
     }
@@ -2022,8 +2079,10 @@ export function noteView(path: string, ctx: ViewContext): View {
     noticed = undefined;
     const s = saver;
     if (!s) return reloadNote();
+    const known = s.version;
     const latest = await api<Note>("GET", `/api/note?path=${enc}`).catch(() => null);
-    if (!latest || saver !== s) return;
+    // Saved here meanwhile: this answer may be older than what is edited now; the next check sees.
+    if (!latest || saver !== s || s.busy || s.version !== known) return;
     // Typed meanwhile: the conflict, with the choice of versions.
     if (!s.isSaved) return s.reportConflict({ version: latest.version, content: latest.content });
     s.takeOther(latest.version, latest.content);
@@ -2076,12 +2135,13 @@ export function noteView(path: string, ctx: ViewContext): View {
       for (const type of activityEvents) document.removeEventListener(type, onActivity, { capture: true });
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("online", onBackOnline);
+      // Left while editing (Back), or before a rename followed opened the editor: no longer this
+      // page's to send, so the drafts sent at start (draft-sync.ts) take it from here.
+      editingNotes.delete(path);
       if (saver) {
         const s = saver;
-        // Left while editing (Back): no longer this page's to send, so the drafts sent at
-        // start (draft-sync.ts) take it from here; at once when this last save did not land
-        // (offline, or merged with a change made elsewhere and not saved yet).
-        editingNotes.delete(path);
+        // At once when this last save did not land (offline, or merged with a change made
+        // elsewhere and not saved yet).
         // The lock is kept until then, so another tab does not open the note meanwhile.
         void s.flush(true).finally(async () => {
           s.dispose();

@@ -77,6 +77,9 @@ export interface Clash {
 /** What to do with a restored note or file whose path is taken: number it, or put the current one in the bin. */
 export type ClashChoice = "keep" | "replace";
 
+/** How many renames are remembered (renamedTo): the most recent ones, in memory. */
+const RENAMES_KEPT = 1000;
+
 /** Largest search limit, per kind (notes, tasks, files): enough for "Show more" several times over. */
 export const MAX_SEARCH_LIMIT = 1000;
 
@@ -89,6 +92,12 @@ export class NoteStore {
   /** The list changes made, by id, so one sent again is not made twice (list-op-log.ts). */
   readonly listOps: ListOpLog;
   private readonly md = createParser();
+  /**
+   * The notes renamed or moved in Markling since the server started, the old path (lower case)
+   * to the new one: so an editor still saving to the old name elsewhere learns where it went
+   * (renamedTo). Only Markling's own renames, in memory, the most recent RENAMES_KEPT.
+   */
+  private readonly renames = new Map<string, string>();
   /** The server's log: problems, and what is deleted for good (with who asked). */
   readonly log: (message: string) => void;
 
@@ -143,6 +152,28 @@ export class NoteStore {
     return matchNote(this.notesDir, path);
   }
 
+  /**
+   * Where a note not at `path` any more went, when Markling renamed or moved it (since the server
+   * started): its path now, followed through later renames, or null (never renamed here, or not
+   * there any more either).
+   */
+  async renamedTo(path: string): Promise<string | null> {
+    const to = this.renames.get(path.toLowerCase());
+    if (!to || (await resolveNotePath(this.notesDir, path + NOTE_EXT))) return null;
+    return (await resolveNotePath(this.notesDir, to + NOTE_EXT)) ? to : null;
+  }
+
+  /** Remembers a rename (renamedTo): earlier names of the note now lead to `to` too. */
+  private noteRenamed(from: string, to: string): void {
+    const key = from.toLowerCase();
+    for (const [old, now] of this.renames) if (now.toLowerCase() === key) this.renames.set(old, to);
+    this.renames.delete(key);
+    this.renames.set(key, to);
+    // Renamed back to an earlier name: that name is the note again.
+    this.renames.delete(to.toLowerCase());
+    while (this.renames.size > RENAMES_KEPT) this.renames.delete(this.renames.keys().next().value!);
+  }
+
   /** A note's version alone, or null when there is no such note. */
   async version(path: string): Promise<string | null> {
     const file = await resolveNotePath(this.notesDir, path + NOTE_EXT);
@@ -167,20 +198,26 @@ export class NoteStore {
   ): Promise<
     | { ok: true; path: string; version: string; modified: number }
     | Failure<"too_large" | "invalid_path">
-    | (Conflict & { path: string })
+    | (Conflict & { path: string; renamed?: string })
   > {
-    const path = await matchNote(this.notesDir, rawPath);
     // A time a file system takes, from 1970 to a day ahead (a clock a little off); new notes only.
     const givenTime =
       base === null && typeof modified === "number" && modified > 0 && modified < Date.now() + 86_400_000 ? new Date(modified) : null;
     if (Buffer.byteLength(content) > MAX_NOTE_BYTES) return { ok: false, error: "too_large" };
-    const file = await resolveWritablePath(this.notesDir, path + NOTE_EXT);
-    if (!file) return { ok: false, error: "invalid_path" };
 
+    // The path matched in the queue: two new notes named `plan` and `Plan` at once are one note
+    // (the second finds the first), not two that differ only in case.
     return this.queue.run(async () => {
+      const path = await matchNote(this.notesDir, rawPath);
+      const file = await resolveWritablePath(this.notesDir, path + NOTE_EXT);
+      if (!file) return { ok: false, error: "invalid_path" } as const;
       const current = await Bun.file(file).text().catch(() => null);
       const currentVersion = current === null ? null : noteVersion(current);
-      if (currentVersion !== base) return { ok: false, error: "conflict", version: currentVersion, content: current, path } as const;
+      if (currentVersion !== base) {
+        // Gone because Markling renamed it: where to, so the editor can follow it.
+        const renamed = current === null && base !== null ? await this.renamedTo(path) : null;
+        return { ok: false, error: "conflict", version: currentVersion, content: current, path, ...(renamed ? { renamed } : {}) } as const;
+      }
       const before = current === null ? undefined : await this.mtime(file);
       await this.versioned(path, () => this.history.keep(path, current, before, undefined, file));
       await writeAtomically(file, content);
@@ -205,12 +242,13 @@ export class NoteStore {
     initial?: () => Promise<string>,
     source: Source = UNKNOWN_SOURCE,
   ): Promise<{ ok: true; path: string; version: string; modified: number; created: boolean } | Failure<"invalid_path" | "not_found" | "too_large">> {
-    const path = await matchNote(this.notesDir, rawPath);
-    if (!validNotePath(path)) return { ok: false, error: "invalid_path" };
-    const file = await resolveWritablePath(this.notesDir, path + NOTE_EXT);
-    if (!file) return { ok: false, error: "invalid_path" };
     const line = text.endsWith("\n") ? text : text + "\n";
+    // Matched in the queue, as for save.
     return this.queue.run(async () => {
+      const path = await matchNote(this.notesDir, rawPath);
+      if (!validNotePath(path)) return { ok: false, error: "invalid_path" } as const;
+      const file = await resolveWritablePath(this.notesDir, path + NOTE_EXT);
+      if (!file) return { ok: false, error: "invalid_path" } as const;
       const current = await Bun.file(file).text().catch(() => null);
       if (current === null && !initial) return { ok: false, error: "not_found" } as const;
       const start = current ?? (await initial!());
@@ -389,6 +427,7 @@ export class NoteStore {
       await moveFile(sourceFile, target);
       if (!sameFile) await removeEmptyFolders(notesDir, sourceFile); // The folder it leaves, if left empty.
       await this.versioned(to, () => this.history.move(path, to));
+      this.noteRenamed(path, to);
       const rewritten = writes.get(path);
       if (rewritten !== undefined) {
         await writeAtomically(target, rewritten);
@@ -433,13 +472,16 @@ export class NoteStore {
    * with its history, not put in the bin. Answers the bin entry (null when discarded).
    */
   async delete(
-    path: string,
+    rawPath: string,
     base: string,
     attachments: string[] = [],
     source: Source = UNKNOWN_SOURCE,
     discard = false,
   ): Promise<{ ok: true; path: string; deleted: string[]; kept: string[]; bin: string | null } | Failure<"home" | "not_found"> | Conflict> {
     const { notesDir, index } = this;
+    // As the note is spelt (`home` is Home, which a path in another case would find), so Home
+    // stays, and the history moved to the bin is the note's.
+    const path = await matchNote(notesDir, rawPath);
     if (path === HOME_PATH) return { ok: false, error: "home" };
 
     return this.queue.run(async () => {

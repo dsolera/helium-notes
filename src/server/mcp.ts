@@ -273,6 +273,7 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
       const saved = await store.save(clean, text!, version, undefined, source);
       if (saved.ok) return written({ path: saved.path, version: saved.version, modified: iso(saved.modified) }, text!);
       if (saved.error === "conflict") {
+        if (saved.version === null && saved.renamed) return refusal(`The note was renamed or moved to "${saved.renamed}" since: read it there with read_note, then edit it there.`);
         return refusal(saved.version === null ? `There is no note at "${clean}". Use create_note to make it.` : CHANGED(saved.version));
       }
       if (saved.error === "too_large") return refusal("The content is too large: 5 MB at most.");
