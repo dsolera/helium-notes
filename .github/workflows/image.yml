@@ -1,6 +1,7 @@
 # Builds the production image for linux/amd64 and linux/arm64 and pushes it to
 # the GitHub Container Registry as ghcr.io/<owner>/markling:<version> and
-# :latest, when a tag v<version> is pushed (or by hand, from the Actions tab).
+# :latest, when a tag v<version> is pushed (or by hand, from the Actions tab),
+# then makes a GitHub release for the tag (job release).
 # The version comes from package.json; a tag that does not match it fails.
 # No emulation is needed: the Dockerfile cross-compiles, and its runtime stage
 # runs no commands.
@@ -51,3 +52,39 @@ jobs:
           push: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # A GitHub release for the tag, once its image is pushed: the image's name,
+  # then one line per commit since the previous tag (none for the first tag).
+  # Also when started by hand on a tag (Use workflow from: the tag), which
+  # makes the release for a tag pushed before this job existed; a tag that
+  # already has a release is left alone.
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists"
+            exit 0
+          fi
+          previous="$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)"
+          {
+            echo "Image: \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/markling:${GITHUB_REF_NAME#v}\`"
+            if [ -n "$previous" ]; then
+              echo
+              echo "Changes since $previous:"
+              echo
+              git log --format='- %s' "$previous..$GITHUB_REF_NAME"
+            fi
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md

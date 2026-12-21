@@ -37,7 +37,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Appearance | Settings → Appearance: the palette (Slate, Grey, Paper; light or dark still per device in the menu; `appearance.palette`, the same on every device), the font (Argon, Neon, Xenon; `appearance.font`, the same on every device), the language (`appearance.language`, a tag), dates and numbers (ISO or local, plain or local; `appearance.dates`, `appearance.numbers`, the same on every device; notes unchanged) and the text size (per device; iOS fields at Small) | Palettes, fonts, formats, the text size or the theme change |
 | Keyboard shortcuts | All shortcuts | A shortcut is added or changed |
 | Development | Dev server (Compose and `docker run`), `TZ` via `.env`, dev `reset-password`/`reindex`, sample notes and templates, typecheck and tests, the index benchmark | Dev setup or scripts change (also docs/dev-environment.md) |
-| Build the image | `build-image.sh` options and pruning, platforms, `copy-image.sh` with `.env.copy`, `docker load`; Built on GitHub: the workflow on a `v<version>` tag, both platforms to `ghcr.io/dsolera/markling`, pulling (login for a private package) | Build or copy scripts, or the workflow, change |
+| Build the image | `build-image.sh` options and pruning, platforms, `copy-image.sh` with `.env.copy`, `docker load`; Built on GitHub: the workflow on a `v<version>` tag, both platforms to `ghcr.io/dsolera/markling`, then a GitHub release for the tag (commits since the previous tag), pulling (login for a private package) | Build or copy scripts, or the workflow, change |
 | Project layout | Top-level folders and files | A top-level folder or file is added |
 
 ## Commands used most
