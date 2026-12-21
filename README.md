@@ -758,4 +758,11 @@ scripts/        Build scripts
 Dockerfile      Production image (single executable on Debian slim)
 compose.yaml    Development environment
 compose.image.yaml  Runs the built image
+LICENSE         MIT license
 ```
+
+## License
+
+Markling is released under the [MIT license](LICENSE), copyright (c) 2026 Dario Solera.
+
+What it bundles keeps its own license: the Monaspace fonts by GitHub Next, under the SIL Open Font License 1.1 ([src/client/fonts/OFL.txt](src/client/fonts/OFL.txt)); the icons of [Font Awesome Free](https://fontawesome.com) by Fonticons, Inc., under CC BY 4.0 (icons), the SIL Open Font License 1.1 (fonts) and MIT (code), as stated in its [license](https://fontawesome.com/license/free); and the npm packages listed in [package.json](package.json), each under the license in its own package.

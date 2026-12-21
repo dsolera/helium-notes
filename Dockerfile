@@ -57,7 +57,8 @@ ARG VERSION=dev
 LABEL org.opencontainers.image.title="Markling" \
       org.opencontainers.image.description="Personal note-taking app using plain Markdown files" \
       org.opencontainers.image.source="https://github.com/dsolera/markling-notes" \
-      org.opencontainers.image.version="${VERSION}"
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.licenses="MIT"
 
 ENV NODE_ENV=production \
     MARKLING_PORT=3000 \
