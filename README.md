@@ -118,18 +118,6 @@ At its first start the demo fills the folder with the sample notes and templates
 
 `demo.enabled` is set in `config.yaml` (by hand or by the variable), never from the Settings page, and read at startup: restart after changing it. Since the variable writes it into the file, removing the variable does not end a demo: take `demo.enabled` out of `config.yaml` too. Neither ever takes a data folder holding notes the demo did not put there: the log then says the demo stays off, and nothing is changed (`config.yaml` included), so they cannot open your own notes to anyone by mistake.
 
-**On Google Cloud Run**, whose disk is in memory and empty at every start, the demo fills itself again each time an instance starts (once it has been idle for a while, or when Google moves it). One instance only, as each has its own notes; the port Markling listens on; memory for the notes:
-
-```sh
-gcloud run deploy markling-demo \
-  --image ghcr.io/dsolera/markling:latest \
-  --port 3000 --max-instances 1 --memory 1Gi \
-  --set-env-vars MARKLING_DEMO=true \
-  --allow-unauthenticated --region europe-west1
-```
-
-Cloud Run copies the image when deploying: run the command again for a new release.
-
 Markling does not reset a demo by itself. To bring the samples back, delete the notes folder (or the whole data folder, keeping `config.yaml`) and restart the container, from a scheduled job for instance; with temporary storage, every restart does it.
 
 ### The security log
