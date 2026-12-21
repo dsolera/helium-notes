@@ -215,10 +215,10 @@ export function sharesView(_ctx: ViewContext): View {
   section.append(message);
   const content = h(
     "div",
-    { class: "settings shares" },
+    { class: "settings peer-folders" },
     h("p", { class: "settings-intro" }, t("shares.intro")),
     instanceNote,
-    h("div", { class: "settings-actions share-buttons" }, shareButton, acceptButton),
+    h("div", { class: "settings-actions peer-buttons" }, shareButton, acceptButton),
     section,
   );
   return { title: t("shares.title"), content };
@@ -226,7 +226,7 @@ export function sharesView(_ctx: ViewContext): View {
 
 /** A row with its buttons under its text, where they leave the text the whole width on a phone. */
 function withActions(el: HTMLElement, buttons: HTMLElement[]): HTMLElement {
-  el.append(h("div", { class: "settings-actions share-actions" }, ...buttons));
+  el.append(h("div", { class: "settings-actions peer-actions" }, ...buttons));
   return el;
 }
 
@@ -248,14 +248,14 @@ function formDialog(titleId: string, cls: string): { dialog: HTMLDialogElement; 
 
 /** Share a folder: the folder and the password, then the invitation to copy and send. */
 function showShareDialog(done: () => void): void {
-  if (document.querySelector(".share-folder-dialog")) return;
-  const { dialog, form } = formDialog("share-folder-title", "share-folder-dialog");
+  if (document.querySelector(".invite-dialog")) return;
+  const { dialog, form } = formDialog("invite-title", "invite-dialog");
   const folder = folderField();
   const password = passwordInput("current", "current-password");
   const error = h("p", { class: "error", role: "alert" });
   const submit = h("button", { type: "submit", class: "primary" }, t("shares.makeInvitation"));
   form.append(
-    dialogHead("share-folder-title", t("shares.shareTitle"), () => dialog.close()),
+    dialogHead("invite-title", t("shares.shareTitle"), () => dialog.close()),
     h("p", { class: "muted" }, t("shares.shareText")),
     h("label", { class: "field" }, h("span", {}, t("settings.folder")), folder),
     usernameHint(),
@@ -292,7 +292,7 @@ function showShareDialog(done: () => void): void {
       }
     });
     form.replaceChildren(
-      dialogHead("share-folder-title", t("shares.invitationTitle"), () => dialog.close()),
+      dialogHead("invite-title", t("shares.invitationTitle"), () => dialog.close()),
       h("p", {}, t("shares.invitationText", { when: whenText(expiresAt) })),
       h("div", { class: "field" }, field),
       h("div", { class: "dialog-actions" }, copy, h("button", { type: "button", class: "primary", onclick: () => dialog.close() }, t("note.done"))),
@@ -307,13 +307,13 @@ function showShareDialog(done: () => void): void {
 
 /** Accept an invitation: pasted, then previewed (who shares what), the folder here chosen and the password given. */
 function showAcceptDialog(done: () => void): void {
-  if (document.querySelector(".accept-share-dialog")) return;
-  const { dialog, form } = formDialog("accept-share-title", "accept-share-dialog");
+  if (document.querySelector(".accept-invitation-dialog")) return;
+  const { dialog, form } = formDialog("accept-invitation-title", "accept-invitation-dialog");
   const pasted = h("textarea", { rows: "4", required: true, spellcheck: "false", autocapitalize: "off", "aria-label": t("shares.invitation"), placeholder: "markling-share:…" });
   const error = h("p", { class: "error", role: "alert" });
   const next = h("button", { type: "submit", class: "primary" }, t("shares.next"));
   form.append(
-    dialogHead("accept-share-title", t("shares.acceptTitle"), () => dialog.close()),
+    dialogHead("accept-invitation-title", t("shares.acceptTitle"), () => dialog.close()),
     h("p", { class: "muted" }, t("shares.acceptText")),
     h("div", { class: "field" }, pasted),
     error,
@@ -353,7 +353,7 @@ function showAcceptDialog(done: () => void): void {
   function showPreview(p: Preview): void {
     folder.value = p.folder;
     form.replaceChildren(
-      dialogHead("accept-share-title", t("shares.acceptTitle"), () => dialog.close()),
+      dialogHead("accept-invitation-title", t("shares.acceptTitle"), () => dialog.close()),
       h(
         "p",
         {},

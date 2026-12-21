@@ -6217,23 +6217,27 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   }
 }
 
-/* Shares page (shares-view.ts): a row's buttons side by side, wrapping on phones; the invitation's text. */
+/*
+ * Shares page (shares-view.ts): a row's buttons side by side, wrapping on phones; the invitation's
+ * text. No class names with "share" or "social" in them: ad blockers' lists hide those on every
+ * site, as social media buttons.
+ */
 .settings-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-.share-actions {
+.peer-actions {
   margin-top: 0.5rem;
 }
 
-.share-buttons {
+.peer-buttons {
   margin-bottom: 1.5rem;
 }
 
-.share-folder-dialog textarea,
-.accept-share-dialog textarea {
+.invite-dialog textarea,
+.accept-invitation-dialog textarea {
   width: 100%;
   font: inherit;
   word-break: break-all;

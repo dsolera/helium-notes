@@ -1,5 +1,8 @@
 // The installable app (Requirements: 31): the web app manifest and the service worker, both at
 // the top of the site. See docs/decisions.md, "Installable app (PWA)".
+import { readdir, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { t } from "../shared/i18n";
 import { serviceWorker } from "../client/sw";
 import type { Config } from "./config";
@@ -50,12 +53,35 @@ export async function manifest(dataDir: string) {
  */
 export function pwaRoutes(config: Config) {
   const script = serviceWorkerScript(config.version);
+  const respond = (body: string) => new Response(body, { headers: { ...HEADERS, "Content-Type": "text/javascript; charset=utf-8" } });
   return {
-    "/sw.js": () =>
-      new Response(script, { headers: { ...HEADERS, "Content-Type": "text/javascript; charset=utf-8" } }),
+    // In development, the version stays the same through many changes: the script also names
+    // the last change to the app's source, so each one gives a new worker and a new cache, and no
+    // device keeps running a copy of the page from before it (devSourceStamp).
+    "/sw.js": config.dev ? async () => respond(serviceWorkerScript(`${config.version}+dev.${await devSourceStamp()}`)) : () => respond(script),
     "/manifest.webmanifest": async () =>
       new Response(JSON.stringify(await manifest(config.dataDir)), {
         headers: { ...HEADERS, "Content-Type": "application/manifest+json" },
       }),
   };
+}
+
+/** The app's source folders the page is built from (src/client, src/shared), next to this file's. */
+const SOURCE_DIRS = ["../client", "../shared"].map((d) => fileURLToPath(new URL(d, import.meta.url)));
+
+/**
+ * When the page's source last changed, in ms: the latest modification time in its folders. Only
+ * stat calls, about two hundred files; 0 when they cannot be read (a compiled build has none).
+ */
+export async function devSourceStamp(dirs: readonly string[] = SOURCE_DIRS): Promise<number> {
+  let latest = 0;
+  for (const dir of dirs) {
+    const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      const info = await stat(join(entry.parentPath, entry.name)).catch(() => null);
+      if (info && info.mtimeMs > latest) latest = info.mtimeMs;
+    }
+  }
+  return Math.floor(latest);
 }

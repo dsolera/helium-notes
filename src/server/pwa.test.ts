@@ -3,11 +3,11 @@
  * stand-in for the browser's service worker scope.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Config } from "./config";
-import { pwaRoutes, serviceWorkerScript } from "./pwa";
+import { devSourceStamp, pwaRoutes, serviceWorkerScript } from "./pwa";
 import { FONT_PATHS } from "./fonts";
 
 /** A PNG header (signature and IHDR) for an image of that size: enough to read the size. */
@@ -179,10 +179,27 @@ const request = (path: string, init: { method?: string; mode?: string } = {}) =>
 
 describe("service worker", () => {
   test("served as a script, with the version in it so each release updates the worker", async () => {
-    const res = routes["/sw.js"]();
+    const res = await routes["/sw.js"]();
     expect(res.headers.get("content-type")).toStartWith("text/javascript");
     expect(res.headers.get("cache-control")).toBe("no-cache");
     expect(await res.text()).toContain('"9.8.7"');
+  });
+
+  test("in development, the script also names the source's last change, so each change gives a new worker", async () => {
+    const dev = pwaRoutes({ port: 0, host: "127.0.0.1", dataDir, dev: true, version: "9.8.7", trustedProxies: [] });
+    const script = await (await dev["/sw.js"]()).text();
+    expect(script).toMatch(/"9\.8\.7\+dev\.\d{13}"/);
+    // The stamp follows the files: the latest modification time in the folders, nested ones too.
+    const src = join(dataDir, "src");
+    await mkdir(join(src, "deep"), { recursive: true });
+    await writeFile(join(src, "a.ts"), "a");
+    await writeFile(join(src, "deep", "b.ts"), "b");
+    await utimes(join(src, "a.ts"), new Date(1_000_000), new Date(1_000_000));
+    await utimes(join(src, "deep", "b.ts"), new Date(2_000_000), new Date(2_000_000));
+    expect(await devSourceStamp([src])).toBe(2_000_000);
+    await utimes(join(src, "a.ts"), new Date(3_000_000), new Date(3_000_000));
+    expect(await devSourceStamp([src])).toBe(3_000_000);
+    expect(await devSourceStamp([join(dataDir, "missing")])).toBe(0);
   });
 
   test("the script is self-contained: it runs with only the worker's globals", () => {
