@@ -699,6 +699,21 @@ The host needs SSH and Docker, nothing else. There, load the archive (it carries
 docker load -i /srv/markling/images/markling-latest.tar.gz
 ```
 
+### Built on GitHub
+
+Pushing a tag named after the version in `package.json` builds the image on GitHub ([.github/workflows/image.yml](.github/workflows/image.yml)), for both linux/amd64 and linux/arm64 under the same tags, and pushes it to the GitHub Container Registry as `ghcr.io/dsolera/markling:<version>` and `:latest`. A tag that does not match the version fails the build. It can also be started by hand from the repository's Actions tab.
+
+```sh
+git tag v0.125.2 && git push origin v0.125.2
+```
+
+On the host, pull it instead of loading an archive, then run it as above with that image name (`MARKLING_IMAGE=ghcr.io/dsolera/markling:latest` for `compose.image.yaml`). Docker picks the platform that host needs. The package is private unless made public in its settings on GitHub; to pull a private one, log in once with a personal access token that has the `read:packages` scope:
+
+```sh
+docker login ghcr.io -u dsolera
+docker pull ghcr.io/dsolera/markling:latest
+```
+
 ## Project layout
 
 ```
@@ -710,6 +725,7 @@ docs/           Development environment, design decisions, known issues, distill
 samples/notes/  Example notes and attachments, for trying Markling and for tests
 samples/templates/  Example note templates
 scripts/        Build scripts
+.github/        GitHub workflow building the image on a version tag
 Dockerfile      Production image (single executable on Debian slim)
 compose.yaml    Development environment
 compose.image.yaml  Runs the built image
