@@ -10,42 +10,61 @@
  *   resetting a demo is deleting its notes (or the whole folder) and restarting.
  * - Any other folder: the demo stays off, with an error in the log, and nothing is changed.
  *
+ * Asked for by `demo.enabled` in config.yaml, or by the MARKLING_DEMO environment variable, for
+ * hosts where the data folder cannot be prepared beforehand (Cloud Run, temporary storage): it
+ * writes `demo.enabled: true` into config.yaml, with the settings the samples use (DEMO_SETTINGS)
+ * where the file does not set them, keeping its comments, and only on a folder a demo may take.
+ *
  * What a demo turns off is decided where each thing is: settings.ts (agent access, REST, sharing,
  * notifications, the storage limit), api.ts (the routes, DEMO_BLOCKED), auth/routes.ts (visitors
  * logged in without a password), pwa.ts (not installable), and the client (client/demo.ts).
  */
 import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import type { ConfigKey, ConfigValues } from "../shared/config-options";
+import { editConfig } from "./config-file";
 import { DEMO_SAMPLES } from "./demo-samples";
-import { markDemoFolder } from "./settings";
+import { CONFIG_FILE, DEFAULT_CONFIG, markDemoFolder, parseConfig, readConfigText } from "./settings";
 import { NOTES_DIR } from "./storage";
 import { TEMPLATES_DIR } from "./templates";
 
 /** The mark of a data folder a demo filled: a file at its top, saying what it is. */
 export const DEMO_MARKER = ".demo";
 
-const MARKER_TEXT = `This data folder holds a Markling demo (demo.enabled in config.yaml): Markling
-filled it with its sample notes. While this file is here, Markling runs it as a
-demo, open to anyone without a password. Delete the notes folder to have the
-samples back at the next start.
+const MARKER_TEXT = `This data folder holds a Markling demo (demo.enabled in config.yaml, or
+MARKLING_DEMO): Markling filled it with its sample notes. While this file is
+here, Markling may run it as a demo, open to anyone without a password. Delete
+the notes folder to have the samples back at the next start.
 `;
 
 /**
- * Whether the server at `dataDir` runs as a demo, deciding it as the header says, and filling the
- * folder with the samples where it should. `enabled`: config.yaml's `demo.enabled`.
+ * What MARKLING_DEMO writes into config.yaml besides `demo.enabled`, where the file does not set
+ * them already: what the samples show (the journal, diagrams, math).
  */
-export async function startDemo(dataDir: string, enabled: boolean, log: (message: string) => void = console.log): Promise<boolean> {
+export const DEMO_SETTINGS: Partial<ConfigValues> = {
+  "journal.folder": "Journal",
+  "mermaid.enabled": true,
+  "math.enabled": true,
+};
+
+/**
+ * Whether the server at `dataDir` runs as a demo, deciding it as the header says, and filling the
+ * folder with the samples where it should. `inFile`: config.yaml's `demo.enabled`; `fromEnv`:
+ * MARKLING_DEMO, which writes the demo's settings into config.yaml first.
+ */
+export async function startDemo(dataDir: string, asked: { inFile: boolean; fromEnv?: boolean }, log: (message: string) => void = console.log): Promise<boolean> {
   markDemoFolder(dataDir, false);
-  if (!enabled) return false;
+  if (!asked.inFile && !asked.fromEnv) return false;
   const marked = await exists(join(dataDir, DEMO_MARKER));
   const notesEmpty = await isEmptyFolder(join(dataDir, NOTES_DIR));
   if (!marked && !notesEmpty) {
     log(
-      `Demo: demo.enabled is set, but ${dataDir} holds notes the demo did not put there: the demo stays off, and nothing is changed. ` +
+      `Demo: ${asked.fromEnv ? "MARKLING_DEMO" : "demo.enabled"} is set, but ${dataDir} holds notes the demo did not put there: the demo stays off, and nothing is changed. ` +
         "Run a demo on an empty data folder.",
     );
     return false;
   }
+  if (asked.fromEnv) await writeDemoSettings(dataDir, log);
   if (notesEmpty) {
     await fillSamples(dataDir);
     if (!marked) await writeFile(join(dataDir, DEMO_MARKER), MARKER_TEXT);
@@ -69,6 +88,25 @@ async function fillSamples(dataDir: string): Promise<void> {
     await mkdir(dirname(dest), { recursive: true });
     await writeFile(dest, await Bun.file(source).bytes());
   }
+}
+
+/**
+ * MARKLING_DEMO: `demo.enabled: true` in config.yaml (written from the commented-out default when
+ * there is none), and DEMO_SETTINGS where the file does not set them, keeping its comments as the
+ * Settings page does (editConfig). Nothing written when all of it is there already.
+ */
+async function writeDemoSettings(dataDir: string, log: (message: string) => void): Promise<void> {
+  await mkdir(dataDir, { recursive: true });
+  const text = (await readConfigText(dataDir)) ?? DEFAULT_CONFIG;
+  const { options } = parseConfig(text);
+  const set: Partial<ConfigValues> = {};
+  if (!options["demo.enabled"].value) set["demo.enabled"] = true;
+  for (const [key, value] of Object.entries(DEMO_SETTINGS) as [ConfigKey, never][]) {
+    if (!options[key].set) (set as Record<string, unknown>)[key] = value;
+  }
+  if (!Object.keys(set).length) return;
+  await writeFile(join(dataDir, CONFIG_FILE), editConfig(text, set, []));
+  log(`Demo: MARKLING_DEMO wrote ${Object.keys(set).join(", ")} into ${CONFIG_FILE}`);
 }
 
 async function exists(path: string): Promise<boolean> {

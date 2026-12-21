@@ -14,9 +14,9 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Data and backups | The `/data` volume, Settings saving into `config.yaml`, backup by ZIP download (history and bin when ticked), restoring | What lives in `/data` or the download changes |
 | Updating | Release notes and a backup first; pull, `rm` and `run` again, or `pull` and `up -d`; pinning a version and going back | How updates or the image tags work changes |
 | Password and search index | `reset-password` and `reindex` for both setups | The CLI commands change |
-| A public demo | `demo.enabled` with a `config.yaml` in an empty data folder (`docker run`, then Compose), the samples filled and the folder marked, what is off, read-only settings, the 100 MB limit, the banner, never on a folder with notes, resetting by deleting the notes and restarting | Demo mode changes |
+| A public demo | `MARKLING_DEMO=true` on an empty data folder (`docker run`, then Compose), writing `demo.enabled` and the samples' settings into `config.yaml` (or the option by hand), removing the variable not enough to end it, Google Cloud Run, the samples filled and the folder marked, what is off, read-only settings, the 100 MB limit, the banner, never on a folder with notes, resetting by deleting the notes and restarting | Demo mode changes |
 | The security log | What the log records (logins, tokens, deletes for good, exports, imports), the line prefixes, a `grep` to see them | Security log lines are added or change prefix |
-| Environment variables table | `MARKLING_PORT`, `MARKLING_DATA_DIR`, `PUID`/`PGID`, `MARKLING_TRUSTED_PROXIES`, `TZ` | A variable is added or changes meaning |
+| Environment variables table | `MARKLING_PORT`, `MARKLING_DATA_DIR`, `PUID`/`PGID`, `MARKLING_TRUSTED_PROXIES`, `MARKLING_DEMO`, `TZ` | A variable is added or changes meaning |
 | Behind a reverse proxy | Which address to put in `MARKLING_TRUSTED_PROXIES`; a Cloudflare Tunnel's connector, pointing to docs/mcp.md for Cloudflare's settings | Client-address handling changes |
 | Custom icon | `icon.svg`, `icon.png` in `/data` | Icon routes or rules change |
 | Ignored files | Dot names, the `ignore` option, its default | Skipping rules change |

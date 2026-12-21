@@ -39,8 +39,9 @@ async function resetPassword(): Promise<never> {
 
 async function main(): Promise<void> {
   // A public demo (demo.ts): decided before the folder is set up, which it may fill with the samples.
-  const demo = await startDemo(config.dataDir, parseConfig(await readConfigText(config.dataDir)).options["demo.enabled"].value).catch((err: Error) => {
-    console.error(`Demo: cannot fill the data folder with the sample notes (${err.message}); the demo stays off`);
+  const inFile = parseConfig(await readConfigText(config.dataDir)).options["demo.enabled"].value;
+  const demo = await startDemo(config.dataDir, { inFile, fromEnv: config.demo }).catch((err: Error) => {
+    console.error(`Demo: cannot be set up (${err.message}); the demo stays off`);
     return false;
   });
   await ensureDataDirs(config.dataDir).catch((err: NodeJS.ErrnoException) => {

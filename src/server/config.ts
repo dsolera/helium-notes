@@ -14,6 +14,19 @@ export interface Config {
   version: string;
   /** Reverse proxies whose X-Forwarded-For header is believed (MARKLING_TRUSTED_PROXIES). */
   trustedProxies: IpRange[];
+  /**
+   * A public demo asked for by MARKLING_DEMO (Requirements: 56): at startup, demo.ts writes the
+   * demo's settings into config.yaml, for hosts where the data folder cannot be filled beforehand.
+   */
+  demo?: boolean;
+}
+
+/** MARKLING_DEMO: `true` or `false` (also 1/0, yes/no, on/off); unset or empty is false. */
+export function parseDemoVariable(raw: string | undefined): boolean {
+  const value = (raw ?? "").trim().toLowerCase();
+  if (["", "false", "0", "no", "off"].includes(value)) return false;
+  if (["true", "1", "yes", "on"].includes(value)) return true;
+  throw new Error(`Invalid MARKLING_DEMO: "${raw}" (true or false)`);
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -30,5 +43,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dev: env.NODE_ENV !== "production",
     version: VERSION,
     trustedProxies: parseTrustedProxies(env.MARKLING_TRUSTED_PROXIES),
+    demo: parseDemoVariable(env.MARKLING_DEMO),
   };
 }

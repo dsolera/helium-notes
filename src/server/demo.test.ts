@@ -10,12 +10,12 @@ import { createApi, DEMO_BLOCKED } from "./api";
 import { Auth } from "./auth/auth";
 import { TEST_HASH_COST } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/routes";
-import type { Config } from "./config";
+import { parseDemoVariable, type Config } from "./config";
 import { DEMO_MARKER, startDemo } from "./demo";
 import { DEMO_SAMPLES } from "./demo-samples";
 import { pwaRoutes } from "./pwa";
 import { NoteIndex } from "./search-index";
-import { DEMO_STORAGE_LIMIT, isDemo, markDemoFolder, readSettings } from "./settings";
+import { DEFAULT_CONFIG, DEMO_STORAGE_LIMIT, isDemo, markDemoFolder, parseConfig, readSettings } from "./settings";
 import { ensureDataDirs } from "./storage";
 
 const SAMPLES = join(import.meta.dir, "..", "..", "samples");
@@ -47,7 +47,7 @@ test("the embedded samples are the samples folder as it is", async () => {
 
 describe("which data folders a demo takes", () => {
   test("an empty one: filled with the samples and marked", async () => {
-    expect(await startDemo(dataDir, true, log)).toBe(true);
+    expect(await startDemo(dataDir, { inFile: true }, log)).toBe(true);
     expect(await walk(join(dataDir, "notes"))).toEqual((await walk(join(SAMPLES, "notes"))));
     expect(await walk(join(dataDir, "templates"))).toEqual((await walk(join(SAMPLES, "templates"))));
     expect(await readFile(join(dataDir, "notes", "Home.md"), "utf8")).toBe(await readFile(join(SAMPLES, "notes", "Home.md"), "utf8"));
@@ -60,33 +60,77 @@ describe("which data folders a demo takes", () => {
   test("one with notes and no mark: the demo stays off, nothing changed", async () => {
     await mkdir(join(dataDir, "notes"));
     await writeFile(join(dataDir, "notes", "Mine.md"), "My own note\n");
-    expect(await startDemo(dataDir, true, log)).toBe(false);
+    expect(await startDemo(dataDir, { inFile: true }, log)).toBe(false);
     expect(await walk(join(dataDir, "notes"))).toEqual(["Mine.md"]);
     expect(await exists(DEMO_MARKER)).toBe(false);
     expect(logs.join("\n")).toContain("the demo stays off");
   });
 
   test("one it marked: a demo again, its notes kept; emptied, filled again, its templates kept", async () => {
-    await startDemo(dataDir, true, log);
+    await startDemo(dataDir, { inFile: true }, log);
     await writeFile(join(dataDir, "notes", "Visitor.md"), "Hello\n");
-    expect(await startDemo(dataDir, true, log)).toBe(true);
+    expect(await startDemo(dataDir, { inFile: true }, log)).toBe(true);
     expect(await exists("notes/Visitor.md")).toBe(true);
     await rm(join(dataDir, "notes"), { recursive: true });
     await writeFile(join(dataDir, "templates", "Default.md"), "Changed\n");
-    expect(await startDemo(dataDir, true, log)).toBe(true);
+    expect(await startDemo(dataDir, { inFile: true }, log)).toBe(true);
     expect(await exists("notes/Visitor.md")).toBe(false);
     expect(await exists("notes/Home.md")).toBe(true);
     expect(await readFile(join(dataDir, "templates", "Default.md"), "utf8")).toBe("Changed\n");
   });
 
   test("not enabled: never a demo, even on a folder it marked", async () => {
-    expect(await startDemo(dataDir, false, log)).toBe(false);
+    expect(await startDemo(dataDir, { inFile: false }, log)).toBe(false);
     expect(await exists("notes")).toBe(false);
-    await startDemo(dataDir, true, log);
+    await startDemo(dataDir, { inFile: true }, log);
     await writeFile(join(dataDir, "config.yaml"), DEMO_CONFIG);
     expect(await isDemo(dataDir)).toBe(true);
-    expect(await startDemo(dataDir, false, log)).toBe(false);
+    expect(await startDemo(dataDir, { inFile: false }, log)).toBe(false);
     expect(await isDemo(dataDir)).toBe(false);
+  });
+});
+
+describe("MARKLING_DEMO", () => {
+  test("the variable's values", () => {
+    expect(["", undefined, "false", "0", "off", "No"].map((v) => parseDemoVariable(v))).toEqual([false, false, false, false, false, false]);
+    expect(["true", "1", "on", "YES"].map((v) => parseDemoVariable(v))).toEqual([true, true, true, true]);
+    expect(() => parseDemoVariable("maybe")).toThrow("MARKLING_DEMO");
+  });
+
+  test("on a folder that does not exist yet: config.yaml written with the demo's settings, the samples filled", async () => {
+    const dir = join(dataDir, "fresh");
+    expect(await startDemo(dir, { inFile: false, fromEnv: true }, log)).toBe(true);
+    const text = await readFile(join(dir, "config.yaml"), "utf8");
+    // The commented-out default, kept, with the options written under their examples.
+    expect(text).toStartWith(DEFAULT_CONFIG.split("\n")[0]!);
+    expect(text).toContain("#  folder: Journal\njournal:\n  folder: Journal\n");
+    const { options } = parseConfig(text);
+    expect([options["demo.enabled"].value, options["journal.folder"].value, options["mermaid.enabled"].value, options["math.enabled"].value]).toEqual([true, "Journal", true, true]);
+    expect(await isDemo(dir)).toBe(true);
+    expect(await readdir(join(dir, "notes"))).toContain("Home.md");
+    markDemoFolder(dir, false);
+  });
+
+  test("the file's own choices are kept; nothing written when all is there", async () => {
+    await writeFile(join(dataDir, "config.yaml"), "# mine\njournal:\n  folder: Diary\nmath:\n  enabled: false\n");
+    await startDemo(dataDir, { inFile: false, fromEnv: true }, log);
+    const { options } = parseConfig(await readFile(join(dataDir, "config.yaml"), "utf8"));
+    expect([options["demo.enabled"].value, options["journal.folder"].value, options["mermaid.enabled"].value, options["math.enabled"].value]).toEqual([true, "Diary", true, false]);
+    const before = await readFile(join(dataDir, "config.yaml"), "utf8");
+    expect(before).toStartWith("# mine\n");
+    logs = [];
+    await startDemo(dataDir, { inFile: true, fromEnv: true }, log);
+    expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe(before);
+    expect(logs.some((l) => l.includes("wrote"))).toBe(false);
+  });
+
+  test("on a folder with notes: config.yaml left as it is, the demo off", async () => {
+    await mkdir(join(dataDir, "notes"));
+    await writeFile(join(dataDir, "notes", "Mine.md"), "My own note\n");
+    await writeFile(join(dataDir, "config.yaml"), "# mine\n");
+    expect(await startDemo(dataDir, { inFile: false, fromEnv: true }, log)).toBe(false);
+    expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe("# mine\n");
+    expect(logs.join("\n")).toContain("MARKLING_DEMO is set");
   });
 });
 
@@ -95,7 +139,7 @@ test("the settings a demo turns off, and its storage limit", async () => {
   // Enabled in the file, but the folder was not taken at startup: not a demo.
   expect((await readSettings(dataDir)).demo).toBe(false);
   expect((await readSettings(dataDir)).mcpEnabled).toBe(true);
-  await startDemo(dataDir, true, log);
+  await startDemo(dataDir, { inFile: true }, log);
   const s = await readSettings(dataDir);
   expect(s).toMatchObject({ demo: true, mcpEnabled: false, restEnabled: false, sharingEnabled: false, notifyTime: null, remindMinutes: null, storageLimit: DEMO_STORAGE_LIMIT });
   // A limit of its own is kept.
@@ -114,7 +158,7 @@ describe("the API of a demo", () => {
 
   beforeEach(async () => {
     await writeFile(join(dataDir, "config.yaml"), DEMO_CONFIG);
-    await startDemo(dataDir, true, log);
+    await startDemo(dataDir, { inFile: true }, log);
     await ensureDataDirs(dataDir);
     index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
     await index.ready;

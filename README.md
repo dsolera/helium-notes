@@ -94,18 +94,19 @@ docker compose -f compose.image.yaml exec markling /app/markling reindex
 
 ### A public demo
 
-Markling can run as a demo anyone can try without an account. Give it a data folder of its own, empty but for a `config.yaml` turning the demo on (the options below also show diagrams, math and the journal, which the samples use):
+Markling can run as a demo anyone can try without an account. Give it an empty data folder of its own (or none, on a host with temporary storage) and `MARKLING_DEMO=true`:
 
 ```sh
-mkdir -p /path/to/demo
-printf 'demo:\n  enabled: true\njournal:\n  folder: Journal\nmermaid:\n  enabled: true\nmath:\n  enabled: true\n' > /path/to/demo/config.yaml
 docker run -d --name markling-demo --restart unless-stopped \
   -p 3000:3000 \
   -v /path/to/demo:/data \
+  -e MARKLING_DEMO=true \
   ghcr.io/dsolera/markling:latest
 ```
 
-With Docker Compose, the same `config.yaml` in the folder `MARKLING_DATA` names (`./data` by default), then `docker compose -f compose.image.yaml up -d`.
+With Docker Compose, `MARKLING_DEMO=true` in `.env` beside `compose.image.yaml`, then `docker compose -f compose.image.yaml up -d`.
+
+At startup the variable writes `demo.enabled: true` into `config.yaml` (created if missing), with what the samples use where the file does not set it already: the journal (`journal.folder: Journal`), diagrams and math. Writing `demo.enabled: true` in `config.yaml` by hand works the same, without the variable; the other options are then yours to set.
 
 At its first start the demo fills the folder with the sample notes and templates and marks it as a demo's (`/data/.demo`). From then on:
 
@@ -115,7 +116,19 @@ At its first start the demo fills the folder with the sample notes and templates
 * **A storage limit** of 100 MB applies unless `storage.limit` sets another.
 * **A banner** on every screen says it is a demo, that anyone can read and change the notes, and that they may be reset.
 
-`demo.enabled` is set in `config.yaml` only and read at startup: restart after changing it. It never takes a data folder holding notes it did not put there: the log then says the demo stays off, and nothing is changed, so the line cannot open your own notes to anyone by mistake.
+`demo.enabled` is set in `config.yaml` (by hand or by the variable), never from the Settings page, and read at startup: restart after changing it. Since the variable writes it into the file, removing the variable does not end a demo: take `demo.enabled` out of `config.yaml` too. Neither ever takes a data folder holding notes the demo did not put there: the log then says the demo stays off, and nothing is changed (`config.yaml` included), so they cannot open your own notes to anyone by mistake.
+
+**On Google Cloud Run**, whose disk is in memory and empty at every start, the demo fills itself again each time an instance starts (once it has been idle for a while, or when Google moves it). One instance only, as each has its own notes; the port Markling listens on; memory for the notes:
+
+```sh
+gcloud run deploy markling-demo \
+  --image ghcr.io/dsolera/markling:latest \
+  --port 3000 --max-instances 1 --memory 1Gi \
+  --set-env-vars MARKLING_DEMO=true \
+  --allow-unauthenticated --region europe-west1
+```
+
+Cloud Run copies the image when deploying: run the command again for a new release.
 
 Markling does not reset a demo by itself. To bring the samples back, delete the notes folder (or the whole data folder, keeping `config.yaml`) and restart the container, from a scheduled job for instance; with temporary storage, every restart does it.
 
@@ -139,6 +152,7 @@ docker logs markling 2>&1 | grep -E "^(Login|Password|Token|OAuth|Deleted for go
 | `MARKLING_PORT` | `3000` | HTTP port inside the container |
 | `MARKLING_DATA_DIR` | `/data` | Folder holding all application data |
 | `PUID` / `PGID` | `1000` | User and group that own the files in the data folder |
+| `MARKLING_DEMO` | `false` | `true` runs a [public demo](#a-public-demo), writing its settings into `config.yaml` at startup; only on an empty data folder or a demo's |
 | `MARKLING_TRUSTED_PROXIES` | none | Reverse proxies allowed to set the client address with `X-Forwarded-For`, as addresses or CIDR ranges separated by commas, e.g. `172.16.0.0/12`, or `127.0.0.1,172.16.0.0/12` for a proxy on the host and one in Docker |
 | `TZ` | `UTC` | Time zone, e.g. `Europe/Rome` ([list](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)). Decides what `today`, `tomorrow` and `yesterday` mean in searches (`due<today`), templates and the journal. Without it, the day changes at midnight UTC. Due date colours, the due dot and `[done: …]` follow each device's own date instead. |
 

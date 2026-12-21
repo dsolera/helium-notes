@@ -21,6 +21,9 @@
 #                       e.g. 172.16.0.0/12    (default: none, see README.md)
 #   TZ                  time zone, e.g. Europe/Rome: what "today" means in
 #                       searches              (default: UTC)
+#   MARKLING_DEMO       true: a public demo, its settings written into
+#                       config.yaml at startup; only on an empty data
+#                       folder or a demo's (default: false, see README.md)
 
 # Own project name, so it can run next to the development compose.yaml.
 name: markling
@@ -34,6 +37,7 @@ services:
       PGID: ${PGID:-1000}
       MARKLING_TRUSTED_PROXIES: ${MARKLING_TRUSTED_PROXIES:-}
       TZ: ${TZ:-UTC}
+      MARKLING_DEMO: ${MARKLING_DEMO:-false}
     ports:
       - "${MARKLING_HOST_PORT:-3000}:3000"
     volumes:
