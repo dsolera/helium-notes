@@ -18,9 +18,9 @@ The full specification is [docs/requirements.md](docs/requirements.md); why thin
 
 Markling runs from its published image, `ghcr.io/dsolera/markling`, for linux/amd64 and linux/arm64 (Docker picks the one the host needs): `latest` is the newest release, and each release also has its version as a tag (`0.125.2`; the [releases](https://github.com/dsolera/markling-notes/releases) list what each one changed). Nothing needs building or cloning. It runs with plain Docker (`docker run`), or with Docker Compose if you prefer the settings in a file: both are supported and run the same container. Put a reverse proxy with HTTPS in front of it ([Behind a reverse proxy](#behind-a-reverse-proxy)): the installable app, offline use and notifications work only over HTTPS.
 
-All application data (notes, journal, attachments, earlier versions of notes and the bin, the search index, `config.yaml`, the password hash and login sessions) lives in the single `/data` volume. Markling creates what is missing on the first start: the notes and templates folders, and `config.yaml` with its options commented out. **Settings**, in the menu, changes those options from the app, each saved as soon as it is changed: it saves them to `config.yaml`, touching only the options changed and keeping the file's comments, so the file can still be edited by hand (a page opened before a hand edit refuses to save over it, and shows the file as it is). Environment variables (port, user and group, `TZ`, trusted proxies) are not on that page. Back up that folder and nothing else; the container itself holds no state. The Storage page (from Account, or from Settings → History and bin) also downloads it as a ZIP file named with the date and time, without the search index (Markling rebuilds it) and `/data/.auth/`, and with `/data/history/` and `/data/bin/` when **Include history** and **Include the bin** are ticked (tick both for a complete backup: the name then ends in `-full`) (password, login sessions, agent tokens, push keys, shared folders' keys): unzip it into an empty data folder to restore it, then choose a new password with the setup code, as on a first run, and log in again on every device.
+### First run
 
-With Docker:
+Start it with Docker, with the data folder of your choice (created if missing):
 
 ```sh
 docker run -d --name markling --restart unless-stopped \
@@ -41,6 +41,20 @@ printf 'TZ=Europe/Rome\nMARKLING_TRUSTED_PROXIES=172.16.0.0/12\n' > .env
 docker compose -f compose.image.yaml up -d
 ```
 
+On its first start Markling has no password and prints a one-time setup code to its log:
+
+```sh
+docker logs markling
+# or
+docker compose -f compose.image.yaml logs markling
+```
+
+Open Markling (`http://<host>:3000`, or its address through the proxy), enter the setup code and choose the password. Only a hash of the password is stored, in `/data/.auth/` together with the login sessions.
+
+### Data and backups
+
+All application data (notes, journal, attachments, earlier versions of notes and the bin, the search index, `config.yaml`, the password hash and login sessions) lives in the single `/data` volume. Markling creates what is missing on the first start: the notes and templates folders, and `config.yaml` with its options commented out. **Settings**, in the menu, changes those options from the app, each saved as soon as it is changed: it saves them to `config.yaml`, touching only the options changed and keeping the file's comments, so the file can still be edited by hand (a page opened before a hand edit refuses to save over it, and shows the file as it is). Environment variables (port, user and group, `TZ`, trusted proxies) are not on that page. Back up that folder and nothing else; the container itself holds no state. The Storage page (from Account, or from Settings → History and bin) also downloads it as a ZIP file named with the date and time, without the search index (Markling rebuilds it) and `/data/.auth/`, and with `/data/history/` and `/data/bin/` when **Include history** and **Include the bin** are ticked (tick both for a complete backup: the name then ends in `-full`) (password, login sessions, agent tokens, push keys, shared folders' keys): unzip it into an empty data folder to restore it, then choose a new password with the setup code, as on a first run, and log in again on every device.
+
 ### Updating
 
 Read the release notes first, back up the data folder (or download a full ZIP from the Storage page), then pull the new image and recreate the container; the data folder carries over. With Docker, pull, remove the container, and start it again with the same `docker run` command as above:
@@ -60,17 +74,7 @@ docker compose -f compose.image.yaml up -d
 
 To update only when you choose, run a version instead of `latest`: `ghcr.io/dsolera/markling:0.125.2` in the `docker run` command, or `MARKLING_IMAGE=ghcr.io/dsolera/markling:0.125.2` in `.env`. Change it to update; going back to an earlier version works the same way, with the data folder from the backup made before the update (a newer version may have changed what it keeps there).
 
-### First run and password
-
-On first start Markling has no password and prints a one-time setup code to its log:
-
-```sh
-docker logs markling
-# or
-docker compose -f compose.image.yaml logs markling
-```
-
-Open Markling, enter the setup code and choose the password. Only a hash of the password is stored, in `/data/.auth/` together with the login sessions.
+### Password and search index
 
 Forgotten password: remove it, then set a new one with the new setup code printed in the log. This ends every session.
 

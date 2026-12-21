@@ -9,9 +9,11 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Section | Holds | Update when |
 |---|---|---|
 | Intro | Feature list (icons and diagrams included); links to Requirements and the decisions | A major feature lands |
-| Run Markling | Production from the published image `ghcr.io/dsolera/markling` (`latest` or a version, both platforms, releases linked); HTTPS proxy needed for the app's install, offline and notifications; the `/data` volume, Settings saving into `config.yaml`, backup by ZIP download (history and bin when ticked); `docker run` first, then Compose as the second option (`compose.image.yaml` downloaded with `curl`, variables in `.env`) | Ports, volumes, env vars, startup or the image's name change (both setups, always) |
+| Run Markling | The published image `ghcr.io/dsolera/markling` (`latest` or a version, both platforms, releases linked); `docker run` the default, Compose the second option; HTTPS proxy needed for the app's install, offline and notifications | The image's name or tags change |
+| First run | `docker run` first, then Compose (`compose.image.yaml` downloaded with `curl`, variables in `.env`); the setup code in the log, choosing the password | Ports, volumes, env vars or startup change (both setups, always) |
+| Data and backups | The `/data` volume, Settings saving into `config.yaml`, backup by ZIP download (history and bin when ticked), restoring | What lives in `/data` or the download changes |
 | Updating | Release notes and a backup first; pull, `rm` and `run` again, or `pull` and `up -d`; pinning a version and going back | How updates or the image tags work changes |
-| First run and password | Setup code in the log; `reset-password` and `reindex` for both setups | The CLI commands change |
+| Password and search index | `reset-password` and `reindex` for both setups | The CLI commands change |
 | The security log | What the log records (logins, tokens, deletes for good, exports, imports), the line prefixes, a `grep` to see them | Security log lines are added or change prefix |
 | Environment variables table | `MARKLING_PORT`, `MARKLING_DATA_DIR`, `PUID`/`PGID`, `MARKLING_TRUSTED_PROXIES`, `TZ` | A variable is added or changes meaning |
 | Behind a reverse proxy | Which address to put in `MARKLING_TRUSTED_PROXIES`; a Cloudflare Tunnel's connector, pointing to docs/mcp.md for Cloudflare's settings | Client-address handling changes |
