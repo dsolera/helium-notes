@@ -1336,6 +1336,15 @@ const fr: Translation = {
   "shares.folderHere": "Dossier ici",
   "shares.folderHereHint": "Un nouveau dossier, ou un dossier qui a déjà des notes : elles sont fusionnées avec celles partagées à la première synchronisation, et les deux côtés les reçoivent.",
   "shares.acceptButton": "Accepter",
+  "shares.qrLabel": "L'invitation en code QR",
+  "shares.qrHint": "Ou, côte à côte : dans l'autre Markling, Accepter une invitation…, puis Scanner un code QR, et visez ce code avec l'appareil photo.",
+  "shares.scan": "Scanner un code QR",
+  "shares.scanPhoto": "Le prendre en photo",
+  "shares.scanning": "Visez le code QR de l'invitation, sur l'écran de l'autre côté.",
+  "shares.scanStop": "Arrêter",
+  "shares.scanNotInvitation": "Ce code QR n'est pas une invitation Markling.",
+  "shares.scanNoCamera": "L'appareil photo ne peut pas être ouvert ici. Prenez plutôt le code QR en photo.",
+  "shares.scanNotFound": "Aucun code QR trouvé sur cette photo. Reprenez-la, plus près et sans bouger.",
 };
 
 export default fr;

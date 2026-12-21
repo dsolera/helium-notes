@@ -1340,6 +1340,15 @@ const en = {
   "shares.folderHere": "Folder here",
   "shares.folderHereHint": "A new folder, or one that has notes already: they are merged with the shared ones at the first sync, and both sides get them.",
   "shares.acceptButton": "Accept",
+  "shares.qrLabel": "The invitation as a QR code",
+  "shares.qrHint": "Or, side by side: in the other Markling, Accept an invitation…, then Scan a QR code, and point the camera at this code.",
+  "shares.scan": "Scan a QR code",
+  "shares.scanPhoto": "Take a photo of it",
+  "shares.scanning": "Point the camera at the invitation's QR code, on the other side's screen.",
+  "shares.scanStop": "Stop",
+  "shares.scanNotInvitation": "That QR code is not a Markling invitation.",
+  "shares.scanNoCamera": "The camera cannot be opened here. Take a photo of the QR code instead.",
+  "shares.scanNotFound": "No QR code found in that photo. Take it again, closer and steady.",
 } as const satisfies Record<string, Message>;
 
 export default en;

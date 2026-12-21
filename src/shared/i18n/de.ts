@@ -1336,6 +1336,15 @@ const de: Translation = {
   "shares.folderHere": "Ordner hier",
   "shares.folderHereHint": "Ein neuer Ordner oder einer, der schon Notizen hat: Sie werden bei der ersten Synchronisierung mit den geteilten zusammengeführt, und beide Seiten bekommen sie.",
   "shares.acceptButton": "Annehmen",
+  "shares.qrLabel": "Die Einladung als QR-Code",
+  "shares.qrHint": "Oder nebeneinander: im anderen Markling Eine Einladung annehmen…, dann QR-Code scannen, und die Kamera auf diesen Code richten.",
+  "shares.scan": "QR-Code scannen",
+  "shares.scanPhoto": "Ein Foto davon machen",
+  "shares.scanning": "Richte die Kamera auf den QR-Code der Einladung, auf dem Bildschirm der anderen Seite.",
+  "shares.scanStop": "Beenden",
+  "shares.scanNotInvitation": "Dieser QR-Code ist keine Markling-Einladung.",
+  "shares.scanNoCamera": "Die Kamera lässt sich hier nicht öffnen. Mach stattdessen ein Foto des QR-Codes.",
+  "shares.scanNotFound": "Auf diesem Foto wurde kein QR-Code gefunden. Mach es noch einmal, näher und ruhig.",
 };
 
 export default de;

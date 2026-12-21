@@ -10,6 +10,7 @@ import { api, ApiError, errorMessage } from "./api";
 import { dialogHead } from "./dialog-head";
 import { h } from "./dom";
 import { folderOptions, suggestFolders } from "./folder-suggest";
+import { liveCameraPossible, qrCode, scanPhoto, scanWithCamera } from "./qr";
 import { group, note, row } from "./rows";
 import { showToast } from "./toast";
 import { type NoteEntry, passwordInput, revealablePasswordField, usernameHint, whenText, type View, type ViewContext } from "./views";
@@ -114,8 +115,10 @@ function badgeText(link: ShareLink): string | null {
 export function sharesView(_ctx: ViewContext): View {
   const rows = h("div", { class: "settings-rows" }, row(t("shares.title"), note(t("common.loading"))));
   const message = h("p", { class: "error", role: "alert" });
-  const shareButton = h("button", { type: "button", class: "small-button", hidden: true }, t("shares.share"));
-  const acceptButton = h("button", { type: "button", class: "small-button", hidden: true }, t("shares.accept"));
+  // Shown from the start, hidden only once the server says sharing is off: a slow or failed answer
+  // never leaves the page without them (a dialog then says what the server answers).
+  const shareButton = h("button", { type: "button", class: "small-button" }, t("shares.share"));
+  const acceptButton = h("button", { type: "button", class: "small-button" }, t("shares.accept"));
   const instanceNote = h("p", { class: "settings-intro" });
 
   async function load(): Promise<void> {
@@ -233,7 +236,7 @@ function withActions(el: HTMLElement, buttons: HTMLElement[]): HTMLElement {
 /** A folder field, with the folders of the notes suggested. */
 function folderField(value = ""): HTMLInputElement {
   const input = h("input", { type: "text", name: "folder", required: true, value, autocapitalize: "sentences", spellcheck: "false", autocomplete: "off" });
-  suggestFolders(input, api<{ notes: NoteEntry[] }>("GET", "/api/notes").then(({ notes }) => folderOptions(notes.map((n) => n.path))));
+  suggestFolders(input, api<{ notes: NoteEntry[]; folders?: string[] }>("GET", "/api/notes").then(({ notes, folders }) => folderOptions(notes.map((n) => n.path), folders)));
   return input;
 }
 
@@ -291,9 +294,17 @@ function showShareDialog(done: () => void): void {
         // No clipboard access (plain HTTP): the invitation is selected, to copy by hand.
       }
     });
+    // The same invitation as a QR code, for the other side to scan from this screen (qr.ts).
+    const qr = h("div", { class: "invitation-qr" });
+    void qrCode(invitation, t("shares.qrLabel")).then(
+      (svg) => qr.replaceChildren(svg),
+      () => qr.remove(),
+    );
     form.replaceChildren(
       dialogHead("invite-title", t("shares.invitationTitle"), () => dialog.close()),
       h("p", {}, t("shares.invitationText", { when: whenText(expiresAt) })),
+      qr,
+      h("p", { class: "muted" }, t("shares.qrHint")),
       h("div", { class: "field" }, field),
       h("div", { class: "dialog-actions" }, copy, h("button", { type: "button", class: "primary", onclick: () => dialog.close() }, t("note.done"))),
     );
@@ -312,10 +323,64 @@ function showAcceptDialog(done: () => void): void {
   const pasted = h("textarea", { rows: "4", required: true, spellcheck: "false", autocapitalize: "off", "aria-label": t("shares.invitation"), placeholder: "markling-share:…" });
   const error = h("p", { class: "error", role: "alert" });
   const next = h("button", { type: "submit", class: "primary" }, t("shares.next"));
+  // Scanning the invitation's QR code from the other side's screen: the camera live where the
+  // browser allows it (HTTPS), otherwise a photo taken with the camera app (qr.ts).
+  const scanButton = h("button", { type: "button", class: "small-button" }, t("shares.scan"));
+  const photoInput = h("input", { type: "file", accept: "image/*", capture: "environment", hidden: true });
+  const photoButton = h("button", { type: "button", class: "small-button", hidden: true, onclick: () => photoInput.click() }, t("shares.scanPhoto"));
+  const video = h("video", { class: "qr-video", "aria-label": t("shares.scanning") });
+  const stopButton = h("button", { type: "button", class: "small-button" }, t("shares.scanStop"));
+  const scanner = h("div", { class: "qr-scanner", hidden: true }, video, h("p", { class: "muted" }, t("shares.scanning")), stopButton);
+  let scan: { stop: () => void } | null = null;
+  const stopScan = () => {
+    scan?.stop();
+    scan = null;
+    scanner.hidden = true;
+    scanButton.hidden = false;
+  };
+  /** A code read: an invitation fills the field and goes on to its preview; anything else is said. */
+  const useCode = (text: string): boolean => {
+    if (!text.replace(/\s+/g, "").startsWith("markling-share:")) {
+      error.textContent = t("shares.scanNotInvitation");
+      return false;
+    }
+    error.textContent = "";
+    stopScan();
+    pasted.value = text;
+    form.requestSubmit();
+    return true;
+  };
+  scanButton.addEventListener("click", async () => {
+    error.textContent = "";
+    if (!liveCameraPossible()) return photoInput.click();
+    scanButton.hidden = true;
+    scanner.hidden = false;
+    try {
+      scan = await scanWithCamera(video, useCode);
+      if (!dialog.open) stopScan();
+    } catch {
+      // Refused, no camera, or in use elsewhere: a photo instead (a new tap, as browsers ask for one).
+      stopScan();
+      error.textContent = t("shares.scanNoCamera");
+      photoButton.hidden = false;
+    }
+  });
+  stopButton.addEventListener("click", stopScan);
+  photoInput.addEventListener("change", async () => {
+    const file = photoInput.files?.[0];
+    photoInput.value = "";
+    if (!file) return;
+    const text = await scanPhoto(file);
+    if (text) useCode(text);
+    else error.textContent = t("shares.scanNotFound");
+  });
+  dialog.addEventListener("close", stopScan);
   form.append(
     dialogHead("accept-invitation-title", t("shares.acceptTitle"), () => dialog.close()),
     h("p", { class: "muted" }, t("shares.acceptText")),
     h("div", { class: "field" }, pasted),
+    h("div", { class: "settings-actions" }, scanButton, photoButton, photoInput),
+    scanner,
     error,
     h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel")), next),
   );

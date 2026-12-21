@@ -1335,6 +1335,15 @@ const it: Translation = {
   "shares.folderHere": "Cartella qui",
   "shares.folderHereHint": "Una cartella nuova, o una che ha già delle note: alla prima sincronizzazione si uniscono a quelle condivise, ed entrambe le parti le ricevono.",
   "shares.acceptButton": "Accetta",
+  "shares.qrLabel": "L'invito come codice QR",
+  "shares.qrHint": "Oppure, uno accanto all'altro: nell'altro Markling, Accetta un invito…, poi Scansiona un codice QR, e inquadra questo codice.",
+  "shares.scan": "Scansiona un codice QR",
+  "shares.scanPhoto": "Scatta una foto",
+  "shares.scanning": "Inquadra il codice QR dell'invito, sullo schermo dell'altra parte.",
+  "shares.scanStop": "Interrompi",
+  "shares.scanNotInvitation": "Quel codice QR non è un invito di Markling.",
+  "shares.scanNoCamera": "Qui la fotocamera non si può aprire. Scatta invece una foto del codice QR.",
+  "shares.scanNotFound": "Nessun codice QR trovato in quella foto. Scattala di nuovo, più da vicino e ferma.",
 };
 
 export default it;

@@ -73,8 +73,13 @@ export function suggestFolders(input: HTMLInputElement, options: FolderOption[] 
   if (!Array.isArray(options)) options.then((o) => ((all = o), input === document.activeElement && refresh()), () => {});
   const id = `folder-suggestions-${++lists}`;
   const list = h("ul", { id, class: "suggest-list", role: "listbox", "aria-label": t("suggest.folders"), hidden: true });
-  // After the field's label, not inside it, so the suggestions are not part of its name.
-  (input.closest("label") ?? input).after(list);
+  // After the field's label, not inside it, so the suggestions are not part of its name. Placed
+  // when the list first opens: a field may be given its suggestions before it is in the page (a
+  // dialog building its form), where there is nothing yet to place it after.
+  const attach = () => {
+    if (!list.isConnected) (input.closest("label") ?? input).after(list);
+  };
+  attach();
   input.setAttribute("role", "combobox");
   input.setAttribute("aria-autocomplete", "list");
   input.setAttribute("aria-controls", id);
@@ -104,6 +109,7 @@ export function suggestFolders(input: HTMLInputElement, options: FolderOption[] 
         ),
       ),
     );
+    attach();
     list.hidden = false;
     input.setAttribute("aria-expanded", "true");
     place();

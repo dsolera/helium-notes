@@ -6253,6 +6253,40 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   margin-bottom: 1.5rem;
 }
 
+/* The invitation as a QR code: dark on white whatever the theme, as scanners need, centred. */
+.invitation-qr {
+  display: flex;
+  justify-content: center;
+  margin: 0.5rem 0;
+}
+
+.invitation-qr svg {
+  width: min(100%, 18rem);
+  height: auto;
+  border-radius: 0.5rem;
+}
+
+/* The camera while scanning an invitation's QR code. */
+.qr-scanner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.qr-scanner[hidden] {
+  display: none;
+}
+
+.qr-video {
+  width: 100%;
+  max-height: 50vh;
+  object-fit: cover;
+  background: #000;
+  border-radius: 0.5rem;
+}
+
 .invite-dialog textarea,
 .accept-invitation-dialog textarea {
   width: 100%;

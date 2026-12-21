@@ -21,7 +21,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Custom icon | `icon.svg`, `icon.png` in `/data` | Icon routes or rules change |
 | Ignored files | Dot names, the `ignore` option, its default | Skipping rules change |
 | Several people, with shared notes | `docker run`, then Compose, with a shared mount (the way on one server); owners, first start, links, backups | Anything about mounts or moves across them |
-| Shared folders between Marklings | Turning it on (`sharing.enabled`, `instance.name`), the Shared folders page, invitations (once, 24 h) and accepting, who reaches whom (the accepting side syncs), merges and conflict copies, renames, held deletions, links, Stop sharing, keys in `.auth/sharing.db` | Shared folders change |
+| Shared folders between Marklings | Turning it on (`sharing.enabled`, `instance.name`), the Shared folders page, invitations (once, 24 h, also as a QR code) and accepting (pasted or scanned), who reaches whom (the accepting side syncs), merges and conflict copies, renames, held deletions, links, Stop sharing, keys in `.auth/sharing.db` | Shared folders change |
 | Notes and editing | Edit/Done, autosave, conflicts, toolbars, moving list items, tables, Find and replace, column selection, New note, rename/move/delete, the footer (fields, links, Search, folding), printing, TOC (pinning it), code blocks, HTML tags | Editing or note-level actions change |
 | Tags and attributes | Tags, attributes, YAML frontmatter (read as attributes and tags), `location` and the `maps` option | Syntax, frontmatter or the map option changes |
 | Links and images | Table of link and embed syntax; resolution rules; zooming images and diagrams full screen | Link syntax or resolution changes |
