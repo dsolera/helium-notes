@@ -9,15 +9,15 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Section | Holds | Update when |
 |---|---|---|
 | Intro | Feature list (icons and diagrams included); links to Requirements and the decisions | A major feature lands |
-| Run Markling | Production from the published image `ghcr.io/dsolera/markling` (`latest` or a version, both platforms, releases linked); HTTPS proxy needed for the app's install, offline and notifications; the `/data` volume, Settings saving into `config.yaml`, backup by ZIP download (history and bin when ticked); Compose (`compose.image.yaml` downloaded with `curl`, variables in `.env`) and `docker run` commands | Ports, volumes, env vars, startup or the image's name change (both setups, always) |
-| Updating | Release notes and a backup first; `pull` and `up -d`, or pull, `rm` and `run` again; pinning a version and going back | How updates or the image tags work changes |
+| Run Markling | Production from the published image `ghcr.io/dsolera/markling` (`latest` or a version, both platforms, releases linked); HTTPS proxy needed for the app's install, offline and notifications; the `/data` volume, Settings saving into `config.yaml`, backup by ZIP download (history and bin when ticked); `docker run` first, then Compose as the second option (`compose.image.yaml` downloaded with `curl`, variables in `.env`) | Ports, volumes, env vars, startup or the image's name change (both setups, always) |
+| Updating | Release notes and a backup first; pull, `rm` and `run` again, or `pull` and `up -d`; pinning a version and going back | How updates or the image tags work changes |
 | First run and password | Setup code in the log; `reset-password` and `reindex` for both setups | The CLI commands change |
 | The security log | What the log records (logins, tokens, deletes for good, exports, imports), the line prefixes, a `grep` to see them | Security log lines are added or change prefix |
 | Environment variables table | `MARKLING_PORT`, `MARKLING_DATA_DIR`, `PUID`/`PGID`, `MARKLING_TRUSTED_PROXIES`, `TZ` | A variable is added or changes meaning |
 | Behind a reverse proxy | Which address to put in `MARKLING_TRUSTED_PROXIES`; a Cloudflare Tunnel's connector, pointing to docs/mcp.md for Cloudflare's settings | Client-address handling changes |
 | Custom icon | `icon.svg`, `icon.png` in `/data` | Icon routes or rules change |
 | Ignored files | Dot names, the `ignore` option, its default | Skipping rules change |
-| Several people, with shared notes | Compose and `docker run` with a shared mount (the way on one server); owners, first start, links, backups | Anything about mounts or moves across them |
+| Several people, with shared notes | `docker run`, then Compose, with a shared mount (the way on one server); owners, first start, links, backups | Anything about mounts or moves across them |
 | Shared folders between Marklings | Turning it on (`sharing.enabled`, `instance.name`), the Shared folders page, invitations (once, 24 h) and accepting, who reaches whom (the accepting side syncs), merges and conflict copies, renames, held deletions, links, Stop sharing, keys in `.auth/sharing.db` | Shared folders change |
 | Notes and editing | Edit/Done, autosave, conflicts, toolbars, moving list items, tables, Find and replace, column selection, New note, rename/move/delete, the footer (fields, links, Search, folding), printing, TOC (pinning it), code blocks, HTML tags | Editing or note-level actions change |
 | Tags and attributes | Tags, attributes, YAML frontmatter (read as attributes and tags), `location` and the `maps` option | Syntax, frontmatter or the map option changes |

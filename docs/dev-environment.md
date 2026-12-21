@@ -170,7 +170,7 @@ Both setups (Compose and plain `docker run`) are kept working for the dev server
   printf 'COPY_HOST=<nas-ip>:<port>\nCOPY_DIR=/volume1/docker/markling/images\n' > .env.copy
   ```
 - Copy an image: `scripts/copy-image.sh`. The first connection asks to confirm the NAS's host key. Then on the NAS: `sudo docker load -i /volume1/docker/markling/images/markling-latest.tar.gz` (on DSM, docker needs `sudo`).
-- Run it there with `MARKLING_IMAGE=markling:latest` (in `.env` beside `compose.image.yaml`, or the image named in `docker run`): without it, `compose.image.yaml` runs the published image, `ghcr.io/dsolera/markling:latest`, which is what production runs.
+- Run it there with `markling:latest` as the image in `docker run` (or `MARKLING_IMAGE=markling:latest` in `.env` beside `compose.image.yaml`): without it, `compose.image.yaml` runs the published image, `ghcr.io/dsolera/markling:latest`, which is what production runs.
 - Optional, to skip the password: turn on *User Home* in *Control Panel → User & Group → Advanced*, then copy the VM's key with `ssh-copy-id -p <port> <user>@<nas-ip>`. DSM ignores keys when the home folder is writable by others; if SSH still asks for the password, run `chmod 755 ~ && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys` on the NAS.
 
 ## 9. Raspberry Pi 4 (headless development host)
@@ -452,3 +452,4 @@ Claude Desktop on Windows is only the interface: in its Code tab, an SSH session
 | 2026-12-21 | The image workflow's first manual run passed and the package was made public. Added its `release` job: after the image is pushed for a tag (pushed, or a manual run on a tag), `gh release create` with the image's name and the commit subjects since the previous `v*` tag; a tag that already has a release is skipped |
 | 2026-12-21 | First tag pushed, `v0.125.2`: the workflow built and pushed the image and made the release; `docker run` of `ghcr.io/dsolera/markling:latest` works |
 | 2026-12-21 | The published image is now the default: the README's Run Markling (was Run the image) and its new Updating section use `ghcr.io/dsolera/markling` (`compose.image.yaml` downloaded with `curl`, `.env` for the variables), and `compose.image.yaml` defaults to it. A local build (section 7, the NAS staging in section 8) is run with `MARKLING_IMAGE=markling:latest` |
+| 2026-12-21 | README: `docker run` is the default way to run Markling, Docker Compose the second option, in Run Markling, Updating, Several people and running a local build |
