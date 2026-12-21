@@ -240,7 +240,7 @@ async function drain(): Promise<void> {
     setStalled(false);
     const note = { content: answer.content, version: answer.version, modified: answer.modified };
     // The copy kept for reading offline, if there is one, as the server has it now.
-    if (await keptNote(first.path)) await keepNote(first.path, note, false);
+    if (await keptNote(first.path)) await keepNote(first.path, note);
     const status = new Map(answer.results.map((r) => [r.id, r.status]));
     // A change whose item is gone is worth saying only when it was not a removal anyway.
     const notMade = batch.filter((e) => (status.get(e.id) === "gone" && e.op.op !== "remove") || status.get(e.id) === "not_found");

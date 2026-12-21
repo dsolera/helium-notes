@@ -240,6 +240,18 @@ export function taskDetails(task: TaskResult, withNote = true): HTMLElement {
 }
 
 /**
+ * Offline search (Requirements: 34): the notes among `paths` whose name (without its folder)
+ * contains `q`, ignoring case and the spaces around it; all of them when `q` is empty. By name,
+ * then folder.
+ */
+export function namesContaining(paths: readonly string[], q: string): string[] {
+  const text = q.trim().toLowerCase();
+  return paths
+    .filter((p) => noteName(p).toLowerCase().includes(text))
+    .sort((a, b) => noteName(a).localeCompare(noteName(b)) || noteFolder(a).localeCompare(noteFolder(b)));
+}
+
+/**
  * Search (Requirements: 22–23): a box at the top, results as you type. The query is kept in the
  * address (`/search?q=…`), so going back from a note shows the same results.
  */
@@ -335,37 +347,63 @@ export function searchView(ctx: ViewContext): View {
   let results: SearchResult[] = [];
   let tasks: TaskResult[] = [];
 
+  /** The server could not be reached at the last search: the notes on the device are filtered at once. */
+  let offline = false;
+
   /**
    * Offline (Requirements: 34): searching needs the server's index, so the notes this device can
-   * show are listed instead, whatever was typed: those created offline and not sent yet, then
-   * those kept, the most recently opened first. Each opens as offline (note-view.ts).
+   * show are listed instead, those whose name contains what was typed (all of them for nothing
+   * typed), by name: those created offline and not sent yet first, then those kept. Each opens as
+   * offline (note-view.ts).
    */
-  async function showKept(id: number): Promise<void> {
+  async function showKept(id: number, q: string): Promise<void> {
     const [kept, index] = await Promise.all([keptNotes(), keptIndex()]);
     if (id !== latest) return;
-    const created = drafts.paths().filter((p) => drafts.get(p)?.base === null && !index.notes.includes(p));
+    offline = true;
+    const keptPaths = kept.map((n) => n.path);
+    const known = new Set([...index.notes, ...keptPaths]);
+    const created = namesContaining(
+      drafts.paths().filter((p) => drafts.get(p)?.base === null && !known.has(p)),
+      q,
+    );
+    const found = namesContaining(keptPaths, q);
     results = [];
     tasks = [];
     list.replaceChildren();
     taskList.replaceChildren();
     fileList.replaceChildren();
     filesTitle.hidden = true;
-    showMore.hidden = true;
     help.hidden = true;
+    showMore.hidden = found.length <= shown || shown >= MAX_SHOWN;
     status.classList.remove("error");
-    status.textContent = kept.length || created.length ? t("search.offlineKept") : t("search.offlineNone");
+    const text = q.trim();
+    status.textContent =
+      keptPaths.length === 0 && created.length === 0 && !text
+        ? t("search.offlineNone")
+        : found.length === 0 && created.length === 0
+          ? t("search.offlineNoMatch", { text })
+          : text
+            ? t("search.offlineMatching", { text })
+            : t("search.offlineKept");
     keptList.replaceChildren(
       ...(created.length
         ? [h("ul", { class: "item-list" }, ...created.map((p) => noteItem({ path: p, name: noteName(p), folder: noteFolder(p) }, [document.createTextNode(t("search.createdOffline"))])))]
         : []),
-      ...(kept.length ? [keptNotesList(kept)] : []),
+      ...(found.length ? [keptNotesList(found.slice(0, shown))] : []),
     );
     keptList.hidden = false;
   }
 
+  /** Online again: the notes on the device make way for the results. */
+  function online(): void {
+    offline = false;
+    keptList.hidden = true;
+  }
+
   async function run(q: string): Promise<void> {
     const id = ++latest;
-    keptList.hidden = true;
+    // Offline at the last search: the device's notes at once, while the server is asked again.
+    if (offline) void showKept(id, q);
     const more = shown > PAGE ? `&n=${shown}` : "";
     history.replaceState(null, "", q.trim() ? `/search?q=${encodeURIComponent(q)}${sortParam}${more}` : "/search");
     if (!q.trim()) {
@@ -376,8 +414,10 @@ export function searchView(ctx: ViewContext): View {
       fileList.replaceChildren();
       filesTitle.hidden = true;
       showMore.hidden = true;
-      status.textContent = "";
-      help.hidden = false;
+      if (!offline) {
+        status.textContent = "";
+        help.hidden = false;
+      }
       // The examples of the last visit at once (none the first time), then today's.
       if (lastExamples) showExamples(lastExamples);
       try {
@@ -385,9 +425,15 @@ export function searchView(ctx: ViewContext): View {
         if (id !== latest) return;
         lastExamples = body.examples ?? null;
       } catch (err) {
-        if (err instanceof NetworkError) return showKept(id);
+        if (err instanceof NetworkError) return showKept(id, q);
       }
-      if (id === latest) showExamples(lastExamples);
+      if (id !== latest) return;
+      if (offline) {
+        online();
+        status.textContent = "";
+        help.hidden = false;
+      }
+      showExamples(lastExamples);
       return;
     }
     help.hidden = true;
@@ -400,6 +446,7 @@ export function searchView(ctx: ViewContext): View {
       if (id !== latest) return;
       const body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(sent)}&limit=${shown}${sortParam}`);
       if (id !== latest) return;
+      online();
       results = body.results;
       tasks = body.tasks;
       list.replaceChildren(...results.map((r) => noteItem(r, markedText(r.snippet), r.line ?? undefined)));
@@ -417,7 +464,8 @@ export function searchView(ctx: ViewContext): View {
       status.classList.remove("error");
     } catch (err) {
       if (id !== latest) return;
-      if (err instanceof NetworkError) return showKept(id);
+      if (err instanceof NetworkError) return showKept(id, q);
+      online();
       showMore.hidden = true;
       status.textContent = errorMessage(err);
       status.classList.add("error");
@@ -433,7 +481,7 @@ export function searchView(ctx: ViewContext): View {
 
   /**
    * Enter: on a phone, closes the keyboard so the results can be seen; with a mouse and
-   * keyboard, opens the first note (or the first task's note).
+   * keyboard, opens the first note (or the first task's note; offline, the first note listed).
    */
   function submit(): void {
     if (timer) clearTimeout(timer);
@@ -442,6 +490,7 @@ export function searchView(ctx: ViewContext): View {
       void run(input.value);
     } else if (results[0]) ctx.navigate(noteUrl(results[0].path) + lineAnchor(results[0].line ?? undefined));
     else if (tasks[0]) ctx.navigate(noteUrl(tasks[0].path) + lineAnchor(tasks[0].line));
+    else if (offline && !keptList.hidden && keptList.querySelector("a")) ctx.navigate(keptList.querySelector("a")!.getAttribute("href")!);
     else void run(input.value);
   }
 

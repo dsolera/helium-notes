@@ -112,6 +112,25 @@ describe("notes", () => {
     expect(note.modified).toBe((await stat(join(dataDir, "notes", "Projects", "Garden plan.md"))).mtimeMs);
   });
 
+  test("reads several notes at once, leaving out those not there and paths outside", async () => {
+    const post = (body: unknown) =>
+      api.fetch(
+        new Request("http://markling.test/api/notes/contents", { method: "POST", headers: { Cookie: cookie, "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+        {},
+      );
+    const res = await post({ paths: ["Projects/Garden plan", "Missing", "escape", "../config", ".hidden"] });
+    expect(res.status).toBe(200);
+    const { notes } = (await res.json()) as { notes: { path: string; content: string; version: string; modified: number }[] };
+    expect(notes.map((n) => n.path)).toEqual(["Projects/Garden plan"]);
+    expect(notes[0]!.content).toStartWith("# Garden plan\n");
+    expect(notes[0]!.version).toBe(noteVersion(notes[0]!.content));
+    expect(notes[0]!.modified).toBe((await stat(join(dataDir, "notes", "Projects", "Garden plan.md"))).mtimeMs);
+    expect(JSON.stringify(notes)).not.toContain(OUTSIDE);
+    expect((await post({ paths: "Home" })).status).toBe(400);
+    expect((await post({ paths: [1] })).status).toBe(400);
+    expect((await post({ paths: Array.from({ length: 201 }, () => "Home") })).status).toBe(400);
+  });
+
   test("a missing note is 404", async () => {
     expect((await get(`/api/note?path=${q("Reading list")}`)).status).toBe(404);
     expect((await get("/api/note")).status).toBe(404);
@@ -606,6 +625,7 @@ describe("journal", () => {
 describe("without a session", () => {
   test.each([
     "/api/notes",
+    "/api/notes/contents",
     `/api/note?path=${q("Welcome")}`,
     `/api/file?path=${q("Attachments/hills-at-sunset.png")}`,
     "/api/templates",

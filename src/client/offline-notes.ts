@@ -1,13 +1,11 @@
 /**
- * Notes kept on this device for reading offline (Requirements: 34). Each note opened (or saved)
- * online is kept with its version; when the server cannot be reached, the kept copy is shown,
- * read only (offline-note-view.ts). The last list of notes and files is kept too, so links in a
- * kept note resolve as they did online.
+ * Every note kept on this device, for reading and editing offline (Requirements: 34). The sync
+ * (note-sync.ts) keeps the copies as the server has them, comparing when each note last changed
+ * against the notes list; each note opened or saved online is kept with its version at once too.
+ * When the server cannot be reached, the kept copy is shown (offline-note-view.ts). The last list
+ * of notes and files is kept too, so links in a kept note resolve as they did online.
  *
- * Two parts, apart on purpose: the store (IndexedDB here, in memory in tests) holds whatever it
- * is given; the policy (`RECENT`) decides how much stays, the most recently opened notes up to a
- * limit. Full offline reading later would keep every note through the same store, with a sync
- * comparing versions against the notes list, and no limit (decisions.md, Reading offline).
+ * The store (IndexedDB here, in memory in tests) holds whatever it is given.
  *
  * Written by the page, never by the service worker, which keeps no `/api` answer (decisions.md,
  * Installable app). IndexedDB is cleared by the session wipe (wipe.ts, Requirements: 39).
@@ -19,10 +17,8 @@ export interface KeptNote {
   version: string;
   /** When the file last changed, in ms, as the server said. */
   modified?: number;
-  /** When this copy was last known to match the server (loaded or saved), in ms. */
+  /** When this copy was last known to match the server (loaded, saved or synced), in ms. */
   kept: number;
-  /** When the note was last opened on this device, in ms: the most recent ones stay. */
-  opened: number;
 }
 
 /** The notes and files in the notes folder when last listed online, to resolve links offline. */
@@ -57,37 +53,6 @@ export interface NoteStore {
   putWidgets(widgets: KeptWidgets): Promise<void>;
 }
 
-/** How much is kept: at most this many notes and this much text; null for no limit. */
-export interface KeepLimits {
-  maxNotes: number | null;
-  /** In UTF-16 code units, about bytes for most text. */
-  maxSize: number | null;
-}
-
-/** Minimal offline reading: the 50 notes opened last, 5 MB of text at most. */
-export const RECENT: KeepLimits = { maxNotes: 50, maxSize: 5_000_000 };
-
-/**
- * The notes to drop so the rest fit `limits`: the least recently opened first. `keep` (the note
- * just kept) is never dropped, even if it alone is over the limit.
- */
-export function toDrop(notes: readonly Pick<KeptNote, "path" | "content" | "opened">[], limits: KeepLimits, keep?: string): string[] {
-  const newest = [...notes].sort((a, b) => b.opened - a.opened);
-  let count = 0;
-  let size = 0;
-  const drop: string[] = [];
-  for (const n of newest) {
-    const fits =
-      n.path === keep ||
-      ((limits.maxNotes === null || count < limits.maxNotes) && (limits.maxSize === null || size + n.content.length <= limits.maxSize));
-    if (fits) {
-      count++;
-      size += n.content.length;
-    } else drop.push(n.path);
-  }
-  return drop;
-}
-
 /**
  * The notes kept or read during this visit, and the last list, in memory: a note shown again is
  * drawn from them in the same frame (note-view.ts), without waiting for IndexedDB. Only what the
@@ -113,27 +78,80 @@ export function clearRecentNotes(): void {
   templatesNow = null;
 }
 
-/**
- * Keeps `note` (just loaded or saved). `opened` marks it as opened now, which puts it first;
- * a save keeps when it was opened. Then drops what is over the limits.
- */
+/** Keeps `note` (just loaded or saved), as the server has it. */
 export async function keepNote(
   path: string,
   note: { content: string; version: string; modified?: number },
-  opened: boolean,
   store: NoteStore = defaultStore(),
-  limits: KeepLimits = RECENT,
   now = Date.now(),
 ): Promise<void> {
-  const before = opened ? null : await store.get(path);
-  const kept = { path, content: note.content, version: note.version, modified: note.modified, kept: now, opened: opened ? now : (before?.opened ?? now) };
+  const kept = { path, content: note.content, version: note.version, modified: note.modified, kept: now };
   recent.set(path, kept);
   await store.put(kept);
-  const drop = toDrop(await store.all(), limits, path);
-  if (drop.length) {
-    drop.forEach((p) => recent.delete(p));
-    await store.remove(drop);
+}
+
+/** A note as the notes list gives it: its path and when it last changed, in ms. */
+export interface ListedNote {
+  path: string;
+  modified: number;
+}
+
+/** A note as the server answers it, to keep. */
+export interface ServerNote {
+  path: string;
+  content: string;
+  version: string;
+  modified: number;
+}
+
+/**
+ * What a sync does to the kept notes, given the notes list: the notes to fetch (not kept, or
+ * changed since kept) and those to forget (no longer on the server).
+ */
+export function syncPlan(listed: readonly ListedNote[], kept: readonly Pick<KeptNote, "path" | "modified">[]): { fetch: string[]; forget: string[] } {
+  const keptBy = new Map(kept.map((n) => [n.path, n.modified]));
+  const listedPaths = new Set(listed.map((n) => n.path));
+  return {
+    fetch: listed.filter((n) => keptBy.get(n.path) !== n.modified).map((n) => n.path),
+    forget: kept.filter((n) => !listedPaths.has(n.path)).map((n) => n.path),
+  };
+}
+
+/** How many notes a sync asks for at once (the server takes at most 200). */
+export const SYNC_BATCH = 100;
+
+/**
+ * Brings the kept notes in line with the server's (Requirements: 34): keeps the notes list, forgets
+ * the notes no longer there and fetches those not kept or changed since (`fetchNotes`, a batch at
+ * a time). A copy kept meanwhile by an open or a save (newer than the sync's start) is left as it
+ * is. Answers how many notes were fetched.
+ */
+export async function syncKeptNotes(
+  listed: readonly ListedNote[],
+  files: string[],
+  fetchNotes: (paths: string[]) => Promise<ServerNote[]>,
+  store: NoteStore = defaultStore(),
+  now = () => Date.now(),
+): Promise<number> {
+  const started = now();
+  await keepIndex(listed.map((n) => n.path), files, store, started);
+  const { fetch, forget } = syncPlan(listed, await store.all());
+  if (forget.length) {
+    forget.forEach((p) => recent.delete(p));
+    await store.remove(forget);
   }
+  let fetched = 0;
+  for (let i = 0; i < fetch.length; i += SYNC_BATCH) {
+    for (const note of await fetchNotes(fetch.slice(i, i + SYNC_BATCH))) {
+      const current = await store.get(note.path);
+      if (current && current.kept > started) continue;
+      const kept: KeptNote = { path: note.path, content: note.content, version: note.version, modified: note.modified, kept: now() };
+      if (recent.has(note.path)) recent.set(note.path, kept);
+      await store.put(kept);
+      fetched++;
+    }
+  }
+  return fetched;
 }
 
 /** Forgets a note: deleted, discarded, or no longer on the server. */
@@ -173,9 +191,9 @@ export async function keptNote(path: string, store: NoteStore = defaultStore()):
   return note;
 }
 
-/** The kept notes, the most recently opened first. */
+/** The kept notes, by path. */
 export async function keptNotes(store: NoteStore = defaultStore()): Promise<KeptNote[]> {
-  return (await store.all()).sort((a, b) => b.opened - a.opened);
+  return (await store.all()).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
 /** The kept list of notes and files; without one, the kept notes alone. */

@@ -403,7 +403,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       const sameAsKept = provisional !== null && loaded?.version === provisional && sameList(notes, list.notes.map((n) => n.path)) && sameList(filePaths, list.files ?? []);
       if (!sameAsKept) provisional = null;
       // Kept as the server has it; drawn with the list changes made here and not sent yet.
-      void (loaded ? keepNote(path, loaded, true) : forgetNote(path));
+      void (loaded ? keepNote(path, loaded) : forgetNote(path));
       note = loaded && queuedListOps(path) ? { ...loaded, content: withQueuedListOps((listParser ??= createParser()), path, loaded.content) } : loaded;
       notes = list.notes.map((n) => n.path);
       filePaths = list.files ?? [];
@@ -559,7 +559,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         const { version, modified } = await api<{ version: string; modified?: number }>("PUT", `/api/note?path=${enc}`, { content: homeContent(), base: null });
         if (closed) return;
         note = { content: homeContent(), version, modified };
-        void keepNote(path, note, true);
+        void keepNote(path, note);
         if (!notes.includes(path)) notes = [...notes, path];
         showView();
       } catch (err) {
@@ -1279,7 +1279,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (editor || closed) return;
     try {
       const latest = await api<Note>("GET", `/api/note?path=${enc}`);
-      void keepNote(path, latest, false);
+      void keepNote(path, latest);
       if (editor || closed) return;
       const y = window.scrollY;
       note = queuedListOps(path) ? { ...latest, content: withQueuedListOps((listParser ??= createParser()), path, latest.content) } : latest;
@@ -1306,7 +1306,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       // In progress or cancelled before: drawn differently, so drawn again (as for a done date).
       const boxOnly = !box.dataset.state && next === setTask(note.content, Number(box.dataset.line), box.checked);
       note = { content: next, version, modified };
-      void keepNote(path, note, false);
+      void keepNote(path, note);
       if (boxOnly) {
         // The note's own widgets may list this task: show them as saved (the index already is).
         fillWidgets(article, widgetOptions);
@@ -1336,7 +1336,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       lastSaved = saved.modified ?? Date.now();
       // The server answered: no longer the copy kept offline (attaching works again).
       offline = false;
-      void keepNote(path, { content: text, version: saved.version, modified: saved.modified }, false);
+      void keepNote(path, { content: text, version: saved.version, modified: saved.modified });
       return saved;
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {

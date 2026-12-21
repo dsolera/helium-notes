@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { searchExamples } from "./search-view";
+import { namesContaining, searchExamples } from "./search-view";
 
 describe("searchExamples", () => {
   test("made-up ones until the notes have their own", () => {
@@ -38,5 +38,19 @@ describe("searchExamples", () => {
       "(#garden with:Anna) OR #work",
       "is:open due<=today+7 OR is:doing",
     ]);
+  });
+});
+
+describe("namesContaining, Search offline", () => {
+  const paths = ["Projects/Garden plan", "Work/Plan", "Recipes/Pasta", "Plants", "Garden/Notes"];
+
+  test("the notes whose name contains the text, ignoring case and its folder, by name then folder", () => {
+    expect(namesContaining(paths, " PLAN ")).toEqual(["Projects/Garden plan", "Work/Plan", "Plants"]);
+    expect(namesContaining(paths, "garden")).toEqual(["Projects/Garden plan"]);
+    expect(namesContaining(paths, "xyz")).toEqual([]);
+  });
+
+  test("every note, by name, when nothing is typed", () => {
+    expect(namesContaining(paths, "")).toEqual(["Projects/Garden plan", "Garden/Notes", "Recipes/Pasta", "Work/Plan", "Plants"]);
   });
 });

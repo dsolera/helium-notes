@@ -172,5 +172,5 @@ export function adoptQuickNotes(store: DraftStore = noteDrafts, storage: Pick<St
 async function done(store: DraftStore, path: string, sent: string, content: string, saved: { version: string; modified?: number }): Promise<void> {
   // Edited again meanwhile in an editor opened here: its saver takes over.
   if (store.get(path)?.content === sent) store.remove(path);
-  if (await keptNote(path)) await keepNote(path, { content, version: saved.version, modified: saved.modified }, false);
+  if (await keptNote(path)) await keepNote(path, { content, version: saved.version, modified: saved.modified });
 }

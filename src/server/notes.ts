@@ -83,6 +83,9 @@ function answer<T extends { ok: true }>(c: Context<AuthEnv>, result: T, status: 
   return c.json(body, status);
 }
 
+/** The most notes asked for at once (POST /api/notes/contents). */
+export const MAX_CONTENTS_PATHS = 200;
+
 /** The most list changes sent at once (POST /api/note/list with `ops`). */
 const MAX_LIST_CHANGES = 500;
 
@@ -115,6 +118,25 @@ export function notesRoutes(store: NoteStore) {
     const { notes, files } = await store.list();
     const entries: NoteEntry[] = notes.map((n) => ({ path: n.path, modified: n.mtime }));
     return c.json({ notes: entries, files: files.map((f) => f.path) });
+  });
+
+  /**
+   * `POST /api/notes/contents` with `{paths}`: several notes at once (`{notes: [{path, content,
+   * version, modified}]}`, those not there left out), for the app to keep every note on the
+   * device (Requirements: 34). At most MAX_CONTENTS_PATHS paths a request.
+   */
+  r.post("/notes/contents", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { paths?: unknown } | null;
+    const paths = body?.paths;
+    if (!Array.isArray(paths) || paths.length > MAX_CONTENTS_PATHS || !paths.every((p) => typeof p === "string")) {
+      return c.json({ error: "invalid_request" }, 400);
+    }
+    const notes = [];
+    for (const path of paths as string[]) {
+      const note = await store.read(path);
+      if (note.ok) notes.push({ path: note.path, content: note.content, version: note.version, modified: note.modified });
+    }
+    return c.json({ notes }, 200, { "Cache-Control": "no-store" });
   });
 
   /**

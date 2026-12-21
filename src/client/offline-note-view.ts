@@ -2,10 +2,9 @@
  * Notes offline (Requirements: 34): a note kept on this device (offline-notes.ts), shown by the
  * note view when the server cannot be reached (note-view.ts, which also edits it), its list blocks
  * changed in place, their changes waiting on the device until they can be sent (list-outbox.ts,
- * Requirements: 49), and the list of the notes kept.
+ * Requirements: 49), and the notes kept, for Search offline (search-view.ts).
  */
 import { t } from "../shared/i18n";
-import { dialogHead } from "./dialog-head";
 import { addCopyButtons } from "./code-copy";
 import { zoomableImages } from "./zoom";
 import { drawDiagramsWhenOn } from "./diagram-switch";
@@ -15,7 +14,7 @@ import { changedWhen } from "./changed-when";
 import { h } from "./dom";
 import { noteFolder, noteName } from "../shared/links";
 import { createRenderer } from "./markdown";
-import { keptIndex, keptNote, keptNotes, type KeptNote } from "./offline-notes";
+import { keptIndex, keptNote, keptNotes } from "./offline-notes";
 import { drafts } from "./drafts";
 import { HOME_PATH } from "../shared/home";
 import { drawListWidget, fillWidgets, type WidgetOptions } from "./widget-view";
@@ -103,7 +102,6 @@ export async function keptNoteBody(path: string, retry: () => void): Promise<HTM
       { class: "offline-strip", role: "status", title: t("offline.stripTitle") },
       h("p", {}, t("offline.strip", { when: changedWhen(note.kept) })),
       h("button", { type: "button", onclick: retry }, t("offline.retry")),
-      h("button", { type: "button", onclick: () => void showKeptNotesDialog(path) }, t("offline.others")),
     ),
     h("div", { class: "note-body" }, article),
   );
@@ -122,20 +120,14 @@ function safeDecode(text: string): string {
   }
 }
 
-/** The notes kept on this device, the most recently opened first, each a link to it. */
-export function keptNotesList(notes: readonly KeptNote[], except?: string): HTMLElement {
-  return h(
-    "ul",
-    { class: "item-list" },
-    ...notes
-      .filter((n) => n.path !== except)
-      .map((n) => noteItem({ path: n.path, name: noteName(n.path), folder: noteFolder(n.path) }, [document.createTextNode(t("offline.kept", { when: changedWhen(n.kept) }))])),
-  );
+/** Notes kept on this device (paths), each a link to it, with its folder. */
+export function keptNotesList(paths: readonly string[]): HTMLElement {
+  return h("ul", { class: "item-list" }, ...paths.map((p) => noteItem({ path: p, name: noteName(p), folder: noteFolder(p) }, [])));
 }
 
 /**
- * The section of the "Cannot connect" screen listing the notes this device can show offline;
- * filled once read, and left out when there are none.
+ * The section of the "Cannot connect" screen saying how many notes this device can show offline,
+ * with a link to Search, which finds them by name; filled once read, and left out when there are none.
  */
 export function keptNotesSection(): HTMLElement {
   const section = h("section", { class: "card kept-notes", hidden: true });
@@ -143,30 +135,10 @@ export function keptNotesSection(): HTMLElement {
     if (!notes.length) return;
     section.replaceChildren(
       h("h2", {}, t("offline.notes")),
-      h("p", { class: "muted" }, t("offline.notesHint")),
-      keptNotesList(notes),
+      h("p", { class: "muted" }, t("offline.notesHint", { count: notes.length })),
+      h("a", { href: "/search", "data-nav": true }, t("offline.searchKept")),
     );
     section.hidden = false;
   });
   return section;
-}
-
-/** The other notes kept on this device, in a dialog, from an offline note. */
-async function showKeptNotesDialog(current: string): Promise<void> {
-  if (document.querySelector(".kept-notes-dialog")) return;
-  const notes = await keptNotes();
-  const others = notes.filter((n) => n.path !== current);
-  const dialog = h(
-    "dialog",
-    { class: "dialog kept-notes-dialog", "aria-labelledby": "kept-notes-title" },
-    dialogHead("kept-notes-title", t("offline.notes"), () => dialog.close()),
-    others.length ? keptNotesList(others) : h("p", { class: "muted" }, t("offline.noOthers")),
-  );
-  // A note opened from the list replaces this screen.
-  dialog.addEventListener("click", (e) => {
-    if ((e.target as Element | null)?.closest?.("a[data-nav]")) dialog.close();
-  });
-  dialog.addEventListener("close", () => dialog.remove());
-  document.body.append(dialog);
-  dialog.showModal();
 }

@@ -14,6 +14,7 @@ import { installPrint } from "./print";
 import { journalView } from "./journal-view";
 import { watchKeyboard } from "./keyboard";
 import { keepTemplatesOffline, showNewNoteDialog } from "./new-note";
+import { syncNotesOffline } from "./note-sync";
 import { noteView } from "./note-view";
 import { watchNoteDrops } from "./note-drop";
 import { offlineView } from "./offline-view";
@@ -276,7 +277,7 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
     }
     // A note this device kept is shown, to read and edit (the note view finds the server gone
     // and shows its copy), and a note created offline or a new one opens in the editor
-    // (offlineNoteState); Search lists the notes kept; anything else is "Cannot connect".
+    // (offlineNoteState); Search lists the notes kept, by name; anything else is "Cannot connect".
     const retry = () => start({ onlyIfEnded: true });
     const known = notice === null && wasSignedIn();
     const notePath = known ? routeNotePath() : null;
@@ -302,6 +303,8 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
     // The templates' text, to create notes offline (new-note.ts): asked again at once when back
     // online, since they may have changed elsewhere meanwhile.
     keepTemplatesOffline(wentOffline);
+    // Every note, kept on this device as the server has it (note-sync.ts): at once when back online.
+    syncNotesOffline(wentOffline);
     wentOffline = false;
     // Whether the journal is on (config.yaml may have changed): shows or hides Today and Journal.
     void journalInfo();

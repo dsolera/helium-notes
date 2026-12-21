@@ -25,18 +25,10 @@ describe("widgets' last results", () => {
 
   test("dropped with their note", async () => {
     const store = memoryStore();
-    await keepNote("Home", { content: "x", version: "1" }, true, store);
+    await keepNote("Home", { content: "x", version: "1" }, store);
     keepWidget("Home", "a", 1, store);
     await forgetNote("Home", store);
     expect(await keptWidgets("Home", store)).toBeNull();
-  });
-
-  test("dropped with a note the limits drop", async () => {
-    const store = memoryStore();
-    await keepNote("Old", { content: "x", version: "1" }, true, store, { maxNotes: 1, maxSize: null }, 1);
-    keepWidget("Old", "a", 1, store);
-    await keepNote("New", { content: "y", version: "1" }, true, store, { maxNotes: 1, maxSize: null }, 2);
-    expect(await keptWidgets("Old", store)).toBeNull();
   });
 
   test("widgets no longer in the note are forgotten with the next results kept", async () => {
