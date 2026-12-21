@@ -4106,6 +4106,19 @@ details[open] > summary > .fold-chevron,
   background: rgb(0 0 0 / 0.4);
 }
 
+/*
+ * On touch screens, the page under a modal dialog does not scroll. Otherwise a tap on a dialog
+ * that does not scroll itself, moving the finger a little, scrolls the page instead: Firefox for
+ * Android then brings back the toolbar it hid while scrolling down, the dialog moves up with the
+ * page's bottom, and the tap is lost (Cancel in a history version's Delete sheet needed a second
+ * tap). Not with a mouse: hiding the page's scrollbar would shift it sideways.
+ */
+@media (pointer: coarse) {
+  :root:has(dialog:modal) {
+    overflow: hidden;
+  }
+}
+
 .dialog h2 {
   margin: 0 0 0.75rem;
   font-size: 1.125rem;
