@@ -584,7 +584,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     const when = formatDate(draft.updated, { time: "minutes" });
     message(t("note.draftFound", { when }), [
       [
-        t("note.draftRestore"),
+        t("note.draftKeepEditing"),
         () => {
           banner.replaceChildren();
           // Same version as on the server: saving them is safe. Otherwise the save reports a conflict.
