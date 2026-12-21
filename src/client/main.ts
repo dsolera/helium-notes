@@ -33,6 +33,7 @@ import { accountView, loginView, setupView, type View, type ViewContext } from "
 import { STORAGE_PAGE, storageView } from "./storage-view";
 import { SHARES_PAGE, sharesView } from "./shares-view";
 import { wipeLocalData } from "./wipe";
+import { isDemo, removeServiceWorkers, setDemo } from "./demo";
 import { adoptQuickNotes, onDraftsSent, sendDrafts } from "./draft-sync";
 import { offlineNoteState } from "./offline-note-view";
 import { showToast } from "./toast";
@@ -186,12 +187,20 @@ function render(view: View, signedIn: boolean, offline = false): void {
         onToday: () => void openToday(ctx),
         offline,
       }),
-      h("main", { class: "content" }, syncBanners, view.content),
+      h("main", { class: "content" }, signedIn && isDemo() && demoBanner(), syncBanners, view.content),
       (signedIn || offline) && bottomBar({ onNewNote: () => showNewNoteDialog(ctx), onToday: () => void openToday(ctx), offline: !signedIn }),
     ),
   );
   reflectDue();
 }
+
+/** Above every screen of a demo (Requirements: 56): what it is, and that nothing written in it is private. */
+function demoBanner(): HTMLElement {
+  return h("p", { class: "demo-banner", role: "note" }, t("demo.banner"));
+}
+
+/** Pages a demo has no use for (Requirements: 56): they open Home instead. */
+const NOT_IN_DEMO = new Set(["/settings/account", STORAGE_PAGE, SHARES_PAGE, AUTHORIZE_PAGE]);
 
 /** Pages that moved: their old address, kept working for bookmarks and the installed app. */
 const MOVED: Record<string, string> = { "/settings/journal": JOURNAL_PAGE };
@@ -199,6 +208,7 @@ const MOVED: Record<string, string> = { "/settings/journal": JOURNAL_PAGE };
 function showRoute(): void {
   const moved = MOVED[location.pathname];
   if (moved) history.replaceState(history.state, "", moved + location.search + location.hash);
+  if (isDemo() && NOT_IN_DEMO.has(location.pathname)) history.replaceState(history.state, "", "/");
   const notePath = notePathFromUrl(location.pathname);
   if (notePath !== null) render(noteView(notePath, ctx), true);
   else render(routes[location.pathname]?.(ctx) ?? noteView(HOME_PATH, ctx), true);
@@ -260,8 +270,9 @@ window.addEventListener("offline", () => (wentOffline = true));
 async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
   const startedAt = options.onlyIfEnded ? starts : ++starts;
   let state: string;
+  let demo: boolean | undefined;
   try {
-    ({ state } = await api<{ state: string }>("GET", "/api/auth/status"));
+    ({ state, demo } = await api<{ state: string; demo?: boolean }>("GET", "/api/auth/status"));
   } catch (err) {
     // Offline: keep what is on screen (and on the device); it is checked again once back online
     // (Requirements: 34).
@@ -292,9 +303,12 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
     return;
   }
 
+  setDemo(demo === true);
   if (state === "authenticated") {
     markSignedIn();
-    registerServiceWorker();
+    // A demo cannot be installed (Requirements: 56).
+    if (isDemo()) removeServiceWorkers();
+    else registerServiceWorker();
     // Back online while editing a note opened offline: the editor stays (its saver sends the edits).
     if (!options.onlyIfEnded || (!signedIn && !current?.busy?.())) showRoute();
     signedIn = true;

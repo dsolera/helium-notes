@@ -92,6 +92,33 @@ docker exec markling /app/markling reindex
 docker compose -f compose.image.yaml exec markling /app/markling reindex
 ```
 
+### A public demo
+
+Markling can run as a demo anyone can try without an account. Give it a data folder of its own, empty but for a `config.yaml` turning the demo on (the options below also show diagrams, math and the journal, which the samples use):
+
+```sh
+mkdir -p /path/to/demo
+printf 'demo:\n  enabled: true\njournal:\n  folder: Journal\nmermaid:\n  enabled: true\nmath:\n  enabled: true\n' > /path/to/demo/config.yaml
+docker run -d --name markling-demo --restart unless-stopped \
+  -p 3000:3000 \
+  -v /path/to/demo:/data \
+  ghcr.io/dsolera/markling:latest
+```
+
+With Docker Compose, the same `config.yaml` in the folder `MARKLING_DATA` names (`./data` by default), then `docker compose -f compose.image.yaml up -d`.
+
+At its first start the demo fills the folder with the sample notes and templates and marks it as a demo's (`/data/.demo`). From then on:
+
+* **Visitors are logged in without a password**, each with a session of their own; there is no setup code, login, logout or password.
+* **Off:** the Account and Storage pages (devices, tokens, download, import), importing a ZIP file, agent access and the REST API, shared folders, notifications and installing the app, whatever `config.yaml` says. Their addresses answer 403 `demo`.
+* **Settings** that apply to every visitor are shown but cannot be changed; the theme and the text size, which are the device's own, still can.
+* **A storage limit** of 100 MB applies unless `storage.limit` sets another.
+* **A banner** on every screen says it is a demo, that anyone can read and change the notes, and that they may be reset.
+
+`demo.enabled` is set in `config.yaml` only and read at startup: restart after changing it. It never takes a data folder holding notes it did not put there: the log then says the demo stays off, and nothing is changed, so the line cannot open your own notes to anyone by mistake.
+
+Markling does not reset a demo by itself. To bring the samples back, delete the notes folder (or the whole data folder, keeping `config.yaml`) and restart the container, from a scheduled job for instance; with temporary storage, every restart does it.
+
 ### The security log
 
 The same log records what matters to follow a break-in, a lost device or lost notes, each line with the device (as the Account page names it) and the client address:
@@ -661,7 +688,7 @@ docker exec markling-dev bun run reindex
 mkdir -p data/notes && cp -r --update=none samples/notes/. data/notes/
 ```
 
-The tests use the same notes as fixtures. Keep them in the repository; add to them when a feature needs an example.
+The tests use the same notes as fixtures, and a [public demo](#a-public-demo) starts with them and the sample templates, embedded in the executable ([src/server/demo-samples.ts](src/server/demo-samples.ts): a file added to `samples/` is listed there too, or a test fails). Keep them in the repository; add to them when a feature needs an example.
 
 [samples/templates/](samples/templates) holds example note templates, to copy into the data folder the same way:
 

@@ -1,6 +1,9 @@
 import { Auth, passwordFile } from "./auth/auth";
+import { DEMO_SESSION_IDLE_MS } from "./auth/sessions";
 import { PasswordStore } from "./auth/password";
 import { loadConfig } from "./config";
+import { startDemo } from "./demo";
+import { parseConfig, readConfigText } from "./settings";
 import { Notifier } from "./push";
 import { deleteIndexFiles, INDEX_FILE, NoteIndex } from "./search-index";
 import { startServer } from "./server";
@@ -35,6 +38,11 @@ async function resetPassword(): Promise<never> {
 }
 
 async function main(): Promise<void> {
+  // A public demo (demo.ts): decided before the folder is set up, which it may fill with the samples.
+  const demo = await startDemo(config.dataDir, parseConfig(await readConfigText(config.dataDir)).options["demo.enabled"].value).catch((err: Error) => {
+    console.error(`Demo: cannot fill the data folder with the sample notes (${err.message}); the demo stays off`);
+    return false;
+  });
   await ensureDataDirs(config.dataDir).catch((err: NodeJS.ErrnoException) => {
     if (err.code !== "EACCES" && err.code !== "EPERM") throw err;
     // Usually a folder Docker created as root for the bind mount: say how to fix it, not just EACCES.
@@ -52,8 +60,9 @@ async function main(): Promise<void> {
     process.exit(1);
   });
 
-  const auth = await Auth.open({ dataDir: config.dataDir });
-  setInterval(() => auth.sessions.prune(), 60 * 60 * 1000).unref();
+  const auth = await Auth.open({ dataDir: config.dataDir, demo });
+  // A demo's visitors' sessions go after a day unused, not a month (Requirements: 56).
+  setInterval(() => auth.sessions.prune(demo ? DEMO_SESSION_IDLE_MS : undefined), 60 * 60 * 1000).unref();
 
   // Built or brought up to date in the background: the server answers meanwhile. In development,
   // `bun --hot` runs this again on every change: the previous index (its watcher) is closed first.

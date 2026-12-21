@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { t } from "../shared/i18n";
 import { serviceWorker } from "../client/sw";
 import type { Config } from "./config";
+import { isDemo } from "./settings";
 import { FONT_PATHS } from "./fonts";
 import { manifestIcons } from "./icon";
 
@@ -54,15 +55,23 @@ export async function manifest(dataDir: string) {
 export function pwaRoutes(config: Config) {
   const script = serviceWorkerScript(config.version);
   const respond = (body: string) => new Response(body, { headers: { ...HEADERS, "Content-Type": "text/javascript; charset=utf-8" } });
+  // A public demo cannot be installed (Requirements: 56): neither exists, and a worker installed
+  // before is removed by the browser when its script is gone.
+  const notFound = () => new Response("Not found", { status: 404, headers: HEADERS });
   return {
     // In development, the version stays the same through many changes: the script also names
     // the last change to the app's source, so each one gives a new worker and a new cache, and no
     // device keeps running a copy of the page from before it (devSourceStamp).
-    "/sw.js": config.dev ? async () => respond(serviceWorkerScript(`${config.version}+dev.${await devSourceStamp()}`)) : () => respond(script),
-    "/manifest.webmanifest": async () =>
-      new Response(JSON.stringify(await manifest(config.dataDir)), {
+    "/sw.js": async () => {
+      if (await isDemo(config.dataDir)) return notFound();
+      return respond(config.dev ? serviceWorkerScript(`${config.version}+dev.${await devSourceStamp()}`) : script);
+    },
+    "/manifest.webmanifest": async () => {
+      if (await isDemo(config.dataDir)) return notFound();
+      return new Response(JSON.stringify(await manifest(config.dataDir)), {
         headers: { ...HEADERS, "Content-Type": "application/manifest+json" },
-      }),
+      });
+    },
   };
 }
 

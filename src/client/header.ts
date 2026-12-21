@@ -150,8 +150,9 @@ export function header({ title, signedIn, onLogout, actions = [], onTitle, onNew
       themeChoice(),
       h("hr", { role: "separator" }),
       menuLink("/settings/config", SETTINGS_ICON, t("menu.settings")),
-      menuLink("/settings/account", ACCOUNT_ICON, t("menu.account")),
-      h("button", { type: "button", role: "menuitem", onclick: onLogout }, icon(LOGOUT_ICON), t("menu.logOut")),
+      // Neither in a demo (client/demo.ts): visitors have no account, and nothing to log out of.
+      menuLink("/settings/account", ACCOUNT_ICON, t("menu.account"), "not-in-demo"),
+      h("button", { type: "button", role: "menuitem", class: "not-in-demo", onclick: onLogout }, icon(LOGOUT_ICON), t("menu.logOut")),
       h("hr", { role: "separator" }),
       helpItem(),
     );

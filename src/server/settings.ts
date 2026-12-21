@@ -32,6 +32,8 @@
  *   keep-days: 30     # days deleted notes and files stay in the bin
  * storage:
  *   limit: 20 GB      # no files attached past this data folder size; notes still saved. Never from the Settings page
+ * demo:
+ *   enabled: true     # a public demo (demo.ts); only on a data folder it filled. Never from the Settings page
  * ```
  *
  * The journal is off unless `journal.folder` names a valid folder. Without `ignore`, the default
@@ -40,7 +42,7 @@
  * DEFAULT_NOTIFY_TIME (to the devices that turned it on, push.ts).
  */
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { CONFIG_OPTIONS, DEFAULT_IGNORE, DEFAULT_NOTIFY_TIME, optionsFromYaml, type ConfigKey, type ConfigValues, type FontName, type Palette } from "../shared/config-options";
 import { setFormats, type DateFormat, type NumberFormat } from "../shared/format";
 import { setLanguage } from "../shared/i18n";
@@ -107,6 +109,29 @@ export interface Settings {
   binKeepMs: number;
   /** The data folder's size past which files are no longer attached (`storage.limit`), in bytes; null when off. */
   storageLimit: number | null;
+  /**
+   * Whether this is a public demo (Requirements: 56): `demo.enabled`, on a data folder the demo
+   * took at startup (demo.ts, markDemoFolder). It turns agent access, the REST API, shared folders
+   * and notifications off whatever the file says, and sets a storage limit when there is none.
+   */
+  demo: boolean;
+}
+
+/** The storage limit of a demo whose config.yaml sets none (Requirements: 56): visitors cannot host files in it. */
+export const DEMO_STORAGE_LIMIT = 100 * 1024 ** 2;
+
+/** The data folders taken by a demo at startup (demo.ts), as absolute paths. */
+const demoFolders = new Set<string>();
+
+/** Marks `dataDir` as a demo's (true) or not, as demo.ts decided at startup. */
+export function markDemoFolder(dataDir: string, demo: boolean): void {
+  if (demo) demoFolders.add(resolve(dataDir));
+  else demoFolders.delete(resolve(dataDir));
+}
+
+/** Whether `dataDir` is a demo now (Settings.demo): reads config.yaml only for a folder a demo took. */
+export async function isDemo(dataDir: string): Promise<boolean> {
+  return demoFolders.has(resolve(dataDir)) && (await readSettings(dataDir)).demo;
 }
 
 /** A test of one file or folder name: whether it is skipped. */
@@ -196,6 +221,8 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
   // Spelt as the folder already there in another case (`Journal` for `journal`), where entries are saved.
   if (journalFolder) journalFolder = (await matchFolders(join(dataDir, "notes"), `${journalFolder}/x`)).slice(0, -2);
   const time = options["notifications.time"].value;
+  const demo = options["demo.enabled"].value && demoFolders.has(resolve(dataDir));
+  const storageLimit = options["storage.limit"].value === "off" ? null : options["storage.limit"].value;
   return {
     palette: options["appearance.palette"].value,
     font: options["appearance.font"].value,
@@ -205,17 +232,19 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
     journalFolder,
     ignore: options.ignore.value,
     mapsUrl: options.maps.value,
-    notifyTime: time === "off" ? null : time,
-    remindMinutes: options["notifications.remind"].value === "off" ? null : options["notifications.remind"].value,
+    // A demo's visitors get no notifications (Requirements: 56).
+    notifyTime: time === "off" || demo ? null : time,
+    remindMinutes: options["notifications.remind"].value === "off" || demo ? null : options["notifications.remind"].value,
     mermaidEnabled: options["mermaid.enabled"].value,
     mathEnabled: options["math.enabled"].value,
-    mcpEnabled: options["mcp.enabled"].value,
-    restEnabled: options["rest.enabled"].value,
-    sharingEnabled: options["sharing.enabled"].value,
+    mcpEnabled: options["mcp.enabled"].value && !demo,
+    restEnabled: options["rest.enabled"].value && !demo,
+    sharingEnabled: options["sharing.enabled"].value && !demo,
     instanceName: options["instance.name"].value,
     historyIntervalMs: options["history.interval"].value * 60_000,
     historyMaxAgeMs: options["history.max-age"].value * 86_400_000,
     binKeepMs: options["bin.keep-days"].value * 86_400_000,
-    storageLimit: options["storage.limit"].value === "off" ? null : options["storage.limit"].value,
+    storageLimit: storageLimit ?? (demo ? DEMO_STORAGE_LIMIT : null),
+    demo,
   };
 }

@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { readSettings } from "./settings";
+import { isDemo, readSettings } from "./settings";
 import type { Auth } from "./auth/auth";
 import { authRoutes, requireSession, sameOrigin, type AuthEnv } from "./auth/routes";
 import { revokeInterface, tokenRoutes } from "./auth/token-routes";
@@ -29,6 +29,36 @@ import { Sharing, type SharingOptions } from "./sharing/service";
  */
 export const MAX_BODY_BYTES = 128 * 1024 * 1024;
 
+/**
+ * What a public demo answers 403 `demo` to (Requirements: 56): logging in or out and the password,
+ * the Account page (devices, tokens, apps connected), the Storage page (space used, download,
+ * import), agent access and the REST API, notifications, shared folders, and changing settings.
+ * Paths, each with what is below it; `PATCH /api/config` alone of its path.
+ */
+export const DEMO_BLOCKED: readonly string[] = [
+  "/api/auth/setup",
+  "/api/auth/login",
+  "/api/auth/logout",
+  "/api/auth/password",
+  "/api/sessions",
+  "/api/tokens",
+  "/api/oauth",
+  "/api/mcp",
+  "/api/v1",
+  "/api/storage",
+  "/api/export",
+  "/api/import",
+  "/api/push",
+  "/api/shares",
+  "/api/share/v1",
+];
+
+/** Whether a demo refuses this request (DEMO_BLOCKED). */
+export function demoBlocks(method: string, path: string): boolean {
+  if (method === "PATCH" && path === "/api/config") return true;
+  return DEMO_BLOCKED.some((p) => path === p || path.startsWith(p + "/"));
+}
+
 /** When history and bin upkeep first runs after start, then how often (NoteStore.maintain). */
 const MAINTAIN_FIRST_MS = 5 * 60 * 1000;
 const MAINTAIN_EVERY_MS = 24 * 60 * 60 * 1000;
@@ -54,6 +84,12 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
     if (chunked && limit !== MAX_IMPORT_BYTES) return c.json({ error: "length_required" }, 411);
     return next();
   });
+  // A public demo (demo.ts): what it turns off answers 403 `demo`, before anything else looks at it.
+  const demo = () => isDemo(config.dataDir);
+  api.use(async (c, next) => {
+    if (demoBlocks(c.req.method, c.req.path) && (await demo())) return c.json({ error: "demo" }, 403);
+    return next();
+  });
   // OAuth's registration and token endpoints may be called from a page on another site (claude.ai
   // registers from the user's browser): they answer any site (CORS), preflight included, and skip
   // the same-site check. They take no cookie or session, so this opens nothing (auth/oauth.ts).
@@ -70,10 +106,10 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
     await next();
     for (const [name, value] of Object.entries(OAUTH_CORS_HEADERS)) c.res.headers.set(name, value);
   });
-  api.use(requireSession(auth));
+  api.use(requireSession(auth, demo));
 
   api.get("/health", (c) => c.json({ status: "ok", version: config.version }));
-  api.route("/", authRoutes(auth));
+  api.route("/", authRoutes(auth, demo));
   // The core every front end works through, with the one write queue (note-store.ts).
   const store = new NoteStore(config.dataDir, index, undefined, { log: auth.log });
   // Shared folders (sharing/): made here, as the notes list names them; their routes are below.

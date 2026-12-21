@@ -55,6 +55,8 @@ export interface ConfigValues {
   "bin.keep-days": number;
   /** The data folder's size, in bytes, past which no file is attached, or `off` (Requirements: 39). Set in config.yaml only. */
   "storage.limit": number | "off";
+  /** A public demo: visitors logged in without a password, account features off, the sample notes (Requirements: 56). Set in config.yaml only. */
+  "demo.enabled": boolean;
 }
 
 export type ConfigKey = keyof ConfigValues;
@@ -592,6 +594,29 @@ const storageLimit: ConfigOption<"storage.limit"> = {
 `,
 };
 
+const demoEnabled: ConfigOption<"demo.enabled"> = {
+  key: "demo.enabled",
+  path: ["demo", "enabled"],
+  nullIsUnset: true,
+  default: false,
+  parse: validSwitch,
+  invalid: "demo.enabled must be true or false; the demo stays off",
+  // Never on the Settings page: its key and the log's words.
+  label: () => "demo.enabled",
+  hint: () => "true, false",
+  fileOnly: true,
+  doc: `# Demo: a public demo of Markling, for anyone to try. Visitors are logged
+# in without a password; logging out, the Account and Storage pages, import,
+# agent access, the REST API, shared folders, notifications and installing
+# the app are off, and settings that apply to every visitor cannot be
+# changed. Only on an empty data folder, which it fills with sample notes at
+# the first start, or one it filled before: never on one with your notes.
+# Read at startup: restart after changing it. Only set here.
+#demo:
+#  enabled: true
+`,
+};
+
 /** Every option, in the order of the file and of the Settings page. */
 export const CONFIG_OPTIONS: readonly ConfigOption[] = [
   appearancePalette,
@@ -614,6 +639,7 @@ export const CONFIG_OPTIONS: readonly ConfigOption[] = [
   historyMaxAge,
   binKeepDays,
   storageLimit,
+  demoEnabled,
 ] as ConfigOption[];
 
 

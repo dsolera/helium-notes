@@ -34,6 +34,11 @@ export interface AuthOptions {
   wrongPasswordDelayMs?: number;
   /** The password hash's cost: the default in the app, `TEST_HASH_COST` in tests. */
   hashCost?: HashCost;
+  /**
+   * A public demo (demo.ts): no password is ever set, so no setup code is made at startup, and
+   * the sessions of the visitors logged in without one (auth/routes.ts) are kept.
+   */
+  demo?: boolean;
 }
 
 export function passwordFile(dataDir: string): string {
@@ -85,7 +90,7 @@ export class Auth {
     const auth = new Auth(options.dataDir, options);
     auth.sessions.prune();
     auth.tokens.prune();
-    await auth.passwordIsSet();
+    if (!options.demo) await auth.passwordIsSet();
     return auth;
   }
 

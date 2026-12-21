@@ -47,6 +47,11 @@ const de: Translation = {
   "error.interfaceOff": "Dieser Zugang ist ausgeschaltet: Schalte ihn zuerst in den Einstellungen ein.",
   "error.tooManyTokens": "Es gibt zu viele Tokens: Widerrufe zuerst einige.",
   "error.noteFile": "Markdown-Dateien sind Notizen: Lege sie in den Notizenordner, statt sie anzuhängen.",
+
+  // A public demo (demo.ts, main.ts, settings-view.ts)
+  "demo.banner": "Dies ist eine Demo von Markling: Alle können diese Notizen lesen und ändern, und sie können jederzeit zurückgesetzt werden. Schreib nichts Privates.",
+  "demo.notAvailable": "In dieser Demo nicht verfügbar.",
+  "demo.settingsLocked": "Dies ist eine Demo: Diese Einstellungen gelten für alle Besucher und können daher hier nicht geändert werden. Das Design (im Menü) und die Textgröße gelten nur für dieses Gerät.",
   "error.other": "Etwas ist schiefgelaufen ({code}).",
   "error.offline": "Der Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
 

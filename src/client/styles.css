@@ -5008,6 +5008,23 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   font-size: 0.875rem;
 }
 
+/* What a public demo has no use for (client/demo.ts sets the class): hidden. */
+:root.demo .not-in-demo {
+  display: none !important;
+}
+
+/* Above every screen of a demo (main.ts): one small line, as a banner's frame. */
+.demo-banner {
+  margin: 0 0 1rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
 /* Today and the menu's Journal show only while the journal is on (journal.ts sets the class). */
 :root:not(.journal-on) .needs-journal {
   display: none !important;

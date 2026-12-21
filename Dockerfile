@@ -26,6 +26,7 @@ RUN --mount=type=bind,source=package.json,target=/ctx/package.json \
     --mount=type=bind,source=bun.lock,target=/ctx/bun.lock \
     --mount=type=bind,source=tsconfig.json,target=/ctx/tsconfig.json \
     --mount=type=bind,source=src,target=/ctx/src \
+    --mount=type=bind,source=samples,target=/ctx/samples \
     --mount=type=bind,source=docker/entrypoint.sh,target=/ctx/entrypoint.sh \
     --mount=type=cache,target=/root/.bun/install/cache \
     --mount=type=tmpfs,target=/work \

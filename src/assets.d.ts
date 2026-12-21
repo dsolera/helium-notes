@@ -13,3 +13,14 @@ declare module "*.svg" {
   const path: string;
   export default path;
 }
+
+/** The sample notes and templates, embedded for a demo (server/demo-samples.ts). */
+declare module "*.md" {
+  const path: string;
+  export default path;
+}
+
+declare module "*.txt" {
+  const path: string;
+  export default path;
+}

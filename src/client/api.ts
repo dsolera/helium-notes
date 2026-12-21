@@ -123,6 +123,8 @@ export function errorMessage(err: unknown): string {
         return t("error.tooManyTokens");
       case "note_file":
         return t("error.noteFile");
+      case "demo":
+        return t("demo.notAvailable");
       default:
         return t("error.other", { code: err.code });
     }

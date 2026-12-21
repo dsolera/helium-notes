@@ -379,6 +379,20 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * **Security:** the two sides call each other at `/api/share/v1` with a key made for that one share, which reaches only its folder; never a session or an access token. Making and accepting an invitation ask for the password again. Refused keys and invitations are rate-limited and logged (52), as are invitations made and accepted, shares ended and deletions held or allowed. The keys are kept in `.auth/sharing.db`, out of the ZIP download (39): a restored copy shares nothing.
     * **One other side per folder**, for now; the records are kept per link to it, so more may come later.
 
+### A public demo
+
+*Built (0.126.0). The design is in [decisions.md](decisions.md), "A public demo".*
+
+56. **Markling can run as a public demo**, for anyone to try without an account: `demo.enabled: true` in config.yaml, set in the file only (never on the Settings page, refused by `PATCH /api/config`), read at startup.
+    * **Only on a data folder of its own:** at startup, an empty data folder (no notes) is filled with the sample notes and templates (`samples/`, embedded in the executable) and marked as a demo's (`/data/.demo`); a folder with the mark is a demo again, its notes as they are, and filled again if its notes folder was emptied. Any other folder, with notes the demo did not put there, never becomes a demo: the log says why and nothing is changed, so a stray line in a real Markling's config.yaml cannot open its notes to anyone.
+    * **No password:** every visitor is logged in at their first request, with a session of their own (ended after a day unused); no setup code, login, logout or password change.
+    * **Off:** the Account page (devices, password, tokens, connected apps) and the Storage page (space used, download, import), and importing a ZIP file anywhere (dropped on a page; in the editor it is attached instead); agent access (MCP, OAuth) and the REST API, whatever config.yaml says; shared folders; notifications. Their routes answer 403 `demo`; the menu has no Account or Log out.
+    * **Settings that apply to every visitor** are shown but cannot be changed (a note says so); those of the device stay (theme, text size). The groups a demo has no use for (Notifications, Agents, Sharing) and the Storage row are hidden.
+    * **Not installable:** no web app manifest and no service worker (a worker from before is removed), so the demo stays a web page and works online only.
+    * **A storage limit** of 100 MB unless `storage.limit` sets one (39), so visitors cannot use it to store files.
+    * **A banner above every screen:** a demo, anyone can read and change the notes, which may be reset at any time; nothing private.
+    * **Resetting is the operator's:** deleting the notes folder (or the whole data folder) and restarting brings the samples back; Markling does not reset a demo by itself.
+
 ## Technical requirements
 
 ### Packaging and deployment
@@ -387,7 +401,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 2. The image is built for **AMD64** by default, or for **ARM64** on request. Either builds on either kind of host without emulation (the build cross-compiles, and the runtime stage runs no commands).
 3. The container has one data volume (`/data`) and one HTTP port. HTTPS is provided by a reverse proxy in front of it.
     * **All** application data lives in that volume: notes, journal, attachments, the index, configuration, and any state the app creates at runtime (for example login sessions or secrets). Nothing that must survive a restart is written anywhere else in the container, so the volume alone is enough to back up, move or restore an installation.
-4. Configuration comes from environment variables and an optional `/data/config.yaml` (journal folder, ignored names, the map locations open in, diagrams, etc.). Options are also changed from the Settings page, except `storage.limit` (39), set only in the file. When the file is missing at startup, it is created with every option commented out and explained, so it changes nothing but shows what can be set.
+4. Configuration comes from environment variables and an optional `/data/config.yaml` (journal folder, ignored names, the map locations open in, diagrams, etc.). Options are also changed from the Settings page, except `storage.limit` (39) and `demo.enabled` (56), set only in the file. When the file is missing at startup, it is created with every option commented out and explained, so it changes nothing but shows what can be set.
     * The options of `config.yaml` (not the environment variables) can also be changed on a **Settings** page, in the menu. The file stays where they are kept: the page reads it and saves to it, changing only the options changed and keeping everything else in it as written (comments, order, options it does not know). An option back to its default is taken out of the file, back to its commented-out example. A save is refused if the file changed since the page read it, and the page then shows the file as it is; a file that is not valid YAML is never written, only reported.
     * The page is a list of rows in groups, Appearance first (the palette, and this device's text size, requirement 53), then Notifications (the daily notification, this device and Send now, requirement 21; a generic title, for other kinds of notifications later), then Notes (Templates, Journal), Locations (maps), Files (skipped names) and Agents and API access (the MCP server and the REST API, requirements 42 and 43, each row giving the address clients use, built from the page's own, in a pill that one tap selects to copy). Each row has its label, one short muted line saying what it does (replaced by the reason when a value is refused) and its control at the right: a switch, a choice or `›` (on a phone a choice goes under the explanation, as wide as the row). What an option needs besides (the journal's folder, the notification's time, a custom map address, the skipped names in a box that opens on a tap) shows under its row only when it applies, with any longer explanation there.
     * Each change is saved at once, with no Save button: switches and choices when changed, text when Enter is pressed or the field is left (or the page). "Saved" shows briefly by the label. A change to another option made in the file meanwhile does not stop it; a change to the same one does, and the page shows the file as it is. The skipped names offer Reset while they differ from the default, and an option whose saved value is not valid offers it too.
@@ -407,6 +421,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
   config.yaml     configuration, created at startup if missing (every option commented out)
   icon.svg        optional custom app icon (browser tabs)
   icon.png        optional custom app icon (PNG: home screens, older browsers), square, 512px or more
+  .demo           only in a public demo's data folder, which the demo filled (requirement 56)
   .auth/          password hash, login sessions with their notification subscriptions, the push keys (not rebuildable: deleting it logs out every device)
   .index.db       search index, can be deleted and rebuilt at any time
   history/        earlier versions of notes, one file each, by the note's path (requirement 47, not built yet)

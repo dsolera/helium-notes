@@ -73,6 +73,15 @@ export function isTokenPath(path: string): boolean {
 
 type State = "setup" | "login" | "authenticated";
 
+/**
+ * Whether the server is a public demo now (settings.ts, isDemo): its visitors are logged in
+ * without a password (Requirements: 56), each with a session of their own, made at their first
+ * request. Never a demo without it.
+ */
+export type DemoCheck = () => Promise<boolean>;
+
+const NO_DEMO: DemoCheck = async () => false;
+
 /** Rejects state-changing requests sent by another site. Complements SameSite=Lax on the cookie. */
 export const sameOrigin = createMiddleware<AuthEnv>(async (c, next) => {
   if (c.req.method === "GET" || c.req.method === "HEAD" || c.req.method === "OPTIONS") return next();
@@ -90,10 +99,10 @@ export const sameOrigin = createMiddleware<AuthEnv>(async (c, next) => {
 });
 
 /** Requires a valid session on every API path except the public ones. */
-export function requireSession(auth: Auth) {
+export function requireSession(auth: Auth, demo: DemoCheck = NO_DEMO) {
   return createMiddleware<AuthEnv>(async (c, next) => {
     if (PUBLIC_PATHS.has(c.req.path) || isTokenPath(c.req.path)) return next();
-    const resolved = await resolveSession(c, auth);
+    const resolved = await resolveSession(c, auth, demo);
     if (resolved.state !== "authenticated") {
       if (resolved.token) endDeviceSession(c);
       return c.json({ error: "unauthenticated", state: resolved.state }, 401);
@@ -104,13 +113,14 @@ export function requireSession(auth: Auth) {
 }
 
 /** Routes for setup, login, logout, password change and the sessions page. Mounted under /api. */
-export function authRoutes(auth: Auth) {
+export function authRoutes(auth: Auth, demo: DemoCheck = NO_DEMO) {
   const r = new Hono<AuthEnv>();
 
   r.get("/auth/status", async (c) => {
-    const resolved = await resolveSession(c, auth);
+    const resolved = await resolveSession(c, auth, demo);
     if (resolved.state !== "authenticated" && resolved.token) endDeviceSession(c);
-    return c.json({ state: resolved.state });
+    // `demo`: the client hides what a demo turns off (client/demo.ts).
+    return c.json(resolved.demo ? { state: resolved.state, demo: true } : { state: resolved.state });
   });
 
   r.post("/auth/setup", async (c) => {
@@ -236,11 +246,23 @@ export function authRoutes(auth: Auth) {
 }
 
 type Resolved =
-  | { state: "setup" | "login"; token: string | undefined }
-  | { state: "authenticated"; session: Session };
+  | { state: "setup" | "login"; token: string | undefined; demo?: undefined }
+  | { state: "authenticated"; session: Session; demo?: true };
 
-async function resolveSession(c: Context<AuthEnv>, auth: Auth): Promise<Resolved> {
+async function resolveSession(c: Context<AuthEnv>, auth: Auth, demo: DemoCheck): Promise<Resolved> {
   const token = getCookie(c, SESSION_COOKIE);
+  // A demo has no password: a visitor without a session gets one at once (passwordIsSet, which
+  // would end every session without a password, is never asked).
+  if (await demo()) {
+    const result = token ? auth.sessions.validate(token, c.env?.ip) : null;
+    if (result) {
+      if (result.renewed) setSessionCookie(c, token!);
+      return { state: "authenticated", session: result.session, demo: true };
+    }
+    const session = startSession(c, auth, null);
+    auth.log(`Login: demo visitor, ${describeSession(session)} at ${c.env?.ip ?? "an unknown address"}`);
+    return { state: "authenticated", session, demo: true };
+  }
   if (!(await auth.passwordIsSet())) return { state: "setup", token };
   const result = token ? auth.sessions.validate(token, c.env?.ip) : null;
   if (!result) return { state: "login", token };

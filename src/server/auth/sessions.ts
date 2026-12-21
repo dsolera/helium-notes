@@ -10,6 +10,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export const SESSION_IDLE_TIMEOUT_MS = 30 * DAY_MS;
 
+/** A demo's visitors' sessions end after this long unused (Requirements: 56): each visitor gets one. */
+export const DEMO_SESSION_IDLE_MS = DAY_MS;
+
 /** `last_used_at` (and the cookie's expiry) is renewed at most this often, not on every request. */
 const TOUCH_INTERVAL_MS = 60 * 1000;
 
@@ -209,11 +212,11 @@ export class SessionStore {
     return this.db.query("DELETE FROM sessions").run().changes;
   }
 
-  /** Removes sessions that have been idle for too long. */
-  prune(): number {
+  /** Removes sessions that have been idle for longer than `idleMs`. */
+  prune(idleMs = SESSION_IDLE_TIMEOUT_MS): number {
     return this.db
       .query("DELETE FROM sessions WHERE last_used_at < $cutoff")
-      .run({ cutoff: this.now() - SESSION_IDLE_TIMEOUT_MS }).changes;
+      .run({ cutoff: this.now() - idleMs }).changes;
   }
 
   close(): void {

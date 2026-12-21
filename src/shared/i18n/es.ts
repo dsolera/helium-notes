@@ -47,6 +47,11 @@ const es: Translation = {
   "error.interfaceOff": "Ese acceso está desactivado: actívalo primero en Ajustes.",
   "error.tooManyTokens": "Hay demasiados tokens: revoca algunos primero.",
   "error.noteFile": "Los archivos Markdown son notas: ponlos en la carpeta de notas en vez de adjuntarlos.",
+
+  // A public demo (demo.ts, main.ts, settings-view.ts)
+  "demo.banner": "Esta es una demo de Markling: cualquiera puede leer y cambiar estas notas, y pueden restablecerse en cualquier momento. No escribas nada privado.",
+  "demo.notAvailable": "No disponible en esta demo.",
+  "demo.settingsLocked": "Esta es una demo: estos ajustes se aplican a todos los visitantes, así que no se pueden cambiar aquí. El tema (en el menú) y el tamaño del texto son propios de este dispositivo.",
   "error.other": "Algo ha salido mal ({code}).",
   "error.offline": "No se puede contactar con el servidor. Comprueba tu conexión y vuelve a intentarlo.",
 

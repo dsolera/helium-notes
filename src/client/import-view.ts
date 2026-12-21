@@ -12,6 +12,7 @@ import { h } from "./dom";
 import { formatNumber, formatSize } from "../shared/format";
 import { note, row } from "./rows";
 import { showToast } from "./toast";
+import { isDemo } from "./demo";
 
 interface Skipped {
   name: string;
@@ -273,6 +274,13 @@ function importDropped(file: File): void {
  * dialog is gone, whatever was chosen; `attach` before it.
  */
 export function showZipDialog(file: File, options: { attach?: () => void; onClose?: () => void }): void {
+  // A demo imports nothing (Requirements: 56): the editor attaches the file, elsewhere a toast says why.
+  if (isDemo()) {
+    if (options.attach) options.attach();
+    else showToast(t("demo.notAvailable"));
+    options.onClose?.();
+    return;
+  }
   const tooLarge = file.size > MAX_IMPORT_BYTES;
   let chosen: (() => void) | null = null;
   const choose = (run: () => void) => {

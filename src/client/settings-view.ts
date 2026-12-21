@@ -23,7 +23,8 @@ import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { folderOptions, suggestFolders } from "./folder-suggest";
 import { journalInfo } from "./journal";
-import { notificationRows } from "./notifications";
+import { notificationRows, type NotificationRows } from "./notifications";
+import { isDemo } from "./demo";
 import { TEMPLATES_PAGE } from "./template-view";
 import { linkRow } from "./rows";
 import { STORAGE_PAGE } from "./storage-view";
@@ -166,7 +167,7 @@ export function settingsView(): View {
     if (!state) return;
     const option = state.options[row.key];
     const text = error ?? (option.invalid ? t("settings.invalidValue", { hint: configOption(row.key).hint() }) : null);
-    const offerReset = !state.error && (option.invalid !== null || (row.resettable && !same(option.value, configOption(row.key).default)));
+    const offerReset = !state.error && !isDemo() && (option.invalid !== null || (row.resettable && !same(option.value, configOption(row.key).default)));
     const reset = h("button", { type: "button", class: "link-button", onclick: () => save(row.key, structuredClone(configOption(row.key).default)) }, t("settings.reset"));
     row.note.classList.toggle("error", text !== null);
     row.note.replaceChildren(...(text !== null ? [text] : row.hint), ...(offerReset ? [" ", reset] : []));
@@ -188,7 +189,8 @@ export function settingsView(): View {
       const option = next.options[row.key];
       if (!before || row.key === saved || !same(before.options[row.key].value, option.value)) row.fill(structuredClone(option.value) as never);
       showNote(row, null);
-      for (const control of row.controls) control.disabled = Boolean(next.error);
+      // A demo's settings apply to every visitor: shown, not changed (Requirements: 56).
+      for (const control of row.controls) control.disabled = Boolean(next.error) || isDemo();
     }
   }
 
@@ -330,10 +332,13 @@ export function settingsView(): View {
 
   // --- Notifications -------------------------------------------------------------------------------
 
-  const device = notificationRows(isInstalled(), (zone) => {
-    notifications.hint = dailyHint(zone);
-    if (state) showNote(notifications as Row, null);
-  });
+  // A demo has no notifications (Requirements: 56): its group is hidden, and this device is not asked.
+  const device: NotificationRows = isDemo()
+    ? { rows: [], dailyChanged: () => {}, remindersChanged: () => {} }
+    : notificationRows(isInstalled(), (zone) => {
+        notifications.hint = dailyHint(zone);
+        if (state) showNote(notifications as Row, null);
+      });
 
   function dailyHint(zone?: string): (Node | string)[] {
     return [zone ? t("settings.dailyHintZone", { zone }) : t("settings.dailyHint")];
@@ -793,17 +798,27 @@ export function settingsView(): View {
   const keepDays = numberRow("bin.keep-days", t("settings.daysUnit"), t("settings.keepDaysHint"), 1, 36500);
   rows.push(...([palette, font, language, dates, numbers, notifications, remind, journal, diagrams, math, maps, ignore, mcp, rest, sharing, instance, interval, maxAge, keepDays] as Row[]));
 
-  const group = (title: string, ...items: HTMLElement[]) => {
+  /** A group of rows; `demo: false` hides it in a demo (client/demo.ts), which has no use for it. */
+  const group = (title: string, ...items: (HTMLElement | { demo: false })[]) => {
     const id = nextId("group");
-    return h("section", { class: "settings-group", "aria-labelledby": id }, h("h2", { id, class: "settings-group-title" }, title), h("div", { class: "settings-rows" }, ...items));
+    const hidden = items.some((i) => !(i instanceof HTMLElement));
+    return h(
+      "section",
+      { class: hidden ? "settings-group not-in-demo" : "settings-group", "aria-labelledby": id },
+      h("h2", { id, class: "settings-group-title" }, title),
+      h("div", { class: "settings-rows" }, ...items.filter((i): i is HTMLElement => i instanceof HTMLElement)),
+    );
   };
+  const storageLink = linkRow(STORAGE_PAGE, t("settings.downloadOrImport"), h("span", { class: "settings-note" }, t("settings.downloadOrImportHint")));
+  storageLink.classList.add("not-in-demo");
 
   const page = h(
     "div",
     { class: "settings" },
     message,
+    isDemo() && h("p", { class: "banner", role: "note" }, t("demo.settingsLocked")),
     group(t("settings.groupAppearance"), palette.el, font.el, language.el, dates.el, numbers.el, textSizeRow()),
-    group(t("settings.groupNotifications"), notifications.el, remind.el, ...device.rows),
+    group(t("settings.groupNotifications"), { demo: false }, notifications.el, remind.el, ...device.rows),
     group(t("settings.groupNotes"), templatesRow(), journal.el, diagrams.el, math.el),
     group(t("settings.groupLocations"), maps.el),
     group(t("settings.groupFiles"), ignore.el),
@@ -812,11 +827,12 @@ export function settingsView(): View {
       interval.el,
       maxAge.el,
       keepDays.el,
-      linkRow(STORAGE_PAGE, t("settings.downloadOrImport"), h("span", { class: "settings-note" }, t("settings.downloadOrImportHint"))),
+      storageLink,
     ),
-    group(t("settings.groupAgents"), mcp.el, rest.el),
+    group(t("settings.groupAgents"), { demo: false }, mcp.el, rest.el),
     group(
       t("settings.groupSharing"),
+      { demo: false },
       sharing.el,
       instance.el,
       linkRow(SHARES_PAGE, t("shares.title"), h("span", { class: "settings-note" }, t("settings.sharesHint"))),
