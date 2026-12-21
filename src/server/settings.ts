@@ -118,7 +118,7 @@ export interface Settings {
 }
 
 /** The storage limit of a demo whose config.yaml sets none (Requirements: 56): visitors cannot host files in it. */
-export const DEMO_STORAGE_LIMIT = 100 * 1024 ** 2;
+export const DEMO_STORAGE_LIMIT = 50 * 1024 ** 2;
 
 /** The data folders taken by a demo at startup (demo.ts), as absolute paths. */
 const demoFolders = new Set<string>();

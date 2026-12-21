@@ -390,7 +390,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * **Off:** the Account page (devices, password, tokens, connected apps) and the Storage page (space used, download, import), and importing a ZIP file anywhere (dropped on a page; in the editor it is attached instead); agent access (MCP, OAuth) and the REST API, whatever config.yaml says; shared folders; notifications. Their routes answer 403 `demo`; the menu has no Account or Log out.
     * **Settings that apply to every visitor** are shown but cannot be changed (a note says so); those of the device stay (theme, text size). The groups a demo has no use for (Notifications, Agents, Sharing) and the Storage row are hidden.
     * **Not installable:** no web app manifest and no service worker (a worker from before is removed), so the demo stays a web page and works online only.
-    * **A storage limit** of 100 MB unless `storage.limit` sets one (39), so visitors cannot use it to store files.
+    * **A storage limit** of 50 MB unless `storage.limit` sets one (39), so visitors cannot use it to store files.
     * **A banner above every screen:** a demo, anyone can read and change the notes, which are reset every half hour; nothing private.
     * **Reset every 30 minutes**, fixed (not an option): the notes, templates, history and bin are emptied and the samples written again, while the server runs; sessions and settings stay. Deleting the notes folder and restarting also brings the samples back.
 
