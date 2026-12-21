@@ -261,6 +261,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   /** Whether this note is a journal entry (named by a date in the journal folder), once loaded. */
   let isEntry = false;
   let notes: string[] = [];
+  /** The shared folders, suggested in the rename dialog even while empty (Requirements: 55). */
+  let sharedFolders: string[] = [];
   /** Every other file in the notes folder, to resolve embeds (`![[file]]`). */
   let filePaths: string[] = [];
   /** The notes linking to this one, or null when they could not be loaded. */
@@ -389,7 +391,7 @@ export function noteView(path: string, ctx: ViewContext): View {
           if (err instanceof ApiError && err.status === 404) return null;
           throw err;
         }),
-        api<{ notes: NoteEntry[]; files: string[] }>("GET", "/api/notes"),
+        api<{ notes: NoteEntry[]; files: string[]; folders?: string[] }>("GET", "/api/notes"),
         // The note is shown without them if they cannot be loaded.
         api<{ backlinks: Backlink[]; linksTo?: LinkTargets }>("GET", `/api/backlinks?path=${enc}`).catch(() => null),
         journalInfo(),
@@ -406,6 +408,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       void (loaded ? keepNote(path, loaded) : forgetNote(path));
       note = loaded && queuedListOps(path) ? { ...loaded, content: withQueuedListOps((listParser ??= createParser()), path, loaded.content) } : loaded;
       notes = list.notes.map((n) => n.path);
+      sharedFolders = list.folders ?? [];
       filePaths = list.files ?? [];
       // The list to resolve links offline (offline-notes.ts), with the note kept above.
       void keepIndex(notes, filePaths);
@@ -840,7 +843,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       }
     }
 
-    suggestFolders(folderInput, folderOptions(notes));
+    suggestFolders(folderInput, folderOptions(notes, sharedFolders));
     content.append(dialog);
     dialog.showModal();
     nameInput.focus();

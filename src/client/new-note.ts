@@ -67,8 +67,8 @@ export function showNewNoteDialog(ctx: ViewContext): void {
   // Offline: those last listed on this device.
   suggestFolders(
     folderInput,
-    api<{ notes: NoteEntry[] }>("GET", "/api/notes").then(
-      ({ notes }) => folderOptions(notes.map((n) => n.path)),
+    api<{ notes: NoteEntry[]; folders?: string[] }>("GET", "/api/notes").then(
+      ({ notes, folders }) => folderOptions(notes.map((n) => n.path), folders),
       () => keptIndex().then((index) => folderOptions(index.notes)),
     ),
   );

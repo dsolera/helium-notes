@@ -107,18 +107,19 @@ function readListChange(body: unknown): ListChange | null {
  * under /api, behind the session check. A saved note is indexed at once, so searching right
  * after saving finds it.
  */
-export function notesRoutes(store: NoteStore) {
+export function notesRoutes(store: NoteStore, sharedFolders: () => Promise<string[]> = async () => []) {
   const { dataDir } = store;
   const r = new Hono<AuthEnv>();
 
   /**
-   * `GET /api/notes`: every note, with when it changed, and the path of every other file
-   * (attachments), which view mode needs to resolve embeds (`![[file]]`).
+   * `GET /api/notes`: every note, with when it changed, the path of every other file
+   * (attachments), which view mode needs to resolve embeds (`![[file]]`), and the shared folders
+   * there (Requirements: 55), suggested as folders even while empty.
    */
   r.get("/notes", async (c) => {
-    const { notes, files } = await store.list();
+    const [{ notes, files }, folders] = await Promise.all([store.list(), sharedFolders()]);
     const entries: NoteEntry[] = notes.map((n) => ({ path: n.path, modified: n.mtime }));
-    return c.json({ notes: entries, files: files.map((f) => f.path) });
+    return c.json({ notes: entries, files: files.map((f) => f.path), folders });
   });
 
   /**

@@ -116,6 +116,13 @@ export class Sharing {
     keepFolders(this.notes.notesDir, null);
   }
 
+  /** The shared folders that are there, by path in the notes folder, ended shares too (their folders stay). */
+  async folders(): Promise<string[]> {
+    const roots = this.store.shares().map((s) => s.root);
+    const there = await Promise.all(roots.map((root) => new SharedFolder(this.notes, root).exists()));
+    return roots.filter((_, i) => there[i]);
+  }
+
   /** This instance as the other side sees it: its id, and its name (`instance.name`, else the host it was last reached at). */
   async instance(): Promise<{ id: string; name: string }> {
     const { instanceName } = await readSettings(this.dataDir);

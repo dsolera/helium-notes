@@ -23,3 +23,12 @@ test("matches: the start first, then the start of a level, then anywhere; ignori
   expect(found("zzz")).toEqual([]);
   expect(matchFolders(options, "cli")[0]).toMatchObject({ folder: "work/clients", from: 5, to: 8 });
 });
+
+test("folders without notes (an empty shared folder) are suggested too, with those above them", () => {
+  expect(folderOptions(["Family/Plan"], ["Family/Garden", "Shared/Anna garden"])).toEqual([
+    { folder: "Family", detail: "1 note" },
+    { folder: "Family/Garden", detail: "0 notes" },
+    { folder: "Shared", detail: "0 notes" },
+    { folder: "Shared/Anna garden", detail: "0 notes" },
+  ]);
+});

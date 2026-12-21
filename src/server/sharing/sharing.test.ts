@@ -155,6 +155,12 @@ describe("invitations", () => {
     expect(twice.status).toBe(403);
   });
 
+  test("an empty shared folder is listed with the notes, to be suggested as a folder", async () => {
+    await share("Family/Garden", "Garden");
+    expect((await call(a, "GET", "/api/notes")).body.folders).toEqual(["Family/Garden"]);
+    expect((await call(b, "GET", "/api/notes")).body.folders).toEqual(["Garden"]);
+  });
+
   test("shares never nest, and the routes the other side calls need a key", async () => {
     await share("Family/Garden", "Garden");
     expect((await call(a, "POST", "/api/shares", { folder: "Family", password: PASSWORD })).body.error).toBe("already_shared");

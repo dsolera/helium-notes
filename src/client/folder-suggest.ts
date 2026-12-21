@@ -18,16 +18,22 @@ export interface FolderOption {
 export const countNotes = (n: number) => t("count.notes", { count: n });
 export const countFiles = (n: number) => t("count.files", { count: n });
 
-/** Every folder of these notes, and every folder above one, with its number of notes (those under it too), by name. */
-export function folderOptions(paths: readonly string[]): FolderOption[] {
+/**
+ * Every folder of these notes, and every folder above one, with its number of notes (those under
+ * it too), by name; and `folders`, which may hold no notes (an empty shared folder, Requirements:
+ * 55), with those above them.
+ */
+export function folderOptions(paths: readonly string[], folders: readonly string[] = []): FolderOption[] {
   const counts = new Map<string, number>();
-  for (const path of paths) {
-    const parts = noteFolder(path).split("/").filter(Boolean);
+  const add = (folder: string, n: number) => {
+    const parts = folder.split("/").filter(Boolean);
     for (let i = 1; i <= parts.length; i++) {
-      const folder = parts.slice(0, i).join("/");
-      counts.set(folder, (counts.get(folder) ?? 0) + 1);
+      const name = parts.slice(0, i).join("/");
+      counts.set(name, (counts.get(name) ?? 0) + n);
     }
-  }
+  };
+  for (const path of paths) add(noteFolder(path), 1);
+  for (const folder of folders) add(folder, 0);
   return [...counts].map(([folder, n]) => ({ folder, detail: countNotes(n) })).sort((a, b) => a.folder.localeCompare(b.folder));
 }
 

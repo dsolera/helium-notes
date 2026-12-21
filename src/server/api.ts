@@ -76,7 +76,14 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
   api.route("/", authRoutes(auth));
   // The core every front end works through, with the one write queue (note-store.ts).
   const store = new NoteStore(config.dataDir, index, undefined, { log: auth.log });
-  api.route("/", notesRoutes(store));
+  // Shared folders (sharing/): made here, as the notes list names them; their routes are below.
+  // As for the upkeep timers, the previous API's syncs stop when `bun --hot` makes a new one.
+  const hotSharing = globalThis as { marklingSharing?: Map<string, Sharing> };
+  hotSharing.marklingSharing ??= new Map();
+  hotSharing.marklingSharing.get(config.dataDir)?.stop();
+  const sharing = new Sharing(config.dataDir, store, { log: auth.log, ...sharingOptions });
+  hotSharing.marklingSharing.set(config.dataDir, sharing);
+  api.route("/", notesRoutes(store, () => sharing.folders()));
   api.route("/", historyRoutes(store));
   api.route("/", importRoutes(config.dataDir, index, store.queue, { history: store.history, bin: store.bin, log: auth.log }));
   // History thinned and the bin emptied of what is past its time: soon after start, then daily.
@@ -94,13 +101,7 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
   api.route("/", mcpRoutes(config.dataDir, auth, store, config.version));
   api.route("/", restRoutes(config.dataDir, auth, store));
   api.route("/", oauthRoutes(config.dataDir, auth, Date.now, auth.log));
-  // Shared folders (sharing/): the Shares page's routes, and those the other instances call.
-  // As for the upkeep timers, the previous API's syncs stop when `bun --hot` makes a new one.
-  const hotSharing = globalThis as { marklingSharing?: Map<string, Sharing> };
-  hotSharing.marklingSharing ??= new Map();
-  hotSharing.marklingSharing.get(config.dataDir)?.stop();
-  const sharing = new Sharing(config.dataDir, store, { log: auth.log, ...sharingOptions });
-  hotSharing.marklingSharing.set(config.dataDir, sharing);
+  // Shared folders: the Shares page's routes, and those the other instances call.
   api.route("/", sharingRoutes(sharing, auth));
   api.route("/", peerRoutes(sharing, auth));
 
