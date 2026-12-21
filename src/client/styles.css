@@ -4134,11 +4134,14 @@ button.icon-only {
 
 /*
  * On phones, the buttons of every dialog share the row in equal parts, large targets for a
- * thumb; an icon-only one (the bin) keeps its square.
+ * thumb; an icon-only one (the bin) keeps its square. Never narrower than their label: one too
+ * long for its share (Make an invitation, in a longer language too) takes a row of its own
+ * rather than breaking inside its words.
  */
 @media (max-width: 767px) {
   .dialog-actions button:not(.icon-only) {
     flex: 1;
+    min-width: fit-content;
   }
 }
 
