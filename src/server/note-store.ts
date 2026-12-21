@@ -19,6 +19,7 @@ import { History, validHistoryPath, validVersionId, type Source, type Version } 
 import { attachmentName, attachmentsDirName, isNoteName, MAX_ATTACHMENT_BYTES, numberedName, validAttachmentPath } from "./attachments";
 import { matchFolders } from "./folders";
 import {
+  fileVersion,
   MAX_NOTE_BYTES,
   matchNote,
   moveFile,
@@ -104,6 +105,8 @@ export class NoteStore {
   private readonly renames = new Map<string, string>();
   /** The server's log: problems, and what is deleted for good (with who asked). */
   readonly log: (message: string) => void;
+  /** Told of each note and file Markling renames or moves (onRename). */
+  private readonly renameListeners: ((kind: "note" | "file", from: string, to: string, source: Source) => void)[] = [];
 
   constructor(
     readonly dataDir: string,
@@ -165,6 +168,18 @@ export class NoteStore {
     const to = this.renames.get(path.toLowerCase());
     if (!to || (await resolveNotePath(this.notesDir, path + NOTE_EXT))) return null;
     return (await resolveNotePath(this.notesDir, to + NOTE_EXT)) ? to : null;
+  }
+
+  /**
+   * Calls `listener` after each note (`note`, paths without `.md`) or file Markling renames or
+   * moves from now on, in the write queue: shared folders send them on as renames (sharing/).
+   */
+  onRename(listener: (kind: "note" | "file", from: string, to: string, source: Source) => void): void {
+    this.renameListeners.push(listener);
+  }
+
+  private renamed(kind: "note" | "file", from: string, to: string, source: Source): void {
+    for (const listener of this.renameListeners) listener(kind, from, to, source);
   }
 
   /** Remembers a rename (renamedTo): earlier names of the note now lead to `to` too. */
@@ -432,6 +447,7 @@ export class NoteStore {
       if (!sameFile) await removeEmptyFolders(notesDir, sourceFile); // The folder it leaves, if left empty.
       await this.versioned(to, () => this.history.move(path, to));
       this.noteRenamed(path, to);
+      this.renamed("note", path, to, source);
       const rewritten = writes.get(path);
       if (rewritten !== undefined) {
         await writeAtomically(target, rewritten);
@@ -707,6 +723,63 @@ export class NoteStore {
       } finally {
         await rm(tmp, { force: true });
       }
+    });
+  }
+
+  /**
+   * Writes a file (an attachment) at exactly `rawPath`, from a shared folder's other side
+   * (sharing/): created when `base` is null and nothing is there, or replacing the file whose
+   * version (fileVersion) is `base`; otherwise nothing is written and the version there now comes
+   * back (`conflict`, null when there is none). The file replaced goes to the bin first, as files
+   * have no history, so nothing is lost. A new file counts against `storage.limit`.
+   */
+  async writeFile(
+    rawPath: string,
+    bytes: Uint8Array,
+    base: string | null,
+    source: Source = UNKNOWN_SOURCE,
+  ): Promise<
+    { ok: true; path: string; version: string } | Failure<"invalid_path" | "note_file" | "too_large"> | Failure<"conflict", { version: string | null }> | StorageFull
+  > {
+    const { notesDir, index } = this;
+    const path = await matchFolders(notesDir, rawPath);
+    if (isNoteName(path)) return { ok: false, error: "note_file" };
+    if (!validAttachmentPath(path)) return { ok: false, error: "invalid_path" };
+    if (bytes.length > MAX_ATTACHMENT_BYTES) return { ok: false, error: "too_large" };
+    if (base === null) {
+      const full = await this.storageFull(bytes.length);
+      if (full) return full;
+    }
+    return this.queue.run(async () => {
+      const target = await resolveWritablePath(notesDir, path);
+      if (!target) return { ok: false, error: "invalid_path" } as const;
+      const current = await Bun.file(target).bytes().catch(() => null);
+      const version = current === null ? null : fileVersion(current);
+      if (version !== base) return { ok: false, error: "conflict", version } as const;
+      if (current !== null) await this.binFile(await this.bin.create(source.name), path, target);
+      await writeAtomically(target, bytes);
+      await index.rescan().catch(() => {}); // The next re-scan catches up.
+      return { ok: true, path, version: fileVersion(bytes) } as const;
+    });
+  }
+
+  /**
+   * Deletes a file (an attachment) to the bin, as deleteAttachment, but only while its version is
+   * `base`: a file changed since stays, and its version comes back (sharing/).
+   */
+  async deleteFile(
+    path: string,
+    base: string,
+    source: Source = UNKNOWN_SOURCE,
+  ): Promise<{ ok: true; path: string } | Failure<"not_found"> | Failure<"conflict", { version: string }>> {
+    return this.queue.run(async () => {
+      const file = isNoteName(path) ? null : await resolveNotePath(this.notesDir, path);
+      if (!file) return { ok: false, error: "not_found" } as const;
+      const version = fileVersion(await Bun.file(file).bytes());
+      if (version !== base) return { ok: false, error: "conflict", version } as const;
+      await this.binFile(await this.bin.create(source.name), path, file);
+      await this.index.rescan().catch(() => {});
+      return { ok: true, path } as const;
     });
   }
 
@@ -1117,6 +1190,7 @@ export class NoteStore {
 
     await moveFile(sourceFile, target);
     if (!sameFile) await removeEmptyFolders(notesDir, sourceFile);
+    this.renamed("file", path, to, source);
     const updated: string[] = [];
     for (const [p, text] of writes) {
       const file = await resolveNotePath(notesDir, p + NOTE_EXT);

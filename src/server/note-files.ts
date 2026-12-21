@@ -20,6 +20,11 @@ export function noteVersion(content: string): string {
   return new Bun.CryptoHasher("sha256").update(content).digest("hex").slice(0, 32);
 }
 
+/** A file's version, as noteVersion is a note's: of its bytes (an attachment's, for sharing/). */
+export function fileVersion(bytes: Uint8Array): string {
+  return new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 32);
+}
+
 /**
  * Whether every segment of a client path is acceptable (see resolveNotePath): none empty, and
  * none skipped (a dot name, or one matching `ignore` in config.yaml, read from the data folder
@@ -189,15 +194,31 @@ export async function moveFile(source: string, target: string): Promise<void> {
 }
 
 /**
+ * Folders that stay even when left empty, by notes folder: the roots of shared folders
+ * (sharing/), so deleting or moving their last note does not end the share as "folder missing".
+ * A test of a folder's path in the notes folder (`Family/Garden`).
+ */
+const keptFolders = new Map<string, (folder: string) => boolean>();
+
+/** Keeps the folders `keep` names from being removed when left empty (removeEmptyFolders); null stops it. */
+export function keepFolders(notesDir: string, keep: ((folder: string) => boolean) | null): void {
+  if (keep) keptFolders.set(notesDir, keep);
+  else keptFolders.delete(notesDir);
+}
+
+/**
  * Removes the folders a deletion left empty: `file`'s folder, then its parents, up to the notes
  * folder, which always stays. Stops at the first folder that is not empty, hidden files included
  * (a `.git` or `.DS_Store` keeps its folder: Markling ignores those files, but never deletes
  * them). For notes now, and for attachments when the attachment manager deletes them; also after a note is moved.
+ * Never a folder kept by keepFolders.
  */
 export async function removeEmptyFolders(notesDir: string, file: string): Promise<void> {
   const root = await realpath(notesDir);
+  const kept = keptFolders.get(notesDir);
   let dir = dirname(file);
   while (dir.startsWith(root + sep)) {
+    if (kept?.(dir.slice(root.length + 1).split(sep).join("/"))) return;
     try {
       await rmdir(dir); // Refuses a folder that is not empty.
     } catch {

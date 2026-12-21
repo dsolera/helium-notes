@@ -21,6 +21,10 @@
  *   enabled: true     # agent access (/api/mcp); off without it
  * rest:
  *   enabled: true     # the REST API (/api/v1); off without it
+ * sharing:
+ *   enabled: true     # shared folders sync with other instances (/api/share/v1); off without it
+ * instance:
+ *   name: Davide's notes  # this Markling as the other side of a shared folder names it
  * history:
  *   interval: 10      # minutes: saves from one source within it make one version
  *   max-age: 365      # days: earlier versions are deleted after it
@@ -91,6 +95,10 @@ export interface Settings {
   mcpEnabled: boolean;
   /** Whether the REST API answers (`rest.enabled`). */
   restEnabled: boolean;
+  /** Whether shared folders sync and the other sides can reach this one (`sharing.enabled`). */
+  sharingEnabled: boolean;
+  /** This instance's name for the other side of a shared folder (`instance.name`); empty: its address. */
+  instanceName: string;
   /** Saves from one source within this long make one version (`history.interval`), in ms. */
   historyIntervalMs: number;
   /** Earlier versions older than this are deleted (`history.max-age`), in ms. */
@@ -203,6 +211,8 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
     mathEnabled: options["math.enabled"].value,
     mcpEnabled: options["mcp.enabled"].value,
     restEnabled: options["rest.enabled"].value,
+    sharingEnabled: options["sharing.enabled"].value,
+    instanceName: options["instance.name"].value,
     historyIntervalMs: options["history.interval"].value * 60_000,
     historyMaxAgeMs: options["history.max-age"].value * 86_400_000,
     binKeepMs: options["bin.keep-days"].value * 86_400_000,

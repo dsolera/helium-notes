@@ -18,6 +18,9 @@ import { Notifier, pushRoutes } from "./push";
 import { searchRoutes } from "./search";
 import type { NoteIndex } from "./search-index";
 import { storageRoutes } from "./usage";
+import { peerRoutes } from "./sharing/peer-routes";
+import { sharingRoutes } from "./sharing/routes";
+import { Sharing, type SharingOptions } from "./sharing/service";
 
 /**
  * Largest body of any request but an import. The server accepts up to MAX_IMPORT_BYTES (server.ts)
@@ -31,7 +34,7 @@ const MAINTAIN_FIRST_MS = 5 * 60 * 1000;
 const MAINTAIN_EVERY_MS = 24 * 60 * 60 * 1000;
 
 /** Internal API used by Markling's own frontend. Not a public, stable interface. */
-export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier = new Notifier(config.dataDir, auth, index)) {
+export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier = new Notifier(config.dataDir, auth, index), sharingOptions: SharingOptions = {}) {
   const api = new Hono<AuthEnv>().basePath("/api");
 
   // No answer of the API is ever shown inside another site's page (clickjacking); the app's own
@@ -91,6 +94,15 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
   api.route("/", mcpRoutes(config.dataDir, auth, store, config.version));
   api.route("/", restRoutes(config.dataDir, auth, store));
   api.route("/", oauthRoutes(config.dataDir, auth, Date.now, auth.log));
+  // Shared folders (sharing/): the Shares page's routes, and those the other instances call.
+  // As for the upkeep timers, the previous API's syncs stop when `bun --hot` makes a new one.
+  const hotSharing = globalThis as { marklingSharing?: Map<string, Sharing> };
+  hotSharing.marklingSharing ??= new Map();
+  hotSharing.marklingSharing.get(config.dataDir)?.stop();
+  const sharing = new Sharing(config.dataDir, store, { log: auth.log, ...sharingOptions });
+  hotSharing.marklingSharing.set(config.dataDir, sharing);
+  api.route("/", sharingRoutes(sharing, auth));
+  api.route("/", peerRoutes(sharing, auth));
 
   api.notFound((c) => c.json({ error: "Not found" }, 404));
 

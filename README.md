@@ -18,7 +18,7 @@ The full specification is [docs/requirements.md](docs/requirements.md); why thin
 
 Both setups below are supported and run the same container. Put a reverse proxy with HTTPS in front of it.
 
-All application data (notes, journal, attachments, earlier versions of notes and the bin, the search index, `config.yaml`, the password hash and login sessions) lives in the single `/data` volume. Markling creates what is missing on the first start: the notes and templates folders, and `config.yaml` with its options commented out. **Settings**, in the menu, changes those options from the app, each saved as soon as it is changed: it saves them to `config.yaml`, touching only the options changed and keeping the file's comments, so the file can still be edited by hand (a page opened before a hand edit refuses to save over it, and shows the file as it is). Environment variables (port, user and group, `TZ`, trusted proxies) are not on that page. Back up that folder and nothing else; the container itself holds no state. The Storage page (from Account, or from Settings → History and bin) also downloads it as a ZIP file named with the date and time, without the search index (Markling rebuilds it) and `/data/.auth/`, and with `/data/history/` and `/data/bin/` when **Include history** and **Include the bin** are ticked (tick both for a complete backup: the name then ends in `-full`) (password, login sessions, agent tokens, push keys): unzip it into an empty data folder to restore it, then choose a new password with the setup code, as on a first run, and log in again on every device.
+All application data (notes, journal, attachments, earlier versions of notes and the bin, the search index, `config.yaml`, the password hash and login sessions) lives in the single `/data` volume. Markling creates what is missing on the first start: the notes and templates folders, and `config.yaml` with its options commented out. **Settings**, in the menu, changes those options from the app, each saved as soon as it is changed: it saves them to `config.yaml`, touching only the options changed and keeping the file's comments, so the file can still be edited by hand (a page opened before a hand edit refuses to save over it, and shows the file as it is). Environment variables (port, user and group, `TZ`, trusted proxies) are not on that page. Back up that folder and nothing else; the container itself holds no state. The Storage page (from Account, or from Settings → History and bin) also downloads it as a ZIP file named with the date and time, without the search index (Markling rebuilds it) and `/data/.auth/`, and with `/data/history/` and `/data/bin/` when **Include history** and **Include the bin** are ticked (tick both for a complete backup: the name then ends in `-full`) (password, login sessions, agent tokens, push keys, shared folders' keys): unzip it into an empty data folder to restore it, then choose a new password with the setup code, as on a first run, and log in again on every device.
 
 With Docker Compose, using [compose.image.yaml](compose.image.yaml) (copy it next to the data folder, or set the variables listed at its top):
 
@@ -124,7 +124,7 @@ ignore:
 
 ### Several people, with shared notes
 
-Markling has one user. For several people, run one container each, with its own data folder, port and password. To share some notes among them, mount one host folder into each container as a folder of its notes, `Shared` for example. Everyone sees it as an ordinary folder: links (`[[Shared/Groceries]]`), search, `folder:Shared`, tasks and attachments work as for any other note.
+Markling has one user. For several people, run one container each, with its own data folder, port and password. To share some notes among them, mount one host folder into each container as a folder of its notes, `Shared` for example. This is the way on one server, and the lightest; between Marklings on different machines, share a folder instead (below, [Shared folders between Marklings](#shared-folders-between-marklings)). Everyone sees it as an ordinary folder: links (`[[Shared/Groceries]]`), search, `folder:Shared`, tasks and attachments work as for any other note.
 
 With Docker Compose, one service per person:
 
@@ -167,6 +167,37 @@ docker run -d --name markling-alice --restart unless-stopped \
 * **Links:** in shared notes, link with the folder (`[[Shared/Plan]]`): a bare `[[Plan]]` can find a different note for each person. Renaming a shared note updates the links in the shared notes and in the notes of whoever renamed it; links to it in other people's own notes then show as missing.
 * **Backups:** each person's ZIP download includes the shared folder. Restoring one, put its `notes/Shared` aside so an old copy does not replace the shared notes.
 * **History and bin are each person's own, so a shared note's history is incomplete.** Each container keeps versions only of the changes made through it, in its own `/data/history`. Someone else's edits show in your history only as one "Changed outside Markling" version, kept the next time you change the note, so their steps in between are not there (they are in their history). A shared note deleted by someone else goes to their bin; in yours it is listed as "Removed outside Markling", from its history, and can be restored from there too. Moving a note into or out of the shared folder takes its history along only for whoever moved it.
+
+### Shared folders between Marklings
+
+A folder can be kept the same in two Marklings on different machines (yours on a NAS, someone else's at their home): its notes, attachments and subfolders, changed on either side, with the same rights on both. Each side keeps its own history and bin, and the folder can have a different name on each side (`Family/Garden` here, `Shared/Anna garden` there). On one server, the mounted folder above is lighter.
+
+**Turning it on.** On both sides, **Settings** → Sharing → **Shared folders**, or in `/data/config.yaml` (no restart, the same for Docker Compose and `docker run`):
+
+```yaml
+sharing:
+  enabled: true
+instance:
+  name: Davide's notes   # how the other side names this Markling; without it, its address
+```
+
+While off, shared folders do not sync and the other side cannot reach this one (`/api/share/v1` does not exist).
+
+**Sharing a folder.** On the **Shared folders** page (Settings → Sharing → Shared folders), **Share a folder…** asks for the folder (made if missing) and your password, and gives an **invitation**: a line starting with `markling-share:`, holding this Markling's address (as you opened it: behind a reverse proxy, the public one), the share's id and a one-time secret. Send it by a message only the other person reads: whoever accepts it first shares the folder. It works once, for 24 hours; the page lists it as waiting, with Cancel. On the other Markling, **Accept an invitation…** takes it, shows who shares what (the name, address, folder, how many notes and files, their size), then asks for a folder there (a new one, or one with notes already, which are merged in at the first sync and reach both sides) and the password. Nothing has to be confirmed on the inviting side.
+
+**Who reaches whom.** The side that accepted runs the syncs, as it has just reached the other side's address: every minute, a few seconds after a change in its folder, and when the other side asks (after a change there, when it can reach the accepting side). So a Markling at home behind a router can share with one on the internet, as long as it is the one that accepts. The accepting side must be able to reach the inviting side's address; plain HTTP works on a LAN, HTTPS through a reverse proxy otherwise.
+
+**What happens to changes.**
+* A note or file changed on one side is changed on the other; one deleted goes to the other side's bin. Renaming or moving one in Markling renames it on the other side too, with links to it rewritten there.
+* Changed on both sides, a note's changes are **merged by lines**. Where both changed the same lines, the side changed last keeps them, and the other side's whole text is saved next to it as a **conflict copy**, on both sides: `Plan (conflict, Anna, 2026-12-21).md`. A file changed on both sides keeps the newer one, the other as a conflict copy. A note changed on one side and deleted on the other comes back.
+* Nothing is overwritten unseen: a change made while a sync runs waits for the next one. History shows the other side's changes as versions named after it (`Anna (sharing)`).
+* **Many deletions at once** (10 or more, and over a quarter of the folder: a folder emptied by mistake) wait: both sides' pages say so, with **Allow deletions**. Files from the other side count against `storage.limit`; past it they wait, and notes keep syncing.
+* The shared folder is never removed for being empty. If it disappears (removed outside Markling), syncing stops until it is back, rather than deleting everything on the other side.
+* **Links:** by name (`[[Plan]]`) and relative links work on both sides. A link spelling out the folder's own path on one side (`[[Family/Garden/Plan]]`) does not work on the other, where the folder has another name.
+
+**The page.** Each shared folder shows the other side, when it last synced and anything that needs you (Deletions waiting, Not syncing, Ended), with **Sync now** and **Stop sharing**. Stopping, on either side, leaves the folder and its notes on both; the other side is told and shows the share as ended, with Remove. One other side per folder, for now.
+
+**Safety.** The two Marklings call each other with a key made for that one folder, which reaches nothing else; logging in to the app or an access token never works there. Making and accepting an invitation ask for the password. Wrong keys and invitations are rate-limited and logged, as are invitations made and accepted and shares ended. The keys and the record of each sync are in `/data/.auth/sharing.db`, left out of the ZIP download: a restored copy shares nothing, and the folders are shared again from the page.
 
 ## Using Markling
 

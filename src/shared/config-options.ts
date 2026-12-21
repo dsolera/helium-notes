@@ -43,6 +43,10 @@ export interface ConfigValues {
   "mcp.enabled": boolean;
   /** Whether the REST API (`/api/v1`) answers, for scripts with a token (Requirements: 43). */
   "rest.enabled": boolean;
+  /** Whether folders can be shared with other Markling instances, and shared ones sync (Requirements: 55). */
+  "sharing.enabled": boolean;
+  /** This Markling's name, as the instances it shares folders with show it; empty: its address (Requirements: 55). */
+  "instance.name": string;
   /** Minutes within which saves from one source replace the latest version of a note instead of adding one (Requirements: 47). */
   "history.interval": number;
   /** Days after which a note's earlier versions are deleted (Requirements: 47). */
@@ -442,6 +446,52 @@ const restEnabled: ConfigOption<"rest.enabled"> = {
 `,
 };
 
+const sharingEnabled: ConfigOption<"sharing.enabled"> = {
+  key: "sharing.enabled",
+  path: ["sharing", "enabled"],
+  nullIsUnset: true,
+  default: false,
+  parse: validSwitch,
+  invalid: "sharing.enabled must be true or false; sharing stays off",
+  label: () => t("config.sharingEnabled.label"),
+  hint: () => t("config.sharingEnabled.hint"),
+  doc: `# Shared folders: a folder kept the same in this Markling and another one,
+# both sides changing it (Settings, Shared folders). Off unless turned on here
+# or on the Settings page; while off, shared folders do not sync and the other
+# side cannot reach this one. Each side must be able to reach the other's
+# address, or at least the one that accepted the invitation the inviter's.
+#sharing:
+#  enabled: true
+`,
+};
+
+/** The longest name of an instance: enough for "Anna's notes on the NAS". */
+export const MAX_INSTANCE_NAME_LENGTH = 60;
+
+/** A name for this instance, or null: text on one line, at most MAX_INSTANCE_NAME_LENGTH characters; empty for none. */
+export function validInstanceName(value: unknown): string | null {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const name = String(value).trim();
+  return name.length <= MAX_INSTANCE_NAME_LENGTH && !/[\u0000-\u001f\u007f]/.test(name) ? name : null;
+}
+
+const instanceName: ConfigOption<"instance.name"> = {
+  key: "instance.name",
+  path: ["instance", "name"],
+  nullIsUnset: true,
+  default: "",
+  parse: validInstanceName,
+  invalid: `instance.name must be a name on one line of at most ${MAX_INSTANCE_NAME_LENGTH} characters; using this Markling's address`,
+  label: () => t("config.instanceName.label"),
+  hint: () => t("config.instanceName.hint", { max: MAX_INSTANCE_NAME_LENGTH }),
+  doc: `# This Markling's name, as the other side of a shared folder sees it in its
+# list, in history and in the names of conflict copies. Without it, the
+# address it is reached at (notes.example.com).
+#instance:
+#  name: Davide's notes
+`,
+};
+
 /** A whole number from `min` to `max` (a number, or a string of digits), or null when invalid. */
 export function validCount(min: number, max: number): (value: unknown) => number | null {
   return (value) => {
@@ -556,6 +606,8 @@ export const CONFIG_OPTIONS: readonly ConfigOption[] = [
   notificationsRemind,
   mcpEnabled,
   restEnabled,
+  sharingEnabled,
+  instanceName,
   mermaidEnabled,
   mathEnabled,
   historyInterval,

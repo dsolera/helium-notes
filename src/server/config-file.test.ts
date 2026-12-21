@@ -11,7 +11,8 @@ test("the first config.yaml has only the header changed from before, and sets no
   expect(DEFAULT_CONFIG).toContain('#notifications:\n#  time: "07:30"\n#  remind: 10\n\n# Agent access');
   // Both notification options in one example, as for history.
   expect(DEFAULT_CONFIG.match(/^#notifications:/gm)).toHaveLength(1);
-  expect(DEFAULT_CONFIG).toContain("#rest:\n#  enabled: true\n\n# Diagrams");
+  expect(DEFAULT_CONFIG).toContain("#rest:\n#  enabled: true\n\n# Shared folders");
+  expect(DEFAULT_CONFIG).toContain("#instance:\n#  name: Davide's notes\n\n# Diagrams");
   expect(DEFAULT_CONFIG).toContain("#mermaid:\n#  enabled: true\n\n# Math");
   expect(DEFAULT_CONFIG).toContain("#math:\n#  enabled: true\n\n# History");
   // Both history options in one example: uncommented, `history:` is there once.

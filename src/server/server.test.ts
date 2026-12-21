@@ -39,7 +39,7 @@ beforeAll(async () => {
   await writeFile(join(dataDir, "notes", "projects", "attachments", "secret.txt"), `${MARKER} attachment\n`);
   await writeFile(join(dataDir, "notes", "projects", "deep", "attachments", "photo.jpg"), `${MARKER} photo\n`);
   // Agent access and the REST API on, so the probes reach them rather than their 404 while off.
-  await writeFile(join(dataDir, "config.yaml"), `# ${MARKER} config\nmcp:\n  enabled: true\nrest:\n  enabled: true\n`);
+  await writeFile(join(dataDir, "config.yaml"), `# ${MARKER} config\nmcp:\n  enabled: true\nrest:\n  enabled: true\nsharing:\n  enabled: true\n`);
   await writeFile(join(dataDir, ".index.db"), `${MARKER} index\n`);
   // History and the bin hold notes too (Requirements: 47).
   await mkdir(join(dataDir, "history", "secret.md"), { recursive: true });
@@ -108,7 +108,7 @@ describe("API", () => {
 
   test("the endpoints guarded by a token instead of a session are exactly the expected ones", async () => {
     expect([...TOKEN_PATHS].sort()).toEqual(["/api/mcp"]);
-    expect([...TOKEN_PREFIXES]).toEqual(["/api/v1/"]);
+    expect([...TOKEN_PREFIXES]).toEqual(["/api/v1/", "/api/share/v1/"]);
     const api = createApi(config, auth, index);
     for (const path of TOKEN_PATHS) {
       for (const method of ["GET", "POST", "DELETE"]) {
@@ -128,6 +128,25 @@ describe("API", () => {
       const res = await api.fetch(new Request(`http://markling.test${path}`, { method: route.method }), {});
       expect({ route: `${route.method} ${route.path}`, status: res.status }).toEqual({ route: `${route.method} ${route.path}`, status: 401 });
       expect(await res.text()).not.toContain(MARKER);
+    }
+  });
+
+  test("every route other instances call for a shared folder refuses a request without its key", async () => {
+    // Sharing is on in this data folder's config.yaml: off, they answer 404 like an unknown path.
+    const api = createApi(config, auth, index);
+    // Only the invitation's preview and its acceptance take no key: they need the invitation's secret.
+    const open = new Set(["POST /api/share/v1/invitation", "POST /api/share/v1/accept"]);
+    const routes = api.routes.filter((r) => r.method !== "ALL" && r.path.startsWith("/api/share/v1") && !open.has(`${r.method} ${r.path}`));
+    expect(routes.length).toBeGreaterThan(5);
+    for (const route of routes) {
+      const path = route.path.replace(/\*$/, "secret");
+      const res = await api.fetch(new Request(`http://markling.test${path}`, { method: route.method }), {});
+      expect({ route: `${route.method} ${route.path}`, status: res.status }).toEqual({ route: `${route.method} ${route.path}`, status: 401 });
+      expect(await res.text()).not.toContain(MARKER);
+    }
+    for (const path of open) {
+      const res = await api.fetch(new Request(`http://markling.test${path.split(" ")[1]}`, { method: "POST", body: "{}" }), {});
+      expect(res.status).toBe(403);
     }
   });
 

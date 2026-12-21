@@ -27,6 +27,7 @@ import { notificationRows } from "./notifications";
 import { TEMPLATES_PAGE } from "./template-view";
 import { linkRow } from "./rows";
 import { STORAGE_PAGE } from "./storage-view";
+import { SHARES_PAGE } from "./shares-view";
 import { isInstalled, type NoteEntry, type View } from "./views";
 import {
   configOption,
@@ -616,6 +617,47 @@ export function settingsView(): View {
     return row;
   }
 
+  // --- Shared folders ------------------------------------------------------------------------------
+
+  /** Shared folders (Requirements: 55): a switch, saved at once; off, nothing syncs and the other sides cannot reach this one. */
+  function sharingRow(): Row<"sharing.enabled"> {
+    const on = toggle(configOption("sharing.enabled").label(), () => save("sharing.enabled", on.checked));
+    const { el, note, saved } = rowFrame(configOption("sharing.enabled").label(), null, on);
+    return {
+      key: "sharing.enabled",
+      el,
+      note,
+      hint: [t("settings.sharingHint")],
+      saved,
+      controls: [on],
+      fill(value) {
+        on.checked = value;
+      },
+    };
+  }
+
+  /** This instance's name, as the other side of a shared folder shows it; empty, its address. */
+  function instanceRow(): Row<"instance.name"> {
+    const id = nextId("instance-name");
+    const input = h("input", { id, type: "text", maxlength: 60, spellcheck: "false", enterkeyhint: "done", placeholder: location.host });
+    commitOnEnter(input, () => save("instance.name", input.value.trim()));
+    // The field under the row, as the journal's folder: a name needs the width.
+    const sub = h("div", { class: "settings-sub" }, h("label", { for: id, class: "settings-sub-label" }, t("rename.name")), input);
+    const { el, note, saved } = rowFrame(configOption("instance.name").label(), null, null, [sub]);
+    return {
+      key: "instance.name",
+      el,
+      note,
+      hint: [t("settings.instanceNameHint", { address: location.host })],
+      saved,
+      controls: [input],
+      pending: () => (document.activeElement === input ? input.value.trim() : undefined),
+      fill(value) {
+        input.value = value;
+      },
+    };
+  }
+
   // --- Files ---------------------------------------------------------------------------------------
 
   function ignoreRow(): Row<"ignore"> {
@@ -744,10 +786,12 @@ export function settingsView(): View {
     "rest.enabled",
     t("settings.restHint"),
   );
+  const sharing = sharingRow();
+  const instance = instanceRow();
   const interval = numberRow("history.interval", t("settings.minutesUnit"), t("settings.intervalHint"), 1, 1440);
   const maxAge = numberRow("history.max-age", t("settings.daysUnit"), t("settings.maxAgeHint"), 1, 36500);
   const keepDays = numberRow("bin.keep-days", t("settings.daysUnit"), t("settings.keepDaysHint"), 1, 36500);
-  rows.push(...([palette, font, language, dates, numbers, notifications, remind, journal, diagrams, math, maps, ignore, mcp, rest, interval, maxAge, keepDays] as Row[]));
+  rows.push(...([palette, font, language, dates, numbers, notifications, remind, journal, diagrams, math, maps, ignore, mcp, rest, sharing, instance, interval, maxAge, keepDays] as Row[]));
 
   const group = (title: string, ...items: HTMLElement[]) => {
     const id = nextId("group");
@@ -771,6 +815,12 @@ export function settingsView(): View {
       linkRow(STORAGE_PAGE, t("settings.downloadOrImport"), h("span", { class: "settings-note" }, t("settings.downloadOrImportHint"))),
     ),
     group(t("settings.groupAgents"), mcp.el, rest.el),
+    group(
+      t("settings.groupSharing"),
+      sharing.el,
+      instance.el,
+      linkRow(SHARES_PAGE, t("shares.title"), h("span", { class: "settings-note" }, t("settings.sharesHint"))),
+    ),
   );
 
   const loading = h("p", { class: "muted" }, t("common.loading"));

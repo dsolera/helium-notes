@@ -59,12 +59,16 @@ export const PUBLIC_PATHS = new Set([
  */
 export const TOKEN_PATHS = new Set(["/api/mcp"]);
 
-/** Path prefixes guarded the same way: the REST API (`/api/v1/…`). */
-export const TOKEN_PREFIXES: readonly string[] = ["/api/v1/"];
+/**
+ * Path prefixes guarded the same way: the REST API (`/api/v1/…`), and the routes other Markling
+ * instances call for a shared folder (`/api/share/v1/…`, sharing/peer-routes.ts), guarded by a
+ * shared folder's key (or, to accept, an invitation's secret) instead of an access token.
+ */
+export const TOKEN_PREFIXES: readonly string[] = ["/api/v1/", "/api/share/v1/"];
 
 /** Whether a path is guarded by a token rather than a session (TOKEN_PATHS, TOKEN_PREFIXES). */
 export function isTokenPath(path: string): boolean {
-  return TOKEN_PATHS.has(path) || path === "/api/v1" || TOKEN_PREFIXES.some((p) => path.startsWith(p));
+  return TOKEN_PATHS.has(path) || path === "/api/v1" || path === "/api/share/v1" || TOKEN_PREFIXES.some((p) => path.startsWith(p));
 }
 
 type State = "setup" | "login" | "authenticated";

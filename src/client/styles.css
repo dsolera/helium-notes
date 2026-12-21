@@ -6216,3 +6216,25 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
     text-decoration: none;
   }
 }
+
+/* Shares page (shares-view.ts): a row's buttons side by side, wrapping on phones; the invitation's text. */
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.share-actions {
+  margin-top: 0.5rem;
+}
+
+.share-buttons {
+  margin-bottom: 1.5rem;
+}
+
+.share-folder-dialog textarea,
+.accept-share-dialog textarea {
+  width: 100%;
+  font: inherit;
+  word-break: break-all;
+}

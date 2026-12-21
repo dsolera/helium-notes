@@ -31,6 +31,7 @@ import { settingsView } from "./settings-view";
 import { TEMPLATE_PAGE, TEMPLATES_PAGE, templatesView, templateView } from "./template-view";
 import { accountView, loginView, setupView, type View, type ViewContext } from "./views";
 import { STORAGE_PAGE, storageView } from "./storage-view";
+import { SHARES_PAGE, sharesView } from "./shares-view";
 import { wipeLocalData } from "./wipe";
 import { adoptQuickNotes, onDraftsSent, sendDrafts } from "./draft-sync";
 import { offlineNoteState } from "./offline-note-view";
@@ -137,6 +138,7 @@ const routes: Record<string, (ctx: ViewContext) => View> = {
   [HISTORY_PAGE]: historyView,
   "/settings/account": accountView,
   [STORAGE_PAGE]: storageView,
+  [SHARES_PAGE]: sharesView,
   "/settings/config": settingsView,
   [TEMPLATES_PAGE]: templatesView,
   [TEMPLATE_PAGE]: templateView,
