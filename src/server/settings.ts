@@ -26,6 +26,8 @@
  *   max-age: 365      # days: earlier versions are deleted after it
  * bin:
  *   keep-days: 30     # days deleted notes and files stay in the bin
+ * storage:
+ *   limit: 20 GB      # no files attached past this data folder size; notes still saved. Never from the Settings page
  * ```
  *
  * The journal is off unless `journal.folder` names a valid folder. Without `ignore`, the default
@@ -95,6 +97,8 @@ export interface Settings {
   historyMaxAgeMs: number;
   /** Bin entries older than this are deleted (`bin.keep-days`), in ms. */
   binKeepMs: number;
+  /** The data folder's size past which files are no longer attached (`storage.limit`), in bytes; null when off. */
+  storageLimit: number | null;
 }
 
 /** A test of one file or folder name: whether it is skipped. */
@@ -202,5 +206,6 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
     historyIntervalMs: options["history.interval"].value * 60_000,
     historyMaxAgeMs: options["history.max-age"].value * 86_400_000,
     binKeepMs: options["bin.keep-days"].value * 86_400_000,
+    storageLimit: options["storage.limit"].value === "off" ? null : options["storage.limit"].value,
   };
 }

@@ -1,4 +1,5 @@
 import { t } from "../shared/i18n";
+import { formatSize } from "../shared/format";
 import { wipeLocalData } from "./wipe";
 
 export class ApiError extends Error {
@@ -110,6 +111,8 @@ export function errorMessage(err: unknown): string {
         return t("error.unauthenticated");
       case "too_large":
         return t("error.tooLarge");
+      case "storage_full":
+        return t("error.storageFull", { used: formatSize(Number(err.data.used)), limit: formatSize(Number(err.data.limit)) });
       case "notes_and_tasks":
         return t("error.notesAndTasks");
       case "password_required":

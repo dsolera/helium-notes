@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { Hono } from "hono";
 import type { AuthEnv } from "./auth/routes";
 import { NOTE_EXT } from "./note-files";
-import { readIgnoreTest, type IgnoreTest } from "./settings";
+import { ignoreTest, readSettings, type IgnoreTest } from "./settings";
 import { NOTES_DIR } from "./storage";
 import { HISTORY_DIR } from "./history";
 import { BIN_DIR } from "./bin";
@@ -84,9 +84,20 @@ export async function storageUsage(dataDir: string, ignored: IgnoreTest): Promis
   return usage;
 }
 
-/** `GET /api/storage`: the space used in the data folder, for the Storage and Account pages. */
+/** The whole data folder's size, in bytes: what `storage.limit` is checked against. */
+export function totalUsage(usage: StorageUsage): number {
+  return Object.values(usage).reduce((sum, part: StoragePart) => sum + part.bytes, 0);
+}
+
+/**
+ * `GET /api/storage`: the space used in the data folder, for the Storage and Account pages, and
+ * `limit`, `storage.limit` in bytes (null when off), which the Storage page shows.
+ */
 export function storageRoutes(dataDir: string) {
   const r = new Hono<AuthEnv>();
-  r.get("/storage", async (c) => c.json(await storageUsage(dataDir, await readIgnoreTest(dataDir))));
+  r.get("/storage", async (c) => {
+    const { ignore, storageLimit } = await readSettings(dataDir);
+    return c.json({ ...(await storageUsage(dataDir, ignoreTest(ignore))), limit: storageLimit });
+  });
   return r;
 }

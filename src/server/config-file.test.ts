@@ -17,7 +17,8 @@ test("the first config.yaml has only the header changed from before, and sets no
   // Both history options in one example: uncommented, `history:` is there once.
   expect(DEFAULT_CONFIG).toContain("#history:\n#  interval: 10\n#  max-age: 365\n\n# The bin");
   expect(DEFAULT_CONFIG.match(/^#history:/gm)).toHaveLength(1);
-  expect(DEFAULT_CONFIG).toEndWith("#bin:\n#  keep-days: 30\n");
+  expect(DEFAULT_CONFIG).toContain("#bin:\n#  keep-days: 30\n\n# Storage limit");
+  expect(DEFAULT_CONFIG).toEndWith("#storage:\n#  limit: 20 GB\n");
   const { error, options } = parseConfig(DEFAULT_CONFIG);
   expect(error).toBeNull();
   expect(Object.values(options).every((o) => !o.set && !o.invalid)).toBe(true);

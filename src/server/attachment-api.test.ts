@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseQuery } from "../shared/query";
@@ -10,6 +10,8 @@ import { TEST_HASH_COST } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
 import { NoteIndex } from "./search-index";
+import { storageUsage, totalUsage } from "./usage";
+import { ignoreTest } from "./settings";
 import { copySamples } from "./test-samples";
 
 describe("attachment names", () => {
@@ -84,6 +86,36 @@ function attach(note: string, name: string, body = "bytes", withCookie = true): 
 const exists = (path: string) => stat(join(notes, path)).then(() => true, () => false);
 
 describe("attaching", () => {
+  test("refused past storage.limit (507, with the size used and the limit); notes are still saved", async () => {
+    // Past the smallest limit, 1 MB: a file Markling does not list, counted as the rest.
+    await writeFile(join(dataDir, "filler.bin"), new Uint8Array(1024 * 1024));
+    const used = totalUsage(await storageUsage(dataDir, ignoreTest([])));
+    // A limit just above the size now (config.yaml, the next line, counted too), in KB.
+    const limitKb = Math.ceil((used + 200) / 1024) + 1;
+    await writeFile(join(dataDir, "config.yaml"), `storage:\n  limit: ${limitKb} KB\n`);
+    expect((await attach("Welcome", "small.txt", "x".repeat(10))).status).toBe(201);
+    const res = await attach("Welcome", "big.bin", "x".repeat(4096));
+    expect(res.status).toBe(507);
+    const body = (await res.json()) as { error: string; used: number; limit: number };
+    expect(body).toEqual({ error: "storage_full", used: expect.any(Number), limit: limitKb * 1024 });
+    expect(body.used + 4096).toBeGreaterThan(body.limit);
+    expect(await exists("Attachments/big.bin")).toBe(false);
+    // The Storage page is told the limit.
+    const storage = await api.fetch(new Request("http://markling.test/api/storage", { headers: { Cookie: cookie } }), {});
+    expect(((await storage.json()) as { limit: number }).limit).toBe(limitKb * 1024);
+    expect((await readdir(join(notes, "Attachments"))).filter((n) => n.startsWith("."))).toEqual([]);
+    // Notes are not limited: saved past it, with their history.
+    const save = await api.fetch(
+      new Request("http://markling.test/api/note?path=Over%20the%20limit", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({ content: "y".repeat(8192), base: null }),
+      }),
+      {},
+    );
+    expect(save.status).toBeLessThan(300);
+  });
+
   test("saved in Attachments/ next to the note, and indexed at once", async () => {
     const res = await attach("Recipes/Pasta al pomodoro", "sauce photo.jpg", "JPEG");
     expect(res.status).toBe(201);

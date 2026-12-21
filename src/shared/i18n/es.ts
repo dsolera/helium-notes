@@ -41,6 +41,7 @@ const es: Translation = {
   "error.alreadySet": "Ya hay una contraseña. Recarga la página para iniciar sesión.",
   "error.unauthenticated": "Tu sesión ha terminado. Vuelve a iniciar sesión.",
   "error.tooLarge": "El archivo es demasiado grande (100 MB como máximo).",
+  "error.storageFull": "Se ha alcanzado el límite de almacenamiento ({used} de {limit} en uso): no se pueden adjuntar archivos, las notas se siguen guardando. Vaciar la papelera o eliminar archivos libera espacio.",
   "error.notesAndTasks": "Una búsqueda encuentra notas o tareas, no ambas: is:note no puede estar a un lado de un OR con is:task, is:open y similares al otro.",
   "error.passwordRequired": "Escribe tu contraseña.",
   "error.interfaceOff": "Ese acceso está desactivado: actívalo primero en Ajustes.",
@@ -764,6 +765,10 @@ const es: Translation = {
   "storage.other": "Otros",
   "storage.otherHint": "Índice, plantillas, ajustes, sesiones",
   "storage.total": "Total",
+  "storage.limit": "Límite de almacenamiento",
+  "storage.limitHint": "{percent} % en uso. Se fija en config.yaml.",
+  "storage.limitOver": "{percent} % en uso: por encima del límite. Se fija en config.yaml.",
+  "storage.overLimit": "Se ha superado el límite de almacenamiento ({used} de {limit}): ya no se pueden adjuntar archivos, las notas se siguen guardando. Vaciar la papelera o eliminar archivos libera espacio.",
 
   // Help (help.ts): what each piece of syntax does; the syntax in these texts stays as written
   "help.writing1": "un enlace a una nota; [[Note|text]] muestra el texto",

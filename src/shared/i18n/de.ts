@@ -41,6 +41,7 @@ const de: Translation = {
   "error.alreadySet": "Es ist bereits ein Passwort festgelegt. Lade die Seite neu, um dich anzumelden.",
   "error.unauthenticated": "Deine Sitzung ist abgelaufen. Melde dich erneut an.",
   "error.tooLarge": "Die Datei ist zu groß (höchstens 100 MB).",
+  "error.storageFull": "Das Speicherlimit ist erreicht ({used} von {limit} belegt): Dateien können nicht angehängt werden, Notizen werden weiter gespeichert. Den Papierkorb leeren oder Dateien löschen gibt Platz frei.",
   "error.notesAndTasks": "Eine Suche findet Notizen oder Aufgaben, nicht beides: is:note kann nicht auf einer Seite eines OR stehen, wenn is:task, is:open und Ähnliches auf der anderen stehen.",
   "error.passwordRequired": "Gib dein Passwort ein.",
   "error.interfaceOff": "Dieser Zugang ist ausgeschaltet: Schalte ihn zuerst in den Einstellungen ein.",
@@ -764,6 +765,10 @@ const de: Translation = {
   "storage.other": "Sonstiges",
   "storage.otherHint": "Index, Vorlagen, Einstellungen, Sitzungen",
   "storage.total": "Gesamt",
+  "storage.limit": "Speicherlimit",
+  "storage.limitHint": "{percent} % belegt. In config.yaml festgelegt.",
+  "storage.limitOver": "{percent} % belegt: über dem Limit. In config.yaml festgelegt.",
+  "storage.overLimit": "Das Speicherlimit ist überschritten ({used} von {limit}): Dateien können nicht mehr angehängt werden, Notizen werden weiter gespeichert. Den Papierkorb leeren oder Dateien löschen gibt Platz frei.",
 
   // Help (help.ts): what each piece of syntax does; the syntax in these texts stays as written
   "help.writing1": "ein Link auf eine Notiz; [[Note|text]] zeigt den Text",

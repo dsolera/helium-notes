@@ -40,6 +40,7 @@ const it: Translation = {
   "error.alreadySet": "Una password è già impostata. Ricarica la pagina per accedere.",
   "error.unauthenticated": "La sessione è terminata. Accedi di nuovo.",
   "error.tooLarge": "Il file è troppo grande (100 MB al massimo).",
+  "error.storageFull": "Il limite di spazio è raggiunto ({used} di {limit} in uso): non si possono allegare file, le note vengono comunque salvate. Svuotare il cestino o eliminare file libera spazio.",
   "error.notesAndTasks": "Una ricerca trova note o attività, non entrambe: is:note non può stare da una parte di un OR con is:task, is:open e simili dall'altra.",
   "error.passwordRequired": "Inserisci la tua password.",
   "error.interfaceOff": "Quell'accesso è disattivato: attivalo prima nelle Impostazioni.",
@@ -763,6 +764,10 @@ const it: Translation = {
   "storage.other": "Altro",
   "storage.otherHint": "Indice, modelli, impostazioni, sessioni",
   "storage.total": "Totale",
+  "storage.limit": "Limite di spazio",
+  "storage.limitHint": "{percent}% in uso. Impostato in config.yaml.",
+  "storage.limitOver": "{percent}% in uso: oltre il limite. Impostato in config.yaml.",
+  "storage.overLimit": "Il limite di spazio è superato ({used} di {limit}): non si possono più allegare file, le note vengono comunque salvate. Svuotare il cestino o eliminare file libera spazio.",
 
   // Help (help.ts): what each piece of syntax does; the syntax in these texts stays as written
   "help.writing1": "un collegamento a una nota; [[Note|text]] mostra il testo",

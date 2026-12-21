@@ -24,6 +24,8 @@ export interface StorageUsage {
   history: StoragePart;
   bin: StoragePart;
   other: StoragePart;
+  /** `storage.limit` in bytes, set in config.yaml only; null when off. */
+  limit: number | null;
 }
 
 /**
@@ -59,15 +61,19 @@ export function storageView(_ctx: ViewContext): View {
     ),
     link,
   );
+  // Past the storage limit: said at the top, as files can no longer be attached.
+  const alert = h("div", { class: "banner error", role: "alert", hidden: true });
   const content = h(
     "div",
     { class: "settings storage" },
     h("p", { class: "settings-intro" }, t("storage.intro")),
+    alert,
     group(t("storage.dataFolder"), [measuring]),
     group(t("storage.downloadImport"), [download, importRow()]),
   );
   void api<StorageUsage>("GET", "/api/storage").then(
-    ({ notes, attachments, history, bin, other }) => {
+    ({ notes, attachments, history, bin, other, limit }) => {
+      const total = notes.bytes + attachments.bytes + history.bytes + bin.bytes + other.bytes;
       historySize.textContent = `(${formatSize(history.bytes)})`;
       binSize.textContent = `(${formatSize(bin.bytes)})`;
       measuring.replaceWith(
@@ -76,10 +82,26 @@ export function storageView(_ctx: ViewContext): View {
         row(t("note.history"), note(t("storage.historyHint")), size(history.bytes)),
         row(t("menu.bin"), note(t("storage.binHint")), size(bin.bytes)),
         row(t("storage.other"), note(t("storage.otherHint")), size(other.bytes)),
-        row(t("storage.total"), null, size(notes.bytes + attachments.bytes + history.bytes + bin.bytes + other.bytes, "storage-total")),
+        row(t("storage.total"), null, size(total, "storage-total")),
+        ...(limit === null ? [] : [limitRow(total, limit)]),
       );
+      if (limit !== null && total >= limit) {
+        alert.replaceChildren(h("p", {}, t("storage.overLimit", { used: formatSize(total), limit: formatSize(limit) })));
+        alert.hidden = false;
+      }
     },
     (err) => measuring.querySelector(".settings-note")!.replaceChildren(h("span", { class: "error" }, errorMessage(err))),
   );
   return { title: t("storage.title"), content };
+}
+
+/** The storage limit (`storage.limit`, read only: set in config.yaml) and how much of it is used. */
+function limitRow(total: number, limit: number): HTMLElement {
+  const over = total >= limit;
+  const percent = formatNumber(Math.round((total / limit) * 100));
+  return row(
+    t("storage.limit"),
+    note(over ? h("span", { class: "error" }, t("storage.limitOver", { percent })) : t("storage.limitHint", { percent })),
+    h("span", { class: "storage-size" }, formatSize(limit)),
+  );
 }

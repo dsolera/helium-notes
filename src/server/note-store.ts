@@ -33,15 +33,19 @@ import {
 } from "./note-files";
 import { rewriteFileLinks, rewriteLinks, validNotePath } from "./rename";
 import { QueryError, type NoteIndex } from "./search-index";
-import { readIgnoreTest, readSettings } from "./settings";
+import { ignoreTest, readIgnoreTest, readSettings } from "./settings";
 import { fillTemplate, readJournalTemplate } from "./templates";
 import { localDate } from "../shared/values";
 import { NOTES_DIR } from "./storage";
 import { WriteQueue } from "./write-queue";
+import { storageUsage, totalUsage } from "./usage";
 import { ListOpLog } from "./list-op-log";
 
 /** Why an operation did nothing: a code (the API's `error`), with what the caller needs to know. */
 export type Failure<E extends string = string, Extra = {}> = { ok: false; error: E } & Extra;
+
+/** A new file refused by `storage.limit`: the data folder's size now and the limit, in bytes. */
+export type StorageFull = Failure<"storage_full", { used: number; limit: number }>;
 
 /** A version check that failed: the note as it is now (null when there is none), so nothing is lost. */
 /** A change to a list block (editLists): its id, if the client gave one, and the block's opening line as seen. */
@@ -572,6 +576,7 @@ export class NoteStore {
   ): Promise<
     | { ok: true; path: string; name: string }
     | Failure<"invalid_path" | "invalid_name" | "note_file" | "invalid_request" | "too_large" | "upload_failed" | "exists">
+    | StorageFull
   > {
     const { notesDir, index } = this;
     const note = await matchFolders(notesDir, rawNote);
@@ -582,6 +587,8 @@ export class NoteStore {
     if (!body) return { ok: false, error: "invalid_request" };
     // Refused at once when the size is announced; checked again once written (chunked uploads).
     if (size > MAX_ATTACHMENT_BYTES) return { ok: false, error: "too_large" };
+    const full = await this.storageFull(size);
+    if (full) return full;
     const folder = noteFolder(note);
     const dir = attachmentsFolderOf(folder, await attachmentsDirName(notesDir, folder));
     const first = await resolveWritablePath(notesDir, `${dir}/${name}`);
@@ -608,6 +615,12 @@ export class NoteStore {
       if ((await stat(tmp)).size > MAX_ATTACHMENT_BYTES) {
         await discard();
         return { ok: false, error: "too_large" };
+      }
+      // A size not announced (chunked): checked again with the file written, which the walk counts.
+      const over = size ? null : await this.storageFull(0);
+      if (over) {
+        await discard();
+        return over;
       }
     } catch {
       await discard();
@@ -642,7 +655,7 @@ export class NoteStore {
     rawPath: string,
     body: ReadableStream<Uint8Array> | null,
     size = 0,
-  ): Promise<{ ok: true; path: string } | Failure<"invalid_path" | "note_file" | "invalid_request" | "too_large" | "upload_failed" | "exists">> {
+  ): Promise<{ ok: true; path: string } | Failure<"invalid_path" | "note_file" | "invalid_request" | "too_large" | "upload_failed" | "exists"> | StorageFull> {
     const { notesDir, index } = this;
     const path = await matchFolders(notesDir, rawPath);
     if (isNoteName(path)) return { ok: false, error: "note_file" };
@@ -652,6 +665,8 @@ export class NoteStore {
     const target = await resolveWritablePath(notesDir, path);
     if (!target) return { ok: false, error: "invalid_path" };
     if (await stat(target).catch(() => null)) return { ok: false, error: "exists" };
+    const full = await this.storageFull(size);
+    if (full) return full;
     const dir = dirname(target);
     let created: string | undefined;
     const tmp = join(dir, `.markling-${randomBytes(6).toString("hex")}.tmp`);
@@ -670,6 +685,12 @@ export class NoteStore {
         await discard();
         return { ok: false, error: "too_large" };
       }
+      // A size not announced (chunked): checked again with the file written, which the walk counts.
+      const over = size ? null : await this.storageFull(0);
+      if (over) {
+        await discard();
+        return over;
+      }
     } catch {
       await discard();
       return { ok: false, error: "upload_failed" };
@@ -687,6 +708,18 @@ export class NoteStore {
         await rm(tmp, { force: true });
       }
     });
+  }
+
+  /**
+   * The refusal of a new file of `size` bytes when the data folder would grow past `storage.limit`
+   * (Requirements: 39): null when it fits or there is no limit. A soft limit: only new files
+   * (attach, putFile) are refused; notes are saved, versioned and binned past it.
+   */
+  private async storageFull(size: number): Promise<StorageFull | null> {
+    const { storageLimit: limit, ignore } = await readSettings(this.dataDir);
+    if (limit === null) return null;
+    const used = totalUsage(await storageUsage(this.dataDir, ignoreTest(ignore)));
+    return used + size > limit ? { ok: false, error: "storage_full", used, limit } : null;
   }
 
   /**

@@ -49,6 +49,8 @@ export interface ConfigValues {
   "history.max-age": number;
   /** Days deleted notes and files stay in the bin (Requirements: 47). */
   "bin.keep-days": number;
+  /** The data folder's size, in bytes, past which no file is attached, or `off` (Requirements: 39). Set in config.yaml only. */
+  "storage.limit": number | "off";
 }
 
 export type ConfigKey = keyof ConfigValues;
@@ -73,6 +75,11 @@ export interface ConfigOption<K extends ConfigKey = ConfigKey> {
    * for an option explained with another under the same key (`history.max-age`): docOf.
    */
   doc: string;
+  /**
+   * Set only by editing config.yaml: left out of the Settings page, and refused by `PATCH
+   * /api/config` (config-file.ts), so nothing signed in can raise it (`storage.limit`).
+   */
+  fileOnly?: true;
 }
 
 /** What `ignore` is without the option: Synology's thumbnail folders and its recycle bin. */
@@ -500,6 +507,41 @@ const binKeepDays: ConfigOption<"bin.keep-days"> = {
 `,
 };
 
+const SIZE_UNITS = { kb: 1024, mb: 1024 ** 2, gb: 1024 ** 3, tb: 1024 ** 4 } as const;
+
+/**
+ * A size such as `20 GB`, `500 MB` or `1.5 TB` (units of 1024, as the Storage page counts), in
+ * bytes; `off` (false to YAML) for none; null when invalid or under 1 MB.
+ */
+export function validSize(value: unknown): number | "off" | null {
+  if (value === false || (typeof value === "string" && value.trim().toLowerCase() === "off")) return "off";
+  const m = typeof value === "string" ? /^(\d+(?:\.\d+)?)\s*([kmgt]b)$/i.exec(value.trim()) : null;
+  if (!m) return null;
+  const bytes = Math.round(Number(m[1]) * SIZE_UNITS[m[2]!.toLowerCase() as keyof typeof SIZE_UNITS]);
+  return bytes >= SIZE_UNITS.mb && Number.isSafeInteger(bytes) ? bytes : null;
+}
+
+const storageLimit: ConfigOption<"storage.limit"> = {
+  key: "storage.limit",
+  path: ["storage", "limit"],
+  nullIsUnset: true,
+  default: "off",
+  parse: validSize,
+  invalid: "storage.limit must be a size such as 20 GB or 500 MB (at least 1 MB), or off; using off",
+  // Never on the Settings page: its key and the log's words.
+  label: () => "storage.limit",
+  hint: () => "20 GB, 500 MB, off",
+  fileOnly: true,
+  doc: `# Storage limit: once the data folder (notes, attachments, history, bin and
+# the rest, as the Storage page counts it) would grow past this size, files
+# are no longer attached; notes are still created, edited and versioned.
+# A size in KB, MB, GB or TB (of 1024), or off (the default). Only set here:
+# the Settings page does not show it and cannot change it.
+#storage:
+#  limit: 20 GB
+`,
+};
+
 /** Every option, in the order of the file and of the Settings page. */
 export const CONFIG_OPTIONS: readonly ConfigOption[] = [
   appearancePalette,
@@ -519,6 +561,7 @@ export const CONFIG_OPTIONS: readonly ConfigOption[] = [
   historyInterval,
   historyMaxAge,
   binKeepDays,
+  storageLimit,
 ] as ConfigOption[];
 
 

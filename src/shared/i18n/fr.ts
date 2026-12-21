@@ -41,6 +41,7 @@ const fr: Translation = {
   "error.alreadySet": "Un mot de passe est déjà défini. Rechargez la page pour vous connecter.",
   "error.unauthenticated": "Votre session a pris fin. Reconnectez-vous.",
   "error.tooLarge": "Le fichier est trop volumineux (100 Mo au maximum).",
+  "error.storageFull": "La limite de stockage est atteinte ({used} sur {limit} utilisés) : impossible de joindre des fichiers, les notes sont toujours enregistrées. Vider la corbeille ou supprimer des fichiers libère de la place.",
   "error.notesAndTasks": "Une recherche trouve des notes ou des tâches, pas les deux : is:note ne peut pas être d'un côté d'un OR avec is:task, is:open et similaires de l'autre.",
   "error.passwordRequired": "Saisissez votre mot de passe.",
   "error.interfaceOff": "Cet accès est désactivé : activez-le d'abord dans les Paramètres.",
@@ -764,6 +765,10 @@ const fr: Translation = {
   "storage.other": "Autre",
   "storage.otherHint": "Index, modèles, paramètres, sessions",
   "storage.total": "Total",
+  "storage.limit": "Limite de stockage",
+  "storage.limitHint": "{percent} % utilisés. Fixée dans config.yaml.",
+  "storage.limitOver": "{percent} % utilisés : au-delà de la limite. Fixée dans config.yaml.",
+  "storage.overLimit": "La limite de stockage est dépassée ({used} sur {limit}) : impossible de joindre des fichiers, les notes sont toujours enregistrées. Vider la corbeille ou supprimer des fichiers libère de la place.",
 
   // Help (help.ts): what each piece of syntax does; the syntax in these texts stays as written
   "help.writing1": "un lien vers une note ; [[Note|text]] affiche le texte",

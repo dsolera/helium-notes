@@ -33,7 +33,7 @@ const BASE = "/api/v1";
 const DEFAULT_SEARCH_LIMIT = 30;
 
 /** The status of each error code the API answers. */
-const STATUS: Record<string, 400 | 403 | 404 | 409 | 413 | 428> = {
+const STATUS: Record<string, 400 | 403 | 404 | 409 | 413 | 428 | 507> = {
   invalid_request: 400,
   invalid_path: 400,
   note_file: 400,
@@ -46,6 +46,7 @@ const STATUS: Record<string, 400 | 403 | 404 | 409 | 413 | 428> = {
   in_use: 409,
   journal_off: 409,
   too_large: 413,
+  storage_full: 507,
   precondition_required: 428,
 };
 

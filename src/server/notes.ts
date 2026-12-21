@@ -58,7 +58,7 @@ export const FILE_HEADERS = {
 };
 
 /** The status each of the store's refusals answers with. */
-const STATUS: Record<string, 400 | 403 | 404 | 409 | 413> = {
+const STATUS: Record<string, 400 | 403 | 404 | 409 | 413 | 507> = {
   invalid_request: 400,
   invalid_path: 400,
   invalid_name: 400,
@@ -69,6 +69,7 @@ const STATUS: Record<string, 400 | 403 | 404 | 409 | 413> = {
   conflict: 409,
   exists: 409,
   too_large: 413,
+  storage_full: 507,
 };
 
 /** A refusal from the store as JSON: `{error, …what comes with it}`, with its status. */

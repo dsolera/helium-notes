@@ -241,11 +241,13 @@ function checkChange(body: unknown): { etag: string; set: Partial<ConfigValues>;
   const out = { etag, set: {} as Record<string, unknown>, reset: [] as ConfigKey[] };
   for (const key of reset) {
     if (typeof key !== "string" || !keys.has(key)) return { key: String(key), message: `Unknown option: ${key}` };
+    if (configOption(key as ConfigKey).fileOnly) return { key, message: `${key} is set in config.yaml only` };
     out.reset.push(key as ConfigKey);
   }
   for (const [key, raw] of Object.entries(set)) {
     if (!keys.has(key)) return { key, message: `Unknown option: ${key}` };
     const option = configOption(key as ConfigKey);
+    if (option.fileOnly) return { key, message: `${key} is set in config.yaml only` };
     // The journal off is no folder: the option taken out, as in a new config.yaml.
     if (key === "journal.folder" && raw === null) {
       out.reset.push(key);

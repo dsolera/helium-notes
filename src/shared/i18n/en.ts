@@ -45,6 +45,7 @@ const en = {
   "error.alreadySet": "A password is already set. Reload the page to log in.",
   "error.unauthenticated": "Your session has ended. Log in again.",
   "error.tooLarge": "The file is too large (100 MB at most).",
+  "error.storageFull": "The storage limit is reached ({used} of {limit} used): files cannot be attached, notes are still saved. Emptying the bin or deleting files frees space.",
   "error.notesAndTasks": "A search finds notes or tasks, not both: is:note cannot be on one side of an OR with is:task, is:open and the like on the other.",
   "error.passwordRequired": "Enter your password.",
   "error.interfaceOff": "That access is off: turn it on in Settings first.",
@@ -768,6 +769,10 @@ const en = {
   "storage.other": "Other",
   "storage.otherHint": "Index, templates, settings, sessions",
   "storage.total": "Total",
+  "storage.limit": "Storage limit",
+  "storage.limitHint": "{percent}% used. Set in config.yaml.",
+  "storage.limitOver": "{percent}% used: over the limit. Set in config.yaml.",
+  "storage.overLimit": "Over the storage limit ({used} of {limit}): files can no longer be attached; notes are still saved. Emptying the bin or deleting files frees space.",
 
   // Help (help.ts): what each piece of syntax does; the syntax in these texts stays as written
   "help.writing1": "a link to a note; [[Note|text]] shows the text",

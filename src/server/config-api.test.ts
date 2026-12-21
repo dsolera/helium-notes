@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MAP_CHOICES, type ConfigState } from "../shared/config-options";
+import { MAP_CHOICES, validSize, type ConfigState } from "../shared/config-options";
 import { configRoutes } from "./config-file";
 import { DEFAULT_CONFIG, readSettings } from "./settings";
 
@@ -40,7 +40,7 @@ test("PATCH writes config.yaml, keeping its comments, and the settings follow at
   expect(state.options["notifications.time"]).toEqual({ set: true, value: "07:05", invalid: null });
   expect(state.etag).not.toBe(etag);
   expect(await file()).toContain('#  remind: 10\nnotifications:\n  time: "07:05"\n\n# Agent access');
-  expect(await file()).toEndWith("#  keep-days: 30\n\n# my own note\n");
+  expect(await file()).toEndWith("#  limit: 20 GB\n\n# my own note\n");
   expect(await readSettings(dataDir)).toMatchObject({ journalFolder: "Journal", notifyTime: "07:05" });
   expect(await readdir(dataDir)).toEqual(["config.yaml"]);
   expect(rescans).toBe(0);
@@ -102,4 +102,28 @@ test("a config.yaml that is not valid YAML is reported, and left for a hand to f
   expect(res.status).toBe(422);
   expect(((await res.json()) as { error: string }).error).toBe("config_invalid");
   expect(await file()).toBe("journal: [\n");
+});
+
+test("storage.limit is set in config.yaml only: PATCH refuses to set or reset it, and other changes keep it", async () => {
+  await writeFile(join(dataDir, "config.yaml"), "storage:\n  limit: 20 GB\n");
+  const { etag, options } = await get();
+  expect(options["storage.limit"]).toEqual({ set: true, value: 20 * 1024 ** 3, invalid: null });
+  for (const body of [{ etag, set: { "storage.limit": "off" } }, { etag, set: { "storage.limit": 1e15 } }, { etag, reset: ["storage.limit"] }]) {
+    const res = await patch(body);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid_value", key: "storage.limit", message: "storage.limit is set in config.yaml only" });
+  }
+  expect(await file()).toBe("storage:\n  limit: 20 GB\n");
+  expect((await patch({ etag, set: { "bin.keep-days": 7 } })).status).toBe(200);
+  expect((await readSettings(dataDir)).storageLimit).toBe(20 * 1024 ** 3);
+});
+
+test("storage.limit sizes: KB to TB of 1024, any case, off; anything else invalid", () => {
+  expect(validSize("20 GB")).toBe(20 * 1024 ** 3);
+  expect(validSize("500mb")).toBe(500 * 1024 ** 2);
+  expect(validSize(" 1.5 TB ")).toBe(1.5 * 1024 ** 4);
+  expect(validSize("2048 KB")).toBe(2 * 1024 ** 2);
+  expect(validSize("off")).toBe("off");
+  expect(validSize(false)).toBe("off");
+  for (const bad of ["20", 20, "20 G", "-1 GB", "512 KB", "lots", "", null, true]) expect(validSize(bad)).toBeNull();
 });
