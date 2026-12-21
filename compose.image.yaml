@@ -4,9 +4,16 @@
 #   docker compose -f compose.image.yaml up -d
 #
 # Copy this file next to the data folder on the server (for example the NAS),
-# or set the variables below, then put a reverse proxy with HTTPS in front.
+# or set the variables below (in the environment, or in .env next to this
+# file), then put a reverse proxy with HTTPS in front. To update:
 #
-#   MARKLING_IMAGE      image to run          (default: markling:latest)
+#   docker compose -f compose.image.yaml pull
+#   docker compose -f compose.image.yaml up -d
+#
+#   MARKLING_IMAGE      image to run          (default: the published image,
+#                       ghcr.io/dsolera/markling:latest; a version such as
+#                       ghcr.io/dsolera/markling:0.125.2 to update only by
+#                       hand, or markling:latest for one built locally)
 #   MARKLING_HOST_PORT  port on the host      (default: 3000)
 #   MARKLING_DATA       data folder on host   (default: ./data)
 #   PUID / PGID         owner of the files    (default: 1000)
@@ -20,7 +27,7 @@ name: markling
 
 services:
   markling:
-    image: ${MARKLING_IMAGE:-markling:latest}
+    image: ${MARKLING_IMAGE:-ghcr.io/dsolera/markling:latest}
     restart: unless-stopped
     environment:
       PUID: ${PUID:-1000}

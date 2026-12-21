@@ -9,7 +9,8 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Section | Holds | Update when |
 |---|---|---|
 | Intro | Feature list (icons and diagrams included); links to Requirements and the decisions | A major feature lands |
-| Run the image | The `/data` volume, Settings saving into `config.yaml`, backup by ZIP download (history and bin when ticked); Compose (`compose.image.yaml`) and `docker run` commands | Ports, volumes, env vars or startup change (both setups, always) |
+| Run Markling | Production from the published image `ghcr.io/dsolera/markling` (`latest` or a version, both platforms, releases linked); HTTPS proxy needed for the app's install, offline and notifications; the `/data` volume, Settings saving into `config.yaml`, backup by ZIP download (history and bin when ticked); Compose (`compose.image.yaml` downloaded with `curl`, variables in `.env`) and `docker run` commands | Ports, volumes, env vars, startup or the image's name change (both setups, always) |
+| Updating | Release notes and a backup first; `pull` and `up -d`, or pull, `rm` and `run` again; pinning a version and going back | How updates or the image tags work changes |
 | First run and password | Setup code in the log; `reset-password` and `reindex` for both setups | The CLI commands change |
 | The security log | What the log records (logins, tokens, deletes for good, exports, imports), the line prefixes, a `grep` to see them | Security log lines are added or change prefix |
 | Environment variables table | `MARKLING_PORT`, `MARKLING_DATA_DIR`, `PUID`/`PGID`, `MARKLING_TRUSTED_PROXIES`, `TZ` | A variable is added or changes meaning |
@@ -37,7 +38,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Appearance | Settings → Appearance: the palette (Slate, Grey, Paper; light or dark still per device in the menu; `appearance.palette`, the same on every device), the font (Argon, Neon, Xenon; `appearance.font`, the same on every device), the language (`appearance.language`, a tag), dates and numbers (ISO or local, plain or local; `appearance.dates`, `appearance.numbers`, the same on every device; notes unchanged) and the text size (per device; iOS fields at Small) | Palettes, fonts, formats, the text size or the theme change |
 | Keyboard shortcuts | All shortcuts | A shortcut is added or changed |
 | Development | Dev server (Compose and `docker run`), `TZ` via `.env`, dev `reset-password`/`reindex`, sample notes and templates, typecheck and tests, the index benchmark | Dev setup or scripts change (also docs/dev-environment.md) |
-| Build the image | `build-image.sh` options and pruning, platforms, `copy-image.sh` with `.env.copy`, `docker load`; Built on GitHub: the workflow on a `v<version>` tag, both platforms to `ghcr.io/dsolera/markling`, then a GitHub release for the tag (commits since the previous tag), pulling (login for a private package) | Build or copy scripts, or the workflow, change |
+| Build the image | Production built on GitHub, local builds for trying the image; Releases: the workflow on a `v<version>` tag, both platforms to `ghcr.io/dsolera/markling`, then a GitHub release for the tag (commits since the previous tag), the package public (login if made private); Local builds: `build-image.sh` options and pruning, platforms, `copy-image.sh` with `.env.copy`, `docker load` and `MARKLING_IMAGE=markling:latest` | Build or copy scripts, or the workflow, change |
 | Project layout | Top-level folders and files | A top-level folder or file is added |
 
 ## Commands used most

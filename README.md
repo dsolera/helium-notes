@@ -14,15 +14,18 @@ A personal, mobile-first note-taking app that stores notes as plain Markdown fil
 
 The full specification is [docs/requirements.md](docs/requirements.md); why things are the way they are is in [docs/decisions-distilled.md](docs/decisions-distilled.md) (short) and [docs/decisions.md](docs/decisions.md) (complete).
 
-## Run the image
+## Run Markling
 
-Both setups below are supported and run the same container. Put a reverse proxy with HTTPS in front of it.
+Markling runs from its published image, `ghcr.io/dsolera/markling`, for linux/amd64 and linux/arm64 (Docker picks the one the host needs): `latest` is the newest release, and each release also has its version as a tag (`0.125.2`; the [releases](https://github.com/dsolera/markling-notes/releases) list what each one changed). Nothing needs building or cloning. Both setups below are supported and run the same container. Put a reverse proxy with HTTPS in front of it ([Behind a reverse proxy](#behind-a-reverse-proxy)): the installable app, offline use and notifications work only over HTTPS.
 
 All application data (notes, journal, attachments, earlier versions of notes and the bin, the search index, `config.yaml`, the password hash and login sessions) lives in the single `/data` volume. Markling creates what is missing on the first start: the notes and templates folders, and `config.yaml` with its options commented out. **Settings**, in the menu, changes those options from the app, each saved as soon as it is changed: it saves them to `config.yaml`, touching only the options changed and keeping the file's comments, so the file can still be edited by hand (a page opened before a hand edit refuses to save over it, and shows the file as it is). Environment variables (port, user and group, `TZ`, trusted proxies) are not on that page. Back up that folder and nothing else; the container itself holds no state. The Storage page (from Account, or from Settings → History and bin) also downloads it as a ZIP file named with the date and time, without the search index (Markling rebuilds it) and `/data/.auth/`, and with `/data/history/` and `/data/bin/` when **Include history** and **Include the bin** are ticked (tick both for a complete backup: the name then ends in `-full`) (password, login sessions, agent tokens, push keys, shared folders' keys): unzip it into an empty data folder to restore it, then choose a new password with the setup code, as on a first run, and log in again on every device.
 
-With Docker Compose, using [compose.image.yaml](compose.image.yaml) (copy it next to the data folder, or set the variables listed at its top):
+With Docker Compose, using [compose.image.yaml](compose.image.yaml): download it into a folder of its own, set the variables listed at its top in `.env` beside it (Compose reads that file by itself), and start it. The data folder is `./data` there unless `MARKLING_DATA` says otherwise.
 
 ```sh
+mkdir markling && cd markling
+curl -fLO https://raw.githubusercontent.com/dsolera/markling-notes/main/compose.image.yaml
+printf 'TZ=Europe/Rome\nMARKLING_TRUSTED_PROXIES=172.16.0.0/12\n' > .env
 docker compose -f compose.image.yaml up -d
 ```
 
@@ -35,8 +38,27 @@ docker run -d --name markling --restart unless-stopped \
   -e PUID=1000 -e PGID=1000 \
   -e MARKLING_TRUSTED_PROXIES=172.16.0.0/12 \
   -e TZ=Europe/Rome \
-  markling:latest
+  ghcr.io/dsolera/markling:latest
 ```
+
+### Updating
+
+Read the release notes first, back up the data folder (or download a full ZIP from the Storage page), then pull the new image and recreate the container; the data folder carries over. With Docker Compose:
+
+```sh
+docker compose -f compose.image.yaml pull
+docker compose -f compose.image.yaml up -d
+```
+
+With plain Docker, pull, remove the container, and start it again with the same `docker run` command as above:
+
+```sh
+docker pull ghcr.io/dsolera/markling:latest
+docker rm -f markling
+docker run -d --name markling ...    # as above
+```
+
+To update only when you choose, run a version instead of `latest`: `ghcr.io/dsolera/markling:0.125.2` in the `docker run` command, or `MARKLING_IMAGE=ghcr.io/dsolera/markling:0.125.2` in `.env`. Change it to update; going back to an earlier version works the same way, with the data folder from the backup made before the update (a newer version may have changed what it keeps there).
 
 ### First run and password
 
@@ -131,7 +153,7 @@ With Docker Compose, one service per person:
 ```yaml
 services:
   markling-alice:
-    image: markling:latest
+    image: ghcr.io/dsolera/markling:latest
     restart: unless-stopped
     environment: { PUID: 1000, PGID: 1000, TZ: Europe/Rome }
     ports: ["3001:3000"]
@@ -139,7 +161,7 @@ services:
       - ./alice:/data
       - ./shared:/data/notes/Shared
   markling-bob:
-    image: markling:latest
+    image: ghcr.io/dsolera/markling:latest
     restart: unless-stopped
     environment: { PUID: 1000, PGID: 1000, TZ: Europe/Rome }
     ports: ["3002:3000"]
@@ -156,7 +178,7 @@ docker run -d --name markling-alice --restart unless-stopped \
   -v /path/to/alice:/data \
   -v /path/to/shared:/data/notes/Shared \
   -e PUID=1000 -e PGID=1000 -e TZ=Europe/Rome \
-  markling:latest
+  ghcr.io/dsolera/markling:latest
 ```
 
 * **Same owner:** give every container the same `PUID` and `PGID`, or make the shared folder writable by a group they all share, or saves in it fail.
@@ -665,6 +687,22 @@ docker run --rm -v "$PWD:/app" -w /app --user "$(id -u):$(id -g)" -e HOME=/tmp o
 
 ## Build the image
 
+The image that runs in production is built on GitHub for each release ([Releases](#releases), below); [Run Markling](#run-markling) pulls it. Building it locally is for trying a change in the image before a release, such as on a staging host.
+
+### Releases
+
+Pushing a tag named after the version in `package.json` builds the image on GitHub ([.github/workflows/image.yml](.github/workflows/image.yml)), for both linux/amd64 and linux/arm64 under the same tags, and pushes it to the GitHub Container Registry as `ghcr.io/dsolera/markling:<version>` and `:latest`. A tag that does not match the version fails the build. It can also be started by hand from the repository's Actions tab.
+
+Once the image is pushed, the workflow makes a GitHub release for the tag, titled with it: the image's name, then one line per commit since the previous tag (only the name for the first tag). Started by hand on a tag (**Use workflow from** set to the tag), it makes the release for a tag pushed before; a tag that already has a release is left alone. Started on a branch, it builds the image only.
+
+```sh
+git tag v0.125.2 && git push origin v0.125.2
+```
+
+The package is public, so pulling it needs no login. Were it made private (in its settings on GitHub), each host would log in once with a personal access token that has the `read:packages` scope: `docker login ghcr.io -u dsolera`.
+
+### Local builds
+
 ```sh
 scripts/build-image.sh                        # markling:<git version> and markling:latest
 VERSION=0.1.0 scripts/build-image.sh          # explicit version
@@ -693,27 +731,11 @@ scripts/copy-image.sh --no-build    # copy the image already built
 scripts/copy-image.sh --platform arm64   # build and copy for an ARM host
 ```
 
-The host needs SSH and Docker, nothing else. There, load the archive (it carries both `markling:<version>` and `markling:latest`) and recreate the container, with Compose or plain Docker as above:
+The host needs SSH and Docker, nothing else. There, load the archive (it carries both `markling:<version>` and `markling:latest`) and recreate the container as in [Run Markling](#run-markling), with the local image instead of the published one: `MARKLING_IMAGE=markling:latest` for `compose.image.yaml`, or `markling:latest` at the end of the `docker run` command.
 
 ```sh
 docker load -i /srv/markling/images/markling-latest.tar.gz
-```
-
-### Built on GitHub
-
-Pushing a tag named after the version in `package.json` builds the image on GitHub ([.github/workflows/image.yml](.github/workflows/image.yml)), for both linux/amd64 and linux/arm64 under the same tags, and pushes it to the GitHub Container Registry as `ghcr.io/dsolera/markling:<version>` and `:latest`. A tag that does not match the version fails the build. It can also be started by hand from the repository's Actions tab.
-
-Once the image is pushed, the workflow makes a GitHub release for the tag, titled with it: the image's name, then one line per commit since the previous tag (only the name for the first tag). Started by hand on a tag (**Use workflow from** set to the tag), it makes the release for a tag pushed before; a tag that already has a release is left alone. Started on a branch, it builds the image only.
-
-```sh
-git tag v0.125.2 && git push origin v0.125.2
-```
-
-On the host, pull it instead of loading an archive, then run it as above with that image name (`MARKLING_IMAGE=ghcr.io/dsolera/markling:latest` for `compose.image.yaml`). Docker picks the platform that host needs. The package is private unless made public in its settings on GitHub; to pull a private one, log in once with a personal access token that has the `read:packages` scope:
-
-```sh
-docker login ghcr.io -u dsolera
-docker pull ghcr.io/dsolera/markling:latest
+MARKLING_IMAGE=markling:latest docker compose -f compose.image.yaml up -d
 ```
 
 ## Project layout

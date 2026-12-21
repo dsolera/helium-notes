@@ -156,9 +156,10 @@ if [ "$BUILD" = 1 ]; then
   fi
 fi
 
-# The archive carries <image>:latest too, for compose.image.yaml. It must be the
-# same image as the version copied (it is not when copying an older version with
-# --no-build), or the archive would hold two images and latest the wrong one.
+# The archive carries <image>:latest too, for compose.image.yaml with
+# MARKLING_IMAGE=markling:latest. It must be the same image as the version
+# copied (it is not when copying an older version with --no-build), or the
+# archive would hold two images and latest the wrong one.
 if [ "$(docker image inspect -f '{{.Id}}' "${IMAGE}:latest" 2>/dev/null)" \
      != "$(docker image inspect -f '{{.Id}}' "${IMAGE}:${VERSION}")" ]; then
   echo "Tagging ${IMAGE}:${VERSION} as ${IMAGE}:latest"
