@@ -10,6 +10,9 @@
  *   resetting a demo is deleting its notes (or the whole folder) and restarting.
  * - Any other folder: the demo stays off, with an error in the log, and nothing is changed.
  *
+ * Every DEMO_RESET_MS (30 minutes, fixed), a running demo is put back as it started: notes,
+ * templates, history and bin emptied and the samples written again (resetDemo, from api.ts).
+ *
  * Asked for by `demo.enabled` in config.yaml, or by the MARKLING_DEMO environment variable, for
  * hosts where the data folder cannot be prepared beforehand (Cloud Run, temporary storage): it
  * writes `demo.enabled: true` into config.yaml, with the settings the samples use (DEMO_SETTINGS)
@@ -19,12 +22,14 @@
  * notifications, the storage limit), api.ts (the routes, DEMO_BLOCKED), auth/routes.ts (visitors
  * logged in without a password), pwa.ts (not installable), and the client (client/demo.ts).
  */
-import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { ConfigKey, ConfigValues } from "../shared/config-options";
 import { editConfig } from "./config-file";
 import { DEMO_SAMPLES } from "./demo-samples";
 import { CONFIG_FILE, DEFAULT_CONFIG, markDemoFolder, parseConfig, readConfigText } from "./settings";
+import { BIN_DIR } from "./bin";
+import { HISTORY_DIR } from "./history";
 import { NOTES_DIR } from "./storage";
 import { TEMPLATES_DIR } from "./templates";
 
@@ -36,6 +41,24 @@ MARKLING_DEMO): Markling filled it with its sample notes. While this file is
 here, Markling may run it as a demo, open to anyone without a password. Delete
 the notes folder to have the samples back at the next start.
 `;
+
+/** How often a running demo is put back to the samples (Requirements: 56): fixed, not an option. */
+export const DEMO_RESET_MS = 30 * 60 * 1000;
+
+/**
+ * Puts a demo back as it started: the notes, templates, history and bin emptied (their folders
+ * kept, so the index's watcher stays on the notes folder), then the samples written again.
+ * Sessions, settings and the mark stay. Run inside the write queue, then the index re-scanned.
+ */
+export async function resetDemo(dataDir: string, log: (message: string) => void = console.log): Promise<void> {
+  for (const dir of [NOTES_DIR, TEMPLATES_DIR, HISTORY_DIR, BIN_DIR]) {
+    const path = join(dataDir, dir);
+    const entries = await readdir(path).catch(() => [] as string[]);
+    for (const entry of entries) await rm(join(path, entry), { recursive: true, force: true });
+  }
+  await fillSamples(dataDir);
+  log("Demo: reset to the sample notes");
+}
 
 /**
  * What MARKLING_DEMO writes into config.yaml besides `demo.enabled`, where the file does not set

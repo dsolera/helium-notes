@@ -114,11 +114,12 @@ At its first start the demo fills the folder with the sample notes and templates
 * **Off:** the Account and Storage pages (devices, tokens, download, import), importing a ZIP file, agent access and the REST API, shared folders, notifications and installing the app, whatever `config.yaml` says. Their addresses answer 403 `demo`.
 * **Settings** that apply to every visitor are shown but cannot be changed; the theme and the text size, which are the device's own, still can.
 * **A storage limit** of 100 MB applies unless `storage.limit` sets another.
-* **A banner** on every screen says it is a demo, that anyone can read and change the notes, and that they may be reset.
+* **Reset every 30 minutes:** the notes, templates, history and bin go back to the samples, while it runs. Visitors stay logged in; settings stay as they are.
+* **A banner** on every screen says it is a demo, that anyone can read and change the notes, and that they are reset every half hour.
 
 `demo.enabled` is set in `config.yaml` (by hand or by the variable), never from the Settings page, and read at startup: restart after changing it. Since the variable writes it into the file, removing the variable does not end a demo: take `demo.enabled` out of `config.yaml` too. Neither ever takes a data folder holding notes the demo did not put there: the log then says the demo stays off, and nothing is changed (`config.yaml` included), so they cannot open your own notes to anyone by mistake.
 
-Markling does not reset a demo by itself. To bring the samples back, delete the notes folder (or the whole data folder, keeping `config.yaml`) and restart the container, from a scheduled job for instance; with temporary storage, every restart does it.
+The half-hour reset is fixed. To bring the samples back sooner, delete the notes folder (or the whole data folder, keeping `config.yaml`) and restart the container; with temporary storage, every restart does it.
 
 ### The security log
 

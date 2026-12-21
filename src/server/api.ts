@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { isDemo, readSettings } from "./settings";
+import { DEMO_RESET_MS, resetDemo } from "./demo";
 import type { Auth } from "./auth/auth";
 import { authRoutes, requireSession, sameOrigin, type AuthEnv } from "./auth/routes";
 import { revokeInterface, tokenRoutes } from "./auth/token-routes";
@@ -127,6 +128,19 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
   const hot = globalThis as { marklingUpkeep?: Timer[] };
   for (const t of hot.marklingUpkeep ?? []) clearTimeout(t);
   hot.marklingUpkeep = [setTimeout(() => void store.maintain(), MAINTAIN_FIRST_MS).unref(), setInterval(() => void store.maintain(), MAINTAIN_EVERY_MS).unref()];
+  // A demo is put back to the samples every 30 minutes (demo.ts), in the write queue so no save
+  // is cut in half, then the index brought up to date. As the upkeep timers, replaced on `bun --hot`.
+  const hotDemo = globalThis as { marklingDemoReset?: Timer };
+  clearInterval(hotDemo.marklingDemoReset);
+  hotDemo.marklingDemoReset = setInterval(async () => {
+    if (!(await isDemo(config.dataDir))) return;
+    try {
+      await store.queue.run(() => resetDemo(config.dataDir, auth.log));
+      await index.rescan();
+    } catch (err) {
+      auth.log(`Demo: reset failed (${err instanceof Error ? err.message : err})`);
+    }
+  }, DEMO_RESET_MS).unref();
   api.route("/", searchRoutes(store));
   api.route("/", iconRoutes(config.dataDir));
   api.route("/", storageRoutes(config.dataDir));

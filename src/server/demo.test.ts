@@ -11,7 +11,7 @@ import { Auth } from "./auth/auth";
 import { TEST_HASH_COST } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/routes";
 import { parseDemoVariable, type Config } from "./config";
-import { DEMO_MARKER, startDemo } from "./demo";
+import { DEMO_MARKER, DEMO_RESET_MS, resetDemo, startDemo } from "./demo";
 import { DEMO_SAMPLES } from "./demo-samples";
 import { pwaRoutes } from "./pwa";
 import { NoteIndex } from "./search-index";
@@ -88,6 +88,31 @@ describe("which data folders a demo takes", () => {
     expect(await startDemo(dataDir, { inFile: false }, log)).toBe(false);
     expect(await isDemo(dataDir)).toBe(false);
   });
+});
+
+test("a reset puts the demo back as it started, keeping its sessions, settings and mark", async () => {
+  await writeFile(join(dataDir, "config.yaml"), DEMO_CONFIG);
+  await startDemo(dataDir, { inFile: true }, log);
+  await ensureDataDirs(dataDir);
+  await mkdir(join(dataDir, ".auth"), { recursive: true });
+  await writeFile(join(dataDir, ".auth", "sessions.db"), "kept");
+  await writeFile(join(dataDir, "notes", "Visitor.md"), "Hello\n");
+  await writeFile(join(dataDir, "notes", "Home.md"), "Changed\n");
+  await rm(join(dataDir, "notes", "Welcome.md"));
+  await writeFile(join(dataDir, "templates", "Visitor.md"), "Mine\n");
+  await mkdir(join(dataDir, "history", "Home.md"), { recursive: true });
+  await writeFile(join(dataDir, "history", "Home.md", "v.md"), "old\n");
+  await mkdir(join(dataDir, "bin", "entry"), { recursive: true });
+  await resetDemo(dataDir, log);
+  expect(await walk(join(dataDir, "notes"))).toEqual(await walk(join(SAMPLES, "notes")));
+  expect(await walk(join(dataDir, "templates"))).toEqual(await walk(join(SAMPLES, "templates")));
+  expect(await readFile(join(dataDir, "notes", "Home.md"), "utf8")).toBe(await readFile(join(SAMPLES, "notes", "Home.md"), "utf8"));
+  expect(await readdir(join(dataDir, "history"))).toEqual([]);
+  expect(await readdir(join(dataDir, "bin"))).toEqual([]);
+  expect(await readFile(join(dataDir, ".auth", "sessions.db"), "utf8")).toBe("kept");
+  expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe(DEMO_CONFIG);
+  expect(await exists(DEMO_MARKER)).toBe(true);
+  expect(DEMO_RESET_MS).toBe(30 * 60 * 1000);
 });
 
 describe("MARKLING_DEMO", () => {
@@ -229,6 +254,17 @@ describe("the API of a demo", () => {
     // The rest works: notes, settings read, search.
     expect((await call("GET", "/api/config", cookie)).status).toBe(200);
     expect((await call("GET", "/api/search?q=garden", cookie)).status).toBe(200);
+  });
+
+  test("after a reset and a re-scan, searches find the samples only", async () => {
+    const cookie = sessionCookie(await call("GET", "/api/auth/status"));
+    await writeFile(join(dataDir, "notes", "Zebra visitor.md"), "Zebrafish\n");
+    await index.rescan();
+    const found = async () => JSON.stringify(await (await call("GET", "/api/search?q=zebrafish", cookie)).json());
+    expect(await found()).toContain("Zebra visitor");
+    await resetDemo(dataDir, log);
+    await index.rescan();
+    expect(await found()).not.toContain("Zebra visitor");
   });
 
   test("the app cannot be installed: no manifest, no service worker", async () => {
