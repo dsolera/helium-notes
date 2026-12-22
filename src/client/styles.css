@@ -141,18 +141,12 @@
 }
 
 /*
- * Task checkboxes (in notes, widgets, lists and search results) are a quarter larger on phones,
- * where they are tapped with a finger, often on the move: every size and offset of a box and its
- * mark is multiplied by this.
+ * Task checkboxes (in notes, widgets, lists and search results) are a quarter larger than
+ * the text's own proportions (0.875em), to be easy to hit with a finger or a mouse: every size and
+ * offset of a box and its mark is multiplied by this.
  */
 :root {
-  --box-scale: 1;
-}
-
-@media (max-width: 767px) {
-  :root {
-    --box-scale: 1.25;
-  }
+  --box-scale: 1.25;
 }
 
 /* A theme chosen in the menu, for this device only. */
