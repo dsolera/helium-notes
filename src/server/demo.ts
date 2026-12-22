@@ -70,16 +70,27 @@ export async function resetDemo(dataDir: string, log: (message: string) => void 
  */
 export const SAMPLES_TODAY = "2026-11-25";
 
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** A date in words, as the journal entries' headings have it: `Wednesday, 25 November 2026`. */
+const DATE_IN_WORDS = new RegExp(`\\b(?:${WEEKDAYS.join("|")}), (\\d{1,2}) (${MONTHS.join("|")}) (\\d{4})\\b`, "g");
+
 /**
- * `text` (a note, or its path) with every date written `YYYY-MM-DD` moved from SAMPLES_TODAY to
- * `today`, by the same number of days. Counted in UTC, where every day has 24 hours.
+ * `text` (a note, or its path) with every date written `YYYY-MM-DD`, or in words with its weekday
+ * (DATE_IN_WORDS), moved from SAMPLES_TODAY to `today`, by the same number of days. Counted in
+ * UTC, where every day has 24 hours.
  */
 export function moveSampleDates(text: string, today: string): string {
   const days = Date.parse(today) - Date.parse(SAMPLES_TODAY);
-  return text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (date) => {
-    const time = Date.parse(date);
-    return Number.isNaN(time) ? date : new Date(time + days).toISOString().slice(0, 10);
-  });
+  return text
+    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, (date) => {
+      const time = Date.parse(date);
+      return Number.isNaN(time) ? date : new Date(time + days).toISOString().slice(0, 10);
+    })
+    .replace(DATE_IN_WORDS, (_, day: string, month: string, year: string) => {
+      const d = new Date(Date.UTC(Number(year), MONTHS.indexOf(month), Number(day)) + days);
+      return `${WEEKDAYS[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+    });
 }
 
 /**

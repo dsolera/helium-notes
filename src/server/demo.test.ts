@@ -50,11 +50,19 @@ test("the embedded samples are the samples folder as it is", async () => {
 });
 
 describe("the samples' dates", () => {
+  test("a date in words in the samples has its right weekday", async () => {
+    for (const path of (await walk(join(SAMPLES, "notes"))).filter((p) => p.endsWith(".md"))) {
+      const text = await readFile(join(SAMPLES, "notes", path), "utf8");
+      expect(moveSampleDates(text, SAMPLES_TODAY)).toBe(text);
+    }
+  });
+
   test("moved by the days since the samples' today, over months, years and clock changes", () => {
     expect(moveSampleDates("Due [due: 2026-11-26 14:30], [[2026-11-24]]", "2026-12-31")).toBe("Due [due: 2027-01-01 14:30], [[2026-12-30]]");
     expect(moveSampleDates("[due: 2026-11-25]", "2027-07-01")).toBe("[due: 2027-07-01]");
     expect(moveSampleDates("Journal/2026-11-25.md", "2028-02-29")).toBe("Journal/2028-02-29.md");
-    const same = "2026-11-25, 2026-13-40 and 12026-11-255";
+    expect(moveSampleDates("# Wednesday, 25 November 2026", "2027-03-01")).toBe("# Monday, 1 March 2027");
+    const same = "Wednesday, 25 November 2026, 2026-11-25, 2026-13-40 and 12026-11-255";
     expect(moveSampleDates(same, SAMPLES_TODAY)).toBe(same);
     expect(moveSampleDates("2026-13-40 and 12026-11-255", "2027-01-01")).toBe("2026-13-40 and 12026-11-255");
   });
@@ -73,7 +81,11 @@ describe("the samples' dates", () => {
     expect(playground).toContain(`Due next week [due: ${day(7)}]`);
     expect(await note("Welcome.md")).toContain(`Today's journal: [[${day(0)}]]`);
     expect(await note(`Journal/${day(0)}.md`)).toContain(`Yesterday: [[${day(-1)}]]`);
-    expect(await exists(`notes/Journal/${day(-1)}.md`)).toBe(true);
+    // Each entry's heading is its own day, in words.
+    for (const n of [0, -1]) {
+      const words = new Date(`${day(n)}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+      expect((await note(`Journal/${day(n)}.md`)).split("\n")[0]!.replace(",", "")).toBe(`# ${words.replace(",", "")}`);
+    }
   });
 });
 
