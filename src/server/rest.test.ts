@@ -192,6 +192,19 @@ describe("notes", () => {
     expect((await call("POST", "/api/v1/notes", { json: { name: "a/b" } })).status).toBe(400);
   });
 
+  test("POST /notes without a folder goes in the one its template names", async () => {
+    await write("../templates/Meeting.md", "{{folder: Work/{{date}} {{time}}}}\n# {{title}}\n");
+    await write("../templates/Bad.md", "{{folder: .hidden}}\n");
+    const post = (json: object) => call("POST", "/api/v1/notes", { json: { name: "Sync", template: "Meeting", ...json } });
+    const own = await post({});
+    expect(own.json.path).toMatch(/^Work\/\d{4}-\d\d-\d\d \d\d\.\d\d\/Sync$/);
+    expect(await read(`${own.json.path}.md`)).toBe("# Sync\n");
+    expect((await post({ folder: "Inbox" })).json.path).toBe("Inbox/Sync");
+    expect((await post({ folder: "" })).json.path).toBe("Sync");
+    expect((await post({ template: "Bad" })).status).toBe(400);
+    expect((await post({ folder: null })).status).toBe(400);
+  });
+
   test("PATCH renames with If-Match, rewriting links; never Home", async () => {
     const { json } = await call("GET", "/api/v1/notes/Projects/Garden%20plan");
     const moved = await call("PATCH", "/api/v1/notes/Projects/Garden%20plan", { json: { path: "Archive/Vegetable plan", moveAttachments: true }, headers: { "If-Match": `"${json.version}"` } });

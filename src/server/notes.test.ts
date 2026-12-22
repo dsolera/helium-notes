@@ -449,7 +449,7 @@ describe("managing templates", () => {
   test("Default and Journal are always listed first, built-in without their file", () =>
     withTemplates(async () => {
       await writeFile(join(dir(), "Meeting.md"), "\n# {{title}}\n");
-      await writeFile(join(dir(), "Agenda.md"), "");
+      await writeFile(join(dir(), "Agenda.md"), "{{folder: Work}}\n");
       expect(await items()).toEqual([
         { name: "Default", fixed: true, exists: false, firstLine: "## {{title}}" },
         { name: "Journal", fixed: true, exists: false, firstLine: "## {{weekday}} {{date}}" },

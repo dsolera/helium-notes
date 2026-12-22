@@ -1,3 +1,4 @@
+{{folder: Work/Meetings}}
 # {{title}}
 
 #meeting [date: {{date}}]

@@ -8,7 +8,7 @@ import { folderOptions, suggestFolders } from "./folder-suggest";
 import { editWhenOpened } from "./edit-next";
 import { drafts } from "./drafts";
 import { keepTemplates, keptIndex, keptTemplates, type KeptTemplates } from "./offline-notes";
-import { fillTemplate } from "../shared/template-fill";
+import { fillTemplate, templateFolder } from "../shared/template-fill";
 import type { NoteEntry, ViewContext } from "./views";
 
 /** The default template's name: `Default.md` in the templates folder, chosen at first when it exists. */
@@ -20,7 +20,8 @@ const DEFAULT_TEMPLATE = "Default";
  * open note's, at first) and a template (templates.ts on the server): Default when there is one,
  * then the others, then, last and set apart, Blank (the built-in one: the name as the heading),
  * the default only when there is no Default. A native list cannot be styled on phones, so Blank
- * is told apart by its label and a separator. Create fills the
+ * is told apart by its label and a separator. A template naming a folder for its notes puts it in
+ * the folder field instead of the open note's, until a folder is typed or picked. Create fills the
  * template, creates the note at once (a save that refuses an existing note) and opens it for
  * editing.
  *
@@ -32,11 +33,12 @@ const DEFAULT_TEMPLATE = "Default";
 export function showNewNoteDialog(ctx: ViewContext): void {
   if (document.querySelector(".new-note-dialog")) return;
   const here = notePathFromUrl(location.pathname);
+  const hereFolder = here ? noteFolder(here) : "";
   const nameInput = h("input", { type: "text", name: "name", value: defaultNoteName(new Date()), required: true, spellcheck: "false", autocapitalize: "sentences", enterkeyhint: "done", autocomplete: "off" });
   const folderInput = h("input", {
     type: "text",
     name: "folder",
-    value: here ? noteFolder(here) : "",
+    value: hereFolder,
     placeholder: t("common.topFolder"),
     autocapitalize: "sentences",
     spellcheck: "false",
@@ -63,6 +65,17 @@ export function showNewNoteDialog(ctx: ViewContext): void {
   );
   dialog.addEventListener("close", () => dialog.remove());
 
+  // The chosen template's folder, or the open note's when it names none; never over the user's own.
+  let texts: Record<string, string> = {};
+  let folderChosen = false;
+  const chosen = () => void (folderChosen = true);
+  folderInput.addEventListener("input", chosen);
+  folderInput.addEventListener("change", chosen); // Picked from the suggestions.
+  const followTemplate = () => {
+    if (!folderChosen) folderInput.value = templateFolder(texts[templateSelect.value] ?? "", new Date()) ?? hereFolder;
+  };
+  templateSelect.addEventListener("change", followTemplate);
+
   // The folders and templates arrive while the name is typed; without them, the dialog still works.
   // Offline: those last listed on this device.
   suggestFolders(
@@ -75,18 +88,21 @@ export function showNewNoteDialog(ctx: ViewContext): void {
   void api<TemplatesAnswer>("GET", "/api/templates?content=1")
     .then(
       (answer) => {
-        void keepTemplates(keptFrom(answer));
-        return answer.templates;
+        const kept = keptFrom(answer);
+        void keepTemplates(kept);
+        return kept;
       },
-      () => keptTemplates().then((kept) => kept?.names ?? Promise.reject()),
+      () => keptTemplates().then((kept) => kept ?? Promise.reject()),
     )
     .then(
-    (templates) => {
+    ({ names: templates, templates: contents }) => {
       const names = [...templates.filter((t) => t === DEFAULT_TEMPLATE), ...templates.filter((t) => t !== DEFAULT_TEMPLATE)];
       const options = names.map((t) => h("option", { value: t }, t));
       // A separator line where the browser draws one (Chrome, Safari); ignored elsewhere.
       templateSelect.replaceChildren(...options, ...(options.length ? [h("hr")] : []), blankOption);
       templateSelect.value = templates.includes(DEFAULT_TEMPLATE) ? DEFAULT_TEMPLATE : "";
+      texts = contents;
+      followTemplate();
     },
     () => {},
   );

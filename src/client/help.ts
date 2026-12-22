@@ -119,6 +119,7 @@ const PLACEHOLDERS: Row[] = [
   ["{{date}}", "help.placeholders2"],
   ["{{weekday}}", "help.placeholders3"],
   ["{{time}}", "help.placeholders4"],
+  ["{{folder: Log/{{date}}}}", "help.placeholders5"],
 ];
 
 /** Shortcuts away from the editor (shortcuts.ts): not while typing in a field. */

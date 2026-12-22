@@ -23,7 +23,7 @@ import { FILE_HEADERS } from "./notes";
 import { backlinks, iso, noteSummary, searchAnswer, splitPath, tags } from "./public-types";
 import { validNotePath } from "./rename";
 import { readIgnoreTest, readSettings } from "./settings";
-import { fillTemplate, readDefaultTemplate, readTemplate } from "./templates";
+import { fillTemplate, readDefaultTemplate, readTemplate, templateFolder } from "./templates";
 import { parseSort } from "../shared/query";
 
 type Env = AuthEnv & { Variables: { token: TokenInfo } };
@@ -187,21 +187,23 @@ export function restRoutes(dataDir: string, auth: Auth, store: NoteStore) {
    * `POST /notes`: quick capture. `{content?, folder?, name?, template?}` (or the raw Markdown as
    * the content): a new note named by the date and time unless named (a number added when the
    * name is taken), from the template (Default when none is given), the content after it.
+   * Without `folder`, in the folder the template names, if any (`""` is the top one).
    */
   r.post("/v1/notes", async (c) => {
     const type = c.req.header("content-type") ?? "";
     const body = /^application\/json/i.test(type) ? await bodyJson(c) : { content: await c.req.text() };
     if (!body) return fail(c, "invalid_request");
-    const { content = "", folder = "", name, template } = body as Record<string, unknown>;
-    if (typeof content !== "string" || typeof folder !== "string" || (name !== undefined && typeof name !== "string") || (template !== undefined && typeof template !== "string")) {
+    const { content = "", folder, name, template } = body as Record<string, unknown>;
+    if (typeof content !== "string" || (folder !== undefined && typeof folder !== "string") || (name !== undefined && typeof name !== "string") || (template !== undefined && typeof template !== "string")) {
       return fail(c, "invalid_request");
     }
     const now = new Date();
     const base = (name ?? "").trim() || defaultNoteName(now);
-    const dir = folder.trim().replace(/^\/+|\/+$/g, "");
-    if (base.includes("/") || !validNotePath(dir ? `${dir}/${base}` : base)) return fail(c, "invalid_path");
+    if (base.includes("/")) return fail(c, "invalid_path");
     const text = template !== undefined ? await readTemplate(dataDir, template) : await readDefaultTemplate(dataDir);
     if (text === null) return fail(c, "not_found", { message: `No template named "${template}"` });
+    const dir = folder !== undefined ? folder.trim().replace(/^\/+|\/+$/g, "") : (templateFolder(text, now) ?? "");
+    if (!validNotePath(dir ? `${dir}/${base}` : base)) return fail(c, "invalid_path");
     for (let n = 1; n < 1000; n++) {
       const title = n === 1 ? base : `${base} ${n}`;
       const start = fillTemplate(text, { title, now });

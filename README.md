@@ -269,7 +269,7 @@ The magnifier in the editor's toolbar (or Ctrl+F) finds and replaces in the note
 
 On a computer, Alt-drag (Option-drag on a Mac) selects a column of text across lines; what you type then goes on every line, and Escape goes back to one cursor. Ctrl+Alt+↑ and ↓ add a cursor above or below.
 
-`+` in the top bar (or `n`) creates a note: a name, a folder (the current note's at first) and a template. Opening a link to a note that does not exist yet opens it in the editor, empty but for its title; it is created when you write something.
+`+` in the top bar (or `n`) creates a note: a name, a folder (the current note's at first, or the template's own) and a template. Opening a link to a note that does not exist yet opens it in the editor, empty but for its title; it is created when you write something.
 
 Tapping a note's name in the top bar renames it, moves it to another folder or deletes it, also while editing: what you typed is saved first, and after a rename or a move the note stays in the editor, with the cursor where it was (deleting opens Home). Links to it in other notes follow a rename or a move. When the folder changes, the attachments only that note uses move with it (ticked; untick to leave them). Deleting asks first, says how many notes link to it, and can also delete the attachments only it uses (unticked); the note goes to the bin, and the message after it has **Undo**. **History** in the same dialog opens the note's earlier versions (see History and the bin).
 
@@ -551,6 +551,9 @@ New notes (the `+` in the top bar) can start from a template: a Markdown file in
 | `{{date}}`, `{{date+7}}`, `{{date-1}}` | today's date (in `TZ`), or another day: `2026-11-27`; in a journal entry, the entry's day |
 | `{{weekday}}` | that day's name: `Friday` |
 | `{{time}}` | the time now: `09:30` |
+| `{{folder: Work/Meetings}}` | nothing: the folder the notes go in, on a line of its own |
+
+A template with a `{{folder: Work/Meetings}}` line fills in the Folder field of New note when it is chosen, instead of the current note's folder. You can still change it, and a folder you typed or picked is not replaced. `{{date}}` (also `{{date+7}}`), `{{weekday}}` and `{{time}}` work in it: `{{folder: Log/{{date}}}}` puts each day's notes in a folder of their own. The time is written `09.30` there, as folder names cannot have a colon on Windows. `{{folder:}}` is the top folder. The line is left out of the note, with the empty lines around it. In `Default.md`, it applies whenever New note opens. Notes created from a link and journal entries keep their own folder.
 
 Anything else between `{{ }}` stays as written. `Default.md` is the default template: chosen at first in the New note dialog, and used for notes created by opening a link to a missing note. Put there what every new note should start with, such as its tags (`# {{title}}`, then `#inbox`). On the first start, Markling creates the templates folder with a `Default.md` that is just `## {{title}}`, ready to change; once the folder exists it is never recreated. Deleting `Default.md` by hand is kept: the default is then the built-in one, just the name as a heading, as "Blank (no template)", which stays available at the bottom of the list. Saving Default on the Templates page writes the file again. [samples/templates/](samples/templates) has examples.
 

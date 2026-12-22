@@ -16,32 +16,42 @@ export const PLACEHOLDERS: readonly { name: string; detail: () => string }[] = [
   { name: "date-1", detail: () => t("placeholder.dateMinus") },
   { name: "weekday", detail: () => t("placeholder.weekday") },
   { name: "time", detail: () => t("placeholder.time") },
+  { name: "folder: ", detail: () => t("placeholder.folder") },
 ];
+
+/** The start of a folder line (shared/template-fill.ts), in which dates and times work too. */
+const FOLDER_START = /^\s*\{\{\s*folder\s*:/;
 
 /**
  * The suggestions after `{{` (and what is typed after it, narrowing them). A choice writes the
- * placeholder and its closing braces, unless they are there already.
+ * placeholder and its closing braces, unless they are there already. `folder:` is offered only
+ * where it works, at the start of a line, and leaves the cursor before its closing braces.
  */
 export function placeholderCompletion(context: CompletionContext): CompletionResult | null {
   const before = context.matchBefore(/\{\{\s*[\w+-]*$/);
   if (!before) return null;
   const from = before.from + before.text.search(/[\w+-]*$/);
-  const after = context.state.sliceDoc(context.pos, context.pos + 2);
-  const closed = after === "}}";
-  const options: Completion[] = PLACEHOLDERS.map(({ name, detail }) => ({
+  const line = context.state.doc.lineAt(context.pos);
+  const lineBefore = context.state.sliceDoc(line.from, before.from);
+  const inFolder = FOLDER_START.test(lineBefore);
+  // Inside a folder line, the first two braces after the cursor are the folder's own.
+  const braces = /^\}*/.exec(context.state.sliceDoc(context.pos, line.to))![0].length;
+  const closed = braces >= (inFolder ? 4 : 2);
+  const offered = PLACEHOLDERS.filter(({ name }) => (name === "folder: " ? !lineBefore.trim() : !(inFolder && name === "title")));
+  const options: Completion[] = offered.map(({ name, detail }) => ({
     label: name,
     detail: detail(),
     type: "variable",
     apply: (view: EditorView, _completion: Completion, start: number, end: number) => {
       const insert = closed ? name : `${name}}}`;
-      view.dispatch({ changes: { from: start, to: end, insert }, selection: { anchor: start + insert.length + (closed ? 2 : 0) } });
+      view.dispatch({ changes: { from: start, to: end, insert }, selection: { anchor: name === "folder: " ? start + name.length : start + insert.length + (closed ? 2 : 0) } });
     },
   }));
   return { from, options, validFor: /^[\w+-]*$/ };
 }
 
 const marker = new MatchDecorator({
-  regexp: /\{\{\s*(?:title|date|weekday|time)\s*(?:[+-]\s*\d{1,4})?\s*\}\}/g,
+  regexp: /^[ \t]*\{\{[ \t]*folder[ \t]*:(?:[^{}]|\{\{[^{}]*\}\})*\}\}[ \t]*$|\{\{\s*(?:title|date|weekday|time)\s*(?:[+-]\s*\d{1,4})?\s*\}\}/g,
   decoration: Decoration.mark({ class: "cm-template-placeholder" }),
 });
 
