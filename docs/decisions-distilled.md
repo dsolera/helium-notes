@@ -27,7 +27,6 @@ The decisions that matter for everyday work, as short rules. Each one names its 
 * **Password fields** all have a show/hide eye button (`revealablePasswordField`). → "Show the password at login"
 * **Toasts** (toast.ts) for what just happened and needs nothing more; **banners** for what must be read or decided (drafts to restore, conflicts, errors) and for being offline or a demo, all made by `messageBanner` (banner.ts), one look: an icon by kind, a soft tint, buttons beside a short text; never a banner styled on its own. One toast at a time; Undo only after a delete (it restores from the bin). → "Toasts for confirmations"
 * **Touch:** targets at least 44px; buttons that act on the editor cancel `pointerdown`/`mousedown` and are not focusable, so the keyboard stays open. → "Phone formatting toolbar"
-* **Names** (0.131.0, renamed with no fallback for old names): "Helium Notes" in text; `helium-notes` for the image, package, executable, Compose service and downloads; `HELIUM_` for variables; `helium-`, `helium:` or `helium_` for cookies, storage and locks; tokens `hn_`, `hno_`, `hnr_`. Compose projects: `helium-notes` (image), `helium-notes-dev` (development). → "Renamed to Helium Notes, with a clean break"
 * **App icon:** default SVG plus PNGs made with `rsvg-convert` in a throwaway container; a custom `/data/icon.svg` or `/data/icon.png` replaces it. The `/api/icon*` routes are public by exception. → "App icon"
 * **Help:** a dialog, one section open at a time; kept in step by hand with the README (the full reference) and `query.ts`. → "Help dialog"
 
