@@ -29,6 +29,12 @@ test("later starts: templates deleted on purpose stay deleted, and nothing is ov
   expect(await readdir(join(dataDir, "templates"))).toEqual([]);
 });
 
+test("the sample Home is the one a first start writes, in English: the widgets, then the guide", async () => {
+  const sample = await readFile(join(import.meta.dir, "..", "..", "samples", "notes", "Home.md"), "utf8");
+  expect(sample).toBe(homeGuide());
+  expect(sample.indexOf("```tags")).toBeLessThan(sample.indexOf("## Welcome to Markling"));
+});
+
 test("later starts: a Home.md deleted on purpose is not written again", async () => {
   await ensureDataDirs(dataDir);
   await rm(join(dataDir, "notes", "Home.md"));

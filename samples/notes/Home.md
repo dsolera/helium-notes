@@ -1,6 +1,17 @@
 # Home
 
-Welcome to Markling. Every note is a plain Markdown file in your data folder: what you write here stays readable in any editor, now and later. This page is a note too, yours to change.
+```query title="Recently changed" show=notes sort=modified limit=20
+is:note
+```
+
+```tags title="Tags"
+```
+
+## Welcome to Markling
+
+Every note is a plain Markdown file in your data folder: what you write here stays readable in any editor, now and later. This page is a note too, yours to change.
+
+When you know your way around, delete everything from **Welcome to Markling** to the end: what is above it stays as your home page.
 
 ## Try it
 
@@ -77,12 +88,3 @@ Use folders for where a note lives, tags for what it is about, links for how not
 
 * **Help**, in the menu (or <kbd>?</kbd>), sums up the syntax, searches, widgets and shortcuts; the README is the full reference.
 * **Settings** turns on the journal (a folder for daily notes, opened by **Today**) and more.
-
-When you know your way around, delete everything from **Try it** down to here: what remains is your home page.
-
-```query title="Recently changed" show=notes sort=modified limit=20
-is:note
-```
-
-```tags title="Tags"
-```

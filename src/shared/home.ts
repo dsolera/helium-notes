@@ -10,8 +10,8 @@ export const HOME_PATH = "Home";
 
 /**
  * The widgets Home keeps: the notes changed last and the tags. On its own, it is what `/` offers
- * when it finds no home note (someone who lost Home already knows the app); after the guide, it
- * ends the home note of a first start. Their titles in the interface's language, as the user
+ * when it finds no home note (someone who lost Home already knows the app); above the guide, it
+ * starts the home note of a first start. Their titles in the interface's language, as the user
  * would write them; the settings and search are syntax.
  */
 export function homeWidgets(): string {
@@ -32,14 +32,15 @@ ${homeWidgets()}`;
 }
 
 /**
- * The home note of a first start (storage.ts), in the language set then: a short guide to the
- * app and to Markdown that keeps the files portable, written as tasks to tick, then the widgets.
+ * The home note of a first start (storage.ts), in the language set then: the widgets, then a
+ * short guide to the app and to Markdown that keeps the files portable, starting with tasks to tick.
  * Each habit is shown in use, rendered (Edit shows its source); tags, attributes and the image
- * are in code, so a new instance has none of them. The guide is meant to be deleted once read;
- * nothing depends on it. A translation keeps its syntax (tags, attributes, `is:open`) as it is.
+ * are in code, so a new instance has none of them. The guide is meant to be deleted once read,
+ * from its heading to the end of the note, as it says; nothing depends on it. A translation keeps its syntax (tags, attributes, `is:open`) as it is.
  */
 export function homeGuide(): string {
   return `# ${t("nav.home")}
 
-${t("home.guide")}${homeWidgets()}`;
+${homeWidgets()}
+${t("home.guide")}`;
 }

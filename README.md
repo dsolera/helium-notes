@@ -539,7 +539,7 @@ Markling keeps earlier versions of every note it changes, and a bin for what is 
 
 ### Home page
 
-Home (`/`) shows the note `Home.md` at the top of `/data/notes/`. Edit it like any other note, for example to add query widgets; it cannot be renamed or deleted from Markling. On the first start, Markling creates it with a short guide: a few tasks to tick that try the app, and habits that keep Markdown readable in any other app, each shown in use: press Edit to see how it is written. Delete the guide once read; below it are the recently changed notes and the tags. If Home goes missing, it offers to create it again, with the recently changed notes and the tags only.
+Home (`/`) shows the note `Home.md` at the top of `/data/notes/`. Edit it like any other note, for example to add query widgets; it cannot be renamed or deleted from Markling. On the first start, Markling creates it with the recently changed notes and the tags, and a short guide below them: a few tasks to tick that try the app, and habits that keep Markdown readable in any other app, each shown in use: press Edit to see how it is written. Once read, delete the guide, from **Welcome to Markling** to the end. If Home goes missing, it offers to create it again, with the recently changed notes and the tags only.
 
 ### Templates
 
