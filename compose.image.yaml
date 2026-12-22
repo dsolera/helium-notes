@@ -18,7 +18,8 @@
 #   HELIUM_DATA         data folder on host   (default: ./data)
 #   PUID / PGID         owner of the files    (default: 1000)
 #   HELIUM_TRUSTED_PROXIES  reverse proxies allowed to set X-Forwarded-For,
-#                       e.g. 172.16.0.0/12    (default: none, see README.md)
+#                       e.g. 172.16.0.0/12; leave it out without a
+#                       reverse proxy         (default: not set, see README.md)
 #   TZ                  time zone, e.g. Europe/Rome: what "today" means in
 #                       searches              (default: UTC)
 #   HELIUM_DEMO         true: a public demo, its settings written into

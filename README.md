@@ -142,7 +142,7 @@ docker logs helium-notes 2>&1 | grep -E "^(Login|Password|Token|OAuth|Deleted fo
 | `HELIUM_DATA_DIR` | `/data` | Folder holding all application data |
 | `PUID` / `PGID` | `1000` | User and group that own the files in the data folder |
 | `HELIUM_DEMO` | `false` | `true` runs a [public demo](#a-public-demo), writing its settings into `config.yaml` at startup; only on an empty data folder or a demo's |
-| `HELIUM_TRUSTED_PROXIES` | none | Reverse proxies allowed to set the client address with `X-Forwarded-For`, as addresses or CIDR ranges separated by commas, e.g. `172.16.0.0/12`, or `127.0.0.1,172.16.0.0/12` for a proxy on the host and one in Docker |
+| `HELIUM_TRUSTED_PROXIES` | *(not set)* | Leave it out if there is no reverse proxy: `X-Forwarded-For` is then ignored. Otherwise, the reverse proxies allowed to set the client address with `X-Forwarded-For`, as addresses or CIDR ranges separated by commas, e.g. `172.16.0.0/12`, or `127.0.0.1,172.16.0.0/12` for a proxy on the host and one in Docker |
 | `TZ` | `UTC` | Time zone, e.g. `Europe/Rome` ([list](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)). Decides what `today`, `tomorrow` and `yesterday` mean in searches (`due<today`), templates and the journal. Without it, the day changes at midnight UTC. Due date colours, the due dot and `[done: …]` follow each device's own date instead. |
 
 ### Behind a reverse proxy
