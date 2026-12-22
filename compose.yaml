@@ -22,6 +22,8 @@ services:
       # Time zone for "today" in searches. Bun follows TZ only, not the OS setting: put the VM's
       # time zone in .env (not committed), as README.md explains under Development.
       TZ: ${TZ:-UTC}
+      # Names the dev server is reached by through an HTTPS proxy, in .env too (README.md, Development).
+      MARKLING_DEV_HOSTS: ${MARKLING_DEV_HOSTS:-}
       MARKLING_DATA_DIR: /data
       MARKLING_PORT: "3000"
     # /tmp in memory: the tests make throwaway data folders there, with SQLite databases, and on

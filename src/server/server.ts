@@ -51,7 +51,8 @@ export function startServer(config: Config, auth: Auth, noteIndex: NoteIndex, po
   return Bun.serve({
     port,
     hostname: config.host,
-    development: config.dev,
+    // Hot reload is on either way; the hosts are for a development server behind a proxy.
+    development: config.dev && config.devHosts?.length ? { hmr: true, allowedHosts: config.devHosts } : config.dev,
     // For the ZIP file of an import; every other request is held to less (api.ts, MAX_BODY_BYTES).
     maxRequestBodySize: MAX_IMPORT_BYTES,
     routes: createRoutes(config, auth, noteIndex, notifier),

@@ -652,6 +652,7 @@ docker run --rm -it --init --name markling-dev \
   -e BUN_INSTALL_CACHE_DIR=/app/.cache/bun \
   -e NODE_ENV=development \
   -e TZ="${TZ:-$(cat /etc/timezone 2>/dev/null || echo UTC)}" \
+  -e MARKLING_DEV_HOSTS="${MARKLING_DEV_HOSTS:-}" \
   -e MARKLING_DATA_DIR=/data \
   -e MARKLING_PORT=3000 \
   oven/bun:1.5 sh -c "bun install && bun run dev"
@@ -666,6 +667,14 @@ echo "TZ=$(cat /etc/timezone)" >> .env
 ```
 
 A running dev server picks it up when its container is recreated, with `docker compose up`; `docker compose restart` keeps the old settings.
+
+Behind an HTTPS proxy: Bun's development server answers only to IP addresses and `localhost`, so under a hostname the page or its hot reload (`/_bun/hmr`) is refused with "Blocked: Host header…" or "Blocked: Origin header does not match the dev server". Name the host in `MARKLING_DEV_HOSTS` (several separated by commas, without `https://` or a port; a leading `.` takes every subdomain), in `.env` for Docker Compose:
+
+```sh
+echo "MARKLING_DEV_HOSTS=dev.example.com" >> .env
+```
+
+or exported in the shell before the plain `docker run` command. The proxy must also pass the `Host` header on unchanged (nginx: `proxy_set_header Host $http_host;`) and let WebSockets through. Keep such a proxy on the local network, or behind a login of its own: the development server must never be open to the internet. The production image ignores the variable.
 
 On first start the setup code is printed in the `docker compose up` output. To reset the development password (the dev server must be running):
 
