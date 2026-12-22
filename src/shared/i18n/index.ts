@@ -96,7 +96,7 @@ export function tNodes<K extends Key>(key: K, ...args: NodeArgs<K>): (string | N
  * (disjunction), or `a, b, c` (unit: parts of one count, "3 added, 2 replaced").
  */
 export function joinList(items: string[], type: "conjunction" | "disjunction" | "unit" = "conjunction"): string {
-  // Markling's English has no comma before the last "and" or "or": British English's lists.
+  // Helium Notes' English has no comma before the last "and" or "or": British English's lists.
   const tag = language === "en" ? "en-GB" : language;
   return new Intl.ListFormat(tag, { style: type === "unit" ? "short" : "long", type }).format(items);
 }

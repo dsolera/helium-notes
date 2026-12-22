@@ -8,7 +8,7 @@
  * dropped; or the text can be inserted there instead. The note keeps the file's modification time.
  *
  * While files are dragged over a page (not over the editor, which attaches them), an outline
- * says what a drop does; a drop never makes the browser leave Markling to open the file.
+ * says what a drop does; a drop never makes the browser leave Helium Notes to open the file.
  */
 import { formatSize } from "../shared/format";
 import { joinList, t } from "../shared/i18n";
@@ -33,7 +33,7 @@ export function isNoteFile(file: File): boolean {
 
 /**
  * The note's name from the file's: without `.md`, with no `/` or `\` (a folder is chosen in the
- * dialog), no leading dots (hidden from Markling) and no spaces at the ends. Empty when nothing
+ * dialog), no leading dots (hidden from Helium Notes) and no spaces at the ends. Empty when nothing
  * is left.
  */
 export function noteNameFromFile(fileName: string): string {
@@ -53,7 +53,7 @@ export function noteText(raw: string): string {
 
 /**
  * `name`, or with the first number that is free in `folder` (`Ideas 2`): `taken` holds the
- * notes' paths in lower case, as Markling counts names differing only in case as the same.
+ * notes' paths in lower case, as Helium Notes counts names differing only in case as the same.
  */
 export function freeName(name: string, folder: string, taken: ReadonlySet<string>): string {
   const path = (n: string) => (folder ? `${folder}/${n}` : n).toLowerCase();

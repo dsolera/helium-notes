@@ -1,6 +1,6 @@
 /**
  * The Shares page (Requirements: 55), `/settings/shares`, linked from Settings: the folders shared
- * with other Markling instances, each with the other side, how its syncs go and what needs the
+ * with other Helium Notes instances, each with the other side, how its syncs go and what needs the
  * user (deletions held back, the other side unreachable, the share ended there); Share a folder…
  * makes an invitation to send, Accept an invitation… previews one and accepts it into a folder.
  */
@@ -347,7 +347,7 @@ function showShareDialog(done: () => void): void {
 function showAcceptDialog(done: () => void): void {
   if (document.querySelector(".accept-invitation-dialog")) return;
   const { dialog, form } = formDialog("accept-invitation-title", "accept-invitation-dialog");
-  const pasted = h("textarea", { rows: "4", required: true, spellcheck: "false", autocapitalize: "off", "aria-label": t("shares.invitation"), placeholder: "markling-share:…" });
+  const pasted = h("textarea", { rows: "4", required: true, spellcheck: "false", autocapitalize: "off", "aria-label": t("shares.invitation"), placeholder: "helium-share:…" });
   const error = h("p", { class: "error", role: "alert" });
   const next = h("button", { type: "submit", class: "primary" }, t("shares.next"));
   // Scanning the invitation's QR code from the other side's screen: the camera live where the
@@ -367,7 +367,7 @@ function showAcceptDialog(done: () => void): void {
   };
   /** A code read: an invitation fills the field and goes on to its preview; anything else is said. */
   const useCode = (text: string): boolean => {
-    if (!text.replace(/\s+/g, "").startsWith("markling-share:")) {
+    if (!text.replace(/\s+/g, "").startsWith("helium-share:")) {
       error.textContent = t("shares.scanNotInvitation");
       return false;
     }

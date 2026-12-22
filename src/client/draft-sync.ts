@@ -150,8 +150,8 @@ export function adoptQuickNotes(store: DraftStore = noteDrafts, storage: Pick<St
       return null;
     }
   };
-  const queue = read("markling:quick-notes");
-  const draft = read("markling:quick-draft");
+  const queue = read("helium:quick-notes");
+  const draft = read("helium:quick-draft");
   const notes = [...(Array.isArray(queue) ? queue : []), ...(draft ? [draft] : [])].filter(
     (n): n is { text: string; written: number } => typeof n?.text === "string" && n.text.trim() !== "" && typeof n.written === "number",
   );
@@ -161,8 +161,8 @@ export function adoptQuickNotes(store: DraftStore = noteDrafts, storage: Pick<St
     for (let n = 2; store.get(path); n++) path = `${base} ${n}`;
     store.set(path, { content: note.text.endsWith("\n") ? note.text : `${note.text}\n`, base: null, updated: note.written });
   }
-  storage.removeItem("markling:quick-notes");
-  storage.removeItem("markling:quick-draft");
+  storage.removeItem("helium:quick-notes");
+  storage.removeItem("helium:quick-draft");
 }
 
 /**

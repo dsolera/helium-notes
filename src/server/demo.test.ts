@@ -27,7 +27,7 @@ let logs: string[];
 const log = (m: string) => void logs.push(m);
 
 beforeEach(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-demo-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-demo-"));
   logs = [];
 });
 afterEach(async () => {
@@ -159,11 +159,11 @@ test("a reset puts the demo back as it started, keeping its sessions, settings a
   expect(DEMO_RESET_MS).toBe(30 * 60 * 1000);
 });
 
-describe("MARKLING_DEMO", () => {
+describe("HELIUM_DEMO", () => {
   test("the variable's values", () => {
     expect(["", undefined, "false", "0", "off", "No"].map((v) => parseDemoVariable(v))).toEqual([false, false, false, false, false, false]);
     expect(["true", "1", "on", "YES"].map((v) => parseDemoVariable(v))).toEqual([true, true, true, true]);
-    expect(() => parseDemoVariable("maybe")).toThrow("MARKLING_DEMO");
+    expect(() => parseDemoVariable("maybe")).toThrow("HELIUM_DEMO");
   });
 
   test("on a folder that does not exist yet: config.yaml written with the demo's settings, the samples filled", async () => {
@@ -199,7 +199,7 @@ describe("MARKLING_DEMO", () => {
     await writeFile(join(dataDir, "config.yaml"), "# mine\n");
     expect(await startDemo(dataDir, { inFile: false, fromEnv: true }, log)).toBe(false);
     expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe("# mine\n");
-    expect(logs.join("\n")).toContain("MARKLING_DEMO is set");
+    expect(logs.join("\n")).toContain("HELIUM_DEMO is set");
   });
 });
 
@@ -242,7 +242,7 @@ describe("the API of a demo", () => {
 
   const call = (method: string, path: string, cookie?: string, body?: unknown) =>
     api.fetch(
-      new Request(`http://markling.test${path}`, {
+      new Request(`http://helium.test${path}`, {
         method,
         headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) },
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -250,7 +250,7 @@ describe("the API of a demo", () => {
       { ip: "192.0.2.7" },
     );
 
-  const sessionCookie = (res: Response) => /markling_session=[^;]+/.exec(res.headers.get("set-cookie") ?? "")?.[0];
+  const sessionCookie = (res: Response) => /helium_session=[^;]+/.exec(res.headers.get("set-cookie") ?? "")?.[0];
 
   test("a visitor is logged in without a password, and keeps the session", async () => {
     expect(await auth.passwords.isSet()).toBe(false);

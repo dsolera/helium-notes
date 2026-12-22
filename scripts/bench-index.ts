@@ -2,7 +2,7 @@
  * Index and search benchmark: generates a large notes folder, then times the first build, the
  * re-scans, searches and backlinks. Run in a throwaway container (it writes only to /tmp there):
  *
- *   docker compose run --rm markling bun scripts/bench-index.ts [notes] [attachments]
+ *   docker compose run --rm helium-notes bun scripts/bench-index.ts [notes] [attachments]
  *
  * The folder is the same on every run (seeded random), so results can be compared over time.
  */
@@ -14,7 +14,7 @@ import { localDate } from "../src/shared/values";
 
 const NOTES = Number(process.argv[2] ?? 5000);
 const FILES = Number(process.argv[3] ?? Math.round(NOTES / 3));
-const DIR = "/tmp/markling-bench";
+const DIR = "/tmp/helium-notes-bench";
 const NOTES_DIR = join(DIR, "notes");
 
 // --- A seeded random generator, so every run builds the same folder. ------------------------

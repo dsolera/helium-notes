@@ -7,11 +7,11 @@ is:note
 ```tags title="Tags"
 ```
 
-## Welcome to Markling
+## Welcome to Helium Notes
 
 Every note is a plain Markdown file in your data folder: what you write here stays readable in any editor, now and later. This page is a note too, yours to change.
 
-When you know your way around, delete everything from **Welcome to Markling** to the end: what is above it stays as your home page.
+When you know your way around, delete everything from **Welcome to Helium Notes** to the end: what is above it stays as your home page.
 
 ## Try it
 
@@ -33,7 +33,7 @@ This page has one `#` title, then `##` sections and `###` parts, never skipping 
 ### Blank lines between blocks
 
 These two lines have no blank line between them.
-Markling shows this one on a line of its own, but most other apps would join it to the one above, into one paragraph.
+Helium Notes shows this one on a line of its own, but most other apps would join it to the one above, into one paragraph.
 
 So leave a blank line between paragraphs, as before this one, and around headings, lists, tables and code.
 
@@ -50,7 +50,7 @@ A blank line keeps two lists apart, as above.
 
 ### Emphasis
 
-**Bold** for what matters, *italic* for a word to stress, ==highlight== sparingly, ~~struck through~~ for what no longer applies, and keys to press as <kbd>Ctrl</kbd>+<kbd>K</kbd>, one of the few HTML tags Markling shows. Never a bold line instead of a heading: only real headings reach the table of contents and can be linked.
+**Bold** for what matters, *italic* for a word to stress, ==highlight== sparingly, ~~struck through~~ for what no longer applies, and keys to press as <kbd>Ctrl</kbd>+<kbd>K</kbd>, one of the few HTML tags Helium Notes shows. Never a bold line instead of a heading: only real headings reach the table of contents and can be linked.
 
 > A quote starts with `>` on each of its lines.
 

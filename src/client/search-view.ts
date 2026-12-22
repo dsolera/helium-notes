@@ -210,7 +210,7 @@ export function searchExamples(found: SearchExamples | null): [query: string, me
 }
 
 /** The cookie keeping the searches to try folded on this device (device-cookie.ts). */
-const EXAMPLES_COOKIE = "markling-search-examples";
+const EXAMPLES_COOKIE = "helium-search-examples";
 
 /** The last examples the server gave, so the page shows them at once when opened again. */
 let lastExamples: SearchExamples | null = null;
@@ -221,7 +221,7 @@ const DUE_LABEL: Record<DueState, string> = { overdue: " (overdue)", today: " (t
 /**
  * Under a task: its note, its folder and its due date, coloured by how soon it is (this
  * device's date; styles.css), as `[due: …]` is in a note. Not for a task done. Then, for an open
- * task that repeats (a due date and a `repeat` Markling reads: shared/repeat.ts), how it repeats,
+ * task that repeats (a due date and a `repeat` Helium Notes reads: shared/repeat.ts), how it repeats,
  * as written: ticking it adds the next one.
  */
 export function taskDetails(task: TaskResult, withNote = true): HTMLElement {

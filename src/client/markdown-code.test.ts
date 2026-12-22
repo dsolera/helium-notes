@@ -13,7 +13,7 @@ function nodes(language: Language, src: string, names: string[]): string[] {
   return found;
 }
 
-test("a Markdown fence is read as Markling reads notes", () => {
+test("a Markdown fence is read as Helium Notes reads notes", () => {
   for (const info of ["markdown", "Markdown"]) expect(fenceLanguage(info)).toBe(noteMarkdown());
   // File extensions name no language (code-languages.ts).
   expect(fenceLanguage("md")).toBeNull();

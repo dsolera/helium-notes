@@ -21,7 +21,7 @@ let cookie: string;
 
 // A fresh copy of the sample notes for every test: deleting changes them.
 beforeEach(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-delete-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-delete-"));
   notes = join(dataDir, "notes");
   await copySamples(notes);
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
@@ -44,7 +44,7 @@ const exists = (path: string) => stat(join(notes, path)).then(() => true, () => 
 
 async function remove(path: string, base?: string, withCookie = true, attachments?: unknown): Promise<Response> {
   return api.fetch(
-    new Request(`http://markling.test/api/note?path=${encodeURIComponent(path)}`, {
+    new Request(`http://helium.test/api/note?path=${encodeURIComponent(path)}`, {
       method: "DELETE",
       headers: { "Content-Type": "application/json", ...(withCookie ? { Cookie: cookie } : {}) },
       body: JSON.stringify({ base: base ?? noteVersion(await read(path).catch(() => "")), attachments }),
@@ -109,7 +109,7 @@ describe("with its attachments", () => {
 
   test("the attachment list for one note says which other notes use each file", async () => {
     const res = await api.fetch(
-      new Request(`http://markling.test/api/attachments?note=${encodeURIComponent("Projects/Garden plan")}`, { headers: { Cookie: cookie } }),
+      new Request(`http://helium.test/api/attachments?note=${encodeURIComponent("Projects/Garden plan")}`, { headers: { Cookie: cookie } }),
       {},
     );
     const body = (await res.json()) as { files: { path: string; usedIn: { path: string }[] }[]; missing?: unknown };
@@ -198,7 +198,7 @@ describe("refused", () => {
   test("bad requests and no session", async () => {
     const send = (body: string) =>
       api.fetch(
-        new Request("http://markling.test/api/note?path=Welcome", {
+        new Request("http://helium.test/api/note?path=Welcome", {
           method: "DELETE",
           headers: { "Content-Type": "application/json", Cookie: cookie },
           body,

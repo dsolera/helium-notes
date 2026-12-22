@@ -20,9 +20,9 @@ export interface StoragePart {
 
 /** Space used in the data folder, split the way the Storage page shows it. */
 export interface StorageUsage {
-  /** The notes: the `.md` files of the notes folder that Markling lists. */
+  /** The notes: the `.md` files of the notes folder that Helium Notes lists. */
   notes: StoragePart;
-  /** Every other file of the notes folder that Markling lists. */
+  /** Every other file of the notes folder that Helium Notes lists. */
   attachments: StoragePart;
   /** Earlier versions of notes (Requirements: 47): `history/`. */
   history: StoragePart;
@@ -30,7 +30,7 @@ export interface StorageUsage {
   bin: StoragePart;
   /**
    * Everything else: the index, templates, config.yaml, the icons, `.auth`, and the files of the
-   * notes folder Markling skips (dot files and folders, the names `ignore` skips).
+   * notes folder Helium Notes skips (dot files and folders, the names `ignore` skips).
    */
   other: StoragePart;
 }
@@ -38,7 +38,7 @@ export interface StorageUsage {
 /**
  * Walks the whole data folder (the Storage page): file sizes, not disk blocks; symbolic
  * links are not followed nor counted. Notes and attachments are told apart as in
- * walkNotesFolder (notes.ts), so the counts match what Markling lists.
+ * walkNotesFolder (notes.ts), so the counts match what Helium Notes lists.
  */
 export async function storageUsage(dataDir: string, ignored: IgnoreTest): Promise<StorageUsage> {
   const usage: StorageUsage = {
@@ -53,7 +53,7 @@ export async function storageUsage(dataDir: string, ignored: IgnoreTest): Promis
     part.files++;
   };
   /**
-   * `listed`: a folder of the notes folder whose files Markling lists; false for any other.
+   * `listed`: a folder of the notes folder whose files Helium Notes lists; false for any other.
    * `kept`: the part of a folder of the history or the bin.
    */
   async function walk(dir: string, listed: boolean, kept: StoragePart | null = null): Promise<void> {

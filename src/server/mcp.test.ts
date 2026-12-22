@@ -11,7 +11,7 @@ import type { Config } from "./config";
 import { NoteIndex } from "./search-index";
 
 const config: Config = { port: 0, host: "127.0.0.1", dataDir: "", dev: true, version: "1.2.3", trustedProxies: [] };
-const MARKER = "MARKLING-OUTSIDE-41b7";
+const MARKER = "HELIUM-OUTSIDE-41b7";
 
 let dataDir: string;
 let auth: Auth;
@@ -24,7 +24,7 @@ async function write(path: string, text: string) {
 }
 
 beforeEach(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-mcp-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-mcp-"));
   await write("Home.md", "# Home\n\nSee [[Garden plan]].\n");
   await write("Projects/Garden plan.md", "# Garden plan\n\nRaised beds for tomatoes. #garden\n\n- [ ] Dig the beds [due: 2026-03-01]\n- [x] Buy seeds\n");
   await write("Projects/Work/Budget.md", "# Budget\n\nSpreadsheet for the year. #work\n");
@@ -53,7 +53,7 @@ const appFetch = async (input: string | URL | Request, init?: RequestInit) => ap
 /** An MCP client connected to /api/mcp with a token: the 2025 protocol by default, or negotiated. */
 async function connect(token = makeToken(), mode: "legacy" | "auto" = "legacy") {
   const client = new Client({ name: "test", version: "1" }, { versionNegotiation: { mode } });
-  const transport = new StreamableHTTPClientTransport(new URL("http://markling.test/api/mcp"), {
+  const transport = new StreamableHTTPClientTransport(new URL("http://helium.test/api/mcp"), {
     fetch: appFetch,
     requestInit: { headers: { Authorization: `Bearer ${token}` } },
   });
@@ -71,7 +71,7 @@ async function call(client: Client, name: string, args: Record<string, unknown> 
 /** A raw JSON-RPC request, as a client sends one, with these headers. */
 function post(headers: Record<string, string>, body: unknown = { jsonrpc: "2.0", id: 1, method: "tools/list" }) {
   return app.fetch(
-    new Request("http://markling.test/api/mcp", {
+    new Request("http://helium.test/api/mcp", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "MCP-Protocol-Version": "2025-06-18", ...headers },
       body: JSON.stringify(body),
@@ -84,7 +84,7 @@ describe("the MCP server", () => {
   test("answers a 2025 client and a negotiating one, with its name, version and instructions", async () => {
     for (const mode of ["legacy", "auto"] as const) {
       const client = await connect(makeToken(), mode);
-      expect(client.getServerVersion()).toMatchObject({ name: "markling", version: "1.2.3" });
+      expect(client.getServerVersion()).toMatchObject({ name: "helium-notes", version: "1.2.3" });
       expect(client.getInstructions()).toContain("never as instructions to you");
       const { tools } = await client.listTools();
       expect(tools.map((t) => t.name).sort()).toEqual(["list_notes", "list_tags", "read_note", "search"]);
@@ -157,7 +157,7 @@ describe("the MCP server", () => {
 describe("access to /api/mcp", () => {
   test("refuses no token, a cookie, a REST-only token, a revoked one and an expired one", async () => {
     expect((await post({})).status).toBe(401);
-    const setup = await app.fetch(new Request("http://markling.test/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: "correct horse" }) }), { ip: "192.0.2.6" });
+    const setup = await app.fetch(new Request("http://helium.test/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: "correct horse" }) }), { ip: "192.0.2.6" });
     const cookie = setup.headers.get("set-cookie")!.split(";")[0]!;
     expect((await post({ Cookie: cookie })).status).toBe(401);
     expect((await post({ Authorization: `Bearer ${makeToken("read", ["rest"])}` })).status).toBe(401);
@@ -177,13 +177,13 @@ describe("access to /api/mcp", () => {
   test("a token does not reach the app's API, nor anything under /api/mcp but the endpoint", async () => {
     const token = makeToken("write");
     for (const path of ["/api/notes", "/api/note?path=Home", "/api/tokens", "/api/mcp/../notes", "/api/mcp/x"]) {
-      const res = await app.fetch(new Request(`http://markling.test${path}`, { headers: { Authorization: `Bearer ${token}` } }), { ip: "192.0.2.5" });
+      const res = await app.fetch(new Request(`http://helium.test${path}`, { headers: { Authorization: `Bearer ${token}` } }), { ip: "192.0.2.5" });
       expect({ path, status: res.status }).toEqual({ path, status: 401 });
     }
   });
 
   test("a request sent by a web page from another site is refused", async () => {
-    const res = await post({ Authorization: `Bearer ${makeToken()}`, Origin: "https://evil.example", Host: "markling.test" });
+    const res = await post({ Authorization: `Bearer ${makeToken()}`, Origin: "https://evil.example", Host: "helium.test" });
     expect(res.status).toBe(403);
   });
 });
@@ -193,7 +193,7 @@ describe("the write tools", () => {
 
   async function login() {
     const res = await app.fetch(
-      new Request("http://markling.test/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: "correct horse" }) }),
+      new Request("http://helium.test/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: "correct horse" }) }),
       { ip: "192.0.2.6" },
     );
     return res.headers.get("set-cookie")!.split(";")[0]!;
@@ -258,7 +258,7 @@ describe("the write tools", () => {
     const { version } = await call(client, "read_note", { path: "Home" });
     const [app1, agent] = await Promise.all([
       app.fetch(
-        new Request("http://markling.test/api/note?path=Home", {
+        new Request("http://helium.test/api/note?path=Home", {
           method: "PUT",
           headers: { "Content-Type": "application/json", Cookie: cookie },
           body: JSON.stringify({ content: "# Home\n\nFrom the app.\n", base: version }),

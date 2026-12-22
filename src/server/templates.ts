@@ -22,7 +22,7 @@
  * - `{{title}}`: the new note's name;
  * - `{{date}}`, `{{date+7}}`, `{{date-1}}`: today's date (the server's, as `today` in searches),
  *   or another day;
- * - `{{weekday}}`: that day's name (`Friday`), in English like the rest of Markling;
+ * - `{{weekday}}`: that day's name (`Friday`), in English like the rest of Helium Notes;
  * - `{{time}}`: the time now, `HH:MM`;
  * - `{{folder: Work/Meetings}}`, alone on a line: where its notes go, for the New note dialog and
  *   the REST API's quick capture (templateFolder); the line is never in the note. Dates and times
@@ -49,7 +49,7 @@ export const DEFAULT_NAME = "Default";
 export const JOURNAL_NAME = "Journal";
 
 /**
- * The journal template Markling starts with (written as `Journal.md` on the first start), and
+ * The journal template Helium Notes starts with (written as `Journal.md` on the first start), and
  * uses when there is no `Journal.md`: the day as a level-2 heading (as the blank template's),
  * the `#journal` tag, and a Notes section one level below it. No widget of tasks due: a query shows what is due when the entry is read, not on its
  * day, so an old entry would list today's tasks; the menu's Due item shows them instead.

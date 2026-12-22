@@ -3,8 +3,8 @@
  * plain files in `/data/history`, one folder per note named as its file, one file per version:
  * `history/Projects/Garden plan.md/2026-12-12T10-30-05Z_Chrome on Android.md`.
  *
- * Only what Markling does is recorded: nothing watches the notes folder for history. Before
- * Markling writes over or deletes a note, though, the file on disk is kept first when it differs
+ * Only what Helium Notes does is recorded: nothing watches the notes folder for history. Before
+ * Helium Notes writes over or deletes a note, though, the file on disk is kept first when it differs
  * from the latest version (`keep`), with the source `outside`, so a change made elsewhere can be
  * gone back to. After it writes, the new content is recorded (`record`): a save within the
  * interval of the version it continues, from the same source, replaces that version instead of
@@ -21,7 +21,7 @@ import { moveFile, NOTE_EXT, noteVersion, readNoteBytes, writeAtomically } from 
 /** The folder of the data volume holding the history. */
 export const HISTORY_DIR = "history";
 
-/** The source of a version found on disk, changed by something else than Markling. */
+/** The source of a version found on disk, changed by something else than Helium Notes. */
 export const OUTSIDE = "outside";
 
 /**
@@ -203,15 +203,15 @@ export class History {
   }
 
   /**
-   * Before Markling writes over or deletes the note at `path`: its content on disk (`disk`, null
+   * Before Helium Notes writes over or deletes the note at `path`: its content on disk (`disk`, null
    * when there is none) is kept as a version from `outside` when it differs from the latest
-   * version, or from `existing` when there is none yet (a note never changed in Markling). `modified` is the
+   * version, or from `existing` when there is none yet (a note never changed in Helium Notes). `modified` is the
    * file's modification time, used as the version's time when it falls after the latest one and
    * not in the future. Ends any version that could still be replaced. `source` replaces
    * `outside` (an import keeps the note as it was here as `existing`). `file`, the note's file:
    * when it is not valid UTF-8 (a note written elsewhere in another encoding), `disk` has U+FFFD
    * in place of what could not be read, so its bytes are kept instead, as they are, and the log
-   * says so: what Markling writes next is UTF-8, and the original stays in the history.
+   * says so: what Helium Notes writes next is UTF-8, and the original stays in the history.
    */
   async keep(path: string, disk: string | null, modified?: number, source?: string, file?: string): Promise<void> {
     if (disk === null) return;
@@ -224,7 +224,7 @@ export class History {
     const raw = file !== undefined && disk.includes("\uFFFD") ? await readNoteBytes(file).catch(() => null) : null;
     const bytes = raw?.bytes && raw.text === disk ? raw.bytes : undefined;
     await this.write(path, disk, source ?? (newest ? OUTSIDE : EXISTING), time, bytes);
-    if (bytes) this.options.log?.(`History: ${path} is not UTF-8; its bytes are kept as they were in its history, and Markling writes it as UTF-8 from now on`);
+    if (bytes) this.options.log?.(`History: ${path} is not UTF-8; its bytes are kept as they were in its history, and Helium Notes writes it as UTF-8 from now on`);
   }
 
   /**
@@ -259,7 +259,7 @@ export class History {
   }
 
   /**
-   * After Markling wrote `content` to the note at `path`, for `source`: a new version, or the
+   * After Helium Notes wrote `content` to the note at `path`, for `source`: a new version, or the
    * version this source started within the interval replacing it. Nothing when the content is
    * the latest version's already.
    */
@@ -284,8 +284,8 @@ export class History {
   }
 
   /**
-   * Moves the note's history from `from` to `to` (a rename or move in Markling). A history
-   * already at `to` (a note there before, deleted outside Markling) is merged with it: both are
+   * Moves the note's history from `from` to `to` (a rename or move in Helium Notes). A history
+   * already at `to` (a note there before, deleted outside Helium Notes) is merged with it: both are
    * that path's.
    */
   async move(from: string, to: string): Promise<void> {

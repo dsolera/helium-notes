@@ -40,7 +40,7 @@ test("icons: Font Awesome Free names pass, in labels and icon shapes; a misspelt
   const bad = '```mermaid\nflowchart LR\n  A[fa:fa-carr] --> B[fal:fa-car] --> C[fa:fa-carr]\n  E@{ icon: "logos:aws" }\n```';
   expect(await checkDiagrams(bad)).toEqual([
     "Diagram at line 1: no icon fa:fa-carr in Font Awesome Free 7 (solid, then brands).",
-    "Diagram at line 1: the icon fal:fa-car is from Font Awesome Pro, which Markling does not have: use fa, fas, far or fab.",
+    "Diagram at line 1: the icon fal:fa-car is from Font Awesome Pro, which Helium Notes does not have: use fa, fas, far or fab.",
     'Diagram at line 1: no icon set "logos" (logos:aws): only Font Awesome Free, as fa, fas (solid), far (regular) and fab (brands).',
   ]);
 });

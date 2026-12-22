@@ -137,7 +137,7 @@ function table(s: TurndownService, node: HTMLElement): string {
 }
 
 /**
- * Turndown's escaping, without what Markling's notes use as text: `[` and `]` (attributes,
+ * Turndown's escaping, without what Helium Notes' notes use as text: `[` and `]` (attributes,
  * `[due: …]`) and `_` inside words (`snake_case`, addresses), which Markdown does not read as
  * emphasis anyway.
  */

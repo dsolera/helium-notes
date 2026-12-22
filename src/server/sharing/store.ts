@@ -4,7 +4,7 @@
  * with, and so out of the ZIP download (a restored copy must not sync against records it no
  * longer matches).
  *
- * - **Instance:** this Markling's own id, made once, never changed: how the other side tells it
+ * - **Instance:** this Helium Notes' own id, made once, never changed: how the other side tells it
  *   apart (its name, `instance.name`, is only for people).
  * - **Share:** a folder here (`root`, in the notes folder) and the id every instance sharing it
  *   knows it by, the same on each side, whatever each calls the folder.
@@ -13,7 +13,7 @@
  *   the last sync (`base`: each path with the version both sides had), and its state. A share
  *   holds a list of links; the app makes one per share for now (one peer per folder), so more
  *   peers later need no change here.
- * - **Pending renames:** the renames Markling made in a shared folder, kept per link until the
+ * - **Pending renames:** the renames Helium Notes made in a shared folder, kept per link until the
  *   other side has made them too.
  * - **Invitations:** one per share while it waits, by the hash of its secret, used once.
  */

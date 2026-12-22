@@ -26,7 +26,7 @@ let store: NoteStore;
 let clock: number;
 
 beforeEach(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-history-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-history-"));
   notes = join(dataDir, "notes");
   await copySamples(notes);
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
@@ -69,7 +69,7 @@ describe("names", () => {
 });
 
 describe("versions", () => {
-  test("a note's first save in Markling keeps what was on disk, as already there, then the new content", async () => {
+  test("a note's first save in Helium Notes keeps what was on disk, as already there, then the new content", async () => {
     const before = await read("Projects/Ideas");
     await save("Projects/Ideas", "# Ideas\n\nOne.\n");
     expect(await versions("Projects/Ideas")).toEqual([
@@ -113,7 +113,7 @@ describe("versions", () => {
     expect((await versions("Projects/New one")).map((v) => v.content)).toEqual(["b\n", "a\n"]);
   });
 
-  test("a change made outside Markling between saves is kept before the next save, and ends the version open", async () => {
+  test("a change made outside Helium Notes between saves is kept before the next save, and ends the version open", async () => {
     await save("Projects/New one", "mine\n");
     clock += MINUTE;
     await writeFile(join(notes, "Projects", "New one.md"), "theirs\n");
@@ -218,7 +218,7 @@ describe("renaming", () => {
 
   test("a history already at the new path is merged with the note's", async () => {
     await save("Projects/Old", "old\n");
-    await rm(join(notes, "Projects", "Old.md")); // Deleted outside Markling: its history stays.
+    await rm(join(notes, "Projects", "Old.md")); // Deleted outside Helium Notes: its history stays.
     clock += MINUTE;
     await save("Projects/Other", "other\n");
     const done = await store.rename("Projects/Other", "Projects/Old", noteVersion("other\n"), [], PHONE);
@@ -341,7 +341,7 @@ describe("the bin", () => {
     expect(await store.binList()).toEqual({ entries: [], orphans: [], keepMs: 30 * DAY });
   });
 
-  test("a note removed outside Markling is listed from its history, restored or deleted for good", async () => {
+  test("a note removed outside Helium Notes is listed from its history, restored or deleted for good", async () => {
     await save("Projects/Ideas", "# Ideas\n\nKept.\n");
     await rm(join(notes, "Projects", "Ideas.md"));
     expect((await store.binList()).orphans).toEqual([{ path: "Projects/Ideas", modified: START, versions: 2 }]);

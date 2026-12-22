@@ -11,7 +11,7 @@ import { ensureDataDirs } from "./storage";
 
 const config = loadConfig();
 
-/** `markling healthcheck`: used by the container HEALTHCHECK, exits 0 when the server answers. */
+/** `helium healthcheck`: used by the container HEALTHCHECK, exits 0 when the server answers. */
 async function healthcheck(): Promise<never> {
   try {
     const res = await fetch(`http://127.0.0.1:${config.port}/api/health`, {
@@ -24,15 +24,15 @@ async function healthcheck(): Promise<never> {
 }
 
 /**
- * `markling reset-password`: removes the password. The running server then ends every session and
+ * `helium reset-password`: removes the password. The running server then ends every session and
  * prints a new setup code to its log. Only deletes a file, so it is safe to run as any user.
  */
 async function resetPassword(): Promise<never> {
   const removed = await new PasswordStore(passwordFile(config.dataDir)).remove();
   console.log(
     removed
-      ? "Password removed and all sessions ended. Open Markling and set a new password with the setup code printed in the server log."
-      : "No password was set. Open Markling and set one with the setup code printed in the server log.",
+      ? "Password removed and all sessions ended. Open Helium Notes and set a new password with the setup code printed in the server log."
+      : "No password was set. Open Helium Notes and set one with the setup code printed in the server log.",
   );
   process.exit(0);
 }
@@ -67,10 +67,10 @@ async function main(): Promise<void> {
 
   // Built or brought up to date in the background: the server answers meanwhile. In development,
   // `bun --hot` runs this again on every change: the previous index (its watcher) is closed first.
-  const hot = globalThis as { marklingIndex?: NoteIndex; marklingNotifyTimer?: Timer };
-  hot.marklingIndex?.close();
+  const hot = globalThis as { heliumIndex?: NoteIndex; heliumNotifyTimer?: Timer };
+  hot.heliumIndex?.close();
   const index = new NoteIndex(config.dataDir);
-  hot.marklingIndex = index;
+  hot.heliumIndex = index;
 
   // The daily notification of tasks due, and the reminders of tasks with a time: checked at
   // startup (a server down at their time sends them when it starts) and every minute.
@@ -79,15 +79,15 @@ async function main(): Promise<void> {
     await notifier.tick().catch((err) => console.error(`Daily notification failed: ${err instanceof Error ? err.message : err}`));
     await notifier.remind().catch((err) => console.error(`Reminders failed: ${err instanceof Error ? err.message : err}`));
   };
-  clearInterval(hot.marklingNotifyTimer);
-  hot.marklingNotifyTimer = setInterval(notify, 60 * 1000);
-  hot.marklingNotifyTimer.unref();
+  clearInterval(hot.heliumNotifyTimer);
+  hot.heliumNotifyTimer = setInterval(notify, 60 * 1000);
+  hot.heliumNotifyTimer.unref();
   void notify();
 
   const server = startServer(config, auth, index, config.port, notifier);
 
   console.log(
-    `Markling ${config.version} listening on ${server.url} (data: ${config.dataDir}, ${config.dev ? "development" : "production"})`,
+    `Helium Notes ${config.version} listening on ${server.url} (data: ${config.dataDir}, ${config.dev ? "development" : "production"})`,
   );
 
   if (config.trustedProxies.length > 0) {
@@ -105,14 +105,14 @@ async function main(): Promise<void> {
 }
 
 /**
- * `markling reindex`: deletes the search index. A running server notices at the next search or
+ * `helium reindex`: deletes the search index. A running server notices at the next search or
  * backlinks request and rebuilds it from the notes; a stopped one rebuilds it when it starts.
  * Only deletes files, so it is safe to run as any user (as `reset-password`).
  */
 function reindex(): never {
   const existed = deleteIndexFiles(config.dataDir);
   console.log(
-    `${existed ? `Deleted ${INDEX_FILE}` : `No ${INDEX_FILE} to delete`}. Markling rebuilds the index from the notes ` +
+    `${existed ? `Deleted ${INDEX_FILE}` : `No ${INDEX_FILE} to delete`}. Helium Notes rebuilds the index from the notes ` +
       "at the next search or opened note if it is running, or when it starts.",
   );
   process.exit(0);

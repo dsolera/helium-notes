@@ -8,7 +8,7 @@
  *
  * The faces are declared here rather than with @font-face in the CSS: Bun's bundler would inline
  * every font into the stylesheet (render-blocking, all styles downloaded at once). Declared like
- * this, the browser downloads a style only when text uses it, from /fonts/ on Markling itself: only
+ * this, the browser downloads a style only when text uses it, from /fonts/ on Helium Notes itself: only
  * the font in use, though all are declared.
  */
 import { FONTS, fontFamily, type FontName } from "../shared/config-options";

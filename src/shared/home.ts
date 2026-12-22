@@ -2,7 +2,7 @@ import { t } from "./i18n";
 
 /**
  * Home is an ordinary note, `Home.md` at the top of the notes folder, shown at `/`. It can be
- * edited like any other note, but not renamed or deleted from Markling (the server refuses).
+ * edited like any other note, but not renamed or deleted from Helium Notes (the server refuses).
  */
 
 /** The home note's path: `Home.md` at the top of the notes folder. */

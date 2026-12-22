@@ -174,7 +174,7 @@ export interface Toc {
 const RAIL_BELOW_TOP_BAR = 22;
 
 /** The cookie that keeps the list pinned on this device. */
-export const PIN_COOKIE = "markling-toc";
+export const PIN_COOKIE = "helium-toc";
 /** The narrowest margin right of the text column the list is pinned in, in rem. */
 export const PIN_ROOM_REM = 15;
 /** The widest the pinned list gets, in rem, and the space on each side of it. */
@@ -191,7 +191,7 @@ export function pinnedPlace(columnRight: number, windowWidth: number, rem: numbe
   return { left: columnRight + PIN_GAP_REM * rem, width: Math.min(PIN_WIDTH_REM * rem, room - 2 * PIN_GAP_REM * rem) };
 }
 
-/** A pushpin, Markling's own line icon (decisions.md, "Interface icons"). */
+/** A pushpin, Helium Notes' own line icon (decisions.md, "Interface icons"). */
 const PIN_ICON =
   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8"/><path d="M9.5 3v6.5L6 14h12l-3.5-4.5V3"/><path d="M12 14v7"/></svg>';
 

@@ -24,7 +24,7 @@ let dataDir: string;
 let routes: ReturnType<typeof pwaRoutes>;
 
 beforeAll(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-pwa-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-pwa-"));
   const config: Config = { port: 0, host: "127.0.0.1", dataDir, dev: false, version: "9.8.7", trustedProxies: [] };
   routes = pwaRoutes(config);
 });
@@ -212,7 +212,7 @@ describe("service worker", () => {
     const worker = fakeWorker();
     run(worker);
     await worker.dispatch("install");
-    expect([...worker.store.get("markling-9.8.7")!.keys()].sort()).toEqual(
+    expect([...worker.store.get("helium-9.8.7")!.keys()].sort()).toEqual(
       ["/", "/app-1.css", "/app-1.js", "/chunk-1.js", "/side-1.js", ...FONT_PATHS].sort(),
     );
     // Each once, though chunk-1 imports app-1 back; the editor, loaded on use, is not fetched.
@@ -222,17 +222,17 @@ describe("service worker", () => {
 
   test("install keeps again the fonts an earlier version kept (another font in use), not its other files", async () => {
     const worker = fakeWorker();
-    worker.store.set("markling-9.8.6", new Map([["/fonts/MonaspaceNeon-Regular.woff2", new Response("")], ["/old-1.js", new Response("")]]));
+    worker.store.set("helium-9.8.6", new Map([["/fonts/MonaspaceNeon-Regular.woff2", new Response("")], ["/old-1.js", new Response("")]]));
     run(worker);
     await worker.dispatch("install");
-    const kept = [...worker.store.get("markling-9.8.7")!.keys()];
+    const kept = [...worker.store.get("helium-9.8.7")!.keys()];
     expect(kept).toContain("/fonts/MonaspaceNeon-Regular.woff2");
     expect(kept).not.toContain("/old-1.js");
   });
 
   test("activate deletes the caches of other versions", async () => {
     const worker = fakeWorker();
-    worker.store.set("markling-0.1.0", new Map());
+    worker.store.set("helium-0.1.0", new Map());
     worker.store.set("something-else", new Map());
     run(worker);
     await worker.dispatch("activate");
@@ -260,7 +260,7 @@ describe("service worker", () => {
     run(worker);
     const online = await worker.dispatch("fetch", { request: request("/fonts/a.woff2") });
     expect(await online!.text()).toBe("body of /fonts/a.woff2");
-    expect(worker.store.get("markling-9.8.7")!.has("/fonts/a.woff2")).toBe(true);
+    expect(worker.store.get("helium-9.8.7")!.has("/fonts/a.woff2")).toBe(true);
 
     worker.setOnline(false);
     const offline = await worker.dispatch("fetch", { request: request("/fonts/a.woff2") });

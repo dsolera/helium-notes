@@ -18,7 +18,7 @@ export function isDemo(): boolean {
 
 /**
  * A demo cannot be installed: a service worker kept from before (the same address used as a
- * normal Markling) is removed, as its script is gone from the server.
+ * normal Helium Notes) is removed, as its script is gone from the server.
  */
 export function removeServiceWorkers(): void {
   void navigator.serviceWorker

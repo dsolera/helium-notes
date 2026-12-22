@@ -4,7 +4,7 @@
  * `Work/Ideas.md` in the archive becomes `notes/Work/Ideas.md`. An archive holding a single
  * folder (what zipping a folder makes) is taken from inside that folder.
  *
- * A Markling download (export.ts: `notes/` with `config.yaml` or `.auth/` beside it) is taken
+ * A Helium Notes download (export.ts: `notes/` with `config.yaml` or `.auth/` beside it) is taken
  * apart instead: its `notes` folder goes into the notes folder, its `templates` into the
  * templates folder (`.md` files directly in it, at most MAX_TEMPLATE_BYTES, named as the
  * templates there in another case), and the rest (settings, password, icons) is left out. Its
@@ -41,9 +41,9 @@
  * get the usual ones (the umask). A replaced file keeps the owner, group and permissions of the
  * one it replaces, as far as the server may set them (its own user, a group it is in).
  *
- * Skipped silently: folders themselves, dot files and folders (`.DS_Store`, `.obsidian`: Markling
+ * Skipped silently: folders themselves, dot files and folders (`.DS_Store`, `.obsidian`: Helium Notes
  * ignores them anyway) and the `__MACOSX` folder macOS adds. Skipped with a reason: symbolic
- * links, names that leave the archive's folder (`..`) or that Markling refuses, names that the
+ * links, names that leave the archive's folder (`..`) or that Helium Notes refuses, names that the
  * `ignore` list of config.yaml skips, encrypted entries, other compression methods, and a second
  * file with the same name as another in another case.
  */
@@ -85,7 +85,7 @@ const STALE_MS = 24 * 60 * 60 * 1000;
 
 const ID = /^[0-9a-f]{24}$/;
 
-/** Where an imported file goes: the notes folder, or (from a Markling download) the templates folder. */
+/** Where an imported file goes: the notes folder, or (from a Helium Notes download) the templates folder. */
 export type ImportArea = "notes" | "templates";
 
 /** A file of the archive to import, and where it goes. */
@@ -102,7 +102,7 @@ export interface ImportItem {
   state: "new" | "same" | "conflict";
 }
 
-/** A version of a note's history, from a Markling download. */
+/** A version of a note's history, from a Helium Notes download. */
 export interface HistoryItem {
   entry: ZipEntry;
   /** The note's path without `.md`, spelt as the note here (or in the archive). */
@@ -113,7 +113,7 @@ export interface HistoryItem {
   state: "new" | "same" | "renumbered";
 }
 
-/** An entry of the bin, from a Markling download, with its files at their paths in it. */
+/** An entry of the bin, from a Helium Notes download, with its files at their paths in it. */
 export interface BinItem {
   /** Its folder's name in the archive. */
   id: string;
@@ -163,11 +163,11 @@ export interface ImportPlan {
   skipped: SkippedEntry[];
   /** The folder the whole archive was in, taken away from every path; null when there was none. */
   root: string | null;
-  /** A Markling download: only its `notes` and `templates` folders were taken (and its history and bin). */
-  markling: boolean;
-  /** Versions of its history (a Markling download's). */
+  /** A Helium Notes download: only its `notes` and `templates` folders were taken (and its history and bin). */
+  helium: boolean;
+  /** Versions of its history (a Helium Notes download's). */
   history: HistoryItem[];
-  /** Entries of its bin (a Markling download's), not expired. */
+  /** Entries of its bin (a Helium Notes download's), not expired. */
   bin: BinItem[];
   /** Entries of its bin skipped as older than `bin.keep-days`. */
   expired: number;
@@ -240,16 +240,16 @@ async function same(file: string, there: Stats, entry: ZipEntry): Promise<boolea
 
 /**
  * Whether the archive's paths (from its top, its single folder taken away) are those of a
- * Markling download (export.ts): a `notes` folder with `config.yaml` or the `.auth` folder beside
+ * Helium Notes download (export.ts): a `notes` folder with `config.yaml` or the `.auth` folder beside
  * it. A `notes` folder beside a `templates` one alone is not enough: other tools' vaults have both.
  */
-function isMarklingDownload(paths: string[]): boolean {
+function isHeliumDownload(paths: string[]): boolean {
   return paths.some((p) => p.startsWith(`${NOTES_DIR}/`)) && paths.some((p) => p === CONFIG_FILE || p.startsWith(`${AUTH_DIR}/`));
 }
 
 /**
  * What importing the archive's `entries` would do: each file's path in the notes folder (or the
- * templates folder, from a Markling download) and whether it is new, the same or a conflict, and
+ * templates folder, from a Helium Notes download) and whether it is new, the same or a conflict, and
  * what is skipped. Reads the data folder only; applyImport plans again, so changes made meanwhile
  * count.
  */
@@ -263,21 +263,21 @@ export async function planImport(dataDir: string, entries: ZipEntry[], now = Dat
     .filter((e) => e.path);
 
   // The whole archive in one folder (a zipped folder): its content goes to the top. Junk
-  // (`__MACOSX`, dot files) does not count as a second folder. Not for a Markling download at
+  // (`__MACOSX`, dot files) does not count as a second folder. Not for a Helium Notes download at
   // the top, whose `notes` may be its only folder that is not hidden.
   const useful = all.filter((e) => !e.entry.directory && !junk(e.path.split("/")));
   const firsts = new Set(useful.map((f) => f.path.split("/")[0]));
   const root =
-    !isMarklingDownload(all.map((e) => e.path)) && useful.length > 0 && firsts.size === 1 && useful.every((f) => f.path.includes("/"))
+    !isHeliumDownload(all.map((e) => e.path)) && useful.length > 0 && firsts.size === 1 && useful.every((f) => f.path.includes("/"))
       ? [...firsts][0]!
       : null;
   if (root !== null) {
     for (const e of all) e.path = e.path === root ? "" : e.path.startsWith(`${root}/`) ? e.path.slice(root.length + 1) : e.path;
   }
 
-  // A Markling download: its notes into the notes folder, its templates into the templates
+  // A Helium Notes download: its notes into the notes folder, its templates into the templates
   // folder, and nothing else (settings, password, icons) without a word.
-  const markling = isMarklingDownload(all.map((e) => e.path));
+  const helium = isHeliumDownload(all.map((e) => e.path));
   const files: { entry: ZipEntry; path: string }[] = [];
   const templates: { entry: ZipEntry; path: string }[] = [];
   const dirs: { entry: ZipEntry; path: string }[] = [];
@@ -286,7 +286,7 @@ export async function planImport(dataDir: string, entries: ZipEntry[], now = Dat
   for (const e of all) {
     let { path } = e;
     let area: ImportArea = "notes";
-    if (markling) {
+    if (helium) {
       if (path.startsWith(`${NOTES_DIR}/`)) path = path.slice(NOTES_DIR.length + 1);
       else if ((path.startsWith(`${HISTORY_DIR}/`) || path.startsWith(`${BIN_DIR}/`)) && !e.entry.directory) {
         const inHistory = path.startsWith(`${HISTORY_DIR}/`);
@@ -307,7 +307,7 @@ export async function planImport(dataDir: string, entries: ZipEntry[], now = Dat
     items.push({ entry, area, path, id: `${area}:${path}`, target, state });
   // Folders and files of the archive by their name in lower case: the first spelling is kept
   // (`Work/a.md` and `work/b.md` both go to `Work`), and a second file differing only in case is
-  // skipped, as Markling never makes two names differing only in case.
+  // skipped, as Helium Notes never makes two names differing only in case.
   const folders = new Map<string, string>();
   const taken = new Set<string>();
   for (const { entry, path: raw } of files) {
@@ -469,7 +469,7 @@ export async function planImport(dataDir: string, entries: ZipEntry[], now = Dat
     }
     if (allSame) item.state = "same";
   }
-  return { items, folders: spelt, skipped, root, markling, history, bin: [...bins.values()], expired: expiredIds.size };
+  return { items, folders: spelt, skipped, root, helium, history, bin: [...bins.values()], expired: expiredIds.size };
 }
 
 /**
@@ -494,7 +494,7 @@ function versionPath(path: string, ignored: IgnoreTest): { note: string; id: str
  */
 async function extract(zip: string, entry: ZipEntry, target: string, previous: Stats | null): Promise<string | undefined> {
   const created = await mkdir(dirname(target), { recursive: true });
-  const tmp = join(dirname(target), `.markling-${randomBytes(6).toString("hex")}.tmp`);
+  const tmp = join(dirname(target), `.helium-${randomBytes(6).toString("hex")}.tmp`);
   try {
     await pipeline(await entryStream(zip, entry), createWriteStream(tmp, { flags: "wx" }));
     if (previous) {
@@ -680,7 +680,7 @@ function summary(plan: ImportPlan) {
     conflicts: plan.items.filter((i) => i.state === "conflict").map((i) => ({ id: i.id, area: i.area, path: i.path })),
     skipped: plan.skipped,
     root: plan.root,
-    markling: plan.markling,
+    helium: plan.helium,
     history,
     bin,
   };

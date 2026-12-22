@@ -11,7 +11,7 @@
  * `tspan`s; any other tag shown as written), with no HTML labels plugin, so no note HTML reaches
  * the page; icons are drawn by its icons plugin as plain SVG shapes. `securityLevel: "strict"`,
  * and the settings a diagram could change with `%%{init}%%` or `config:` locked (`secure`):
- * theme, colours and font are Markling's.
+ * theme, colours and font are Helium Notes'.
  *
  * The colours are the app's, read from styles.css for the theme in use, and the font is the one
  * font, loaded before drawing since Mermaid measures text (canvas) to size its boxes. A diagram is
@@ -228,8 +228,8 @@ async function svgFor(source: string, availableWidth?: number): Promise<string> 
     const key = `${configure()}\n${availableWidth ?? ""}\n${source}`;
     const kept = drawn.get(key);
     if (kept !== undefined) return kept;
-    // Markling's `icon:` written in Mermaid's own syntax (shared/icons.ts).
-    const { svg } = await mermaid.render(`markling-diagram-${++count}`, diagramSource(source), { availableWidth });
+    // Helium Notes' `icon:` written in Mermaid's own syntax (shared/icons.ts).
+    const { svg } = await mermaid.render(`helium-diagram-${++count}`, diagramSource(source), { availableWidth });
     if (drawn.size >= MAX_KEPT) drawn.delete(drawn.keys().next().value!);
     drawn.set(key, svg);
     return svg;

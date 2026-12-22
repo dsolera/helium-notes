@@ -10,7 +10,7 @@ import { SESSION_COOKIE } from "./auth/routes";
 import type { Config } from "./config";
 import { copySamples } from "./test-samples";
 
-const OUTSIDE = "MARKLING-OUTSIDE-SEARCH-9d1e";
+const OUTSIDE = "HELIUM-OUTSIDE-SEARCH-9d1e";
 
 let dataDir: string;
 let auth: Auth;
@@ -19,7 +19,7 @@ let api: ReturnType<typeof createApi>;
 let cookie: string;
 
 beforeAll(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-search-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-search-"));
   const notes = join(dataDir, "notes");
   await copySamples(notes);
   await writeFile(join(dataDir, "config.yaml"), `# ${OUTSIDE}\n`);
@@ -42,7 +42,7 @@ afterAll(async () => {
 
 function get(path: string, withSession = true): Promise<Response> {
   return Promise.resolve(
-    api.fetch(new Request(`http://markling.test${path}`, { headers: withSession ? { Cookie: cookie } : {} }), {}),
+    api.fetch(new Request(`http://helium.test${path}`, { headers: withSession ? { Cookie: cookie } : {} }), {}),
   );
 }
 
@@ -149,7 +149,7 @@ describe("search", () => {
 
   test("a note saved through the API is found at once", async () => {
     const res = await api.fetch(
-      new Request(`http://markling.test/api/note?path=${encodeURIComponent("Fresh note")}`, {
+      new Request(`http://helium.test/api/note?path=${encodeURIComponent("Fresh note")}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Cookie: cookie },
         body: JSON.stringify({ content: "# Fresh note\n\nloquat and [[Garden plan]]\n", base: null }),

@@ -22,7 +22,7 @@ let clock: number;
 let cookie: string;
 let logs: string[];
 
-/** A request as it reaches Markling behind an HTTPS reverse proxy. */
+/** A request as it reaches Helium Notes behind an HTTPS reverse proxy. */
 async function call(method: string, path: string, options: { json?: unknown; form?: Record<string, string>; headers?: Record<string, string>; session?: boolean; ip?: string } = {}) {
   const headers: Record<string, string> = { "X-Forwarded-Proto": "https", ...options.headers };
   let body: BodyInit | undefined;
@@ -95,7 +95,7 @@ async function mcpTools(token: string) {
 }
 
 beforeEach(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-oauth-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-oauth-"));
   await mkdir(join(dataDir, "notes"), { recursive: true });
   await writeFile(join(dataDir, "notes", "Home.md"), "# Home\n");
   await writeFile(join(dataDir, "config.yaml"), "mcp:\n  enabled: true\n");
@@ -120,14 +120,14 @@ describe("discovery", () => {
   const wellKnown = (path: string) =>
     wellKnownRoutes(dataDir).fetch(new Request(`http://notes.example.com${path}`, { headers: { "X-Forwarded-Proto": "https" } }));
 
-  test("the metadata names this Markling's address, as the client reached it", async () => {
+  test("the metadata names this Helium Notes' address, as the client reached it", async () => {
     for (const path of ["/.well-known/oauth-protected-resource/api/mcp", "/.well-known/oauth-protected-resource"]) {
       expect(await (await wellKnown(path)).json()).toEqual({
         resource: `${ORIGIN}/api/mcp`,
         authorization_servers: [ORIGIN],
         scopes_supported: ["read", "write"],
         bearer_methods_supported: ["header"],
-        resource_name: "Markling",
+        resource_name: "Helium Notes",
       });
     }
     const server = (await (await wellKnown("/.well-known/oauth-authorization-server")).json()) as Record<string, unknown>;
@@ -149,7 +149,7 @@ describe("discovery", () => {
     expect(((await plain.json()) as { issuer: string }).issuer).toBe("http://notes.example.com");
   });
 
-  test("behind a proxy that forwards to Markling's own address, X-Forwarded-Host names the public one", async () => {
+  test("behind a proxy that forwards to Helium Notes' own address, X-Forwarded-Host names the public one", async () => {
     const res = await wellKnownRoutes(dataDir).fetch(
       new Request("http://192.168.1.10:3000/.well-known/oauth-protected-resource/api/mcp", {
         headers: { "X-Forwarded-Host": "notes.example.com", "X-Forwarded-Proto": "https" },
@@ -280,8 +280,8 @@ describe("tokens", () => {
     expect(tokens.status).toBe(200);
     expect(tokens.headers.get("cache-control")).toBe("no-store");
     expect(tokens.json).toMatchObject({ token_type: "Bearer", expires_in: 3600, scope: "write" });
-    expect(tokens.json.access_token).toStartWith("mko_");
-    expect(tokens.json.refresh_token).toStartWith("mkr_");
+    expect(tokens.json.access_token).toStartWith("hno_");
+    expect(tokens.json.refresh_token).toStartWith("hnr_");
     expect((await mcpTools(tokens.json.access_token)).tools).toContain("edit_note");
     expect((await exchange(clientId, code)).json.error).toBe("invalid_grant");
     // Never on the app's API.

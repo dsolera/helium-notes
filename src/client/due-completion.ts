@@ -132,7 +132,7 @@ export function valueNow(view: EditorView, from: number, name = "due"): DueValue
 }
 
 /**
- * Opens the device's calendar (a date field's picker: no calendar of Markling's own) on the
+ * Opens the device's calendar (a date field's picker: no calendar of Helium Notes' own) on the
  * value's date, or today's, and writes the date chosen. The field is invisible, at the value.
  */
 function pickDate(view: EditorView, from: number): void {

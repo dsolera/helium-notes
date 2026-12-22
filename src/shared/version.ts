@@ -1,5 +1,5 @@
 /**
- * Markling's version (semantic versioning), from package.json, built into the server and the
+ * Helium Notes' version (semantic versioning), from package.json, built into the server and the
  * client alike. Raised by hand with each change: the patch for a small change, the minor for
  * each step of the initial development; 1.0.0 when that is done (docs/decisions.md).
  */

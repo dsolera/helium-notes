@@ -188,7 +188,7 @@ interface LinkTargets {
 }
 
 /** The cookie keeping the footer under notes folded on this device (device-cookie.ts). */
-const FOOTER_COOKIE = "markling-footer";
+const FOOTER_COOKIE = "helium-footer";
 
 /** How many notes and files the footer shows as chips under "Links to"; the search has them all. */
 const LINK_CHIPS = 8;
@@ -472,7 +472,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     // Discard still deletes it. Not without the template: that would save the name alone.
     else {
       const start = () => void edit(blank, null, isEntry && template !== null ? null : blank);
-      // A note deleted or removed outside Markling: offered back first, unless asked to edit.
+      // A note deleted or removed outside Helium Notes: offered back first, unless asked to edit.
       if (editing || !(await offerDeleted(start))) start();
     }
   }
@@ -537,8 +537,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   /**
-   * No home note (deleted or renamed outside Markling): offers to create it with its first
-   * content, which opens it in view mode. Markling never writes it again by itself.
+   * No home note (deleted or renamed outside Helium Notes): offers to create it with its first
+   * content, which opens it in view mode. Helium Notes never writes it again by itself.
    */
   function offerHome(): void {
     action.hidden = true;
@@ -994,7 +994,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   /**
-   * A link to a note that was deleted (in the bin) or removed outside Markling (its history
+   * A link to a note that was deleted (in the bin) or removed outside Helium Notes (its history
    * kept): offers it back, a new note in its place, or its history (Requirements: 47). False when
    * there is nothing to offer (offline too): the new note opens as before.
    */
@@ -1640,7 +1640,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   function showConflict(other: Conflict, overlaps?: number): void {
-    // Not deleted: renamed or moved in Markling meanwhile. The editor goes with it.
+    // Not deleted: renamed or moved in Helium Notes meanwhile. The editor goes with it.
     if (other.renamed && other.version === null) return void followRename(other.renamed);
     // A note not created yet (offline, or a link to a missing note) whose name another note took
     // meanwhile: never written over or merged into; saved under a numbered name, or dropped.
@@ -1706,7 +1706,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   /**
-   * The note was renamed or moved in Markling (another device, an agent) while it was edited
+   * The note was renamed or moved in Helium Notes (another device, an agent) while it was edited
    * here: the editor opens again at its new address, the cursor where it was, with the edits not
    * saved yet (their draft, and the text they started from, moved there: never saved under the
    * old name, which would make it again), merged with the note as it is there if the rename
@@ -2037,7 +2037,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (closed || saver !== s || (s ? s.busy || s.version !== known : note?.version !== known || queuedListOps(path) > 0)) return;
     if (version === known || version === noticed) return;
     noticed = version;
-    // Renamed or moved in Markling: the editor follows it; view mode says where it went.
+    // Renamed or moved in Helium Notes: the editor follows it; view mode says where it went.
     if (renamed !== null) {
       const to: string = renamed;
       if (s) return void followRename(to);

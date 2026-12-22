@@ -3,8 +3,8 @@ import { isMap, isScalar, isSeq, LineCounter, parseDocument, type Node } from "y
 /**
  * YAML frontmatter (Requirements: 44): a block at the very top of a note, between a `---` line
  * and the next `---` (or `...`) line, holding a YAML mapping, as Obsidian, Hugo, Jekyll and
- * others write it. Markling reads it as data only: its keys are the note's attributes, and
- * `tags` (or `tag`) its hashtags. No key changes how Markling behaves, and Markling never
+ * others write it. Helium Notes reads it as data only: its keys are the note's attributes, and
+ * `tags` (or `tag`) its hashtags. No key changes how Helium Notes behaves, and Helium Notes never
  * writes it. Shared by both parsers (markdown-parse.ts, markdown-syntax.ts), so they agree on
  * where it ends.
  */

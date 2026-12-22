@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Markling container image, for linux/amd64 unless asked otherwise.
+# Builds the Helium Notes container image, for linux/amd64 unless asked otherwise.
 # Either platform builds on either kind of host (amd64 or arm64), with no
 # emulation: the Dockerfile cross-compiles.
 #
@@ -7,7 +7,7 @@
 #   scripts/build-image.sh [--platform amd64|arm64] [--save FILE] [--no-prune] [extra docker build args...]
 #
 # Environment:
-#   IMAGE        image name (default: markling)
+#   IMAGE        image name (default: helium-notes)
 #   VERSION      image tag (default: the version in package.json, e.g. 0.1.0)
 #   PLATFORM     amd64 or arm64 (default: amd64); --platform wins
 #   KEEP_IMAGES  how many versions of IMAGE to keep after a build, the one just
@@ -26,14 +26,14 @@
 #   scripts/build-image.sh
 #   VERSION=0.1.0 scripts/build-image.sh
 #   scripts/build-image.sh --platform arm64        # for an ARM host
-#   scripts/build-image.sh --save markling.tar     # also export for copying to another host
+#   scripts/build-image.sh --save helium-notes.tar     # also export for copying to another host
 #   scripts/build-image.sh --no-cache
 #   KEEP_IMAGES=5 scripts/build-image.sh         # keep more versions for rollbacks
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-IMAGE="${IMAGE:-markling}"
+IMAGE="${IMAGE:-helium-notes}"
 VERSION="${VERSION:-$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)}"
 
 PLATFORM="${PLATFORM:-amd64}"

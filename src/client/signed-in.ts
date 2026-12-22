@@ -3,7 +3,7 @@
  * the notes kept on it, New note and Search (main.ts, header.ts); one that never logged in gets
  * only "Cannot connect". A mark in localStorage, which the session wipe clears (wipe.ts).
  */
-const SIGNED_IN_KEY = "markling:signed-in";
+const SIGNED_IN_KEY = "helium:signed-in";
 
 export function markSignedIn(): void {
   try {

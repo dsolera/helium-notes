@@ -4,7 +4,7 @@ import { clearListOutbox } from "./list-outbox";
 import { resetNoteSync } from "./note-sync";
 
 /**
- * Wipes everything Markling keeps on this device: storage (unsaved edits, notes created offline),
+ * Wipes everything Helium Notes keeps on this device: storage (unsaved edits, notes created offline),
  * list changes not sent yet (list-outbox.ts), the notes kept for offline (offline-notes.ts)
  * and widgets' last results (widget-cache.ts),
  * IndexedDB, caches and service workers. Called whenever the server says this device has no

@@ -10,7 +10,7 @@ let dataDir: string;
 let rescans: number;
 let app: ReturnType<typeof configRoutes>;
 beforeEach(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-config-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-config-"));
   rescans = 0;
   app = configRoutes(dataDir, { rescan: async () => void rescans++ });
 });

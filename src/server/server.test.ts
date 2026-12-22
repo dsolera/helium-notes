@@ -19,7 +19,7 @@ import { isTokenPath, PUBLIC_PATHS, TOKEN_PATHS, TOKEN_PREFIXES } from "./auth/r
 import type { Config } from "./config";
 import { createRoutes, startServer } from "./server";
 
-const MARKER = "MARKLING-SECRET-7f3a9c";
+const MARKER = "HELIUM-SECRET-7f3a9c";
 
 let dataDir: string;
 let auth: Auth;
@@ -27,7 +27,7 @@ let index: NoteIndex;
 let config: Config;
 
 beforeAll(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-server-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-server-"));
   // Notes in subfolders, with attachments anywhere among them (Requirements: Storage).
   for (const sub of ["notes/journal", "notes/projects/attachments", "notes/projects/deep/attachments"]) {
     await mkdir(join(dataDir, sub), { recursive: true });
@@ -116,7 +116,7 @@ describe("API", () => {
     const api = createApi(config, auth, index);
     for (const path of TOKEN_PATHS) {
       for (const method of ["GET", "POST", "DELETE"]) {
-        const res = await api.fetch(new Request(`http://markling.test${path}`, { method }), {});
+        const res = await api.fetch(new Request(`http://helium.test${path}`, { method }), {});
         expect({ path, method, status: res.status }).toEqual({ path, method, status: 401 });
         expect(await res.text()).not.toContain(MARKER);
       }
@@ -129,7 +129,7 @@ describe("API", () => {
     expect(routes.length).toBeGreaterThan(10);
     for (const route of routes) {
       const path = route.path.replace(/\*$/, "secret");
-      const res = await api.fetch(new Request(`http://markling.test${path}`, { method: route.method }), {});
+      const res = await api.fetch(new Request(`http://helium.test${path}`, { method: route.method }), {});
       expect({ route: `${route.method} ${route.path}`, status: res.status }).toEqual({ route: `${route.method} ${route.path}`, status: 401 });
       expect(await res.text()).not.toContain(MARKER);
     }
@@ -144,12 +144,12 @@ describe("API", () => {
     expect(routes.length).toBeGreaterThan(5);
     for (const route of routes) {
       const path = route.path.replace(/\*$/, "secret");
-      const res = await api.fetch(new Request(`http://markling.test${path}`, { method: route.method }), {});
+      const res = await api.fetch(new Request(`http://helium.test${path}`, { method: route.method }), {});
       expect({ route: `${route.method} ${route.path}`, status: res.status }).toEqual({ route: `${route.method} ${route.path}`, status: 401 });
       expect(await res.text()).not.toContain(MARKER);
     }
     for (const path of open) {
-      const res = await api.fetch(new Request(`http://markling.test${path.split(" ")[1]}`, { method: "POST", body: "{}" }), {});
+      const res = await api.fetch(new Request(`http://helium.test${path.split(" ")[1]}`, { method: "POST", body: "{}" }), {});
       expect(res.status).toBe(403);
     }
   });
@@ -160,7 +160,7 @@ describe("API", () => {
     expect(routes.length).toBeGreaterThan(0);
     for (const route of routes) {
       const path = route.path.replace(/:[^/]+/g, "x");
-      const res = await api.fetch(new Request(`http://markling.test${path}`, { method: route.method }), {});
+      const res = await api.fetch(new Request(`http://helium.test${path}`, { method: route.method }), {});
       expect({ route: `${route.method} ${route.path}`, status: res.status }).toEqual({
         route: `${route.method} ${route.path}`,
         status: 401,
@@ -171,7 +171,7 @@ describe("API", () => {
   test("unknown API paths are refused too, not just missing", async () => {
     const api = createApi(config, auth, index);
     for (const path of ["/api/notes/secret", "/api/notes/secret.md", "/api/attachments/secret.txt", "/api/files"]) {
-      const res = await api.fetch(new Request(`http://markling.test${path}`), {});
+      const res = await api.fetch(new Request(`http://helium.test${path}`), {});
       expect(res.status).toBe(401);
     }
   });
@@ -260,7 +260,7 @@ const PROBES = [
   "/api/v1/notes/%2e%2e/secret",
   "/api/v1/files/projects/attachments/secret.txt",
   "/api/v1/files/../notes/secret.md",
-  "/api/v1/search?q=MARKLING",
+  "/api/v1/search?q=HELIUM",
   "/api/v1",
   // OAuth's discovery documents are public: settings only, nothing else under /.well-known/.
   "/.well-known/oauth-authorization-server",
@@ -326,7 +326,7 @@ describe.each([false, true])("server without a session (development: %p)", (dev)
     for (const path of ["/package.json", "/src/server/index.ts", "/src/server/auth/auth.ts", "/compose.yaml"]) {
       const res = await rawGet(server.port!, path);
       expect(res.body).not.toContain("loadConfig");
-      expect(res.body).not.toContain('"name": "markling"');
+      expect(res.body).not.toContain('"name": "helium-notes"');
       expect(res.body).not.toContain("services:");
     }
   });

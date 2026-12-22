@@ -6,15 +6,15 @@
  * The palette and the font are the same on every device (`appearance.palette` and
  * `appearance.font` in config.yaml): the server says which with the journal's answer, asked at
  * every page (journal.ts), and the Settings page changes them. This device keeps a copy of each in
- * the `markling-palette` and `markling-font` cookies, which index.html applies before the first
+ * the `helium-palette` and `helium-font` cookies, which index.html applies before the first
  * paint, so the page does not show the defaults first; the server's answer replaces them when
  * they differ.
  *
  * The text size is chosen on each device (Settings page), as what reads well depends on the
- * screen, and kept only in the `markling-text-size` cookie, also applied by index.html.
- * The language (`appearance.language`, `markling-language`) and how dates and numbers are shown
+ * screen, and kept only in the `helium-text-size` cookie, also applied by index.html.
+ * The language (`appearance.language`, `helium-language`) and how dates and numbers are shown
  * (`appearance.dates` and `appearance.numbers`, Requirements: 54)
- * is kept the same way, in `markling-dates` and `markling-numbers`, read here when the app starts
+ * is kept the same way, in `helium-dates` and `helium-numbers`, read here when the app starts
  * (nothing is drawn before), and handed to shared/format.ts.
  *
  * Cookies, not localStorage, which is wiped when a session ends (device-cookie.ts).
@@ -33,9 +33,9 @@ export type TextSize = (typeof TEXT_SIZES)[number];
 /** Each text size's name on the Settings page. */
 export const textSizeName = (size: TextSize) => ({ small: () => t("settings.textSizeSmall"), normal: () => t("settings.textSizeNormal"), large: () => t("settings.textSizeLarge") })[size]();
 
-const PALETTE_COOKIE = "markling-palette";
-const SIZE_COOKIE = "markling-text-size";
-const FONT_COOKIE = "markling-font";
+const PALETTE_COOKIE = "helium-palette";
+const SIZE_COOKIE = "helium-text-size";
+const FONT_COOKIE = "helium-font";
 
 /** The text size chosen on this device: Normal without a choice. */
 export function savedTextSize(): TextSize {
@@ -67,9 +67,9 @@ export function setPalette(value: unknown): void {
   applyTheme();
 }
 
-const LANGUAGE_COOKIE = "markling-language";
-const DATES_COOKIE = "markling-dates";
-const NUMBERS_COOKIE = "markling-numbers";
+const LANGUAGE_COOKIE = "helium-language";
+const DATES_COOKIE = "helium-dates";
+const NUMBERS_COOKIE = "helium-numbers";
 
 // This device's copy of how dates and numbers are shown, used from the first page on (Requirements: 54).
 if (typeof document !== "undefined") {
@@ -91,7 +91,7 @@ export function setFormatChoice(dates: unknown, numbers: unknown): void {
 
 /**
  * The interface's language (Requirements: 54), as this device last knew it (the
- * `markling-language` cookie, English without one): its catalog loaded before anything is drawn
+ * `helium-language` cookie, English without one): its catalog loaded before anything is drawn
  * (main.ts), so a page never shows in English first. The local forms of dates and numbers follow
  * the whole tag (shared/format.ts), and the page's `lang` says it to the browser (hyphenation,
  * screen readers).

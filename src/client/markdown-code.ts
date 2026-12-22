@@ -1,5 +1,5 @@
 /**
- * Markdown as Markling reads it, for Markdown inside a fenced code block (```` ```markdown ````):
+ * Markdown as Helium Notes reads it, for Markdown inside a fenced code block (```` ```markdown ````):
  * in view mode (code-highlight.ts) and inside the editor's fences (editor.ts), so
  * `[[wikilinks]]`, `![[embeds]]`, `#tags`, `[attributes]` and `==highlight==` are coloured there
  * as in the note itself, rather than by the stock Markdown grammar of @codemirror/language-data.
@@ -15,7 +15,7 @@ export const NOTE_SYNTAX = [Highlight, Hashtag, Icon, Attribute, Wikilink, Embed
 
 let language: Language | null = null;
 
-/** Markling's Markdown, built the first time it is needed. */
+/** Helium Notes' Markdown, built the first time it is needed. */
 export function noteMarkdown(): Language {
   language ??= markdown({ base: markdownLanguage, codeLanguages: languages, completeHTMLTags: false, extensions: NOTE_SYNTAX }).language;
   return language;
@@ -23,7 +23,7 @@ export function noteMarkdown(): Language {
 
 /**
  * The language a fence's info names, as @codemirror/lang-markdown finds it (by name or alias),
- * with Markling's Markdown for Markdown.
+ * with Helium Notes' Markdown for Markdown.
  */
 export function fenceLanguage(info: string): Language | LanguageDescription | null {
   const found = LanguageDescription.matchLanguageName(languages, info, true);

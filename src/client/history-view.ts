@@ -6,7 +6,7 @@
  * a new version (so it can be undone too), and Delete this version takes it out of the history for
  * good. The latest version, when it is the note as it is now, opens the note itself.
  *
- * A note in the bin (`&bin=<entry>`) or removed outside Markling (no note at its path) shows its
+ * A note in the bin (`&bin=<entry>`) or removed outside Helium Notes (no note at its path) shows its
  * history read-only, with Restore and Delete forever for the whole note.
  */
 import { t } from "../shared/i18n";
@@ -60,7 +60,7 @@ export function versionWhen(ms: number, now = new Date()): string {
 /** 14:05, in the device's time (shared/format.ts). */
 const clock = (ms: number) => formatTime(ms);
 
-/** Who made a version, in words: "outside" is a change made outside Markling, "existing" the note before it had a history. */
+/** Who made a version, in words: "outside" is a change made outside Helium Notes, "existing" the note before it had a history. */
 export function sourceText(source: string): string {
   if (source === "outside") return t("history.outside");
   if (source === "existing") return t("history.existing");
@@ -88,7 +88,7 @@ export function historyView(ctx: ViewContext): View {
   const enc = encodeURIComponent(path);
 
   let versions: Version[] = [];
-  /** The note as it is now (null: in the bin, or removed outside Markling). */
+  /** The note as it is now (null: in the bin, or removed outside Helium Notes). */
   let current: { content: string; version: string } | null = null;
   let notes: string[] = [];
   let files: string[] = [];
@@ -117,7 +117,7 @@ export function historyView(ctx: ViewContext): View {
     banner.replaceChildren(messageBanner("error", text));
   }
 
-  /** In the bin or removed outside Markling: the whole note restored, or deleted for good. */
+  /** In the bin or removed outside Helium Notes: the whole note restored, or deleted for good. */
   function binBanner(orphan: boolean): void {
     const restore = h("button", { type: "button", class: "primary" }, t("bin.restore"));
     const forever = h("button", { type: "button", class: "danger" }, t("bin.deleteForever"));

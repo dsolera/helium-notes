@@ -9,8 +9,8 @@
  *   files/Projects/Attachments/photo.jpg         the files deleted with it
  * ```
  *
- * A note deleted outside Markling is not here: its history stays in `/data/history`, and the bin
- * page lists it as removed outside Markling (`NoteStore.binList`).
+ * A note deleted outside Helium Notes is not here: its history stays in `/data/history`, and the bin
+ * page lists it as removed outside Helium Notes (`NoteStore.binList`).
  */
 import type { Dirent } from "node:fs";
 import { mkdir, readdir, rm, stat } from "node:fs/promises";
@@ -30,7 +30,7 @@ export interface BinEntry {
   time: number;
   /** Who deleted it: a device, an agent's token name. */
   source: string;
-  /** The notes deleted (one at most, from Markling), each with its latest version's time. */
+  /** The notes deleted (one at most, from Helium Notes), each with its latest version's time. */
   notes: { path: string; modified: number; versions: number }[];
   /** The files deleted, paths in the notes folder with their extensions. */
   files: { path: string; size: number }[];

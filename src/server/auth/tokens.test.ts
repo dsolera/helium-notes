@@ -35,14 +35,14 @@ async function call(
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.cookie) headers.Cookie = options.cookie;
   const res = await (options.target ?? app).fetch(
-    new Request(`http://markling.test${path}`, {
+    new Request(`http://helium.test${path}`, {
       method,
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
     }),
     { ip: options.ip ?? "192.0.2.1" },
   );
-  const setCookie = res.headers.get("set-cookie")?.match(/^(markling_session=[^;]*)/);
+  const setCookie = res.headers.get("set-cookie")?.match(/^(helium_session=[^;]*)/);
   return {
     status: res.status,
     body: (await res.json().catch(() => ({}))) as Record<string, any>,
@@ -75,7 +75,7 @@ async function makeToken(body: Record<string, unknown> = {}) {
 }
 
 beforeEach(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-tokens-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-tokens-"));
   logs = [];
   clock = Date.now();
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
@@ -150,7 +150,7 @@ describe("tokens on the Account page", () => {
     await enable("mcp.enabled");
     const made = await makeToken({ scope: "write", expiresInDays: 30 });
     expect(made.status).toBe(201);
-    expect(made.body.token).toMatch(/^mk_[A-Za-z0-9_-]{43}$/);
+    expect(made.body.token).toMatch(/^hn_[A-Za-z0-9_-]{43}$/);
     expect(made.body.info).toMatchObject({ name: "Claude Code", scope: "write", interfaces: ["mcp"], issued: "manual", lastUsedAt: null });
     expect(made.body.info.expiresAt).toBeGreaterThan(Date.now() + 29 * 86_400_000);
 
@@ -208,7 +208,7 @@ describe("the log", () => {
     await enable("mcp.enabled");
     const made = await makeToken({ scope: "write", expiresInDays: 30 });
     expect((await makeToken({ password: "battery staple" })).status).toBe(403);
-    expect((await ping("mcp", bearer("mk_nonsense"), { ip: "198.51.100.9" })).status).toBe(401);
+    expect((await ping("mcp", bearer("hn_nonsense"), { ip: "198.51.100.9" })).status).toBe(401);
     expect((await call("DELETE", `/api/tokens/${made.body.info.id}`, { cookie })).status).toBe(200);
     expect((await ping("mcp", bearer(made.body.token), { ip: "198.51.100.9" })).status).toBe(401);
     const text = logs.join("\n");
@@ -237,7 +237,7 @@ describe("the log", () => {
 describe("requireToken", () => {
   test("answers 404 while the interface is off, whatever is sent", async () => {
     expect((await ping("mcp")).status).toBe(404);
-    expect((await ping("mcp", bearer("mk_whatever"))).status).toBe(404);
+    expect((await ping("mcp", bearer("hn_whatever"))).status).toBe(404);
   });
 
   test("lets a valid token through and records its use", async () => {
@@ -258,7 +258,7 @@ describe("requireToken", () => {
     expect(none.status).toBe(401);
     expect(none.headers.get("www-authenticate")).toStartWith("Bearer resource_metadata=");
     expect((await ping("mcp", {}, { cookie })).status).toBe(401);
-    const wrong = await ping("mcp", bearer("mk_not-a-real-token"));
+    const wrong = await ping("mcp", bearer("hn_not-a-real-token"));
     expect(wrong.status).toBe(401);
     expect(wrong.headers.get("www-authenticate")).toStartWith('Bearer error="invalid_token", resource_metadata=');
     const { token } = (await makeToken({ interfaces: ["rest"] })).body;
@@ -291,7 +291,7 @@ describe("requireToken", () => {
     await enable("mcp.enabled");
     const { token } = (await makeToken()).body;
     const statuses: number[] = [];
-    for (let i = 0; i < 8; i++) statuses.push((await ping("mcp", bearer(`mk_wrong${i}`))).status);
+    for (let i = 0; i < 8; i++) statuses.push((await ping("mcp", bearer(`hn_wrong${i}`))).status);
     expect(statuses).toContain(429);
     expect((await ping("mcp", bearer(token))).status).toBe(429);
     expect((await ping("mcp", bearer(token), { ip: "192.0.2.99" })).status).toBe(200);

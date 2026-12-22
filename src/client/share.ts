@@ -5,7 +5,7 @@
  * at the top of the notes folder, with the files attached next to it, and opens it for editing.
  * Offline, the text becomes a note created on this device, opened for editing and created on the
  * server once it is back (keepSharedOffline, draft-sync.ts); files need a connection.
- * See docs/decisions.md, "Sharing to Markling".
+ * See docs/decisions.md, "Sharing to Helium Notes".
  */
 import { t } from "../shared/i18n";
 import { api, errorMessage, NetworkError } from "./api";

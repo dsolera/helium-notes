@@ -29,7 +29,7 @@ import { type BaseEntry, type LinkState, pathKey, type SharingStore } from "./st
 
 /**
  * Deletions held back: more than this share of the folder's records at once, and at least `min`
- * of them (a folder emptied by mistake, outside Markling or on the other side).
+ * of them (a folder emptied by mistake, outside Helium Notes or on the other side).
  */
 export const MASS_DELETE = { min: 10, share: 0.25 };
 

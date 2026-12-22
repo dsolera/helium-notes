@@ -1,5 +1,5 @@
 /**
- * Shared folders between instances (Requirements: 55): two Markling APIs in one process, each with
+ * Shared folders between instances (Requirements: 55): two Helium Notes APIs in one process, each with
  * its own data folder, calling each other through a fetch routed by address (a.test, b.test).
  * Syncs are run by hand (no timers).
  */
@@ -41,7 +41,7 @@ const fetcher = async (req: Request): Promise<Response> => {
 };
 
 async function makeSide(name: string, host: string): Promise<Side> {
-  const dataDir = await mkdtemp(join(tmpdir(), `markling-share-${name}-`));
+  const dataDir = await mkdtemp(join(tmpdir(), `helium-share-${name}-`));
   await mkdir(join(dataDir, "notes"), { recursive: true });
   await writeFile(join(dataDir, "notes", "Home.md"), "# Home\n");
   await writeFile(join(dataDir, "config.yaml"), `sharing:\n  enabled: true\ninstance:\n  name: ${name}\n`);
@@ -269,7 +269,7 @@ describe("syncing", () => {
     expect(await read(b, "Shared/Anna garden/Plan.md")).toBe("# Plan\n\nChanged at Anna's.\n");
   });
 
-  test("a rename in Markling is made on the other side, links rewritten there too", async () => {
+  test("a rename in Helium Notes is made on the other side, links rewritten there too", async () => {
     await put(a, "Family/Garden/Ideas list.md", "See [[Plan]].\n");
     await sync();
     const version = (await call(a, "GET", "/api/note?path=Family/Garden/Plan")).body?.version;

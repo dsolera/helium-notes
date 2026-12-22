@@ -47,7 +47,7 @@ interface SessionInfo {
   current: boolean;
 }
 
-/** Whether Markling runs as the installed PWA, shown on the Account page. */
+/** Whether Helium Notes runs as the installed PWA, shown on the Account page. */
 export function isInstalled(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches;
 }
@@ -128,7 +128,7 @@ function value(data: FormData, name: string): string {
 
 /** Hidden username so password managers save and fill the password correctly. */
 export function usernameHint(): HTMLInputElement {
-  return h("input", { type: "text", name: "username", autocomplete: "username", value: "markling", hidden: true });
+  return h("input", { type: "text", name: "username", autocomplete: "username", value: "helium", hidden: true });
 }
 
 export function setupView(ctx: ViewContext): View {
@@ -146,7 +146,7 @@ export function setupView(ctx: ViewContext): View {
     h(
       "p",
       {},
-      ...tNodes("setup.intro", { command: h("code", {}, "docker logs markling") }),
+      ...tNodes("setup.intro", { command: h("code", {}, "docker logs helium-notes") }),
     ),
     form(
       t("setup.submit"),

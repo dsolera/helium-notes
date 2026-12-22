@@ -1,5 +1,5 @@
 # Builds the production image for linux/amd64 and linux/arm64 and pushes it to
-# the GitHub Container Registry as ghcr.io/<owner>/markling:<version> and
+# the GitHub Container Registry as ghcr.io/<owner>/helium-notes:<version> and
 # :latest, when a tag v<version> is pushed (or by hand, from the Actions tab),
 # then makes a GitHub release for the tag (job release) and deletes the old
 # images (job cleanup).
@@ -32,7 +32,7 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/markling" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/helium-notes" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v4
 
@@ -80,7 +80,7 @@ jobs:
           fi
           previous="$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)"
           {
-            echo "Image: \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/markling:${GITHUB_REF_NAME#v}\`"
+            echo "Image: \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/helium-notes:${GITHUB_REF_NAME#v}\`"
             if [ -n "$previous" ]; then
               echo
               echo "Changes since $previous:"
@@ -106,6 +106,6 @@ jobs:
         with:
           user: ${{ github.repository_owner }}
           type: container
-          names: markling
+          names: helium-notes
           semver-pattern: "<0.128.0"
           keep: 0

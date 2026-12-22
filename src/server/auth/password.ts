@@ -31,7 +31,7 @@ export const TEST_HASH_COST: HashCost = { memoryCost: 1024, timeCost: 1 };
 /**
  * The single user's password, stored as an argon2id hash (PHC string) in one file.
  *
- * The file is re-read whenever it changes on disk, so `markling reset-password`
+ * The file is re-read whenever it changes on disk, so `helium reset-password`
  * (which deletes it from another process) takes effect on the running server at once.
  */
 export class PasswordStore {

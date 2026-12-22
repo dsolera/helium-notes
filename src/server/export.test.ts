@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { exportFileName, exportFiles, exportRoutes } from "./export";
 
 let dataDir: string;
-beforeEach(async () => (dataDir = await mkdtemp(join(tmpdir(), "markling-export-"))));
+beforeEach(async () => (dataDir = await mkdtemp(join(tmpdir(), "helium-export-"))));
 afterEach(() => rm(dataDir, { recursive: true, force: true }));
 
 async function put(path: string, content = "x"): Promise<void> {
@@ -52,12 +52,12 @@ test("the history and the bin when asked for, at their paths", async () => {
   expect(await names({ history: true })).toEqual(["history/Home.md/2026-12-12T10-00-00Z_outside.md", "notes/Home.md"]);
   expect(await names({ bin: true })).toEqual(["bin/2026-12-12T10-00-00Z_x/files/a.png", "notes/Home.md"]);
   const res = await exportRoutes(dataDir).request("/export?history=1&bin=1");
-  expect(res.headers.get("content-disposition")).toMatch(/filename="markling-\d{4}-\d{2}-\d{2}-\d{4}-full\.zip"$/);
+  expect(res.headers.get("content-disposition")).toMatch(/filename="helium-notes-\d{4}-\d{2}-\d{2}-\d{4}-full\.zip"$/);
   const body = Buffer.from(await res.arrayBuffer());
   expect(body.includes("history/Home.md/")).toBe(true);
   expect(body.includes("bin/2026-12-12T10-00-00Z_x/")).toBe(true);
-  expect(exportFileName(new Date(2026, 11, 3, 9, 15), { history: true })).toBe("markling-2026-12-03-0915-history.zip");
-  expect(exportFileName(new Date(2026, 11, 3, 9, 15), { bin: true })).toBe("markling-2026-12-03-0915-bin.zip");
+  expect(exportFileName(new Date(2026, 11, 3, 9, 15), { history: true })).toBe("helium-notes-2026-12-03-0915-history.zip");
+  expect(exportFileName(new Date(2026, 11, 3, 9, 15), { bin: true })).toBe("helium-notes-2026-12-03-0915-bin.zip");
 });
 
 test("GET /export: a ZIP file to save, named with the date and time", async () => {
@@ -65,7 +65,7 @@ test("GET /export: a ZIP file to save, named with the date and time", async () =
   const res = await exportRoutes(dataDir).request("/export");
   expect(res.status).toBe(200);
   expect(res.headers.get("content-type")).toBe("application/zip");
-  expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="markling-\d{4}-\d{2}-\d{2}-\d{4}\.zip"$/);
+  expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="helium-notes-\d{4}-\d{2}-\d{2}-\d{4}\.zip"$/);
   expect(res.headers.get("cache-control")).toBe("no-store");
   const body = Buffer.from(await res.arrayBuffer());
   expect(body.readUInt32LE(0)).toBe(0x04034b50);
@@ -73,6 +73,6 @@ test("GET /export: a ZIP file to save, named with the date and time", async () =
 });
 
 test("the file name has the local date and time, to the minute, without characters Windows refuses", () => {
-  expect(exportFileName(new Date(2026, 0, 5, 9, 7, 59))).toBe("markling-2026-01-05-0907.zip");
-  expect(exportFileName(new Date(2026, 11, 31, 23, 59))).toBe("markling-2026-12-31-2359.zip");
+  expect(exportFileName(new Date(2026, 0, 5, 9, 7, 59))).toBe("helium-notes-2026-01-05-0907.zip");
+  expect(exportFileName(new Date(2026, 11, 31, 23, 59))).toBe("helium-notes-2026-12-31-2359.zip");
 });

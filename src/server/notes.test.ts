@@ -14,7 +14,7 @@ import { BLANK_TEMPLATE, journalTemplate } from "./templates";
 import { localDate } from "../shared/values";
 import { copySamples } from "./test-samples";
 
-const OUTSIDE = "MARKLING-OUTSIDE-NOTES-41c2";
+const OUTSIDE = "HELIUM-OUTSIDE-NOTES-41c2";
 
 let dataDir: string;
 let auth: Auth;
@@ -23,7 +23,7 @@ let api: ReturnType<typeof createApi>;
 let cookie: string;
 
 beforeAll(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-notes-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-notes-"));
   const notes = join(dataDir, "notes");
   await copySamples(notes);
   // Things that exist in the data folder but must never be reachable as notes or files.
@@ -56,7 +56,7 @@ afterAll(async () => {
 
 function get(path: string, withSession = true): Promise<Response> {
   return Promise.resolve(
-    api.fetch(new Request(`http://markling.test${path}`, { headers: withSession ? { Cookie: cookie } : {} }), {}),
+    api.fetch(new Request(`http://helium.test${path}`, { headers: withSession ? { Cookie: cookie } : {} }), {}),
   );
 }
 
@@ -65,7 +65,7 @@ function put(path: string, body: unknown, withSession = true): Promise<Response>
   if (withSession) headers.Cookie = cookie;
   return Promise.resolve(
     api.fetch(
-      new Request(`http://markling.test/api/note?path=${encodeURIComponent(path)}`, {
+      new Request(`http://helium.test/api/note?path=${encodeURIComponent(path)}`, {
         method: "PUT",
         headers,
         body: JSON.stringify(body),
@@ -115,7 +115,7 @@ describe("notes", () => {
   test("reads several notes at once, leaving out those not there and paths outside", async () => {
     const post = (body: unknown) =>
       api.fetch(
-        new Request("http://markling.test/api/notes/contents", { method: "POST", headers: { Cookie: cookie, "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+        new Request("http://helium.test/api/notes/contents", { method: "POST", headers: { Cookie: cookie, "Content-Type": "application/json" }, body: JSON.stringify(body) }),
         {},
       );
     const res = await post({ paths: ["Projects/Garden plan", "Missing", "escape", "../config", ".hidden"] });
@@ -219,7 +219,7 @@ describe("saving", () => {
     // Not recursive: the test data has a symbolic link loop on purpose.
     for (const dir of ["", "Projects", "Work", "Recipes", "books/fiction"]) {
       const names = await readdir(join(dataDir, "notes", dir));
-      expect(names.filter((f) => f.includes(".markling-"))).toEqual([]);
+      expect(names.filter((f) => f.includes(".helium-"))).toEqual([]);
     }
   });
 
@@ -246,7 +246,7 @@ describe("list blocks (POST /api/note/list)", () => {
   function post(path: string, body: unknown, withSession = true): Promise<Response> {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (withSession) headers.Cookie = cookie;
-    return Promise.resolve(api.fetch(new Request(`http://markling.test/api/note/list?path=${q(path)}`, { method: "POST", headers, body: JSON.stringify(body) }), {}));
+    return Promise.resolve(api.fetch(new Request(`http://helium.test/api/note/list?path=${q(path)}`, { method: "POST", headers, body: JSON.stringify(body) }), {}));
   }
   const LIST = "# Groceries\n\n```list\n- [ ] Milk\n- [x] Bread\n```\n";
 
@@ -427,7 +427,7 @@ describe("managing templates", () => {
   const send = (method: string, path: string, body: unknown) =>
     Promise.resolve(
       api.fetch(
-        new Request(`http://markling.test${path}`, { method, headers: { "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify(body) }),
+        new Request(`http://helium.test${path}`, { method, headers: { "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify(body) }),
         {},
       ),
     );

@@ -17,7 +17,7 @@ export type AuthEnv = {
   Variables: { session: Session };
 };
 
-export const SESSION_COOKIE = "markling_session";
+export const SESSION_COOKIE = "helium_session";
 
 /**
  * The cookie expires with the session's idle timeout and is renewed whenever the session is used,
@@ -26,7 +26,7 @@ export const SESSION_COOKIE = "markling_session";
 const COOKIE_MAX_AGE_S = Math.floor(SESSION_IDLE_TIMEOUT_MS / 1000);
 
 /**
- * Sent when a device's session has ended: over HTTPS the browser wipes everything Markling keeps
+ * Sent when a device's session has ended: over HTTPS the browser wipes everything Helium Notes keeps
  * on it (caches, storage, service worker). The client also wipes what it can itself, for plain HTTP.
  */
 const CLEAR_SITE_DATA = '"cache", "cookies", "storage"';
@@ -60,7 +60,7 @@ export const PUBLIC_PATHS = new Set([
 export const TOKEN_PATHS = new Set(["/api/mcp"]);
 
 /**
- * Path prefixes guarded the same way: the REST API (`/api/v1/…`), and the routes other Markling
+ * Path prefixes guarded the same way: the REST API (`/api/v1/…`), and the routes other Helium Notes
  * instances call for a shared folder (`/api/share/v1/…`, sharing/peer-routes.ts), guarded by a
  * shared folder's key (or, to accept, an invitation's secret) instead of an access token.
  */
@@ -287,7 +287,7 @@ function setSessionCookie(c: Context<AuthEnv>, token: string): void {
   });
 }
 
-/** Removes the cookie and asks the browser to wipe Markling's data on this device. */
+/** Removes the cookie and asks the browser to wipe Helium Notes' data on this device. */
 function endDeviceSession(c: Context<AuthEnv>): void {
   deleteCookie(c, SESSION_COOKIE, { path: "/", secure: isHttps(c) });
   c.header("Clear-Site-Data", CLEAR_SITE_DATA);

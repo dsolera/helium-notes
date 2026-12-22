@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Markling image and copies it over SSH to another host as a
+# Builds the Helium Notes image and copies it over SSH to another host as a
 # compressed archive, ready to be loaded there with `docker load`.
 # Nothing is pushed to a registry and nothing is started on that host.
 #
@@ -17,7 +17,7 @@
 #   COPY_DIR   folder on that host for the archives                       (required)
 #   COPY_PORT  SSH port   (default: the one in COPY_HOST, else 22 or the alias's Port)
 #   COPY_USER  SSH user   (default: asked each time, unless COPY_HOST is user@host)
-#   IMAGE      image name (default: markling)
+#   IMAGE      image name (default: helium-notes)
 #   VERSION    image tag  (default: the version in package.json)
 #   PLATFORM   amd64 or arm64, the host's CPU (default: amd64); --platform wins
 #
@@ -25,8 +25,8 @@
 # the host never gets an image its CPU cannot run.
 #
 # Examples:
-#   scripts/copy-image.sh                  # build, then copy markling-<version>.tar.gz
-#                                          # and point markling-latest.tar.gz at it
+#   scripts/copy-image.sh                  # build, then copy helium-notes-<version>.tar.gz
+#                                          # and point helium-notes-latest.tar.gz at it
 #   scripts/copy-image.sh --no-build       # copy the image already built
 #   scripts/copy-image.sh --platform arm64 # for an ARM host
 #   COPY_HOST=192.168.1.10:2222 COPY_DIR=/srv/images scripts/copy-image.sh
@@ -50,7 +50,7 @@ if [ -f .env.copy ]; then
   done
 fi
 
-IMAGE="${IMAGE:-markling}"
+IMAGE="${IMAGE:-helium-notes}"
 VERSION="${VERSION:-$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)}"
 export IMAGE VERSION
 
@@ -157,7 +157,7 @@ if [ "$BUILD" = 1 ]; then
 fi
 
 # The archive carries <image>:latest too, for compose.image.yaml with
-# MARKLING_IMAGE=markling:latest. It must be the same image as the version
+# HELIUM_IMAGE=helium-notes:latest. It must be the same image as the version
 # copied (it is not when copying an older version with --no-build), or the
 # archive would hold two images and latest the wrong one.
 if [ "$(docker image inspect -f '{{.Id}}' "${IMAGE}:latest" 2>/dev/null)" \

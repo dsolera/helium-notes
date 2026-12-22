@@ -49,7 +49,7 @@ export function onLanguageChanged(run: () => void): void {
  * The journal folder as last answered, kept on this device (localStorage, cleared by the session
  * wipe), so Today works offline after the app was closed (Requirements: 25, 34).
  */
-const FOLDER_KEY = "markling:journal-folder";
+const FOLDER_KEY = "helium:journal-folder";
 
 function storedFolder(): string | null | undefined {
   try {

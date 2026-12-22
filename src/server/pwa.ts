@@ -26,8 +26,8 @@ export function serviceWorkerScript(version: string): string {
 export async function manifest(dataDir: string) {
   return {
     id: "/",
-    name: "Markling",
-    short_name: "Markling",
+    name: "Helium Notes",
+    short_name: "Helium Notes",
     description: t("app.description"),
     start_url: "/",
     scope: "/",

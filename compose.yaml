@@ -1,4 +1,4 @@
-# Development environment: runs Markling from source with hot reload.
+# Development environment: runs Helium Notes from source with hot reload.
 # Nothing but Docker is needed on the host. The same setup as the
 # `docker run` command in README.md: keep the two in sync.
 #
@@ -8,8 +8,11 @@
 # All application data for development is kept in ./data (not committed),
 # mounted at /data as in the production image.
 
+# Own project name, so it can run next to compose.image.yaml.
+name: helium-notes-dev
+
 services:
-  markling:
+  helium-notes:
     # Keep in sync with BUN_VERSION in the Dockerfile.
     image: oven/bun:1.5
     working_dir: /app
@@ -23,9 +26,9 @@ services:
       # time zone in .env (not committed), as README.md explains under Development.
       TZ: ${TZ:-UTC}
       # Names the dev server is reached by through an HTTPS proxy, in .env too (README.md, Development).
-      MARKLING_DEV_HOSTS: ${MARKLING_DEV_HOSTS:-}
-      MARKLING_DATA_DIR: /data
-      MARKLING_PORT: "3000"
+      HELIUM_DEV_HOSTS: ${HELIUM_DEV_HOSTS:-}
+      HELIUM_DATA_DIR: /data
+      HELIUM_PORT: "3000"
     # /tmp in memory: the tests make throwaway data folders there, with SQLite databases, and on
     # an SD card their disk syncs made the tests several times slower and time out.
     # exec: Docker's default for a tmpfs is noexec.

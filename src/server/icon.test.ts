@@ -30,7 +30,7 @@ let index: NoteIndex;
 let api: ReturnType<typeof createApi>;
 
 beforeAll(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-icon-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-icon-"));
   await mkdir(join(dataDir, "notes"));
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
   await index.ready;
@@ -52,7 +52,7 @@ beforeEach(async () => {
 
 /** A request without a session, as a browser sends on the login page. */
 async function get(path: string, headers: Record<string, string> = {}) {
-  const res = await api.fetch(new Request(`http://markling.test${path}`, { headers }), {});
+  const res = await api.fetch(new Request(`http://helium.test${path}`, { headers }), {});
   return { res, body: Buffer.from(await res.arrayBuffer()) };
 }
 

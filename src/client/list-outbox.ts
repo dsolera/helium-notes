@@ -9,7 +9,7 @@
  * The changes say what the list should become (list-block.ts), so replaying the ones waiting over
  * a note that has them already (`withQueuedListOps`) changes nothing more.
  *
- * Kept in the device's IndexedDB (`markling-offline`, store `list-ops`, offline-notes.ts), in the
+ * Kept in the device's IndexedDB (`helium-offline`, store `list-ops`, offline-notes.ts), in the
  * order made, with a copy in memory for drawing at once; in memory alone when IndexedDB cannot be
  * used. Cleared by the session wipe (wipe.ts), like unsaved edits. Sent by the page (not the service
  * worker), when a change is made, at start, back online or in the foreground (main.ts), and every
@@ -202,7 +202,7 @@ export function sendListOps(): Promise<void> {
   const run = async () => {
     do {
       again = false;
-      await (typeof navigator !== "undefined" && navigator.locks ? navigator.locks.request("markling-list-ops", drain) : drain());
+      await (typeof navigator !== "undefined" && navigator.locks ? navigator.locks.request("helium-list-ops", drain) : drain());
       // Asked again meanwhile (a change made, back online): once more, even after a failure.
     } while (again);
   };

@@ -98,14 +98,14 @@ export class NoteStore {
   readonly listOps: ListOpLog;
   private readonly md = createParser();
   /**
-   * The notes renamed or moved in Markling since the server started, the old path (lower case)
+   * The notes renamed or moved in Helium Notes since the server started, the old path (lower case)
    * to the new one: so an editor still saving to the old name elsewhere learns where it went
-   * (renamedTo). Only Markling's own renames, in memory, the most recent RENAMES_KEPT.
+   * (renamedTo). Only Helium Notes' own renames, in memory, the most recent RENAMES_KEPT.
    */
   private readonly renames = new Map<string, string>();
   /** The server's log: problems, and what is deleted for good (with who asked). */
   readonly log: (message: string) => void;
-  /** Told of each note and file Markling renames or moves (onRename). */
+  /** Told of each note and file Helium Notes renames or moves (onRename). */
   private readonly renameListeners: ((kind: "note" | "file", from: string, to: string, source: Source) => void)[] = [];
 
   constructor(
@@ -160,7 +160,7 @@ export class NoteStore {
   }
 
   /**
-   * Where a note not at `path` any more went, when Markling renamed or moved it (since the server
+   * Where a note not at `path` any more went, when Helium Notes renamed or moved it (since the server
    * started): its path now, followed through later renames, or null (never renamed here, or not
    * there any more either).
    */
@@ -171,7 +171,7 @@ export class NoteStore {
   }
 
   /**
-   * Calls `listener` after each note (`note`, paths without `.md`) or file Markling renames or
+   * Calls `listener` after each note (`note`, paths without `.md`) or file Helium Notes renames or
    * moves from now on, in the write queue: shared folders send them on as renames (sharing/).
    */
   onRename(listener: (kind: "note" | "file", from: string, to: string, source: Source) => void): void {
@@ -233,7 +233,7 @@ export class NoteStore {
       const current = await Bun.file(file).text().catch(() => null);
       const currentVersion = current === null ? null : noteVersion(current);
       if (currentVersion !== base) {
-        // Gone because Markling renamed it: where to, so the editor can follow it.
+        // Gone because Helium Notes renamed it: where to, so the editor can follow it.
         const renamed = current === null && base !== null ? await this.renamedTo(path) : null;
         return { ok: false, error: "conflict", version: currentVersion, content: current, path, ...(renamed ? { renamed } : {}) } as const;
       }
@@ -616,7 +616,7 @@ export class NoteStore {
     // folders created for it are removed again when the upload fails.
     const attachDir = dirname(first);
     let created: string | undefined;
-    const tmp = join(attachDir, `.markling-${randomBytes(6).toString("hex")}.tmp`);
+    const tmp = join(attachDir, `.helium-${randomBytes(6).toString("hex")}.tmp`);
     const discard = async () => {
       await rm(tmp, { force: true });
       if (!created) return;
@@ -685,7 +685,7 @@ export class NoteStore {
     if (full) return full;
     const dir = dirname(target);
     let created: string | undefined;
-    const tmp = join(dir, `.markling-${randomBytes(6).toString("hex")}.tmp`);
+    const tmp = join(dir, `.helium-${randomBytes(6).toString("hex")}.tmp`);
     const discard = async () => {
       await rm(tmp, { force: true });
       if (!created) return;
@@ -879,7 +879,7 @@ export class NoteStore {
 
   /**
    * The bin (Requirements: 47): every delete, newest first, and the histories with no note at
-   * their path (deleted or renamed outside Markling), with when their latest version was kept.
+   * their path (deleted or renamed outside Helium Notes), with when their latest version was kept.
    * `keepMs`: how long entries stay, for the days left.
    */
   async binList(): Promise<{ entries: BinEntry[]; orphans: { path: string; modified: number; versions: number }[]; keepMs: number }> {
@@ -910,7 +910,7 @@ export class NoteStore {
 
   /**
    * Where a deleted note at `rawPath` can be found again (Requirements: 47): the newest bin entry
-   * holding it, or its history when it was removed outside Markling; null when neither.
+   * holding it, or its history when it was removed outside Helium Notes; null when neither.
    */
   async binFind(rawPath: string): Promise<{ id: string } | { orphan: true } | null> {
     const wanted = rawPath.toLowerCase();
@@ -1100,7 +1100,7 @@ export class NoteStore {
       const versions = (await this.history.versions(path)).length;
       if (!versions) return { ok: false, error: "not_found" } as const;
       await this.history.remove(path);
-      this.log(`Deleted for good from the bin: the history of ${path} (removed outside Markling, ${versions} version${versions === 1 ? "" : "s"}), ${by}`);
+      this.log(`Deleted for good from the bin: the history of ${path} (removed outside Helium Notes, ${versions} version${versions === 1 ? "" : "s"}), ${by}`);
       return { ok: true } as const;
     });
   }

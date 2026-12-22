@@ -18,8 +18,8 @@ let dataDir: string;
 let work: string;
 let index: NoteIndex;
 beforeEach(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-import-"));
-  work = await mkdtemp(join(tmpdir(), "markling-import-src-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-import-"));
+  work = await mkdtemp(join(tmpdir(), "helium-import-src-"));
   await mkdir(join(dataDir, "notes"), { recursive: true });
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
   await index.ready;
@@ -32,7 +32,7 @@ afterEach(async () => {
 
 const OLD = new Date(2020, 4, 6, 7, 8, 10);
 
-/** A ZIP file of these entries (name → content), written by Markling's own writer, its files dated OLD. */
+/** A ZIP file of these entries (name → content), written by Helium Notes' own writer, its files dated OLD. */
 async function makeZip(files: Record<string, string>): Promise<string> {
   const sources = [];
   let n = 0;
@@ -366,7 +366,7 @@ describe("timestamps and ownership", () => {
   });
 });
 
-describe("a Markling download", () => {
+describe("a Helium Notes download", () => {
   const routes = () => importRoutes(dataDir, index, new WriteQueue());
   const upload = async (r: ReturnType<typeof routes>, zip: string) => (await r.request("/import", { method: "POST", body: await readFile(zip) })).json();
   const DOWNLOAD = {
@@ -386,10 +386,10 @@ describe("a Markling download", () => {
     for (const [files, expected] of [
       [DOWNLOAD, true],
       [{ "notes/A.md": "a", ".auth/password": "p" }, true],
-      [Object.fromEntries(Object.entries(DOWNLOAD).map(([k, v]) => [`markling-2026-12-09-1200/${k}`, v])), true],
+      [Object.fromEntries(Object.entries(DOWNLOAD).map(([k, v]) => [`helium-notes-2026-12-09-1200/${k}`, v])), true],
       [{ "notes/A.md": "a", "templates/T.md": "t" }, false],
     ] as [Record<string, string>, boolean][]) {
-      expect((await planImport(dataDir, await readZipEntries(await makeZip(files)))).markling).toBe(expected);
+      expect((await planImport(dataDir, await readZipEntries(await makeZip(files)))).helium).toBe(expected);
     }
   });
 
@@ -399,8 +399,8 @@ describe("a Markling download", () => {
     await writeFile(join(dataDir, "config.yaml"), "# mine\n");
     await put("Home.md", "# My home\n");
     const r = routes();
-    const check = (await upload(r, await makeZip(DOWNLOAD))) as { id: string; markling: boolean; conflicts: unknown[]; skipped: { name: string }[] };
-    expect(check.markling).toBe(true);
+    const check = (await upload(r, await makeZip(DOWNLOAD))) as { id: string; helium: boolean; conflicts: unknown[]; skipped: { name: string }[] };
+    expect(check.helium).toBe(true);
     // default.md is Default.md here, in another case: the same template.
     expect(check.conflicts).toEqual([
       { id: "notes:Home.md", area: "notes", path: "Home.md" },
@@ -432,7 +432,7 @@ describe("a Markling download", () => {
   });
 });
 
-describe("the history and the bin of a Markling download", () => {
+describe("the history and the bin of a Helium Notes download", () => {
   let history: History;
   let bin: Bin;
   beforeEach(() => {
@@ -529,9 +529,9 @@ describe("the history and the bin of a Markling download", () => {
     expect(await readFile(join(bin.noteFolder(entry!.id, "A")!, version!.id), "utf8")).toBe("theirs A\n");
   });
 
-  test("in a ZIP file that is not a Markling download, history and bin are folders of notes", async () => {
+  test("in a ZIP file that is not a Helium Notes download, history and bin are folders of notes", async () => {
     const plan = await planImport(dataDir, await readZipEntries(await makeZip({ ["history/A.md/" + v1]: "x", "bin/B.md": "y" })));
-    expect(plan.markling).toBe(false);
+    expect(plan.helium).toBe(false);
     expect(plan.history).toEqual([]);
     expect(plan.items.map((i) => i.path)).toEqual([`history/A.md/${v1}`, "bin/B.md"]);
   });

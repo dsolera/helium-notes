@@ -330,7 +330,7 @@ export function notesRoutes(store: NoteStore, sharedFolders: () => Promise<strin
   r.get("/note/version", async (c) => {
     const path = c.req.query("path") ?? "";
     const version = await store.version(path);
-    // Renamed or moved in Markling: where it went, so an open editor follows it.
+    // Renamed or moved in Helium Notes: where it went, so an open editor follows it.
     if (version === null) {
       const renamed = await store.renamedTo(path);
       return c.json({ error: "not_found", ...(renamed ? { renamed } : {}) }, 404);
@@ -343,7 +343,7 @@ export function notesRoutes(store: NoteStore, sharedFolders: () => Promise<strin
    * `edit` names the editor saving, whose saves within `history.interval` make one version.
    * `base` null creates a new note. 409 `conflict` with the current version, content and path
    * when the note changed since `base`, or exists already for a new note; and `renamed`, its path
-   * now, when it is gone because Markling renamed or moved it.
+   * now, when it is gone because Helium Notes renamed or moved it.
    */
   r.put("/note", async (c) => {
     const body = (await c.req.json().catch(() => null)) as { content?: unknown; base?: unknown; modified?: unknown; edit?: unknown } | null;

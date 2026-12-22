@@ -1,6 +1,6 @@
 # Development environment
 
-What developing Markling needs. The commands (dev server, typecheck, tests, image builds) are in the [README](../README.md#development).
+What developing Helium Notes needs. The commands (dev server, typecheck, tests, image builds) are in the [README](../README.md#development).
 
 ## The host
 
@@ -17,8 +17,8 @@ Installing the app, the service worker, offline and notifications work only on a
 
 Changes to the interface are looked at in the Playwright image, `mcr.microsoft.com/playwright`, with the `playwright` npm package of the same version installed inside it into a scratch folder.
 
-- Run it against a throwaway Markling, never your own notes: the `oven/bun` image of `compose.yaml` running `bun src/server/index.ts`, the repository mounted read-only, a copy of `samples/` as its `/data`, both containers on a Docker network of their own. The setup code is in that container's log; set the password with `POST /api/auth/setup`. With `MARKLING_DEMO=true` and an empty `/data` it fills itself with the samples and needs no login.
-- Address it by the container's IP: under a hostname Bun's dev server refuses, unless `MARKLING_DEV_HOSTS` names it.
+- Run it against a throwaway Helium Notes, never your own notes: the `oven/bun` image of `compose.yaml` running `bun src/server/index.ts`, the repository mounted read-only, a copy of `samples/` as its `/data`, both containers on a Docker network of their own. The setup code is in that container's log; set the password with `POST /api/auth/setup`. With `HELIUM_DEMO=true` and an empty `/data` it fills itself with the samples and needs no login.
+- Address it by the container's IP: under a hostname Bun's dev server refuses, unless `HELIUM_DEV_HOSTS` names it.
 - For what needs a secure origin, forward `localhost:3000` inside the Playwright container to it (a few lines of `node:net`), then `context.setOffline(true)` tries offline.
 - Emulate phones with Playwright's devices (`Pixel 7`), and look at both themes and a desktop width. No page may be wider than the screen.
 - Keys sent by a script can outrun the editor's suggestions: pause briefly between them.

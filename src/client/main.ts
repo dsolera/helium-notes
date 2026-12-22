@@ -154,7 +154,7 @@ const ctx: ViewContext = {
   back() {
     if ((history.state as { inApp?: boolean } | null)?.inApp) history.back();
     else {
-      // Opened directly (a link, a reload): going back could leave Markling.
+      // Opened directly (a link, a reload): going back could leave Helium Notes.
       history.replaceState(null, "", "/");
       void start();
     }

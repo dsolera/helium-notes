@@ -6,14 +6,14 @@
  * (config-file.ts); the page draws its form from them (client/settings-view.ts).
  *
  * Environment variables (port, user and group, time zone, trusted proxies) are not options here:
- * they are the container's, and never edited by Markling.
+ * they are the container's, and never edited by Helium Notes.
  */
 import { t } from "./i18n";
 import { validDateFormat, validNumberFormat, type DateFormat, type NumberFormat } from "./format";
 import { validLanguage } from "./i18n/languages";
 import { DEFAULT_MAPS_URL } from "./location";
 
-/** Each option's value, as Markling uses it. */
+/** Each option's value, as Helium Notes uses it. */
 export interface ConfigValues {
   /** The colours of the app, on every device (Requirements: 53). */
   "appearance.palette": Palette;
@@ -43,9 +43,9 @@ export interface ConfigValues {
   "mcp.enabled": boolean;
   /** Whether the REST API (`/api/v1`) answers, for scripts with a token (Requirements: 43). */
   "rest.enabled": boolean;
-  /** Whether folders can be shared with other Markling instances, and shared ones sync (Requirements: 55). */
+  /** Whether folders can be shared with other Helium Notes instances, and shared ones sync (Requirements: 55). */
   "sharing.enabled": boolean;
-  /** This Markling's name, as the instances it shares folders with show it; empty: its address (Requirements: 55). */
+  /** This Helium Notes' name, as the instances it shares folders with show it; empty: its address (Requirements: 55). */
   "instance.name": string;
   /** Minutes within which saves from one source replace the latest version of a note instead of adding one (Requirements: 47). */
   "history.interval": number;
@@ -252,7 +252,7 @@ const appearanceLanguage: ConfigOption<"appearance.language"> = {
   nullIsUnset: true,
   default: "en",
   parse: validLanguage,
-  invalid: "appearance.language must be a language tag of a language Markling has, such as en or en-GB; using en",
+  invalid: "appearance.language must be a language tag of a language Helium Notes has, such as en or en-GB; using en",
   label: () => t("config.appearanceLanguage.label"),
   hint: () => t("config.appearanceLanguage.hint"),
   // Explained, with its example, in appearance.palette's part of the file (docOf).
@@ -466,7 +466,7 @@ const sharingEnabled: ConfigOption<"sharing.enabled"> = {
   invalid: "sharing.enabled must be true or false; sharing stays off",
   label: () => t("config.sharingEnabled.label"),
   hint: () => t("config.sharingEnabled.hint"),
-  doc: `# Shared folders: a folder kept the same in this Markling and another one,
+  doc: `# Shared folders: a folder kept the same in this Helium Notes and another one,
 # both sides changing it (Settings, Shared folders). Off unless turned on here
 # or on the Settings page; while off, shared folders do not sync and the other
 # side cannot reach this one. Each side must be able to reach the other's
@@ -492,10 +492,10 @@ const instanceName: ConfigOption<"instance.name"> = {
   nullIsUnset: true,
   default: "",
   parse: validInstanceName,
-  invalid: `instance.name must be a name on one line of at most ${MAX_INSTANCE_NAME_LENGTH} characters; using this Markling's address`,
+  invalid: `instance.name must be a name on one line of at most ${MAX_INSTANCE_NAME_LENGTH} characters; using this Helium Notes' address`,
   label: () => t("config.instanceName.label"),
   hint: () => t("config.instanceName.hint", { max: MAX_INSTANCE_NAME_LENGTH }),
-  doc: `# This Markling's name, as the other side of a shared folder sees it in its
+  doc: `# This Helium Notes' name, as the other side of a shared folder sees it in its
 # list, in history and in the names of conflict copies. Without it, the
 # address it is reached at (notes.example.com).
 #instance:
@@ -527,7 +527,7 @@ const historyInterval: ConfigOption<"history.interval"> = {
   invalid: `history.interval must be a number of minutes from 1 to 1440; using ${DEFAULT_HISTORY_INTERVAL}`,
   label: () => t("config.historyInterval.label"),
   hint: () => t("config.historyInterval.hint", { min: 1, max: 1440 }),
-  doc: `# History: Markling keeps earlier versions of notes in /data/history.
+  doc: `# History: Helium Notes keeps earlier versions of notes in /data/history.
 # interval: saves made within this many minutes, from the same device or
 # agent, replace the latest version instead of adding one (default 10).
 # max-age: versions are thinned out as they age (all for a day, then one an
@@ -614,7 +614,7 @@ const demoEnabled: ConfigOption<"demo.enabled"> = {
   label: () => "demo.enabled",
   hint: () => "true, false",
   fileOnly: true,
-  doc: `# Demo: a public demo of Markling, for anyone to try. Visitors are logged
+  doc: `# Demo: a public demo of Helium Notes, for anyone to try. Visitors are logged
 # in without a password; logging out, the Account and Storage pages, import,
 # agent access, the REST API, shared folders, notifications and installing
 # the app are off, and settings that apply to every visitor cannot be

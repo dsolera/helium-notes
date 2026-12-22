@@ -6,7 +6,7 @@ import { DEFAULT_CONFIG, parseConfig } from "./settings";
 const OSM = MAP_CHOICES[1]!.url;
 
 test("the first config.yaml has only the header changed from before, and sets nothing", () => {
-  expect(DEFAULT_CONFIG).toStartWith("# Markling configuration.");
+  expect(DEFAULT_CONFIG).toStartWith("# Helium Notes configuration.");
   expect(DEFAULT_CONFIG).toContain('#journal:\n#  folder: Journal\n\n# Files and folders');
   expect(DEFAULT_CONFIG).toContain('#notifications:\n#  time: "07:30"\n#  remind: 10\n\n# Agent access');
   // Both notification options in one example, as for history.
@@ -109,7 +109,7 @@ test("a file that is not valid YAML, or not options, is never changed", () => {
   }
 });
 
-test("options Markling does not know, and the last line without a line break, stay", () => {
+test("options Helium Notes does not know, and the last line without a line break, stay", () => {
   const out = editConfig("theme: dark\nmaps: x", { maps: OSM }, []);
   expect(out).toBe(`theme: dark\nmaps: "${OSM}"`);
   expect(editConfig("theme: dark", { "journal.folder": "Diary" }, [])).toStartWith("theme: dark\n\n# Journal:");

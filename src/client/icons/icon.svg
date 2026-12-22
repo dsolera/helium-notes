@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Markling's default icon: a monospace "M" over a text cursor. -->
+  <!-- The default icon of Helium Notes: a monospace "H" over a text cursor. -->
   <rect width="512" height="512" rx="112" fill="#25272a"/>
-  <path d="M140 316V132l116 124 116-124v184" fill="none" stroke="#ffffff" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M156 132v184M356 132v184M156 224h200" fill="none" stroke="#ffffff" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
   <rect x="112" y="368" width="288" height="44" rx="22" fill="#4a6d8c"/>
 </svg>

@@ -7,7 +7,7 @@
  * megabytes and saves nothing. A deflated entry gets its CRC and sizes after its data (a data
  * descriptor); a stored one gets them before, from a first read of the file, as some unzip tools
  * refuse a stored entry with a data descriptor. Both reads go through the same open file, and
- * Markling replaces files by renaming a new one over them, so both see the same bytes.
+ * Helium Notes replaces files by renaming a new one over them, so both see the same bytes.
  *
  * ZIP64 only when an archive needs it (`fitsInZip` tells, before starting): more than 65 535
  * files or about 4 GB. Then every entry gets its sizes (and, in the central directory, its offset)

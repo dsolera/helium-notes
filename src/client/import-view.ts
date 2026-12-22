@@ -1,7 +1,7 @@
 /**
  * Importing notes from a ZIP file (Requirements: 39; server/import.ts): the Import row of the
  * Storage page (storage-view.ts), the question asked when files in the archive are here already
- * with other content (keep the one here, or use the imported one, for each) or when a Markling
+ * with other content (keep the one here, or use the imported one, for each) or when a Helium Notes
  * download brings history versions or bin entries (both ticked), and what was done.
  * A ZIP file dropped in the app asks first whether to import it, or, while editing, to attach it
  * instead (showZipDialog, from note-drop.ts and the editor).
@@ -24,7 +24,7 @@ interface ImportResult {
   replaced: number;
   kept: number;
   unchanged: number;
-  /** Versions added to histories, entries added to the bin (a Markling download's). */
+  /** Versions added to histories, entries added to the bin (a Helium Notes download's). */
   versions: number;
   binEntries: number;
   /** Notes kept as they were here whose imported text went to the bin. */
@@ -32,7 +32,7 @@ interface ImportResult {
   skipped: Skipped[];
 }
 
-/** A file here already with other content: in the notes folder, or a template (from a Markling download). */
+/** A file here already with other content: in the notes folder, or a template (from a Helium Notes download). */
 interface Conflict {
   id: string;
   area: "notes" | "templates";
@@ -47,16 +47,16 @@ interface ImportCheck {
   conflicts: Conflict[];
   skipped: Skipped[];
   root: string | null;
-  /** A Markling download: only its notes and templates are imported. */
-  markling: boolean;
-  /** A Markling download's history: versions to add, for how many notes. */
+  /** A Helium Notes download: only its notes and templates are imported. */
+  helium: boolean;
+  /** A Helium Notes download's history: versions to add, for how many notes. */
   history: { notes: number; versions: number; unchanged: number };
-  /** A Markling download's bin: entries to add, those older than bin.keep-days (skipped). */
+  /** A Helium Notes download's bin: entries to add, those older than bin.keep-days (skipped). */
   bin: { entries: number; unchanged: number; expired: number };
   result?: ImportResult;
 }
 
-const marklingNote = () => t("import.marklingNote");
+const heliumNote = () => t("import.heliumNote");
 
 /** Largest ZIP file the server imports (MAX_IMPORT_BYTES in server/import.ts). */
 const MAX_IMPORT_BYTES = 1024 * 1024 * 1024;
@@ -90,16 +90,16 @@ function describe(r: ImportResult): string {
 }
 
 /** The result: a toast, or a dialog listing what was skipped and why. */
-function showResult(r: ImportResult, markling: boolean): void {
+function showResult(r: ImportResult, helium: boolean): void {
   if (!r.skipped.length) {
-    showToast(markling ? t("import.doneMarkling", { result: describe(r) }) : t("import.done", { result: describe(r) }));
+    showToast(helium ? t("import.doneHelium", { result: describe(r) }) : t("import.done", { result: describe(r) }));
     return;
   }
   const dialog = h(
     "dialog",
     { class: "dialog confirm-dialog import-dialog", "aria-labelledby": "import-result-title" },
     h("h2", { id: "import-result-title" }, t("import.doneTitle")),
-    markling && h("p", {}, marklingNote()),
+    helium && h("p", {}, heliumNote()),
     h("p", {}, describe(r)),
     h("p", {}, t("import.notImported", { count: r.skipped.length })),
     h(
@@ -117,11 +117,11 @@ function showResult(r: ImportResult, markling: boolean): void {
 /**
  * The files here already with other content, each with its choice: keep the one here (the
  * default: nothing is lost unless chosen, and a note's imported text goes to the bin) or use the
- * imported one; and, for a Markling download with them, whether to add its history and its bin
+ * imported one; and, for a Helium Notes download with them, whether to add its history and its bin
  * (both ticked). Import sends the choices; Cancel, Escape or a tap outside deletes the upload and
  * changes nothing.
  */
-function showImportDialog(check: ImportCheck & { id: string }, done: (r: ImportResult, markling: boolean) => void): void {
+function showImportDialog(check: ImportCheck & { id: string }, done: (r: ImportResult, helium: boolean) => void): void {
   const n = check.conflicts.length;
   const historyBox = check.history.versions > 0 ? h("input", { type: "checkbox", checked: true }) : null;
   const binBox = check.bin.entries > 0 ? h("input", { type: "checkbox", checked: true }) : null;
@@ -169,8 +169,8 @@ function showImportDialog(check: ImportCheck & { id: string }, done: (r: ImportR
   const dialog = h(
     "dialog",
     { class: "dialog confirm-dialog import-dialog", "aria-labelledby": "import-title" },
-    h("h2", { id: "import-title" }, n === 0 ? t("import.marklingTitle") : t("import.conflictsTitle", { count: n })),
-    check.markling && h("p", {}, marklingNote()),
+    h("h2", { id: "import-title" }, n === 0 ? t("import.heliumTitle") : t("import.conflictsTitle", { count: n })),
+    check.helium && h("p", {}, heliumNote()),
     n > 0 &&
       h(
         "p",
@@ -211,7 +211,7 @@ function showImportDialog(check: ImportCheck & { id: string }, done: (r: ImportR
       });
       finished = true;
       dialog.close();
-      done(result, check.markling);
+      done(result, check.helium);
     } catch (err) {
       submit.disabled = false;
       submit.textContent = t("import.import");
@@ -238,7 +238,7 @@ interface ImportHooks {
   /** Why it failed. */
   failed: (message: string) => void;
   /** What was done, once imported (after the conflict dialog, if any). */
-  done: (r: ImportResult, markling: boolean) => void;
+  done: (r: ImportResult, helium: boolean) => void;
 }
 
 /** Uploads a ZIP file and imports it: at once, or after the conflict dialog. */
@@ -247,7 +247,7 @@ async function importZip(file: File, hooks: ImportHooks): Promise<void> {
   try {
     const check = await api<ImportCheck>("POST", "/api/import", file);
     hooks.status(null);
-    if (check.result) hooks.done(check.result, check.markling);
+    if (check.result) hooks.done(check.result, check.helium);
     else if (check.id) showImportDialog({ ...check, id: check.id }, hooks.done);
   } catch (err) {
     hooks.status(null);
@@ -327,9 +327,9 @@ export function importRow(): HTMLElement {
   const status = note(hint);
   const input = h("input", { type: "file", accept: ".zip,application/zip,application/x-zip-compressed", hidden: true });
   const button = h("button", { type: "button", class: "small-button", onclick: () => input.click() }, t("import.importButton"));
-  const finish = (r: ImportResult, markling: boolean) => {
+  const finish = (r: ImportResult, helium: boolean) => {
     status.replaceChildren(t("import.last", { result: describe(r) }));
-    showResult(r, markling);
+    showResult(r, helium);
   };
   input.addEventListener("change", async () => {
     const file = input.files?.[0];

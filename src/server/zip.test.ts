@@ -7,7 +7,7 @@ import { fitsInZip, zipStream, type ZipSource } from "./zip";
 import { entryStream, readZipEntries } from "./unzip";
 
 let dir: string;
-beforeEach(async () => (dir = await mkdtemp(join(tmpdir(), "markling-zip-"))));
+beforeEach(async () => (dir = await mkdtemp(join(tmpdir(), "helium-zip-"))));
 afterEach(() => rm(dir, { recursive: true, force: true }));
 
 async function zip(sources: ZipSource[]): Promise<Buffer> {
@@ -101,7 +101,7 @@ test("a plain archive up to 4 GB and 65 535 files; ZIP64 past them", () => {
   expect(fitsInZip(new Array(70_000).fill(1))).toBe(false);
 });
 
-test("ZIP64 when asked: 8-byte sizes and offsets, its end records, read back by Markling's own reader", async () => {
+test("ZIP64 when asked: 8-byte sizes and offsets, its end records, read back by Helium Notes' own reader", async () => {
   await writeFile(join(dir, "a.md"), "# A\n".repeat(100));
   await writeFile(join(dir, "b.png"), "png");
   const sources = [

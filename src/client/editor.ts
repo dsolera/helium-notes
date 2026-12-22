@@ -428,7 +428,7 @@ export function createEditor(
   }
 
   // Code blocks are coloured by their language's grammar, loaded when first used, with the same
-  // classes and colours as in view mode (code-highlight.ts); Markdown by Markling's own
+  // classes and colours as in view mode (code-highlight.ts); Markdown by Helium Notes' own
   // (markdown-code.ts). HTML: only the tags view mode allows are marked, the rest is text
   // (HtmlTags), and `<` offers no HTML tags. Also parses other notes for their headings.
   const noteLanguage = markdown({
@@ -481,7 +481,7 @@ export function createEditor(
             },
           ]),
         ),
-        // Markling's Markdown (noteLanguage, above).
+        // Helium Notes' Markdown (noteLanguage, above).
         noteLanguage,
         // After #, the tags of every note, most used first (tag-completion.ts). After [[ or ![[,
         // the notes and files, and after [[# or [[Note#, that note's headings (link-completion.ts). After a list marker and [, the task boxes

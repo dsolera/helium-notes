@@ -1,6 +1,6 @@
 # Markdown showcase
 
-Markling renders CommonMark plus GitHub Flavored Markdown, with ==highlights== and coloured code blocks.
+Helium Notes renders CommonMark plus GitHub Flavored Markdown, with ==highlights== and coloured code blocks.
 
 ## Text
 
@@ -47,7 +47,7 @@ Tasks and ordinary items can share a list:
 
 ## Links
 
-- External: [Markling on GitHub](https://github.com/dsolera/markling-notes)
+- External: [Helium Notes on GitHub](https://github.com/dsolera/helium-notes)
 - Bare URL: https://commonmark.org
 - Mail: <mailto:someone@example.com>
 - Wikilink: [[Welcome]], with display text: [[Welcome|back to the start]]
@@ -99,7 +99,7 @@ mkdir -p data/notes && cp -r --update=none samples/notes/. data/notes/
 ```
 
 ```json
-{ "name": "markling", "private": true, "version": "0.1.0" }
+{ "name": "helium-notes", "private": true, "version": "0.1.0" }
 ```
 
 ```css

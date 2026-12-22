@@ -1,7 +1,7 @@
 /**
  * Changes to config.yaml from the Settings page (`PATCH /api/config`), made as small edits to the
  * text, so everything else in the file stays as written: comments, blank lines, the order, quotes,
- * options Markling does not know. The `yaml` package finds where each key and value is; Bun's
+ * options Helium Notes does not know. The `yaml` package finds where each key and value is; Bun's
  * parser, which reads the file everywhere else (settings.ts), then checks the result.
  *
  * - An option already in the file: only its value is replaced; a comment after it on the same

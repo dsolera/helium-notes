@@ -1,5 +1,5 @@
 /**
- * The routes another Markling calls for a shared folder (Requirements: 55), `/api/share/v1`: not
+ * The routes another Helium Notes calls for a shared folder (Requirements: 55), `/api/share/v1`: not
  * for people or scripts, and guarded by a key made for one link (store.ts), never a session or an
  * access token. A key reaches only its share's folder: every path is inside it, checked as the
  * REST API checks paths (no hidden or ignored names, no `..`), and the note store checks again

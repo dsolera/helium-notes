@@ -23,7 +23,7 @@ export const WRONG_PASSWORD_DELAY_MS = 1000;
 const GLOBAL_KEY = "all";
 
 export interface AuthOptions {
-  /** The data folder (MARKLING_DATA_DIR). */
+  /** The data folder (HELIUM_DATA_DIR). */
   dataDir: string;
   log?: (message: string) => void;
   now?: () => number;
@@ -48,7 +48,7 @@ export function passwordFile(dataDir: string): string {
 /**
  * Single-user authentication: one password, many sessions (one per device).
  *
- * When no password is set, a one-time setup code is printed to the log. Whoever opens Markling
+ * When no password is set, a one-time setup code is printed to the log. Whoever opens Helium Notes
  * must enter it to choose the password, so reaching the server first is not enough to claim it.
  */
 export class Auth {
@@ -95,7 +95,7 @@ export class Auth {
   }
 
   /**
-   * Whether a password is set. When it is not (first run, or removed by `markling reset-password`),
+   * Whether a password is set. When it is not (first run, or removed by `helium reset-password`),
    * every session is ended, every access token and OAuth grant revoked (a forgotten password may
    * mean a lost device) and a setup code is made available.
    */
@@ -189,7 +189,7 @@ export class Auth {
     const bytes = crypto.getRandomValues(new Uint8Array(SETUP_CODE_LENGTH));
     this.setupCode = Array.from(bytes, (b) => SETUP_ALPHABET[b % SETUP_ALPHABET.length]).join("");
     const shown = this.setupCode.match(/.{4}/g)!.join("-");
-    this.log(`No password is set. Open Markling and enter this setup code to choose one: ${shown}`);
+    this.log(`No password is set. Open Helium Notes and enter this setup code to choose one: ${shown}`);
   }
 }
 

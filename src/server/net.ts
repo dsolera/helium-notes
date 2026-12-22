@@ -49,7 +49,7 @@ export function inRange(ip: Uint8Array, range: IpRange): boolean {
   return true;
 }
 
-/** Parses MARKLING_TRUSTED_PROXIES: addresses or CIDR ranges separated by commas or spaces. */
+/** Parses HELIUM_TRUSTED_PROXIES: addresses or CIDR ranges separated by commas or spaces. */
 export function parseTrustedProxies(value: string | undefined): IpRange[] {
   if (!value?.trim()) return [];
   return value
@@ -57,7 +57,7 @@ export function parseTrustedProxies(value: string | undefined): IpRange[] {
     .filter(Boolean)
     .map((entry) => {
       const range = parseRange(entry);
-      if (!range) throw new Error(`Invalid address or range in MARKLING_TRUSTED_PROXIES: "${entry}"`);
+      if (!range) throw new Error(`Invalid address or range in HELIUM_TRUSTED_PROXIES: "${entry}"`);
       return range;
     });
 }

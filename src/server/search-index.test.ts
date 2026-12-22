@@ -23,7 +23,7 @@ const paths = (index: NoteIndex, q: string) => search(index, q).map((r) => r.pat
 const backlinks = (index: NoteIndex, path: string) => index.backlinks(path).map((b) => b.path);
 
 beforeAll(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-index-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-index-"));
   notesDir = join(dataDir, "notes");
   await copySamples(notesDir);
   // Never indexed: dot files and folders, and symbolic links (also those leaving the folder).
@@ -89,7 +89,7 @@ describe("building", () => {
     expect(paths(index, "basil")).toContain("Recipes/Pasta al pomodoro");
   });
 
-  test("markling reindex: deleted while running, rebuilt at the next request", async () => {
+  test("helium reindex: deleted while running, rebuilt at the next request", async () => {
     const index = openIndex();
     await index.ready;
     expect(deleteIndexFiles(dataDir)).toBe(true);
@@ -511,7 +511,7 @@ describe("search examples", () => {
   });
 
   test("none from an empty notes folder; attribute values with spaces quoted; dated notes give no words; the other tag not under the top one", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "markling-examples-"));
+    const dir = await mkdtemp(join(tmpdir(), "helium-examples-"));
     try {
       await mkdir(join(dir, "notes", "Journal"), { recursive: true });
       const empty = new NoteIndex(dir, { watch: false, rescanMs: 0, log: () => {} });
@@ -835,7 +835,7 @@ describe("changes", () => {
     await index.rescan();
   });
 
-  test("update indexes a note saved by Markling at once", async () => {
+  test("update indexes a note saved by Helium Notes at once", async () => {
     const index = openIndex();
     await index.ready;
     const file = join(notesDir, "Quick.md");
@@ -863,7 +863,7 @@ describe("changes", () => {
 
 describe("journal entries", () => {
   test("come after the other notes in relevance order, exact names first, other sorts unchanged", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "markling-journal-"));
+    const dir = await mkdtemp(join(tmpdir(), "helium-journal-"));
     try {
       await mkdir(join(dir, "notes", "Journal"), { recursive: true });
       const notes: [string, string, number][] = [
@@ -900,7 +900,7 @@ describe("journal entries", () => {
 
 describe("sorting notes", () => {
   test("by relevance, by name, or the most recently changed first", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "markling-sort-"));
+    const dir = await mkdtemp(join(tmpdir(), "helium-sort-"));
     try {
       await mkdir(join(dir, "notes"));
       const notes: [string, string, number][] = [
@@ -949,7 +949,7 @@ describe("sorting notes", () => {
 });
 
 test("due counts: open tasks overdue and due today, by the day given, notes' own due dates left out", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "markling-due-"));
+  const dir = await mkdtemp(join(tmpdir(), "helium-due-"));
   try {
     await mkdir(join(dir, "notes"));
     await writeFile(
@@ -980,7 +980,7 @@ test("due counts: open tasks overdue and due today, by the day given, notes' own
 });
 
 test("tasks in progress are open, cancelled ones neither open nor done", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "markling-states-"));
+  const dir = await mkdtemp(join(tmpdir(), "helium-states-"));
   try {
     await mkdir(join(dir, "notes"));
     await writeFile(
@@ -1004,7 +1004,7 @@ test("tasks in progress are open, cancelled ones neither open nor done", async (
 });
 
 test("tag counts: notes per tag, nested tags counted for their parents once per note", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "markling-tags-"));
+  const dir = await mkdtemp(join(tmpdir(), "helium-tags-"));
   try {
     await mkdir(join(dir, "notes"));
     await writeFile(join(dir, "notes", "A.md"), "#garden #garden/veg #garden/veg again\n");

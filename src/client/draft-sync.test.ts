@@ -110,8 +110,8 @@ test("quick notes left by an earlier version become notes created offline, then 
   const drafts = store();
   const at = new Date(2026, 11, 1, 14, 5).getTime();
   const old = new Map<string, string>([
-    ["markling:quick-notes", JSON.stringify([{ id: "a", text: "First", written: at }, { id: "b", text: "Second\n", written: at }])],
-    ["markling:quick-draft", JSON.stringify({ text: "  ", written: at })],
+    ["helium:quick-notes", JSON.stringify([{ id: "a", text: "First", written: at }, { id: "b", text: "Second\n", written: at }])],
+    ["helium:quick-draft", JSON.stringify({ text: "  ", written: at })],
   ]);
   adoptQuickNotes(drafts, { getItem: (k) => old.get(k) ?? null, removeItem: (k) => void old.delete(k) });
   expect(drafts.paths()).toEqual(["2026-12-01 14.05", "2026-12-01 14.05 2"]);

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { isListOpId, LIST_OP_KEEP_MS, LIST_OPS_FILE, ListOpLog } from "./list-op-log";
 
 let dir: string;
-beforeEach(async () => (dir = await mkdtemp(join(tmpdir(), "markling-list-ops-"))));
+beforeEach(async () => (dir = await mkdtemp(join(tmpdir(), "helium-list-ops-"))));
 afterEach(() => rm(dir, { recursive: true, force: true }));
 
 test("remembers ids across restarts, and forgets them after a week", async () => {

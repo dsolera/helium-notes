@@ -3,9 +3,9 @@
  * Iconify sets and loaded the first time one is used, by its prefix. Drawn as SVG paths, never as
  * a font or from a CDN.
  *
- * In notes, Markling's own syntax, `icon:car` (solid, then brands: `icon:github`) and
+ * In notes, Helium Notes' own syntax, `icon:car` (solid, then brands: `icon:github`) and
  * `icon:bell/outline` (Font Awesome's regular style), with Font Awesome's names as they are. The
- * prefix is Markling's, so the notes name no library. In diagrams, `icon:` too, rewritten to
+ * prefix is Helium Notes', so the notes name no library. In diagrams, `icon:` too, rewritten to
  * Mermaid's own syntax before drawing (diagramSource), which also works as written: `fa:fa-car`
  * in a label, `A@{ icon: "fa:car" }` for an icon shape. `fa` and `fas` are the solid set, `far`
  * the regular one, `fab` the brands; `fa` also finds a brand (`fa:fa-github`), as Font Awesome 4
@@ -23,7 +23,7 @@ const solid = () => import("@iconify-json/fa7-solid").then((m) => m.icons);
 const regular = () => import("@iconify-json/fa7-regular").then((m) => m.icons);
 const brands = () => import("@iconify-json/fa7-brands").then((m) => m.icons);
 
-/** Each prefix Markling draws, with the sets it looks in, in order. */
+/** Each prefix Helium Notes draws, with the sets it looks in, in order. */
 const PACKS: Record<string, (() => Promise<IconifyJSON>)[]> = {
   fa: [solid, brands],
   fas: [solid],
@@ -33,7 +33,7 @@ const PACKS: Record<string, (() => Promise<IconifyJSON>)[]> = {
 
 export const ICON_PREFIXES: readonly string[] = Object.keys(PACKS);
 
-/** Font Awesome's prefixes for its Pro sets, which Markling does not have. */
+/** Font Awesome's prefixes for its Pro sets, which Helium Notes does not have. */
 const PRO_PREFIXES = new Set(["fal", "fak"]);
 
 const loaded = new Map<string, Promise<IconifyJSON>>();
@@ -94,7 +94,7 @@ export const iconPrefix = (outline: boolean) => (outline ? "far" : "fa");
 export const iconText = (name: string, outline: boolean) => `icon:${name}${outline ? "/outline" : ""}`;
 
 /**
- * A diagram's source with Markling's `icon:` written in Mermaid's syntax: `icon:car` in a label
+ * A diagram's source with Helium Notes' `icon:` written in Mermaid's syntax: `icon:car` in a label
  * as `fa:fa-car`, in an icon shape (`icon: "icon:car"`) as `fa:car`; `/outline` from `far`.
  */
 export function diagramSource(source: string): string {
@@ -127,9 +127,9 @@ export function iconNames(source: string): IconName[] {
 /** Whether a set has an icon by that name. */
 const has = (set: IconifyJSON, name: string) => !!(set.icons[name] || set.aliases?.[name]);
 
-/** What is wrong with an icon name, or null when Markling draws it. */
+/** What is wrong with an icon name, or null when Helium Notes draws it. */
 export async function iconProblem(icon: IconName): Promise<string | null> {
-  if (PRO_PREFIXES.has(icon.prefix)) return `the icon ${icon.text} is from Font Awesome Pro, which Markling does not have: use fa, fas, far or fab`;
+  if (PRO_PREFIXES.has(icon.prefix)) return `the icon ${icon.text} is from Font Awesome Pro, which Helium Notes does not have: use fa, fas, far or fab`;
   if (!PACKS[icon.prefix]) return `no icon set "${icon.prefix}" (${icon.text}): only Font Awesome Free, as fa, fas (solid), far (regular) and fab (brands)`;
   if (has(await iconSet(icon.prefix), icon.name)) return null;
   if (icon.text.startsWith("icon:")) {

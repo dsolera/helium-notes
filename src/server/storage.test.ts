@@ -9,7 +9,7 @@ import { DEFAULT_CONFIG, ignoreTest, readSettings } from "./settings";
 import { DEFAULT_MAPS_URL } from "../shared/location";
 
 let dataDir: string;
-beforeEach(async () => (dataDir = await mkdtemp(join(tmpdir(), "markling-storage-"))));
+beforeEach(async () => (dataDir = await mkdtemp(join(tmpdir(), "helium-storage-"))));
 afterEach(() => rm(dataDir, { recursive: true, force: true }));
 
 test("first start: the notes folder with Home.md, and templates with Default.md and Journal.md like the built-in ones", async () => {
@@ -32,7 +32,7 @@ test("later starts: templates deleted on purpose stay deleted, and nothing is ov
 test("the sample Home is the one a first start writes, in English: the widgets, then the guide", async () => {
   const sample = await readFile(join(import.meta.dir, "..", "..", "samples", "notes", "Home.md"), "utf8");
   expect(sample).toBe(homeGuide());
-  expect(sample.indexOf("```tags")).toBeLessThan(sample.indexOf("## Welcome to Markling"));
+  expect(sample.indexOf("```tags")).toBeLessThan(sample.indexOf("## Welcome to Helium Notes"));
 });
 
 test("later starts: a Home.md deleted on purpose is not written again", async () => {

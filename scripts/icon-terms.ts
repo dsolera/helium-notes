@@ -6,7 +6,7 @@
  * money-bill; the dialog lists the categories. Run after updating @fortawesome/fontawesome-free (a
  * test fails until both match it):
  *
- *   docker compose run --rm markling bun scripts/icon-terms.ts
+ *   docker compose run --rm helium-notes bun scripts/icon-terms.ts
  */
 import { writeFile } from "node:fs/promises";
 import { buildIconCategories, buildIconTerms, readCategories, readMeta } from "../src/client/icon-terms-build";

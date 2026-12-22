@@ -13,7 +13,7 @@
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'sha256-FOKaB4TuatP0+8A1No30l269pURKhztiulOypyXVZ7s=' 'sha256-ES8VF47udzjVFFPh4RhgcgjUrADRd1Ef0GD9UagS2mY='; style-src 'self' 'unsafe-inline'; img-src * data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"
+      content="default-src 'self'; script-src 'self' 'sha256-nlELbvW95eWvatQpAhYymifxR3GF7B66v1b/NYAK2Bo=' 'sha256-ES8VF47udzjVFFPh4RhgcgjUrADRd1Ef0GD9UagS2mY='; style-src 'self' 'unsafe-inline'; img-src * data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
@@ -28,13 +28,13 @@
     -->
     <script>
       (function () {
-        var m = /(?:^|;\s*)markling-theme=(light|dark)(?:;|$)/.exec(document.cookie);
+        var m = /(?:^|;\s*)helium-theme=(light|dark)(?:;|$)/.exec(document.cookie);
         if (m) document.documentElement.setAttribute("data-theme", m[1]);
-        var p = /(?:^|;\s*)markling-palette=(grey|paper)(?:;|$)/.exec(document.cookie);
+        var p = /(?:^|;\s*)helium-palette=(grey|paper)(?:;|$)/.exec(document.cookie);
         if (p) document.documentElement.setAttribute("data-palette", p[1]);
-        var t = /(?:^|;\s*)markling-text-size=(small|large)(?:;|$)/.exec(document.cookie);
+        var t = /(?:^|;\s*)helium-text-size=(small|large)(?:;|$)/.exec(document.cookie);
         if (t) document.documentElement.setAttribute("data-text-size", t[1]);
-        var f = /(?:^|;\s*)markling-font=(neon|fantasque|maple)(?:;|$)/.exec(document.cookie);
+        var f = /(?:^|;\s*)helium-font=(neon|fantasque|maple)(?:;|$)/.exec(document.cookie);
         if (f) document.documentElement.setAttribute("data-font", f[1]);
         [
           ["icon", "/api/icon/png", "32x32"],
@@ -50,7 +50,7 @@
         });
       })();
     </script>
-    <title>Markling</title>
+    <title>Helium Notes</title>
     <!--
       The loading spinner, styled here so it shows before styles.css and the scripts arrive (on a
       slow connection the page would stay blank). It appears after a short delay, so a fast load

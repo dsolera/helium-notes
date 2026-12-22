@@ -28,7 +28,7 @@ export interface IconCompletion extends Completion {
   icon: { set: IconifyJSON; name: string };
 }
 
-/** Every icon Markling suggests: its name, terms and styles. */
+/** Every icon Helium Notes suggests: its name, terms and styles. */
 export interface IconEntry {
   name: string;
   terms: readonly string[];

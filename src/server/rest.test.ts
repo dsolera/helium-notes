@@ -10,7 +10,7 @@ import type { Config } from "./config";
 import { NoteIndex } from "./search-index";
 
 const config: Config = { port: 0, host: "127.0.0.1", dataDir: "", dev: true, version: "1.2.3", trustedProxies: [] };
-const MARKER = "MARKLING-OUTSIDE-93c1";
+const MARKER = "HELIUM-OUTSIDE-93c1";
 
 let dataDir: string;
 let auth: Auth;
@@ -46,7 +46,7 @@ async function call(
     headers["Content-Type"] = options.type ?? "text/markdown";
     body = options.text;
   }
-  const res = await app.fetch(new Request(`http://markling.test${path}`, { method, headers, body }), { ip: "192.0.2.7" });
+  const res = await app.fetch(new Request(`http://helium.test${path}`, { method, headers, body }), { ip: "192.0.2.7" });
   const text = await res.text();
   let json: any = null;
   try {
@@ -58,7 +58,7 @@ async function call(
 }
 
 beforeEach(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-rest-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-rest-"));
   await write("Home.md", "# Home\n\nSee [[Garden plan]].\n");
   await write("Projects/Garden plan.md", "# Garden plan\n\nRaised beds. #garden #Garden/Veg\n\n![[seedlings.png]]\n\n- [ ] Dig the beds\n");
   await write("Projects/attachments/seedlings.png", "png");
@@ -86,7 +86,7 @@ describe("access", () => {
     expect(none.headers.get("www-authenticate")).toBe("Bearer");
     expect((await call("GET", "/api/v1/notes", { token: makeToken("write", ["mcp"]) })).status).toBe(401);
     const login = await app.fetch(
-      new Request("http://markling.test/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: "correct horse" }) }),
+      new Request("http://helium.test/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: "correct horse" }) }),
       { ip: "192.0.2.8" },
     );
     const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
@@ -237,14 +237,14 @@ describe("notes", () => {
 
   test("an app save and a REST PUT from the same version: one goes through, the other is refused", async () => {
     const login = await app.fetch(
-      new Request("http://markling.test/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: "correct horse" }) }),
+      new Request("http://helium.test/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: "correct horse" }) }),
       { ip: "192.0.2.8" },
     );
     const cookie = login.headers.get("set-cookie")!.split(";")[0]!;
     const { json } = await call("GET", "/api/v1/notes/Home");
     const [fromApp, fromRest] = await Promise.all([
       app.fetch(
-        new Request("http://markling.test/api/note?path=Home", {
+        new Request("http://helium.test/api/note?path=Home", {
           method: "PUT",
           headers: { "Content-Type": "application/json", Cookie: cookie },
           body: JSON.stringify({ content: "# Home\n\nApp.\n", base: json.version }),

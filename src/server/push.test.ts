@@ -41,7 +41,7 @@ function login(): string {
 
 async function call(method: string, path: string, cookie: string, body?: unknown) {
   const res = await api.fetch(
-    new Request(`http://markling.test${path}`, {
+    new Request(`http://helium.test${path}`, {
       method,
       headers: { Cookie: cookie, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -52,7 +52,7 @@ async function call(method: string, path: string, cookie: string, body?: unknown
 }
 
 beforeEach(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-push-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-push-"));
   await mkdir(join(dataDir, "notes"));
   await writeFile(
     join(dataDir, "notes", "Garden.md"),

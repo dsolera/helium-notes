@@ -1,7 +1,7 @@
 /**
  * Settings from the optional `/data/config.yaml` (Technical requirements: 4). Read again at every
  * use, so a change applies without a restart; the file is tiny. Anything missing or invalid falls
- * back to the default, with a warning in the log, so a typo never stops Markling.
+ * back to the default, with a warning in the log, so a typo never stops Helium Notes.
  *
  * ```yaml
  * journal:
@@ -24,7 +24,7 @@
  * sharing:
  *   enabled: true     # shared folders sync with other instances (/api/share/v1); off without it
  * instance:
- *   name: Davide's notes  # this Markling as the other side of a shared folder names it
+ *   name: Davide's notes  # this Helium Notes as the other side of a shared folder names it
  * history:
  *   interval: 10      # minutes: saves from one source within it make one version
  *   max-age: 365      # days: earlier versions are deleted after it
@@ -59,7 +59,7 @@ export const CONFIG_FILE = "config.yaml";
  * part comes from its description (shared/config-options.ts), which the Settings page also uses
  * when it adds an option to a file that lacks it.
  */
-export const DEFAULT_CONFIG = `# Markling configuration. Read again at every use: changes apply without a restart.
+export const DEFAULT_CONFIG = `# Helium Notes configuration. Read again at every use: changes apply without a restart.
 # Lines starting with # are comments. The port, user and group, time zone and
 # trusted proxies are environment variables of the container, not set here.
 # The Settings page, in the menu, changes this file too, keeping its comments.

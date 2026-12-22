@@ -133,7 +133,7 @@ async function syncPath(path: string, folder = false): Promise<void> {
 export async function writeAtomically(file: string, content: string | Uint8Array): Promise<void> {
   const dir = dirname(file);
   await mkdir(dir, { recursive: true });
-  const tmp = join(dir, `.markling-${randomBytes(6).toString("hex")}.tmp`);
+  const tmp = join(dir, `.helium-${randomBytes(6).toString("hex")}.tmp`);
   try {
     const handle = await open(tmp, "wx");
     try {
@@ -166,7 +166,7 @@ export async function writeAtomically(file: string, content: string | Uint8Array
 export async function moveFile(source: string, target: string): Promise<void> {
   await mkdir(dirname(target), { recursive: true });
   if ((await realpath(target).catch(() => null)) === source) {
-    const tmp = join(dirname(source), `.markling-${randomBytes(6).toString("hex")}.tmp`);
+    const tmp = join(dirname(source), `.helium-${randomBytes(6).toString("hex")}.tmp`);
     await rename(source, tmp);
     await rename(tmp, target);
     return;
@@ -178,7 +178,7 @@ export async function moveFile(source: string, target: string): Promise<void> {
     if ((err as NodeJS.ErrnoException).code !== "EXDEV") throw err;
   }
   const info = await stat(source);
-  const tmp = join(dirname(target), `.markling-${randomBytes(6).toString("hex")}.tmp`);
+  const tmp = join(dirname(target), `.helium-${randomBytes(6).toString("hex")}.tmp`);
   try {
     await copyFile(source, tmp, fsConstants.COPYFILE_EXCL);
     await chmod(tmp, info.mode & 0o7777);
@@ -209,7 +209,7 @@ export function keepFolders(notesDir: string, keep: ((folder: string) => boolean
 /**
  * Removes the folders a deletion left empty: `file`'s folder, then its parents, up to the notes
  * folder, which always stays. Stops at the first folder that is not empty, hidden files included
- * (a `.git` or `.DS_Store` keeps its folder: Markling ignores those files, but never deletes
+ * (a `.git` or `.DS_Store` keeps its folder: Helium Notes ignores those files, but never deletes
  * them). For notes now, and for attachments when the attachment manager deletes them; also after a note is moved.
  * Never a folder kept by keepFolders.
  */

@@ -20,7 +20,7 @@ import { iconData, rankIcons, type IconData, type IconEntry } from "./icon-compl
 import { GLUES_BEFORE_ICON, iconSvg } from "../shared/icons";
 
 /** The icons used last on this device, as written after `icon:` (`car`, `bell/outline`), latest first. */
-const RECENT_COOKIE = "markling-recent-icons";
+const RECENT_COOKIE = "helium-recent-icons";
 export const MAX_RECENT = 16;
 
 /** A category from Font Awesome's metadata (icon-categories.json). */

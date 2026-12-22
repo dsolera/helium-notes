@@ -1,10 +1,10 @@
 /**
  * The bin (Requirements: 47), at `/settings/bin`: the notes and files deleted, newest first, with
  * who deleted them and the days left before they are emptied, and the notes removed outside
- * Markling (their history kept). Filter by name; `?show=all`, `?show=notes` or `?show=files`
+ * Helium Notes (their history kept). Filter by name; `?show=all`, `?show=notes` or `?show=files`
  * shows one kind, kept in the address. A row opens a dialog: Restore (a note with the files
  * deleted with it, ticked), Open (a note's history, read-only) and Delete forever. A note removed
- * outside Markling opens its history page, which restores it.
+ * outside Helium Notes opens its history page, which restores it.
  */
 import { t } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
@@ -139,7 +139,7 @@ export function binView(): View {
         ? t("bin.summary", { count: days })
         : t("bin.empty");
 
-    // Newest first, deletes and notes removed outside Markling together.
+    // Newest first, deletes and notes removed outside Helium Notes together.
     type Item = { time: number; row: HTMLElement };
     const items: Item[] = [];
     for (const e of mode === "files" ? fileEntries : mode === "notes" ? noteEntries : entries) {

@@ -11,7 +11,7 @@ export interface Draft {
   updated: number;
 }
 
-const PREFIX = "markling:draft:";
+const PREFIX = "helium:draft:";
 
 /** The text a draft's edits started from, by its version: to merge them with changes made elsewhere. */
 export interface DraftBase {
@@ -32,8 +32,8 @@ export interface DraftStore {
 }
 
 /**
- * A store of drafts kept under `prefix` in localStorage (`markling:draft:`), each with its base
- * under a prefix of its own (`markling:draft-base:`), written when the version changes, not at
+ * A store of drafts kept under `prefix` in localStorage (`helium:draft:`), each with its base
+ * under a prefix of its own (`helium:draft-base:`), written when the version changes, not at
  * every key.
  */
 function draftStore(prefix: string): DraftStore {
@@ -99,4 +99,4 @@ function draftStore(prefix: string): DraftStore {
 export const drafts: DraftStore = draftStore(PREFIX);
 
 /** Templates' drafts (template-view.ts), by the template's name: apart from notes', whatever their names. */
-export const templateDrafts: DraftStore = draftStore("markling:template-draft:");
+export const templateDrafts: DraftStore = draftStore("helium:template-draft:");

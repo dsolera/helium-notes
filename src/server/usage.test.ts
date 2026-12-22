@@ -6,7 +6,7 @@ import { ignoreTest } from "./settings";
 import { storageUsage } from "./usage";
 
 let dataDir: string;
-beforeEach(async () => (dataDir = await mkdtemp(join(tmpdir(), "markling-usage-"))));
+beforeEach(async () => (dataDir = await mkdtemp(join(tmpdir(), "helium-usage-"))));
 afterEach(() => rm(dataDir, { recursive: true, force: true }));
 
 async function put(path: string, bytes: number): Promise<void> {
@@ -14,7 +14,7 @@ async function put(path: string, bytes: number): Promise<void> {
   await writeFile(join(dataDir, path), "x".repeat(bytes));
 }
 
-test("notes, attachments and everything else, split as Markling lists them", async () => {
+test("notes, attachments and everything else, split as Helium Notes lists them", async () => {
   await put("notes/Home.md", 10);
   await put("notes/projects/Plan.md", 20);
   await put("notes/projects/attachments/photo.jpg", 300);

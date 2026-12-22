@@ -23,7 +23,7 @@ let cookie: string;
 
 // A fresh copy of the sample notes for every test: renames change them.
 beforeEach(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-rename-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-rename-"));
   notes = join(dataDir, "notes");
   await copySamples(notes);
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
@@ -46,7 +46,7 @@ const exists = (path: string) => stat(join(notes, path)).then(() => true, () => 
 
 async function rename(path: string, to: string, base?: string, attachments?: unknown): Promise<Response> {
   return api.fetch(
-    new Request("http://markling.test/api/note/rename", {
+    new Request("http://helium.test/api/note/rename", {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: cookie },
       body: JSON.stringify({ path, to, base: base ?? noteVersion(await read(path).catch(() => "")), attachments }),
@@ -111,7 +111,7 @@ describe("renaming", () => {
 
   test("a change of case only", async () => {
     expect((await rename("Welcome", "welcome")).status).toBe(200);
-    expect(await read("welcome")).toStartWith("# Welcome to Markling");
+    expect(await read("welcome")).toStartWith("# Welcome to Helium Notes");
     expect(index.allPaths()).toContain("welcome");
     expect(index.allPaths()).not.toContain("Welcome");
   });
@@ -136,7 +136,7 @@ describe("one way to move a file (moveFile)", () => {
 
   test("across file systems (a Shared folder on another mount): copied, with its time and permissions", async () => {
     // In the container, the temporary folder and /dev/shm are two tmpfs mounts: a rename fails.
-    const other = await mkdtemp("/dev/shm/markling-move-").catch(() => null);
+    const other = await mkdtemp("/dev/shm/helium-move-").catch(() => null);
     if (!other) return;
     try {
       if ((await stat(other)).dev === (await stat(notes)).dev) return; // One file system: nothing to show.
@@ -163,7 +163,7 @@ describe("one way to move a file (moveFile)", () => {
 describe("folders differing only in case: the one there is used, never a second", () => {
   const call = (method: string, url: string, body?: unknown) =>
     api.fetch(
-      new Request(`http://markling.test${url}`, {
+      new Request(`http://helium.test${url}`, {
         method,
         headers: { "Content-Type": typeof body === "string" ? "application/octet-stream" : "application/json", Cookie: cookie },
         body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
@@ -217,7 +217,7 @@ describe("folders differing only in case: the one there is used, never a second"
 describe("notes differing only in case: the one there is the same note", () => {
   const put = (path: string, content: string, base: string | null) =>
     api.fetch(
-      new Request(`http://markling.test/api/note?path=${encodeURIComponent(path)}`, {
+      new Request(`http://helium.test/api/note?path=${encodeURIComponent(path)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Cookie: cookie },
         body: JSON.stringify({ content, base }),
@@ -225,7 +225,7 @@ describe("notes differing only in case: the one there is the same note", () => {
       {},
     );
   const get = (path: string) =>
-    api.fetch(new Request(`http://markling.test/api/note?path=${encodeURIComponent(path)}`, { headers: { Cookie: cookie } }), {});
+    api.fetch(new Request(`http://helium.test/api/note?path=${encodeURIComponent(path)}`, { headers: { Cookie: cookie } }), {});
 
   test("a new note named as one there in another case is refused as taken, naming that one", async () => {
     const res = await put("projects/garden PLAN", "New.\n", null);
@@ -277,7 +277,7 @@ describe("notes differing only in case: the one there is the same note", () => {
 
   test("Home by a path in another case: still Home, never deleted", async () => {
     const res = await api.fetch(
-      new Request("http://markling.test/api/note?path=home", {
+      new Request("http://helium.test/api/note?path=home", {
         method: "DELETE",
         headers: { "Content-Type": "application/json", Cookie: cookie },
         body: JSON.stringify({ base: noteVersion(await read("Home")) }),
@@ -300,14 +300,14 @@ describe("notes differing only in case: the one there is the same note", () => {
 describe("an editor elsewhere still on the old name", () => {
   const put = (path: string, content: string, base: string | null) =>
     api.fetch(
-      new Request(`http://markling.test/api/note?path=${encodeURIComponent(path)}`, {
+      new Request(`http://helium.test/api/note?path=${encodeURIComponent(path)}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Cookie: cookie },
         body: JSON.stringify({ content, base }),
       }),
       {},
     );
-  const version = (path: string) => api.fetch(new Request(`http://markling.test/api/note/version?path=${encodeURIComponent(path)}`, { headers: { Cookie: cookie } }), {});
+  const version = (path: string) => api.fetch(new Request(`http://helium.test/api/note/version?path=${encodeURIComponent(path)}`, { headers: { Cookie: cookie } }), {});
 
   test("its save is refused, saying where the note went, through later renames too; nothing made at the old name", async () => {
     const base = noteVersion(await read("Projects/Ideas"));
@@ -383,7 +383,7 @@ describe("refused", () => {
   test("bad requests and no session", async () => {
     const post = (body: string, withCookie = true) =>
       api.fetch(
-        new Request("http://markling.test/api/note/rename", {
+        new Request("http://helium.test/api/note/rename", {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(withCookie ? { Cookie: cookie } : {}) },
           body,
@@ -457,7 +457,7 @@ describe("with its attachments", () => {
 describe("embeds, ![[file]]", () => {
   const moveFile = (path: string, to: string) =>
     api.fetch(
-      new Request("http://markling.test/api/attachment/rename", {
+      new Request("http://helium.test/api/attachment/rename", {
         method: "POST",
         headers: { "Content-Type": "application/json", Cookie: cookie },
         body: JSON.stringify({ path, to }),

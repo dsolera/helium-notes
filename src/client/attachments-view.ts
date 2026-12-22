@@ -205,7 +205,7 @@ export function attachmentsView(): View {
   }
 
   /**
-   * The files notes link to that are not there: moved or deleted outside Markling, or a link
+   * The files notes link to that are not there: moved or deleted outside Helium Notes, or a link
    * typed wrong. Each with the notes linking to it, opening at the line of the link, to fix it
    * there (or put the file back).
    */

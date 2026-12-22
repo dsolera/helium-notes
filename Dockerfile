@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# Bun version used to build Markling. Keep in sync with compose.yaml.
+# Bun version used to build Helium Notes. Keep in sync with compose.yaml.
 ARG BUN_VERSION=1.5
 
 # ---------------------------------------------------------------------------
@@ -39,7 +39,7 @@ RUN --mount=type=bind,source=package.json,target=/ctx/package.json \
     && bun install --frozen-lockfile \
     && bun run typecheck \
     && bun run build --target="$target" \
-    && mkdir -p /out && cp dist/markling /out/markling \
+    && mkdir -p /out && cp dist/helium-notes /out/helium-notes \
     && install -m 755 entrypoint.sh /out/entrypoint.sh
 
 # ---------------------------------------------------------------------------
@@ -55,16 +55,16 @@ COPY --from=runtime-base /usr/bin/setpriv /usr/bin/setpriv
 
 # The version from package.json (scripts/build-image.sh); only labels the image.
 ARG VERSION=dev
-LABEL org.opencontainers.image.title="Markling" \
+LABEL org.opencontainers.image.title="Helium Notes" \
       org.opencontainers.image.description="Personal note-taking app using plain Markdown files" \
-      org.opencontainers.image.source="https://github.com/dsolera/markling-notes" \
+      org.opencontainers.image.source="https://github.com/dsolera/helium-notes" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.licenses="MIT"
 
 ENV NODE_ENV=production \
-    MARKLING_PORT=3000 \
-    MARKLING_HOST=0.0.0.0 \
-    MARKLING_DATA_DIR=/data \
+    HELIUM_PORT=3000 \
+    HELIUM_HOST=0.0.0.0 \
+    HELIUM_DATA_DIR=/data \
     PUID=1000 \
     PGID=1000
 
@@ -74,7 +74,7 @@ VOLUME ["/data"]
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD ["/app/markling", "healthcheck"]
+  CMD ["/app/helium-notes", "healthcheck"]
 
 ENTRYPOINT ["/app/entrypoint.sh"]
-CMD ["/app/markling"]
+CMD ["/app/helium-notes"]

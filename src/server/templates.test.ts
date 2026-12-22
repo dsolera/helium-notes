@@ -36,7 +36,7 @@ describe("files", () => {
   let dataDir: string;
 
   beforeEach(async () => {
-    dataDir = await mkdtemp(join(tmpdir(), "markling-templates-"));
+    dataDir = await mkdtemp(join(tmpdir(), "helium-templates-"));
   });
   afterEach(() => rm(dataDir, { recursive: true, force: true }));
 

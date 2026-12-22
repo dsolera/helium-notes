@@ -1,6 +1,6 @@
 # Agent access (MCP)
 
-Markling has an MCP server built in, at `/api/mcp`: an AI agent (Claude Code, a script on the Claude API, any MCP client) searches, reads and writes your notes through Markling, never by opening the notes folder. It uses MCP's Streamable HTTP transport, stateless, and answers both the current protocol and the 2025 one. It cannot change attachments, and deleting a note moves it to the bin, where it can be restored with its history, so an agent that goes wrong leaves nothing that cannot be repaired; every change it makes is a version of its own in the note's history, named by its token (the design: [decisions.md](decisions.md), "Agent access through MCP").
+Helium Notes has an MCP server built in, at `/api/mcp`: an AI agent (Claude Code, a script on the Claude API, any MCP client) searches, reads and writes your notes through Helium Notes, never by opening the notes folder. It uses MCP's Streamable HTTP transport, stateless, and answers both the current protocol and the 2025 one. It cannot change attachments, and deleting a note moves it to the bin, where it can be restored with its history, so an agent that goes wrong leaves nothing that cannot be repaired; every change it makes is a version of its own in the note's history, named by its token (the design: [decisions.md](decisions.md), "Agent access through MCP").
 
 ## Turn it on
 
@@ -13,24 +13,24 @@ Markling has an MCP server built in, at `/api/mcp`: an AI agent (Claude Code, a 
 
    While it is off, `/api/mcp` answers 404 as if it did not exist, and no token works there. Turning it off on the Settings page asks first, then revokes its tokens (a token made for the REST API too keeps working there) and disconnects the apps signed in with OAuth; turning it off in the file only suspends them.
 
-2. **Account** → Agents and API access → **New…**: a name (what will use it), the access (read only to search and read; read and write to also create, edit and rename), an expiry, and your password, asked again. Copy the token (`mk_…`): it is shown once. Make one token per agent or device, so each can be revoked alone; the list shows when and from where each was last used.
+2. **Account** → Agents and API access → **New…**: a name (what will use it), the access (read only to search and read; read and write to also create, edit and rename), an expiry, and your password, asked again. Copy the token (`hn_…`): it is shown once. Make one token per agent or device, so each can be revoked alone; the list shows when and from where each was last used.
 
-The agent sends the token in every request: `Authorization: Bearer mk_…`. Logging in to the app does not open `/api/mcp`, and a token does not open the app.
+The agent sends the token in every request: `Authorization: Bearer hn_…`. Logging in to the app does not open `/api/mcp`, and a token does not open the app.
 
 ## Connect an agent
 
-The address is your Markling's, followed by `/api/mcp`: `https://notes.example.com/api/mcp` behind your reverse proxy, or `http://<host-ip>:3000/api/mcp` on the local network.
+The address is your Helium Notes', followed by `/api/mcp`: `https://notes.example.com/api/mcp` behind your reverse proxy, or `http://<host-ip>:3000/api/mcp` on the local network.
 
 **Claude Code:**
 
 ```sh
-claude mcp add --transport http markling https://notes.example.com/api/mcp \
-  --header "Authorization: Bearer mk_…"
+claude mcp add --transport http helium-notes https://notes.example.com/api/mcp \
+  --header "Authorization: Bearer hn_…"
 ```
 
 Then ask it, for example, "What open tasks do I have in my garden notes?". `claude mcp list` shows whether it connects.
 
-**A script on the Claude API** (the MCP connector: Anthropic's servers call your Markling, so it must be reachable from the internet over HTTPS):
+**A script on the Claude API** (the MCP connector: Anthropic's servers call your Helium Notes, so it must be reachable from the internet over HTTPS):
 
 ```sh
 curl https://api.anthropic.com/v1/messages \
@@ -41,8 +41,8 @@ curl https://api.anthropic.com/v1/messages \
   -d '{
     "model": "claude-opus-5-5",
     "max_tokens": 4096,
-    "mcp_servers": [{"type": "url", "name": "markling", "url": "https://notes.example.com/api/mcp", "authorization_token": "mk_…"}],
-    "tools": [{"type": "mcp_toolset", "mcp_server_name": "markling"}],
+    "mcp_servers": [{"type": "url", "name": "helium-notes", "url": "https://notes.example.com/api/mcp", "authorization_token": "hn_…"}],
+    "tools": [{"type": "mcp_toolset", "mcp_server_name": "helium-notes"}],
     "messages": [{"role": "user", "content": "Which tasks are overdue?"}]
   }'
 ```
@@ -51,20 +51,20 @@ curl https://api.anthropic.com/v1/messages \
 
 1. A name, and the address `https://notes.example.com/api/mcp`.
 2. Authentication, either:
-   - **Sign in now** (OAuth, the simplest: no token to copy). Claude registers itself with Markling and opens Markling's **Connect an app** page: log in if asked, choose read only or read and write, enter your password and **Allow**. The connection then appears on the Account page, under Agents and API access, where Revoke ends it.
-   - **No sign in**, with a token made by hand under **Request headers** (or **API key**, sent as **Authorization: Bearer**). Where the value is sent as typed, write it whole, `Bearer mk_…`, with the space. Request headers is in beta in claude.ai, so it may not show yet on every account.
+   - **Sign in now** (OAuth, the simplest: no token to copy). Claude registers itself with Helium Notes and opens Helium Notes' **Connect an app** page: log in if asked, choose read only or read and write, enter your password and **Allow**. The connection then appears on the Account page, under Agents and API access, where Revoke ends it.
+   - **No sign in**, with a token made by hand under **Request headers** (or **API key**, sent as **Authorization: Bearer**). Where the value is sent as typed, write it whole, `Bearer hn_…`, with the space. Request headers is in beta in claude.ai, so it may not show yet on every account.
 
-The connector is the same in all three apps once added. It connects from Anthropic's cloud, not from your device, so Markling must be reachable from the internet over HTTPS (a LAN address does not work); a settings change needs the connector removed and added again.
+The connector is the same in all three apps once added. It connects from Anthropic's cloud, not from your device, so Helium Notes must be reachable from the internet over HTTPS (a LAN address does not work); a settings change needs the connector removed and added again.
 
-**Claude Desktop on your LAN only**, without exposing Markling: a local bridge such as the community package `mcp-remote` (Node.js on that computer), in `claude_desktop_config.json`:
+**Claude Desktop on your LAN only**, without exposing Helium Notes: a local bridge such as the community package `mcp-remote` (Node.js on that computer), in `claude_desktop_config.json`:
 
 ```json
 {
   "mcpServers": {
-    "markling": {
+    "helium-notes": {
       "command": "npx",
       "args": ["-y", "mcp-remote", "https://notes.lan/api/mcp", "--header", "Authorization:${AUTH_HEADER}"],
-      "env": { "AUTH_HEADER": "Bearer mk_…" }
+      "env": { "AUTH_HEADER": "Bearer hn_…" }
     }
   }
 }
@@ -109,7 +109,7 @@ Whatever else is on, an agent can put **Font Awesome Free icons** in a note's te
 
 ### Diagrams
 
-While diagrams are on (Settings → Notes → Diagrams, or `mermaid.enabled` in `config.yaml`; README, "Diagrams"), an agent can draw **Mermaid diagrams** in the notes it writes, with the same icons. The server's instructions say how (the diagram types, which tags labels keep, how to write icons, that Markling sets the theme and font), and so do the descriptions of `create_note`, `edit_note` and `append_to_journal`, as some clients do not show the instructions to the model. While diagrams are off, nothing is said about them.
+While diagrams are on (Settings → Notes → Diagrams, or `mermaid.enabled` in `config.yaml`; README, "Diagrams"), an agent can draw **Mermaid diagrams** in the notes it writes, with the same icons. The server's instructions say how (the diagram types, which tags labels keep, how to write icons, that Helium Notes sets the theme and font), and so do the descriptions of `create_note`, `edit_note` and `append_to_journal`, as some clients do not show the instructions to the model. While diagrams are off, nothing is said about them.
 
 Icons are written as in the text, and Mermaid's own syntax works too:
 
@@ -140,7 +140,7 @@ The Pro sets (`fal:`, `fak:`) and other icon sets (`logos:`) are not available.
 
 The note is saved anyway, so the agent fixes the diagram with `edit_note` from the version answered. Only the syntax and the icon names are checked: a few mistakes (a gantt task's date) show only when the note is drawn. While diagrams are off, nothing is checked.
 
-While math is on (Settings → Notes → Math, or `math.enabled` in `config.yaml`; README, "Math and calculations"), the instructions and the same three tools' descriptions also say how to write **LaTeX formulas** (`$…$`, `$$ … $$`, ```` ```math ````) and **calculations** (```` ```calc ```` blocks, `` `=expression` ``), and that results are not written into the note: Markling shows them. Each formula an agent writes is read with Temml and each calculation line parsed with mathjs; what cannot be read comes back in `warnings`, with its line:
+While math is on (Settings → Notes → Math, or `math.enabled` in `config.yaml`; README, "Math and calculations"), the instructions and the same three tools' descriptions also say how to write **LaTeX formulas** (`$…$`, `$$ … $$`, ```` ```math ````) and **calculations** (```` ```calc ```` blocks, `` `=expression` ``), and that results are not written into the note: Helium Notes shows them. Each formula an agent writes is read with Temml and each calculation line parsed with mathjs; what cannot be read comes back in `warnings`, with its line:
 
 ```json
 { "path": "Sums", "version": "…", "modified": "…",
@@ -155,24 +155,24 @@ The search syntax is the one in the README ("Search and widgets") and in the `se
 
 ## Behind Cloudflare
 
-*Through a Cloudflare Tunnel, Claude's MCP calls went through with Cloudflare's default settings (tested 2026-12-10). Signing in with OAuth worked too (tested the same day) once the discovery documents were let through: a WAF rule skipping everything for `/.well-known/` (and `/api/`), as below; Markling then names the public address from the tunnel's `X-Forwarded-Host` (0.76.4). Other clients (a script, `curl`, an agent with an unusual user agent) may still get a 403 while the browser works; then a WAF custom rule skipping everything for `/api/mcp` was enough in an earlier test. The rest of this section is not tested.*
+*Through a Cloudflare Tunnel, Claude's MCP calls went through with Cloudflare's default settings (tested 2026-12-10). Signing in with OAuth worked too (tested the same day) once the discovery documents were let through: a WAF rule skipping everything for `/.well-known/` (and `/api/`), as below; Helium Notes then names the public address from the tunnel's `X-Forwarded-Host` (0.76.4). Other clients (a script, `curl`, an agent with an unusual user agent) may still get a 403 while the browser works; then a WAF custom rule skipping everything for `/api/mcp` was enough in an earlier test. The rest of this section is not tested.*
 
-A browser passes Cloudflare's checks; an agent or a script (no cookies, no JavaScript, an unusual user agent) is often refused before the request reaches Markling. To tell which refused, send a request from outside your LAN:
+A browser passes Cloudflare's checks; an agent or a script (no cookies, no JavaScript, an unusual user agent) is often refused before the request reaches Helium Notes. To tell which refused, send a request from outside your LAN:
 
 ```sh
 curl -si -X POST https://notes.example.com/api/mcp \
-  -H "Authorization: Bearer mk_…" -H "Content-Type: application/json" \
+  -H "Authorization: Bearer hn_…" -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | head -30
 ```
 
 | The answer | Refused by |
 |---|---|
-| A JSON body, `{"error": …}` | Markling: the error says why (a 401 is a missing or wrong token, a 404 the MCP server turned off) |
+| A JSON body, `{"error": …}` | Helium Notes: the error says why (a 401 is a missing or wrong token, a 404 the MCP server turned off) |
 | An HTML page with `server: cloudflare`, maybe `cf-mitigated: challenge`, "Sorry, you have been blocked", error 1010 or 1020 | Cloudflare's bot and security checks |
 | A redirect to `….cloudflareaccess.com`, or a page from Cloudflare Access | Cloudflare Access (Zero Trust) protecting the hostname |
 
-**Bot and security checks.** Let the token routes skip them; Markling itself requires a token there and rate-limits wrong ones:
+**Bot and security checks.** Let the token routes skip them; Helium Notes itself requires a token there and rate-limits wrong ones:
 
 - *Security → WAF → Custom rules* (**enough when a client was refused**): a rule matching `http.request.uri.path eq "/api/mcp"`, action **Skip**, with everything it offers to skip ticked (the remaining custom rules, rate limiting, managed rules, Super Bot Fight Mode where the plan has it, and the other components listed). For the REST API, add `or starts_with(http.request.uri.path, "/api/v1/")`; for signing in with OAuth, `or starts_with(http.request.uri.path, "/.well-known/") or starts_with(http.request.uri.path, "/api/oauth/")` (Cloudflare refused the discovery documents by default).
 - *Rules → Configuration Rules* (only if the rule above is not enough): for the same expression, **Browser Integrity Check** off.
@@ -180,34 +180,34 @@ curl -si -X POST https://notes.example.com/api/mcp \
 
 **Cloudflare Access.** Either of:
 
-- **A service token** (keeps Access in front of everything): *Zero Trust → Access → Service Auth*, create a service token; in the Markling application, a policy with the action **Service Auth** including it. Agents then send two more headers besides Markling's token:
+- **A service token** (keeps Access in front of everything): *Zero Trust → Access → Service Auth*, create a service token; in the Helium Notes application, a policy with the action **Service Auth** including it. Agents then send two more headers besides Helium Notes' token:
 
   ```sh
-  claude mcp add --transport http markling https://notes.example.com/api/mcp \
-    --header "Authorization: Bearer mk_…" \
+  claude mcp add --transport http helium-notes https://notes.example.com/api/mcp \
+    --header "Authorization: Bearer hn_…" \
     --header "CF-Access-Client-Id: …" --header "CF-Access-Client-Secret: …"
   ```
 
   A script on the Claude API cannot send them (its MCP connector sends only the `authorization_token`), nor can a claude.ai connector unless Anthropic approves those header names: use the bypass for them.
-- **A bypass for the token routes**: a second Access application for `notes.example.com/api/mcp` (and `/api/v1` later) with a **Bypass** policy for everyone, so Markling's token is the only lock there. Clients that cannot add those headers need this: claude.ai's connectors (Claude Desktop's and the phone app's too) and the Claude API's MCP connector.
+- **A bypass for the token routes**: a second Access application for `notes.example.com/api/mcp` (and `/api/v1` later) with a **Bypass** policy for everyone, so Helium Notes' token is the only lock there. Clients that cannot add those headers need this: claude.ai's connectors (Claude Desktop's and the phone app's too) and the Claude API's MCP connector.
 
-**The client's address.** Every request reaches Markling from the `cloudflared` connector, which puts the client's address in `X-Forwarded-For`. List the connector in `MARKLING_TRUSTED_PROXIES` (its address, or `172.16.0.0/12` when it runs in a container on the same Docker network; README, "Behind a reverse proxy"). Without it, every agent and device shares one rate limit, so a few wrong tokens from anyone block everyone for a while, and the Account page shows the connector's address as each token's and device's last.
+**The client's address.** Every request reaches Helium Notes from the `cloudflared` connector, which puts the client's address in `X-Forwarded-For`. List the connector in `HELIUM_TRUSTED_PROXIES` (its address, or `172.16.0.0/12` when it runs in a container on the same Docker network; README, "Behind a reverse proxy"). Without it, every agent and device shares one rate limit, so a few wrong tokens from anyone block everyone for a while, and the Account page shows the connector's address as each token's and device's last.
 
 ## Signing in with OAuth
 
-Markling is its own OAuth authorization server, for its one user, while the MCP server is on (off, all of it answers 404):
+Helium Notes is its own OAuth authorization server, for its one user, while the MCP server is on (off, all of it answers 404):
 
-- **Discovery**: an MCP request without a token is answered 401 with `WWW-Authenticate: Bearer resource_metadata="https://notes.example.com/.well-known/oauth-protected-resource/api/mcp"`; that document names Markling as the authorization server, whose metadata is at `/.well-known/oauth-authorization-server`. Both are built on the address the client used (behind a reverse proxy, the host from `X-Forwarded-Host` and the scheme from `X-Forwarded-Proto`, or Cloudflare's `CF-Visitor`), so they work at a LAN address and a public one alike. Every address must be the one the client used, `https://<your-host>`: the log line of each discovery request says which address Markling answered as. If it shows Markling's own address (`https://192.168.1.10:3000`), the proxy forwards to that address without saying the public one: in a Cloudflare Tunnel's settings for the public host name, set **HTTP Host Header** to that name.
+- **Discovery**: an MCP request without a token is answered 401 with `WWW-Authenticate: Bearer resource_metadata="https://notes.example.com/.well-known/oauth-protected-resource/api/mcp"`; that document names Helium Notes as the authorization server, whose metadata is at `/.well-known/oauth-authorization-server`. Both are built on the address the client used (behind a reverse proxy, the host from `X-Forwarded-Host` and the scheme from `X-Forwarded-Proto`, or Cloudflare's `CF-Visitor`), so they work at a LAN address and a public one alike. Every address must be the one the client used, `https://<your-host>`: the log line of each discovery request says which address Helium Notes answered as. If it shows Helium Notes' own address (`https://192.168.1.10:3000`), the proxy forwards to that address without saying the public one: in a Cloudflare Tunnel's settings for the public host name, set **HTTP Host Header** to that name.
 - **Registration**: clients register themselves (Dynamic Client Registration) at `/api/oauth/register`, as public clients with PKCE (one asking for a secret is registered as public all the same, and told so), at most 10 an hour from one address and 50 in all; a registration never allowed is forgotten after a day. Redirect addresses are https, or http on a loopback address (`127.0.0.1`, `localhost`) for local clients such as Claude Code, whose port may change.
 - **Consent**: the app's `/oauth/authorize` page, logged in, with the password asked again. It names the app as it registered and the host it will return to; read only or read and write is chosen there, whatever the app asked. Deny sends the user back with `access_denied`. A request from an app or to an address not registered is shown as an error and never sent back.
-- **Tokens**: `/api/oauth/token` exchanges the code (once, within 5 minutes, with the PKCE verifier) for an access token (`mko_…`, one hour, MCP only) and a refresh token (`mkr_…`). Each refresh replaces both: the old ones stop working, and the connection lasts 90 days from its last use. Revoking it on the Account page, or `markling reset-password`, ends it at once.
+- **Tokens**: `/api/oauth/token` exchanges the code (once, within 5 minutes, with the PKCE verifier) for an access token (`hno_…`, one hour, MCP only) and a refresh token (`hnr_…`). Each refresh replaces both: the old ones stop working, and the connection lasts 90 days from its last use. Revoking it on the Account page, or `helium-notes reset-password`, ends it at once.
 - Clients that publish a Client ID Metadata Document instead of registering are not supported yet: Claude falls back to registering.
-- **When sign-in fails**, the server's log says where: every OAuth request as it arrives (the MCP request without a token that starts it, the discovery documents, registration, token), with the address Markling answered as, and every step after it, is a line starting with `OAuth:` (registered, consent page shown or refused and why, allowed or denied, tokens issued or refused and why), never a secret. With Docker Compose `docker compose logs markling | grep OAuth:`, with `docker run` `docker logs <container> | grep OAuth:`. No `OAuth:` line at all means the request never reached Markling's OAuth code (a proxy or firewall in between, or, before 0.76.2, a browser's cross-site request refused).
+- **When sign-in fails**, the server's log says where: every OAuth request as it arrives (the MCP request without a token that starts it, the discovery documents, registration, token), with the address Helium Notes answered as, and every step after it, is a line starting with `OAuth:` (registered, consent page shown or refused and why, allowed or denied, tokens issued or refused and why), never a secret. With Docker Compose `docker compose logs helium-notes | grep OAuth:`, with `docker run` `docker logs <container> | grep OAuth:`. No `OAuth:` line at all means the request never reached Helium Notes' OAuth code (a proxy or firewall in between, or, before 0.76.2, a browser's cross-site request refused).
 - **Called from other sites**: registration and the token endpoint answer any site (CORS, preflight included), as claude.ai registers from the user's browser; they take no cookie or session, so this opens nothing. The rest of `/api` still refuses requests sent by another site.
 
 ## Security
 
-- Tokens, refresh tokens included, are kept only as SHA-256 hashes, in `/data/.auth/sessions.db`. Revoke one on the Account page; `markling reset-password` revokes them all. Changing the password or logging out other devices does not.
-- Wrong tokens are rate-limited by client address, like logins. Behind a reverse proxy (a Cloudflare Tunnel's connector too: see Behind Cloudflare), set `MARKLING_TRUSTED_PROXIES` to it, or every request looks like the proxy's (one limit for everyone, and its address shown as each token's last).
+- Tokens, refresh tokens included, are kept only as SHA-256 hashes, in `/data/.auth/sessions.db`. Revoke one on the Account page; `helium-notes reset-password` revokes them all. Changing the password or logging out other devices does not.
+- Wrong tokens are rate-limited by client address, like logins. Behind a reverse proxy (a Cloudflare Tunnel's connector too: see Behind Cloudflare), set `HELIUM_TRUSTED_PROXIES` to it, or every request looks like the proxy's (one limit for everyone, and its address shown as each token's last).
 - Requests sent by a web page from another site are refused (`Origin` checked), and a session's cookie never works on `/api/mcp`.
 - Notes can hold text you did not write (pasted pages, shared messages) that tries to steer the agent. The server tells agents to treat notes as data; read-only tokens, and the version check on edits to come, limit what such text could make an agent do. What a cloud agent reads passes through its provider.

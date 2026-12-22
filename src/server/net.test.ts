@@ -34,7 +34,7 @@ describe("parsing", () => {
     expect(parseRange("10.0.0.0/8/1")).toBeNull();
   });
 
-  test("MARKLING_TRUSTED_PROXIES accepts commas and spaces and rejects garbage", () => {
+  test("HELIUM_TRUSTED_PROXIES accepts commas and spaces and rejects garbage", () => {
     expect(parseTrustedProxies(undefined)).toEqual([]);
     expect(parseTrustedProxies("  ")).toEqual([]);
     expect(parseTrustedProxies("172.16.0.0/12, 192.168.1.2 ::1").map((r) => r.text)).toEqual([

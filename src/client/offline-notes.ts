@@ -250,7 +250,7 @@ export function memoryStore(): NoteStore {
 
 // --- IndexedDB ---
 
-export const OFFLINE_DB = "markling-offline";
+export const OFFLINE_DB = "helium-offline";
 const NOTES = "notes";
 const META = "meta";
 const WIDGETS = "widgets";

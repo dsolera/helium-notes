@@ -1,4 +1,4 @@
-// The app icon: the default one bundled with Markling, or the user's own from the data folder.
+// The app icon: the default one bundled with Helium Notes, or the user's own from the data folder.
 // See docs/decisions.md (App icon). `type: "file"` embeds the defaults in the compiled executable.
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";

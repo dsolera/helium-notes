@@ -64,7 +64,7 @@ export function demoBlocks(method: string, path: string): boolean {
 const MAINTAIN_FIRST_MS = 5 * 60 * 1000;
 const MAINTAIN_EVERY_MS = 24 * 60 * 60 * 1000;
 
-/** Internal API used by Markling's own frontend. Not a public, stable interface. */
+/** Internal API used by Helium Notes' own frontend. Not a public, stable interface. */
 export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier = new Notifier(config.dataDir, auth, index), sharingOptions: SharingOptions = {}) {
   const api = new Hono<AuthEnv>().basePath("/api");
 
@@ -115,24 +115,24 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
   const store = new NoteStore(config.dataDir, index, undefined, { log: auth.log });
   // Shared folders (sharing/): made here, as the notes list names them; their routes are below.
   // As for the upkeep timers, the previous API's syncs stop when `bun --hot` makes a new one.
-  const hotSharing = globalThis as { marklingSharing?: Map<string, Sharing> };
-  hotSharing.marklingSharing ??= new Map();
-  hotSharing.marklingSharing.get(config.dataDir)?.stop();
+  const hotSharing = globalThis as { heliumSharing?: Map<string, Sharing> };
+  hotSharing.heliumSharing ??= new Map();
+  hotSharing.heliumSharing.get(config.dataDir)?.stop();
   const sharing = new Sharing(config.dataDir, store, { log: auth.log, ...sharingOptions });
-  hotSharing.marklingSharing.set(config.dataDir, sharing);
+  hotSharing.heliumSharing.set(config.dataDir, sharing);
   api.route("/", notesRoutes(store, () => sharing.folders()));
   api.route("/", historyRoutes(store));
   api.route("/", importRoutes(config.dataDir, index, store.queue, { history: store.history, bin: store.bin, log: auth.log }));
   // History thinned and the bin emptied of what is past its time: soon after start, then daily.
   // In development, `bun --hot` makes the API again on every change: the previous timers go.
-  const hot = globalThis as { marklingUpkeep?: Timer[] };
-  for (const t of hot.marklingUpkeep ?? []) clearTimeout(t);
-  hot.marklingUpkeep = [setTimeout(() => void store.maintain(), MAINTAIN_FIRST_MS).unref(), setInterval(() => void store.maintain(), MAINTAIN_EVERY_MS).unref()];
+  const hot = globalThis as { heliumUpkeep?: Timer[] };
+  for (const t of hot.heliumUpkeep ?? []) clearTimeout(t);
+  hot.heliumUpkeep = [setTimeout(() => void store.maintain(), MAINTAIN_FIRST_MS).unref(), setInterval(() => void store.maintain(), MAINTAIN_EVERY_MS).unref()];
   // A demo is put back to the samples every 30 minutes (demo.ts), in the write queue so no save
   // is cut in half, then the index brought up to date. As the upkeep timers, replaced on `bun --hot`.
-  const hotDemo = globalThis as { marklingDemoReset?: Timer };
-  clearInterval(hotDemo.marklingDemoReset);
-  hotDemo.marklingDemoReset = setInterval(async () => {
+  const hotDemo = globalThis as { heliumDemoReset?: Timer };
+  clearInterval(hotDemo.heliumDemoReset);
+  hotDemo.heliumDemoReset = setInterval(async () => {
     if (!(await isDemo(config.dataDir))) return;
     try {
       await store.queue.run(() => resetDemo(config.dataDir, auth.log));

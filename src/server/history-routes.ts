@@ -113,7 +113,7 @@ export function historyRoutes(store: NoteStore) {
     return done.ok ? c.json({}) : c.json({ error: done.error }, 404);
   });
 
-  /** `POST /api/bin/orphan/restore` with `{path}`: a note removed outside Markling written back from its history. */
+  /** `POST /api/bin/orphan/restore` with `{path}`: a note removed outside Helium Notes written back from its history. */
   r.post("/bin/orphan/restore", async (c) => {
     const body = (await c.req.json().catch(() => null)) as { path?: unknown } | null;
     if (!body || typeof body.path !== "string") return c.json({ error: "invalid_request" }, 400);
@@ -122,7 +122,7 @@ export function historyRoutes(store: NoteStore) {
     return c.json({ error: restored.error }, restored.error === "exists" ? 409 : restored.error === "invalid_path" ? 400 : 404);
   });
 
-  /** `DELETE /api/bin/orphan?path=…`: the history of a note removed outside Markling, deleted for good. */
+  /** `DELETE /api/bin/orphan?path=…`: the history of a note removed outside Helium Notes, deleted for good. */
   r.delete("/bin/orphan", async (c) => {
     const done = await store.deleteOrphan(c.req.query("path") ?? "", requester(c));
     return done.ok ? c.json({}) : c.json({ error: done.error }, done.error === "exists" ? 409 : 404);

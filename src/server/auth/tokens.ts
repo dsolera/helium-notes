@@ -20,10 +20,10 @@ export const TOKEN_INTERFACES: readonly TokenInterface[] = ["mcp", "rest"];
 export type TokenIssue = "manual" | "oauth";
 
 /** The prefix of a token made by hand, so it is recognised in logs and config files. */
-export const MANUAL_PREFIX = "mk_";
+export const MANUAL_PREFIX = "hn_";
 
 /** The prefix of an access token issued through OAuth (oauth.ts). */
-export const OAUTH_PREFIX = "mko_";
+export const OAUTH_PREFIX = "hno_";
 
 /** A token's name is shown on the Account page; enough for "Claude Code on the laptop". */
 export const MAX_TOKEN_NAME_LENGTH = 100;
@@ -34,7 +34,7 @@ export const MAX_TOKENS = 100;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** `last_used_at` is recorded at most this often, not on every request. */
 const TOUCH_INTERVAL_MS = 60 * 1000;
-/** `mk_` and 43 characters of base64url (32 bytes); anything much longer is not a token. */
+/** `hn_` and 43 characters of base64url (32 bytes); anything much longer is not a token. */
 const MAX_TOKEN_LENGTH = 128;
 const MAX_IP_LENGTH = 64;
 
@@ -234,7 +234,7 @@ export class TokenStore {
     return { deleted, narrowed };
   }
 
-  /** Revokes every token (`markling reset-password`). */
+  /** Revokes every token (`helium reset-password`). */
   deleteAll(): number {
     return this.db.query("DELETE FROM tokens").run().changes;
   }

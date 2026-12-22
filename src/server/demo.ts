@@ -1,5 +1,5 @@
 /**
- * A public demo of Markling (Requirements: 56; docs/decisions.md, "A public demo"), turned on by
+ * A public demo of Helium Notes (Requirements: 56; docs/decisions.md, "A public demo"), turned on by
  * `demo.enabled` in config.yaml. Decided once, at startup, before the data folder is set up
  * (index.ts): a demo only ever runs on a data folder it filled with the sample notes itself, so a
  * real one, with someone's notes, is never opened to visitors by a stray line in its config.yaml.
@@ -15,7 +15,7 @@
  * Every DEMO_RESET_MS (30 minutes, fixed), a running demo is put back as it started: notes,
  * templates, history and bin emptied and the samples written again (resetDemo, from api.ts).
  *
- * Asked for by `demo.enabled` in config.yaml, or by the MARKLING_DEMO environment variable, for
+ * Asked for by `demo.enabled` in config.yaml, or by the HELIUM_DEMO environment variable, for
  * hosts where the data folder cannot be prepared beforehand (Cloud Run, temporary storage): it
  * writes `demo.enabled: true` into config.yaml, with the settings the samples use (DEMO_SETTINGS)
  * where the file does not set them, keeping its comments, and only on a folder a demo may take.
@@ -39,9 +39,9 @@ import { TEMPLATES_DIR } from "./templates";
 /** The mark of a data folder a demo filled: a file at its top, saying what it is. */
 export const DEMO_MARKER = ".demo";
 
-const MARKER_TEXT = `This data folder holds a Markling demo (demo.enabled in config.yaml, or
-MARKLING_DEMO): Markling filled it with its sample notes. While this file is
-here, Markling may run it as a demo, open to anyone without a password. Delete
+const MARKER_TEXT = `This data folder holds a Helium Notes demo (demo.enabled in config.yaml, or
+HELIUM_DEMO): Helium Notes filled it with its sample notes. While this file is
+here, Helium Notes may run it as a demo, open to anyone without a password. Delete
 the notes folder to have the samples back at the next start.
 `;
 
@@ -94,7 +94,7 @@ export function moveSampleDates(text: string, today: string): string {
 }
 
 /**
- * What MARKLING_DEMO writes into config.yaml besides `demo.enabled`, where the file does not set
+ * What HELIUM_DEMO writes into config.yaml besides `demo.enabled`, where the file does not set
  * them already: what the samples show (the journal, diagrams, math).
  */
 export const DEMO_SETTINGS: Partial<ConfigValues> = {
@@ -106,7 +106,7 @@ export const DEMO_SETTINGS: Partial<ConfigValues> = {
 /**
  * Whether the server at `dataDir` runs as a demo, deciding it as the header says, and filling the
  * folder with the samples where it should. `inFile`: config.yaml's `demo.enabled`; `fromEnv`:
- * MARKLING_DEMO, which writes the demo's settings into config.yaml first.
+ * HELIUM_DEMO, which writes the demo's settings into config.yaml first.
  */
 export async function startDemo(dataDir: string, asked: { inFile: boolean; fromEnv?: boolean }, log: (message: string) => void = console.log): Promise<boolean> {
   markDemoFolder(dataDir, false);
@@ -115,7 +115,7 @@ export async function startDemo(dataDir: string, asked: { inFile: boolean; fromE
   const notesEmpty = await isEmptyFolder(join(dataDir, NOTES_DIR));
   if (!marked && !notesEmpty) {
     log(
-      `Demo: ${asked.fromEnv ? "MARKLING_DEMO" : "demo.enabled"} is set, but ${dataDir} holds notes the demo did not put there: the demo stays off, and nothing is changed. ` +
+      `Demo: ${asked.fromEnv ? "HELIUM_DEMO" : "demo.enabled"} is set, but ${dataDir} holds notes the demo did not put there: the demo stays off, and nothing is changed. ` +
         "Run a demo on an empty data folder.",
     );
     return false;
@@ -151,7 +151,7 @@ async function fillSamples(dataDir: string): Promise<void> {
 }
 
 /**
- * MARKLING_DEMO: `demo.enabled: true` in config.yaml (written from the commented-out default when
+ * HELIUM_DEMO: `demo.enabled: true` in config.yaml (written from the commented-out default when
  * there is none), and DEMO_SETTINGS where the file does not set them, keeping its comments as the
  * Settings page does (editConfig). Nothing written when all of it is there already.
  */
@@ -166,7 +166,7 @@ async function writeDemoSettings(dataDir: string, log: (message: string) => void
   }
   if (!Object.keys(set).length) return;
   await writeFile(join(dataDir, CONFIG_FILE), editConfig(text, set, []));
-  log(`Demo: MARKLING_DEMO wrote ${Object.keys(set).join(", ")} into ${CONFIG_FILE}`);
+  log(`Demo: HELIUM_DEMO wrote ${Object.keys(set).join(", ")} into ${CONFIG_FILE}`);
 }
 
 async function exists(path: string): Promise<boolean> {

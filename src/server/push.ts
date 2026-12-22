@@ -29,9 +29,9 @@ export const REMINDED_FILE = "reminded";
 
 /**
  * Who runs this server, for the push services (the VAPID `sub` claim, which must be a mailto: or
- * https: address). A generic one: Markling has no address of its user, and needs none.
+ * https: address). A generic one: Helium Notes has no address of its user, and needs none.
  */
-const SUBJECT = "mailto:markling@example.com";
+const SUBJECT = "mailto:helium-notes@example.com";
 /** The tasks named in a notification; the rest are counted. */
 const TASKS_SHOWN = 3;
 /** A task's text in a notification is cut at this length. */

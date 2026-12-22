@@ -52,7 +52,7 @@ let api: ReturnType<typeof createApi>;
 let cookie: string;
 
 beforeEach(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-attach-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-attach-"));
   notes = join(dataDir, "notes");
   await copySamples(notes);
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
@@ -73,7 +73,7 @@ afterEach(async () => {
 function attach(note: string, name: string, body = "bytes", withCookie = true): Promise<Response> {
   return Promise.resolve(
     api.fetch(
-      new Request(`http://markling.test/api/attachment?note=${encodeURIComponent(note)}&name=${encodeURIComponent(name)}`, {
+      new Request(`http://helium.test/api/attachment?note=${encodeURIComponent(note)}&name=${encodeURIComponent(name)}`, {
         method: "POST",
         headers: { "Content-Type": "application/octet-stream", ...(withCookie ? { Cookie: cookie } : {}) },
         body,
@@ -87,7 +87,7 @@ const exists = (path: string) => stat(join(notes, path)).then(() => true, () => 
 
 describe("attaching", () => {
   test("refused past storage.limit (507, with the size used and the limit); notes are still saved", async () => {
-    // Past the smallest limit, 1 MB: a file Markling does not list, counted as the rest.
+    // Past the smallest limit, 1 MB: a file Helium Notes does not list, counted as the rest.
     await writeFile(join(dataDir, "filler.bin"), new Uint8Array(1024 * 1024));
     const used = totalUsage(await storageUsage(dataDir, ignoreTest([])));
     // A limit just above the size now (config.yaml, the next line, counted too), in KB.
@@ -101,12 +101,12 @@ describe("attaching", () => {
     expect(body.used + 4096).toBeGreaterThan(body.limit);
     expect(await exists("Attachments/big.bin")).toBe(false);
     // The Storage page is told the limit.
-    const storage = await api.fetch(new Request("http://markling.test/api/storage", { headers: { Cookie: cookie } }), {});
+    const storage = await api.fetch(new Request("http://helium.test/api/storage", { headers: { Cookie: cookie } }), {});
     expect(((await storage.json()) as { limit: number }).limit).toBe(limitKb * 1024);
     expect((await readdir(join(notes, "Attachments"))).filter((n) => n.startsWith("."))).toEqual([]);
     // Notes are not limited: saved past it, with their history.
     const save = await api.fetch(
-      new Request("http://markling.test/api/note?path=Over%20the%20limit", {
+      new Request("http://helium.test/api/note?path=Over%20the%20limit", {
         method: "PUT",
         headers: { "Content-Type": "application/json", Cookie: cookie },
         body: JSON.stringify({ content: "y".repeat(8192), base: null }),
@@ -175,7 +175,7 @@ describe("attaching", () => {
       },
     });
     const res = await api.fetch(
-      new Request("http://markling.test/api/attachment?note=Fresh/Note&name=a.txt", {
+      new Request("http://helium.test/api/attachment?note=Fresh/Note&name=a.txt", {
         method: "POST",
         headers: { Cookie: cookie, "Content-Type": "application/octet-stream" },
         body,
@@ -213,7 +213,7 @@ describe("refused", () => {
 
   test("too large", async () => {
     const res = await api.fetch(
-      new Request("http://markling.test/api/attachment?note=Welcome&name=big.bin", {
+      new Request("http://helium.test/api/attachment?note=Welcome&name=big.bin", {
         method: "POST",
         headers: { Cookie: cookie, "Content-Length": String(MAX_ATTACHMENT_BYTES + 1) },
         body: "x",
@@ -242,7 +242,7 @@ interface Listed {
 function call(method: string, path: string, body?: unknown): Promise<Response> {
   return Promise.resolve(
     api.fetch(
-      new Request(`http://markling.test${path}`, {
+      new Request(`http://helium.test${path}`, {
         method,
         headers: { "Content-Type": "application/json", Cookie: cookie },
         body: body === undefined ? undefined : JSON.stringify(body),

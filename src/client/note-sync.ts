@@ -9,7 +9,7 @@ import { syncKeptNotes, type ListedNote, type ServerNote } from "./offline-notes
 
 /** How often starts sync again: every navigation is a start. */
 const SYNC_EVERY_MS = 2 * 60_000;
-const LOCK = "markling-note-sync";
+const LOCK = "helium-note-sync";
 
 /** When the last sync started, in ms; 0 when it failed. */
 let synced = 0;

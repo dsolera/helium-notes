@@ -291,13 +291,13 @@ function menuLink(path: string, svg: string, label: string, className?: string):
 }
 
 /**
- * Markling's version, asked of the server once per page load (the public health check), so the
+ * Helium Notes' version, asked of the server once per page load (the public health check), so the
  * client bundle carries nothing from package.json.
  */
 let version: Promise<string | null> | null = null;
 
 /**
- * Help, the last item of the menu, with Markling's version at the end of its row (small and
+ * Help, the last item of the menu, with Helium Notes' version at the end of its row (small and
  * muted, as Due's counts), once known: none offline.
  */
 function helpItem(): HTMLButtonElement {

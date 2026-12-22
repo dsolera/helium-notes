@@ -16,7 +16,7 @@ import type { TaskState } from "../shared/task-state";
 export const INDEX_FILE = ".index.db";
 
 /**
- * Deletes the index files (`markling reindex`). Only deletes, so it is safe to run as any user,
+ * Deletes the index files (`helium reindex`). Only deletes, so it is safe to run as any user,
  * also while the server runs: the server notices at the next search or backlinks request (or
  * re-scan) and rebuilds the index as its own user.
  */
@@ -264,7 +264,7 @@ export interface Backlink {
 }
 
 export interface IndexOptions {
-  /** Watch the notes folder for changes made outside Markling. Default true. */
+  /** Watch the notes folder for changes made outside Helium Notes. Default true. */
   watch?: boolean;
   /** Re-scan this often anyway, in case the watcher missed something. Default 5 minutes; 0 for never. */
   rescanMs?: number;
@@ -278,7 +278,7 @@ export interface IndexOptions {
  * notes and never their source of truth.
  *
  * - Built (or brought up to date) in the background when opened.
- * - Updated at once when Markling saves a note (`update`).
+ * - Updated at once when Helium Notes saves a note (`update`).
  * - Brought up to date after changes made elsewhere: a watcher on the notes folder triggers a
  *   re-scan, and a re-scan also runs every few minutes. A re-scan walks the folder and compares
  *   each file's modification time and size with the index; only changed files are read.
@@ -389,7 +389,7 @@ export class NoteIndex {
   }
 
   /**
-   * Starts rebuilding at once if the index file was deleted (`markling reindex`), rather than
+   * Starts rebuilding at once if the index file was deleted (`helium reindex`), rather than
    * at the next change or periodic re-scan. One `stat` per request.
    */
   private noticeDeleted(): void {
@@ -399,7 +399,7 @@ export class NoteIndex {
   private startWatching(debounceMs: number): void {
     try {
       this.watcher = watch(this.notesDir, { recursive: true }, (_event, filename) => {
-        // Dot files and folders (.git, Markling's own temporary files) and ignored names
+        // Dot files and folders (.git, Helium Notes' own temporary files) and ignored names
         // (config.yaml, as of the last scan) are not notes.
         const name = filename?.toString();
         if (name && name.split(/[/\\]/).some(this.ignored)) return;
@@ -580,7 +580,7 @@ export class NoteIndex {
   }
 
   /**
-   * Indexes one note at once, after Markling has written it (`content` is what was written).
+   * Indexes one note at once, after Helium Notes has written it (`content` is what was written).
    * The watcher's scan that follows finds it up to date.
    */
   async update(path: string, content: string): Promise<void> {

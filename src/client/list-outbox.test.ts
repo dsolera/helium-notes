@@ -19,7 +19,7 @@ const md = createParser();
 const realFetch = globalThis.fetch;
 const NOTE = "# Shop\n\n```list\n- [ ] Milk\n- [ ] Bread\n```\n";
 
-/** A server making list changes as Markling's does: once per id, on the note as it is. */
+/** A server making list changes as Helium Notes' does: once per id, on the note as it is. */
 function fakeServer(content = NOTE) {
   const server = { content, made: new Set<string>(), down: false, refuse: 0, bodies: [] as { ops: Record<string, unknown>[] }[] };
   globalThis.fetch = (async (_: unknown, init: RequestInit) => {

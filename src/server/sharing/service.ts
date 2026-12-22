@@ -6,9 +6,9 @@
  *   other side to accept, so it can reach it again): every POLL_MS, and DEBOUNCE_MS after a
  *   change in the folder here, or when the other side asks (a nudge).
  * - The other side (passive) answers, and after a change in its folder asks the driver to sync,
- *   when it can reach it; when it cannot (a Markling at home behind a router), the driver's
+ *   when it can reach it; when it cannot (a Helium Notes at home behind a router), the driver's
  *   regular syncs pick the change up.
- * - Markling's own renames in a shared folder are kept for each link until the other side made
+ * - Helium Notes' own renames in a shared folder are kept for each link until the other side made
  *   them too (store.ts); those made by a sync are not.
  * - A shared folder is never removed for being empty (note-files.ts, keepFolders).
  * - Nothing runs while `sharing.enabled` is off.
@@ -32,7 +32,7 @@ const QUIET_AFTER_PEER_MS = 10_000;
 /** How long an invitation can be accepted. */
 export const INVITATION_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
-/** What an invitation holds, as `markling-share:` and base64url JSON. */
+/** What an invitation holds, as `helium-share:` and base64url JSON. */
 export interface Invitation {
   /** The inviting instance's address. */
   url: string;
@@ -44,7 +44,7 @@ export interface Invitation {
   name: string;
 }
 
-const INVITATION_PREFIX = "markling-share:";
+const INVITATION_PREFIX = "helium-share:";
 
 export function encodeInvitation(inv: Invitation): string {
   return INVITATION_PREFIX + Buffer.from(JSON.stringify({ v: 1, u: inv.url, s: inv.share, k: inv.secret, n: inv.name })).toString("base64url");
@@ -137,9 +137,9 @@ export class Sharing {
   private addressName(): string {
     const row = this.store.db.query<{ value: string }, []>("SELECT value FROM instance WHERE key = 'url'").get();
     try {
-      return row ? new URL(row.value).host : "Markling";
+      return row ? new URL(row.value).host : "Helium Notes";
     } catch {
-      return "Markling";
+      return "Helium Notes";
     }
   }
 
@@ -226,7 +226,7 @@ export class Sharing {
     }
   }
 
-  /** A rename Markling made: kept for each link of the share it happened in, unless a sync made it. */
+  /** A rename Helium Notes made: kept for each link of the share it happened in, unless a sync made it. */
   private renamed(kind: "note" | "file", from: string, to: string, source: { key: string; name: string }): void {
     if (isShareSource(source)) return;
     const ext = kind === "note" ? NOTE_EXT : "";

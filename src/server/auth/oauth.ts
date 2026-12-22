@@ -1,5 +1,5 @@
 /**
- * OAuth for agent access (Requirements: 42; decisions.md, "Agent access through MCP"): Markling is
+ * OAuth for agent access (Requirements: 42; decisions.md, "Agent access through MCP"): Helium Notes is
  * the authorization server for its one user, so a connector added on claude.ai (or any MCP client
  * that speaks OAuth) can sign in without a token copied by hand. Only while `mcp.enabled` is on;
  * everything here answers 404 otherwise. Tokens it issues work on `/api/mcp` only.
@@ -55,10 +55,10 @@ async function mcpEnabled(dataDir: string): Promise<boolean> {
 }
 
 /**
- * Markling's address as the client sees it: the host from `X-Forwarded-Host` behind a reverse
- * proxy that forwards to Markling's own address (a Cloudflare Tunnel to `192.168.1.10:3000` sends
+ * Helium Notes' address as the client sees it: the host from `X-Forwarded-Host` behind a reverse
+ * proxy that forwards to Helium Notes' own address (a Cloudflare Tunnel to `192.168.1.10:3000` sends
  * that as `Host`), else from the request, as the same-site check reads it (auth/routes.ts); the
- * scheme from what the reverse proxy in front says (it speaks plain HTTP to Markling): `X-Forwarded-Proto`, or
+ * scheme from what the reverse proxy in front says (it speaks plain HTTP to Helium Notes): `X-Forwarded-Proto`, or
  * Cloudflare's `CF-Visitor` (`{"scheme":"https"}`), which a Cloudflare Tunnel sends when the
  * other may be missing. The issuer, the MCP resource and every endpoint in the metadata are built
  * on it, so they match the address the client used: an `http://` one where the client used
@@ -216,7 +216,7 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
     const ip = c.env?.ip ?? "unknown";
     const recent = (registrations.get(ip) ?? []).filter((t) => t > now() - 60 * 60 * 1000);
     if (recent.length >= REGISTRATIONS_PER_HOUR) {
-      note(`registration refused from ${ip}: too many in an hour (is the proxy in MARKLING_TRUSTED_PROXIES?)`);
+      note(`registration refused from ${ip}: too many in an hour (is the proxy in HELIUM_TRUSTED_PROXIES?)`);
       return oauthError(c, "too_many_requests", "Too many registrations from this address; try again later", 429);
     }
     registrations.set(ip, [...recent, now()]);
@@ -236,7 +236,7 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
     const client = auth.oauth.register(name, uris as string[]);
     if (!client) {
       note("registration refused: 50 apps registered already");
-      return oauthError(c, "temporarily_unavailable", "Too many apps are registered; revoke some in Markling first", 400);
+      return oauthError(c, "temporarily_unavailable", "Too many apps are registered; revoke some in Helium Notes first", 400);
     }
     note(`registered "${name}" (${client.id}), returning to ${(uris as string[]).map((u) => new URL(u).host).join(", ")}; it asked for ${JSON.stringify(body.token_endpoint_auth_method ?? "none")}, answered "none"`);
     return c.json(
@@ -331,7 +331,7 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
     if (!client) return fail("invalid_client", "Unknown client_id");
     const origin = publicOrigin(c.req.raw);
     const resource = str("resource");
-    if (resource !== undefined && canonical(resource) !== canonical(mcpResource(origin))) return fail("invalid_target", "Tokens here are for this Markling's MCP server only");
+    if (resource !== undefined && canonical(resource) !== canonical(mcpResource(origin))) return fail("invalid_target", "Tokens here are for this Helium Notes' MCP server only");
 
     if (str("grant_type") === "authorization_code") {
       const code = str("code");
@@ -413,7 +413,7 @@ export function wellKnownRoutes(dataDir: string, log: (message: string) => void 
         authorization_servers: [origin],
         scopes_supported: SCOPES,
         bearer_methods_supported: ["header"],
-        resource_name: "Markling",
+        resource_name: "Helium Notes",
       },
       200,
       headers,

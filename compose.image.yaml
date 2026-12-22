@@ -1,4 +1,4 @@
-# Runs the Markling image (production or staging). The same setup as the
+# Runs the Helium Notes image (production or staging). The same setup as the
 # `docker run` command in README.md: keep the two in sync.
 #
 #   docker compose -f compose.image.yaml up -d
@@ -10,35 +10,35 @@
 #   docker compose -f compose.image.yaml pull
 #   docker compose -f compose.image.yaml up -d
 #
-#   MARKLING_IMAGE      image to run          (default: the published image,
-#                       ghcr.io/dsolera/markling:latest; a version such as
-#                       ghcr.io/dsolera/markling:0.129.0 to update only by
-#                       hand, or markling:latest for one built locally)
-#   MARKLING_HOST_PORT  port on the host      (default: 3000)
-#   MARKLING_DATA       data folder on host   (default: ./data)
+#   HELIUM_IMAGE        image to run          (default: the published image,
+#                       ghcr.io/dsolera/helium-notes:latest; a version such as
+#                       ghcr.io/dsolera/helium-notes:0.131.0 to update only by
+#                       hand, or helium-notes:latest for one built locally)
+#   HELIUM_HOST_PORT    port on the host      (default: 3000)
+#   HELIUM_DATA         data folder on host   (default: ./data)
 #   PUID / PGID         owner of the files    (default: 1000)
-#   MARKLING_TRUSTED_PROXIES  reverse proxies allowed to set X-Forwarded-For,
+#   HELIUM_TRUSTED_PROXIES  reverse proxies allowed to set X-Forwarded-For,
 #                       e.g. 172.16.0.0/12    (default: none, see README.md)
 #   TZ                  time zone, e.g. Europe/Rome: what "today" means in
 #                       searches              (default: UTC)
-#   MARKLING_DEMO       true: a public demo, its settings written into
+#   HELIUM_DEMO         true: a public demo, its settings written into
 #                       config.yaml at startup; only on an empty data
 #                       folder or a demo's (default: false, see README.md)
 
 # Own project name, so it can run next to the development compose.yaml.
-name: markling
+name: helium-notes
 
 services:
-  markling:
-    image: ${MARKLING_IMAGE:-ghcr.io/dsolera/markling:latest}
+  helium-notes:
+    image: ${HELIUM_IMAGE:-ghcr.io/dsolera/helium-notes:latest}
     restart: unless-stopped
     environment:
       PUID: ${PUID:-1000}
       PGID: ${PGID:-1000}
-      MARKLING_TRUSTED_PROXIES: ${MARKLING_TRUSTED_PROXIES:-}
+      HELIUM_TRUSTED_PROXIES: ${HELIUM_TRUSTED_PROXIES:-}
       TZ: ${TZ:-UTC}
-      MARKLING_DEMO: ${MARKLING_DEMO:-false}
+      HELIUM_DEMO: ${HELIUM_DEMO:-false}
     ports:
-      - "${MARKLING_HOST_PORT:-3000}:3000"
+      - "${HELIUM_HOST_PORT:-3000}:3000"
     volumes:
-      - ${MARKLING_DATA:-./data}:/data
+      - ${HELIUM_DATA:-./data}:/data

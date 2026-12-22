@@ -63,14 +63,14 @@ export function attachmentsLabel(missing: number): string {
 }
 
 /** The last counts, kept for this tab so the dot does not flicker between pages; wiped with the rest (wipe.ts). */
-const KEY = "markling.due";
+const KEY = "helium.due";
 
 let counts: DueCounts | null = null;
 /** Files notes link to that are not there; not tied to a day. */
 let missing = 0;
 /** The device's date the counts are for: on another day, they are stale. */
 let countedOn: string | null = null;
-let pageTitle = "Markling";
+let pageTitle = "Helium Notes";
 
 try {
   const saved = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as { date: string; overdue: number; today: number; missing?: number } | null;

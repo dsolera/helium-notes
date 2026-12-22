@@ -1,8 +1,8 @@
 # REST API
 
-Markling has a REST API at `/api/v1`, for scripts, phone shortcuts and anything that cannot speak MCP (AI agents: [mcp.md](mcp.md)). It reads, creates, changes, renames and deletes notes and attachments, searches with the full query syntax, and adds to a note or to today's journal entry. Every change goes through the same queue as the app's saves, and a change never overwrites a newer version.
+Helium Notes has a REST API at `/api/v1`, for scripts, phone shortcuts and anything that cannot speak MCP (AI agents: [mcp.md](mcp.md)). It reads, creates, changes, renames and deletes notes and attachments, searches with the full query syntax, and adds to a note or to today's journal entry. Every change goes through the same queue as the app's saves, and a change never overwrites a newer version.
 
-`v1` only grows: fields, routes and parameters may be added; anything that would break a client (a field removed or renamed, a meaning changed) waits for `/api/v2`. `/api/health` reports Markling's version.
+`v1` only grows: fields, routes and parameters may be added; anything that would break a client (a field removed or renamed, a meaning changed) waits for `/api/v2`. `/api/health` reports Helium Notes' version.
 
 ## Turn it on
 
@@ -15,15 +15,15 @@ Markling has a REST API at `/api/v1`, for scripts, phone shortcuts and anything 
 
    While it is off, every `/api/v1` path answers 404, as if it did not exist. Turning it off on the Settings page asks first, then revokes its tokens (a token made for the MCP server too keeps working there); turning it off in the file only suspends them.
 
-2. **Account** → Agents and API access → **New…**: a name, the access (read only allows `GET` only; read and write allows everything, deleting included), **Works with: REST API** (shown when the MCP server is on too), an expiry, and your password. Copy the token (`mk_…`): it is shown once.
+2. **Account** → Agents and API access → **New…**: a name, the access (read only allows `GET` only; read and write allows everything, deleting included), **Works with: REST API** (shown when the MCP server is on too), an expiry, and your password. Copy the token (`hn_…`): it is shown once.
 
-Every request sends it: `Authorization: Bearer mk_…`. Logging in to the app does not open `/api/v1`, and a token does not open the app. Behind Cloudflare, see [mcp.md](mcp.md), "Behind Cloudflare" (add `/api/v1/` to the rule there if scripts are refused).
+Every request sends it: `Authorization: Bearer hn_…`. Logging in to the app does not open `/api/v1`, and a token does not open the app. Behind Cloudflare, see [mcp.md](mcp.md), "Behind Cloudflare" (add `/api/v1/` to the rule there if scripts are refused).
 
 The examples below use:
 
 ```sh
 M=https://notes.example.com/api/v1
-T="Authorization: Bearer mk_…"
+T="Authorization: Bearer hn_…"
 ```
 
 ## Conventions

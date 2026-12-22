@@ -9,7 +9,7 @@ import { readCookie, writeCookie } from "./device-cookie";
 
 export type Theme = "system" | "light" | "dark";
 
-const COOKIE = "markling-theme";
+const COOKIE = "helium-theme";
 /**
  * The top bar's colour (--bar-bg, in the palette in use) in the light or the dark theme, for the
  * browser's own toolbar on phones: read through an element of that colour scheme.

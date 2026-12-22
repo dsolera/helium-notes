@@ -1,6 +1,6 @@
 {
-  "name": "markling",
-  "version": "0.130.1",
+  "name": "helium-notes",
+  "version": "0.131.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -8,7 +8,7 @@
     "dev": "bun --hot src/server/index.ts",
     "start": "bun src/server/index.ts",
     "typecheck": "tsc --noEmit",
-    "build": "bun build --compile --minify --splitting --sourcemap src/server/index.ts --outfile dist/markling",
+    "build": "bun build --compile --minify --splitting --sourcemap src/server/index.ts --outfile dist/helium-notes",
     "test": "bun test --timeout 30000",
     "reset-password": "bun src/server/index.ts reset-password",
     "reindex": "bun src/server/index.ts reindex"

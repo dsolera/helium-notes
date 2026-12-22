@@ -150,7 +150,7 @@ export function restoreError(err: unknown): string {
   return err instanceof ApiError && err.code === "not_found" ? t("restore.gone") : errorMessage(err);
 }
 
-/** Writes back a note removed outside Markling, from its history. Answers its path. */
+/** Writes back a note removed outside Helium Notes, from its history. Answers its path. */
 export async function restoreOrphan(path: string): Promise<string> {
   const { path: restored } = await api<{ path: string }>("POST", "/api/bin/orphan/restore", { path });
   return restored;

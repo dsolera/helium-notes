@@ -220,7 +220,7 @@ export { defaultNoteName };
 
 /**
  * Why a name is taken, naming the note there as it is spelt: it may differ from the name typed
- * only in case (`Plan` for `plan`), which Markling counts as the same name.
+ * only in case (`Plan` for `plan`), which Helium Notes counts as the same name.
  */
 export function takenMessage(existing: string): string {
   const slash = existing.lastIndexOf("/");

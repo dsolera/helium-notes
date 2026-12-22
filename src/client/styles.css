@@ -532,7 +532,7 @@ html:has(.menu:popover-open) {
   background: var(--surface);
 }
 
-/* Markling's version, at the end of Help's row (the menu's last): information, small and muted. */
+/* Helium Notes' version, at the end of Help's row (the menu's last): information, small and muted. */
 .menu-version {
   margin-left: auto;
   padding-left: 0.75rem;
@@ -4414,7 +4414,7 @@ button.icon-only {
   white-space: nowrap;
 }
 
-/* A Markling download's history and bin, ticked to be added. */
+/* A Helium Notes download's history and bin, ticked to be added. */
 .import-extras {
   margin-bottom: 0.75rem;
 }

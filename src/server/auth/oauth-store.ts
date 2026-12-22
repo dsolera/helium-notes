@@ -32,7 +32,7 @@ export const OAUTH_TABLES = `
 `;
 
 /** A refresh token's prefix, so it is recognised in logs. */
-export const REFRESH_PREFIX = "mkr_";
+export const REFRESH_PREFIX = "hnr_";
 
 /** A refresh token lasts this long from its last use: a connection used once a quarter stays. */
 export const REFRESH_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;
@@ -183,7 +183,7 @@ export class OAuthStore {
     return this.db.query("DELETE FROM oauth_grants WHERE id = $id").run({ id }).changes > 0;
   }
 
-  /** Everything OAuth holds, for `markling reset-password`. */
+  /** Everything OAuth holds, for `helium reset-password`. */
   deleteAll(): void {
     this.db.exec("DELETE FROM oauth_grants; DELETE FROM oauth_clients;");
   }

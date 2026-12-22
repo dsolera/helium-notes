@@ -10,7 +10,7 @@ export type SaveState = "saved" | "pending" | "saving" | "offline" | "conflict" 
 export interface Conflict {
   version: string | null;
   content: string | null;
-  /** Gone because it was renamed or moved in Markling: its path now. */
+  /** Gone because it was renamed or moved in Helium Notes: its path now. */
   renamed?: string;
 }
 

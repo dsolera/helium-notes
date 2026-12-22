@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 /**
- * The service worker (Requirements: 31): makes Markling installable and lets the installed app
+ * The service worker (Requirements: 31): makes Helium Notes installable and lets the installed app
  * open without a connection, and shows the notifications of tasks due (Requirements: 21, push.ts).
  * See docs/decisions.md, "Installable app (PWA)" and "Notifications of tasks due".
  *
@@ -9,14 +9,14 @@
  * attachments and everything else from the data folder stay behind the session check.
  *
  * Served by the server as `/sw.js` (src/server/pwa.ts), which writes this function's source into
- * the script and calls it with the service worker's global scope, Markling's version and the
+ * the script and calls it with the service worker's global scope, Helium Notes' version and the
  * files to keep that the page does not name (the default font, loaded by the code; another font
  * in use is kept when first loaded, then carried into each new version's cache). So it must stay
  * self-contained: no imports, and nothing from outside the function body.
  */
 export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string, extraFiles: string[] = []): void {
   /** One cache per version: a new version starts afresh and the old cache is deleted. */
-  const CACHE = `markling-${version}`;
+  const CACHE = `helium-${version}`;
   /** Every page address serves the same shell; it is kept under this key. */
   const SHELL = "/";
   /** How long to wait for a server that does not answer before using the copy kept. */
@@ -55,7 +55,7 @@ export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string, ext
         // The fonts an earlier version kept (another font chosen in Settings): kept again, so the
         // app still opens offline in that font after an update, without keeping every font.
         for (const name of await caches.keys()) {
-          if (!name.startsWith("markling-") || name === CACHE) continue;
+          if (!name.startsWith("helium-") || name === CACHE) continue;
           for (const old of await (await caches.open(name)).keys()) {
             const url = new URL(old.url);
             if (url.pathname.startsWith("/fonts/")) queue.push(url);
@@ -86,7 +86,7 @@ export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string, ext
     event.waitUntil(
       (async () => {
         for (const name of await caches.keys()) {
-          if (name.startsWith("markling-") && name !== CACHE) await caches.delete(name);
+          if (name.startsWith("helium-") && name !== CACHE) await caches.delete(name);
         }
         await sw.clients.claim();
       })(),
@@ -180,7 +180,7 @@ export function serviceWorker(sw: ServiceWorkerGlobalScope, version: string, ext
    * badge left as it is.
    */
   sw.addEventListener("push", (event) => {
-    let message: { title: string; body: string; url: string; count?: number; tag?: string } = { title: "Markling", body: "", url: "/" };
+    let message: { title: string; body: string; url: string; count?: number; tag?: string } = { title: "Helium Notes", body: "", url: "/" };
     try {
       message = { ...message, ...(event.data?.json() as Partial<typeof message>) };
     } catch {

@@ -29,7 +29,7 @@ const MAX_NAME = 120;
 /**
  * A safe file name from the name the browser sent: its last segment (no folders), without
  * control characters and the characters Windows and SMB shares refuse (`<>:"|?*`, replaced with
- * `-`), without leading dots (hidden from Markling) or trailing dots and spaces, shortened to
+ * `-`), without leading dots (hidden from Helium Notes) or trailing dots and spaces, shortened to
  * MAX_NAME characters keeping the extension. Null when nothing usable is left.
  */
 export function attachmentName(raw: string): string | null {

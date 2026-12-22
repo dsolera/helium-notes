@@ -1,6 +1,6 @@
 /**
  * `GET /api/export`: the whole data folder as a ZIP file, from the Storage page (Requirements:
- * 39), to keep a copy or move Markling elsewhere. Streamed (zip.ts): it never sits in memory or
+ * 39), to keep a copy or move Helium Notes elsewhere. Streamed (zip.ts): it never sits in memory or
  * on disk, so it works on a small host and for a large folder.
  *
  * Left out: the search index, rebuilt from the notes at the next start without it, and which a
@@ -60,13 +60,13 @@ export async function exportFiles(dataDir: string, options: ExportOptions = {}):
 }
 
 /**
- * `markling-2026-12-03-0915.zip`: the server's local date and time, to the minute; `-full` with
+ * `helium-notes-2026-12-03-0915.zip`: the server's local date and time, to the minute; `-full` with
  * the history and the bin, `-history` or `-bin` with one of them.
  */
 export function exportFileName(now: Date, options: ExportOptions = {}): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   const extra = options.history && options.bin ? "-full" : options.history ? "-history" : options.bin ? "-bin" : "";
-  return `markling-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${extra}.zip`;
+  return `helium-notes-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${extra}.zip`;
 }
 
 export function exportRoutes(dataDir: string, log: (message: string) => void = () => {}) {

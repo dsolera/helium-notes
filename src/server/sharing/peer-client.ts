@@ -1,7 +1,7 @@
 /**
  * Calls to the other side of a share (Requirements: 55): its `/api/share/v1` routes
  * (peer-routes.ts), with the key this side was given (`Authorization: Bearer`), and who made the
- * changes sent (`X-Markling-Origin`: an instance's id and name, so history on the other side names
+ * changes sent (`X-Helium-Origin`: an instance's id and name, so history on the other side names
  * the instance where the change was made, even when it comes through another one).
  */
 import type { PendingRename } from "./store";
@@ -41,7 +41,7 @@ export class PeerError extends Error {
   }
 }
 
-export const ORIGIN_HEADER = "X-Markling-Origin";
+export const ORIGIN_HEADER = "X-Helium-Origin";
 
 export const encodeOrigin = (origin: Origin) => `${origin.id};${encodeURIComponent(origin.name)}`;
 

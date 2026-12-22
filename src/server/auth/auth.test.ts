@@ -28,7 +28,7 @@ let app: ReturnType<typeof createApi>;
 const config: Config = { port: 3000, host: "127.0.0.1", dataDir: "", dev: true, version: "test", trustedProxies: [] };
 
 beforeEach(async () => {
-  dataDir = await mkdtemp(join(tmpdir(), "markling-auth-"));
+  dataDir = await mkdtemp(join(tmpdir(), "helium-auth-"));
   logs = [];
   clock = Date.UTC(2026, 10, 25);
   index = new NoteIndex(dataDir, { watch: false, rescanMs: 0, log: () => {} });
@@ -59,7 +59,7 @@ async function call(
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.cookie) headers.Cookie = options.cookie;
   const res = await app.fetch(
-    new Request(`http://markling.test${path}`, {
+    new Request(`http://helium.test${path}`, {
       method,
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
@@ -67,7 +67,7 @@ async function call(
     { ip: options.ip ?? "192.0.2.1" },
   );
   const setCookie = res.headers.get("set-cookie");
-  const match = setCookie?.match(/^(markling_session=[^;]*)/);
+  const match = setCookie?.match(/^(helium_session=[^;]*)/);
   return {
     status: res.status,
     body: (await res.json().catch(() => ({}))) as Record<string, unknown>,
@@ -341,7 +341,7 @@ describe("the log", () => {
     const deleted = await call("DELETE", "/api/note?path=Garden%20plan", { cookie, body: { base: note.body.version } });
     expect(deleted.status).toBe(200);
     expect((await call("DELETE", `/api/bin?id=${encodeURIComponent(deleted.body.bin as string)}`, { cookie })).status).toBe(200);
-    const res = await app.fetch(new Request("http://markling.test/api/export", { headers: { Cookie: cookie, "User-Agent": PHONE_UA } }), { ip: "192.0.2.1" });
+    const res = await app.fetch(new Request("http://helium.test/api/export", { headers: { Cookie: cookie, "User-Agent": PHONE_UA } }), { ip: "192.0.2.1" });
     expect(res.status).toBe(200);
     await res.arrayBuffer();
     const text = logs.join("\n");
