@@ -122,23 +122,25 @@ export function validPalette(value: unknown): Palette | null {
 }
 
 /**
- * The bundled fonts, the default first: members of the Monaspace family, which share their
- * metrics and OpenType features, so any one can replace another (Requirements: 53; fonts.ts).
+ * The bundled fonts, the default first (Requirements: 53; fonts.ts): two of the Monaspace family,
+ * then two from outside it, with their own metrics and OpenType features (styles.css).
  */
-export const FONTS = ["argon", "neon", "xenon"] as const;
+export const FONTS = ["argon", "neon", "fantasque", "maple"] as const;
 export type FontName = (typeof FONTS)[number];
 
 /** Each font's name on the Settings page, the default saying so (the names are the fonts', never translated). */
-export const fontName = (f: FontName) => (f === "argon" ? t("config.font.default", { name: "Argon" }) : f === "neon" ? "Neon" : "Xenon");
+export const fontName = (f: FontName) =>
+  f === "argon" ? t("config.font.default", { name: "Argon" }) : { neon: "Neon", fantasque: "Fantasque", maple: "Maple" }[f];
 
 /** A font's family name, as its files declare it: `Monaspace Argon`. */
-export const fontFamily = (font: FontName) => `Monaspace ${font[0]!.toUpperCase()}${font.slice(1)}`;
+export const fontFamily = (font: FontName) =>
+  ({ argon: "Monaspace Argon", neon: "Monaspace Neon", fantasque: "Fantasque Sans Mono", maple: "Maple Mono" })[font];
 
-/** A font's name, any case, with or without "Monaspace" (`Monaspace Xenon`), or null when it is not bundled. */
+/** A font's name, any case, short or in full (`neon`, `Monaspace Neon`), or null when it is not bundled. */
 export function validFont(value: unknown): FontName | null {
   if (typeof value !== "string") return null;
-  const name = value.trim().toLowerCase().replace(/^monaspace\s+/, "");
-  return (FONTS as readonly string[]).includes(name) ? (name as FontName) : null;
+  const name = value.trim().toLowerCase().replace(/\s+/g, " ");
+  return FONTS.find((f) => name === f || name === fontFamily(f).toLowerCase()) ?? null;
 }
 
 /** A folder inside the notes folder, or null: no hidden, empty, `.` or `..` segments. */
@@ -212,8 +214,8 @@ const appearancePalette: ConfigOption<"appearance.palette"> = {
 # palette: the colours, each with a light and a dark version. slate (the
 # default): cool greys and a steel blue; grey: neutral greys; paper: a warm
 # off-white page and sepia.
-# font: the one font, a Monaspace typeface. argon (the default): humanist and
-# warm; neon: neo-grotesque; xenon: slab serif.
+# font: the one font. argon (the default): humanist and warm; neon:
+# neo-grotesque; fantasque: narrow and quirky; maple: round and soft.
 # language: the language of the interface, as a language tag: en (the
 # default) or en-GB, for instance. Dates and numbers in local form follow it.
 # Tags, attributes, searches and the rest of the syntax stay in English.
@@ -224,7 +226,7 @@ const appearancePalette: ConfigOption<"appearance.palette"> = {
 # local: the language's own form, such as 1.234,5 or 1,234.5.
 #appearance:
 #  palette: paper
-#  font: xenon
+#  font: neon
 #  language: en-GB
 #  dates: local
 #  numbers: local

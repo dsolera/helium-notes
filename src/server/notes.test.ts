@@ -566,9 +566,18 @@ describe("journal", () => {
     await withConfig("appearance:\n  palette: plaid\n", async () => {
       expect((await journal()).palette).toBe("slate");
     });
-    // The font (appearance.font), with or without Monaspace; one not bundled is the default.
-    await withConfig("appearance:\n  font: Monaspace Xenon\n", async () => {
-      expect((await journal()).font).toBe("xenon");
+    // The font (appearance.font), short or in full; one not bundled is the default.
+    await withConfig("appearance:\n  font: Monaspace Neon\n", async () => {
+      expect((await journal()).font).toBe("neon");
+    });
+    await withConfig("appearance:\n  font: Fantasque Sans Mono\n", async () => {
+      expect((await journal()).font).toBe("fantasque");
+    });
+    await withConfig("appearance:\n  font: maple\n", async () => {
+      expect((await journal()).font).toBe("maple");
+    });
+    await withConfig("appearance:\n  font: xenon\n", async () => {
+      expect((await journal()).font).toBe("argon");
     });
     await withConfig("appearance:\n  font: radon\n", async () => {
       expect((await journal()).font).toBe("argon");

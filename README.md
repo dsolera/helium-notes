@@ -609,10 +609,10 @@ A very large download (over 65 535 files or 4 GB) is a ZIP64 file, which current
   ```yaml
   appearance:
     palette: paper   # slate, grey or paper
-    font: xenon      # argon, neon or xenon
+    font: neon       # argon, neon, fantasque or maple
   ```
 
-* **Font**: **Argon** (the default: humanist and warm), **Neon** (neo-grotesque), or **Xenon** (slab serif, bookish), all of the [Monaspace](https://monaspace.githubnext.com/) family, so notes keep their layout and ligatures in each. Like the palette, the same on every device (`font: xenon` under `appearance:`); each device downloads only the font in use.
+* **Font**: **Argon** (the default: humanist and warm) or **Neon** (neo-grotesque), both of the [Monaspace](https://monaspace.githubnext.com/) family; **Fantasque** ([Fantasque Sans Mono](https://github.com/belluzj/fantasque-sans): narrow and quirky) or **Maple** ([Maple Mono](https://github.com/subframe7536/maple-font): round and soft). All have ligatures; lines break in the same places in Argon and Neon, elsewhere in the other two, whose letters are narrower. Maple draws a few words in square brackets and capitals, such as `[TODO]` and `[INFO]`, as badges; the note itself is unchanged. Like the palette, the same on every device (`font: neon` under `appearance:`); each device downloads only the font in use.
 
 * **Language**: the language of the interface (menus, dialogs, messages, Help, notifications), the same on every device: `language: en` under `appearance:`, a language tag such as `en`, `en-GB`, `de`, `es`, `fr` or `it`: English (the default), German, Spanish, French or Italian. Tags, attributes, searches, widget settings and the rest of the syntax stay as they are, in English, whatever the language. Local dates and numbers follow the language's tag.
 
@@ -788,7 +788,7 @@ docker run -d --name markling ... markling:latest    # as in Run Markling
 
 ```
 src/server/     Bun + Hono server: API, files, index
-src/client/     Frontend, bundled by Bun (fonts/: bundled Monaspace Argon, Neon, Xenon)
+src/client/     Frontend, bundled by Bun (fonts/: bundled Monaspace Argon and Neon, Fantasque Sans Mono, Maple Mono)
 src/shared/     Used by both: note paths and link resolution, the Markdown parser, the query parser
 docker/         Container entrypoint
 docs/           Development environment, design decisions, known issues, distilled versions of the large docs
@@ -806,4 +806,4 @@ LICENSE         MIT license
 
 Markling is released under the [MIT license](LICENSE), copyright (c) 2026 Dario Solera.
 
-What it bundles keeps its own license: the Monaspace fonts by GitHub Next, under the SIL Open Font License 1.1 ([src/client/fonts/OFL.txt](src/client/fonts/OFL.txt)); the icons of [Font Awesome Free](https://fontawesome.com) by Fonticons, Inc., under CC BY 4.0 (icons), the SIL Open Font License 1.1 (fonts) and MIT (code), as stated in its [license](https://fontawesome.com/license/free); and the npm packages listed in [package.json](package.json), each under the license in its own package.
+What it bundles keeps its own license: the Monaspace fonts by GitHub Next, under the SIL Open Font License 1.1 ([src/client/fonts/OFL.txt](src/client/fonts/OFL.txt)); Fantasque Sans Mono by Jany Belluz ([OFL-Fantasque.txt](src/client/fonts/OFL-Fantasque.txt)) and Maple Mono by the Maple Mono Project Authors ([OFL-Maple.txt](src/client/fonts/OFL-Maple.txt)), under the same license; the icons of [Font Awesome Free](https://fontawesome.com) by Fonticons, Inc., under CC BY 4.0 (icons), the SIL Open Font License 1.1 (fonts) and MIT (code), as stated in its [license](https://fontawesome.com/license/free); and the npm packages listed in [package.json](package.json), each under the license in its own package.

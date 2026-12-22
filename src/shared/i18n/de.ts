@@ -103,7 +103,7 @@ const de: Translation = {
   "settings.reset": "Zurücksetzen",
   "settings.invalidFile": "Die Einstellungsdatei im Datenordner ist nicht lesbar, daher gelten die Standardwerte, und hier kann nichts gespeichert werden, bis sie von Hand korrigiert ist: {error}",
   "settings.paletteHint": "Die Farben, auf jedem Gerät, hell und dunkel: die kühlen Grautöne von Schiefer, neutrales Grau oder warmes Papier.",
-  "settings.fontHint": "Die eine Schrift, auf jedem Gerät: humanistische Argon, neo-groteske Neon oder Xenon mit Serifen.",
+  "settings.fontHint": "Die eine Schrift, auf jedem Gerät: humanistische Argon, neo-groteske Neon, schmale und eigenwillige Fantasque oder runde und weiche Maple.",
   "settings.datesIso": "ISO (Standard)",
   "settings.numbersPlain": "Einfach (Standard)",
   "settings.local": "Lokal",

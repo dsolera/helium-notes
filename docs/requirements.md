@@ -344,12 +344,12 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 
 ### Appearance
 
-*Built (0.108.0; fonts 0.109.0). The design is in [decisions.md](decisions.md), "Palettes and text size" and "A choice of Monaspace fonts".*
+*Built (0.108.0; fonts 0.109.0, Fantasque and Maple 0.128.0). The design is in [decisions.md](decisions.md), "Palettes and text size", "A choice of Monaspace fonts" and "Fonts from outside Monaspace".*
 
 53. The app's look can be changed with built-in choices, not custom CSS or themes of the user's own:
     * A **palette**: **Slate** (the default, cool near-neutral greys and a steel blue), **Grey** (pure neutral greys, a graphite accent) or **Paper** (a warm off-white page, brown-black ink and a sepia accent). Each has a light and a dark version, chosen by the theme (Auto, Light, Dark, per device in the menu, as before). Due dates, the danger red, code colours and highlights keep their meaning in every palette; every text colour keeps at least 4.5:1 on its background.
     * The palette is the **same on every device**: `appearance.palette` in `config.yaml`, also on the Settings page (Appearance, the first group). A change applies at once on the device that made it, and on the others at their next page; each device remembers the last one it saw, so a page never shows the default's colours first.
-    * A **font**: **Argon** (the default, humanist), **Neon** (neo-grotesque) or **Xenon** (slab serif), all of the Monaspace family, so the layout, line breaks, ligatures and texture healing are the same in each. The same on every device, like the palette: `appearance.font` in `config.yaml`, also on the Settings page. A device downloads only the font in use, and keeps only that one offline.
+    * A **font**: **Argon** (the default, humanist) or **Neon** (neo-grotesque), both of the Monaspace family, so the layout, line breaks, ligatures and texture healing are the same in both; **Fantasque** (Fantasque Sans Mono, narrow and quirky, drawn slightly larger, with its looped k) or **Maple** (Maple Mono, round and soft), with their own widths and ligatures, and the symbols they lack taken from Argon at their width. The same on every device, like the palette: `appearance.font` in `config.yaml`, also on the Settings page. A device downloads only the font in use (and Argon for symbols it lacks), and keeps only that one offline beside the default.
     * A **text size**: Small, Normal (the default) or Large, **per device** (Settings, Appearance: what reads well depends on the screen), for the whole interface; touch targets keep their size. On iPhones and iPads, fields and the editor stay at 16px at Small, as Safari zooms into smaller text.
 
 ### Language and formats
@@ -436,7 +436,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 8. Index and search: SQLite with FTS5.
 9. Editor: CodeMirror 6, loaded only when entering edit mode.
 10. Markdown rendering: an actively maintained CommonMark/GFM renderer (markdown-it or remark).
-11. Font: one monospace font at a time, Monaspace Argon by default or another of the bundled Monaspace fonts chosen in Settings (53), for the whole interface, so a note looks the same in the editor and in view mode, with its texture healing and coding ligatures on in both. It is bundled and served by Markling, never loaded from a CDN. The one exception: in typeset math (48), the symbols it lacks come from the device's own math font, nothing being bundled or loaded for them. See [decisions.md](decisions.md).
+11. Font: one monospace font at a time, Monaspace Argon by default or another of the bundled fonts chosen in Settings (53), for the whole interface, so a note looks the same in the editor and in view mode, with its coding ligatures (and texture healing, where the font has it) on in both. It is bundled and served by Markling, never loaded from a CDN. The one exception: in typeset math (48), the symbols it lacks come from the device's own math font, nothing being bundled or loaded for them. See [decisions.md](decisions.md).
 
 ### Development
 

@@ -105,9 +105,13 @@
   --column: calc(120ch + 2rem);
   /*
    * The same monospace font everywhere: notes, editor, menus and forms. Argon by default; another
-   * Monaspace font chosen in Settings below (data-font, appearance.ts, fonts.ts).
+   * bundled font chosen in Settings below (data-font, appearance.ts, fonts.ts).
    */
   --font-mono: "Monaspace Argon", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  /* The middle of a capital letter above the baseline, where checkboxes are centred. */
+  --cap-middle: 0.375em;
+  /* The padding above and below a pill that makes it 1.445em tall with the font's own height. */
+  --pill-pad: 0.15em;
   /*
    * Space between the blocks of a note, the same in view mode (margins) and in the editor (the
    * blank lines between blocks, editor-spacing.ts): under paragraphs, lists, quotes, code,
@@ -233,16 +237,31 @@
 }
 
 /*
- * The font, the same on every device (`appearance.font`): another member of the Monaspace family,
- * with Argon's metrics and features, so nothing else changes (docs/decisions.md, "A choice of
- * Monaspace fonts"). The fallbacks are the default's.
+ * The font, the same on every device (`appearance.font`). Neon has Argon's metrics and
+ * features, so nothing else changes (docs/decisions.md, "A choice of Monaspace fonts").
  */
 :root[data-font="neon"] {
   --font-mono: "Monaspace Neon", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 }
 
-:root[data-font="xenon"] {
-  --font-mono: "Monaspace Xenon", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+/*
+ * Fantasque and Maple come from outside Monaspace ("Fonts from outside Monaspace"): the symbols
+ * they lack are Argon's, scaled to their width (fonts.ts), and their ligatures are all in calt.
+ * The stylistic sets mean other things there: Fantasque's ss01 takes the loop off its k, Maple's
+ * break ligatures up. --cap-middle is half the height of their capitals.
+ * --pill-pad makes up for their own height, so pills are as tall as in Argon.
+ */
+:root[data-font="fantasque"] {
+  --font-mono: "Fantasque Sans Mono", "Fantasque Symbols", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --cap-middle: 0.335em;
+  --pill-pad: 0.18em;
+  font-feature-settings: "calt", "liga";
+}
+
+:root[data-font="maple"] {
+  --font-mono: "Maple Mono", "Maple Symbols", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --pill-pad: 0.0625em;
+  font-feature-settings: "calt", "liga";
 }
 
 /*
@@ -2299,8 +2318,8 @@ details[open] > summary > .fold-chevron,
   width: calc(0.875em * var(--box-scale));
   height: calc(0.875em * var(--box-scale));
   margin: 0 0.25rem 0 0;
-  /* Its middle on the capitals' (0.375em up), whatever its size: -0.0625em at 0.875em. */
-  vertical-align: calc(0.375em - 0.4375em * var(--box-scale));
+  /* Its middle on the capitals' (--cap-middle), whatever its size: -0.0625em at 0.875em. */
+  vertical-align: calc(var(--cap-middle) - 0.4375em * var(--box-scale));
   background: var(--bg);
   border: 2px solid var(--muted);
   border-radius: 0.2em;
@@ -2842,7 +2861,7 @@ details[open] > summary > .fold-chevron,
  * pill is already a whole line.
  */
 .markdown :is(.hashtag, .attribute) {
-  padding-block: 0.15em;
+  padding-block: var(--pill-pad);
 }
 
 .markdown .widget-tag .hashtag {

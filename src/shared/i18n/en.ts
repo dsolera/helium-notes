@@ -107,7 +107,7 @@ const en = {
   "settings.reset": "Reset",
   "settings.invalidFile": "The settings file in the data folder cannot be read, so the defaults are in use and nothing can be saved here until it is fixed by hand: {error}",
   "settings.paletteHint": "The colours, on every device, in light and dark: Slate's cool greys, neutral Grey, or warm Paper.",
-  "settings.fontHint": "The one font, on every device: humanist Argon, neo-grotesque Neon, or slab serif Xenon.",
+  "settings.fontHint": "The one font, on every device: humanist Argon, neo-grotesque Neon, narrow and quirky Fantasque, or round and soft Maple.",
   "settings.datesIso": "ISO (default)",
   "settings.numbersPlain": "Plain (default)",
   "settings.local": "Local",

@@ -102,7 +102,7 @@ const it: Translation = {
   "settings.reset": "Ripristina",
   "settings.invalidFile": "Il file delle impostazioni nella cartella dei dati non si può leggere, quindi sono in uso i valori predefiniti e qui non si può salvare nulla finché non lo correggi a mano: {error}",
   "settings.paletteHint": "I colori, su ogni dispositivo, in chiaro e scuro: i grigi freddi di Ardesia, il neutro Grigio o il caldo Carta.",
-  "settings.fontHint": "Un solo font, su ogni dispositivo: Argon umanista, Neon neo-grottesco o Xenon slab serif.",
+  "settings.fontHint": "Un solo font, su ogni dispositivo: Argon umanista, Neon neo-grottesco, Fantasque stretto e bizzarro o Maple tondo e morbido.",
   "settings.datesIso": "ISO (predefinito)",
   "settings.numbersPlain": "Semplice (predefinito)",
   "settings.local": "Locale",

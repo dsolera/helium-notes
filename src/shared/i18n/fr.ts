@@ -103,7 +103,7 @@ const fr: Translation = {
   "settings.reset": "Réinitialiser",
   "settings.invalidFile": "Le fichier de paramètres du dossier de données est illisible, donc les valeurs par défaut sont utilisées et rien ne peut être enregistré ici tant qu'il n'est pas corrigé à la main : {error}",
   "settings.paletteHint": "Les couleurs, sur tous les appareils, en clair et en sombre : les gris froids d'Ardoise, le Gris neutre, ou le Papier chaleureux.",
-  "settings.fontHint": "L'unique police, sur tous les appareils : Argon, humaniste, Neon, néo-grotesque, ou Xenon, à empattements.",
+  "settings.fontHint": "L'unique police, sur tous les appareils : Argon, humaniste, Neon, néo-grotesque, Fantasque, étroite et fantaisiste, ou Maple, ronde et douce.",
   "settings.datesIso": "ISO (par défaut)",
   "settings.numbersPlain": "Brut (par défaut)",
   "settings.local": "Local",

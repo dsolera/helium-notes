@@ -103,7 +103,7 @@ const es: Translation = {
   "settings.reset": "Restablecer",
   "settings.invalidFile": "El archivo de ajustes de la carpeta de datos no se puede leer, así que se usan los valores predeterminados y no se puede guardar nada aquí hasta que se corrija a mano: {error}",
   "settings.paletteHint": "Los colores, en todos los dispositivos, en claro y en oscuro: los grises fríos de Pizarra, el Gris neutro o el cálido Papel.",
-  "settings.fontHint": "La única fuente, en todos los dispositivos: Argon, humanista; Neon, neogrotesca; o Xenon, con remates.",
+  "settings.fontHint": "La única fuente, en todos los dispositivos: Argon, humanista; Neon, neogrotesca; Fantasque, estrecha y peculiar; o Maple, redonda y suave.",
   "settings.datesIso": "ISO (predeterminado)",
   "settings.numbersPlain": "Simple (predeterminado)",
   "settings.local": "Local",

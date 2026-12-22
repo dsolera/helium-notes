@@ -222,11 +222,11 @@ describe("service worker", () => {
 
   test("install keeps again the fonts an earlier version kept (another font in use), not its other files", async () => {
     const worker = fakeWorker();
-    worker.store.set("markling-9.8.6", new Map([["/fonts/MonaspaceXenon-Regular.woff2", new Response("")], ["/old-1.js", new Response("")]]));
+    worker.store.set("markling-9.8.6", new Map([["/fonts/MonaspaceNeon-Regular.woff2", new Response("")], ["/old-1.js", new Response("")]]));
     run(worker);
     await worker.dispatch("install");
     const kept = [...worker.store.get("markling-9.8.7")!.keys()];
-    expect(kept).toContain("/fonts/MonaspaceXenon-Regular.woff2");
+    expect(kept).toContain("/fonts/MonaspaceNeon-Regular.woff2");
     expect(kept).not.toContain("/old-1.js");
   });
 
