@@ -67,10 +67,12 @@ let lists = 0;
  * Suggests folders under `input` while it has the focus: all of them at first, then those
  * matching what is typed. Arrow keys move through them, Enter or a tap takes one, Escape closes
  * the list (and only the list, not the dialog). `options` may arrive later (a fetch).
+ * `openOnFocus: false`, for a field a dialog opens with: the list would cover the rest of it, so
+ * it waits for a tap on the field, typing or an arrow key.
  */
-export function suggestFolders(input: HTMLInputElement, options: FolderOption[] | Promise<FolderOption[]>): void {
+export function suggestFolders(input: HTMLInputElement, options: FolderOption[] | Promise<FolderOption[]>, { openOnFocus = true } = {}): void {
   let all: FolderOption[] = Array.isArray(options) ? options : [];
-  if (!Array.isArray(options)) options.then((o) => ((all = o), input === document.activeElement && refresh()), () => {});
+  if (!Array.isArray(options)) options.then((o) => ((all = o), wanted && input === document.activeElement && refresh()), () => {});
   const id = `folder-suggestions-${++lists}`;
   const list = h("ul", { id, class: "suggest-list", role: "listbox", "aria-label": t("suggest.folders"), hidden: true });
   // After the field's label, not inside it, so the suggestions are not part of its name. Placed
@@ -90,6 +92,8 @@ export function suggestFolders(input: HTMLInputElement, options: FolderOption[] 
   let active = -1;
   /** Whether something was typed since the field got the focus: until then, every folder. */
   let typed = false;
+  /** Whether the list was asked for since the field got the focus: options arriving later open it. */
+  let wanted = false;
   /** Escape closed the list: the dialog stays open. */
   let escaped = false;
 
@@ -157,12 +161,19 @@ export function suggestFolders(input: HTMLInputElement, options: FolderOption[] 
     list.style.bottom = up ? `${window.innerHeight - r.top + 4}px` : "";
   }
 
-  input.addEventListener("focus", () => ((typed = false), refresh()));
+  input.addEventListener("focus", () => {
+    typed = false;
+    wanted = openOnFocus;
+    if (wanted) refresh();
+  });
+  // A tap on the field, which may have the focus already.
+  if (!openOnFocus) input.addEventListener("click", () => ((wanted = true), isOpen() || refresh()));
   input.addEventListener("blur", close);
-  input.addEventListener("input", () => ((typed = true), refresh()));
+  input.addEventListener("input", () => ((typed = wanted = true), refresh()));
   input.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
+      wanted = true;
       if (!isOpen()) return refresh();
       const step = e.key === "ArrowDown" ? 1 : -1;
       active = active < 0 ? (step > 0 ? 0 : matches.length - 1) : (active + step + matches.length) % matches.length;

@@ -5,6 +5,7 @@
  * makes an invitation to send, Accept an invitation… previews one and accepts it into a folder.
  */
 import { t, tNodes } from "../shared/i18n";
+import { foldersOverlap } from "../shared/config-options";
 import { formatSize } from "../shared/format";
 import { api, ApiError, errorMessage } from "./api";
 import { dialogHead } from "./dialog-head";
@@ -233,11 +234,37 @@ function withActions(el: HTMLElement, buttons: HTMLElement[]): HTMLElement {
   return el;
 }
 
-/** A folder field, with the folders of the notes suggested. */
-function folderField(value = ""): HTMLInputElement {
-  const input = h("input", { type: "text", name: "folder", required: true, value, autocapitalize: "sentences", spellcheck: "false", autocomplete: "off" });
-  suggestFolders(input, api<{ notes: NoteEntry[]; folders?: string[] }>("GET", "/api/notes").then(({ notes, folders }) => folderOptions(notes.map((n) => n.path), folders)));
-  return input;
+/**
+ * A folder field, with the folders of the notes suggested but those that cannot be shared: the
+ * shared ones, and those inside or around one (the server refuses them too). `check` says so of
+ * the folder in the field in `error`, and keeps `submit` off; run as it changes, and by the caller.
+ * `invited`: a folder whose invitation is still waiting may be given (it gets a new one).
+ */
+function folderField(error: HTMLElement, submit: HTMLButtonElement, invited: boolean): { input: HTMLInputElement; check: () => void } {
+  const input = h("input", { type: "text", name: "folder", required: true, autocapitalize: "sentences", spellcheck: "false", autocomplete: "off" });
+  let shares: ShareInfo[] = [];
+  const taken = (folder: string) =>
+    shares.some((s) => foldersOverlap(s.root, folder) && !(invited && !s.links.length && s.root.toLowerCase() === folder.toLowerCase()));
+  let refused = false;
+  const check = () => {
+    const folder = input.value.trim().replace(/^\/+|\/+$/g, "");
+    const now = folder !== "" && taken(folder);
+    if (now) error.textContent = t("shares.errorAlreadyShared");
+    else if (refused) error.textContent = "";
+    if (now !== refused) submit.disabled = now;
+    refused = now;
+  };
+  input.addEventListener("input", check);
+  input.addEventListener("change", check);
+  // Without the list (offline, an error), nothing is left out: the server's answer says it.
+  const known = api<SharesState>("GET", "/api/shares").then((state) => ((shares = state.shares), check()), () => {});
+  const notes = api<{ notes: NoteEntry[]; folders?: string[] }>("GET", "/api/notes");
+  suggestFolders(
+    input,
+    Promise.all([notes, known]).then(([{ notes, folders }]) => folderOptions(notes.map((n) => n.path), folders).filter((o) => !taken(o.folder))),
+    { openOnFocus: false },
+  );
+  return { input, check };
 }
 
 /** A modal dialog with a form, removed once closed. */
@@ -253,10 +280,10 @@ function formDialog(titleId: string, cls: string): { dialog: HTMLDialogElement; 
 function showShareDialog(done: () => void): void {
   if (document.querySelector(".invite-dialog")) return;
   const { dialog, form } = formDialog("invite-title", "invite-dialog");
-  const folder = folderField();
   const password = passwordInput("current", "current-password");
   const error = h("p", { class: "error", role: "alert" });
   const submit = h("button", { type: "submit", class: "primary" }, t("shares.makeInvitation"));
+  const { input: folder } = folderField(error, submit, true);
   form.append(
     dialogHead("invite-title", t("shares.shareTitle"), () => dialog.close()),
     h("p", { class: "muted" }, t("shares.shareText")),
@@ -385,7 +412,8 @@ function showAcceptDialog(done: () => void): void {
     h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel")), next),
   );
   let preview: Preview | null = null;
-  const folder = folderField();
+  const accept = h("button", { type: "submit", class: "primary" }, t("shares.acceptButton"));
+  const { input: folder, check: checkFolder } = folderField(error, accept, false);
   const password = passwordInput("current", "current-password");
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -401,7 +429,6 @@ function showAcceptDialog(done: () => void): void {
       }
       return;
     }
-    const accept = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
     accept.disabled = true;
     try {
       await api("POST", "/api/shares/accept", { invitation: pasted.value, folder: folder.value.trim(), password: password.value });
@@ -440,9 +467,11 @@ function showAcceptDialog(done: () => void): void {
         "div",
         { class: "dialog-actions" },
         h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel")),
-        h("button", { type: "submit", class: "primary" }, t("shares.acceptButton")),
+        accept,
       ),
     );
+    // The name it has there may be a shared folder's here: said at once.
+    checkFolder();
     folder.focus();
   }
 

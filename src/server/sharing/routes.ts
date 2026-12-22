@@ -7,7 +7,7 @@
  */
 import { join } from "node:path";
 import { Hono } from "hono";
-import { validFolder } from "../../shared/config-options";
+import { foldersOverlap, validFolder } from "../../shared/config-options";
 import type { Auth } from "../auth/auth";
 import { publicOrigin } from "../auth/oauth";
 import { confirmPassword, requester, type AuthEnv } from "../auth/routes";
@@ -22,16 +22,16 @@ import { mkdirIn } from "./sync";
 /** How long ending a share waits for the other side to hear of it. */
 const END_TIMEOUT_MS = 5000;
 
-/** Whether two folders are the same or one holds the other (shares never nest). */
-function overlaps(a: string, b: string): boolean {
-  const x = pathKey(a);
-  const y = pathKey(b);
-  return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
-}
-
 export function sharingRoutes(sharing: Sharing, auth: Auth) {
   const r = new Hono<AuthEnv>();
   const { store } = sharing;
+
+  /** Folders of invitations being accepted, while the other side is asked: taken already. */
+  const accepting = new Set<string>();
+
+  /** Whether `root` is a shared folder (or one being accepted), or inside or around one: shares never nest. */
+  const taken = (root: string, own?: Share): boolean =>
+    [...accepting].some((r) => foldersOverlap(r, root)) || store.shares().some((s) => s.id !== own?.id && foldersOverlap(s.root, root));
 
   /** A folder asked for, spelt as there in another case; an error code when refused. */
   const checkFolder = async (value: unknown, own?: Share): Promise<{ root: string } | { error: string }> => {
@@ -39,7 +39,7 @@ export function sharingRoutes(sharing: Sharing, auth: Auth) {
     if (!folder) return { error: "invalid_folder" };
     // Spelt as the folders there (`family/garden` is `Family/Garden`): matchFolders leaves the last segment.
     const root = (await matchFolders(join(sharing.dataDir, "notes"), `${folder}/x`)).slice(0, -2);
-    if (store.shares().some((s) => s.id !== own?.id && overlaps(s.root, root))) return { error: "already_shared" };
+    if (taken(root, own)) return { error: "already_shared" };
     return { root };
   };
 
@@ -84,6 +84,8 @@ export function sharingRoutes(sharing: Sharing, auth: Auth) {
     const denied = await confirmPassword(c, auth, body.password, "inviting to a shared folder");
     if (denied) return denied;
     if (!(await mkdirIn(sharing.notes, checked.root))) return c.json({ error: "invalid_folder" }, 409);
+    // Again, with nothing awaited before the share is made: another may have been made meanwhile.
+    if (taken(checked.root, pending)) return c.json({ error: "already_shared" }, 409);
     const share = pending ?? store.createShare(checked.root);
     const { secret, expiresAt } = store.createInvitation(share.id, INVITATION_LIFETIME_MS);
     const url = publicOrigin(c.req.raw);
@@ -129,13 +131,22 @@ export function sharingRoutes(sharing: Sharing, auth: Auth) {
     const me = await sharing.instance();
     const tokenIn = randomSecret();
     let answer: { instance: { id: string; name: string }; folder: string; token: string };
+    let share: Share;
+    // Checked again and held until the share is made: two invitations accepted at once must not
+    // both get the folder. Before the other side is asked, so a refused invitation stays usable.
+    if (taken(checked.root)) return c.json({ error: "already_shared" }, 409);
+    accepting.add(checked.root);
     try {
-      answer = await invitationCall(inv.url, "/accept", { secret: inv.secret, instance: { ...me, url }, token: tokenIn }, sharing.fetcher);
-    } catch (err) {
-      return peerFailure(c, err);
+      try {
+        answer = await invitationCall(inv.url, "/accept", { secret: inv.secret, instance: { ...me, url }, token: tokenIn }, sharing.fetcher);
+      } catch (err) {
+        return peerFailure(c, err);
+      }
+      if (!(await mkdirIn(sharing.notes, checked.root))) return c.json({ error: "invalid_folder" }, 409);
+      share = store.createShare(checked.root, inv.share);
+    } finally {
+      accepting.delete(checked.root);
     }
-    if (!(await mkdirIn(sharing.notes, checked.root))) return c.json({ error: "invalid_folder" }, 409);
-    const share = store.createShare(checked.root, inv.share);
     const link = store.createLink({
       shareId: share.id,
       role: "driver",

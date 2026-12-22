@@ -171,6 +171,32 @@ describe("invitations", () => {
     }
   });
 
+  test("an invitation is not accepted into a shared folder, inside or around one, and stays usable", async () => {
+    await share("Family/Garden", "Shared/Garden");
+    // Waiting to be accepted counts as shared too.
+    expect((await call(b, "POST", "/api/shares", { folder: "Recipes", password: PASSWORD })).status).toBe(201);
+    const { invitation } = (await call(a, "POST", "/api/shares", { folder: "Trips", password: PASSWORD })).body;
+    const accept = (folder: string) => call(b, "POST", "/api/shares/accept", { invitation, folder, password: PASSWORD });
+    for (const folder of ["Shared/Garden", "shared/garden/", "Shared/Garden/Trips", "Shared", "Recipes", "Recipes/Trips"]) {
+      const res = await accept(folder);
+      expect([folder, res.status, res.body.error]).toEqual([folder, 409, "already_shared"]);
+    }
+    expect(await exists(b, "Shared/Garden/Trips")).toBe(false);
+    // A folder whose name only starts alike is another one.
+    expect((await accept("Shared/Garden trips")).status).toBe(201);
+  });
+
+  test("two invitations accepted at once into the same folder: only one gets it", async () => {
+    const one = (await call(a, "POST", "/api/shares", { folder: "One", password: PASSWORD })).body.invitation;
+    const two = (await call(a, "POST", "/api/shares", { folder: "Two", password: PASSWORD })).body.invitation;
+    const results = await Promise.all([one, two].map((invitation) => call(b, "POST", "/api/shares/accept", { invitation, folder: "Same", password: PASSWORD })));
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect((await call(b, "GET", "/api/shares")).body.shares).toHaveLength(1);
+    // The one refused was not used up.
+    const refused = results[0]!.status === 409 ? one : two;
+    expect((await call(b, "POST", "/api/shares/accept", { invitation: refused, folder: "Other", password: PASSWORD })).status).toBe(201);
+  });
+
   test("sharing off: the routes the other side calls do not exist", async () => {
     await writeFile(join(a.dataDir, "config.yaml"), "sharing:\n  enabled: false\n");
     const res = await a.app.fetch(new Request("http://a.test/api/share/v1/state"), {});

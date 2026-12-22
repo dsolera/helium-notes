@@ -149,6 +149,13 @@ export function validFolder(value: unknown): string | null {
   return folder.split("/").some((s) => s === "" || s.startsWith(".") || s.trim() !== s) ? null : folder;
 }
 
+/** Whether two folders are the same, ignoring case, or one holds the other: shared folders never nest (Requirements: 55). */
+export function foldersOverlap(a: string, b: string): boolean {
+  const x = a.toLowerCase();
+  const y = b.toLowerCase();
+  return x === y || x.startsWith(`${y}/`) || y.startsWith(`${x}/`);
+}
+
 /** A list of name patterns, or null: strings, each one name (no `/`, `\\` or NUL), not empty. */
 export function validPatterns(value: unknown): string[] | null {
   if (value === null) return [];
