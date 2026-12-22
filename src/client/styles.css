@@ -1734,6 +1734,42 @@ button.history-back {
   overflow-wrap: anywhere;
 }
 
+/* The name, and its extension beside it: fixed text until tapped, then a field of its own. */
+.attachment-name-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.attachment-name-row .field:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.attachment-name-row input {
+  width: 100%;
+  min-width: 0;
+}
+
+.attachment-extension {
+  flex: none;
+  width: 7rem;
+}
+
+.attachment-extension-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0 0.625rem;
+  color: var(--muted);
+}
+
+.attachment-extension-button svg {
+  width: 1rem;
+  height: 1rem;
+}
+
 .attachment-preview {
   display: block;
   max-width: 100%;

@@ -256,6 +256,30 @@ export function isImageName(name: string): boolean {
   return IMAGE_EXTENSIONS.has(name.slice(name.lastIndexOf(".") + 1).toLowerCase());
 }
 
+/** What ends a file's name as its extension: 1 to 10 letters or digits, one a letter at least, or a compressed tar's two. */
+const EXTENSION = /^(.+?)(\.tar\.(?:gz|bz2|xz|zst|lz|lz4|lzma)|\.(?=\d*[a-z])[a-z\d]{1,10})$/i;
+
+/**
+ * An attachment's name and its extension, dot included, as its Rename dialog shows them apart
+ * (Requirements: 30): `photo.jpg` → `photo`, `.jpg`; `site.tar.gz` → `site`, `.tar.gz`. A name
+ * without an extension is all name: `README`, `Report v1.2`.
+ */
+export function splitFileName(name: string): { base: string; ext: string } {
+  const match = EXTENSION.exec(name);
+  return match ? { base: match[1]!, ext: match[2]! } : { base: name, ext: "" };
+}
+
+/**
+ * The file name for a `base` typed beside its extension. One typed with the name too, in any
+ * case, is not doubled (`plan.svg` and `.svg` → `plan.svg`), unless the base is still the
+ * `original` one: `scan.pdf.pdf` keeps its name.
+ */
+export function joinFileName(base: string, ext: string, original: string): string {
+  const name = base.trim();
+  const doubled = ext !== "" && name !== original && name.length > ext.length && name.toLowerCase().endsWith(ext.toLowerCase());
+  return (doubled ? name.slice(0, -ext.length) : name) + ext;
+}
+
 /**
  * The Markdown inserted for a file just attached to a note (Requirements: 29), relative to the
  * note, in the attachments folder `dir` the server put it in: `![seedlings](Attachments/seedlings.png)`

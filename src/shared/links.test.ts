@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { attachmentMarkdown, isImageName, resolveEmbed, resolveRelative, resolveWikilinkFile } from "./links";
+import { attachmentMarkdown, isImageName, joinFileName, resolveEmbed, resolveRelative, resolveWikilinkFile, splitFileName } from "./links";
 
 describe("attachment links", () => {
   test("images are embedded, other files linked", () => {
@@ -18,6 +18,40 @@ describe("attachment links", () => {
     const href = /\]\((.*)\)$/.exec(md)![1]!;
     expect(resolveRelative(href, "projects/Plan")).toBe("projects/Attachments/plan (v2) [final] #3?.pdf");
     expect(attachmentMarkdown("città 100%.jpg")).toBe("![città 100%](Attachments/città%20100%25.jpg)");
+  });
+});
+
+describe("a file's name and its extension, in its Rename dialog", () => {
+  test("split at the extension", () => {
+    const cases: [string, string, string][] = [
+      ["photo.jpg", "photo", ".jpg"],
+      ["Scan.JPEG", "Scan", ".JPEG"],
+      ["a.b.pdf", "a.b", ".pdf"],
+      ["song.mp3", "song", ".mp3"],
+      ["backup.7z", "backup", ".7z"],
+      ["site.tar.gz", "site", ".tar.gz"],
+      ["site.v2.tar.zst", "site.v2", ".tar.zst"],
+      ["tar.gz", "tar", ".gz"],
+      ["README", "README", ""],
+      ["Report v1.2", "Report v1.2", ""],
+      ["Beds. North side", "Beds. North side", ""],
+      ["name.", "name.", ""],
+    ];
+    for (const [name, base, ext] of cases) {
+      expect(splitFileName(name)).toEqual({ base, ext });
+      expect(joinFileName(base, ext, base)).toBe(name);
+    }
+  });
+
+  test("an extension typed with the name is not doubled, another one is part of the name", () => {
+    expect(joinFileName(" plan ", ".svg", "layout")).toBe("plan.svg");
+    expect(joinFileName("plan.svg", ".svg", "layout")).toBe("plan.svg");
+    expect(joinFileName("plan.SVG", ".svg", "layout")).toBe("plan.svg");
+    expect(joinFileName("plan.png", ".svg", "layout")).toBe("plan.png.svg");
+    expect(joinFileName("notes.txt", "", "README")).toBe("notes.txt");
+    expect(joinFileName("", ".svg", "layout")).toBe(".svg");
+    // Doubled on disk already: only a changed name loses it.
+    expect(joinFileName("scan.pdf", ".pdf", "scan.pdf")).toBe("scan.pdf.pdf");
   });
 });
 

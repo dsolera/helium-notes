@@ -2017,3 +2017,14 @@ Every write and delete names the version it replaces, checked in the write queue
 * **REST** quick capture uses it when `folder` is not sent; `""` is the top folder. A link to a missing note and a journal entry have their path already: only the line is taken out.
 * **Not done:** moving notes to another folder does not change the templates naming it.
 * **The journal keeps `journal.folder`** (0.129.1). Taking its folder from `Journal.md` was considered, with a `journal.enabled` switch, and left: for other templates the folder is a suggestion at creation, while the journal's says at all times which notes are entries (calendar, Today, search order, MCP, REST). Templates are saved as they are typed, so a half-typed folder would move the journal, and dates could not be allowed in it. The Journal template therefore does not suggest `{{folder: …}}`, and the line above its editor says that the folder is set in Settings.
+
+## An attachment's extension, kept when renaming (2026-12-22)
+
+**Decision (built in 0.130.0, the user's request).** The attachment dialog's Name field holds the name without its extension, which stands beside it. Requirement 30.
+
+* **Why:** with the whole file name in one field, a new name typed over it lost the extension. The links were rewritten, so nothing looked broken, but the extension decides whether a note shows the file as an image and the type it is served with.
+* **Changing it is a separate step:** the extension is a button with a pencil; tapped, it becomes a field, with a line saying that the file is not converted. No confirmation after that: the tap is deliberate. An empty extension is refused, as is `.md`.
+* **What an extension is** (`splitFileName`, shared/links.ts): after the last dot, 1 to 10 letters or digits with a letter among them, so `Report v1.2` has none; `.tar.gz` and the other compressed tars count as one. A file without one shows its whole name and no button; one can be typed there, as nothing is lost.
+* **The full name typed or pasted** does not double the extension (`joinFileName`, in any case). Another extension typed there becomes part of the name (`plan.png.svg`), as the one beside it shows.
+* **Not in the server or REST** (the user's choice): their callers state the whole new path, shared folders must pass on a deliberate change, and a refusal would break scripts.
+* **Left out:** a warning after Rename (tapped through without reading, and after the mistake), selecting only the base name on opening (the extension can still be deleted, above all on a phone), and silently putting the old extension back (it blocks a deliberate change without saying so).

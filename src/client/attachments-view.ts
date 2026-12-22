@@ -3,7 +3,8 @@
  * folder that is not a note, with the notes using it. Filter by name, show only the unused ones,
  * sort by name, size or date. Missing lists the files notes link to that are not there, each with
  * links to those notes at the line of the link. A file opens a dialog with its preview, the notes using it, and
- * Rename (name and folder: the server moves it and updates the links to it) or Delete.
+ * Rename (name and folder: the server moves it and updates the links to it) or Delete. The
+ * extension is beside the name, not in its field, and changes only once tapped.
  * `?file=path` opens that file's dialog at once: search results and widgets link here.
  * `?show=all`, `?show=unused` or `?show=missing` opens on that list (All without it), and choosing a list
  * puts it there; the menu's Attachments row links to `?show=missing` while files are missing.
@@ -17,8 +18,8 @@ import { enableWhenChanged, field, h } from "./dom";
 import { countFiles, suggestFolders, type FolderOption } from "./folder-suggest";
 import { showToast } from "./toast";
 import { restoreError, restoreFromBin, restoredText } from "./bin-restore";
-import { BIN_ICON, icon } from "./header";
-import { attachmentsFolderOf, attachmentUrl, fileUrl, isAttachmentsFolder, isImageName, noteFolder, noteUrl } from "../shared/links";
+import { BIN_ICON, EDIT_ICON, icon } from "./header";
+import { attachmentsFolderOf, attachmentUrl, fileUrl, isAttachmentsFolder, isImageName, joinFileName, noteFolder, noteUrl, splitFileName } from "../shared/links";
 import type { NoteEntry, View } from "./views";
 
 interface Attachment {
@@ -245,8 +246,33 @@ export function attachmentsView(): View {
   /** One file: preview, details, the notes using it, and Rename, move or delete. */
   function showFile(file: Attachment): void {
     if (document.querySelector(".attachment-dialog")) return;
+    const original = splitFileName(file.name);
     // The name has the focus on opening (`autofocus`: showModal would focus × in the title row).
-    const name = h("input", { type: "text", name: "name", value: file.name, required: true, autofocus: true, spellcheck: "false", autocapitalize: "off", enterkeyhint: "done" });
+    const name = h("input", { type: "text", name: "name", value: original.base, required: true, autofocus: true, spellcheck: "false", autocapitalize: "off", enterkeyhint: "done" });
+    // The extension, fixed beside the name so that no typing there loses it; a tap makes it a field.
+    const extension = h("input", { type: "text", name: "extension", value: original.ext.slice(1), spellcheck: "false", autocapitalize: "off", autocomplete: "off", enterkeyhint: "done" });
+    const extensionField = h("label", { class: "field attachment-extension" }, h("span", {}, t("attachments.extension")), extension);
+    const extensionHint = h("p", { class: "field-hint", id: "attachment-extension-hint", role: "status" });
+    const extensionButton = h(
+      "button",
+      {
+        type: "button",
+        class: "attachment-extension-button",
+        "aria-label": t("attachments.changeExtension", { extension: original.ext }),
+        title: t("attachments.changeExtension", { extension: original.ext }),
+        onclick: () => {
+          extensionButton.replaceWith(extensionField);
+          extensionHint.textContent = t("attachments.extensionHint");
+          extension.setAttribute("aria-describedby", extensionHint.id);
+          extension.focus();
+          extension.select();
+        },
+      },
+      h("span", {}, original.ext),
+      icon(EDIT_ICON),
+    );
+    /** The file name as the two fields say; without an extension to begin with, the name is all of it. */
+    const fileName = () => joinFileName(name.value, original.ext && `.${extension.value.trim().replace(/^\.+/, "")}`, original.base);
     const folder = h("input", {
       type: "text",
       name: "folder",
@@ -270,7 +296,7 @@ export function attachmentsView(): View {
     const submit = h("button", { type: "submit", class: "primary" }, t("rename.rename"));
     // Rename and Cancel only once the name or folder is changed (× closes it as it is).
     const cancel = h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel"));
-    const changed = enableWhenChanged([{ input: name }, { input: folder, normalize: (v) => v.trim().replace(/^\/+|\/+$/g, "") }], [submit, cancel]);
+    const changed = enableWhenChanged([{ input: name, normalize: fileName }, { input: extension, normalize: fileName }, { input: folder, normalize: (v) => v.trim().replace(/^\/+|\/+$/g, "") }], [submit, cancel]);
     const used = file.usedIn.length;
     const dialog = h(
       "dialog",
@@ -306,7 +332,7 @@ export function attachmentsView(): View {
               ),
             )
           : h("p", { class: "attachment-unused-note" }, t("attachments.noNoteUses")),
-        field(t("rename.name"), name),
+        h("div", {}, h("div", { class: "attachment-name-row" }, field(t("rename.name"), name), original.ext !== "" && extensionButton), extensionHint),
         field(t("rename.folder"), folder),
         error,
         h(
@@ -331,14 +357,15 @@ export function attachmentsView(): View {
     dialog.addEventListener("close", () => dialog.remove());
 
     async function rename(): Promise<void> {
-      const newName = name.value.trim();
+      const newName = fileName();
       const newFolder = folder.value.trim().replace(/^\/+|\/+$/g, "");
-      if (!newName) return void (error.textContent = t("rename.emptyName"));
+      if (!name.value.trim()) return void (error.textContent = t("rename.emptyName"));
       if (newName.includes("/")) return void (error.textContent = t("attachments.slashInName"));
       if (newName.startsWith(".") || newFolder.split("/").some((s) => s.startsWith("."))) {
         return void (error.textContent = t("rename.dotName"));
       }
       if (/\.md$/i.test(newName)) return void (error.textContent = t("attachments.mdName"));
+      if (original.ext && !splitFileName(newName).ext) return void (error.textContent = t("attachments.badExtension"));
       const to = newFolder ? `${newFolder}/${newName}` : newName;
       if (to === file.path) return void dialog.close();
       submit.disabled = true;

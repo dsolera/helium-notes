@@ -32,7 +32,7 @@ The decisions that matter for everyday work, as short rules. Each one names its 
 
 ## Notes, folders and files
 
-* **Rename dialogs** (note, attachment, template): bin at the left, Cancel and Rename enabled only while the name or folder differs from the original, trimmed and slashes dropped (`enableWhenChanged`); a folder picked from the suggestions sends `change`. → "Rename and Cancel only once something changed"
+* **Rename dialogs** (note, attachment, template): bin at the left, Cancel and Rename enabled only while the name or folder differs from the original, trimmed and slashes dropped (`enableWhenChanged`); a folder picked from the suggestions sends `change`. An attachment's extension is outside the Name field, a button that becomes a field when tapped (`splitFileName`, `joinFileName` in links.ts); the server and REST take any extension but `.md`. → "Rename and Cancel only once something changed", "An attachment's extension, kept when renaming"
 
 * **One tree:** everything under `/data/notes/`, any depth; dot files and folders are ignored (never deleted). Templates are in `/data/templates/`, outside it and not indexed. → "Notes folder layout", "New notes and templates"
 * **Attachments** go to an `Attachments/` folder next to the note (an existing `attachments` folder in any case is used instead); links are relative standard Markdown, percent-encoded; uploads never overwrite (`photo 2.jpg`), at most 100 MB, `.md` refused. Nameless files become `img-YYYYMMDD-HHMM.ext`. → "Attaching files", "Folder suggestions in dialogs", "Short names for nameless files"

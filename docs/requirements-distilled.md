@@ -75,7 +75,7 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 ### Attachments
 
 29. Attach by paste, drop or picker (camera on phones): saved in `Attachments/` next to the note (an existing `attachments` in any case is used), numbered when the name is taken, a relative link inserted; nameless files get `img-`/`file-` date names. Dropped or picked `.md` files are offered as new notes ("New note from file": numbered when taken, file's date kept; in the editor Create and link, or Insert here). Dropped ZIP files offer Import (or Attach while editing).
-30. Attachment manager: every non-note file, its users, unused and missing files; rename, move, delete (to the bin, with Undo) with links updated. The menu shows the number of missing files; unused files are not flagged.
+30. Attachment manager: every non-note file, its users, unused and missing files; rename (the extension fixed beside the name, changed only once tapped), move, delete (to the bin, with Undo) with links updated. The menu shows the number of missing files; unused files are not flagged.
 
 ### Mobile, PWA and offline
 
