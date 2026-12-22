@@ -16,7 +16,7 @@ The full specification is [docs/requirements.md](docs/requirements.md); why thin
 
 ## Run Markling
 
-Markling runs from its published image, `ghcr.io/dsolera/markling`, for linux/amd64 and linux/arm64 (Docker picks the one the host needs): `latest` is the newest release, and each release also has its version as a tag (`0.125.2`; the [releases](https://github.com/dsolera/markling-notes/releases) list what each one changed). Nothing needs building or cloning. It runs with plain Docker (`docker run`), or with Docker Compose if you prefer the settings in a file: both are supported and run the same container. Put a reverse proxy with HTTPS in front of it ([Behind a reverse proxy](#behind-a-reverse-proxy)): the installable app, offline use and notifications work only over HTTPS.
+Markling runs from its published image, `ghcr.io/dsolera/markling`, for linux/amd64 and linux/arm64 (Docker picks the one the host needs): `latest` is the newest release, and each release also has its version as a tag (`0.129.0`; the [releases](https://github.com/dsolera/markling-notes/releases) list what each one changed). Nothing needs building or cloning. It runs with plain Docker (`docker run`), or with Docker Compose if you prefer the settings in a file: both are supported and run the same container. Put a reverse proxy with HTTPS in front of it ([Behind a reverse proxy](#behind-a-reverse-proxy)): the installable app, offline use and notifications work only over HTTPS.
 
 ### First run
 
@@ -72,7 +72,7 @@ docker compose -f compose.image.yaml pull
 docker compose -f compose.image.yaml up -d
 ```
 
-To update only when you choose, run a version instead of `latest`: `ghcr.io/dsolera/markling:0.127.8` in the `docker run` command, or `MARKLING_IMAGE=ghcr.io/dsolera/markling:0.127.8` in `.env`. Change it to update; going back to an earlier version works the same way, with the data folder from the backup made before the update (a newer version may have changed what it keeps there).
+To update only when you choose, run a version instead of `latest`: `ghcr.io/dsolera/markling:0.129.0` in the `docker run` command, or `MARKLING_IMAGE=ghcr.io/dsolera/markling:0.129.0` in `.env`. Change it to update; going back to an earlier version works the same way, with the data folder from the backup made before the update (a newer version may have changed what it keeps there).
 
 ### Password and search index
 
@@ -741,10 +741,10 @@ Pushing a tag named after the version in `package.json` builds the image on GitH
 
 Once the image is pushed, the workflow makes a GitHub release for the tag, titled with it: the image's name, then one line per commit since the previous tag (only the name for the first tag). Started by hand on a tag (**Use workflow from** set to the tag), it makes the release for a tag pushed before; a tag that already has a release is left alone. Started on a branch, it builds the image only.
 
-Old images are deleted at each release: those in the workflow's `semver-pattern` (now `<0.127.0`), with the [Delete old packages](https://github.com/marketplace/actions/delete-old-packages) action. Their git tags and GitHub releases stay, but the images can no longer be pulled. Raise the pattern to retire more.
+Old images are deleted at each release: those in the workflow's `semver-pattern` (now `<0.128.0`), with the [Delete old packages](https://github.com/marketplace/actions/delete-old-packages) action. Their git tags and GitHub releases stay, but the images can no longer be pulled. Raise the pattern to retire more.
 
 ```sh
-git tag v0.127.8 && git push origin v0.127.8
+git tag v0.129.0 && git push origin v0.129.0
 ```
 
 The package is public, so pulling it needs no login. Were it made private (in its settings on GitHub), each host would log in once with a personal access token that has the `read:packages` scope: `docker login ghcr.io -u dsolera`.

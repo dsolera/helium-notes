@@ -107,5 +107,5 @@ jobs:
           user: ${{ github.repository_owner }}
           type: container
           names: markling
-          semver-pattern: "<0.127.0"
+          semver-pattern: "<0.128.0"
           keep: 0
