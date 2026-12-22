@@ -12,7 +12,7 @@
 #
 #   MARKLING_IMAGE      image to run          (default: the published image,
 #                       ghcr.io/dsolera/markling:latest; a version such as
-#                       ghcr.io/dsolera/markling:0.125.2 to update only by
+#                       ghcr.io/dsolera/markling:0.127.8 to update only by
 #                       hand, or markling:latest for one built locally)
 #   MARKLING_HOST_PORT  port on the host      (default: 3000)
 #   MARKLING_DATA       data folder on host   (default: ./data)

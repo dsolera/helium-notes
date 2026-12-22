@@ -72,7 +72,7 @@ docker compose -f compose.image.yaml pull
 docker compose -f compose.image.yaml up -d
 ```
 
-To update only when you choose, run a version instead of `latest`: `ghcr.io/dsolera/markling:0.125.2` in the `docker run` command, or `MARKLING_IMAGE=ghcr.io/dsolera/markling:0.125.2` in `.env`. Change it to update; going back to an earlier version works the same way, with the data folder from the backup made before the update (a newer version may have changed what it keeps there).
+To update only when you choose, run a version instead of `latest`: `ghcr.io/dsolera/markling:0.127.8` in the `docker run` command, or `MARKLING_IMAGE=ghcr.io/dsolera/markling:0.127.8` in `.env`. Change it to update; going back to an earlier version works the same way, with the data folder from the backup made before the update (a newer version may have changed what it keeps there).
 
 ### Password and search index
 
@@ -738,8 +738,10 @@ Pushing a tag named after the version in `package.json` builds the image on GitH
 
 Once the image is pushed, the workflow makes a GitHub release for the tag, titled with it: the image's name, then one line per commit since the previous tag (only the name for the first tag). Started by hand on a tag (**Use workflow from** set to the tag), it makes the release for a tag pushed before; a tag that already has a release is left alone. Started on a branch, it builds the image only.
 
+Old images are deleted at each release: those in the workflow's `semver-pattern` (now `<0.127.0`), with the [Delete old packages](https://github.com/marketplace/actions/delete-old-packages) action. Their git tags and GitHub releases stay, but the images can no longer be pulled. Raise the pattern to retire more.
+
 ```sh
-git tag v0.125.2 && git push origin v0.125.2
+git tag v0.127.8 && git push origin v0.127.8
 ```
 
 The package is public, so pulling it needs no login. Were it made private (in its settings on GitHub), each host would log in once with a personal access token that has the `read:packages` scope: `docker login ghcr.io -u dsolera`.

@@ -1,11 +1,12 @@
 # Builds the production image for linux/amd64 and linux/arm64 and pushes it to
 # the GitHub Container Registry as ghcr.io/<owner>/markling:<version> and
 # :latest, when a tag v<version> is pushed (or by hand, from the Actions tab),
-# then makes a GitHub release for the tag (job release).
+# then makes a GitHub release for the tag (job release) and deletes the old
+# images (job cleanup).
 # The version comes from package.json; a tag that does not match it fails.
 # No emulation is needed: the Dockerfile cross-compiles, and its runtime stage
 # runs no commands.
-name: Image
+name: Build Images
 
 on:
   push:
@@ -88,3 +89,23 @@ jobs:
             fi
           } > notes.md
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
+
+  # Old images are deleted from the registry once a new one is pushed: those in
+  # semver-pattern. Raise it to retire more; their git tags and GitHub releases
+  # stay. The action sees tagged images only: the untagged per-platform manifests
+  # of a deleted one stay behind, out of use. Pinned to a commit (v1.0.0), as it
+  # may delete packages.
+  cleanup:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: SmartsquareGmbH/delete-old-packages@78421c4341be2a20cc4766902b4dc2925efa5117 # v1.0.0
+        with:
+          user: ${{ github.repository_owner }}
+          type: container
+          names: markling
+          semver-pattern: "<0.127.0"
+          keep: 0
