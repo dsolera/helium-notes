@@ -1,6 +1,7 @@
 import "./frame-guard";
 import { api, errorMessage, setSessionEndedHandler } from "./api";
 import { AUTHORIZE_PAGE, oauthView } from "./oauth-view";
+import { messageBanner } from "./banner";
 import { closeDialogsOnTapOutside, h } from "./dom";
 import { registerFonts } from "./fonts";
 import { bottomBar, header } from "./header";
@@ -70,13 +71,8 @@ onListSync((sync) => {
 
 /** A banner above whatever screen is shown, with Open for the note `path` (not on its own screen) and OK. */
 function syncBanner(text: string, path: string | null): void {
-  const banner: HTMLElement = h(
-    "div",
-    { class: "banner notice", role: "status" },
-    h("p", {}, text),
-    h(
-      "div",
-      { class: "banner-actions" },
+  const banner: HTMLElement = messageBanner("notice", text, {
+    actions: [
       // Open, unless the note is the one on screen.
       path !== null &&
         notePathFromUrl(location.pathname) !== path &&
@@ -92,8 +88,8 @@ function syncBanner(text: string, path: string | null): void {
           t("attachments.open"),
         ),
       h("button", { type: "button", onclick: () => banner.remove() }, t("common.ok")),
-    ),
-  );
+    ],
+  });
   syncBanners.append(banner);
 }
 
@@ -196,7 +192,7 @@ function render(view: View, signedIn: boolean, offline = false): void {
 
 /** Above every screen of a demo (Requirements: 56): what it is, and that nothing written in it is private. */
 function demoBanner(): HTMLElement {
-  return h("p", { class: "demo-banner", role: "note" }, t("demo.banner"));
+  return messageBanner("demo", t("demo.banner"), { role: "note" });
 }
 
 /** Pages a demo has no use for (Requirements: 56): they open Home instead. */

@@ -7,6 +7,7 @@ import { zoomableImages } from "./zoom";
 import { drawDiagramsWhenOn } from "./diagram-switch";
 import { renderMathWhenOn } from "./math-switch";
 import { drawIcons } from "./icon-draw";
+import { messageBanner } from "./banner";
 import { enableWhenChanged, field, h } from "./dom";
 import { foldChevron } from "./fold";
 import { folderOptions, suggestFolders } from "./folder-suggest";
@@ -335,20 +336,8 @@ export function noteView(path: string, ctx: ViewContext): View {
         : () => void done();
   }
 
-  function message(text: string, buttons: [string, () => void][] = [], kind = "notice"): void {
-    banner.replaceChildren(
-      h(
-        "div",
-        { class: `banner ${kind}`, role: kind === "error" ? "alert" : "status" },
-        h("p", {}, text),
-        buttons.length > 0 &&
-          h(
-            "div",
-            { class: "banner-actions" },
-            ...buttons.map(([label, onclick]) => h("button", { type: "button", onclick }, label)),
-          ),
-      ),
-    );
+  function message(text: string, buttons: [string, () => void][] = [], kind: "notice" | "error" = "notice"): void {
+    banner.replaceChildren(messageBanner(kind, text, { actions: buttons.map(([label, onclick]) => h("button", { type: "button", onclick }, label)) }));
   }
 
   /**
@@ -1493,12 +1482,12 @@ export function noteView(path: string, ctx: ViewContext): View {
       uploadsBanner.replaceChildren(
         ...(failed.length
           ? [
-              h(
-                "div",
-                { class: "banner error", role: "alert" },
-                h("p", {}, failed.length === 1 ? t("attach.failedOne", { failure: failed[0]! }) : t("attach.failedMany")),
-                failed.length > 1 && h("ul", {}, ...failed.map((f) => h("li", {}, f))),
-                h("div", { class: "banner-actions" }, h("button", { type: "button", onclick: () => uploadsBanner.replaceChildren() }, t("common.ok"))),
+              messageBanner(
+                "error",
+                failed.length === 1
+                  ? t("attach.failedOne", { failure: failed[0]! })
+                  : [h("p", {}, t("attach.failedMany")), h("ul", {}, ...failed.map((f) => h("li", {}, f)))],
+                { actions: [h("button", { type: "button", onclick: () => uploadsBanner.replaceChildren() }, t("common.ok"))] },
               ),
             ]
           : []),

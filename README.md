@@ -115,7 +115,7 @@ At its first start the demo fills the folder with the sample notes and templates
 * **Settings** that apply to every visitor are shown but cannot be changed; the theme and the text size, which are the device's own, still can.
 * **A storage limit** of 50 MB applies unless `storage.limit` sets another.
 * **Reset every 30 minutes:** the notes, templates, history and bin go back to the samples, while it runs. Visitors stay logged in; settings stay as they are.
-* **A banner** on every screen says it is a demo, that anyone can read and change the notes, and that they are reset every half hour.
+* **A banner** on every screen says it is a demo, that anyone can edit the notes, and that they are reset regularly (without saying how often).
 
 `demo.enabled` is set in `config.yaml` (by hand or by the variable), never from the Settings page, and read at startup: restart after changing it. Since the variable writes it into the file, removing the variable does not end a demo: take `demo.enabled` out of `config.yaml` too. Neither ever takes a data folder holding notes the demo did not put there: the log then says the demo stays off, and nothing is changed (`config.yaml` included), so they cannot open your own notes to anyone by mistake.
 

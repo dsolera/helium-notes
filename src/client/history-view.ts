@@ -13,6 +13,7 @@ import { t } from "../shared/i18n";
 import { formatDate, formatTime, isoDate } from "../shared/format";
 import { api, ApiError, errorMessage } from "./api";
 import { restoreError, restoreFromBin, restoredText, restoreOrphan } from "./bin-restore";
+import { messageBanner } from "./banner";
 import { h } from "./dom";
 import { createRenderer } from "./markdown";
 import { drawIcons } from "./icon-draw";
@@ -113,7 +114,7 @@ export function historyView(ctx: ViewContext): View {
       : `/api/history/version?path=${enc}&id=${encodeURIComponent(id)}`;
 
   function error(text: string): void {
-    banner.replaceChildren(h("div", { class: "banner error", role: "alert" }, h("p", {}, text)));
+    banner.replaceChildren(messageBanner("error", text));
   }
 
   /** In the bin or removed outside Markling: the whole note restored, or deleted for good. */
@@ -143,12 +144,9 @@ export function historyView(ctx: ViewContext): View {
     forever.addEventListener("click", () => confirmForever(orphan));
     const when = versions[0] ? `${dayLabel(versions[0].time)}, ${clock(versions[0].time)}` : "";
     banner.replaceChildren(
-      h(
-        "div",
-        { class: "banner" },
-        h("p", {}, orphan ? (when ? t("history.removedOutsideLast", { when }) : t("history.removedOutside")) : t("history.inBin")),
-        h("div", { class: "banner-actions" }, forever, restore),
-      ),
+      messageBanner("notice", orphan ? (when ? t("history.removedOutsideLast", { when }) : t("history.removedOutside")) : t("history.inBin"), {
+        actions: [forever, restore],
+      }),
     );
   }
 

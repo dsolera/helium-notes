@@ -12,6 +12,7 @@ import { t } from "../shared/i18n";
 import { formatDate, formatNumber, formatSize } from "../shared/format";
 import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage } from "./api";
+import { messageBanner } from "./banner";
 import { enableWhenChanged, field, h } from "./dom";
 import { countFiles, suggestFolders, type FolderOption } from "./folder-suggest";
 import { showToast } from "./toast";
@@ -124,7 +125,7 @@ export function attachmentsView(): View {
       showToast(text);
       return;
     }
-    banner.replaceChildren(h("div", { class: "banner error", role: "alert" }, h("p", {}, text)));
+    banner.replaceChildren(messageBanner("error", text));
   }
 
   async function load(): Promise<void> {

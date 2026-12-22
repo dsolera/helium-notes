@@ -12,6 +12,7 @@
 import { t } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage } from "./api";
+import { messageBanner } from "./banner";
 import { enableWhenChanged, field, h } from "./dom";
 import { templateDrafts } from "./drafts";
 import type { Editor } from "./editor";
@@ -193,16 +194,8 @@ export function templateView(ctx: ViewContext): View {
     ctx.restart();
   }
 
-  function message(text: string, buttons: [string, () => void][] = [], kind = "notice"): void {
-    banner.replaceChildren(
-      h(
-        "div",
-        { class: `banner ${kind}`, role: kind === "error" ? "alert" : "status" },
-        h("p", {}, text),
-        buttons.length > 0 &&
-          h("div", { class: "banner-actions" }, ...buttons.map(([label, onclick]) => h("button", { type: "button", onclick }, label))),
-      ),
-    );
+  function message(text: string, buttons: [string, () => void][] = [], kind: "notice" | "error" = "notice"): void {
+    banner.replaceChildren(messageBanner(kind, text, { actions: buttons.map(([label, onclick]) => h("button", { type: "button", onclick }, label)) }));
   }
 
   const save: SaveFn = async (text, base, keepalive) => {

@@ -19,6 +19,7 @@ import { formatDate, formatNumber, withFormats } from "../shared/format";
 import { baseLanguage, LANGUAGE_NAMES, LANGUAGES, type Language } from "../shared/i18n/languages";
 import { api, ApiError, errorMessage } from "./api";
 import { savedTextSize, setFont, setFormatChoice, setLanguageChoice, setPalette, setTextSize, textSizeName, TEXT_SIZES, type TextSize } from "./appearance";
+import { messageBanner } from "./banner";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { folderOptions, suggestFolders } from "./folder-suggest";
@@ -816,7 +817,7 @@ export function settingsView(): View {
     "div",
     { class: "settings" },
     message,
-    isDemo() && h("p", { class: "banner", role: "note" }, t("demo.settingsLocked")),
+    isDemo() && messageBanner("notice", t("demo.settingsLocked"), { role: "note" }),
     group(t("settings.groupAppearance"), palette.el, font.el, language.el, dates.el, numbers.el, textSizeRow()),
     group(t("settings.groupNotifications"), { demo: false }, notifications.el, remind.el, ...device.rows),
     group(t("settings.groupNotes"), templatesRow(), journal.el, diagrams.el, math.el),

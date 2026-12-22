@@ -5,6 +5,7 @@
 import { t } from "../shared/i18n";
 import { api, errorMessage } from "./api";
 import { formatNumber, formatSize } from "../shared/format";
+import { messageBanner } from "./banner";
 import { h } from "./dom";
 import { importRow } from "./import-view";
 import { group, note, row } from "./rows";
@@ -62,7 +63,7 @@ export function storageView(_ctx: ViewContext): View {
     link,
   );
   // Past the storage limit: said at the top, as files can no longer be attached.
-  const alert = h("div", { class: "banner error", role: "alert", hidden: true });
+  const alert = h("div", { class: "banners" });
   const content = h(
     "div",
     { class: "settings storage" },
@@ -86,8 +87,7 @@ export function storageView(_ctx: ViewContext): View {
         ...(limit === null ? [] : [limitRow(total, limit)]),
       );
       if (limit !== null && total >= limit) {
-        alert.replaceChildren(h("p", {}, t("storage.overLimit", { used: formatSize(total), limit: formatSize(limit) })));
-        alert.hidden = false;
+        alert.replaceChildren(messageBanner("error", t("storage.overLimit", { used: formatSize(total), limit: formatSize(limit) })));
       }
     },
     (err) => measuring.querySelector(".settings-note")!.replaceChildren(h("span", { class: "error" }, errorMessage(err))),

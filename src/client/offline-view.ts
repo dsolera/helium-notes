@@ -7,6 +7,7 @@
  */
 import { t } from "../shared/i18n";
 import { errorMessage } from "./api";
+import { messageBanner } from "./banner";
 import { h } from "./dom";
 import { keptNotesSection } from "./offline-note-view";
 import { wasSignedIn } from "./signed-in";
@@ -26,7 +27,7 @@ export function offlineView(err: unknown, retry: () => Promise<void>, notice: st
     content: h(
       "div",
       { class: "narrow offline" },
-      notice && h("div", { class: "banner", role: "status" }, h("p", {}, notice)),
+      notice && messageBanner("notice", notice),
       h("section", { class: "card" }, message, h("div", { class: "dialog-actions" }, again)),
       // Notes kept for reading offline (offline-notes.ts), when there are any.
       wasSignedIn() && keptNotesSection(),

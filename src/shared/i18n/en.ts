@@ -53,7 +53,7 @@ const en = {
   "error.noteFile": "Markdown files are notes: put them in the notes folder rather than attaching them.",
 
   // A public demo (demo.ts, main.ts, settings-view.ts)
-  "demo.banner": "This is a demo of Markling: anyone can read and change these notes, and they are reset every half hour. Don't write anything private.",
+  "demo.banner": "Public demo: anyone can edit these notes, and they are reset regularly. Don't write anything private.",
   "demo.notAvailable": "Not available in this demo.",
   "demo.settingsLocked": "This is a demo: these settings apply to every visitor, so they cannot be changed here. The theme (in the menu) and the text size are this device's own.",
   "error.other": "Something went wrong ({code}).",

@@ -11,6 +11,7 @@ import { drawDiagramsWhenOn } from "./diagram-switch";
 import { renderMathWhenOn } from "./math-switch";
 import { drawIcons } from "./icon-draw";
 import { changedWhen } from "./changed-when";
+import { messageBanner } from "./banner";
 import { h } from "./dom";
 import { noteFolder, noteName } from "../shared/links";
 import { createRenderer } from "./markdown";
@@ -46,7 +47,7 @@ export async function offlineNoteState(path: string): Promise<"kept" | "draft" |
 let listParser: Parser | null = null;
 
 /**
- * The kept copy of the note at `path`, under a strip saying it is offline; null when this device
+ * The kept copy of the note at `path`, under a banner saying it is offline; null when this device
  * has none. `retry` checks the server again (and shows the note itself if it answers). Tasks stay
  * read only; Edit (the note view's) edits the whole note.
  */
@@ -97,12 +98,10 @@ export async function keptNoteBody(path: string, retry: () => void): Promise<HTM
     "div",
     { class: "note offline-note" },
     // One short line, so the note starts high on a phone: no Edit button says the rest.
-    h(
-      "div",
-      { class: "offline-strip", role: "status", title: t("offline.stripTitle") },
-      h("p", {}, t("offline.strip", { when: changedWhen(note.kept) })),
-      h("button", { type: "button", onclick: retry }, t("offline.retry")),
-    ),
+    messageBanner("offline", t("offline.strip", { when: changedWhen(note.kept) }), {
+      title: t("offline.stripTitle"),
+      actions: [h("button", { type: "button", onclick: retry }, t("offline.retry"))],
+    }),
     h("div", { class: "note-body" }, article),
   );
   // A link to a section (`#raised-beds`): opened there, as online.

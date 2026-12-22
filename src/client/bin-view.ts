@@ -10,6 +10,7 @@ import { t } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
 import { api, errorMessage } from "./api";
 import { restoreError, restoreFromBin, restoredText } from "./bin-restore";
+import { messageBanner } from "./banner";
 import { h } from "./dom";
 import { BIN_ICON, icon } from "./header";
 import { formatDate, formatNumber, formatSize, isoDate } from "../shared/format";
@@ -110,7 +111,7 @@ export function binView(): View {
   filter.addEventListener("input", () => show());
 
   function error(text: string): void {
-    banner.replaceChildren(h("div", { class: "banner error", role: "alert" }, h("p", {}, text)));
+    banner.replaceChildren(messageBanner("error", text));
   }
 
   async function load(): Promise<void> {

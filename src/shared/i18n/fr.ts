@@ -49,7 +49,7 @@ const fr: Translation = {
   "error.noteFile": "Les fichiers Markdown sont des notes : placez-les dans le dossier des notes au lieu de les joindre.",
 
   // A public demo (demo.ts, main.ts, settings-view.ts)
-  "demo.banner": "Ceci est une démo de Markling : tout le monde peut lire et modifier ces notes, et elles sont réinitialisées toutes les demi-heures. N'écrivez rien de privé.",
+  "demo.banner": "Démo publique : tout le monde peut modifier ces notes, et elles sont réinitialisées régulièrement. N'écrivez rien de privé.",
   "demo.notAvailable": "Non disponible dans cette démo.",
   "demo.settingsLocked": "Ceci est une démo : ces paramètres s'appliquent à tous les visiteurs, ils ne peuvent donc pas être modifiés ici. Le thème (dans le menu) et la taille du texte sont propres à cet appareil.",
   "error.other": "Une erreur s'est produite ({code}).",
