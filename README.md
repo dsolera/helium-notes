@@ -614,6 +614,8 @@ A very large download (over 65 535 files or 4 GB) is a ZIP64 file, which current
 
 * **Font**: **Argon** (the default: humanist and warm) or **Neon** (neo-grotesque), both of the [Monaspace](https://monaspace.githubnext.com/) family; **Fantasque** ([Fantasque Sans Mono](https://github.com/belluzj/fantasque-sans): narrow and quirky) or **Maple** ([Maple Mono](https://github.com/subframe7536/maple-font): round and soft). All have ligatures; lines break in the same places in Argon and Neon, elsewhere in the other two, whose letters are narrower. Maple draws a few words in square brackets and capitals, such as `[TODO]` and `[INFO]`, as badges; the note itself is unchanged. Like the palette, the same on every device (`font: neon` under `appearance:`); each device downloads only the font in use.
 
+* **Text size**: Small, Normal or Large, for the whole interface, **on this device only**, as what reads well depends on the screen: Large on a phone, Normal on a computer, for example. On iPhones and iPads, fields and the editor stay at their usual size at Small, as Safari would zoom into them.
+
 * **Language**: the language of the interface (menus, dialogs, messages, Help, notifications), the same on every device: `language: en` under `appearance:`, a language tag such as `en`, `en-GB`, `de`, `es`, `fr` or `it`: English (the default), German, Spanish, French or Italian. Tags, attributes, searches, widget settings and the rest of the syntax stay as they are, in English, whatever the language. Local dates and numbers follow the language's tag.
 
 * **Dates** and **Numbers**: how the interface shows them, the same on every device. Dates are **ISO** by default (`2026-12-17 15:04`), or **Local**, in your language's form (`17/12/2026, 15:04` in Italian); numbers and sizes are **Plain** by default (`12345.6`, `1.2 MB`), or **Local** (`12.345,6`, `1,2 MB`). Only what is shown changes: dates and numbers written in notes (`[due: 2026-12-24]`), searches and calculation results stay as they are.
@@ -624,8 +626,6 @@ A very large download (over 65 535 files or 4 GB) is a ZIP64 file, which current
     dates: local     # iso or local
     numbers: local   # plain or local
   ```
-
-* **Text size**: Small, Normal or Large, for the whole interface, **on this device only**, as what reads well depends on the screen: Large on a phone, Normal on a computer, for example. On iPhones and iPads, fields and the editor stay at their usual size at Small, as Safari would zoom into them.
 
 ### Keyboard shortcuts
 

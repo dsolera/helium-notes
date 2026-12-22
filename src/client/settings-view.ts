@@ -818,7 +818,7 @@ export function settingsView(): View {
     { class: "settings" },
     message,
     isDemo() && messageBanner("notice", t("demo.settingsLocked"), { role: "note" }),
-    group(t("settings.groupAppearance"), palette.el, font.el, language.el, dates.el, numbers.el, textSizeRow()),
+    group(t("settings.groupAppearance"), palette.el, font.el, textSizeRow(), language.el, dates.el, numbers.el),
     group(t("settings.groupNotifications"), { demo: false }, notifications.el, remind.el, ...device.rows),
     group(t("settings.groupNotes"), templatesRow(), journal.el, diagrams.el, math.el),
     group(t("settings.groupLocations"), maps.el),

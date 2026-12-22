@@ -254,6 +254,8 @@
 :root[data-font="fantasque"] {
   --font-mono: "Fantasque Sans Mono", "Fantasque Symbols", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --cap-middle: 0.335em;
+  /* As wide as Argon's 120 characters: its own are narrower, so more of them fit. */
+  --column: calc(136ch + 2rem);
   --pill-pad: 0.18em;
   font-feature-settings: "calt", "liga";
 }
