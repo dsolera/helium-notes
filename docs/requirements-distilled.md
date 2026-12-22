@@ -183,10 +183,10 @@ Markling: a personal web app for notes kept as plain Markdown files, one user, o
 
 ### Development
 
-12. No tools on the Windows machine; a Linux host on the LAN (the Pi) with Docker, git, tmux and SSH; everything runs in containers.
+12. Only Docker and git on the host; everything runs in containers.
 13. Daily testing over plain HTTP on the LAN, phones included.
-14. HTTPS features tested on the NAS staging container.
-15. The development environment is never exposed to the internet.
+14. HTTPS features tested on a staging container.
+15. The development environment should not be open to the internet.
 16. User data is never committed.
 
 ## Out of scope

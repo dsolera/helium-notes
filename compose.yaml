@@ -4,7 +4,7 @@
 #
 #   docker compose up
 #
-# Then open http://<host-ip>:3000 (the Pi or the VM) from any device on the local network.
+# Then open http://<host-ip>:3000 from any device on the local network.
 # All application data for development is kept in ./data (not committed),
 # mounted at /data as in the production image.
 
@@ -19,7 +19,7 @@ services:
       HOME: /tmp
       BUN_INSTALL_CACHE_DIR: /app/.cache/bun
       NODE_ENV: development
-      # Time zone for "today" in searches. Bun follows TZ only, not the OS setting: put the VM's
+      # Time zone for "today" in searches. Bun follows TZ only, not the OS setting: put the host's
       # time zone in .env (not committed), as README.md explains under Development.
       TZ: ${TZ:-UTC}
       # Names the dev server is reached by through an HTTPS proxy, in .env too (README.md, Development).
@@ -27,7 +27,7 @@ services:
       MARKLING_DATA_DIR: /data
       MARKLING_PORT: "3000"
     # /tmp in memory: the tests make throwaway data folders there, with SQLite databases, and on
-    # the Pi's SD card their disk syncs made the tests several times slower and time out.
+    # an SD card their disk syncs made the tests several times slower and time out.
     # exec: Docker's default for a tmpfs is noexec.
     tmpfs:
       - /tmp:exec

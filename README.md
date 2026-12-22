@@ -633,7 +633,7 @@ With a keyboard: `/` search, `n` new note, `e` edit, `t` today's journal entry, 
 
 ## Development
 
-Only Docker is required. The development host (a headless Raspberry Pi 4, or the earlier Ubuntu VM) is set up as described in [docs/dev-environment.md](docs/dev-environment.md). On it:
+Only Docker is required. [docs/dev-environment.md](docs/dev-environment.md) says what the host needs and how changes are checked in a browser. Then:
 
 ```sh
 docker compose up
@@ -658,7 +658,7 @@ docker run --rm -it --init --name markling-dev \
   oven/bun:1.5 sh -c "bun install && bun run dev"
 ```
 
-Open `http://<host-ip>:3000` (the Pi's or the VM's address) from a computer or phone on the local network. Changes to the server reload automatically and the client uses hot module replacement. Development data is stored in `./data`, mounted at `/data` as in production, and is not committed.
+Open `http://<host-ip>:3000` from a computer or phone on the local network. The development environment should not be open to the internet. Changes to the server reload automatically and the client uses hot module replacement. Development data is stored in `./data`, mounted at `/data` as in production, and is not committed.
 
 Time zone: Bun follows the `TZ` variable only, not the host's time zone (`timedatectl`), so development would otherwise run on UTC and `today` in searches would change at midnight UTC. The plain `docker run` command above reads the host's setting from `/etc/timezone`. For Docker Compose, write it once into `.env` next to `compose.yaml` (not committed), which Compose reads by itself:
 
@@ -674,7 +674,7 @@ Behind an HTTPS proxy: Bun's development server answers only to IP addresses and
 echo "MARKLING_DEV_HOSTS=dev.example.com" >> .env
 ```
 
-or exported in the shell before the plain `docker run` command. The proxy must also pass the `Host` header on unchanged (nginx: `proxy_set_header Host $http_host;`) and let WebSockets through. Keep such a proxy on the local network, or behind a login of its own: the development server must never be open to the internet. The production image ignores the variable.
+or exported in the shell before the plain `docker run` command. The proxy must also pass the `Host` header on unchanged (nginx: `proxy_set_header Host $http_host;`) and let WebSockets through. The production image ignores the variable.
 
 On first start the setup code is printed in the `docker compose up` output. To reset the development password (the dev server must be running):
 
@@ -718,7 +718,7 @@ docker run --rm -v "$PWD:/app" -w /app --user "$(id -u):$(id -g)" -e HOME=/tmp o
 docker run --rm -v "$PWD:/app" -w /app --tmpfs /tmp:exec --user "$(id -u):$(id -g)" -e HOME=/tmp oven/bun:1.5 bun run test
 ```
 
-The report lists only the tests that fail, each with its error, then the totals ([bunfig.toml](bunfig.toml)), so one run shows everything needed. Add paths or `-t <name pattern>` to run some tests only, e.g. `bun run test src/server/auth`. Run them with `bun run test`, not `bun test`: the script raises the per-test timeout to 30 s, which also covers `beforeEach` and `afterEach`, so a busy host does not fail them. Keep `/tmp` in memory (`tmpfs` in [compose.yaml](compose.yaml), `--tmpfs` above): the tests make throwaway data folders there, and on the Pi's SD card their database writes were the main reason a run took 172 s instead of 9 s, and timed out. They also hash passwords at a low cost (`TEST_HASH_COST`), where the app uses argon2id's full cost.
+The report lists only the tests that fail, each with its error, then the totals ([bunfig.toml](bunfig.toml)), so one run shows everything needed. Add paths or `-t <name pattern>` to run some tests only, e.g. `bun run test src/server/auth`. Run them with `bun run test`, not `bun test`: the script raises the per-test timeout to 30 s, which also covers `beforeEach` and `afterEach`, so a busy host does not fail them. Keep `/tmp` in memory (`tmpfs` in [compose.yaml](compose.yaml), `--tmpfs` above): the tests make throwaway data folders there, and on an SD card their database writes were the main reason a run took 172 s instead of 9 s, and timed out. They also hash passwords at a low cost (`TEST_HASH_COST`), where the app uses argon2id's full cost.
 
 Index and search benchmark: generates a large notes folder (5,000 notes by default; it writes only to `/tmp` inside the container) and times the first build, re-scans, searches and backlinks. Results are in [docs/decisions.md](docs/decisions.md) ("Index speed").
 

@@ -17,6 +17,9 @@ data/*
 .env.*
 .claude/
 
+# Notes about one developer's own machine
+*.local.md
+
 # Editors and OS
 .vscode/
 .idea/

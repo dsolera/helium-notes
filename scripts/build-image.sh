@@ -26,7 +26,7 @@
 #   scripts/build-image.sh
 #   VERSION=0.1.0 scripts/build-image.sh
 #   scripts/build-image.sh --platform arm64        # for an ARM host
-#   scripts/build-image.sh --save markling.tar     # also export for copying to the NAS
+#   scripts/build-image.sh --save markling.tar     # also export for copying to another host
 #   scripts/build-image.sh --no-cache
 #   KEEP_IMAGES=5 scripts/build-image.sh         # keep more versions for rollbacks
 set -euo pipefail

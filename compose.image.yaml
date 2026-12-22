@@ -3,7 +3,7 @@
 #
 #   docker compose -f compose.image.yaml up -d
 #
-# Copy this file next to the data folder on the server (for example the NAS),
+# Copy this file next to the data folder on the server,
 # or set the variables below (in the environment, or in .env next to this
 # file), then put a reverse proxy with HTTPS in front. To update:
 #

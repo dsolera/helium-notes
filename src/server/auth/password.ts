@@ -23,7 +23,7 @@ export const DEFAULT_HASH_COST: HashCost = { memoryCost: 65536, timeCost: 2 };
 
 /**
  * A weak but fast hash, for tests only: they set and check the password in nearly every test,
- * and the real cost made them time out on the Pi. A stored hash carries its own cost, so
+ * and the real cost made them time out on slow hardware. A stored hash carries its own cost, so
  * checking it never depends on this setting.
  */
 export const TEST_HASH_COST: HashCost = { memoryCost: 1024, timeCost: 1 };

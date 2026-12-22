@@ -439,10 +439,10 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 
 ### Development
 
-12. No development tools are installed on the developer's Windows machine. Development happens on a Linux host on the local network (a Raspberry Pi 4, reached over SSH; a Linux virtual machine also works), with only Docker, git, tmux and SSH installed, and builds and tests run in containers.
+12. Development needs only Docker and git on the host; the dev server, builds and tests run in containers.
 13. Daily development is tested over plain HTTP on the local network, including from a phone.
-14. Features that need HTTPS (PWA install, service worker, offline support) are tested on a staging container on the NAS, with its own test data.
-15. The development environment is never exposed to the internet.
+14. Features that need HTTPS (PWA install, service worker, offline support) are tested on a staging container, with its own test data.
+15. The development environment should not be open to the internet.
 16. Notes and other user data are never committed to the repository.
 
 ## Out of scope

@@ -56,7 +56,7 @@ async function mcpEnabled(dataDir: string): Promise<boolean> {
 
 /**
  * Markling's address as the client sees it: the host from `X-Forwarded-Host` behind a reverse
- * proxy that forwards to Markling's own address (a Cloudflare Tunnel to `192.168.1.4:3000` sends
+ * proxy that forwards to Markling's own address (a Cloudflare Tunnel to `192.168.1.10:3000` sends
  * that as `Host`), else from the request, as the same-site check reads it (auth/routes.ts); the
  * scheme from what the reverse proxy in front says (it speaks plain HTTP to Markling): `X-Forwarded-Proto`, or
  * Cloudflare's `CF-Visitor` (`{"scheme":"https"}`), which a Cloudflare Tunnel sends when the
