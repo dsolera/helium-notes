@@ -237,7 +237,7 @@ export function templateView(ctx: ViewContext): View {
     // Renaming and deleting are on the name in the top bar, as for a note; Default and Journal,
     // which have neither, get Reset here instead.
     bar.replaceChildren(
-      h("p", { class: "settings-note" }, USES[name] ? `${USES[name]()} ` : "", t("templates.typePlaceholder", { braces: "{{" })),
+      h("p", { class: "settings-note" }, USES[name] ? `${USES[name]()} ` : "", name === "Journal" ? `${t("templates.journalFolder")} ` : "", t("templates.typePlaceholder", { braces: "{{" })),
       ...(builtIn !== null
         ? [h("div", { class: "template-actions" }, h("button", { type: "button", class: "small-button", onclick: confirmReset }, t("templates.resetButton")))]
         : []),
@@ -262,6 +262,7 @@ export function templateView(ctx: ViewContext): View {
     toolbar = formattingToolbar(content.closest(".shell") ?? document.body, (a) => editor?.run(a), ["attach", "location"]);
     editor = createEditor(host, text, (changed) => saver!.change(changed), {
       template: true,
+      templateFolder: name !== "Journal",
       onHistory: (undo, redo) => toolbar?.setHistory(undo, redo),
       onTable: (table) => toolbar?.setTable(table),
       onDone: () => void done(),

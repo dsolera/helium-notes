@@ -321,6 +321,7 @@ const en = {
   // Templates (template-view.ts)
   "templates.usesDefault": "New notes start from it, and so do links to notes not written yet.",
   "templates.usesJournal": "Journal entries start from it.",
+  "templates.journalFolder": "Their folder is set in Settings.",
   "templates.taken": "There is already a template named \"{name}\".",
   "templates.reserved": "Default and Journal are the names of the built-in templates.",
   "templates.invalidName": "A name cannot contain / or \\, nor start with a dot or a space.",

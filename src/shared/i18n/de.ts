@@ -317,6 +317,7 @@ const de: Translation = {
   // Templates (template-view.ts)
   "templates.usesDefault": "Neue Notizen beginnen damit, ebenso Links auf noch nicht geschriebene Notizen.",
   "templates.usesJournal": "Journaleinträge beginnen damit.",
+  "templates.journalFolder": "Ihr Ordner wird in den Einstellungen festgelegt.",
   "templates.taken": "Es gibt bereits eine Vorlage namens „{name}“.",
   "templates.reserved": "Default und Journal sind die Namen der eingebauten Vorlagen.",
   "templates.invalidName": "Ein Name darf weder / noch \\ enthalten und nicht mit einem Punkt oder Leerzeichen beginnen.",

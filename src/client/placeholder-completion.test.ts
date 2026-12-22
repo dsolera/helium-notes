@@ -4,10 +4,10 @@ import { EditorState, type TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { placeholderCompletion } from "./placeholder-completion";
 
-function suggest(text: string): { from: number; labels: string[] } | null {
+function suggest(text: string, folder?: boolean): { from: number; labels: string[] } | null {
   const pos = text.indexOf("|");
   const state = EditorState.create({ doc: text.replace("|", "") });
-  const result = placeholderCompletion(new CompletionContext(state, pos, false));
+  const result = placeholderCompletion(new CompletionContext(state, pos, false), folder);
   return result && { from: result.from, labels: result.options.map((o) => o.label) };
 }
 
@@ -34,6 +34,7 @@ describe("placeholder suggestions", () => {
 
   test("folder: only at the start of a line; dates and times inside it, closing its own braces", () => {
     expect(suggest("{{|")).toEqual({ from: 2, labels: [...all, "folder: "] });
+    expect(suggest("{{|", false)).toEqual({ from: 2, labels: all }); // Journal's.
     const inside = all.filter((name) => name !== "title");
     expect(suggest("{{folder: Log/{{|}}")).toEqual({ from: 16, labels: inside });
     expect(applied("{{fol|", "folder: ")).toBe("{{folder: |}}");

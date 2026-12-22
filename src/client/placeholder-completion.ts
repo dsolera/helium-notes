@@ -25,9 +25,10 @@ const FOLDER_START = /^\s*\{\{\s*folder\s*:/;
 /**
  * The suggestions after `{{` (and what is typed after it, narrowing them). A choice writes the
  * placeholder and its closing braces, unless they are there already. `folder:` is offered only
- * where it works, at the start of a line, and leaves the cursor before its closing braces.
+ * where it works, at the start of a line, and leaves the cursor before its closing braces;
+ * never with `folder` false: Journal's, whose entries go in the folder set in Settings.
  */
-export function placeholderCompletion(context: CompletionContext): CompletionResult | null {
+export function placeholderCompletion(context: CompletionContext, folder = true): CompletionResult | null {
   const before = context.matchBefore(/\{\{\s*[\w+-]*$/);
   if (!before) return null;
   const from = before.from + before.text.search(/[\w+-]*$/);
@@ -37,7 +38,7 @@ export function placeholderCompletion(context: CompletionContext): CompletionRes
   // Inside a folder line, the first two braces after the cursor are the folder's own.
   const braces = /^\}*/.exec(context.state.sliceDoc(context.pos, line.to))![0].length;
   const closed = braces >= (inFolder ? 4 : 2);
-  const offered = PLACEHOLDERS.filter(({ name }) => (name === "folder: " ? !lineBefore.trim() : !(inFolder && name === "title")));
+  const offered = PLACEHOLDERS.filter(({ name }) => (name === "folder: " ? folder && !lineBefore.trim() : !(inFolder && name === "title")));
   const options: Completion[] = offered.map(({ name, detail }) => ({
     label: name,
     detail: detail(),

@@ -7,7 +7,7 @@
  * drawSelection): they behave best with the Android and iOS on-screen keyboards. On a computer the
  * editor draws them itself, as it must to show several selections: Alt-drag selects a column.
  */
-import { autocompletion, completionStatus, startCompletion } from "@codemirror/autocomplete";
+import { type CompletionContext, autocompletion, completionStatus, startCompletion } from "@codemirror/autocomplete";
 import { taskCompletion } from "./task-completion";
 import { dueCompletion, dueValueAt } from "./due-completion";
 import { repeatCompletion, repeatValueAt } from "./repeat-completion";
@@ -134,6 +134,8 @@ export interface EditorOptions {
   onFind?: (open: boolean) => void;
   /** A template (template-view.ts): its placeholders suggested after `{{`, and marked. */
   template?: boolean;
+  /** Whether `{{folder: …}}` is among them (it is unless false): not in Journal, which ignores it. */
+  templateFolder?: boolean;
   /**
    * The cursor went into a table, out of one, or to a column aligned otherwise (null: not in a
    * table). The computer's toolbar shows the table controls in place of the blocks.
@@ -489,7 +491,7 @@ export function createEditor(
         // (icon-completion.ts).
         autocompletion({
           override: [
-            ...(options.template ? [placeholderCompletion] : []),
+            ...(options.template ? [(context: CompletionContext) => placeholderCompletion(context, options.templateFolder)] : []),
             taskCompletion,
             (context) => dueCompletion(context),
             repeatCompletion,

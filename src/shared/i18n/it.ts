@@ -316,6 +316,7 @@ const it: Translation = {
   // Templates (template-view.ts)
   "templates.usesDefault": "Le nuove note partono da qui, e così i collegamenti a note non ancora scritte.",
   "templates.usesJournal": "Le pagine del diario partono da qui.",
+  "templates.journalFolder": "La loro cartella si sceglie nelle Impostazioni.",
   "templates.taken": "C'è già un modello chiamato «{name}».",
   "templates.reserved": "Default e Journal sono i nomi dei modelli integrati.",
   "templates.invalidName": "Un nome non può contenere / o \\, né iniziare con un punto o uno spazio.",
