@@ -10,6 +10,8 @@
  *   resetting a demo is deleting its notes (or the whole folder) and restarting.
  * - Any other folder: the demo stays off, with an error in the log, and nothing is changed.
  *
+ * The samples' dates are moved so that they are right on the day they are written (SAMPLES_TODAY).
+ *
  * Every DEMO_RESET_MS (30 minutes, fixed), a running demo is put back as it started: notes,
  * templates, history and bin emptied and the samples written again (resetDemo, from api.ts).
  *
@@ -26,6 +28,7 @@ import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { ConfigKey, ConfigValues } from "../shared/config-options";
 import { editConfig } from "./config-file";
+import { isoDate } from "../shared/format";
 import { DEMO_SAMPLES } from "./demo-samples";
 import { CONFIG_FILE, DEFAULT_CONFIG, markDemoFolder, parseConfig, readConfigText } from "./settings";
 import { BIN_DIR } from "./bin";
@@ -58,6 +61,25 @@ export async function resetDemo(dataDir: string, log: (message: string) => void 
   }
   await fillSamples(dataDir);
   log("Demo: reset to the sample notes");
+}
+
+/**
+ * The day the samples are written for: "today" in them (Welcome's journal entry, "Due today" in
+ * the Widget playground). A demo moves every date in the notes by the days since then, so what is
+ * due today, tomorrow or overdue in the samples is so on the day they are filled in.
+ */
+export const SAMPLES_TODAY = "2026-11-25";
+
+/**
+ * `text` (a note, or its path) with every date written `YYYY-MM-DD` moved from SAMPLES_TODAY to
+ * `today`, by the same number of days. Counted in UTC, where every day has 24 hours.
+ */
+export function moveSampleDates(text: string, today: string): string {
+  const days = Date.parse(today) - Date.parse(SAMPLES_TODAY);
+  return text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (date) => {
+    const time = Date.parse(date);
+    return Number.isNaN(time) ? date : new Date(time + days).toISOString().slice(0, 10);
+  });
 }
 
 /**
@@ -100,16 +122,20 @@ export async function startDemo(dataDir: string, asked: { inFile: boolean; fromE
 
 /**
  * Writes the sample notes and templates into the data folder. Templates are written only where
- * there are none yet, so a demo's own templates are kept when only its notes were deleted.
+ * there are none yet, so a demo's own templates are kept when only its notes were deleted. The
+ * notes' dates, and the journal entries' names, are moved to today (moveSampleDates), in the
+ * server's time zone.
  */
 async function fillSamples(dataDir: string): Promise<void> {
   const templatesThere = !(await isEmptyFolder(join(dataDir, TEMPLATES_DIR)));
+  const today = isoDate(new Date());
   for (const [path, source] of DEMO_SAMPLES) {
-    const [top, ...rest] = path.split("/");
+    const [top, ...rest] = moveSampleDates(path, today).split("/");
     if (top === "templates" && templatesThere) continue;
     const dest = join(dataDir, top === "templates" ? TEMPLATES_DIR : NOTES_DIR, ...rest);
     await mkdir(dirname(dest), { recursive: true });
-    await writeFile(dest, await Bun.file(source).bytes());
+    const file = Bun.file(source);
+    await writeFile(dest, top === "notes" && path.endsWith(".md") ? moveSampleDates(await file.text(), today) : await file.bytes());
   }
 }
 

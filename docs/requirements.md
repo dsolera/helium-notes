@@ -392,6 +392,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * **Not installable:** no web app manifest and no service worker (a worker from before is removed), so the demo stays a web page and works online only.
     * **A storage limit** of 50 MB unless `storage.limit` sets one (39), so visitors cannot use it to store files.
     * **A banner above every screen:** a demo, anyone can edit the notes, which are reset regularly (how often is not said); nothing private. Kept short.
+    * **The samples' dates are right:** whenever they are written, every date in the notes (due dates, journal entries' names and the links to them) is moved by the same number of days, so what the samples have due today, tomorrow or overdue is so that day, in the server's time zone.
     * **Reset every 30 minutes**, fixed (not an option): the notes, templates, history and bin are emptied and the samples written again, while the server runs; sessions and settings stay. Deleting the notes folder and restarting also brings the samples back.
 
 ## Technical requirements

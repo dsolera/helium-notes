@@ -108,7 +108,7 @@ With Docker Compose, `MARKLING_DEMO=true` in `.env` beside `compose.image.yaml`,
 
 At startup the variable writes `demo.enabled: true` into `config.yaml` (created if missing), with what the samples use where the file does not set it already: the journal (`journal.folder: Journal`), diagrams and math. Writing `demo.enabled: true` in `config.yaml` by hand works the same, without the variable; the other options are then yours to set.
 
-At its first start the demo fills the folder with the sample notes and templates and marks it as a demo's (`/data/.demo`). From then on:
+At its first start the demo fills the folder with the sample notes and templates and marks it as a demo's (`/data/.demo`). The samples' dates are moved to the day they are written, in the server's time zone (`TZ`): a task due today or tomorrow in them is due today or tomorrow, and today's journal entry is there. From then on:
 
 * **Visitors are logged in without a password**, each with a session of their own; there is no setup code, login, logout or password.
 * **Off:** the Account and Storage pages (devices, tokens, download, import), importing a ZIP file, agent access and the REST API, shared folders, notifications and installing the app, whatever `config.yaml` says. Their addresses answer 403 `demo`.
@@ -700,7 +700,7 @@ docker exec markling-dev bun run reindex
 mkdir -p data/notes && cp -r --update=none samples/notes/. data/notes/
 ```
 
-The tests use the same notes as fixtures, and a [public demo](#a-public-demo) starts with them and the sample templates, embedded in the executable ([src/server/demo-samples.ts](src/server/demo-samples.ts): a file added to `samples/` is listed there too, or a test fails). Keep them in the repository; add to them when a feature needs an example.
+The tests use the same notes as fixtures, and a [public demo](#a-public-demo) starts with them and the sample templates, embedded in the executable ([src/server/demo-samples.ts](src/server/demo-samples.ts): a file added to `samples/` is listed there too, or a test fails), with every date moved so that the samples' own today, 2026-11-25 (`SAMPLES_TODAY` in [src/server/demo.ts](src/server/demo.ts)), becomes the current day: write new dates relative to it. Keep them in the repository; add to them when a feature needs an example.
 
 [samples/templates/](samples/templates) holds example note templates, to copy into the data folder the same way:
 

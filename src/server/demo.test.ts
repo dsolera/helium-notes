@@ -11,7 +11,8 @@ import { Auth } from "./auth/auth";
 import { TEST_HASH_COST } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/routes";
 import { parseDemoVariable, type Config } from "./config";
-import { DEMO_MARKER, DEMO_RESET_MS, resetDemo, startDemo } from "./demo";
+import { isoDate } from "../shared/format";
+import { DEMO_MARKER, DEMO_RESET_MS, moveSampleDates, resetDemo, SAMPLES_TODAY, startDemo } from "./demo";
 import { DEMO_SAMPLES } from "./demo-samples";
 import { pwaRoutes } from "./pwa";
 import { NoteIndex } from "./search-index";
@@ -41,14 +42,45 @@ async function walk(dir: string): Promise<string[]> {
   return entries.filter((e) => e.isFile()).map((e) => relative(dir, join(e.parentPath, e.name))).sort();
 }
 
+/** The sample notes' paths as a demo filled today has them: the journal's entries at today's dates. */
+const sampleNotes = async () => (await walk(join(SAMPLES, "notes"))).map((p) => moveSampleDates(p, isoDate(new Date()))).sort();
+
 test("the embedded samples are the samples folder as it is", async () => {
   expect(DEMO_SAMPLES.map(([path]) => path).sort()).toEqual(await walk(SAMPLES));
+});
+
+describe("the samples' dates", () => {
+  test("moved by the days since the samples' today, over months, years and clock changes", () => {
+    expect(moveSampleDates("Due [due: 2026-11-26 14:30], [[2026-11-24]]", "2026-12-31")).toBe("Due [due: 2027-01-01 14:30], [[2026-12-30]]");
+    expect(moveSampleDates("[due: 2026-11-25]", "2027-07-01")).toBe("[due: 2027-07-01]");
+    expect(moveSampleDates("Journal/2026-11-25.md", "2028-02-29")).toBe("Journal/2028-02-29.md");
+    const same = "2026-11-25, 2026-13-40 and 12026-11-255";
+    expect(moveSampleDates(same, SAMPLES_TODAY)).toBe(same);
+    expect(moveSampleDates("2026-13-40 and 12026-11-255", "2027-01-01")).toBe("2026-13-40 and 12026-11-255");
+  });
+
+  test("a demo's notes are right today: tasks due, the journal's entries and the links to them", async () => {
+    await startDemo(dataDir, { inFile: true }, log);
+    const day = (n: number) => {
+      const d = new Date();
+      return isoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12));
+    };
+    const note = (path: string) => readFile(join(dataDir, "notes", path), "utf8");
+    const playground = await note("Widget playground.md");
+    expect(playground).toContain(`Overdue on purpose [due: ${day(-5)}]`);
+    expect(playground).toContain(`Due today [due: ${day(0)}]`);
+    expect(playground).toContain(`Due tomorrow [due: ${day(1)}]`);
+    expect(playground).toContain(`Due next week [due: ${day(7)}]`);
+    expect(await note("Welcome.md")).toContain(`Today's journal: [[${day(0)}]]`);
+    expect(await note(`Journal/${day(0)}.md`)).toContain(`Yesterday: [[${day(-1)}]]`);
+    expect(await exists(`notes/Journal/${day(-1)}.md`)).toBe(true);
+  });
 });
 
 describe("which data folders a demo takes", () => {
   test("an empty one: filled with the samples and marked", async () => {
     expect(await startDemo(dataDir, { inFile: true }, log)).toBe(true);
-    expect(await walk(join(dataDir, "notes"))).toEqual((await walk(join(SAMPLES, "notes"))));
+    expect(await walk(join(dataDir, "notes"))).toEqual(await sampleNotes());
     expect(await walk(join(dataDir, "templates"))).toEqual((await walk(join(SAMPLES, "templates"))));
     expect(await readFile(join(dataDir, "notes", "Home.md"), "utf8")).toBe(await readFile(join(SAMPLES, "notes", "Home.md"), "utf8"));
     expect(await exists(DEMO_MARKER)).toBe(true);
@@ -104,7 +136,7 @@ test("a reset puts the demo back as it started, keeping its sessions, settings a
   await writeFile(join(dataDir, "history", "Home.md", "v.md"), "old\n");
   await mkdir(join(dataDir, "bin", "entry"), { recursive: true });
   await resetDemo(dataDir, log);
-  expect(await walk(join(dataDir, "notes"))).toEqual(await walk(join(SAMPLES, "notes")));
+  expect(await walk(join(dataDir, "notes"))).toEqual(await sampleNotes());
   expect(await walk(join(dataDir, "templates"))).toEqual(await walk(join(SAMPLES, "templates")));
   expect(await readFile(join(dataDir, "notes", "Home.md"), "utf8")).toBe(await readFile(join(SAMPLES, "notes", "Home.md"), "utf8"));
   expect(await readdir(join(dataDir, "history"))).toEqual([]);
