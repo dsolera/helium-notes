@@ -4,12 +4,12 @@
  * editor, as a shopping list is used. In other Markdown editors it stays a readable code block.
  *
  *     ```list title="Groceries"
- *     - [ ] Milk
- *     - [x] Bread
+ *     * [ ] Milk
+ *     * [x] Bread
  *     Apples
  *     ```
  *
- * A line is an item: `- [ ] text` open, `- [x] text` ticked (`*` or `+` work too), `- text` or
+ * A line is an item: `* [ ] text` open, `* [x] text` ticked (`-` or `+` work too), `* text` or
  * bare text open. Blank lines are not items. Its text is one line with a little inline Markdown
  * (bold, italic, struck, code, highlight: markdown-parse.ts, createItemParser) and nothing else:
  * no links, tags or attributes (`[due: …]` is words; ticking never writes `[done: …]`), not a
@@ -256,7 +256,7 @@ export type ListOpResult =
  * A note's source with a change made to its list block number `block` (listBlocks; `fence`, its
  * opening line's info, finds it if blocks were added above: findBlock): only the lines of the
  * items concerned change, written as they were but for the box, and new lines take the marker
- * and indentation of the block's last item, and the note's line endings. `not_found` when there
+ * and indentation of the block's last item (`*` in an empty block), and the note's line endings. `not_found` when there
  * is no such block; an item not in it any more changes nothing, with `gone`.
  */
 export function applyListOp(md: Parser, source: string, block: number, op: ListOp, fence?: string): ListOpResult {
@@ -269,7 +269,7 @@ export function applyListOp(md: Parser, source: string, block: number, op: ListO
   const last = found.items.at(-1);
   const lastMatch = last ? ITEM.exec(bare(last.line)) : null;
   const indent = lastMatch?.[1] ?? "";
-  const marker = lastMatch?.[2] ?? "-";
+  const marker = lastMatch?.[2] ?? "*";
   /** An item's line with its box set: only the mark changes when it has a box. */
   const ticked = (i: number, checked: boolean) => {
     const text = bare(i);

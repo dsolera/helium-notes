@@ -891,7 +891,7 @@ const fr: Translation = {
   "help.listsExample1": "Lait",
   "help.listsExample2": "Pain",
   "help.listsExample3": "Pommes",
-  "help.listsItems": "Un élément par ligne : - [ ] texte, - [x] texte, ou le texte seul. Les éléments sont du texte avec seulement **gras**, *italique*, ~~barré~~, `code` et ==surligné==, pas des tâches : ni liens, ni étiquettes, ni échéances, et les recherches trouvent leurs mots mais pas comme tâches.",
+  "help.listsItems": "Un élément par ligne : * [ ] texte, * [x] texte, ou le texte seul. Les éléments sont du texte avec seulement **gras**, *italique*, ~~barré~~, `code` et ==surligné==, pas des tâches : ni liens, ni étiquettes, ni échéances, et les recherches trouvent leurs mots mais pas comme tâches.",
   "help.listsSaving": "Chaque changement est enregistré aussitôt, sur la note telle qu'elle est, donc la même liste utilisée sur deux téléphones n'entre jamais en conflit. Hors ligne, et dans une citation ou un élément de liste, une liste est en lecture seule. Réglages sur sa première ligne :",
   "help.templatesNote": "Les modèles se modifient dans Paramètres, Modèles. Champs d'un modèle, remplis à la création de la note (tapez {braces} pour la liste) :",
   "help.keyboard": "Clavier",

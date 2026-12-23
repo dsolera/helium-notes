@@ -61,7 +61,7 @@ describe("changes to a list block", () => {
     expect(content(NOTE, { op: "add", text: "  Rice\n 1 kg " })).toBe(NOTE.replace("- Tea\n", "- Tea\n- [ ] Rice 1 kg\n"));
     expect(content(NOTE, { op: "add", text: "bread" })).toBe(NOTE.replace("* [x] Bread", "* [ ] Bread"));
     expect(apply(NOTE, { op: "add", text: "milk" })).toEqual({ ok: true, content: NOTE, existing: true });
-    expect(content("```list\n```", { op: "add", text: "Rice" })).toBe("```list\n- [ ] Rice\n```");
+    expect(content("```list\n```", { op: "add", text: "Rice" })).toBe("```list\n* [ ] Rice\n```");
     expect(content("```list\n  * [ ] Eggs\n```", { op: "add", text: "Rice" })).toBe("```list\n  * [ ] Eggs\n  * [ ] Rice\n```");
   });
 
@@ -79,7 +79,7 @@ describe("changes to a list block", () => {
   test("a block left open, a note without a final line break, CRLF", () => {
     expect(content("```list\n- [ ] A", { op: "add", text: "B" })).toBe("```list\n- [ ] A\n- [ ] B");
     expect(content("```list\n- [ ] A\n", { op: "add", text: "B" })).toBe("```list\n- [ ] A\n- [ ] B\n");
-    expect(content("```list", { op: "add", text: "B" })).toBe("```list\n- [ ] B");
+    expect(content("```list", { op: "add", text: "B" })).toBe("```list\n* [ ] B");
     expect(content("```list\r\n- [ ] A\r\n```\r\n", { op: "add", text: "B" })).toBe("```list\r\n- [ ] A\r\n- [ ] B\r\n```\r\n");
     expect(content("```list\r\n- [ ] A\r\n```\r\n", { op: "check", item: 0, text: "A" })).toBe("```list\r\n- [x] A\r\n```\r\n");
   });

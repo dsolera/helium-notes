@@ -890,7 +890,7 @@ const it: Translation = {
   "help.listsExample1": "Latte",
   "help.listsExample2": "Pane",
   "help.listsExample3": "Mele",
-  "help.listsItems": "Una voce per riga: - [ ] testo, - [x] testo, o solo il testo. Le voci sono testo con solo **grassetto**, *corsivo*, ~~barrato~~, `codice` ed ==evidenziato==, non attività: niente collegamenti, tag o scadenze, e le ricerche trovano le loro parole ma non come attività.",
+  "help.listsItems": "Una voce per riga: * [ ] testo, * [x] testo, o solo il testo. Le voci sono testo con solo **grassetto**, *corsivo*, ~~barrato~~, `codice` ed ==evidenziato==, non attività: niente collegamenti, tag o scadenze, e le ricerche trovano le loro parole ma non come attività.",
   "help.listsSaving": "Ogni modifica viene salvata subito, sulla nota così com'è, quindi la stessa lista usata su due telefoni non va mai in conflitto. Offline, e dentro una citazione o una voce di elenco, una lista è di sola lettura. Impostazioni sulla sua prima riga:",
   "help.templatesNote": "I modelli si modificano in Impostazioni, Modelli. Segnaposto in un modello, compilati quando la nota viene creata (scrivi {braces} per l'elenco):",
   "help.keyboard": "Tastiera",

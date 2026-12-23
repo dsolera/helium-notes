@@ -16,10 +16,10 @@ is shown as a line break, as typed.
 
 ## Lists
 
-- An item
-- Another item
-  - Nested item
-  - Another nested item
+* An item
+* Another item
+  * Nested item
+  * Another nested item
     1. Numbered inside
     2. Second
 
@@ -29,30 +29,30 @@ is shown as a line break, as typed.
 
 ## Tasks
 
-- [ ] Something to do [due: 2026-12-01]
-- [x] Something done
-- [/] Something in progress
-- [-] Something cancelled
-* [ ] A task with an asterisk
+* [ ] Something to do [due: 2026-12-01]
+* [x] Something done
+* [/] Something in progress
+* [-] Something cancelled
+- [ ] A task with a hyphen
 1. [ ] A numbered task
 
 Tasks and ordinary items can share a list:
 
-- Plain item
-- [ ] A task in the same list, long enough to wrap onto a second line on a phone screen
-- [x] Done task
-  - [ ] A nested task
-  - A nested plain item
-- Another plain item
+* Plain item
+* [ ] A task in the same list, long enough to wrap onto a second line on a phone screen
+* [x] Done task
+  * [ ] A nested task
+  * A nested plain item
+* Another plain item
 
 ## Links
 
-- External: [Helium Notes on GitHub](https://github.com/dsolera/helium-notes)
-- Bare URL: https://commonmark.org
-- Mail: <mailto:someone@example.com>
-- Wikilink: [[Welcome]], with display text: [[Welcome|back to the start]]
-- A link to a note by relative path: [Garden plan](Projects/Garden%20plan.md)
-- An attachment that is not an image: [seed list](Projects/Attachments/seed-list.txt)
+* External: [Helium Notes on GitHub](https://github.com/dsolera/helium-notes)
+* Bare URL: https://commonmark.org
+* Mail: <mailto:someone@example.com>
+* Wikilink: [[Welcome]], with display text: [[Welcome|back to the start]]
+* A link to a note by relative path: [Garden plan](Projects/Garden%20plan.md)
+* An attachment that is not an image: [seed list](Projects/Attachments/seed-list.txt)
 
 ## Icons
 
@@ -168,8 +168,8 @@ A line break<br>inside a line, and **<kbd>Esc</kbd> inside bold**.
 <details>
 <summary>A folded section with **Markdown** inside</summary>
 
-- Lists, `code` and [[Welcome|links]] work in here.
-- Tap the title again to fold it.
+* Lists, `code` and [[Welcome|links]] work in here.
+* Tap the title again to fold it.
 
 </details>
 

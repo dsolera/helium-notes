@@ -74,7 +74,7 @@ describe("renaming", () => {
     expect(body.version).toBe(noteVersion(moved));
     expect(moved).toStartWith("# Garden plan\n"); // The heading is the user's text: unchanged.
     expect(moved).toContain("![Layout of the beds](Attachments/garden-layout.svg)"); // Same folder: as written.
-    expect(await read("Welcome")).toContain("- [[Vegetable garden]]: a project note");
+    expect(await read("Welcome")).toContain("* [[Vegetable garden]]: a project note");
     expect(await read("Projects/Ideas")).toContain("Back to the [[Vegetable garden]].");
     expect(await read("Markdown showcase")).toContain("[Garden plan](Projects/Vegetable%20garden.md)");
     // The index follows at once.
@@ -94,7 +94,7 @@ describe("renaming", () => {
     const { updated } = (await res.json()) as { updated: string[] };
     expect(updated).toEqual(["Markdown showcase"]); // Only its relative link.
     expect(await read("Markdown showcase")).toContain("[Garden plan](archive/2026/Garden%20plan.md)");
-    expect(await read("Welcome")).toContain("- [[Garden plan]]: a project note");
+    expect(await read("Welcome")).toContain("* [[Garden plan]]: a project note");
   });
 
   test("out of a folder: the folders it leaves empty go, the others stay", async () => {

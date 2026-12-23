@@ -6,12 +6,12 @@ Settings on the opening line: `title="…"` (a heading for the widget, one level
 
 ## Some tasks to tick
 
-- [ ] Overdue on purpose [due: 2026-11-20] #playground
-- [ ] Due today [due: 2026-11-25] #playground
-- [ ] Due tomorrow [due: 2026-11-26] #playground
-- [ ] Due next week [due: 2026-12-02] #playground
-- [ ] No due date #playground
-- [x] Already done [due: 2026-11-24] #playground
+* [ ] Overdue on purpose [due: 2026-11-20] #playground
+* [ ] Due today [due: 2026-11-25] #playground
+* [ ] Due tomorrow [due: 2026-11-26] #playground
+* [ ] Due next week [due: 2026-12-02] #playground
+* [ ] No due date #playground
+* [x] Already done [due: 2026-11-24] #playground
 
 ## Todo
 

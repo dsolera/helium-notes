@@ -28,12 +28,12 @@ T="Authorization: Bearer hn_…"
 
 ## Conventions
 
-- **Paths** are a note's path without `.md`, or a file's path with its extension, from the top of the notes folder, as URL segments each encoded alone: `Projects/Garden plan` is `$M/notes/Projects/Garden%20plan`. A segment holding `/` or `\` once decoded (`%2F`), `.`, `..`, empty, starting with a dot or skipped by `ignore` (config.yaml) is refused (`400 invalid_path`). A path in another case finds the note, and answers give it as it is spelt.
-- **Versions.** A note's `version` (also its `ETag`) changes with its content. Replacing, renaming and deleting a note need `If-Match: <version>`: without it `428 precondition_required`, with an old one `409 conflict` and the note as it is now (`version`, `content`). Creating one needs `If-None-Match: *`: a note already there answers `409 exists`.
-- **Bodies**: a note's Markdown as `text/markdown` (or `text/plain`), or JSON `{"content": "…"}`; other requests take JSON.
-- **Answers** are JSON. Times are ISO 8601 (UTC), lines are counted from 1.
-- **Errors**: `{"error": "<code>", …}`: `invalid_request` (400, with a `message`), `invalid_path` (400), `note_file` (400: a `.md` file is a note, not an attachment), `unauthenticated` (401, with `WWW-Authenticate: Bearer`), `forbidden_scope` (403: a read-only token writing), `home` (403: Home cannot be renamed, moved or deleted), `not_found` (404), `exists`, `conflict`, `in_use`, `journal_off` (409), `too_large` (413: notes 5 MB, files 100 MB), `storage_full` (507: a file past the storage limit set in config.yaml, with `used` and `limit` in bytes; notes are never refused), `precondition_required` (428), `too_many_attempts` (429: wrong tokens, by client address).
-- No pagination: a personal notes folder lists quickly in one answer, and search has `limit`.
+* **Paths** are a note's path without `.md`, or a file's path with its extension, from the top of the notes folder, as URL segments each encoded alone: `Projects/Garden plan` is `$M/notes/Projects/Garden%20plan`. A segment holding `/` or `\` once decoded (`%2F`), `.`, `..`, empty, starting with a dot or skipped by `ignore` (config.yaml) is refused (`400 invalid_path`). A path in another case finds the note, and answers give it as it is spelt.
+* **Versions.** A note's `version` (also its `ETag`) changes with its content. Replacing, renaming and deleting a note need `If-Match: <version>`: without it `428 precondition_required`, with an old one `409 conflict` and the note as it is now (`version`, `content`). Creating one needs `If-None-Match: *`: a note already there answers `409 exists`.
+* **Bodies**: a note's Markdown as `text/markdown` (or `text/plain`), or JSON `{"content": "…"}`; other requests take JSON.
+* **Answers** are JSON. Times are ISO 8601 (UTC), lines are counted from 1.
+* **Errors**: `{"error": "<code>", …}`: `invalid_request` (400, with a `message`), `invalid_path` (400), `note_file` (400: a `.md` file is a note, not an attachment), `unauthenticated` (401, with `WWW-Authenticate: Bearer`), `forbidden_scope` (403: a read-only token writing), `home` (403: Home cannot be renamed, moved or deleted), `not_found` (404), `exists`, `conflict`, `in_use`, `journal_off` (409), `too_large` (413: notes 5 MB, files 100 MB), `storage_full` (507: a file past the storage limit set in config.yaml, with `used` and `limit` in bytes; notes are never refused), `precondition_required` (428), `too_many_attempts` (429: wrong tokens, by client address).
+* No pagination: a personal notes folder lists quickly in one answer, and search has `limit`.
 
 ## Endpoints
 
@@ -71,7 +71,7 @@ Add a line to today's journal entry, or a task to a note:
 
 ```sh
 curl -s -H "$T" -H "Content-Type: text/markdown" --data-binary "Planted garlic." $M/journal/today
-curl -s -H "$T" -H "Content-Type: text/markdown" --data-binary "- [ ] Buy compost" "$M/append/Lists/Shopping"
+curl -s -H "$T" -H "Content-Type: text/markdown" --data-binary "* [ ] Buy compost" "$M/append/Lists/Shopping"
 ```
 
 Search:

@@ -6,11 +6,11 @@ These are **sample notes**: a small set of ordinary Markdown files to try Helium
 
 ## Where to go next
 
-- [[Garden plan]]: a project note with a photo and a diagram, in the `Projects` folder.
-- [[Pasta al pomodoro]]: a recipe, with a table and a numbered list.
-- [[Markdown showcase]]: every kind of formatting Helium Notes renders.
-- Two notes are both called "Ideas": [[Work/Ideas]] and [[Projects/Ideas|the garden ideas]].
-- [[Reading list]] does not exist yet, so its link is shown differently.
+* [[Garden plan]]: a project note with a photo and a diagram, in the `Projects` folder.
+* [[Pasta al pomodoro]]: a recipe, with a table and a numbered list.
+* [[Markdown showcase]]: every kind of formatting Helium Notes renders.
+* Two notes are both called "Ideas": [[Work/Ideas]] and [[Projects/Ideas|the garden ideas]].
+* [[Reading list]] does not exist yet, so its link is shown differently.
 
 Today's journal: [[2026-11-25]].
 

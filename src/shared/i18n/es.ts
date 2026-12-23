@@ -891,7 +891,7 @@ const es: Translation = {
   "help.listsExample1": "Leche",
   "help.listsExample2": "Pan",
   "help.listsExample3": "Manzanas",
-  "help.listsItems": "Un elemento por línea: - [ ] texto, - [x] texto, o el texto solo. Los elementos son texto con solo **negrita**, *cursiva*, ~~tachado~~, `código` y ==resaltado==, no tareas: ni enlaces, ni etiquetas, ni fechas de vencimiento, y las búsquedas encuentran sus palabras pero no como tareas.",
+  "help.listsItems": "Un elemento por línea: * [ ] texto, * [x] texto, o el texto solo. Los elementos son texto con solo **negrita**, *cursiva*, ~~tachado~~, `código` y ==resaltado==, no tareas: ni enlaces, ni etiquetas, ni fechas de vencimiento, y las búsquedas encuentran sus palabras pero no como tareas.",
   "help.listsSaving": "Cada cambio se guarda al momento, sobre la nota tal como está, así que la misma lista usada en dos teléfonos nunca entra en conflicto. Sin conexión, y dentro de una cita o un elemento de lista, una lista es de solo lectura. Ajustes en su primera línea:",
   "help.templatesNote": "Las plantillas se editan en Ajustes, Plantillas. Marcadores de una plantilla, que se rellenan al crear la nota (escribe {braces} para ver la lista):",
   "help.keyboard": "Teclado",

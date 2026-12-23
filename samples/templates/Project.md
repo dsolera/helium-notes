@@ -8,8 +8,8 @@
 
 ## Tasks
 
-- [ ] First step [due: {{date+7}}]
+* [ ] First step [due: {{date+7}}]
 
 ## Log
 
-- {{date}}: started
+* {{date}}: started

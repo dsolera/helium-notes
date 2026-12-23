@@ -312,7 +312,7 @@ An embed's name is matched as a wikilink's is: exact case first, then any case. 
 
 ```markdown
 ## icon:seedling Garden plan
-- [ ] icon:cart-shopping Buy compost
+* [ ] icon:cart-shopping Buy compost
 Repo: icon:github · Rating: icon:star icon:star icon:star/outline
 ```
 
@@ -406,19 +406,19 @@ Math is off until turned on in **Settings** → Notes → Math, or in `/data/con
 
 ### Tasks and due dates
 
-A list item starting with `[ ]` is a task (`- [ ] Order seeds`, also in numbered lists). Tick it in view mode or in a widget, without opening the editor. In a widget it stays a few seconds after ticking, even where it no longer matches (a Todo widget), so a slip can be unticked.
+A list item starting with `[ ]` is a task (`* [ ] Order seeds`, also in numbered lists). Tick it in view mode or in a widget, without opening the editor. In a widget it stays a few seconds after ticking, even where it no longer matches (a Todo widget), so a slip can be unticked.
 
 Two more states are written in the editor, the same as in Obsidian: `[/]` in progress (partly done), drawn half filled, still an open task in searches, the Todo widget and the Due counts; and `[-]` cancelled, drawn grey and struck through, neither open nor done. Typing `[` after a list marker offers the four boxes. Ticking a task in progress makes it done; unticking a cancelled one opens it again. `is:doing` and `is:cancelled` find them. `[due: 2026-12-15]` on its line gives it a due date, shown in colour outside the editor by how soon it is: overdue, today, tomorrow, within a week. While editing, typing `[due: ` (or the toolbar's **due**, or tapping a due date) offers dates: today, tomorrow, the next two working days, in a week, in a month, or **Pick a date…** for the device's calendar. `[repeat: ` does the same with daily, weekly, monthly, yearly, weekdays, and **Custom…**, a dialog for every N days, weeks, months or years, or chosen days of the week. A note can have a due date of its own too.
 
 Dates are written year first, `2026-12-15` or `2026/12/15`, optionally with a time (`2026-12-15 14:30`); both forms are the same date everywhere. Day or month first (`15/12/2026`) is plain text, since `03/04/2026` would be a guess.
 
-Ticking a task that has a due date on its line adds the day it was done: `- [x] Pay the bill [due: 2026-11-28] [done: 2026-12-02]`. Unticking it removes `[done: …]` again. It is an ordinary attribute, so `done:today` or `done>=today-7` finds what was done lately. Typing `[x]` in the editor adds nothing.
+Ticking a task that has a due date on its line adds the day it was done: `* [x] Pay the bill [due: 2026-11-28] [done: 2026-12-02]`. Unticking it removes `[done: …]` again. It is an ordinary attribute, so `done:today` or `done>=today-7` finds what was done lately. Typing `[x]` in the editor adds nothing.
 
 A task that comes back has a `repeat` beside its due date. Ticking it adds the next one under it, open and due on the next date, and the ticked one stays as a record:
 
 ```markdown
-- [x] Pay the rent [due: 2026-12-01] [repeat: monthly] [done: 2026-12-02]
-- [ ] Pay the rent [due: 2027-01-01] [repeat: monthly]
+* [x] Pay the rent [due: 2026-12-01] [repeat: monthly] [done: 2026-12-02]
+* [ ] Pay the rent [due: 2027-01-01] [repeat: monthly]
 ```
 
 The values: `daily`, `weekly`, `monthly`, `yearly`; `every 3 days` (or weeks, months, years); `weekdays` (Monday to Friday); a day of the week, or several (`monday, thursday`). The next date counts from the due date, not from the day it was ticked, and a time (`16:00`) is kept. Monthly on the 31st falls on the last day of shorter months. A task ticked late gets its next date after today, not a row of overdue ones. A value Helium Notes does not understand is a plain attribute. The next one goes after the task's own sub-items, which it does not copy. Typing `[x]` in the editor adds nothing, as for the done date. In task lists (the search page and widgets), an open repeating task shows how it repeats after its due date: `due 2026-12-01 · monthly`.
@@ -435,7 +435,7 @@ notifications:
   remind: 10
 ```
 
-**Reminders.** A task with a time, `- [ ] Call the plumber [due: 2026-12-15 14:30]`, gets a notification of its own at that time, on the same devices: the task as its title, "Due at 14:30, in Home" under it; tapping it opens its note at the task. Set them some minutes earlier in the same group (Reminders, Before), or with `remind` above (`remind: 10`, ten minutes before; `0`, the default, at the time; `off` for none). A task ticked or moved to another time before then is not reminded of, and one written with a time already passed is not either. More than three tasks at once come as one notification. A server that was down sends those it missed when it starts, if they are less than an hour late; a phone that was off gets them for an hour.
+**Reminders.** A task with a time, `* [ ] Call the plumber [due: 2026-12-15 14:30]`, gets a notification of its own at that time, on the same devices: the task as its title, "Due at 14:30, in Home" under it; tapping it opens its note at the task. Set them some minutes earlier in the same group (Reminders, Before), or with `remind` above (`remind: 10`, ten minutes before; `0`, the default, at the time; `off` for none). A task ticked or moved to another time before then is not reminded of, and one written with a time already passed is not either. More than three tasks at once come as one notification. A server that was down sends those it missed when it starts, if they are less than an hour late; a phone that was off gets them for an hour.
 
 **Send now**, in the same group, sends today's notification at once to every device that has it on, even with nothing due, to try it. Notifications go through the push service of the device's browser (Google for Chrome, Apple for Safari, Mozilla for Firefox), encrypted for the device, so the container needs to reach the internet; nothing comes in. The development server, over plain HTTP, cannot turn them on. On Android, install Helium Notes from Chrome (or Edge, Samsung Internet) for a tap to open the app: Firefox's notifications belong to Firefox, so tapping one brings Firefox to the front, not the installed app, which has gone to the tasks meanwhile and shows them when opened.
 
@@ -501,13 +501,13 @@ A list block is a list you use without opening the editor, such as a shopping li
 
 ````markdown
 ```list title="Groceries"
-- [ ] Milk
-- [x] Bread
+* [ ] Milk
+* [x] Bread
 Apples
 ```
 ````
 
-* **One item per line:** `- [ ] text` (open), `- [x] text` (ticked), `- text` or just the text (open). Blank lines are skipped; there are no sub-items. An item is **text with a little formatting**: `**bold**`, `*italic*` (or `_italic_`), `~~struck~~`, `` `code` `` and `==highlight==`, shown in view mode; no links, tags or attributes, so no due dates, and ticking never adds `[done: …]`. Items are not tasks: a search finds their words in the note, but the Todo widget, `is:open` and the Due dot leave them out.
+* **One item per line:** `* [ ] text` (open), `* [x] text` (ticked), `* text` or just the text (open). Blank lines are skipped; there are no sub-items. An item is **text with a little formatting**: `**bold**`, `*italic*` (or `_italic_`), `~~struck~~`, `` `code` `` and `==highlight==`, shown in view mode; no links, tags or attributes, so no due dates, and ticking never adds `[done: …]`. Items are not tasks: a search finds their words in the note, but the Todo widget, `is:open` and the Due dot leave them out.
 * **Tap an item's box** to tick it (only the box ticks, so a tap elsewhere on the row is never a mistake): it moves under the open ones at once, struck through. Untick it and it goes back to its place, since the list keeps the order you wrote: write it in the order of the shop's aisles and reuse it each week.
 * **Tap an item's text** to change it: it becomes a field in its place. Enter, or tapping elsewhere, saves it; Escape leaves it as it was.
 * **Drag an item** to put it elsewhere in its group: on a phone, press and hold it until it lifts, then move it (near the top or bottom of the screen the page scrolls along); with a mouse, just drag it (a click still edits); with a keyboard, Alt+↑ and Alt+↓ on its checkbox. Its line moves in the note, so a ticked item you moved goes back near its new neighbours when unticked. Not with `sort=name`.

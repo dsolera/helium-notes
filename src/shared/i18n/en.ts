@@ -895,7 +895,7 @@ const en = {
   "help.listsExample1": "Milk",
   "help.listsExample2": "Bread",
   "help.listsExample3": "Apples",
-  "help.listsItems": "One item per line: - [ ] text, - [x] text, or the text alone. Items are text with only **bold**, *italic*, ~~struck~~, `code` and ==highlight==, not tasks: no links, tags or due dates, and searches find their words but not as tasks.",
+  "help.listsItems": "One item per line: * [ ] text, * [x] text, or the text alone. Items are text with only **bold**, *italic*, ~~struck~~, `code` and ==highlight==, not tasks: no links, tags or due dates, and searches find their words but not as tasks.",
   "help.listsSaving": "Each change is saved at once, on the note as it is, so the same list used on two phones never conflicts. Offline, and inside a quote or a list item, a list is read only. Settings on its first line:",
   "help.templatesNote": "Templates are edited under Settings, Templates. Placeholders in a template, filled when the note is created (type {braces} for the list):",
   "help.keyboard": "Keyboard",

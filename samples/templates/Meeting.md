@@ -5,7 +5,7 @@
 
 ## Attendees
 
-- 
+* 
 
 ## Notes
 
@@ -13,4 +13,4 @@
 
 ## Actions
 
-- [ ] Send the notes [due: {{date+1}}]
+* [ ] Send the notes [due: {{date+1}}]

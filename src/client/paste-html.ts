@@ -34,7 +34,7 @@ function service(): TurndownService {
   const s = new TurndownService({
     headingStyle: "atx",
     hr: "---",
-    bulletListMarker: "-",
+    bulletListMarker: "*",
     codeBlockStyle: "fenced",
     emDelimiter: "*",
     strongDelimiter: "**",
@@ -84,12 +84,12 @@ function service(): TurndownService {
       return `![${alt}](${src.replace(/[()\s]/g, encodeURIComponent)})`;
     },
   });
-  // List items as the app writes them: "- " and "1. ", continuation lines under the text.
+  // List items as the app writes them: "* " and "1. ", continuation lines under the text.
   s.addRule("listItem", {
     filter: "li",
     replacement: (content, node) => {
       const parent = node.parentNode as HTMLElement | null;
-      let prefix = "- ";
+      let prefix = "* ";
       if (parent?.nodeName === "OL") {
         const start = Number(parent.getAttribute("start") ?? 1) || 1;
         prefix = `${start + Array.from(parent.children).indexOf(node as HTMLElement)}. `;

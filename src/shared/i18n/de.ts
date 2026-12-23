@@ -891,7 +891,7 @@ const de: Translation = {
   "help.listsExample1": "Milch",
   "help.listsExample2": "Brot",
   "help.listsExample3": "Äpfel",
-  "help.listsItems": "Ein Eintrag pro Zeile: - [ ] Text, - [x] Text oder nur der Text. Einträge sind Text mit nur **fett**, *kursiv*, ~~durchgestrichen~~, `Code` und ==hervorgehoben==, keine Aufgaben: keine Links, Tags oder Fälligkeitsdaten, und Suchen finden ihre Wörter, aber nicht als Aufgaben.",
+  "help.listsItems": "Ein Eintrag pro Zeile: * [ ] Text, * [x] Text oder nur der Text. Einträge sind Text mit nur **fett**, *kursiv*, ~~durchgestrichen~~, `Code` und ==hervorgehoben==, keine Aufgaben: keine Links, Tags oder Fälligkeitsdaten, und Suchen finden ihre Wörter, aber nicht als Aufgaben.",
   "help.listsSaving": "Jede Änderung wird sofort gespeichert, an der Notiz, wie sie ist, sodass dieselbe Liste auf zwei Telefonen nie in Konflikt gerät. Offline sowie in einem Zitat oder Listeneintrag ist eine Liste schreibgeschützt. Einstellungen in ihrer ersten Zeile:",
   "help.templatesNote": "Vorlagen werden unter Einstellungen, Vorlagen bearbeitet. Platzhalter in einer Vorlage, beim Erstellen der Notiz ausgefüllt (tippe {braces} für die Liste):",
   "help.keyboard": "Tastatur",

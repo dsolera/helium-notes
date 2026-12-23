@@ -19,9 +19,9 @@ Started indoors in early November:
 
 ## To do
 
-- [x] Order seeds (list in [seed-list.txt](Attachments/seed-list.txt))
-- [ ] Build the second bed [due: 2026-12-10]
-- [ ] Buy compost [due: 2027-02-01]
-- [ ] Transplant seedlings after the last frost
+* [x] Order seeds (list in [seed-list.txt](Attachments/seed-list.txt))
+* [ ] Build the second bed [due: 2026-12-10]
+* [ ] Buy compost [due: 2027-02-01]
+* [ ] Transplant seedlings after the last frost
 
 #garden #project
