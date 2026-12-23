@@ -42,6 +42,7 @@ When it is fine, add it here with the reason, so that the next check does not lo
 | Package | Signal | Why it is fine | Looked at |
 |---|---|---|---|
 | `@codemirror/language-data` | `ARCHIVED` | CodeMirror moved from GitHub to code.haverbeke.berlin, as the archived README says; its other packages are released from there | 2026-12-23 |
+| `jsqr` | `QUIET` | Abandoned (last release and commit in 2021), but kept: no known vulnerability, no dependencies, runs only in the browser, on pixels, where the browser's own QR reader is missing or finds nothing. Its open bug with version 23 codes (cozmo/jsQR#251) did not show on clean codes of all 40 versions. **Re-assess from 2027-02-23** (two months, not six); alternatives: `qr`, `barcode-detector` | 2026-12-23 |
 
 ## 3. Update
 
