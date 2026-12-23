@@ -25,6 +25,7 @@ import { searchView } from "./search-view";
 import { applyTheme } from "./theme";
 import { keepImagesAtOwnSize } from "./zoom";
 import { clearDue, reflectDue, refreshDue, setPageTitle, watchDue } from "./due";
+import { onEditEntry } from "./edit-entry";
 import { attachmentsView } from "./attachments-view";
 import { BIN_PAGE, binView } from "./bin-view";
 import { HISTORY_PAGE, historyView } from "./history-view";
@@ -148,7 +149,8 @@ const ctx: ViewContext = {
   restart: () => void start(),
   navigate(path) {
     // Marked, so back() knows the entry before is the app's too.
-    if (path !== location.pathname + location.search + location.hash) history.pushState({ inApp: true }, "", path);
+    // Out of an open editor: in place of its own step (edit-entry.ts), so Back returns to the note.
+    if (path !== location.pathname + location.search + location.hash) history[onEditEntry() ? "replaceState" : "pushState"]({ inApp: true }, "", path);
     void start();
   },
   back() {
@@ -356,7 +358,10 @@ document.addEventListener("click", (event) => {
   ctx.navigate(link.pathname + link.search + link.hash);
 });
 
-window.addEventListener("popstate", () => void start());
+let started = false;
+window.addEventListener("popstate", () => {
+  if (started && !current?.onPop?.()) void start();
+});
 
 // A notification was tapped while the app was open (sw.ts): its search, or a reminder's note, opens here.
 navigator.serviceWorker?.addEventListener("message", (event: MessageEvent<{ type?: string; path?: string }>) => {
@@ -397,4 +402,15 @@ installShortcuts({
 // The interface's language first (its catalog, from this device's copy), so nothing is drawn in
 // another; drawn again if the server says another (journal.ts).
 onLanguageChanged(() => void start());
-void startLanguage().then(() => start());
+// Reloaded while editing: the note opens in view mode, so the editor's step is taken back first.
+const ready = onEditEntry()
+  ? new Promise<void>((resolve) => {
+      window.addEventListener("popstate", () => resolve(), { once: true });
+      setTimeout(resolve, 500);
+      history.back();
+    })
+  : Promise.resolve();
+void Promise.all([startLanguage(), ready]).then(() => {
+  started = true;
+  return start();
+});

@@ -41,6 +41,7 @@ import { articleSource, createToc, editorSource, headingAt, scrollToHeading, typ
 import { drawListWidget, fillWidgets } from "./widget-view";
 import { redrawListBlock } from "./list-view";
 import { createNumbered, editingNotes, onDraftsSent, sendDrafts } from "./draft-sync";
+import { EditEntry } from "./edit-entry";
 import { lockNote, notesEdited } from "./edit-lock";
 import { loadListOutbox, onListSync, onListWaiting, queuedListOps, queueListOp, whenListOpsSent, withQueuedListOps, type ListSync } from "./list-outbox";
 import { applyListOp, type ListOp, type ListOpResult } from "../shared/list-block";
@@ -285,6 +286,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   let closed = false;
   /** Releases this note's edit lock (edit-lock.ts), held while the editor is open. */
   let unlockEdit: (() => Promise<void>) | null = null;
+  /** The editor's step in the browser's history: Back returns to view mode. */
+  const entry = new EditEntry();
   /** The editor being opened: waiting for the lock. */
   let opening = false;
   function unlock(): Promise<void> {
@@ -778,7 +781,7 @@ export function noteView(path: string, ctx: ViewContext): View {
           return void (error.textContent = takenMessage(notes.find((p) => p.toLowerCase() === to.toLowerCase())!));
         }
         dialog.close();
-        closeEditor();
+        await closeEditor();
         drafts.remove(path);
         editWhenOpened(to, { fresh });
         history.replaceState(null, "", noteUrl(to));
@@ -814,7 +817,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         if (editor) {
           // Everything was saved: the editor opens again on the note as it is now.
           const cursor = editor.cursor();
-          closeEditor();
+          await closeEditor();
           editWhenOpened(result.path, { fresh, cursor });
         }
         // The old address no longer exists: replace it rather than adding a step to go back to.
@@ -936,7 +939,7 @@ export function noteView(path: string, ctx: ViewContext): View {
           if (base === null) {
             drafts.remove(path);
             void forgetNote(path);
-            closeEditor();
+            await closeEditor();
             dialog.close();
             showToast(t("delete.deleted", { note: named }));
             history.replaceState(null, "", "/");
@@ -950,7 +953,7 @@ export function noteView(path: string, ctx: ViewContext): View {
           base,
           attachments: extraBox?.checked ? own : [],
         });
-        closeEditor();
+        await closeEditor();
         drafts.remove(path);
         void forgetNote(path);
         dialog.close();
@@ -1507,6 +1510,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     const release = await lockNote(path).finally(() => (opening = false));
     if (closed) return void release?.();
     if (!release) {
+      void entry.close();
       showToast(t("note.editedInOtherTab"));
       if (!note) setBody(h("p", { class: "muted" }, t("note.notYet")));
       return;
@@ -1526,10 +1530,12 @@ export function noteView(path: string, ctx: ViewContext): View {
       ({ createEditor } = await import("./editor"));
     } catch (err) {
       void unlock();
+      void entry.close();
       setBody(h("p", { class: "error" }, errorMessage(err)));
       return;
     }
     if (closed) return void unlock();
+    entry.open();
     setAction("done");
     content.closest(".shell")?.classList.add("is-editing");
     discardButton.hidden = !fresh;
@@ -1653,8 +1659,8 @@ export function noteView(path: string, ctx: ViewContext): View {
           t("conflict.discardMine"),
           () => {
             banner.replaceChildren();
-            void saver?.discard().then(() => {
-              closeEditor();
+            void saver?.discard().then(async () => {
+              await closeEditor();
               ctx.back();
             });
           },
@@ -1688,7 +1694,7 @@ export function noteView(path: string, ctx: ViewContext): View {
           t("conflict.discardMine"),
           () => {
             drafts.remove(path);
-            history.back();
+            void entry.close().then(() => ctx.back());
           },
         ],
       ]);
@@ -1729,7 +1735,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     // Dropped here (the draft removed from the old name only): its edits are the draft moved.
     await s.discard();
     if (closed || saver !== s) return;
-    closeEditor();
+    await closeEditor();
     await moveNote(path, to);
     // Its draft is the next view's to open, not the drafts sent at the restart's.
     if (draft) editingNotes.add(to);
@@ -1748,7 +1754,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       const to = await createNumbered(path, editor.content());
       await s.discard();
       if (closed) return;
-      closeEditor();
+      await closeEditor();
       showToast(t("draft.savedAs", { note: noteName(to) }));
       editWhenOpened(to);
       ctx.navigate(noteUrl(to));
@@ -1757,8 +1763,27 @@ export function noteView(path: string, ctx: ViewContext): View {
     }
   }
 
-  /** Leaves edit mode once everything is saved. */
-  async function done(): Promise<void> {
+  /**
+   * Back or Forward in the browser. Back out of the editor is Done; when the edits cannot be saved,
+   * the editor stays, as with Done, and has its step again.
+   */
+  function onPop(): boolean {
+    const pop = entry.pop();
+    if (pop === "left") {
+      // A dialog over the editor goes too, unanswered.
+      for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) dialog.close();
+      void done(true).then(() => {
+        if (editor && !closed) entry.open();
+      });
+    } else if (pop === "forward") {
+      if (!editor && !action.hidden && action.dataset.mode === "edit") action.click();
+      else void entry.close();
+    }
+    return pop !== null;
+  }
+
+  /** Leaves edit mode once everything is saved. `back`: with the browser's Back. */
+  async function done(back = false): Promise<void> {
     if (!editor || !saver) return;
     const s = saver;
     // Already failing: ask at once (while trying once more). Otherwise give the save a moment.
@@ -1778,8 +1803,11 @@ export function noteView(path: string, ctx: ViewContext): View {
     const version = saver.version;
     const text = editor.content();
     const line = editor.lineAt(topBarBottom() + 8);
-    closeEditor();
+    // Its line forgotten in the note's own entry too, once back on it.
+    void closeEditor().then(() => !closed && forgetTargetLine());
     if (version === null) {
+      // Nothing to view: Back goes on to the page before.
+      if (back) return ctx.back();
       // A new note left without typing anything: it was never created.
       setAction("edit");
       setBody(h("p", { class: "muted" }, t("note.notYet")));
@@ -1866,7 +1894,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       note = { content: saver.savedContent, version: saver.version, modified: lastSaved ?? note?.modified };
       if (!notes.includes(path)) notes = [...notes, path];
     }
-    closeEditor();
+    void closeEditor().then(() => !closed && forgetTargetLine());
     banner.replaceChildren();
     forgetTargetLine();
     // Still offline: the kept copy again, with the edits offered (and sent once the server is back).
@@ -1939,11 +1967,12 @@ export function noteView(path: string, ctx: ViewContext): View {
     }
     drafts.remove(path);
     void forgetNote(path);
-    closeEditor();
+    await closeEditor();
     ctx.back();
   }
 
-  function closeEditor(): void {
+  /** Closes the editor; resolves once its step in the history is gone (before the address is changed). */
+  function closeEditor(): Promise<void> {
     editingNotes.delete(path);
     void unlock();
     content.closest(".shell")?.classList.remove("is-editing");
@@ -1959,6 +1988,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     editor = null;
     saver = null;
     toolbar = null;
+    return entry.close();
   }
 
   // --- Changes made elsewhere (Requirements: 6) -------------------------------------------------
@@ -2119,8 +2149,10 @@ export function noteView(path: string, ctx: ViewContext): View {
       if (!editor && !action.hidden && action.dataset.mode === "edit") action.click();
     },
     busy: () => editor !== null,
+    onPop,
     dispose() {
       closed = true;
+      entry.dispose();
       stopListSync();
       stopListWaiting();
       stopDraftsSent();

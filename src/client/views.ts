@@ -25,6 +25,8 @@ export interface View {
   edit?: () => void;
   /** Whether it must not be replaced by itself (a note being edited, offline when the server comes back). */
   busy?: () => boolean;
+  /** The browser's Back or Forward: true when it was a step within this screen (in or out of the editor). */
+  onPop?: () => boolean;
 }
 
 export interface ViewContext {

@@ -132,7 +132,7 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 
 **Unsaved edits on the device.** Every change is also kept at once in `localStorage` as a draft, with the version it started from, and removed once saved. When a note is opened and a draft for it differs from the server, Helium Notes offers to restore or discard it (*since 0.123.1* the button reads "Keep editing them", which opens the editor with them: "Restore them" read as if they would be saved over the note at once). A restored draft whose base version is no longer the current one goes through the conflict choice. The session wipe clears drafts with everything else. (Since 0.119.0 the drafts of existing notes are also saved by themselves once the server is reachable, merged: "Editing notes offline".)
 
-**While editing, the top bar holds only Done** (and, on desktop, Attach beside it: see "Attaching files"). Home and the menu are hidden (the shell's `is-editing` class), so leaving the editor always goes through Done, which saves first. The browser's back button still works and saves on the way out.
+**While editing, the top bar holds only Done** (and, on desktop, Attach beside it: see "Attaching files"). Home and the menu are hidden (the shell's `is-editing` class), so leaving the editor always goes through Done, which saves first. The browser's back button still works and saves on the way out (*since 0.133.0* it returns to view mode first: "Back leaves the editor").
 
 **Save state on the Done button**, not in a line above the note:
 
@@ -2044,3 +2044,15 @@ Every write and delete names the version it replaces, checked in the write queue
 * **The limit is in bytes** (2331, version 40 with correction M), checked by the same code in the page and for agents (`shared/qr-block.ts`). A text of digits alone could be longer; not worth another rule.
 * **Tested by reading back:** jsQR, already here for invitations, reads what uqr draws (accents, emoji, several lines, the longest text), in the tests and from screenshots of the page.
 * **Left out:** a form for Wi-Fi networks and contacts (Help and the README give the Wi-Fi syntax), and scanning a code into a note.
+
+## Back leaves the editor (2026-12-23)
+
+**Decision (built in 0.133.0, the user's request).** Back in the browser while editing a note returns to view mode, not to the page before. Requirement 5.
+
+* **Why:** the editor looks like a screen of its own, above all on a phone, where the back gesture is the usual way out of one; it left the note altogether.
+* **How:** opening the editor adds a history entry with the note's own address, marked `editing` (`edit-entry.ts`); Back out of it is Done, with the same save, place kept and questions. No address of its own (`?edit`): links, bookmarks and the service worker's pages stay as they are.
+* **No step left behind:** Done, Discard, a rename, a delete and a note renamed elsewhere go back over the entry first, and only then change the address or go to the page before. A page opened from the editor (a notification tapped) takes the entry's place. A reload while editing opens the note in view mode, as before, so the entry is taken back at start.
+* **The entry waits for a tap or key** when the editor opens by itself (New note, Today, a link to a missing note): Chrome's Back button skips entries a page adds without one. Until then Back goes to the page before, which is right too, as nothing was done.
+* **Edits that cannot be saved** (offline, a conflict) keep the editor open, with Done's dialog or banner, and it has its entry again at the next tap; Back pressed twice in a row leaves the note, with the edits kept on the device as before.
+* **A new note with nothing typed** is not created and has no view: Back goes on to the page before.
+* **Not for templates:** their page is only an editor, with nothing to go back to but the list.
