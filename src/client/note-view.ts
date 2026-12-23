@@ -5,6 +5,7 @@ import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { addCopyButtons } from "./code-copy";
 import { zoomableImages } from "./zoom";
 import { drawDiagramsWhenOn } from "./diagram-switch";
+import { drawQrCodes } from "./qr-block";
 import { renderMathWhenOn } from "./math-switch";
 import { drawIcons } from "./icon-draw";
 import { messageBanner } from "./banner";
@@ -647,6 +648,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         () => {}, // Offline: code stays plain.
       );
       drawDiagramsWhenOn(article);
+      drawQrCodes(article);
     }
   }
 

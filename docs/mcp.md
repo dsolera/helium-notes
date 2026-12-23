@@ -107,6 +107,15 @@ Whatever else is on, an agent can put **Font Awesome Free icons** in a note's te
   "warnings": ["Icon at line 3: no icon icon:cart-shoping in Font Awesome Free 7."] }
 ```
 
+### QR codes
+
+An agent can put a **QR code** in a note with a ```` ```qr ```` block holding its text (README, "QR codes"). The server's instructions and the descriptions of the same three tools say how. A block that cannot be drawn (no text, more than 2331 bytes, a setting other than `caption` and `text`) comes back in `warnings`, with the line of its opening fence; the note is saved anyway:
+
+```json
+{ "path": "Guests", "version": "…", "modified": "…",
+  "warnings": ["QR code at line 3: the block has no text to put in the code."] }
+```
+
 ### Diagrams
 
 While diagrams are on (Settings → Notes → Diagrams, or `mermaid.enabled` in `config.yaml`; README, "Diagrams"), an agent can draw **Mermaid diagrams** in the notes it writes, with the same icons. The server's instructions say how (the diagram types, which tags labels keep, how to write icons, that Helium Notes sets the theme and font), and so do the descriptions of `create_note`, `edit_note` and `append_to_journal`, as some clients do not show the instructions to the model. While diagrams are off, nothing is said about them.

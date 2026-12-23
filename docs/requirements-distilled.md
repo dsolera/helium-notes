@@ -157,6 +157,10 @@ Helium Notes: a personal web app for notes kept as plain Markdown files, one use
 
 56. `demo.enabled` (config.yaml only, read at startup), or `HELIUM_DEMO=true`, which writes it into config.yaml at startup with the samples' settings not set there (journal `Journal`, diagrams, math): only on an empty data folder, filled with the samples (embedded) and marked `/data/.demo`, or one so marked (filled again when its notes are gone); any other folder stays as it is, the demo off, the log saying why. Visitors logged in without a password (a session each, a day unused); off, 403 `demo`: login, logout, password, Account and Storage pages (download, import; a dropped ZIP not imported, attached in the editor), MCP, OAuth and REST, shared folders, notifications, `PATCH /api/config`; settings for every visitor shown read only (device ones kept), Notifications, Agents and Sharing groups hidden; no manifest or service worker (not installable); 50 MB storage limit unless set; a banner on every screen. Reset every 30 minutes, fixed (notes, templates, history, bin emptied, samples written again, their dates always moved so "today" in them is the current day; sessions and settings kept); also by deleting the notes and restarting. Built (0.126.0).
 
+### QR codes in notes (built)
+
+57. ```` ```qr ```` blocks drawn in view mode as a QR code of their text as written (always on; other apps show code): black on white in every theme, at the left, 15rem (larger when dense, never wider than the column), full screen on a tap (50); the text under it with Copy (an `http(s)` address alone a link), hidden with `text=no`; `caption="…"`; no other settings. Empty, over 2331 bytes or another setting: stays code, with the reason; code too in history and offline before the drawing code was ever loaded. `qr` suggested after a fence. MCP: instructions, and `warnings`, saving anyway. Built (0.132.0).
+
 ## Technical requirements
 
 ### Packaging and deployment

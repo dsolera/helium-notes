@@ -1,7 +1,8 @@
-/** QR codes of invitations (Requirements: 55): what uqr draws, jsQR reads back whole. */
+/** QR codes of invitations and in notes (Requirements: 55, 57): what uqr draws, jsQR reads back whole. */
 import { expect, test } from "bun:test";
 import jsQR from "jsqr";
 import { encode } from "uqr";
+import { QR_MAX_BYTES } from "../shared/qr-block";
 import { encodeInvitation } from "../server/sharing/service";
 
 /** The code drawn as pixels, `scale` each module, dark on white as qr.ts draws it. */
@@ -23,4 +24,13 @@ test("an invitation, drawn as a QR code and read back, is the same text", () => 
   const invitation = encodeInvitation({ url: "https://notes.example.com", share: "AbCdEfGhIjKlMnOpQrStUv", secret: "x".repeat(43), name: "Anna's notes on the NAS" });
   const { data, size } = pixels(invitation, 4);
   expect(jsQR(data, size, size)?.data).toBe(invitation);
+});
+
+test("a note's texts read back the same: accents, emoji, several lines, and the longest", () => {
+  for (const text of ["Città: caffè à 5 € 🌱", "BEGIN:VCARD\nVERSION:3.0\nFN:Anna Verdi\nEND:VCARD", "aB3/".repeat(600).slice(0, QR_MAX_BYTES)]) {
+    const { data, size } = pixels(text, 4);
+    expect(jsQR(data, size, size)?.data).toBe(text);
+  }
+  // One byte more does not fit: the limit is right.
+  expect(() => pixels("x".repeat(QR_MAX_BYTES + 1), 1)).toThrow();
 });

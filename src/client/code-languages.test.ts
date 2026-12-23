@@ -25,3 +25,7 @@ test("languages named so first, then those with another name starting so", () =>
 test("Mermaid is among them, for diagrams (Requirements: 46)", () => {
   expect(languagesFor("mer")).toEqual([{ word: "mermaid", name: "Mermaid", others: [] }]);
 });
+
+test("qr is among them, for QR codes (Requirements: 57)", () => {
+  expect(languagesFor("qr")).toEqual([{ word: "qr", name: "QR code", others: [] }]);
+});

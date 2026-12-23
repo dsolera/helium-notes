@@ -396,6 +396,16 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * **The samples' dates are right:** whenever they are written, every date in the notes (due dates, journal entries' names and the links to them) is moved by the same number of days, so what the samples have due today, tomorrow or overdue is so that day, in the server's time zone.
     * **Reset every 30 minutes**, fixed (not an option): the notes, templates, history and bin are emptied and the samples written again, while the server runs; sessions and settings stay. Deleting the notes folder and restarting also brings the samples back.
 
+### QR codes in notes
+
+*Built (0.132.0). The design is in [decisions.md](decisions.md), "QR codes in notes".*
+
+57. A fenced code block starting with ```` ```qr ```` is drawn in view mode as a **QR code** of its text, exactly as written but for the last line break: an address, a Wi-Fi network (`WIFI:…`), a contact card, any text, on one line or several. Always on; the file never changes, and other apps show the block as code.
+    * Black on white in every theme, with the standard margin, at the left, 15rem wide, larger when it holds much, never wider than the column. A tap opens it full screen (50); a keyboard reaches a Zoom button. Nothing is drawn over the code.
+    * **Its text is shown under it**, with a Copy button, an `http` or `https` address alone as a link; `text=no` on the opening line hides it. `caption="…"` puts a caption between the two. No other settings.
+    * A block without text, with more than a code holds (2331 bytes, error correction M) or with another setting stays code, with the reason under it. Offline, before the drawing code was ever loaded, it is a code block, as in a note's history.
+    * `qr` is suggested after a fence in the editor. Through MCP (42), the instructions say how to write one, and a write answers `warnings` for each that cannot be drawn, with the line of its opening fence; the note is saved anyway.
+
 ## Technical requirements
 
 ### Packaging and deployment

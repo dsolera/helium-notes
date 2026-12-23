@@ -58,6 +58,7 @@ const WRITING: Row[] = [
   ["$$ … $$", "help.writing20"],
   ["```calc", "help.writing21"],
   ["`=total`", "help.writing22"],
+  ["```qr", "help.writing24"],
   ["Attachments", "help.writing23"],
 ];
 

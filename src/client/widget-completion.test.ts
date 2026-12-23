@@ -40,7 +40,7 @@ function choose(text: string, label: string, explicit = false): string {
 
 describe("widget kinds and languages after a fence", () => {
   test("once a letter typed matches one, never on a bare fence; widgets first", () => {
-    expect(suggest("```q|")).toEqual(["query", "q"]);
+    expect(suggest("```q|")).toEqual(["query", "q", "qr"]);
     expect(suggest("```t|")!.slice(0, 2)).toEqual(["tags", "tcl"]);
     expect(suggest("```t|")).toContain("ts");
     expect(suggest("Text\n\n~~~ta|\n")).toEqual(["tags"]);

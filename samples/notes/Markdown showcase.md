@@ -114,6 +114,16 @@ A block without a language stays plain.
 
     Indented code block
 
+## QR codes
+
+```qr caption="Helium Notes"
+https://helium-notes.com
+```
+
+```qr caption="Guest Wi-Fi" text=no
+WIFI:T:WPA;S:Home guests;P:correct-horse;;
+```
+
 ## Math
 
 Shown as typeset formulas and worked-out sums once Math is on in Settings; otherwise as written.

@@ -2647,7 +2647,62 @@ details[open] > summary > .fold-chevron,
   outline-offset: 2px;
 }
 
-/* Why a diagram is not drawn, under its code. */
+/*
+ * QR codes (qr-block.ts): dark on white whatever the theme, at the left as diagrams are, their
+ * caption and text under them. No Zoom button in the corner, where it would cover part of the code and stop it being
+ * read: a tap zooms, and the button shows only with the keyboard's focus.
+ */
+.markdown .qr-block {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 var(--space-block);
+}
+
+.markdown .qr-code {
+  width: 15rem;
+  max-width: 100%;
+}
+
+.markdown .qr-code > svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+
+.markdown .qr-code > .zoom-open {
+  display: inline-flex;
+}
+
+.markdown .qr-code > .zoom-open:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.markdown .qr-caption {
+  margin: 0.5rem 0 0;
+}
+
+.qr-text {
+  display: flex;
+  align-items: center;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.qr-text > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.qr-text > .code-copy {
+  position: static;
+  flex: none;
+  background: none;
+}
+
+/* Why a diagram or a QR code is not drawn, under its code. */
 .markdown .diagram-error {
   margin: calc(0.25rem - var(--space-block)) 0 var(--space-block);
   font-size: 0.875rem;

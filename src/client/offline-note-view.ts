@@ -8,6 +8,7 @@ import { t } from "../shared/i18n";
 import { addCopyButtons } from "./code-copy";
 import { zoomableImages } from "./zoom";
 import { drawDiagramsWhenOn } from "./diagram-switch";
+import { drawQrCodes } from "./qr-block";
 import { renderMathWhenOn } from "./math-switch";
 import { drawIcons } from "./icon-draw";
 import { changedWhen } from "./changed-when";
@@ -93,6 +94,7 @@ export async function keptNoteBody(path: string, retry: () => void): Promise<HTM
       () => {}, // Not kept by the service worker: code stays plain.
     );
     drawDiagramsWhenOn(article);
+    drawQrCodes(article);
   }
   const body = h(
     "div",

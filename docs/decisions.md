@@ -2028,3 +2028,19 @@ Every write and delete names the version it replaces, checked in the write queue
 * **The full name typed or pasted** does not double the extension (`joinFileName`, in any case). Another extension typed there becomes part of the name (`plan.png.svg`), as the one beside it shows.
 * **Not in the server or REST** (the user's choice): their callers state the whole new path, shared folders must pass on a deliberate change, and a refusal would break scripts.
 * **Left out:** a warning after Rename (tapped through without reading, and after the mistake), selecting only the base name on opening (the extension can still be deleted, above all on a phone), and silently putting the old extension back (it blocks a deliberate change without saying so).
+
+## QR codes in notes (2026-12-23)
+
+**Decision (built in 0.132.0, the user's request).** A ```` ```qr ```` block is drawn as a QR code of its text. Requirement 57.
+
+* **No new dependency:** `qrCode()` (qr.ts), which draws the invitations to shared folders with uqr: error correction M, a margin of four modules, black on white in both themes. uqr (27 KB before compression) loads only for a note with a QR code.
+* **Always on.** Diagrams and math are opt-in for their size, and because `$` changes how text is read; neither applies here.
+* **Drawn over the code block, as Mermaid is, not a widget:** the renderer still answers a code block, so history, offline and a mistake show the text with nothing more to write. `markdown.ts` puts the opening line in `data-info`, as for `calc`; `qr-block.ts` replaces the block with a figure.
+* **The text is shown by default** (the user's choice): a QR code cannot be checked by eye, so the reader sees where it leads before scanning. `text=no` is for a Wi-Fi password on a screen others see; it hides, it does not protect, as the README says. Only an `http(s)` address alone becomes a link.
+* **Only `caption` and `text`.** Colours, sizes, logos and the correction level mostly make a code harder to read. Another setting is an error, as for widgets, so a typing mistake (`txt=no`) does not show a password without a word.
+* **At the left,** with its caption and text, as images and diagrams are (the user's choice; centred at first).
+* **The size follows the density:** 15rem, but at least 3 pixels a module while the column allows; the longest text at 15rem had 1.3 and could not be read back. Full screen, a whole number of pixels a module.
+* **No Zoom button in the corner,** unlike images and diagrams: it would cover one of the three squares a scanner looks for. A tap zooms, and the button shows with the keyboard's focus.
+* **The limit is in bytes** (2331, version 40 with correction M), checked by the same code in the page and for agents (`shared/qr-block.ts`). A text of digits alone could be longer; not worth another rule.
+* **Tested by reading back:** jsQR, already here for invitations, reads what uqr draws (accents, emoji, several lines, the longest text), in the tests and from screenshots of the page.
+* **Left out:** a form for Wi-Fi networks and contacts (Help and the README give the Wi-Fi syntax), and scanning a code into a note.

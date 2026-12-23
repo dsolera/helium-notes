@@ -8,6 +8,7 @@ A personal, mobile-first note-taking app that stores notes as plain Markdown fil
 * full-text search, and widgets that put a search's results or the tags inside a note;
 * icons from Font Awesome Free in the text (`icon:car`), suggested as you type;
 * Mermaid diagrams, if turned on, which AI agents can draw into notes too;
+* QR codes drawn from a block of text: an address, a Wi-Fi network;
 * math, if turned on: LaTeX formulas typeset, and calculations worked out line by line;
 * a daily journal, templates, an attachment manager;
 * an installable app that keeps every note on the device: it opens offline, and reads, edits and creates notes and changes their lists without a connection, and receives what other apps share on Android.
@@ -342,6 +343,27 @@ They are off until turned on in **Settings** → Notes → Diagrams, or in `/dat
 * Labels may use `<b>`, `<i>`, `<u>`, `<ins>`, `<s>`, `<del>`, `<sub>`, `<sup>` and `<br>`, and Mermaid's Markdown strings (`` A["`**bold**`"] ``); any other HTML, `<kbd>` and `<small>` included, is shown as written. Settings written in a diagram (`%%{init: …}%%`, a `config:` header) cannot change its theme, colours, font or labels: Helium Notes sets those.
 * While editing, the diagram's source is coloured, and `mermaid` is suggested after ```` ``` ````.
 * An AI agent connected through MCP ([docs/mcp.md](docs/mcp.md)) is told how to write diagrams while they are on, and each diagram it writes is checked: what Mermaid cannot read, and an icon that does not exist, comes back to it as a warning, with the line, so it can fix it. The note is saved either way.
+
+### QR codes
+
+A code block whose language is `qr` is drawn as a QR code when you read the note, to scan with a phone: an address, a Wi-Fi network, a contact card or any other text. Always on, with nothing to set up.
+
+````markdown
+```qr
+https://example.com
+```
+
+```qr caption="Guest Wi-Fi" text=no
+WIFI:T:WPA;S:Home guests;P:correct-horse;;
+```
+````
+
+* The code holds the block's text exactly as written, on one line or several. For Wi-Fi, `S:` is the network's name and `P:` its password; put a `\` before any `\`, `;`, `,`, `:` or `"` in them.
+* It is black on white in every theme, so any phone can read it. Tap it to open it full screen and zoom in.
+* **The text is shown under the code**, with a Copy button, and a web address is a link. `text=no` hides it, and `caption="…"` adds a caption. Hiding is not protection: anyone who can open the note can scan the code, or press Edit.
+* A code holds up to 2331 bytes (fewer characters with accents or emoji); the less it holds, the easier it is to scan. A block with no text, too much, or another setting stays code, with the reason under it.
+* The notes stay plain Markdown: other apps show the block as code. So does Helium Notes offline, until the device has drawn a QR code once, and a note's history, `text=no` or not.
+* While editing, `qr` is suggested after ```` ``` ````. An AI agent connected through MCP ([docs/mcp.md](docs/mcp.md)) is told how to write QR codes, and warned of one that cannot be drawn.
 
 ### Math and calculations
 

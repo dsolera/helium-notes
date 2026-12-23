@@ -7,6 +7,7 @@ import { createParser, type EmbedMeta } from "../shared/markdown-parse";
 import { widgetKind } from "../shared/widgets";
 import { listBlocks } from "../shared/list-block";
 import { isCalcFence } from "../shared/math";
+import { isQrFence } from "../shared/qr-block";
 import { dueState } from "../shared/values";
 import type { Token } from "markdown-it";
 import type { InlineTag } from "../shared/html-tags";
@@ -199,8 +200,9 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
       return `<pre class="fence-as-written"><code>${e(`${token.markup}${token.info}\n${token.content}${token.markup}`)}</code></pre>\n`;
     }
     const kind = widgetKind(token.info);
-    // A calculation's options (```calc precision=2), for math-render.ts: the class keeps only its first word.
-    if (!kind && isCalcFence(token.info)) token.attrSet("data-info", token.info.trim());
+    // A calculation's options (```calc precision=2), for math-render.ts, and a QR code's, for
+    // qr-block.ts: the class keeps only its first word.
+    if (!kind && (isCalcFence(token.info) || isQrFence(token.info))) token.attrSet("data-info", token.info.trim());
     if (!kind) return defaultFence(tokens, idx, options, env, self);
     const e = md.utils.escapeHtml;
     const block = kind === "list" ? listBlocks(tokens).indexOf(token) : -1;

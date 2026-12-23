@@ -395,6 +395,20 @@ describe("icons", () => {
   });
 });
 
+describe("QR codes", () => {
+  test("always said, and a write answers the ones that cannot be drawn, saving the note anyway", async () => {
+    await writeFile(join(dataDir, "config.yaml"), "mcp:\n  enabled: true\n");
+    const client = await connect(makeToken("write"));
+    expect(client.getInstructions()).toContain("```qr");
+    const described = (await client.listTools()).tools.filter((t) => t.description?.includes("```qr")).map((t) => t.name);
+    expect(described.sort()).toEqual(["append_to_journal", "create_note", "edit_note"]);
+    const made = await call(client, "create_note", { path: "Codes", content: "# Codes\n\n```qr\nhttps://example.com\n```\n" });
+    expect(made.warnings).toBeUndefined();
+    const added = await call(client, "edit_note", { path: "Codes", append: "```qr\n```\n" });
+    expect(added.warnings).toEqual(["QR code at line 1 of the text added: the block has no text to put in the code."]);
+  });
+});
+
 describe("math", () => {
   const BROKEN = "# Sums\n\nArea $\\frac{a$.\n\n```calc\na = (1\n```\n";
 

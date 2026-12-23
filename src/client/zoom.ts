@@ -94,12 +94,14 @@ function zoomButton(label: string, el: Zoomable): HTMLButtonElement {
 
 /**
  * Makes a diagram's figure zoomable: its Zoom button, and a tap on it opening the viewer. Called
- * once per figure; its SVG may be replaced later (another theme), the button staying.
+ * once per figure; its SVG may be replaced later (another theme), the button staying. `names`: its
+ * button's and the viewer's, for a picture that is not a diagram (a QR code, qr-block.ts).
  */
-export function zoomableDiagram(figure: HTMLElement): void {
+export function zoomableDiagram(figure: HTMLElement, names?: { button: string; viewer: string }): void {
   if (figure.classList.contains("zoomable")) return;
   figure.classList.add("zoomable");
-  figure.append(zoomButton(t("zoom.diagram"), figure));
+  if (names) figure.dataset.zoomName = names.viewer;
+  figure.append(zoomButton(names?.button ?? t("zoom.diagram"), figure));
   figure.addEventListener("click", (event) => {
     if (!(event.target as Element).closest(".zoom-open")) openViewer(figure);
   });
@@ -191,7 +193,7 @@ export function openViewer(el: Zoomable): void {
   const close = h("button", { type: "button", class: "zoom-button zoom-close", title: t("dialog.close"), "aria-label": t("dialog.close") }, icon(CLOSE_ICON));
   const dialog = h(
     "dialog",
-    { class: "zoom-dialog", "aria-label": isImage ? el.alt || t("zoom.imageName") : t("zoom.diagramName"), tabindex: "-1" },
+    { class: "zoom-dialog", "aria-label": isImage ? el.alt || t("zoom.imageName") : (el.dataset.zoomName ?? t("zoom.diagramName")), tabindex: "-1" },
     stage,
     close,
     h("div", { class: "zoom-bar" }, button(t("zoom.out"), MINUS_ICON, () => zoomBy(1 / STEP)), percent, button(t("zoom.in"), PLUS_ICON, () => zoomBy(STEP))),
