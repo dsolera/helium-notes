@@ -843,6 +843,11 @@ export class NoteStore {
     });
   }
 
+  /** How long earlier versions are kept (`history.max-age`), in ms. */
+  async historyMaxAgeMs(): Promise<number> {
+    return (await readSettings(this.dataDir)).historyMaxAgeMs;
+  }
+
   /** A note's earlier versions, newest first (Requirements: 47); none for a note without history. */
   async versions(rawPath: string): Promise<Version[]> {
     const path = await this.historyPath(rawPath);

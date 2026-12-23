@@ -416,7 +416,8 @@ describe("routes", () => {
   test("a save names the device; the history lists it and reads each version", async () => {
     const res = await call("PUT", "/api/note?path=Projects/New%20one", { content: "a\n", base: null, edit: "e1" });
     expect(res.status).toBe(200);
-    const { versions } = (await (await call("GET", "/api/history?path=Projects/New%20one")).json()) as { versions: Version[] };
+    const { versions, maxAgeMs } = (await (await call("GET", "/api/history?path=Projects/New%20one")).json()) as { versions: Version[]; maxAgeMs: number };
+    expect(maxAgeMs).toBe(365 * DAY);
     expect(versions.map((v) => v.source)).toEqual(["Chrome on Android"]);
     const one = await call("GET", `/api/history/version?path=Projects/New%20one&id=${encodeURIComponent(versions[0]!.id)}`);
     expect(await one.json()).toEqual({ content: "a\n" });

@@ -9,6 +9,8 @@ is:note
 
 ## Welcome to Helium Notes
 
+The widgets above start empty: your latest notes and your tags appear there as you create new pages.
+
 Every note is a plain Markdown file in your data folder: what you write here stays readable in any editor, now and later. This page is a note too, yours to change.
 
 When you know your way around, delete everything from **Welcome to Helium Notes** to the end: what is above it stays as your home page.

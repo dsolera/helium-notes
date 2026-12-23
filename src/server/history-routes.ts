@@ -22,11 +22,13 @@ export function historyRoutes(store: NoteStore) {
 
   /**
    * `GET /api/history?path=…`: the note's earlier versions, newest first: `{versions: [{id, time,
-   * source, size, added, removed}]}`, with the lines each added and removed.
+   * source, size, added, removed}], maxAgeMs}`, with the lines each added and removed, and how
+   * long versions are kept (`history.max-age`), for the page to say.
    */
   r.get("/history", async (c) => {
     const path = c.req.query("path") ?? "";
-    return c.json({ versions: await withChanges(await store.versions(path), (id) => store.readVersion(path, id)) }, 200, NO_STORE);
+    const versions = await withChanges(await store.versions(path), (id) => store.readVersion(path, id));
+    return c.json({ versions, maxAgeMs: await store.historyMaxAgeMs() }, 200, NO_STORE);
   });
 
   /** `GET /api/history/version?path=…&id=…`: one version, `{content}`; 404 when there is none. */

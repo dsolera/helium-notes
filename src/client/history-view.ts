@@ -88,6 +88,8 @@ export function historyView(ctx: ViewContext): View {
   const enc = encodeURIComponent(path);
 
   let versions: Version[] = [];
+  /** How long versions are kept (`history.max-age`); null in the bin, whose histories are not thinned. */
+  let maxAgeMs: number | null = null;
   /** The note as it is now (null: in the bin, or removed outside Helium Notes). */
   let current: { content: string; version: string } | null = null;
   let notes: string[] = [];
@@ -182,7 +184,7 @@ export function historyView(ctx: ViewContext): View {
   async function load(): Promise<void> {
     try {
       const [listed, note, list] = await Promise.all([
-        api<{ versions: Version[] }>("GET", bin ? `/api/bin/versions?id=${encodeURIComponent(bin)}&path=${enc}` : `/api/history?path=${enc}`),
+        api<{ versions: Version[]; maxAgeMs?: number }>("GET", bin ? `/api/bin/versions?id=${encodeURIComponent(bin)}&path=${enc}` : `/api/history?path=${enc}`),
         bin
           ? Promise.resolve(null)
           : api<{ content: string; version: string }>("GET", `/api/note?path=${enc}`).catch((err) => {
@@ -192,6 +194,7 @@ export function historyView(ctx: ViewContext): View {
         api<{ notes: NoteEntry[]; files: string[] }>("GET", "/api/notes").catch(() => ({ notes: [] as NoteEntry[], files: [] as string[] })),
       ]);
       versions = listed.versions;
+      maxAgeMs = listed.maxAgeMs ?? null;
       current = note;
       notes = list.notes.map((n) => n.path);
       files = list.files ?? [];
@@ -231,8 +234,10 @@ export function historyView(ctx: ViewContext): View {
       const label = dayLabel(v.time);
       days.set(label, [...(days.get(label) ?? []), v]);
     }
+    const summary = [t("history.count", { count: versions.length })];
+    if (maxAgeMs !== null) summary.push(t("history.kept", { count: Math.round(maxAgeMs / 86_400_000) }));
     body.replaceChildren(
-      h("p", { class: "search-status muted" }, t("history.count", { count: versions.length })),
+      h("p", { class: "search-status muted" }, summary.join(" ")),
       ...[...days].map(([label, list]) =>
         h(
           "section",
