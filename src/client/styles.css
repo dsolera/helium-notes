@@ -2714,6 +2714,12 @@ details[open] > summary > .fold-chevron,
   height: 0.875rem;
 }
 
+/* No hover effect: the background would show how much larger than the text the area to tap is. */
+.qr-text > .code-copy:hover {
+  color: var(--muted);
+  background: none;
+}
+
 /* Why a diagram or a QR code is not drawn, under its code. */
 .markdown .diagram-error {
   margin: calc(0.25rem - var(--space-block)) 0 var(--space-block);
