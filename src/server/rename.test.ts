@@ -33,6 +33,14 @@ describe("links to the renamed note", () => {
     );
   });
 
+  test("links in a list block's items, but not their code, nor other blocks'", () => {
+    const text = (n: string) =>
+      `# Shop\n\n\`\`\`list title="A"\n* [ ] Paint for [[${n}]]\n* [x] \`[[Garden plan]]\` and [[${n}|it]]\n\n* [plan](projects/${n.replace(" ", "%20")}.md)\n\`\`\`\n\n\`\`\`\n[[Garden plan]]\n\`\`\`\n\nThen \`[[Garden plan]]\` and [[${n}]].\n`;
+    expect(rewrite(text("Garden plan"), "Welcome", rename, NOTES)).toBe(text("Vegetable garden"));
+    // CRLF, in a quote, left open.
+    expect(rewrite("> ~~~list\r\n> * [ ] [[Garden plan]]\r\n", "Welcome", rename, NOTES)).toBe("> ~~~list\r\n> * [ ] [[Vegetable garden]]\r\n");
+  });
+
   test("nothing else changes: other links, code, line endings", () => {
     const text = "# Title\r\n\r\n[[Ideas]] and [[Garden plan]]\r\n\r\n```\r\n[[Garden plan]]\r\n```\r\n\r\n`[[Garden plan]]` alone\r\n";
     expect(rewrite(text, "projects/Ideas", rename, NOTES)).toBe(

@@ -4781,6 +4781,16 @@ button.icon-only {
   text-decoration: line-through;
 }
 
+.markdown .list-widget .list-text > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A link opens: beside it there is always room to tap the item and edit it. */
+.markdown .list-widget .list-text:has(a) {
+  padding-right: 2rem;
+}
+
 /*
  * An item's inline Markdown (list-view.ts): bold full black or white, as `**` in a note; in a
  * ticked item everything muted with the rest of its text, a highlight only faintly tinted.
@@ -4789,7 +4799,7 @@ button.icon-only {
   color: var(--bold);
 }
 
-.markdown .list-widget .list-item.done .task-text :is(strong, code, mark) {
+.markdown .list-widget .list-item.done .task-text :is(strong, code, mark, a) {
   color: inherit;
 }
 

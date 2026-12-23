@@ -50,6 +50,10 @@ describe("where links are suggested", () => {
     expect(at("\\[[Wel‸")).toBe(null);
     expect(at("`[[Wel‸`")).toBe(null);
     expect(at("```\n[[Wel‸\n```")).toBe(null);
+    // But in a list block, whose items hold links, not embeds.
+    expect(at("```list\n* [ ] See [[Wel‸\n```")).toBe("Wel");
+    expect(at("```list\n* [ ] ![[Wel‸\n```")).toBe(null);
+    expect(at("```listing\n[[Wel‸\n```")).toBe(null);
     expect(at("    [[Wel‸")).toBe(null);
   });
 });

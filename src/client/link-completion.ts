@@ -11,6 +11,7 @@
  */
 import type { Completion, CompletionContext, CompletionResult, CompletionSource } from "@codemirror/autocomplete";
 import { syntaxTree } from "@codemirror/language";
+import { isListFence } from "../shared/list-block";
 import type { EditorState, TransactionSpec } from "@codemirror/state";
 import { entryDate } from "../shared/journal";
 import { noteFolder, noteName, resolveEmbed, resolveWikilink, shortestWikilink } from "../shared/links";
@@ -57,9 +58,9 @@ export function linkBeforeCursor(state: EditorState, pos: number): LinkTyping | 
   const start = before.length - m[0].length;
   if (start > 0 && before[start - 1] === "\\") return null;
   const from = pos - m[2]!.length;
-  for (let node: ReturnType<ReturnType<typeof syntaxTree>["resolveInner"]> | null = syntaxTree(state).resolveInner(from, -1); node; node = node.parent) {
-    if (CODE.has(node.name)) return null;
-  }
+  // A list block's items hold links, but no embeds.
+  const place = codeAt(state, from);
+  if (place === "code" || (place === "list" && m[1] === "!")) return null;
   const after = state.sliceDoc(pos, line.to);
   const rest = REST.exec(after)![0];
   const next = after.slice(rest.length);
@@ -77,12 +78,17 @@ export interface HeadingTyping {
   closed: boolean;
 }
 
-/** Whether the link starting at `from` (after its `[[`) is in code, where `[[` is text. */
-function inCode(state: EditorState, from: number): boolean {
+/** Whether the link starting at `from` (after its `[[`) is in code, where `[[` is text, or in a list block's item, where it is a link. */
+function codeAt(state: EditorState, from: number): "code" | "list" | null {
   for (let node: ReturnType<ReturnType<typeof syntaxTree>["resolveInner"]> | null = syntaxTree(state).resolveInner(from, -1); node; node = node.parent) {
-    if (CODE.has(node.name)) return true;
+    if (node.name === "FencedCode") {
+      const info = node.getChild("CodeInfo");
+      return info && from > info.to && isListFence(state.sliceDoc(info.from, info.to)) ? "list" : "code";
+    }
+    if (CODE.has(node.name) && node.name !== "CodeText") return "code";
+    if (node.name === "CodeText" && node.parent?.name !== "FencedCode") return "code";
   }
-  return false;
+  return null;
 }
 
 /** The heading the cursor is in, after `[[#` or `[[Note#`; null elsewhere, and in an embed. */
@@ -93,7 +99,7 @@ export function headingBeforeCursor(state: EditorState, pos: number): HeadingTyp
   if (!m || m[1]) return null;
   const start = before.length - m[0].length;
   if (start > 0 && before[start - 1] === "\\") return null;
-  if (inCode(state, line.from + start + 2)) return null;
+  if (codeAt(state, line.from + start + 2) === "code") return null;
   const from = pos - m[3]!.length;
   const after = state.sliceDoc(pos, line.to);
   const rest = REST_HEADING.exec(after)![0];

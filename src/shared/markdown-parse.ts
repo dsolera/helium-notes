@@ -46,13 +46,24 @@ export function createParser() {
 
 /**
  * The inline Markdown a list block's item may hold (Requirements: 49): `**bold**`, `*italic*`
- * (and `_`), `~~struck~~`, `` `code` `` and `==highlight==`, with `\` escapes. Nothing else:
- * no links, tags, attributes, icons, math or HTML, so an item stays a line of text (`[due: …]`
- * is words). Its `renderInline` output holds only `strong`, `em`, `s`, `code` and `mark`.
+ * (and `_`), `~~struck~~`, `` `code` `` and `==highlight==`, with `\` escapes, and links as in
+ * the note: wikilinks, `[text](address)`, `<address>` and bare addresses. Nothing else: no images
+ * or embeds, tags, attributes, icons, math or HTML, so an item stays a line of text (`[due: …]`
+ * is words). Drawn by createItemRenderer (client/markdown.ts), its output holds only `strong`,
+ * `em`, `s`, `code`, `mark` and `a`.
  */
 export function createItemParser() {
-  const md = new MarkdownIt("zero", { html: false });
-  md.enable(["emphasis", "strikethrough", "backticks", "escape"]);
+  const md = new MarkdownIt("zero", { html: false, linkify: true });
+  md.enable(["emphasis", "strikethrough", "backticks", "escape", "link", "autolink", "linkify"]);
+  md.inline.ruler.at("linkify", linkifyRule);
+  // The `![` of an image or an embed is text, and what follows it no wikilink.
+  md.inline.ruler.before("link", "no_image", (state, silent) => {
+    if (!state.src.startsWith("![", state.pos)) return false;
+    if (!silent) state.pending += "![";
+    state.pos += 2;
+    return true;
+  });
+  md.inline.ruler.before("link", "wikilink", wikilinkRule);
   md.inline.ruler.before("emphasis", "mark", markTokenize);
   md.inline.ruler2.before("emphasis", "mark", markPostProcess);
   return md;
@@ -146,6 +157,21 @@ function cloneToken(t: Token): Token {
 
 /** The configured markdown-it instance. */
 export type Parser = ReturnType<typeof createParser>;
+
+let itemParser: ReturnType<typeof createItemParser> | null = null;
+
+/** A list block's items as inline tokens, each at its source line: their formatting and links read as a paragraph's. */
+function listItemTokens(fence: Token): Token[] {
+  itemParser ??= createItemParser();
+  const first = (fence.map?.[0] ?? 0) + 1;
+  return fence.content.split("\n").flatMap((line, i) => {
+    const item = parseListLine(line);
+    if (!item) return [];
+    const tokens = itemParser!.parseInline(item.text, {});
+    for (const token of tokens) token.map = [first + i, first + i + 1];
+    return tokens;
+  });
+}
 
 /** A link from a note to another note, or to a file (an image, an attachment), found in its Markdown. */
 export interface NoteLink {
@@ -242,7 +268,10 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
   let row: string[] | null = null;
   let rowLine = 0;
   let blockLine = 0;
-  for (const block of md.parse(source, {})) {
+  // A list block's items are the note's words, found by a search, and their links its links, but
+  // they are not tasks: no state, no due date (list-block.ts). One line each, at its source line.
+  const blocks = md.parse(source, {}).flatMap((token) => (token.type === "fence" && isListFence(token.info) ? listItemTokens(token) : token));
+  for (const block of blocks) {
     // Inline tokens in table cells have no line of their own: they use their row's.
     if (block.map) blockLine = block.map[0];
     if (block.type === "frontmatter") hidden.push(block.content);
@@ -260,13 +289,6 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
     } else if (block.type === "tr_close" && row) {
       out.push({ text: row.filter(Boolean).join("  "), line: rowLine });
       row = null;
-    } else if (block.type === "fence" && isListFence(block.info)) {
-      // A list block's items are the note's words, found by a search, but not tasks: no state,
-      // no due date (list-block.ts). One line each, at its source line.
-      block.content.split("\n").forEach((text, i) => {
-        const item = parseListLine(text);
-        if (item) out.push({ text: item.text, line: blockLine + 1 + i });
-      });
     } else if (block.type === "fence" && widgetKind(block.info)) {
       // A widget's text is a search or a setting, not the note's content: searching for its
       // words must not find the note that holds it (widgets.ts).

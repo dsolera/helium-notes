@@ -11,8 +11,8 @@
  *
  * A line is an item: `* [ ] text` open, `* [x] text` ticked (`-` or `+` work too), `* text` or
  * bare text open. Blank lines are not items. Its text is one line with a little inline Markdown
- * (bold, italic, struck, code, highlight: markdown-parse.ts, createItemParser) and nothing else:
- * no links, tags or attributes (`[due: …]` is words; ticking never writes `[done: …]`), not a
+ * (bold, italic, struck, code, highlight and links: markdown-parse.ts, createItemParser) and
+ * nothing else: no tags or attributes (`[due: …]` is words; ticking never writes `[done: …]`), not a
  * task for searches.
  *
  * Only blocks at the top of the note (not in a quote or a list item) can be changed from view
@@ -93,10 +93,14 @@ export function cleanItemText(text: string): string {
 /**
  * An item's text without its formatting marks (`**Milk**` → `Milk`), for sorting by name and for
  * finding an item already there: what the reader sees, roughly. Marks are `**`, `__`, `~~`, `==`,
- * backticks, and a `*` or `_` at a word's edge (`snake_case` keeps its `_`); `\*` is a `*`.
+ * backticks, and a `*` or `_` at a word's edge (`snake_case` keeps its `_`); `\*` is a `*`. A link
+ * is its text.
  */
 export function plainItemText(text: string): string {
   return text
+    .replace(/(?<!!)\[\[([^[\]\n]+)\]\]/g, (_, inner: string) => inner.slice(inner.indexOf("|") + 1).trim() || inner.split("|")[0]!.trim())
+    .replace(/(?<!!)\[([^[\]\n]+)\]\((?:<[^>\n]*>|[^()\s]+)(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?\s*\)/g, "$1")
+    .replace(/<(https?:[^\s<>]+)>/g, "$1")
     .replace(/\*\*|__|~~|==|`/g, "")
     .replace(/(^|[\s(])[*_]+(?=\S)|(?<=[^\s\\])[*_]+(?=$|[\s).,;:!?])/g, "$1")
     .replace(/\\([\\`*_~=])/g, "$1")

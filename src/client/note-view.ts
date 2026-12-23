@@ -1195,6 +1195,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   let resumeAt: { line: number; column: number } | null = null;
   const widgetOptions = {
     path,
+    targets: () => ({ notes, files: filePaths }),
     onNoteChanged: (changed: string) => void (changed === path && reloadNote()),
     onFix: (line: number) => {
       // As tapping Edit: only in view mode, once the note is loaded (not its kept copy alone).

@@ -69,6 +69,7 @@ export async function keptNoteBody(path: string, retry: () => void): Promise<HTM
   // List blocks change here, as online: each change kept on the device, to be sent later.
   const options: WidgetOptions = {
     path,
+    targets: () => index,
     onNoteChanged: () => {},
     offline: true,
     onListOp: (el, block, op) => {

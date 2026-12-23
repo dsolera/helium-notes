@@ -16,7 +16,7 @@ Each aisle is a list block: tick items by their box in view mode and they move u
 ```
 
 ```list title="Pantry"
-* [ ] Spaghetti, 400 g
+* [ ] Spaghetti, 400 g, for the [[Pasta al pomodoro]]
 * [x] Rice
 * [ ] Peeled tomatoes, 800 g
 * [x] Olive oil

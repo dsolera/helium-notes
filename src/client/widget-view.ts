@@ -60,6 +60,8 @@ export interface WidgetOptions {
   onFix?: (line: number) => void;
   /** Applies a change to a list block of the note shown (list-view.ts); without it, lists are read only. */
   onListOp?: ListViewOptions["onListOp"];
+  /** What the links in list blocks can reach (list-view.ts). */
+  targets?: ListViewOptions["targets"];
 }
 
 /** The results each widget shows, as the server answered them: unchanged results are not drawn again. */

@@ -1,7 +1,8 @@
 /**
  * List blocks in view mode (Requirements: 49): the placeholder the renderer leaves for a
  * ```list block (markdown.ts) drawn as a list to use without the editor: tick and untick an item
- * with its box (it moves under the open ones at once), edit one's text by tapping it, remove one with ×, add one in the field under the list,
+ * with its box (it moves under the open ones at once), edit one's text by tapping it (a link in it
+ * opens instead), remove one with ×, add one in the field under the list,
  * remove every ticked item or untick them all. Each change goes to the note view (`onListOp`),
  * which applies it to the note at once and sends it to the server (note-view.ts).
  *
@@ -16,7 +17,8 @@ import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { showToast } from "./toast";
 import { cleanItemText, listBlocks, MAX_ITEM_LENGTH, parseListItems, parseListSettings, plainItemText, shownOrder, type ListItem, type ListOp, type ListOpResult } from "../shared/list-block";
-import { createItemParser, type Parser } from "../shared/markdown-parse";
+import type { Parser } from "../shared/markdown-parse";
+import { createItemRenderer } from "./markdown";
 import { listOpsWaiting } from "./list-outbox";
 import { DONE_FOLD_MIN } from "../shared/widgets";
 
@@ -31,24 +33,28 @@ export interface ListViewOptions {
    * when it cannot be made now. Without it, lists are read only.
    */
   onListOp?: (el: HTMLElement, block: number, op: ListOp) => ListOpResult | null;
+  /** The notes and other files there are, for the links in items (those to a missing note look so). */
+  targets?: () => { notes: readonly string[]; files: readonly string[] };
   /** A list whose settings cannot be read: the error's place, as for other widgets. */
   onError: (el: HTMLElement, kind: string, error: string) => void;
   /** Its title: a heading one level below the one above (widget-view.ts). */
   title: (el: HTMLElement, text: string) => HTMLElement;
 }
 
-let itemParser: ReturnType<typeof createItemParser> | null = null;
+let renderItem: ReturnType<typeof createItemRenderer> | null = null;
 
 /**
- * An item's text as shown: its inline Markdown (bold, italic, struck, code, highlight) drawn, the
- * rest as text. The parser allows no HTML, links or other markup, so its output is only those tags.
+ * An item's text as shown: its inline Markdown (bold, italic, struck, code, highlight, links)
+ * drawn, the rest as text (createItemRenderer: its output is only those tags).
  */
-function itemText(text: string): HTMLSpanElement {
-  itemParser ??= createItemParser();
+function itemText(text: string, options: ListViewOptions): HTMLSpanElement {
+  renderItem ??= createItemRenderer();
   // In a span of its own: the item's box is a flex row, where spaces between the text and a
   // formatted word would be lost.
   const inner = h("span", {});
-  inner.innerHTML = itemParser.renderInline(text);
+  inner.innerHTML = renderItem(text, { path: options.path, ...(options.targets?.() ?? { notes: [], files: [] }) });
+  // With a mouse, dragging a link moves its item, not the link.
+  for (const link of inner.querySelectorAll("a")) link.draggable = false;
   return h("span", { class: "task-text list-text", "data-text": text }, inner);
 }
 
@@ -112,14 +118,18 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
         "×",
       );
     // Only the box ticks (its label a 44px square around it); the text is edited where it is.
-    const text = itemText(item.text);
+    const text = itemText(item.text, options);
     if (live) {
-      text.setAttribute("role", "button");
+      // A button cannot hold links: with some, a group that Enter edits.
+      text.setAttribute("role", text.querySelector("a") ? "group" : "button");
       text.tabIndex = 0;
       text.setAttribute("aria-label", t("list.editItem", { text: name }));
-      text.addEventListener("click", () => editItem(text, item, (newText) => change({ op: "edit", item: i, text: item.text, newText })));
+      text.addEventListener("click", (e) => {
+        if ((e.target as Element).closest("a")) return;
+        editItem(text, item, (newText) => change({ op: "edit", item: i, text: item.text, newText }));
+      });
       text.addEventListener("keydown", (e) => {
-        if (e.key !== "Enter" && e.key !== " ") return;
+        if (e.target !== text || (e.key !== "Enter" && e.key !== " ")) return;
         e.preventDefault();
         text.click();
       });

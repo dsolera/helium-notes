@@ -230,9 +230,26 @@ function editLinkLines(content: string, lines: ReadonlySet<number>, edit: (line:
  * The inline code spans of a note, as offsets `[start, end)`: a run of backticks up to the next
  * run of exactly as many (CommonMark), within a paragraph (not across a blank line). A backslash
  * outside code escapes a backtick. Fenced code blocks may show up here too, which is harmless:
- * their lines are never rewritten anyway.
+ * their lines are never rewritten anyway. But a list block's items hold links (list-block.ts):
+ * its fences are no spans, and each item's code is its own.
  */
 export function codeSpans(content: string): [number, number][] {
+  const inItems: [number, number][] = [];
+  const rest = content.replace(LIST_BLOCK, (whole, open: string, _fence: string, body: string, at: number) => {
+    let start = at + open.length;
+    for (const line of body.split(/(?<=\n)/)) {
+      for (const [s, e] of spansIn(line)) inItems.push([start + s, start + e]);
+      start += line.length;
+    }
+    return whole.replace(/[^\n]/g, " ");
+  });
+  return [...spansIn(rest), ...inItems].sort((a, b) => a[0] - b[0]);
+}
+
+/** A ```list block: its opening line, its items, its closing fence (or the end of the note). */
+const LIST_BLOCK = /^([ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)*(`{3,}|~{3,})[ \t]*list(?=\s|$)[^\n]*(?:\n|$(?![\s\S])))([\s\S]*?)(?:^[ \t>]*\2[`~]*[ \t]*\r?$|$(?![\s\S]))/gm;
+
+function spansIn(content: string): [number, number][] {
   const spans: [number, number][] = [];
   const n = content.length;
   const blankAfter = (k: number) => /^[ \t]*(\r?\n|$)/.test(content.slice(k + 1, k + 200));

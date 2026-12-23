@@ -1,9 +1,21 @@
 import { describe, expect, test } from "bun:test";
 import { FOLD_CHEVRON_HTML } from "./fold";
 import { resolveRelative, resolveWikilink, notePathFromUrl, noteUrl } from "../shared/links";
-import { createRenderer } from "./markdown";
+import { createItemRenderer, createRenderer } from "./markdown";
 
 const NOTES = ["Welcome", "projects/Garden plan", "projects/Ideas", "work/Ideas", "journal/2026-11-25", "a/b/Deep"];
+
+test("links in a list block's item are written as in a note", () => {
+  const item = createItemRenderer();
+  const env = { path: "work/Shop", notes: NOTES, files: ["work/report.pdf"] };
+  expect(item("**See** [[Garden plan|the plan]]", env)).toBe('<strong>See</strong> <a href="/projects/Garden%20plan" class="wikilink" data-nav>the plan</a>');
+  expect(item("[[Nowhere]]", env)).toContain('class="wikilink missing"');
+  expect(item("[[report.pdf]]", env)).toContain('class="file-link"');
+  expect(item("[Ideas](Ideas.md)", env)).toBe('<a href="/work/Ideas" data-nav="">Ideas</a>');
+  for (const text of ["[a](https://example.com)", "https://example.com", "<https://example.com>"]) {
+    expect(item(text, env)).toStartWith('<a href="https://example.com" target="_blank" rel="noopener noreferrer">');
+  }
+});
 
 describe("wikilinks", () => {
   test("by name, by path and by path suffix", () => {

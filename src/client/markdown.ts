@@ -3,7 +3,7 @@ import { mapUrl, parseLocation } from "../shared/location";
 import { knownMapsUrl } from "./maps";
 import { FOLD_CHEVRON_HTML } from "./fold";
 import { attributeUrl, fileUrl, headingSlug, isImageName, noteUrl, resolveEmbed, resolveRelative, resolveWikilink, resolveWikilinkFile, tagUrl, wikilinkHeading, wikilinkPath } from "../shared/links";
-import { createParser, type EmbedMeta } from "../shared/markdown-parse";
+import { createItemParser, createParser, type EmbedMeta } from "../shared/markdown-parse";
 import { widgetKind } from "../shared/widgets";
 import { listBlocks } from "../shared/list-block";
 import { isCalcFence } from "../shared/math";
@@ -42,23 +42,8 @@ export interface RenderEnv {
   fencesAsWritten?: boolean;
 }
 
-/**
- * Markdown to HTML: CommonMark plus GFM (tables, strikethrough, autolinks, task lists), with
- * wikilinks, embeds (`![[file]]`), hashtags and attributes (both links to their search) and `==highlights==`. A new
- * line inside a paragraph is shown as a line break, as typed (`breaks`), rather than joined into
- * one line as CommonMark does. Raw HTML in notes is shown as text, never inserted into the page,
- * so a note cannot run scripts, except a few tags without attributes (html-tags.ts), which the
- * renderer writes itself; markdown-it also refuses `javascript:` and similar link targets.
- */
-export function createRenderer(): (source: string, env: RenderEnv) => string {
-  const md = createParser();
-  // A folded section's title: a fold's row like every other in the app (fold.ts), its text in a
-  // span (a flex row would drop the spaces around bold or a link in it), the chevron at the right.
-  md.renderer.rules.summary_open = (tokens, idx, options, _env, self) => {
-    tokens[idx]!.attrJoin("class", "fold-row");
-    return self.renderToken(tokens, idx, options) + "<span>";
-  };
-  md.renderer.rules.summary_close = () => `</span>${FOLD_CHEVRON_HTML}</summary>\n`;
+/** How links are written, in notes and in list blocks' items: to notes, to files and to other sites. */
+function linkRules(md: ReturnType<typeof createParser>): void {
   // A wikilink to a note, or to an attachment by its name (`[[report.pdf]]`, links.ts): a plain
   // link to the file, never shown in place, even for an image (that is `![[…]]`).
   md.renderer.rules.wikilink = (tokens, idx, _options, env) => {
@@ -78,6 +63,53 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     const title = link.exists ? "" : ` title="${md.utils.escapeHtml(t("note.missingLink", { name: link.path }))}"`;
     return `<a href="${md.utils.escapeHtml(noteUrl(link.path) + hash)}" class="${cls}" data-nav${title}>${md.utils.escapeHtml(text)}</a>`;
   };
+
+  const defaultLinkOpen = md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
+  md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+    const token = tokens[idx]!;
+    const href = String(token.attrGet("href") ?? "");
+    const local = resolveRelative(href, (env as unknown as RenderEnv).path);
+    if (local !== null) {
+      if (local.toLowerCase().endsWith(".md")) {
+        token.attrSet("href", noteUrl(local.slice(0, -3)));
+        token.attrSet("data-nav", "");
+      } else token.attrSet("href", fileUrl(local));
+    } else if (/^https?:/i.test(href)) {
+      token.attrSet("target", "_blank");
+      token.attrSet("rel", "noopener noreferrer");
+    }
+    return defaultLinkOpen(tokens, idx, options, env, self);
+  };
+}
+
+/**
+ * A list block's item to HTML (list-view.ts): its few inline marks and its links, as in the note.
+ * The parser (createItemParser) allows no HTML or other markup, so the output is only those tags.
+ */
+export function createItemRenderer(): (text: string, env: RenderEnv) => string {
+  const md = createItemParser();
+  linkRules(md);
+  return (text, env) => md.renderInline(text, { ...env });
+}
+
+/**
+ * Markdown to HTML: CommonMark plus GFM (tables, strikethrough, autolinks, task lists), with
+ * wikilinks, embeds (`![[file]]`), hashtags and attributes (both links to their search) and `==highlights==`. A new
+ * line inside a paragraph is shown as a line break, as typed (`breaks`), rather than joined into
+ * one line as CommonMark does. Raw HTML in notes is shown as text, never inserted into the page,
+ * so a note cannot run scripts, except a few tags without attributes (html-tags.ts), which the
+ * renderer writes itself; markdown-it also refuses `javascript:` and similar link targets.
+ */
+export function createRenderer(): (source: string, env: RenderEnv) => string {
+  const md = createParser();
+  // A folded section's title: a fold's row like every other in the app (fold.ts), its text in a
+  // span (a flex row would drop the spaces around bold or a link in it), the chevron at the right.
+  md.renderer.rules.summary_open = (tokens, idx, options, _env, self) => {
+    tokens[idx]!.attrJoin("class", "fold-row");
+    return self.renderToken(tokens, idx, options) + "<span>";
+  };
+  md.renderer.rules.summary_close = () => `</span>${FOLD_CHEVRON_HTML}</summary>\n`;
+  linkRules(md);
 
   // An embed (`![[file]]`), resolved by name among the files (links.ts): an image is shown, any
   // other file is a link to it, both through /api/file. A missing file is its name, dimmed, and
@@ -160,23 +192,6 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     const token = tokens[idx]!;
     if (token.markup === "**") token.attrJoin("class", "bold");
     return self.renderToken(tokens, idx, options);
-  };
-
-  const defaultLinkOpen = md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
-  md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
-    const token = tokens[idx]!;
-    const href = String(token.attrGet("href") ?? "");
-    const local = resolveRelative(href, (env as unknown as RenderEnv).path);
-    if (local !== null) {
-      if (local.toLowerCase().endsWith(".md")) {
-        token.attrSet("href", noteUrl(local.slice(0, -3)));
-        token.attrSet("data-nav", "");
-      } else token.attrSet("href", fileUrl(local));
-    } else if (/^https?:/i.test(href)) {
-      token.attrSet("target", "_blank");
-      token.attrSet("rel", "noopener noreferrer");
-    }
-    return defaultLinkOpen(tokens, idx, options, env, self);
   };
 
   const defaultImage = md.renderer.rules.image!;

@@ -204,6 +204,16 @@ test("the index: a list block's items are the note's words, never tasks", () => 
   expect(note.tags).toEqual([]);
 });
 
+test("the index: links in items are the note's links, at their lines, their text without marks", () => {
+  const note = extractNote(md, "# Shop\n\n```list\n* [ ] **Paint** for [[Garden plan|the shed]]\n\n* [x] [seeds](Attachments/seed%20list.txt) `[[Not one]]`\nhttps://example.com ![[photo.jpg]]\n```\n", "Projects/Shop");
+  expect(note.links).toEqual([
+    { kind: "wiki", target: "Garden plan", line: 3, context: "Paint for the shed" },
+    { kind: "file", target: "Projects/Attachments/seed list.txt", line: 5, context: "seeds [[Not one]]" },
+  ]);
+  expect(note.textLines).toEqual([0, 3, 5, 6]);
+  expect(note.tasks).toEqual([]);
+});
+
 describe("inline formatting in items", () => {
   const render = (text: string) => createItemParser().renderInline(text);
 
@@ -213,11 +223,15 @@ describe("inline formatting in items", () => {
     expect(render("\\*not italic\\*")).toBe("*not italic*");
   });
 
-  test("nothing else: no links, tags, attributes, HTML or headings", () => {
-    expect(render("[Shop](https://example.com) https://example.com [[Note]] #tag [due: 2026-12-24]")).toBe(
-      "[Shop](https://example.com) https://example.com [[Note]] #tag [due: 2026-12-24]",
-    );
-    expect(render('<b onclick="x()">Hi</b> & ![img](a.png)')).toBe("&lt;b onclick=&quot;x()&quot;&gt;Hi&lt;/b&gt; &amp; ![img](a.png)");
+  test("nothing else: no tags, attributes, images, embeds, HTML or headings, nor a link that runs a script", () => {
+    expect(render("# Title #tag [due: 2026-12-24] icon:car $x$")).toBe("# Title #tag [due: 2026-12-24] icon:car $x$");
+    expect(render('<b onclick="x()">Hi</b> & ![img](a.png) ![[photo.jpg]]')).toBe("&lt;b onclick=&quot;x()&quot;&gt;Hi&lt;/b&gt; &amp; ![img](a.png) ![[photo.jpg]]");
+    expect(render("[x](javascript:alert(1))")).toBe("[x](javascript:alert(1))");
+  });
+
+  test("a link is its text, for sorting and for finding an item already there", () => {
+    expect(plainItemText("See [[Work/Plan|the plan]], [[Ideas]] and [the *shop*](https://example.com/a_b 'Shop')")).toBe("See the plan, Ideas and the shop");
+    expect(plainItemText("<https://example.com>")).toBe("https://example.com");
   });
 
   test("their text without the marks", () => {
