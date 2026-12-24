@@ -80,11 +80,12 @@ export async function setFaviconDot(dot: Dot): Promise<void> {
   const g = canvas.getContext("2d");
   if (!g) return;
   g.drawImage(img, 0, 0, SIZE, SIZE);
-  const [x, y, r] = [SIZE * 0.78, SIZE * 0.22, SIZE * 0.2];
+  // In the corner, just clear of the default icon's "e".
+  const [x, y, r] = [SIZE * 0.82, SIZE * 0.18, SIZE * 0.16];
   // A ring cut out of the icon around the dot, then the dot.
   g.globalCompositeOperation = "destination-out";
   g.beginPath();
-  g.arc(x, y, r + SIZE * 0.07, 0, Math.PI * 2);
+  g.arc(x, y, r + SIZE * 0.05, 0, Math.PI * 2);
   g.fill();
   g.globalCompositeOperation = "source-over";
   g.fillStyle = dotColour(dot);

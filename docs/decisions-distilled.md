@@ -27,7 +27,7 @@ The decisions that matter for everyday work, as short rules. Each one names its 
 * **Password fields** all have a show/hide eye button (`revealablePasswordField`). → "Show the password at login"
 * **Toasts** (toast.ts) for what just happened and needs nothing more; **banners** for what must be read or decided (drafts to restore, conflicts, errors) and for being offline or a demo, all made by `messageBanner` (banner.ts), one look: an icon by kind, a soft tint, buttons beside a short text; never a banner styled on its own. One toast at a time; Undo only after a delete (it restores from the bin). → "Toasts for confirmations"
 * **Touch:** targets at least 44px; buttons that act on the editor cancel `pointerdown`/`mousedown` and are not focusable, so the keyboard stays open. → "Phone formatting toolbar"
-* **App icon:** default SVG plus PNGs made with `rsvg-convert` in a throwaway container; a custom `/data/icon.svg` or `/data/icon.png` replaces it. The `/api/icon*` routes are public by exception. → "App icon"
+* **App icon:** "He" on dark slate, the "e" blue (0.136.1); default SVG plus PNGs made with `rsvg-convert` in a throwaway container; a custom `/data/icon.svg` or `/data/icon.png` replaces it. The `/api/icon*` routes are public by exception. → "App icon"
 * **Help:** a dialog, one section open at a time; kept in step by hand with the README (the full reference) and `query.ts`. → "Help dialog"
 
 ## Notes, folders and files

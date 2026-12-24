@@ -1,12 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <!--
-    The default icon for Android home screens (maskable): the same "H" over a text cursor, on a
-    full square, shrunk so it stays inside the safe zone (the middle 80%) whatever shape the
-    launcher cuts.
+    The default icon for Android home screens (maskable): the same "He", on a full square, shrunk
+    so it stays inside the safe zone (the middle 80%) whatever shape the launcher cuts.
   -->
   <rect width="512" height="512" fill="#25272a"/>
-  <g transform="translate(256 256) scale(0.72) translate(-256 -258)">
-    <path d="M156 132v184M356 132v184M156 224h200" fill="none" stroke="#ffffff" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
-    <rect x="112" y="368" width="288" height="44" rx="22" fill="#4a6d8c"/>
+  <g transform="translate(256 256) scale(0.72) translate(-256 -256)" fill="none" stroke-width="44" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M98 146V366M206 146V366M98 250H206" stroke="#ffffff"/>
+    <path d="M274 286H414A70 80 0 1 0 392.6 343.5" stroke="#8aa9c6"/>
   </g>
 </svg>
