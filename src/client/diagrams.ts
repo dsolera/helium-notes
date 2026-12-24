@@ -18,6 +18,7 @@
  * shown at its own size, shrunk to the column when wider, and opens full screen to zoom and pan
  * (zoom.ts).
  */
+import { own } from "./embed-scope";
 import { t } from "../shared/i18n";
 import { icons } from "@mermaid-js/plugin-icons";
 import mermaid from "mermaid";
@@ -259,7 +260,7 @@ function fill(figure: HTMLElement, svg: string): void {
 /** Replaces each diagram's code block under `root` with the diagram, or adds why it cannot be drawn. */
 export async function drawDiagrams(root: HTMLElement): Promise<void> {
   watchTheme();
-  const blocks = [...root.querySelectorAll<HTMLElement>("pre > code")].filter((code) => isDiagramFence(blockLanguage(code) ?? ""));
+  const blocks = own(root, "pre > code").filter((code) => isDiagramFence(blockLanguage(code) ?? ""));
   for (const code of blocks) {
     const pre = code.parentElement!;
     // The block with its Copy button (code-copy.ts), when it has one.

@@ -3,9 +3,9 @@
  * typing the target inside them, the notes and attachments are offered, narrowing as more is
  * typed. Each is written as its shortest link (shared/links.ts, as renaming writes them): its name,
  * with folders only when another note or file has the same name. An embed (`![[`) offers files
- * only, since notes cannot be embedded. Not in code, where `[[` is plain text.
+ * first, then the notes, whose text it shows. Not in code, where `[[` is plain text.
  *
- * After `#` in a link (`[[#`, `[[Garden plan#`), the headings of that note are offered: this
+ * After `#` in a link (`[[#`, `[[Garden plan#`) or an embed, the headings of that note are offered: this
  * note's from the editor's syntax tree, another's read from the server when first asked for.
  * Each is written as its text, which the link's section is found by (links.ts, headingSlug).
  */
@@ -14,7 +14,7 @@ import { syntaxTree } from "@codemirror/language";
 import { isListFence } from "../shared/list-block";
 import type { EditorState, TransactionSpec } from "@codemirror/state";
 import { entryDate } from "../shared/journal";
-import { noteFolder, noteName, resolveEmbed, resolveWikilink, shortestWikilink } from "../shared/links";
+import { noteFolder, noteName, resolveEmbed, resolveEmbedNote, resolveWikilink, shortestWikilink } from "../shared/links";
 import { outline, type OutlineHeading } from "./editor-outline";
 
 /**
@@ -91,15 +91,16 @@ function codeAt(state: EditorState, from: number): "code" | "list" | null {
   return null;
 }
 
-/** The heading the cursor is in, after `[[#` or `[[Note#`; null elsewhere, and in an embed. */
+/** The heading the cursor is in, after `[[#` or `[[Note#`, in an embed too; null elsewhere. */
 export function headingBeforeCursor(state: EditorState, pos: number): HeadingTyping | null {
   const line = state.doc.lineAt(pos);
   const before = state.sliceDoc(line.from, pos);
   const m = TYPED_HEADING.exec(before);
-  if (!m || m[1]) return null;
+  if (!m) return null;
   const start = before.length - m[0].length;
   if (start > 0 && before[start - 1] === "\\") return null;
-  if (codeAt(state, line.from + start + 2) === "code") return null;
+  const place = codeAt(state, line.from + start + m[1]!.length + 2);
+  if (place === "code" || (place === "list" && m[1])) return null;
   const from = pos - m[3]!.length;
   const after = state.sliceDoc(pos, line.to);
   const rest = REST_HEADING.exec(after)![0];
@@ -138,23 +139,25 @@ export function headingChoice(state: EditorState, label: string, from: number, t
 
 /**
  * The suggestions for a link in the note at `path`: its notes (not itself) and files, each as its
- * shortest link, its folder as the detail. For an embed, files only. Notes rank before files, and
- * journal entries after both: they are rarely linked to, and their dates would come first.
+ * shortest link, its folder as the detail. Notes rank before files, or after them for an embed,
+ * and journal entries after both: they are rarely linked to, and their dates would come first.
  */
 export function linkOptions(targets: LinkTargets, path: string, embed: boolean): Completion[] {
   const journal = targets.journal;
-  const notes = embed
-    ? []
-    : targets.notes
-        .filter((n) => n !== path)
-        .map(
-          (n): Completion => ({
-            label: shortestWikilink(n, path, targets.notes),
-            detail: noteFolder(n) || undefined,
-            type: "note",
-            boost: journal && entryDate(n, journal) ? -1 : 1,
-          }),
-        );
+  // A file of the same name would win in an embed: the note's folder goes in then.
+  const resolve = embed
+    ? (target: string, from: string, paths: readonly string[]) => resolveEmbedNote(target, from, targets.files, paths)
+    : resolveWikilink;
+  const notes = targets.notes
+    .filter((n) => n !== path)
+    .map(
+      (n): Completion => ({
+        label: shortestWikilink(n, path, targets.notes, resolve),
+        detail: noteFolder(n) || undefined,
+        type: "note",
+        boost: (journal && entryDate(n, journal) ? -1 : 1) - (embed ? 2 : 0),
+      }),
+    );
   const files = targets.files.map(
     (f): Completion => ({ label: shortestWikilink(f, path, targets.files, resolveEmbed), detail: noteFolder(f) || undefined, type: "file" }),
   );

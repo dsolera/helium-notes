@@ -2,12 +2,9 @@ import { t, tNodes } from "../shared/i18n";
 import { formatDate, formatTime } from "../shared/format";
 import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage, NetworkError } from "./api";
-import { addCopyButtons } from "./code-copy";
-import { zoomableImages } from "./zoom";
-import { drawDiagramsWhenOn } from "./diagram-switch";
-import { drawQrCodes } from "./qr-block";
-import { renderMathWhenOn } from "./math-switch";
-import { drawIcons } from "./icon-draw";
+import { own } from "./embed-scope";
+import { decorateNote } from "./note-decorate";
+import { fillEmbeds, type EmbedOptions } from "./note-embeds";
 import { messageBanner } from "./banner";
 import { enableWhenChanged, field, h } from "./dom";
 import { foldChevron } from "./fold";
@@ -118,7 +115,7 @@ export function countWords(text: string): number {
 
 /**
  * The words of a rendered note, for its size in the footer: its text without query widgets'
- * results (other notes' words) or formulas' source; a list block by its items.
+ * results and embedded notes (other notes' words) or formulas' source; a list block by its items.
  */
 function noteWords(article: HTMLElement): number {
   const copy = article.cloneNode(true) as HTMLElement;
@@ -128,7 +125,7 @@ function noteWords(article: HTMLElement): number {
     if (widget.classList.contains("list-widget")) words += countWords((widget.dataset.query ?? "").replace(/^\s*[-*+]\s+\[.\]/gm, ""));
     widget.remove();
   }
-  copy.querySelectorAll(".math-inline, .math-display").forEach((m) => m.remove());
+  copy.querySelectorAll(".note-embed, .math-inline, .math-display").forEach((m) => m.remove());
   return words + countWords(copy.textContent ?? "");
 }
 
@@ -605,8 +602,9 @@ export function noteView(path: string, ctx: ViewContext): View {
     const article = body.querySelector<HTMLElement>("article");
     if (!article) return showView();
     setAction("edit");
-    article.querySelectorAll<HTMLInputElement>(".task-checkbox").forEach((b) => (b.disabled = false));
+    own<HTMLInputElement>(article, ".task-checkbox").forEach((b) => (b.disabled = false));
     fillWidgets(article, widgetOptions);
+    fillEmbeds(article, embedOptions);
     body.querySelector(".note-footer")?.replaceWith(noteFooter(true));
   }
 
@@ -620,7 +618,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     render ??= createRenderer();
     const article = h("article", { class: "markdown" });
     // Safe: the renderer escapes all text and drops raw HTML from the note (markdown.ts).
-    article.innerHTML = render(note!.content, { path, notes, files: filePaths });
+    article.innerHTML = render(note!.content, { path, notes, files: filePaths, embeddedIn: [path] });
     article.addEventListener("change", (event) => {
       const box = event.target;
       if (box instanceof HTMLInputElement && box.classList.contains("task-checkbox")) void toggleTask(article, box);
@@ -641,18 +639,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     });
     fillWidgets(article, kept ? { ...widgetOptions, keptOnly: true } : widgetOptions);
     toc = createToc(articleSource(article, topBarBottom), content, topBarBottom, topBar());
-    addCopyButtons(article);
-    zoomableImages(article);
-    renderMathWhenOn(article);
-    drawIcons(article);
-    if (article.querySelector("pre > code[class*='language-']")) {
-      import("./code-highlight").then(
-        (m) => m.highlightCodeBlocks(article),
-        () => {}, // Offline: code stays plain.
-      );
-      drawDiagramsWhenOn(article);
-      drawQrCodes(article);
-    }
+    decorateNote(article);
+    fillEmbeds(article, kept ? { ...embedOptions, keptOnly: true } : embedOptions);
   }
 
   /**
@@ -1196,7 +1184,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   const widgetOptions = {
     path,
     targets: () => ({ notes, files: filePaths }),
-    onNoteChanged: (changed: string) => void (changed === path && reloadNote()),
+    onNoteChanged: (changed: string) => noteChanged(changed),
     onFix: (line: number) => {
       // As tapping Edit: only in view mode, once the note is loaded (not its kept copy alone).
       if (editor || action.hidden || action.dataset.mode !== "edit") return;
@@ -1205,6 +1193,16 @@ export function noteView(path: string, ctx: ViewContext): View {
     },
     onListOp: (el: HTMLElement, block: number, op: ListOp) => changeList(el, block, op),
   };
+
+  /** The notes embedded in this one, in view mode (note-embeds.ts). */
+  const embedOptions: EmbedOptions = { chain: [path], targets: widgetOptions.targets, onNoteChanged: (changed) => noteChanged(changed) };
+
+  /** A task was ticked in a widget: this note, or one embedded in it, is shown as saved. */
+  function noteChanged(changed: string): void {
+    if (changed === path) return void reloadNote();
+    const article = editor ? null : body.querySelector<HTMLElement>("article");
+    if (article?.querySelector(`.note-embed[data-path="${CSS.escape(changed)}"]`)) fillEmbeds(article, embedOptions);
+  }
 
   /**
    * A change to a list block from view mode (Requirements: 49): made at once on the note shown,
@@ -1297,7 +1295,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       box.checked = !box.checked;
       return;
     }
-    const boxes = [...article.querySelectorAll<HTMLInputElement>(".task-checkbox")];
+    const boxes = own<HTMLInputElement>(article, ".task-checkbox");
     boxes.forEach((b) => (b.disabled = true));
     try {
       const { version, modified } = await api<{ version: string; modified?: number }>("PUT", `/api/note?path=${enc}`, { content: next, base: note.version });
@@ -1841,7 +1839,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   function viewBlocks(): [HTMLElement, number][] {
     const article = body.querySelector("article");
     if (!article) return [];
-    return [...article.querySelectorAll<HTMLElement>("[data-line]")]
+    return own(article, "[data-line]")
       .filter((el) => !el.matches("input, ul, ol, table, thead, tbody"))
       .map((el) => [el, Number(el.dataset.line)]);
   }
@@ -2115,12 +2113,14 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   /**
-   * Back in the foreground: check the note, and refresh its widgets (their results may have
-   * changed meanwhile; the note itself is not replaced).
+   * Back in the foreground: check the note, and refresh its widgets and the notes embedded in it
+   * (they may have changed meanwhile; the note itself is not replaced).
    */
   const refreshWidgets = () => {
     const article = editor ? null : body.querySelector<HTMLElement>("article");
-    if (article) fillWidgets(article, widgetOptions);
+    if (!article) return;
+    fillWidgets(article, widgetOptions);
+    fillEmbeds(article, embedOptions);
   };
   const onVisible = () => {
     if (document.visibilityState !== "visible") return;

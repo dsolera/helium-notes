@@ -6,6 +6,7 @@
  * Tokens get the `tok-*` classes of @lezer/highlight's classHighlighter, which the editor uses
  * too; the colours are in styles.css. Markdown is read as Helium Notes reads notes (markdown-code.ts).
  */
+import { own } from "./embed-scope";
 import { LanguageDescription } from "@codemirror/language";
 import { codeLanguages as languages } from "./code-language-list";
 import { classHighlighter, highlightCode } from "@lezer/highlight";
@@ -17,7 +18,7 @@ export function blockLanguage(code: Element): string | null {
 }
 
 export async function highlightCodeBlocks(root: HTMLElement): Promise<void> {
-  const blocks = [...root.querySelectorAll<HTMLElement>("pre > code")];
+  const blocks = own(root, "pre > code");
   await Promise.all(
     blocks.map(async (code) => {
       const name = blockLanguage(code);

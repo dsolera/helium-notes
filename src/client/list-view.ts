@@ -12,6 +12,7 @@
  * the Widget dialog's preview, and for a block not at the top of the note (in a quote or a list
  * item: no `data-block`).
  */
+import { own } from "./embed-scope";
 import { t } from "../shared/i18n";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
@@ -201,7 +202,7 @@ export function redrawListBlock(el: HTMLElement, md: Parser, block: number, befo
   const from = Number(el.dataset.line);
   const article = el.closest("article");
   if (delta && article) {
-    for (const node of article.querySelectorAll<HTMLElement>("[data-line]")) {
+    for (const node of own(article, "[data-line]")) {
       const line = Number(node.dataset.line);
       if (Number.isInteger(line) && line > from) node.dataset.line = String(line + delta);
     }

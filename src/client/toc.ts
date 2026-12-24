@@ -1,3 +1,4 @@
+import { own } from "./embed-scope";
 import { t } from "../shared/i18n";
 import { readCookie, writeCookie } from "./device-cookie";
 import { h } from "./dom";
@@ -115,12 +116,12 @@ export interface TocSource {
   watch?(changed: () => void): () => void;
 }
 
-/** The headings of the note on the page, widget titles included (they get an anchor here). */
+/** The headings of the note on the page, widget titles included (they get an anchor here), those of notes embedded in it left out. */
 export function articleSource(article: HTMLElement, topBarBottom: () => number): TocSource {
   let els: HTMLElement[] = [];
   return {
     headings() {
-      els = [...article.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6")];
+      els = own(article, "h1, h2, h3, h4, h5, h6");
       const used = new Set(els.map((el) => el.dataset.anchor).filter((a): a is string => !!a));
       return els.map((el) => {
         const text = (el.textContent ?? "").trim();

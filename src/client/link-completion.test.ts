@@ -84,8 +84,11 @@ describe("options", () => {
     expect(boost("Diary", "2026-11-24")).toBe(1);
   });
 
-  test("an embed offers files only", () => {
-    expect(linkOptions(TARGETS, "Welcome", true).every((o) => o.type === "file")).toBe(true);
+  test("an embed offers files first, then notes, with a folder where a file has the name", () => {
+    const options = linkOptions({ ...TARGETS, files: [...TARGETS.files, "x/Garden plan"] }, "Welcome", true);
+    expect(options.filter((o) => o.type === "file").every((o) => (o.boost ?? 0) === 0)).toBe(true);
+    expect(options.filter((o) => o.type === "note").every((o) => o.boost! < 0)).toBe(true);
+    expect(options.filter((o) => o.type === "note").map((o) => o.label)).toContain("projects/Garden plan");
   });
 });
 
@@ -129,12 +132,13 @@ describe("headings after #", () => {
     return headingBeforeCursor(state, pos);
   };
 
-  test("after [[# and [[Note#, open or closed; not in embeds, escaped or code", () => {
+  test("after [[# and [[Note#, open or closed, in embeds too; not escaped or in code", () => {
     expect(heading("See [[#‸")).toMatchObject({ target: "", typed: "", closed: false });
     expect(heading("See [[#Rai‸")).toMatchObject({ target: "", typed: "Rai" });
     expect(heading("See [[Garden plan#Be‸ds]] now")).toMatchObject({ target: "Garden plan", typed: "Be", closed: true });
     expect(heading("[[Garden plan#Beds‸|the beds]]")).toMatchObject({ closed: true });
-    expect(heading("![[photo.png#‸")).toBe(null);
+    expect(heading("![[Garden plan#Be‸")).toMatchObject({ target: "Garden plan", typed: "Be" });
+    expect(heading("```list\n* ![[Garden plan#‸\n```")).toBe(null);
     expect(heading("\\[[#‸")).toBe(null);
     expect(heading("`[[#‸`")).toBe(null);
     expect(heading("[[Garden plan|text#‸")).toBe(null);

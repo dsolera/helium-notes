@@ -28,6 +28,7 @@ import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { changedWhen } from "./changed-when";
 import { keepWidget, keptWidget, retainWidgets, widgetKey } from "./widget-cache";
 import { h } from "./dom";
+import { own } from "./embed-scope";
 import { noteUrl, tagUrl } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import { parseTagsWidget, parseWidget, rowsShown, tagsWidgetQuery, tagTree, type QueryWidget, type TagNode, type TagsWidget } from "../shared/widgets";
@@ -53,6 +54,8 @@ export interface WidgetOptions {
    * tasks drawn but not ticked; the dialog keeps its links from opening.
    */
   preview?: boolean;
+  /** In a note embedded in another, maybe one section only: the results of its other widgets are kept. */
+  embedded?: boolean;
   /**
    * A widget whose block cannot be read gets a Fix… button calling this with the block's source
    * line (from 0): the note view opens the editor there, with the Widget dialog.
@@ -152,10 +155,10 @@ function failed(el: HTMLElement, title: HTMLElement | null, kind: string, err: u
  */
 function widgetTitle(el: HTMLElement, text: string | null, href: string | null): HTMLElement | null {
   if (text === null) return null;
-  const root = el.closest(".markdown") ?? el.parentElement;
+  const root = el.closest<HTMLElement>(".markdown") ?? el.parentElement;
   // The preview, away from the note, is told the level of the heading above (`data-above`).
   let above = Number(el.dataset.above) || 1;
-  if (!el.dataset.above) for (const heading of root?.querySelectorAll<HTMLElement>("h1, h2, h3, h4, h5, h6") ?? []) {
+  if (!el.dataset.above) for (const heading of root ? own(root, "h1, h2, h3, h4, h5, h6") : []) {
     // Other widgets' titles do not count: only the note's own headings.
     if (heading.closest(".widget")) continue;
     if (!(heading.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) break;
@@ -165,10 +168,10 @@ function widgetTitle(el: HTMLElement, text: string | null, href: string | null):
   return h(`h${level}` as const, { class: "widget-title" }, href === null ? text : h("a", { href, "data-nav": true }, text));
 }
 
-/** Fills every widget placeholder in `root`, each on its own. */
+/** Fills every widget placeholder in `root`, each on its own; those of notes embedded in it are theirs (note-embeds.ts). */
 export function fillWidgets(root: HTMLElement, options: WidgetOptions): void {
-  const widgets = [...root.querySelectorAll<HTMLElement>(".widget")];
-  if (!options.offline && !options.preview) retainWidgets(options.path, new Set(widgets.map(widgetKey)));
+  const widgets = own(root, ".widget");
+  if (!options.offline && !options.preview && !options.embedded) retainWidgets(options.path, new Set(widgets.map(widgetKey)));
   for (const el of widgets) {
     const info = el.dataset.info ?? "";
     const text = el.dataset.query ?? "";

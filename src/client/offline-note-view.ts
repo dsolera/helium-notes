@@ -5,12 +5,8 @@
  * Requirements: 49), and the notes kept, for Search offline (search-view.ts).
  */
 import { t } from "../shared/i18n";
-import { addCopyButtons } from "./code-copy";
-import { zoomableImages } from "./zoom";
-import { drawDiagramsWhenOn } from "./diagram-switch";
-import { drawQrCodes } from "./qr-block";
-import { renderMathWhenOn } from "./math-switch";
-import { drawIcons } from "./icon-draw";
+import { decorateNote } from "./note-decorate";
+import { fillEmbeds } from "./note-embeds";
 import { changedWhen } from "./changed-when";
 import { messageBanner } from "./banner";
 import { h } from "./dom";
@@ -62,7 +58,7 @@ export async function keptNoteBody(path: string, retry: () => void): Promise<HTM
   let content = withQueuedListOps(md, path, note.content);
   const article = h("article", { class: "markdown" });
   // Safe: the renderer escapes all text and drops raw HTML from the note (markdown.ts).
-  article.innerHTML = render(content, { path, notes: index.notes, files: index.files });
+  article.innerHTML = render(content, { path, notes: index.notes, files: index.files, embeddedIn: [path] });
   // Read only: ticking a task needs the server.
   for (const box of article.querySelectorAll<HTMLInputElement>(".task-checkbox")) box.disabled = true;
   // Widgets are answered by the server's index: their last results, read only, if any (widget-view.ts).
@@ -85,18 +81,8 @@ export async function keptNoteBody(path: string, retry: () => void): Promise<HTM
     },
   };
   fillWidgets(article, options);
-  addCopyButtons(article);
-  zoomableImages(article);
-  renderMathWhenOn(article);
-  drawIcons(article);
-  if (article.querySelector("pre > code[class*='language-']")) {
-    import("./code-highlight").then(
-      (m) => m.highlightCodeBlocks(article),
-      () => {}, // Not kept by the service worker: code stays plain.
-    );
-    drawDiagramsWhenOn(article);
-    drawQrCodes(article);
-  }
+  decorateNote(article);
+  fillEmbeds(article, { chain: [path], targets: () => index, onNoteChanged: () => {}, offline: true });
   const body = h(
     "div",
     { class: "note offline-note" },

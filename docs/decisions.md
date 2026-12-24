@@ -1838,7 +1838,7 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **Written as the heading's text**, as typed by hand and as Obsidian writes them: the link finds its section by the text's anchor (`headingSlug`). A text that several headings share is offered once (a link by text reaches the first); the note's title (its first line) is left out, as linking to it is linking to the note; a heading holding `]]` or `|` cannot be written in a link and is left out.
 * **This note's headings** from the editor's syntax tree (`outline`), as the table of contents while editing reads them, so they are the text as it is now, unsaved too. **Another note's** are read from the server (`GET /api/note`, no new route) the first time they are asked for in an editor, parsed with the editor's own Markdown (`noteLanguage`, frontmatter and code blocks understood), and kept for that editor. The target is resolved as the link will be (`resolveWikilink`); a note that does not exist offers nothing.
 * **In the note's order**, the level as the detail (`##`); CodeMirror ranks by match, and a fractional boost only breaks ties, keeping that order.
-* **Not in embeds** (`![[`): notes cannot be embedded, and files have no headings.
+* **Not in embeds** (`![[`): notes cannot be embedded, and files have no headings. *Reversed in 0.136.0* (Notes shown in place).
 
 ## Images at most 75% of the window's height (2026-12-18)
 
@@ -2070,4 +2070,20 @@ Every write and delete names the version it replaces, checked in the write queue
 * **The text** is the one after `|`, or the target as written, as for a wikilink; a size (`|300`) is ignored.
 * **Index:** stored as a wikilink to the note (`kind` `wiki`, `wiki` 0) with the target as written in `embed`, so backlinks, `links-to:` and renames work unchanged. The embeds that reach no file are resolved again whenever notes are written or removed, as all are when files come and go. `![[#Heading]]` is a link to its own note. Schema version 19.
 * **Renaming:** rewritten by the wikilinks' rules, with the `!` kept.
-* **Not transclusion:** showing the note's text in place is not built; it would start from this same resolving. `![[` still suggests files only.
+* **Not transclusion:** showing the note's text in place is not built; it would start from this same resolving. `![[` still suggests files only. *Built the same day, 0.136.0:* see "Notes shown in place".
+
+## Notes shown in place (2026-12-24)
+
+**Decision (built in 0.136.0, the user's request).** `![[Note]]` and `![[Note#Heading]]` alone on a line show the note's text, or the section's, in view mode (Obsidian's transclusion). Requirement 12.
+
+* **Alone on its line only:** a block cannot sit in a sentence, a heading or a task's line; there it stays a link. A line of a paragraph counts (`embedNotes` in markdown.ts splits the paragraph), as notes from Obsidian often have a line of text right above.
+* **Drawn by the page, not the server:** the renderer leaves a placeholder holding the link, and note-embeds.ts fills it from the copy kept on the device, then from `GET /api/note`. No new route; it works offline; and if anything fails the link is still there.
+* **Read only:** ticking inside an embed would write to another note than the one on the page, with its own version, conflicts and list changes waiting. The title is one tap away. Query widgets inside still tick tasks, as they already write to other notes.
+* **Its own scope:** `own()` (embed-scope.ts) keeps what goes over the whole note (math and its variables, code, diagrams, widgets, the table of contents, the source lines that links, ticking and editing go by) out of the notes embedded in it, each of which is done on its own. Any new pass over a rendered note must use it.
+* **A section's calculations** may use variables set elsewhere in its note, so those blocks and the numeric attributes are kept beside it, hidden.
+* **The title replaces the first heading** when that only repeats the note's name, and a section's own heading, which the title has (`Packing › Clothes`).
+* **Loops and depth:** a note already shown around the embed is a link, as is anything past three levels or the first 50 embeds of a page, so notes embedding many others cannot fill a phone's memory. A section of the note on the page (`![[#Heading]]`) is a loop too.
+* **Not indexed:** the text belongs to the note it is in, so a search answers it once and a task is listed once; the embed is a link in the index (Embeds that name a note).
+* **Brought up to date** when the page is opened and on return to the foreground, as widgets are; not in the check each minute, which would ask for every embedded note.
+* **An earlier version** (history) shows links: today's text of another note would not be what that version showed.
+* **Left out:** blocks by identifier (`![[Note#^id]]`), which put marks in the text; editing in place; the editor, which shows the syntax.

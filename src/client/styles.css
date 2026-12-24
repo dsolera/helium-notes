@@ -2908,6 +2908,42 @@ details[open] > summary > .fold-chevron,
   text-decoration: underline dotted;
 }
 
+/*
+ * A note embedded in another (`![[Note]]`, note-embeds.ts): a thin frame, so it reads as another
+ * note's text, its name at the top, small, a link to it. Little padding: on a phone each level
+ * takes from the text's width.
+ */
+.markdown .note-embed {
+  margin: 0 0 var(--space-block);
+  padding: 0.25rem 0.75rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.markdown .note-embed-title {
+  margin: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* 44px to tap, the text's height apart. */
+.markdown .note-embed-title a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.markdown .note-embed-title a:hover {
+  text-decoration: underline;
+}
+
+.markdown .note-embed-status,
+.note-embed-body.markdown > :last-child {
+  margin-bottom: 0;
+}
+
 /* An embed (`![[file]]`) whose file is not in the notes folder: its name, not a link (markdown.ts). */
 .markdown .embed-missing {
   color: var(--muted);

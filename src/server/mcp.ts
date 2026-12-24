@@ -42,7 +42,7 @@ import { readSettings } from "./settings";
 /** The path agents connect to. Guarded by a token, not a session (auth/routes.ts, TOKEN_PATHS). */
 export const MCP_PATH = "/api/mcp";
 
-const INSTRUCTIONS = `Helium Notes is a personal notes app: Markdown notes in folders, with tags (#garden, nested #garden/veg), attributes ([status: active], [due: 2026-12-24]), tasks (* [ ] task, * [x] done, * [/] doing, * [-] cancelled) and [[wikilinks]] between notes.
+const INSTRUCTIONS = `Helium Notes is a personal notes app: Markdown notes in folders, with tags (#garden, nested #garden/veg), attributes ([status: active], [due: 2026-12-24]), tasks (* [ ] task, * [x] done, * [/] doing, * [-] cancelled) and [[wikilinks]] between notes. ![[Note]] or ![[Note#Heading]] alone on a line shows that note's text, or that section, in place; read_note gives the line as written.
 Paths are from the top of the notes folder, with "/", and without ".md" for notes: "Projects/Garden plan". Files (attachments) keep their extension.
 Use search to find notes and tasks (the search tool's description has the query syntax), read_note to read one, list_notes to see what is in a folder, list_tags for the tags.
 A fenced block starting with \`\`\`list is a list the user ticks in the app, such as a shopping list: one item per line (* [ ] item, * [x] ticked, or the text alone), text with only **bold**, *italic*, ~~struck~~, \`code\`, ==highlight== and links ([[Note]], [text](https://…)), no tags or attributes, not tasks (searches find its words, not its items as tasks).

@@ -39,6 +39,7 @@ const WRITING: Row[] = [
   ["[[Note]]", "help.writing1"],
   ["[[Note#Heading]]", "help.writing2"],
   ["![[photo.jpg]]", "help.writing3"],
+  ["![[Note]]", "help.writing25"],
   ["[[report.pdf]]", "help.writing4"],
   ["#tag", "help.writing5"],
   ["[status: active]", "help.writing6"],

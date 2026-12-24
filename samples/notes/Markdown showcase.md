@@ -54,6 +54,10 @@ Tasks and ordinary items can share a list:
 * A link to a note by relative path: [Garden plan](Projects/Garden%20plan.md)
 * An attachment that is not an image: [seed list](Projects/Attachments/seed-list.txt)
 
+A section of another note, shown in place, by writing it alone on its line (`![[Garden plan#To do]]`):
+
+![[Garden plan#To do]]
+
 ## Icons
 
 Font Awesome Free icons by name: icon:seedling Garden, icon:cart-shopping Shopping, icon:github Code, and an outline one, icon:bell/outline. Typing `icon:` while editing offers them all.

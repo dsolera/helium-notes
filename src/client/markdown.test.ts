@@ -315,8 +315,47 @@ describe("embeds, ![[file]]", () => {
     expect(render("![[Ideas|300]]", env)).toContain(">Ideas</a>");
     expect(render("![[#Next steps]]", env)).toContain('<a href="#next-steps" class="wikilink">');
     expect(render("![[Ideas]]", { ...env, files: ["x/Ideas"] })).toContain("/api/file?path=x%2FIdeas");
+    // Shown in place only where asked for: here (an earlier version, say) a link.
+    expect(render("![[Ideas]]", env)).not.toContain("note-embed");
     // Neither a file nor a note: a missing file, never a link that would create a note.
     expect(render("![[No such note]]", env)).toContain('class="embed-missing"');
+  });
+});
+
+describe("notes shown in place, ![[Note]]", () => {
+  const withLines = createRenderer();
+  const env = { path: "projects/Garden plan", notes: NOTES, files: [], embeddedIn: ["projects/Garden plan"] };
+  const IDEAS =
+    '<section class="note-embed" data-line="0" data-path="projects/Ideas" aria-label="Ideas"><p class="note-embed-title"><a href="/projects/Ideas" class="wikilink" data-nav>Ideas</a></p></section>\n';
+
+  test("alone on its line: a place for its text, its title a link", () => {
+    expect(withLines("![[Ideas]]", env)).toBe(IDEAS);
+    const section = withLines("![[Ideas#Next steps]]", env);
+    expect(section).toContain('data-section="Next steps" aria-label="Ideas › Next steps"');
+    expect(section).toContain('href="/projects/Ideas#next-steps"');
+    expect(withLines("![[Ideas|My <i>ideas</i>]]", env)).toContain(">My &lt;i&gt;ideas&lt;/i&gt;</a>");
+  });
+
+  test("on a line of a paragraph: the lines around it stay paragraphs, each with its source line", () => {
+    const html = withLines("One\ntwo\n![[Ideas]]\nthree", env);
+    expect(html).toBe(
+      `<p data-line="0">One<br>\ntwo</p>\n${IDEAS.replace('data-line="0"', 'data-line="2"')}<p data-line="3">three</p>\n`,
+    );
+    expect(withLines("* ![[Ideas]]\n* b", env)).toContain('<section class="note-embed"');
+    expect(withLines("> ![[Ideas]]", env)).toContain('<section class="note-embed"');
+  });
+
+  test("a link beside other text, inside marks, in a loop or too deep; files as before", () => {
+    for (const text of ["See ![[Ideas]]", "**![[Ideas]]**", "**a\n![[Ideas]]\nb**", "<u>a\n![[Ideas]]\nb</u>", "* [ ] ![[Ideas]]", "# ![[Ideas]]", "![[Garden plan]]", "![[#Beds]]"]) {
+      const html = withLines(text, env);
+      expect(html, text).not.toContain("note-embed");
+      expect(html, text).toContain('class="wikilink"');
+    }
+    expect(withLines("![[Ideas]]", { ...env, embeddedIn: ["projects/Ideas", "projects/Garden plan"] })).not.toContain("note-embed");
+    expect(withLines("![[Ideas]]", { ...env, embeddedIn: ["A", "B", "projects/Garden plan"] })).toContain("note-embed");
+    expect(withLines("![[Ideas]]", { ...env, embeddedIn: ["A", "B", "C", "projects/Garden plan"] })).not.toContain("note-embed");
+    expect(withLines("![[Nowhere]]", env)).toContain("embed-missing");
+    expect(withLines("![[Ideas]]", { ...env, files: ["x/Ideas"] })).toContain("/api/file?path=x%2FIdeas");
   });
 });
 

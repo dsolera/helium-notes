@@ -20,6 +20,7 @@ import temml from "temml";
 import { calcScope, evaluateBlock, evaluateInline, type CalcScope } from "../shared/calc";
 import { calcAttribute, calcOptions, inlineCalc, isCalcFence, isMathFence } from "../shared/math";
 import { h } from "./dom";
+import { own } from "./embed-scope";
 
 type Macros = Record<string, unknown>;
 
@@ -47,7 +48,7 @@ function mathElement(tag: "span" | "div", html: string, className: string): HTML
 /** The note's numeric attributes, as calc variables: in its text and frontmatter, not in widgets' results. */
 function attributeScope(root: HTMLElement): CalcScope {
   const found: [string, number][] = [];
-  for (const a of root.querySelectorAll<HTMLElement>("a.attribute")) {
+  for (const a of own(root, "a.attribute")) {
     if (a.closest(".widget")) continue;
     const name = a.querySelector(".attribute-name")?.textContent?.replace(/:$/, "") ?? "";
     const value = a.lastElementChild?.textContent ?? "";
@@ -116,12 +117,12 @@ function calcBlock(code: HTMLElement, scope: CalcScope, macros: Macros): void {
   block.replaceWith(out);
 }
 
-/** Typesets the math and evaluates the calculations under `root`. */
+/** Typesets the math and evaluates the calculations under `root`, but for the notes embedded in it, each on its own. */
 export function renderMath(root: HTMLElement): void {
   const macros: Macros = {};
   // Calculations first, in order, so the inline values have every variable.
   const scope = attributeScope(root);
-  const blocks = [...root.querySelectorAll<HTMLElement>("pre > code")];
+  const blocks = own(root, "pre > code");
   for (const code of blocks) {
     const language = blockLanguage(code);
     if (isCalcFence(language)) {
@@ -131,10 +132,10 @@ export function renderMath(root: HTMLElement): void {
       displayMath(blockOf(code), code.textContent ?? "", code.dataset.line, macros);
     }
   }
-  for (const el of root.querySelectorAll<HTMLElement>(".math-display:not(.math-rendered)")) {
+  for (const el of own(root, ".math-display:not(.math-rendered)")) {
     displayMath(el, el.dataset.tex ?? "", el.dataset.line, macros);
   }
-  for (const el of root.querySelectorAll<HTMLElement>(".math-inline")) {
+  for (const el of own(root, ".math-inline")) {
     const tex = el.dataset.tex ?? "";
     try {
       const out = mathElement("span", mathml(tex, false, macros), "math-inline math-rendered");
@@ -145,7 +146,7 @@ export function renderMath(root: HTMLElement): void {
       el.title = t("math.notShown", { error: texError(err) });
     }
   }
-  for (const code of root.querySelectorAll<HTMLElement>("code")) {
+  for (const code of own(root, "code")) {
     if (code.parentElement?.tagName === "PRE" || code.closest(".widget")) continue;
     const expression = inlineCalc(code.textContent ?? "");
     if (expression === null) continue;

@@ -40,7 +40,19 @@ export interface RenderEnv {
    * diagram, formula or coloured code: a page that does not draw them (an earlier version).
    */
   fencesAsWritten?: boolean;
+  /**
+   * The notes being shown, one in the other: the note on the page, then each one embedded down to
+   * this one. With it, a note embedded alone on its line is left as a placeholder for
+   * note-embeds.ts to fill; without it (an earlier version), it is a link.
+   */
+  embeddedIn?: readonly string[];
 }
+
+/** How many levels of notes embedded in one another are shown; deeper ones are links. */
+export const EMBED_DEPTH = 3;
+
+/** What a `note_embed` token carries (embedNotes): the note, the section after `#`, and its title. */
+type NoteEmbedMeta = { path: string; section: string; target: string; title: string };
 
 /** A link by name to a note (`[[Note]]`, or `![[Note]]` that reaches no file), marked when the note is missing. */
 function noteLink(md: ReturnType<typeof createParser>, target: string, text: string, path: string, notes: readonly string[]): string {
@@ -116,8 +128,8 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   linkRules(md);
 
   // An embed (`![[file]]`), resolved by name among the files (links.ts): an image is shown, any
-  // other file is a link to it, both through /api/file. A note's name (`![[Note]]`, Obsidian's
-  // transclusion, not built) is a link to the note. A missing file is its name, dimmed, and
+  // other file is a link to it, both through /api/file. A note's name (`![[Note]]`) is a
+  // link to the note where its text is not shown in place (embedNotes, below). A missing file is its name, dimmed, and
   // nothing is fetched.
   md.renderer.rules.embed = (tokens, idx, _options, env) => {
     const { path, notes, files } = env as unknown as RenderEnv;
@@ -132,6 +144,19 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     if (!isImageName(file.path)) return `<a href="${src}">${e(text)}</a>`;
     const size = (width ? ` width="${width}"` : "") + (height ? ` height="${height}"` : "");
     return `<img src="${src}" alt="${e(alt || name.replace(/\.[^.]*$/, ""))}"${size} loading="lazy">`;
+  };
+
+  // A note embedded alone on its line: its place, with the link to it as its title, which
+  // note-embeds.ts fills with its text.
+  md.renderer.rules.note_embed = (tokens, idx, _options, env) => {
+    const { path: from, notes } = env as unknown as RenderEnv;
+    const token = tokens[idx]!;
+    const { path, section, target, title } = token.meta as NoteEmbedMeta;
+    const e = md.utils.escapeHtml;
+    return (
+      `<section class="note-embed" data-line="${token.map?.[0] ?? ""}" data-path="${e(path)}"${section ? ` data-section="${e(section)}"` : ""} aria-label="${e(title)}">` +
+      `<p class="note-embed-title">${noteLink(md, target, title, from, notes)}</p></section>\n`
+    );
   };
 
   // A hashtag is a link to the search for it, shown as a pill (styles.css).
@@ -238,6 +263,8 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   // Only in view: the note keeps the line, and items inside a list stay as written.
   md.core.ruler.push("trailing_empty_items", (state) => dropTrailingEmptyItems(state.tokens));
 
+  md.core.ruler.push("note_embeds", (state) => embedNotes(state.tokens, state.env as unknown as RenderEnv));
+
   // Every block (paragraph, heading, list item, table row, quote, code) carries the source line
   // it starts on, from 0, so a link to a line (`#L23`) can scroll to it (note-view.ts).
   md.core.ruler.push("source_lines", (state) => {
@@ -260,6 +287,70 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   });
 
   return (source, env) => md.render(source, { ...env });
+}
+
+/**
+ * Notes embedded alone on a line of a paragraph (`![[Note]]`, `![[Note#Heading]]`) become blocks
+ * of their own (`note_embed`), the lines around them paragraphs. Not one with text beside it, one
+ * already being shown around this note (a loop) or one too deep: those stay links.
+ */
+function embedNotes(tokens: Token[], env: RenderEnv): void {
+  const around = env.embeddedIn;
+  if (!around || around.length > EMBED_DEPTH) return;
+  const embedOf = (line: readonly Token[]): NoteEmbedMeta | null => {
+    const shown = line.filter((c) => c.type !== "text" || c.content.trim());
+    if (shown.length !== 1 || shown[0]!.type !== "embed" || shown[0]!.level !== 0) return null;
+    const { target, alt } = shown[0]!.meta as EmbedMeta;
+    const note = resolveEmbedNote(target, env.path, env.files ?? [], env.notes);
+    if (!note.exists || around.includes(note.path)) return null;
+    const section = wikilinkHeading(target);
+    const name = note.path.slice(note.path.lastIndexOf("/") + 1);
+    return { path: note.path, section, target, title: alt || (section ? `${name} › ${section}` : name) };
+  };
+  for (let i = 0; i + 2 < tokens.length; i++) {
+    const [open, inline, close] = [tokens[i]!, tokens[i + 1]!, tokens[i + 2]!];
+    if (open.type !== "paragraph_open" || inline.type !== "inline" || !inline.children?.some((c) => c.type === "embed")) continue;
+    // The paragraph's lines, split only where no mark (bold, a link, an HTML tag) is open.
+    const lines: Token[][] = [[]];
+    let tags = 0;
+    for (const child of inline.children) {
+      if (child.type === "html_tag" && (child.meta as InlineTag).name !== "br") tags += (child.meta as InlineTag).closing ? -1 : 1;
+      if ((child.type === "softbreak" || child.type === "hardbreak") && child.level === 0 && tags === 0) lines.push([]);
+      else lines[lines.length - 1]!.push(child);
+    }
+    const embeds = lines.map(embedOf);
+    if (!embeds.some(Boolean)) continue;
+    const first = open.map?.[0] ?? 0;
+    const out: Token[] = [];
+    let text: Token[] = [];
+    let start = 0;
+    const flush = (end: number) => {
+      if (text.length) {
+        const [o, t, c] = [open, inline, close].map((token) => Object.assign(Object.create(Object.getPrototypeOf(token) as object) as Token, token));
+        o!.map = t!.map = [first + start, first + end];
+        if (open.attrs) o!.attrs = open.attrs.map(([k, v]) => [k, v]);
+        t!.children = text;
+        out.push(o!, t!, c!);
+      }
+      text = [];
+    };
+    lines.forEach((line, n) => {
+      const meta = embeds[n];
+      if (meta) {
+        flush(n);
+        const token: Token = Object.assign(Object.create(Object.getPrototypeOf(open) as object) as Token, open);
+        Object.assign(token, { type: "note_embed", tag: "section", nesting: 0, attrs: null, hidden: false, map: [first + n, first + n + 1], meta });
+        out.push(token);
+        return;
+      }
+      if (text.length) text.push(inline.children!.find((c) => c.type === "softbreak" || c.type === "hardbreak")!);
+      else start = n;
+      text.push(...line);
+    });
+    flush(lines.length);
+    tokens.splice(i, 3, ...out);
+    i += out.length - 1;
+  }
 }
 
 /** Whether the tokens inside a list item show nothing: no text, at most a task's empty box. */
