@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { existsSync, rmSync, watch, type FSWatcher } from "node:fs";
 import { dirname, join } from "node:path";
-import { noteFolder, noteName, resolveEmbed, resolveWikilink, resolveWikilinkFile } from "../shared/links";
+import { noteFolder, noteName, wikilinkPath, resolveEmbed, resolveEmbedNote, resolveWikilink, resolveWikilinkFile } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import { choosesTasks, leaves, LINK_FILTERS, type Comparison, type Sort, type Term } from "../shared/query";
 import { parseLocation, type Location } from "../shared/location";
@@ -27,8 +27,11 @@ export function deleteIndexFiles(dataDir: string): boolean {
   return existed;
 }
 
+/** A link by name as stored, to be resolved again (`id` its rowid, `path` its note). */
+type LinkRow = { id: number; path: string; kind: string; target: string; embed: string | null; wiki: number };
+
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 
 /** The schema. */
 export const SCHEMA = `
@@ -70,10 +73,10 @@ export const SCHEMA = `
 
   CREATE TABLE links (
     note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
-    kind TEXT NOT NULL,          -- 'wiki', 'md' (relative link to a note) or 'file' (link, image, embed, or wikilink to a file)
+    kind TEXT NOT NULL,          -- 'wiki' (by name to a note: [[note]], or ![[note]]), 'md' (relative link to a note) or 'file' (link, image, embed, or wikilink to a file)
     target TEXT NOT NULL,        -- wiki: as written, resolved when asked; md, file: the resolved path
-    embed TEXT,                  -- a file linked by name (![[file]], [[file]]): as written, re-resolved when files come and go
-    wiki INTEGER NOT NULL,       -- 1 for a wikilink: 'wiki' to a note, 'file' while it reaches a file ([[report.pdf]])
+    embed TEXT,                  -- an embed (![[file]], ![[note]]) or a file linked by name ([[file]]): as written, re-resolved when files or notes come and go
+    wiki INTEGER NOT NULL,       -- 1 for a wikilink ('wiki' to a note, 'file' while it reaches a file, [[report.pdf]]), 0 for an embed or any other link
     target_key TEXT NOT NULL,    -- the target's last segment, lowercased: what backlinks look up
     line INTEGER NOT NULL,       -- from 0
     context TEXT NOT NULL        -- that line as plain text, shown under backlinks
@@ -81,6 +84,7 @@ export const SCHEMA = `
   CREATE INDEX links_target_key ON links(target_key);
   CREATE INDEX links_file ON links(target) WHERE kind = 'file';
   CREATE INDEX links_note ON links(note_id);
+  CREATE INDEX links_embed ON links(note_id) WHERE embed IS NOT NULL;
 
   CREATE TABLE tags (
     note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
@@ -477,8 +481,9 @@ export class NoteIndex {
           removeFts.run(path);
           remove.run(path);
         }
+        this.paths = null;
+        this.resolveEmbeds();
       })();
-      this.paths = null;
     }
     // Read in batches, each written in one transaction: a large first build stays quick.
     for (let i = 0; i < changed.length; i += 200) {
@@ -488,6 +493,7 @@ export class NoteIndex {
       if (this.closed) return;
       this.db.transaction(() => {
         for (const { file, content } of batch) if (content !== null) this.write(file, content);
+        this.resolveEmbeds();
       })();
     }
   }
@@ -533,31 +539,57 @@ export class NoteIndex {
       this.filePaths = null;
       // Links by name: those to a file, and wikilinks to a note named like a file, which a new
       // file may take over.
-      type Row = { id: number; path: string; kind: string; target: string; embed: string | null; wiki: number };
       const byName = this.db
-        .query<Row, []>(
+        .query<LinkRow, []>(
           `SELECT l.rowid AS id, n.path, l.kind, l.target, l.embed, l.wiki FROM links l JOIN notes n ON n.id = l.note_id
            WHERE l.embed IS NOT NULL OR (l.kind = 'wiki' AND l.target_key IN (SELECT name_key FROM files))`,
         )
         .all();
-      const retarget = this.db.prepare("UPDATE links SET kind = ?, target = ?, embed = ?, target_key = ? WHERE rowid = ?");
-      for (const e of byName) {
-        const next = this.byName(e.embed ?? e.target, e.path, e.wiki === 1);
-        if (next.kind !== e.kind || next.target !== e.target) {
-          retarget.run(next.kind, next.target, next.embed, noteName(next.target).toLowerCase(), e.id);
-        }
-      }
+      this.retarget(byName);
     })();
   }
 
+  /** Resolves again the links by name in `rows`, writing those that now reach something else. */
+  private retarget(rows: LinkRow[]): void {
+    const update = this.db.prepare("UPDATE links SET kind = ?, target = ?, embed = ?, target_key = ? WHERE rowid = ?");
+    for (const r of rows) {
+      const next = this.byName(r.embed ?? r.target, r.path, r.wiki === 1);
+      if (next.kind !== r.kind || next.target !== r.target) {
+        update.run(next.kind, next.target, next.embed, noteName(next.target).toLowerCase(), r.id);
+      }
+    }
+  }
+
   /**
-   * How a link by name is stored, from the files there are now: an embed (`![[file]]`) is a link
-   * to the file it resolves to, missing or not; a wikilink (`wiki`) is one to the file it reaches
+   * Resolves again the embeds that reach no file, after notes were written or removed (in the
+   * same transaction): one that names a note (`![[Note]]`) is a link to it while the note is there.
+   */
+  private resolveEmbeds(): void {
+    this.retarget(
+      this.db
+        .query<LinkRow, []>(
+          `SELECT l.rowid AS id, n.path, l.kind, l.target, l.embed, l.wiki FROM links l JOIN notes n ON n.id = l.note_id
+           WHERE l.embed IS NOT NULL AND l.wiki = 0
+             AND (l.kind = 'wiki' OR NOT EXISTS (SELECT 1 FROM files f WHERE f.path = l.target))`,
+        )
+        .all(),
+    );
+  }
+
+  /**
+   * How a link by name is stored, from the files and notes there are now: an embed (`![[file]]`)
+   * is a link to the file it resolves to, or to the note it names when no file has that name, or
+   * else to a missing file; a wikilink (`wiki`) is one to the file it reaches
    * (`[[report.pdf]]`), or else a wikilink to a note, resolved when asked. Both keep the target as
-   * written (`embed`, null for a wikilink to a note) to be resolved again when files come and go.
+   * written (`embed`, null for a wikilink to a note) to be resolved again when files or notes come and go.
    */
   private byName(written: string, from: string, wiki: boolean): { kind: string; target: string; embed: string | null } {
-    if (!wiki) return { kind: "file", target: resolveEmbed(written, from, this.allFiles()).path, embed: written };
+    if (!wiki) {
+      const file = resolveEmbed(written, from, this.allFiles());
+      const note = !file.exists && resolveEmbedNote(written, from, this.allFiles(), this.allPaths()).exists;
+      // `![[#Heading]]` names no note: it is a link to this one.
+      return note ? { kind: "wiki", target: wikilinkPath(written) || from, embed: written } : { kind: "file", target: file.path, embed: written };
+    }
     const file = resolveWikilinkFile(written, from, this.allFiles());
     return file ? { kind: "file", target: file, embed: written } : { kind: "wiki", target: written, embed: null };
   }
@@ -588,10 +620,13 @@ export class NoteIndex {
       .stat()
       .catch(() => null);
     if (!info || this.closed) return;
-    this.db.transaction(() => this.write({ path, mtime: info.mtimeMs, size: info.size }, content))();
+    this.db.transaction(() => {
+      this.write({ path, mtime: info.mtimeMs, size: info.size }, content);
+      this.resolveEmbeds();
+    })();
   }
 
-  /** Writes one note's rows (inside a transaction). */
+  /** Writes one note's rows (inside a transaction, with resolveEmbeds after the last). */
   private write(f: NoteFile, content: string): void {
     const name = noteName(f.path);
     const existing = this.db.query<{ id: number }, [string]>("SELECT id FROM notes WHERE path = ?").get(f.path);
@@ -631,7 +666,8 @@ export class NoteIndex {
       "INSERT INTO links (note_id, kind, target, embed, wiki, target_key, line, context) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     );
     for (const l of links) {
-      const r = l.kind === "embed" ? this.byName(l.target, f.path, false) : l.kind === "wiki" ? this.byName(l.target, f.path, true) : null;
+      // An embed is taken as a file here: resolveEmbeds, once every note is written, finds those that name a note.
+      const r = l.kind === "embed" ? { kind: "file", target: resolveEmbed(l.target, f.path, this.allFiles()).path, embed: l.target } : l.kind === "wiki" ? this.byName(l.target, f.path, true) : null;
       const { kind, target, embed } = r ?? { kind: l.kind, target: l.target, embed: null };
       const wiki = l.kind === "wiki" ? 1 : 0;
       addLink.run(id, kind, target, embed, wiki, noteName(target).toLowerCase(), l.line, l.context.slice(0, CONTEXT_CHARS));

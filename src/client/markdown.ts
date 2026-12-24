@@ -2,7 +2,7 @@ import { t } from "../shared/i18n";
 import { mapUrl, parseLocation } from "../shared/location";
 import { knownMapsUrl } from "./maps";
 import { FOLD_CHEVRON_HTML } from "./fold";
-import { attributeUrl, fileUrl, headingSlug, isImageName, noteUrl, resolveEmbed, resolveRelative, resolveWikilink, resolveWikilinkFile, tagUrl, wikilinkHeading, wikilinkPath } from "../shared/links";
+import { attributeUrl, fileUrl, headingSlug, isImageName, noteUrl, resolveEmbed, resolveEmbedNote, resolveRelative, resolveWikilink, resolveWikilinkFile, tagUrl, wikilinkHeading, wikilinkPath } from "../shared/links";
 import { createItemParser, createParser, type EmbedMeta } from "../shared/markdown-parse";
 import { widgetKind } from "../shared/widgets";
 import { listBlocks } from "../shared/list-block";
@@ -42,6 +42,20 @@ export interface RenderEnv {
   fencesAsWritten?: boolean;
 }
 
+/** A link by name to a note (`[[Note]]`, or `![[Note]]` that reaches no file), marked when the note is missing. */
+function noteLink(md: ReturnType<typeof createParser>, target: string, text: string, path: string, notes: readonly string[]): string {
+  const e = md.utils.escapeHtml;
+  // With a heading (`[[Note#Heading]]`), the note opens at that section (note-view.ts). A link
+  // to a heading of this very note (`[[#Heading]]`) is an in-page link: no navigation.
+  const heading = wikilinkHeading(target);
+  const hash = heading ? `#${encodeURIComponent(headingSlug(heading))}` : "";
+  if (!wikilinkPath(target)) return `<a href="${e(hash || "#")}" class="wikilink">${e(text)}</a>`;
+  const link = resolveWikilink(target, path, notes);
+  const cls = link.exists ? "wikilink" : "wikilink missing";
+  const title = link.exists ? "" : ` title="${e(t("note.missingLink", { name: link.path }))}"`;
+  return `<a href="${e(noteUrl(link.path) + hash)}" class="${cls}" data-nav${title}>${e(text)}</a>`;
+}
+
 /** How links are written, in notes and in list blocks' items: to notes, to files and to other sites. */
 function linkRules(md: ReturnType<typeof createParser>): void {
   // A wikilink to a note, or to an attachment by its name (`[[report.pdf]]`, links.ts): a plain
@@ -51,17 +65,7 @@ function linkRules(md: ReturnType<typeof createParser>): void {
     const { target, text } = tokens[idx]!.meta as { target: string; text: string };
     const file = resolveWikilinkFile(target, path, files ?? []);
     if (file) return `<a href="${md.utils.escapeHtml(fileUrl(file))}" class="file-link">${md.utils.escapeHtml(text)}</a>`;
-    // With a heading (`[[Note#Heading]]`), the note opens at that section (note-view.ts). A link
-    // to a heading of this very note (`[[#Heading]]`) is an in-page link: no navigation.
-    const heading = wikilinkHeading(target);
-    const hash = heading ? `#${encodeURIComponent(headingSlug(heading))}` : "";
-    if (!wikilinkPath(target)) {
-      return `<a href="${md.utils.escapeHtml(hash || "#")}" class="wikilink">${md.utils.escapeHtml(text)}</a>`;
-    }
-    const link = resolveWikilink(target, path, notes);
-    const cls = link.exists ? "wikilink" : "wikilink missing";
-    const title = link.exists ? "" : ` title="${md.utils.escapeHtml(t("note.missingLink", { name: link.path }))}"`;
-    return `<a href="${md.utils.escapeHtml(noteUrl(link.path) + hash)}" class="${cls}" data-nav${title}>${md.utils.escapeHtml(text)}</a>`;
+    return noteLink(md, target, text, path, notes);
   };
 
   const defaultLinkOpen = md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
@@ -112,15 +116,17 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   linkRules(md);
 
   // An embed (`![[file]]`), resolved by name among the files (links.ts): an image is shown, any
-  // other file is a link to it, both through /api/file. A missing file is its name, dimmed, and
+  // other file is a link to it, both through /api/file. A note's name (`![[Note]]`, Obsidian's
+  // transclusion, not built) is a link to the note. A missing file is its name, dimmed, and
   // nothing is fetched.
   md.renderer.rules.embed = (tokens, idx, _options, env) => {
-    const { path, files } = env as unknown as RenderEnv;
+    const { path, notes, files } = env as unknown as RenderEnv;
     const { target, alt, width, height } = tokens[idx]!.meta as EmbedMeta;
     const e = md.utils.escapeHtml;
     const file = resolveEmbed(target, path, files ?? []);
     const name = file.path.slice(file.path.lastIndexOf("/") + 1);
     const text = alt || name;
+    if (resolveEmbedNote(target, path, files ?? [], notes).exists) return noteLink(md, target, alt || target, path, notes);
     if (!file.exists) return `<span class="embed-missing" title="${e(`${file.path} is not in the notes folder`)}">${e(text)}</span>`;
     const src = e(fileUrl(file.path));
     if (!isImageName(file.path)) return `<a href="${src}">${e(text)}</a>`;

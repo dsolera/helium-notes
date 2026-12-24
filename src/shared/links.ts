@@ -190,6 +190,16 @@ export function resolveEmbed(target: string, from: string, files: readonly strin
 }
 
 /**
+ * The note an embed names, `![[Ideas]]` or `![[Ideas#Next steps]]`, when no file has that name:
+ * found as a wikilink finds it (resolveWikilink), and shown as a link to it. A file always wins.
+ * Not found when it reaches a file or no note at all: it is then a file, there or missing.
+ */
+export function resolveEmbedNote(target: string, from: string, files: readonly string[], notes: readonly string[]): LinkTarget {
+  if (resolveEmbed(target, from, files).exists) return { path: wikilinkPath(target), exists: false };
+  return resolveWikilink(target, from, notes);
+}
+
+/**
  * The attachment a wikilink reaches, `[[report.pdf]]` or `[[docs/report.pdf|the report]]`, as
  * Obsidian links to files: its target has an extension and a file has that name, found as an
  * embed finds it (resolveEmbed). The file wins over a note of the same name (`report.pdf.md`),

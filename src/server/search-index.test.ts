@@ -48,7 +48,7 @@ test("the schema is pinned to its version: change one, change the other", () => 
   // would leave existing indexes without the change (tables or columns missing). When this
   // fails: bump SCHEMA_VERSION, then update both values here.
   const hash = new Bun.CryptoHasher("sha256").update(SCHEMA).digest("hex").slice(0, 16);
-  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 18, hash: "0b1042f57550afac" });
+  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 19, hash: "7e03b4a5b7b0c04a" });
 });
 
 describe("building", () => {
@@ -380,17 +380,51 @@ describe("embeds, ![[file]]", () => {
     expect(search(index, "seedlings").find((r) => r.path === "embeds-test/Gallery")!.line).toBe(1);
   });
 
-  test("missing files and is:broken; never a backlink, even by a note's name", async () => {
+  test("missing files and is:broken; one that names a note is a backlink instead", async () => {
     const index = openIndex();
     await index.ready;
     const missing = index.missingFiles().filter((f) => f.usedIn.some((n) => n.path === "embeds-test/Gallery"));
     expect(missing.map((f) => [f.path, f.usedIn[0]!.line])).toEqual([
       ["nowhere.png", 2],
-      ["Welcome", 3],
     ]);
     const broken = search(index, "is:broken").find((r) => r.path === "embeds-test/Gallery")!;
     expect([broken.line, broken.snippet]).toEqual([2, `Hills and nowhere.png → ${MARK_START}nowhere.png${MARK_END}`]);
-    expect(backlinks(index, "Welcome")).not.toContain("embeds-test/Gallery");
+    expect(backlinks(index, "Welcome")).toContain("embeds-test/Gallery");
+    expect(index.linkedFrom("embeds-test/Gallery").notes).toEqual(["Welcome"]);
+  });
+
+  test("resolved again when notes and files with the name come and go", async () => {
+    const index = openIndex();
+    await index.ready;
+    const from = "embeds-test/Trip";
+    const missing = () => index.missingFiles().map((f) => f.path);
+    await writeFile(join(dir(), "Trip.md"), "![[Packing#Clothes]] ![[#Here]]\n");
+    try {
+      await index.rescan();
+      expect(missing()).toContain("Packing#Clothes");
+      expect(missing()).not.toContain("#Here");
+      // Written by the app (update), then a file of that name, which wins, then the note alone again.
+      await writeFile(join(dir(), "Packing.md"), "# Packing\n");
+      await index.update("embeds-test/Packing", "# Packing\n");
+      expect(backlinks(index, "embeds-test/Packing")).toEqual([from]);
+      expect(paths(index, "is:broken")).not.toContain(from);
+      expect(index.linkCandidates("embeds-test/Packing", "x/Bag")).toEqual([from]);
+      await writeFile(join(dir(), "Packing#Clothes"), "x");
+      await index.rescan();
+      expect(backlinks(index, "embeds-test/Packing")).toEqual([]);
+      expect(index.fileUsers("embeds-test/Packing#Clothes")).toEqual([from]);
+      await rm(join(dir(), "Packing#Clothes"));
+      await index.rescan();
+      expect(backlinks(index, "embeds-test/Packing")).toEqual([from]);
+      // The note gone: a missing file again, not an unresolved wikilink.
+      await rm(join(dir(), "Packing.md"));
+      await index.rescan();
+      expect(missing()).toContain("Packing#Clothes");
+      expect(paths(index, "is:unresolved")).not.toContain(from);
+    } finally {
+      for (const f of ["Trip.md", "Packing.md", "Packing#Clothes"]) await rm(join(dir(), f), { force: true });
+      await index.rescan();
+    }
   });
 
   test("resolved again when files come and go", async () => {
@@ -406,7 +440,7 @@ describe("embeds, ![[file]]", () => {
       // A file of that name next to the note now: the embed prefers it.
       expect(index.fileUsers("embeds-test/Attachments/seedlings.png")).toEqual(["embeds-test/Gallery"]);
       expect(index.fileUsers("Projects/Attachments/seedlings.png")).not.toContain("embeds-test/Gallery");
-      expect(search(index, "is:broken").find((r) => r.path === "embeds-test/Gallery")!.line).toBe(3);
+      expect(paths(index, "is:broken")).not.toContain("embeds-test/Gallery");
     } finally {
       await rm(join(dir(), "nowhere.png"));
       await rm(join(dir(), "Attachments"), { recursive: true });

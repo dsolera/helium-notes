@@ -196,10 +196,15 @@ describe("embeds, ![[file]]", () => {
     );
   });
 
-  test("an embed is not a wikilink", () => {
-    expect(rewrite("![[Garden plan]] [[Garden plan]]\n", "Welcome", { from: "projects/Garden plan", to: "projects/Beds" }, NOTES)).toBe(
-      "![[Garden plan]] [[Beds]]\n",
+  test("an embed that names a note follows it, as a wikilink does; one that reaches a file does not", () => {
+    const rename = { from: "projects/Garden plan", to: "projects/Beds" };
+    expect(rewrite("![[Garden plan]] ![[Garden plan#Soil|the soil]] [[Garden plan]] ![[Gone]] `![[Garden plan]]`\n", "Welcome", rename, NOTES)).toBe(
+      "![[Beds]] ![[Beds#Soil|the soil]] [[Beds]] ![[Gone]] `![[Garden plan]]`\n",
     );
+    const text = "![[Garden plan]] [[Garden plan]]\n";
+    const after = NOTES.map((n) => (n === rename.from ? rename.to : n));
+    const lines = new Set(extractNote(md, text, "Welcome").links.map((l) => l.line));
+    expect(rewriteLinks(text, "Welcome", lines, rename, NOTES, after, ["photos/Garden plan"])).toBe("![[Garden plan]] [[Beds]]\n");
   });
 
   test("the moved note: its embeds and wikilinks to files still reach the same files from the new folder", () => {

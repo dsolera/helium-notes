@@ -306,8 +306,17 @@ describe("embeds, ![[file]]", () => {
   test("not in code, not when escaped, not a wikilink", () => {
     expect(render("`![[seedlings.png]]`", env)).toContain("<code>![[seedlings.png]]</code>");
     expect(render("\\![[Ideas]]", env)).toContain('!<a href="/projects/Ideas" class="wikilink"');
-    expect(render("![[Ideas]]", env)).not.toContain("wikilink");
     expect(render("![[ ]] ![[a\nb]]", env)).not.toContain("embed");
+  });
+
+  test("a note's name is a link to the note, unless a file has it", () => {
+    expect(render("![[Ideas]]", env)).toBe('<p><a href="/projects/Ideas" class="wikilink" data-nav>Ideas</a></p>\n');
+    expect(render("![[Ideas#Next steps|the <b>plan</b>]]", env)).toContain('href="/projects/Ideas#next-steps" class="wikilink" data-nav>the &lt;b&gt;plan&lt;/b&gt;</a>');
+    expect(render("![[Ideas|300]]", env)).toContain(">Ideas</a>");
+    expect(render("![[#Next steps]]", env)).toContain('<a href="#next-steps" class="wikilink">');
+    expect(render("![[Ideas]]", { ...env, files: ["x/Ideas"] })).toContain("/api/file?path=x%2FIdeas");
+    // Neither a file nor a note: a missing file, never a link that would create a note.
+    expect(render("![[No such note]]", env)).toContain('class="embed-missing"');
   });
 });
 

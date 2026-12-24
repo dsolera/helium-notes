@@ -9,6 +9,7 @@ import {
   noteFolder,
   noteName,
   resolveEmbed,
+  resolveEmbedNote,
   resolveRelative,
   resolveWikilink,
   resolveWikilinkFile,
@@ -42,6 +43,11 @@ function resolveFileLink(target: string, from: string, files: readonly string[])
 function noteResolver(files: readonly string[]) {
   return (target: string, from: string, notes: readonly string[]): LinkTarget =>
     resolveWikilinkFile(target, from, files) ? { path: wikilinkPath(target), exists: false } : resolveWikilink(target, from, notes);
+}
+
+/** resolveEmbedNote, for an embed that names a note (`![[Note]]`). */
+function embedNoteResolver(files: readonly string[]) {
+  return (target: string, from: string, notes: readonly string[]): LinkTarget => resolveEmbedNote(target, from, files, notes);
 }
 
 /**
@@ -80,6 +86,7 @@ export function relativeHref(from: string, target: string): string {
  *
  * - A wikilink to the renamed note gets the shortest target that reaches it at its new path;
  *   `#heading` and `|text` are kept.
+ * - An embed that names a note (`![[Note]]`, a link to it) follows the same rules.
  * - A wikilink that resolved to another note and would now reach a different one (the new name
  *   is shared, or this is the moved note and its folder changed) is rewritten to keep its target.
  * - A link that resolved to no note stays as it is, even if the new name now completes it.
@@ -102,23 +109,24 @@ export function rewriteLinks(
   const moved = path === rename.from;
   const self = moved ? rename.to : path;
   const fromMd = rename.from + ".md";
-  const resolveNote = noteResolver(files);
-  return editLinkLines(content, lines, (line) => {
-    line = line.replace(WIKILINK, (whole, inner: string) => {
+  const rewriteNotes = (line: string, pattern: RegExp, prefix: string, resolveNote: typeof resolveWikilink) =>
+    line.replace(pattern, (whole, inner: string) => {
       const bar = inner.indexOf("|");
       const written = bar < 0 ? inner : inner.slice(0, bar);
       const rest = bar < 0 ? "" : inner.slice(bar);
       if (!written.trim() || !wikilinkPath(written)) return whole; // [[#Heading]]: this note.
-      if (resolveWikilinkFile(written, path, files)) return whole; // A file: below, if moved.
-      const was = resolveWikilink(written, path, before);
-      if (!was.exists) return whole;
+      const was = resolveNote(written, path, before);
+      if (!was.exists) return whole; // No note, or a file: below, if moved.
       const wanted = was.path === rename.from ? rename.to : was.path;
       const now = resolveNote(written, self, after);
       if (now.exists && now.path === wanted) return whole;
       const hash = written.indexOf("#");
       const heading = hash < 0 ? "" : written.slice(hash).trimEnd();
-      return `[[${shortestWikilink(wanted, self, after, resolveNote)}${heading}${rest}]]`;
+      return `${prefix}[[${shortestWikilink(wanted, self, after, resolveNote)}${heading}${rest}]]`;
     });
+  return editLinkLines(content, lines, (line) => {
+    line = rewriteNotes(line, WIKILINK, "", noteResolver(files));
+    line = rewriteNotes(line, EMBED, "!", embedNoteResolver(files));
     if (moved) line = rewriteByName(line, path, self, files, files, (target) => target);
     return rewriteMarkdownLinks(line, path, self, (target) => (target === fromMd ? rename.to + ".md" : target));
   });
