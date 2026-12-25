@@ -10,7 +10,7 @@ import { createApi, DEMO_BLOCKED } from "./api";
 import { Auth } from "./auth/auth";
 import { TEST_HASH_COST } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/routes";
-import { parseDemoVariable, type Config } from "./config";
+import { parseSwitch, type Config } from "./config";
 import { isoDate } from "../shared/format";
 import { DEMO_MARKER, DEMO_RESET_MS, moveSampleDates, resetDemo, SAMPLES_TODAY, startDemo } from "./demo";
 import { DEMO_SAMPLES } from "./demo-samples";
@@ -161,9 +161,9 @@ test("a reset puts the demo back as it started, keeping its sessions, settings a
 
 describe("HELIUM_DEMO", () => {
   test("the variable's values", () => {
-    expect(["", undefined, "false", "0", "off", "No"].map((v) => parseDemoVariable(v))).toEqual([false, false, false, false, false, false]);
-    expect(["true", "1", "on", "YES"].map((v) => parseDemoVariable(v))).toEqual([true, true, true, true]);
-    expect(() => parseDemoVariable("maybe")).toThrow("HELIUM_DEMO");
+    expect(["", undefined, "false", "0", "off", "No"].map((v) => parseSwitch("HELIUM_DEMO", v, false))).toEqual([false, false, false, false, false, false]);
+    expect(["true", "1", "on", "YES"].map((v) => parseSwitch("HELIUM_DEMO", v, false))).toEqual([true, true, true, true]);
+    expect(() => parseSwitch("HELIUM_DEMO", "maybe", false)).toThrow("HELIUM_DEMO");
   });
 
   test("on a folder that does not exist yet: config.yaml written with the demo's settings, the samples filled", async () => {

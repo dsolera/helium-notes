@@ -27,6 +27,8 @@ services:
       TZ: ${TZ:-UTC}
       # Names the dev server is reached by through an HTTPS proxy, in .env too (README.md, Development).
       HELIUM_DEV_HOSTS: ${HELIUM_DEV_HOSTS:-}
+      # false turns hot reload off, to test on a phone (README.md, Development).
+      HELIUM_DEV_HMR: ${HELIUM_DEV_HMR:-}
       HELIUM_DATA_DIR: /data
       HELIUM_PORT: "3000"
     # /tmp in memory: the tests make throwaway data folders there, with SQLite databases, and on

@@ -15,6 +15,11 @@ export interface Config {
    * (HELIUM_DEV_HOSTS): Bun refuses the bundle and hot reload under any other.
    */
   devHosts?: string[];
+  /**
+   * Hot reload in development (HELIUM_DEV_HMR, on by default). Off, for testing on a phone: Bun's
+   * client reloads the page whenever its connection comes back, and phones drop it in the background.
+   */
+  devHmr?: boolean;
   /** Helium Notes' version, from package.json (shared/version.ts). */
   version: string;
   /** Reverse proxies whose X-Forwarded-For header is believed (HELIUM_TRUSTED_PROXIES). */
@@ -26,12 +31,13 @@ export interface Config {
   demo?: boolean;
 }
 
-/** HELIUM_DEMO: `true` or `false` (also 1/0, yes/no, on/off); unset or empty is false. */
-export function parseDemoVariable(raw: string | undefined): boolean {
+/** A variable that is `true` or `false` (also 1/0, yes/no, on/off); unset or empty is `unset`. */
+export function parseSwitch(name: string, raw: string | undefined, unset: boolean): boolean {
   const value = (raw ?? "").trim().toLowerCase();
-  if (["", "false", "0", "no", "off"].includes(value)) return false;
+  if (!value) return unset;
+  if (["false", "0", "no", "off"].includes(value)) return false;
   if (["true", "1", "yes", "on"].includes(value)) return true;
-  throw new Error(`Invalid HELIUM_DEMO: "${raw}" (true or false)`);
+  throw new Error(`Invalid ${name}: "${raw}" (true or false)`);
 }
 
 /**
@@ -60,8 +66,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dataDir: env.HELIUM_DATA_DIR ?? "./data",
     dev,
     devHosts: dev ? parseDevHosts(env.HELIUM_DEV_HOSTS) : [],
+    devHmr: dev && parseSwitch("HELIUM_DEV_HMR", env.HELIUM_DEV_HMR, true),
     version: VERSION,
     trustedProxies: parseTrustedProxies(env.HELIUM_TRUSTED_PROXIES),
-    demo: parseDemoVariable(env.HELIUM_DEMO),
+    demo: parseSwitch("HELIUM_DEMO", env.HELIUM_DEMO, false),
   };
 }

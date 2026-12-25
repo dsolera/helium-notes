@@ -51,8 +51,9 @@ export function startServer(config: Config, auth: Auth, noteIndex: NoteIndex, po
   return Bun.serve({
     port,
     hostname: config.host,
-    // Hot reload is on either way; the hosts are for a development server behind a proxy.
-    development: config.dev && config.devHosts?.length ? { hmr: true, allowedHosts: config.devHosts } : config.dev,
+    // The hosts are for a development server behind a proxy. Without hot reload (HELIUM_DEV_HMR),
+    // the bundle is still made again after a change, for the next load of the page.
+    development: config.dev && { hmr: config.devHmr !== false, ...(config.devHosts?.length ? { allowedHosts: config.devHosts } : {}) },
     // For the ZIP file of an import; every other request is held to less (api.ts, MAX_BODY_BYTES).
     maxRequestBodySize: MAX_IMPORT_BYTES,
     routes: createRoutes(config, auth, noteIndex, notifier),

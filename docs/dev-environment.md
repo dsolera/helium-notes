@@ -7,7 +7,7 @@ What developing Helium Notes needs. The commands (dev server, typecheck, tests, 
 * Any 64-bit machine, amd64 or arm64, that runs Docker with Buildx and the Compose plugin, and git. Nothing else is installed on it: Bun and every other tool run in containers.
 * Clone the repository onto the host's own disk. On a folder shared from another machine, file-change notifications (which hot reload needs), permissions and speed suffer.
 * The dev server listens on port 3000, for the local network: open it from a computer and a phone there. **The development environment should not be open to the internet.**
-* Settings of one machine (time zone, hostnames, the host images are copied to) go in `.env` and `.env.copy`, which are not committed. Notes about it go in a `*.local.md` file, not committed either.
+* Settings of one machine (time zone, hostnames, hot reload, the host images are copied to) go in `.env` and `.env.copy`, which are not committed. Notes about it go in a `*.local.md` file, not committed either.
 
 ## Features that need HTTPS
 

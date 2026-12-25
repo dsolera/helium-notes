@@ -694,6 +694,7 @@ docker run --rm -it --init --name helium-notes-dev \
   -e NODE_ENV=development \
   -e TZ="${TZ:-$(cat /etc/timezone 2>/dev/null || echo UTC)}" \
   -e HELIUM_DEV_HOSTS="${HELIUM_DEV_HOSTS:-}" \
+  -e HELIUM_DEV_HMR="${HELIUM_DEV_HMR:-}" \
   -e HELIUM_DATA_DIR=/data \
   -e HELIUM_PORT=3000 \
   oven/bun:1.5 sh -c "bun install && bun run dev"
@@ -716,6 +717,14 @@ echo "HELIUM_DEV_HOSTS=dev.example.com" >> .env
 ```
 
 or exported in the shell before the plain `docker run` command. The proxy must also pass the `Host` header on unchanged (nginx: `proxy_set_header Host $http_host;`) and let WebSockets through. The production image ignores the variable.
+
+Testing on a phone: with hot reload on, the page reloads each time you come back to the browser from another app, losing what was typed, because phones drop its connection in the background and Bun reloads the page when it returns. Turn hot reload off in `.env` (or in the shell, for `docker run`); changes to the client then show when the page is reloaded by hand:
+
+```sh
+echo "HELIUM_DEV_HMR=false" >> .env
+```
+
+As for the time zone, the container must be recreated (`docker compose up -d`). The production image has no hot reload and ignores the variable.
 
 On first start the setup code is printed in the `docker compose up` output. To reset the development password (the dev server must be running):
 

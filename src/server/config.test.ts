@@ -18,3 +18,10 @@ test("HELIUM_DEV_HOSTS is read in development only", () => {
   expect(loadConfig({ ...env, NODE_ENV: "development" }).devHosts).toEqual(["dev.example.com"]);
   expect(loadConfig({ ...env, NODE_ENV: "production" }).devHosts).toEqual([]);
 });
+
+test("HELIUM_DEV_HMR: hot reload on unless turned off, never in production", () => {
+  const hmr = (value: string | undefined, NODE_ENV = "development") => loadConfig({ NODE_ENV, HELIUM_DEV_HMR: value }).devHmr;
+  expect([hmr(undefined), hmr(""), hmr("true"), hmr("false"), hmr("off")]).toEqual([true, true, true, false, false]);
+  expect(hmr("true", "production")).toBe(false);
+  expect(() => hmr("maybe")).toThrow("HELIUM_DEV_HMR");
+});
