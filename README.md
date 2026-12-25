@@ -54,7 +54,7 @@ Open Helium Notes (`http://<host>:3000`, or its address through the proxy), ente
 
 ### Data and backups
 
-All application data (notes, journal, attachments, earlier versions of notes and the bin, the search index, `config.yaml`, the password hash and login sessions) lives in the single `/data` volume. Helium Notes creates what is missing on the first start: the notes and templates folders, and `config.yaml` with its options commented out. **Settings**, in the menu, changes those options from the app, each saved as soon as it is changed: it saves them to `config.yaml`, touching only the options changed and keeping the file's comments, so the file can still be edited by hand (a page opened before a hand edit refuses to save over it, and shows the file as it is). Environment variables (port, user and group, `TZ`, trusted proxies) are not on that page. Back up that folder and nothing else; the container itself holds no state. The Storage page (from Account, or from Settings → History and bin) also downloads it as a ZIP file named with the date and time, without the search index (Helium Notes rebuilds it) and `/data/.auth/`, and with `/data/history/` and `/data/bin/` when **Include history** and **Include the bin** are ticked (tick both for a complete backup: the name then ends in `-full`) (password, login sessions, agent tokens, push keys, shared folders' keys): unzip it into an empty data folder to restore it, then choose a new password with the setup code, as on a first run, and log in again on every device.
+All application data (notes, journal, attachments, earlier versions of notes and the bin, the search index, `config.yaml`, the password hash, two-factor login's key and login sessions) lives in the single `/data` volume. Helium Notes creates what is missing on the first start: the notes and templates folders, and `config.yaml` with its options commented out. **Settings**, in the menu, changes those options from the app, each saved as soon as it is changed: it saves them to `config.yaml`, touching only the options changed and keeping the file's comments, so the file can still be edited by hand (a page opened before a hand edit refuses to save over it, and shows the file as it is). Environment variables (port, user and group, `TZ`, trusted proxies) are not on that page. Back up that folder and nothing else; the container itself holds no state. The Storage page (from Account, or from Settings → History and bin) also downloads it as a ZIP file named with the date and time, without the search index (Helium Notes rebuilds it) and `/data/.auth/`, and with `/data/history/` and `/data/bin/` when **Include history** and **Include the bin** are ticked (tick both for a complete backup: the name then ends in `-full`) (password, login sessions, agent tokens, push keys, shared folders' keys): unzip it into an empty data folder to restore it, then choose a new password with the setup code, as on a first run, and log in again on every device.
 
 ### Updating
 
@@ -77,12 +77,20 @@ To update only when you choose, run a version instead of `latest`: `ghcr.io/dsol
 
 ### Password and search index
 
-Forgotten password: remove it, then set a new one with the new setup code printed in the log. This ends every session.
+Forgotten password: remove it, then set a new one with the new setup code printed in the log. This ends every session, and turns [two-factor login](#account-and-devices) off.
 
 ```sh
 docker exec helium-notes /app/helium-notes reset-password
 # or
 docker compose -f compose.image.yaml exec helium-notes /app/helium-notes reset-password
+```
+
+Two-factor login, with both the authenticator app and the recovery codes lost: turn it off, as a last resort. The password, devices and tokens stay; log in with the password alone, then turn it on again on the Account page.
+
+```sh
+docker exec helium-notes /app/helium-notes disable-2fa
+# or
+docker compose -f compose.image.yaml exec helium-notes /app/helium-notes disable-2fa
 ```
 
 Rebuild the search index: it is kept up to date by itself, including after changes made with other tools, but can be rebuilt from the notes at any time. The command deletes `/data/.index.db`; the running server rebuilds it at the next search or opened note (or on start, if it is stopped).
@@ -126,7 +134,7 @@ The half-hour reset is fixed. To bring the samples back sooner, delete the notes
 
 The same log records what matters to follow a break-in, a lost device or lost notes, each line with the device (as the Account page names it) and the client address:
 
-* **Logins:** `Login failed:` for a wrong password or setup code (with how long further attempts from that address are held back), and for a wrong password where it is asked again (changing it, making a token, allowing an app); `Login:` for logins, logouts and devices logged out from the Account page; `Password changed`.
+* **Logins:** `Login failed:` for a wrong password or setup code (with how long further attempts from that address are held back), and for a wrong password where it is asked again (changing it, making a token, allowing an app), or a wrong two-factor code (`right password, wrong two-factor code` at login means that someone knows your password: change it); `Two-factor login` for turning it on or off, recovery codes used and new ones made; `Login:` for logins, logouts and devices logged out from the Account page; `Password changed`.
 * **Agent and API access:** `Token:` for tokens made and revoked; `Token refused on MCP:` (or `on the REST API:`) for a request whose token is unknown or revoked, expired, or made for the other interface; the MCP server or REST API turned on or off on the Settings page; `OAuth:` for each step of an app's sign-in, and an app disconnected.
 * **`Deleted for good:`** a bin entry emptied, by hand or after `bin.keep-days` (with its notes and files), the history of a note removed outside Helium Notes, one version of a note, a new note discarded, a template. Deletes into the bin are not logged, as they can be undone.
 * **`Export:`** each ZIP download of the data folder (saying when it includes the history and the bin); **`Import:`** each import, with what it added and replaced, and the versions and bin entries it added.
@@ -627,6 +635,10 @@ storage:
 
 A very large download (over 65 535 files or 4 GB) is a ZIP64 file, which current unzip tools, Windows, macOS and 7-Zip open. **Import notes**, below it, merges a ZIP file of notes and attachments (an Obsidian vault, a zipped folder of notes; 1 GB at most) into the notes folder; a ZIP file holding a single folder is unpacked from inside it. A Helium Notes download is recognised: its notes go into the notes folder and its templates into the templates folder, and its settings and password are left out. Its history and bin, if it has them, are added to those here (two ticked boxes in the dialog; untick to leave them out): versions join each note's history without replacing any, bin entries are added whole, and entries older than `bin.keep-days` are left out. For each file already there with other content, it asks whether to keep that one or use the imported one; for a note kept, the imported text goes to the bin (from `import`), unless the note's history already has it. Failed logins are rate-limited.
 
+**Two-factor login.** Optional: **Account** → Login → **Two-factor login** → **Turn on…** makes logging in ask for a code from an authenticator app (any that does TOTP) after the password. Enter your password, scan the QR code with the app (on the phone itself, tap the link under it, or copy the key), and enter the code it shows. Then keep the ten **recovery codes** somewhere else than on that phone: each replaces a code once, and they are not shown again. The page says how many are left, and **New codes…** replaces them all.
+
+Where your password is asked again (making a token, allowing an app, sharing a folder), a code is asked instead; changing the password asks for both. Each code works once, so two in a row can mean waiting up to 30 seconds for the next. Codes depend on the time: the server's clock must be right. With a lost phone, log in with a recovery code, end the phone's session, turn two-factor login off with another, and on again with the new phone. With the recovery codes lost too, see [Password and search index](#password-and-search-index).
+
 **Agent access.** An AI agent such as Claude Code searches and reads your notes through the MCP server at `/api/mcp`, and with a read-and-write token creates, edits, renames and adds to them, and to today's journal entry; it never deletes a note or changes an attachment, and never overwrites a change made meanwhile (see below for the REST API). **The REST API** at `/api/v1`, with a token made for it, does the same for scripts and phone shortcuts, deleting included with a read-and-write token: quick capture into a new note, adding to a note or to today's journal entry, search, and reading, writing, renaming and deleting notes and files, each change from the version read. Every route, with `curl` examples: [docs/api.md](docs/api.md). How to connect one (Claude Code, the Claude API, or a custom connector on claude.ai, which Claude Desktop and the phone app share, signing in with OAuth on Helium Notes' Connect an app page or with a token), and what it can do: [docs/mcp.md](docs/mcp.md). Both are off until turned on in **Settings** → Agents and API access, or in `/data/config.yaml` (`mcp:` / `enabled: true`, and `rest:` / `enabled: true`; no restart, the same for Docker Compose and `docker run`). While off they do not exist, and no token works; turning one off on the Settings page asks first and revokes its tokens (and, for MCP, the apps signed in with OAuth), while turning it off in `config.yaml` only suspends them. An agent or script then needs a token, made in **Account** → Agents and API access with New…: a name, read only or read and write, where it works (the MCP server, the REST API) and an expiry (30 days, 90 days, a year, or never), with your password asked again. The token is shown once, to copy; it is sent as `Authorization: Bearer hn_…`. The list shows when and from where each was last used, and Revoke ends one at once. Tokens never open the app itself, and logging in to the app never opens `/api/mcp` or `/api/v1`. `reset-password` revokes every token; changing the password or logging out the other devices does not. Wrong tokens are rate-limited by address, like logins.
 
 ### Appearance
@@ -712,6 +724,8 @@ docker compose exec helium-notes bun run reset-password
 # or
 docker exec helium-notes-dev bun run reset-password
 ```
+
+`bun run disable-2fa`, run the same way, turns two-factor login off.
 
 To rebuild the development search index:
 

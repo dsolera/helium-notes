@@ -15,7 +15,7 @@ Helium Notes has a REST API at `/api/v1`, for scripts, phone shortcuts and anyth
 
    While it is off, every `/api/v1` path answers 404, as if it did not exist. Turning it off on the Settings page asks first, then revokes its tokens (a token made for the MCP server too keeps working there); turning it off in the file only suspends them.
 
-2. **Account** → Agents and API access → **New…**: a name, the access (read only allows `GET` only; read and write allows everything, deleting included), **Works with: REST API** (shown when the MCP server is on too), an expiry, and your password. Copy the token (`hn_…`): it is shown once.
+2. **Account** → Agents and API access → **New…**: a name, the access (read only allows `GET` only; read and write allows everything, deleting included), **Works with: REST API** (shown when the MCP server is on too), an expiry, and your password (a code instead, with two-factor login on). Copy the token (`hn_…`): it is shown once.
 
 Every request sends it: `Authorization: Bearer hn_…`. Logging in to the app does not open `/api/v1`, and a token does not open the app. Behind Cloudflare, see [mcp.md](mcp.md), "Behind Cloudflare" (add `/api/v1/` to the rule there if scripts are refused).
 

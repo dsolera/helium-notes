@@ -87,7 +87,7 @@ Helium Notes: a personal web app for notes kept as plain Markdown files, one use
 
 ### Authentication
 
-36. One user, one password.
+36. One user, one password (and two-factor login when turned on, 58).
 37. Session cookie; failed logins rate-limited per client address (`X-Forwarded-For` only from `HELIUM_TRUSTED_PROXIES`). Only an argon2id hash is stored. First run: a setup code in the log. `helium-notes reset-password` ends every session. Nothing from the data folder is served without a session, except the custom icon. Sessions expire after 30 days unused.
 38. Several devices logged in at once, each its own session, stored in the data volume.
 39. Account page: devices (end one or all others; which get notifications), password (changing it ends other sessions), agent access tokens (requirement 42), Data → Storage, a page of its own (`/settings/storage`, not in the menu; also linked from Settings' History and bin), with the total (space used, history and bin apart; ZIP download without index and `.auth/` (a restored copy sets a new password), with history and bin when ticked (unticked on opening, not kept; `-full`/`-history`/`-bin` names; ZIP64 only when needed); Import notes from a ZIP file (1 GB) with a question per conflicting file (a kept note's imported text to the bin unless its history holds it); a Helium Notes download gives its notes and templates, and its history and bin merged (asked, both ticked; versions added or numbered, never replaced; bin entries whole, past `bin.keep-days` skipped; the note here kept as Already there when no longer the latest); ZIP times kept, files owned by the server's user). An ended session wipes everything kept on that device. Optional soft storage limit, `storage.limit` (`20 GB`; off by default), in config.yaml only (not in Settings, refused by `PATCH /api/config`): a new file (attach, share, REST upload) that would take the whole data folder past it is refused (507, used and limit shown); notes saved, versioned, binned and imported past it. Shown when set on the Storage page (a read-only row below the total, % used), with an alert at the top while at or past it.
@@ -161,6 +161,10 @@ Helium Notes: a personal web app for notes kept as plain Markdown files, one use
 
 57. ```` ```qr ```` blocks drawn in view mode as a QR code of their text as written (always on; other apps show code): black on white in every theme, at the left, 15rem (larger when dense, never wider than the column), full screen on a tap (50); the text under it with Copy (an `http(s)` address alone a link), hidden with `text=no`; `caption="…"`; no other settings. Empty, over 2331 bytes or another setting: stays code, with the reason; code too in history and offline before the drawing code was ever loaded. `qr` suggested after a fence. MCP: instructions, and `warnings`, saving anyway. Built (0.132.0).
 
+### Two-factor login (built)
+
+58. Optional TOTP login, off by default. Turned on from Account → Login (the password, then the key as QR code, text and `otpauth://` link, then a first code; a clock that is off is said). Login: password, then a code, asked only once the password is right. Where the password is asked again (tokens, OAuth, shared folders' invitations), a code instead; changing the password asks for both; new recovery codes and turning off, a code. A code works once (one step either side accepted). Ten recovery codes, single use, valid wherever a code is; shown once, how many left on the Account page (a warning at 3), a new set replaces the old. Wrong codes count in the login rate limits; the right password alone never clears failures. Emergency: `helium-notes disable-2fa` (`reset-password` turns it off too). `.auth/totp`, not in the ZIP; unreadable: no login, never the password alone. Logged (52), never a code. Not in a demo (56). Built (0.137.0).
+
 ## Technical requirements
 
 ### Packaging and deployment
@@ -175,7 +179,7 @@ Helium Notes: a personal web app for notes kept as plain Markdown files, one use
 
 ### Data folder
 
-`/data`: `notes/` (with `Home.md`, the journal folder, `Attachments/` folders), `templates/` (`Default.md`, `Journal.md`), `config.yaml`, optional `icon.svg`/`icon.png`, `.demo` (a demo's folder, 56), `.auth/` (password, sessions, push keys, shared folders' keys and records: not rebuildable), `.index.db` (rebuildable); `history/` and `bin/` once 47 is built (not rebuildable).
+`/data`: `notes/` (with `Home.md`, the journal folder, `Attachments/` folders), `templates/` (`Default.md`, `Journal.md`), `config.yaml`, optional `icon.svg`/`icon.png`, `.demo` (a demo's folder, 56), `.auth/` (password, two-factor key and recovery codes, sessions, push keys, shared folders' keys and records: not rebuildable), `.index.db` (rebuildable); `history/` and `bin/` once 47 is built (not rebuildable).
 
 ### Stack
 

@@ -1,6 +1,6 @@
 {
   "name": "helium-notes",
-  "version": "0.136.1",
+  "version": "0.137.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -11,6 +11,7 @@
     "build": "bun build --compile --minify --splitting --sourcemap src/server/index.ts --outfile dist/helium-notes",
     "test": "bun test --timeout 30000",
     "reset-password": "bun src/server/index.ts reset-password",
+    "disable-2fa": "bun src/server/index.ts disable-2fa",
     "reindex": "bun src/server/index.ts reindex"
   },
   "dependencies": {

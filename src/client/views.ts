@@ -1,6 +1,6 @@
 import { currentLanguage, t, tNodes } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
-import { api, errorMessage } from "./api";
+import { api, ApiError, errorMessage } from "./api";
 import { field, h } from "./dom";
 import { showToast } from "./toast";
 import { icon } from "./header";
@@ -8,6 +8,8 @@ import { formatDate, formatSize } from "../shared/format";
 import { group, linkRow, note, row } from "./rows";
 import { STORAGE_PAGE, type StorageUsage } from "./storage-view";
 import { tokensSection } from "./tokens-view";
+import { type CodeField, codeField, isTwoFactor, setTwoFactor } from "./identity";
+import { twoFactorRow } from "./two-factor";
 
 /** A screen: its title, shown in the header, and its content. */
 export interface View {
@@ -176,11 +178,27 @@ export function loginView(ctx: ViewContext): View {
   const password = passwordInput("password", "current-password");
   password.id = "login-password";
   password.autofocus = true;
+  // With two-factor login on, the server asks for a code once the password is right (it says so
+  // to no one else): the field appears under it, and both are sent together.
+  const second = h("div", {});
+  let code: CodeField | null = null;
   const content = h(
     "section",
     { class: "card narrow" },
-    form(t("login.submit"), [usernameHint(), revealablePasswordField(t("password.password"), password)], async (data) => {
-      await api("POST", "/api/auth/login", { password: value(data, "password"), installed: isInstalled() });
+    form(t("login.submit"), [usernameHint(), revealablePasswordField(t("password.password"), password), second], async (data) => {
+      try {
+        await api("POST", "/api/auth/login", { password: value(data, "password"), installed: isInstalled(), ...(code ? { code: code.input.value } : {}) });
+      } catch (err) {
+        if (!(err instanceof ApiError)) throw err;
+        if (err.code === "code_required" && !code) {
+          code = codeField();
+          second.replaceChildren(code.element);
+          code.input.focus();
+          return;
+        }
+        if (err.code === "wrong_code" || err.code === "code_used") code?.input.select();
+        throw err;
+      }
       ctx.restart();
     }),
   );
@@ -286,7 +304,7 @@ export function accountView(ctx: ViewContext): View {
     h("p", { class: "settings-intro" }, t("account.intro")),
     message,
     devicesGroup,
-    group(t("account.login"), [row(t("password.password"), note(t("account.passwordHint")), changePassword)]),
+    group(t("account.login"), [row(t("password.password"), note(t("account.passwordHint")), changePassword), twoFactorRow()]),
     tokensSection(),
     group(t("account.data"), [storageRow()]),
   );
@@ -297,6 +315,7 @@ export function accountView(ctx: ViewContext): View {
  * Change password, in a dialog over the Account page; `done` gets how many other devices were
  * logged out, and how many access tokens and connected apps were revoked (the checkbox, on by
  * default: a password changed for fear of a break-in should also end access given meanwhile).
+ * With two-factor login on, it asks for a code as well as the current password.
  */
 function showPasswordDialog(done: (ended: number, revoked: number) => void): void {
   if (document.querySelector(".password-dialog")) return;
@@ -304,12 +323,20 @@ function showPasswordDialog(done: (ended: number, revoked: number) => void): voi
   const error = h("p", { class: "error", role: "alert" });
   const submit = h("button", { type: "submit", class: "primary" }, t("password.change"));
   const revoke = h("input", { type: "checkbox", checked: true });
+  const second = h("div", {});
+  let code: CodeField | null = null;
+  const askCode = () => {
+    code = codeField();
+    second.replaceChildren(code.element);
+  };
+  if (isTwoFactor()) askCode();
   const form = h(
     "form",
     { class: "form" },
     dialogHead("password-title", t("password.changeTitle"), () => dialog.close()),
     usernameHint(),
     revealablePasswordField(t("password.current"), current),
+    second,
     revealablePasswordField(t("password.new"), passwordInput("password", "new-password")),
     revealablePasswordField(t("password.repeatNew"), passwordInput("repeat", "new-password")),
     h("label", { class: "dialog-check" }, revoke, h("span", {}, t("password.revokeAll"))),
@@ -328,11 +355,18 @@ function showPasswordDialog(done: (ended: number, revoked: number) => void): voi
         current: value(data, "current"),
         password: value(data, "password"),
         revokeAccess: revoke.checked,
+        ...(code ? { code: code.input.value } : {}),
       });
       dialog.close();
       done(ended, revoked);
     } catch (err) {
       error.textContent = errorMessage(err);
+      if (err instanceof ApiError && err.code === "code_required" && !code) {
+        // Turned on from another device since this page was opened.
+        setTwoFactor(true);
+        askCode();
+        code!.input.focus();
+      } else if (err instanceof ApiError && (err.code === "wrong_code" || err.code === "code_used")) code?.input.select();
       submit.disabled = false;
     }
   });

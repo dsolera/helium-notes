@@ -36,6 +36,7 @@ import { STORAGE_PAGE, storageView } from "./storage-view";
 import { SHARES_PAGE, sharesView } from "./shares-view";
 import { wipeLocalData } from "./wipe";
 import { isDemo, removeServiceWorkers, setDemo } from "./demo";
+import { setTwoFactor } from "./identity";
 import { adoptQuickNotes, onDraftsSent, sendDrafts } from "./draft-sync";
 import { offlineNoteState } from "./offline-note-view";
 import { showToast } from "./toast";
@@ -269,8 +270,9 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
   const startedAt = options.onlyIfEnded ? starts : ++starts;
   let state: string;
   let demo: boolean | undefined;
+  let twoFactor: boolean | undefined;
   try {
-    ({ state, demo } = await api<{ state: string; demo?: boolean }>("GET", "/api/auth/status"));
+    ({ state, demo, twoFactor } = await api<{ state: string; demo?: boolean; twoFactor?: boolean }>("GET", "/api/auth/status"));
   } catch (err) {
     // Offline: keep what is on screen (and on the device); it is checked again once back online
     // (Requirements: 34).
@@ -302,6 +304,7 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
   }
 
   setDemo(demo === true);
+  setTwoFactor(twoFactor === true);
   if (state === "authenticated") {
     markSignedIn();
     // A demo cannot be installed (Requirements: 56).

@@ -5,11 +5,13 @@ import { type HashCost, PasswordStore } from "./password";
 import { SessionStore } from "./sessions";
 import { OAuthStore } from "./oauth-store";
 import { TokenStore } from "./tokens";
+import { TotpStore } from "./totp";
 import { DEFAULT_THROTTLE, GLOBAL_THROTTLE, LoginThrottle, type ThrottleOptions } from "./throttle";
 
 /** Folder inside the data volume holding the password hash and the sessions database. */
 export const AUTH_DIR = ".auth";
 export const PASSWORD_FILE = "password";
+export const TOTP_FILE = "totp";
 export const SESSIONS_FILE = "sessions.db";
 
 /** Characters for the setup code: no 0/O or 1/I. 32 symbols, so a random byte maps to one without bias. */
@@ -45,6 +47,10 @@ export function passwordFile(dataDir: string): string {
   return join(dataDir, AUTH_DIR, PASSWORD_FILE);
 }
 
+export function totpFile(dataDir: string): string {
+  return join(dataDir, AUTH_DIR, TOTP_FILE);
+}
+
 /**
  * Single-user authentication: one password, many sessions (one per device).
  *
@@ -53,6 +59,8 @@ export function passwordFile(dataDir: string): string {
  */
 export class Auth {
   readonly passwords: PasswordStore;
+  /** Two-factor login, when turned on: the authenticator app's key and the recovery codes. */
+  readonly totp: TotpStore;
   readonly sessions: SessionStore;
   /** Access tokens for agent access and the REST API, in the sessions database. */
   readonly tokens: TokenStore;
@@ -76,6 +84,7 @@ export class Auth {
     const dir = join(dataDir, AUTH_DIR);
     const now = options.now ?? Date.now;
     this.passwords = new PasswordStore(join(dir, PASSWORD_FILE), options.hashCost);
+    this.totp = new TotpStore(join(dir, TOTP_FILE), now);
     this.sessions = new SessionStore(join(dir, SESSIONS_FILE), now);
     this.tokens = new TokenStore(this.sessions.db, now);
     this.oauth = new OAuthStore(this.sessions.db, now);
@@ -97,13 +106,14 @@ export class Auth {
   /**
    * Whether a password is set. When it is not (first run, or removed by `helium reset-password`),
    * every session is ended, every access token and OAuth grant revoked (a forgotten password may
-   * mean a lost device) and a setup code is made available.
+   * mean a lost device), two-factor login turned off, and a setup code is made available.
    */
   async passwordIsSet(): Promise<boolean> {
     if (await this.passwords.isSet()) return true;
     this.sessions.deleteAll();
     this.tokens.deleteAll();
     this.oauth.deleteAll();
+    await this.totp.remove();
     this.ensureSetupCode();
     return false;
   }

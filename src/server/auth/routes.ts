@@ -5,6 +5,7 @@ import { createMiddleware } from "hono/factory";
 import type { Auth } from "./auth";
 import { describeDevice } from "./device";
 import { checkNewPassword } from "./password";
+import { publicOrigin } from "./oauth";
 import { SESSION_IDLE_TIMEOUT_MS, type Session } from "./sessions";
 
 export type AuthEnv = {
@@ -71,6 +72,9 @@ export function isTokenPath(path: string): boolean {
   return TOKEN_PATHS.has(path) || path === "/api/v1" || path === "/api/share/v1" || TOKEN_PREFIXES.some((p) => path.startsWith(p));
 }
 
+/** For answers holding a secret shown once. */
+const NO_STORE = { "Cache-Control": "no-store" };
+
 type State = "setup" | "login" | "authenticated";
 
 /**
@@ -120,7 +124,10 @@ export function authRoutes(auth: Auth, demo: DemoCheck = NO_DEMO) {
     const resolved = await resolveSession(c, auth, demo);
     if (resolved.state !== "authenticated" && resolved.token) endDeviceSession(c);
     // `demo`: the client hides what a demo turns off (client/demo.ts).
-    return c.json(resolved.demo ? { state: resolved.state, demo: true } : { state: resolved.state });
+    if (resolved.demo) return c.json({ state: resolved.state, demo: true });
+    // `twoFactor`: which field the app's dialogs show. Said only to a device logged in.
+    const twoFactor = resolved.state === "authenticated" && (await auth.totp.isOn());
+    return c.json(twoFactor ? { state: resolved.state, twoFactor } : { state: resolved.state });
   });
 
   r.post("/auth/setup", async (c) => {
@@ -162,6 +169,10 @@ export function authRoutes(auth: Auth, demo: DemoCheck = NO_DEMO) {
         failed(c, auth, key, "wrong password");
         return c.json({ error: "wrong_password" }, 401);
       }
+      // The right password alone never clears the failures (recordSuccess): whoever knows it
+      // could otherwise guess codes without end, clearing them between guesses.
+      const refused = await refuseCode(c, auth, key, body, "logging in", 401);
+      if (refused) return refused;
       auth.recordSuccess(key);
       const session = startSession(c, auth, body);
       auth.log(`Login: logged in, ${describeSession(session)} at ${c.env?.ip ?? "an unknown address"}`);
@@ -200,6 +211,11 @@ export function authRoutes(auth: Auth, demo: DemoCheck = NO_DEMO) {
         failed(c, auth, key, "wrong current password when changing the password");
         return c.json({ error: "wrong_password" }, 403);
       }
+      // Both are asked here, unlike in confirmIdentity: an unlocked phone with the authenticator
+      // app on it must not be enough to replace the password. The password first, so that a
+      // mistyped one does not use up a code.
+      const refused = await refuseCode(c, auth, key, body, "changing the password", 403);
+      if (refused) return refused;
       auth.recordSuccess(key);
       await auth.passwords.set(password);
       const ended = auth.sessions.deleteAllExcept(session.id);
@@ -207,6 +223,62 @@ export function authRoutes(auth: Auth, demo: DemoCheck = NO_DEMO) {
       const revoked = revokeAccess ? auth.revokeAccess() : 0;
       return c.json({ ended, revoked });
     });
+  });
+
+  /** Two-factor login (Requirements: 58): whether it is on, and how many recovery codes are left. */
+  r.get("/auth/totp", async (c) => {
+    const on = await auth.totp.isOn();
+    return c.json({ on, recoveryCodes: on ? await auth.totp.recoveryLeft() : null }, 200, NO_STORE);
+  });
+
+  /** `{password}`: a new key, to add to an authenticator app. Nothing is on until `confirm`. */
+  r.post("/auth/totp", async (c) => {
+    const body = await readBody(c);
+    if (await auth.totp.isOn()) return c.json({ error: "two_factor_on" }, 409);
+    const refused = await confirmIdentity(c, auth, body, "turning on two-factor login");
+    if (refused) return refused;
+    const key = auth.totp.begin(c.get("session").id);
+    const label = encodeURIComponent(`Helium Notes:${new URL(publicOrigin(c.req.raw)).hostname}`);
+    return c.json({ key, uri: `otpauth://totp/${label}?secret=${key}&issuer=Helium%20Notes` }, 200, NO_STORE);
+  });
+
+  /** `{code}`: the new key's first code turns two-factor login on. Answers the recovery codes, once. */
+  r.post("/auth/totp/confirm", async (c) => {
+    const code = stringField(await readBody(c), "code");
+    if (code === null) return c.json({ error: "code_required" }, 403);
+    return auth.exclusive(async () => {
+      if (await auth.totp.isOn()) return c.json({ error: "two_factor_on" }, 409);
+      const confirmed = await auth.totp.confirm(c.get("session").id, code);
+      if (confirmed.result === "clock") return c.json({ error: "clock_off", minutes: confirmed.minutes }, 403);
+      if (confirmed.result === "ok") {
+        auth.log(`Two-factor login turned on, ${requester(c)}`);
+        return c.json({ recoveryCodes: confirmed.recoveryCodes }, 200, NO_STORE);
+      }
+      return confirmed.result === "none" ? c.json({ error: "two_factor_expired" }, 409) : c.json({ error: "wrong_code" }, 403);
+    });
+  });
+
+  /** `{code}`: a new set of recovery codes, answered once; the old ones stop working. */
+  r.post("/auth/totp/recovery-codes", async (c) => {
+    const body = await readBody(c);
+    if (!(await auth.totp.isOn())) return c.json({ error: "two_factor_off" }, 409);
+    const refused = await confirmIdentity(c, auth, body, "making new recovery codes");
+    if (refused) return refused;
+    const recoveryCodes = await auth.exclusive(() => auth.totp.newRecoveryCodes());
+    if (!recoveryCodes) return c.json({ error: "two_factor_off" }, 409);
+    auth.log(`Two-factor login: new recovery codes made, ${requester(c)}`);
+    return c.json({ recoveryCodes }, 200, NO_STORE);
+  });
+
+  /** `{code}`: turns two-factor login off; the key and the recovery codes are deleted. */
+  r.delete("/auth/totp", async (c) => {
+    const body = await readBody(c);
+    if (!(await auth.totp.isOn())) return c.json({ error: "two_factor_off" }, 409);
+    const refused = await confirmIdentity(c, auth, body, "turning off two-factor login");
+    if (refused) return refused;
+    await auth.exclusive(() => auth.totp.remove());
+    auth.log(`Two-factor login turned off, ${requester(c)}`);
+    return c.json({ on: false });
   });
 
   r.get("/sessions", (c) => {
@@ -294,24 +366,65 @@ function endDeviceSession(c: Context<AuthEnv>): void {
 }
 
 /**
- * Checks the password given again before something that opens the notes to others (turning agent
- * access on, making a token): rate-limited with the logins from the same address. Null when it is
- * right; otherwise the answer to send: 403 `password_required` without one (or without `auth`),
- * 403 `wrong_password` (not 401, which would look like an ended session), 429 while blocked.
+ * Checks again who is asking, before something that opens the notes to others (making a token,
+ * allowing an app, sharing a folder) or changes two-factor login: the body's `password`, or, with
+ * two-factor login on, its `code` instead (of the authenticator app, or a recovery code).
+ * Rate-limited with the logins from the same address. Null when it is right; otherwise the answer
+ * to send: 403 `password_required` or `code_required` without one (or without `auth`), 403
+ * `wrong_password`, `wrong_code` or `code_used` (not 401, which would look like an ended
+ * session), 429 while blocked. Checked last by its callers: a code works only once.
  */
-export async function confirmPassword(c: Context<AuthEnv>, auth: Auth | undefined, password: unknown, purpose: string): Promise<Response | null> {
-  if (!auth || typeof password !== "string" || !password || password.length > 4096) return c.json({ error: "password_required" }, 403);
+export async function confirmIdentity(c: Context<AuthEnv>, auth: Auth | undefined, body: unknown, purpose: string): Promise<Response | null> {
+  if (!auth) return c.json({ error: "password_required" }, 403);
   const key = `login:${clientKey(c)}`;
   return auth.attempt(async () => {
     const wait = auth.retryAfterMs(key);
-    if (wait > 0) return tooManyAttempts(c, wait);
-    if (!(await auth.passwords.verify(password))) {
-      failed(c, auth, key, `wrong password when ${purpose}`);
-      return c.json({ error: "wrong_password" }, 403);
+    if (await auth.totp.isOn()) {
+      if (wait > 0) return tooManyAttempts(c, wait);
+      const refused = await refuseCode(c, auth, key, body, purpose, 403);
+      if (refused) return refused;
+    } else {
+      const password = stringField(body, "password");
+      if (password === null) return c.json({ error: "password_required" }, 403);
+      if (wait > 0) return tooManyAttempts(c, wait);
+      if (!(await auth.passwords.verify(password))) {
+        failed(c, auth, key, `wrong password when ${purpose}`);
+        return c.json({ error: "wrong_password" }, 403);
+      }
     }
     auth.recordSuccess(key);
     return null;
   });
+}
+
+/**
+ * With two-factor login on, checks the body's `code` and uses it up: null when it is right, or
+ * when two-factor login is off; otherwise the answer to send, with `status`. Run inside
+ * `auth.attempt`, after the rate limit. A missing code or one used already is not a failed
+ * attempt; a file that cannot be read refuses everyone, and the log says what to do.
+ */
+async function refuseCode(c: Context<AuthEnv>, auth: Auth, key: string, body: unknown, purpose: string, status: 401 | 403): Promise<Response | null> {
+  if (!(await auth.totp.isOn())) return null;
+  const code = stringField(body, "code");
+  if (code === null) return c.json({ error: "code_required" }, status);
+  const checked = await auth.totp.check(code);
+  switch (checked.result) {
+    case "ok":
+      return null;
+    case "recovery":
+      auth.log(`Two-factor login: a recovery code used when ${purpose}, ${checked.left} left, ${requester(c)}`);
+      return null;
+    case "used":
+      return c.json({ error: "code_used" }, status);
+    case "unreadable":
+      auth.log("Two-factor login: .auth/totp cannot be read, so no code can be checked. Restore it, or run `helium-notes disable-2fa` to log in with the password alone.");
+      return c.json({ error: "two_factor_unreadable" }, 500);
+    case "wrong": {
+      const known = purpose === "logging in" || purpose === "changing the password";
+      failed(c, auth, key, `${known ? "right password, " : ""}wrong two-factor code when ${purpose}`);
+      return c.json({ error: "wrong_code" }, status);
+    }
+  }
 }
 
 /**

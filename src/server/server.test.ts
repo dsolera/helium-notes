@@ -232,6 +232,7 @@ const PROBES = [
   "/config.yaml",
   "/.index.db",
   "/.auth/password",
+  "/.auth/totp",
   "/.auth/sessions.db",
   "/.auth/vapid.json",
   "/../notes/secret.md",

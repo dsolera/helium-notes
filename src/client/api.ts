@@ -117,6 +117,22 @@ export function errorMessage(err: unknown): string {
         return t("error.notesAndTasks");
       case "password_required":
         return t("error.passwordRequired");
+      case "code_required":
+        return t("error.codeRequired");
+      case "wrong_code":
+        return t("error.wrongCode");
+      case "code_used":
+        return t("error.codeUsed");
+      case "clock_off":
+        return t("error.clockOff", { count: Number(err.data.minutes) });
+      case "two_factor_expired":
+        return t("error.twoFactorExpired");
+      case "two_factor_on":
+        return t("error.twoFactorOn");
+      case "two_factor_off":
+        return t("error.twoFactorOff");
+      case "two_factor_unreadable":
+        return t("error.twoFactorUnreadable");
       case "interface_off":
         return t("error.interfaceOff");
       case "too_many_tokens":

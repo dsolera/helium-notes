@@ -3,7 +3,7 @@ import { createMiddleware } from "hono/factory";
 import { readSettings } from "../settings";
 import type { Auth } from "./auth";
 import { publicOrigin } from "./oauth";
-import { confirmPassword, requester, type AuthEnv } from "./routes";
+import { confirmIdentity, requester, type AuthEnv } from "./routes";
 import { MAX_TOKEN_NAME_LENGTH, MAX_TOKENS, TOKEN_INTERFACES, type TokenInfo, type TokenInterface, type TokenScope } from "./tokens";
 
 /** The longest expiry offered: ten years, which is as good as never but still an end. */
@@ -31,8 +31,8 @@ export function tokenRoutes(dataDir: string, auth: Auth) {
   /**
    * `{name, scope, interfaces, expiresInDays, password}`: a name to tell it apart, `read` or
    * `write`, where it works (each turned on: 409 `interface_off` otherwise, so none is made while
-   * agent access is off), days until it stops working, or null for never, and the password,
-   * asked again (confirmPassword): a session left open on a lost device must not be enough to
+   * agent access is off), days until it stops working, or null for never, and the password
+   * (or `code`, with two-factor login on), asked again (confirmIdentity): a session left open on a lost device must not be enough to
    * make a token, which would outlive that session.
    */
   r.post("/tokens", async (c) => {
@@ -58,7 +58,7 @@ export function tokenRoutes(dataDir: string, auth: Auth) {
     const off = (interfaces as TokenInterface[]).find((i) => !enabled[i]);
     if (off) return c.json({ error: "interface_off", interface: off }, 409);
     if (auth.tokens.count() >= MAX_TOKENS) return c.json({ error: "too_many_tokens" }, 409);
-    const refused = await confirmPassword(c, auth, body.password, "making an access token");
+    const refused = await confirmIdentity(c, auth, body, "making an access token");
     if (refused) return refused;
     const { info, token } = auth.tokens.create({
       name,

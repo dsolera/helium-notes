@@ -7,11 +7,12 @@
  */
 import { joinList, t, tNodes } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
-import { api, ApiError, errorMessage } from "./api";
+import { api, errorMessage } from "./api";
 import { h } from "./dom";
+import { identityField } from "./identity";
 import { group, note, row } from "./rows";
 import { showToast } from "./toast";
-import { whenText, passwordInput, revealablePasswordField, usernameHint } from "./views";
+import { whenText } from "./views";
 
 type TokenInterface = "mcp" | "rest";
 
@@ -172,7 +173,7 @@ function showNewTokenDialog(enabled: Record<TokenInterface, boolean>, done: () =
   const boxes = (["mcp", "rest"] as const)
     .filter((i) => enabled[i])
     .map((i, n) => ({ iface: i, box: h("input", { type: "checkbox", checked: n === 0 }) }));
-  const password = passwordInput("current", "current-password");
+  const identity = identityField();
   const error = h("p", { class: "error", role: "alert" });
   const submit = h("button", { type: "submit", class: "primary" }, t("tokens.make"));
   const form = h(
@@ -189,8 +190,7 @@ function showNewTokenDialog(enabled: Record<TokenInterface, boolean>, done: () =
         ...boxes.map(({ iface, box }) => h("label", { class: "dialog-check" }, box, h("span", {}, INTERFACE_NAMES[iface]()))),
       ),
     h("label", { class: "field" }, h("span", {}, t("tokens.expiresAfter")), expiry),
-    usernameHint(),
-    revealablePasswordField(t("tokens.yourPassword"), password),
+    identity.element,
     error,
     h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel")), submit),
   );
@@ -208,14 +208,14 @@ function showNewTokenDialog(enabled: Record<TokenInterface, boolean>, done: () =
         scope: scope.value,
         interfaces,
         expiresInDays: expiry.value === "null" ? null : Number(expiry.value),
-        password: password.value,
+        ...identity.body(),
       });
       done();
       showSecret(token);
     } catch (err) {
       error.textContent = errorMessage(err);
       submit.disabled = false;
-      if (err instanceof ApiError && err.code === "wrong_password") password.select();
+      identity.failed(err);
     }
   });
 

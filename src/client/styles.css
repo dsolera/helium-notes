@@ -6454,6 +6454,43 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   border-radius: 0.5rem;
 }
 
+/* Two-factor login (two-factor.ts, identity.ts): its row's buttons, the key, the recovery codes. */
+.two-factor-buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* On a phone one above the other, leaving the row's text its room. */
+@media (max-width: 40rem) {
+  .two-factor-buttons {
+    flex-direction: column;
+  }
+}
+
+.two-factor-few {
+  color: var(--danger);
+}
+
+/* The key (two lines on a phone) and the recovery codes: read only, to copy. */
+.two-factor-key,
+.two-factor-codes {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  line-height: 1.5;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  resize: none;
+}
+
+/* "Use a recovery code", under the field: as tall as a finger. */
+.field > .link-button {
+  align-self: flex-start;
+  min-height: 2.75rem;
+}
+
 /* The camera while scanning an invitation's QR code. */
 .qr-scanner {
   display: flex;

@@ -1,6 +1,7 @@
-import { Auth, passwordFile } from "./auth/auth";
+import { Auth, passwordFile, totpFile } from "./auth/auth";
 import { DEMO_SESSION_IDLE_MS } from "./auth/sessions";
 import { PasswordStore } from "./auth/password";
+import { TotpStore } from "./auth/totp";
 import { loadConfig } from "./config";
 import { startDemo } from "./demo";
 import { parseConfig, readConfigText } from "./settings";
@@ -24,15 +25,30 @@ async function healthcheck(): Promise<never> {
 }
 
 /**
- * `helium reset-password`: removes the password. The running server then ends every session and
- * prints a new setup code to its log. Only deletes a file, so it is safe to run as any user.
+ * `helium reset-password`: removes the password, and two-factor login with it. The running server then ends every session and
+ * prints a new setup code to its log. Only deletes files, so it is safe to run as any user.
  */
 async function resetPassword(): Promise<never> {
   const removed = await new PasswordStore(passwordFile(config.dataDir)).remove();
+  await new TotpStore(totpFile(config.dataDir)).remove();
   console.log(
     removed
       ? "Password removed and all sessions ended. Open Helium Notes and set a new password with the setup code printed in the server log."
       : "No password was set. Open Helium Notes and set one with the setup code printed in the server log.",
+  );
+  process.exit(0);
+}
+
+/**
+ * `helium disable-2fa`: turns two-factor login off, for when both the authenticator app and the
+ * recovery codes are lost. The password, sessions and tokens stay. Only deletes a file.
+ */
+async function disableTwoFactor(): Promise<never> {
+  const removed = await new TotpStore(totpFile(config.dataDir)).remove();
+  console.log(
+    removed
+      ? "Two-factor login turned off: log in with the password alone. Its key and recovery codes are deleted; turn it on again on the Account page."
+      : "Two-factor login was not on.",
   );
   process.exit(0);
 }
@@ -122,6 +138,8 @@ if (process.argv.includes("healthcheck")) {
   await healthcheck();
 } else if (process.argv.includes("reset-password")) {
   await resetPassword();
+} else if (process.argv.includes("disable-2fa")) {
+  await disableTwoFactor();
 } else if (process.argv.includes("reindex")) {
   reindex();
 } else {

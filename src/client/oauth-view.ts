@@ -10,7 +10,8 @@
 import { t, tNodes } from "../shared/i18n";
 import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
-import { passwordInput, revealablePasswordField, usernameHint, type View } from "./views";
+import { identityField } from "./identity";
+import type { View } from "./views";
 
 export const AUTHORIZE_PAGE = "/oauth/authorize";
 
@@ -47,7 +48,7 @@ export function oauthView(): View {
 function consentForm(request: Record<string, string>, client: string, redirectHost: string, asked: "read" | "write"): HTMLFormElement {
   const scope = h("select", { name: "scope" }, h("option", { value: "read" }, t("tokens.readOnly")), h("option", { value: "write" }, t("tokens.readWrite")));
   scope.value = asked;
-  const password = passwordInput("current", "current-password");
+  const identity = identityField();
   const error = h("p", { class: "error", role: "alert" });
   const allow = h("button", { type: "submit", class: "primary" }, t("oauth.allow"));
   const deny = h("button", { type: "button" }, t("oauth.deny"));
@@ -60,13 +61,13 @@ function consentForm(request: Record<string, string>, client: string, redirectHo
         request,
         allow: allowIt,
         scope: scope.value,
-        password: password.value,
+        ...identity.body(),
       });
       location.assign(redirect);
     } catch (err) {
       error.textContent = errorMessage(err);
       allow.disabled = deny.disabled = false;
-      if (err instanceof ApiError && err.code === "wrong_password") password.select();
+      identity.failed(err);
     }
   }
 
@@ -77,8 +78,7 @@ function consentForm(request: Record<string, string>, client: string, redirectHo
     h("p", {}, ...tNodes("oauth.asks", { client: h("strong", {}, client), host: h("strong", {}, redirectHost) })),
     h("p", { class: "muted" }, t("oauth.warning")),
     h("label", { class: "field" }, h("span", {}, t("tokens.access")), scope),
-    usernameHint(),
-    revealablePasswordField(t("tokens.yourPassword"), password),
+    identity.element,
     error,
     h("div", { class: "dialog-actions" }, deny, allow),
   );
@@ -86,6 +86,6 @@ function consentForm(request: Record<string, string>, client: string, redirectHo
     event.preventDefault();
     void answer(true);
   });
-  queueMicrotask(() => password.focus());
+  queueMicrotask(() => identity.focus());
   return form;
 }

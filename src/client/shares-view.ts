@@ -10,11 +10,12 @@ import { formatSize } from "../shared/format";
 import { api, ApiError, errorMessage } from "./api";
 import { dialogHead } from "./dialog-head";
 import { h } from "./dom";
+import { identityField } from "./identity";
 import { folderOptions, suggestFolders } from "./folder-suggest";
 import { liveCameraPossible, qrCode, scanPhoto, scanWithCamera } from "./qr";
 import { group, note, row } from "./rows";
 import { showToast } from "./toast";
-import { type NoteEntry, passwordInput, revealablePasswordField, usernameHint, whenText, type View, type ViewContext } from "./views";
+import { type NoteEntry, whenText, type View, type ViewContext } from "./views";
 
 export const SHARES_PAGE = "/settings/shares";
 
@@ -280,7 +281,7 @@ function formDialog(titleId: string, cls: string): { dialog: HTMLDialogElement; 
 function showShareDialog(done: () => void): void {
   if (document.querySelector(".invite-dialog")) return;
   const { dialog, form } = formDialog("invite-title", "invite-dialog");
-  const password = passwordInput("current", "current-password");
+  const identity = identityField();
   const error = h("p", { class: "error", role: "alert" });
   const submit = h("button", { type: "submit", class: "primary" }, t("shares.makeInvitation"));
   const { input: folder } = folderField(error, submit, true);
@@ -288,8 +289,7 @@ function showShareDialog(done: () => void): void {
     dialogHead("invite-title", t("shares.shareTitle"), () => dialog.close()),
     h("p", { class: "muted" }, t("shares.shareText")),
     h("label", { class: "field" }, h("span", {}, t("settings.folder")), folder),
-    usernameHint(),
-    revealablePasswordField(t("tokens.yourPassword"), password),
+    identity.element,
     error,
     h("div", { class: "dialog-actions" }, h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel")), submit),
   );
@@ -298,13 +298,13 @@ function showShareDialog(done: () => void): void {
     error.textContent = "";
     submit.disabled = true;
     try {
-      const { invitation, expiresAt } = await api<{ invitation: string; expiresAt: number }>("POST", "/api/shares", { folder: folder.value.trim(), password: password.value });
+      const { invitation, expiresAt } = await api<{ invitation: string; expiresAt: number }>("POST", "/api/shares", { folder: folder.value.trim(), ...identity.body() });
       done();
       showInvitation(invitation, expiresAt);
     } catch (err) {
       error.textContent = shareError(err);
       submit.disabled = false;
-      if (err instanceof ApiError && err.code === "wrong_password") password.select();
+      identity.failed(err);
     }
   });
 
@@ -414,7 +414,7 @@ function showAcceptDialog(done: () => void): void {
   let preview: Preview | null = null;
   const accept = h("button", { type: "submit", class: "primary" }, t("shares.acceptButton"));
   const { input: folder, check: checkFolder } = folderField(error, accept, false);
-  const password = passwordInput("current", "current-password");
+  const identity = identityField();
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     error.textContent = "";
@@ -431,14 +431,14 @@ function showAcceptDialog(done: () => void): void {
     }
     accept.disabled = true;
     try {
-      await api("POST", "/api/shares/accept", { invitation: pasted.value, folder: folder.value.trim(), password: password.value });
+      await api("POST", "/api/shares/accept", { invitation: pasted.value, folder: folder.value.trim(), ...identity.body() });
       showToast(t("shares.accepted", { name: preview.instance.name }));
       dialog.close();
       done();
     } catch (err) {
       error.textContent = shareError(err);
       accept.disabled = false;
-      if (err instanceof ApiError && err.code === "wrong_password") password.select();
+      identity.failed(err);
     }
   });
 
@@ -460,8 +460,7 @@ function showAcceptDialog(done: () => void): void {
       ),
       h("label", { class: "field" }, h("span", {}, t("shares.folderHere")), folder),
       h("p", { class: "muted" }, t("shares.folderHereHint")),
-      usernameHint(),
-      revealablePasswordField(t("tokens.yourPassword"), password),
+      identity.element,
       error,
       h(
         "div",

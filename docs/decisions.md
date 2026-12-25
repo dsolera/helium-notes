@@ -2087,3 +2087,21 @@ Every write and delete names the version it replaces, checked in the write queue
 * **Brought up to date** when the page is opened and on return to the foreground, as widgets are; not in the check each minute, which would ask for every embedded note.
 * **An earlier version** (history) shows links: today's text of another note would not be what that version showed.
 * **Left out:** blocks by identifier (`![[Note#^id]]`), which put marks in the text; editing in place; the editor, which shows the syntax.
+
+## Two-factor login (2026-12-25)
+
+**Decision (built in 0.137.0, the user's request).** Optional TOTP codes at login, asked instead of the password where that is asked again. Requirement 58.
+
+* **TOTP, our own few lines** (`auth/totp.ts`, on `node:crypto`): RFC 6238 with SHA-1, 6 digits and 30 seconds, the settings every authenticator app takes (some ignore any others). Tested with the RFC's vectors. No dependency for some forty lines that never change.
+* **A code instead of the password when asked again** (the user's choice): `confirmIdentity` (before, `confirmPassword`) takes `password` or `code` by whether it is on, so every caller follows. It stays one factor there, another one: an unlocked phone with both a session and the authenticator app can make a token.
+* **Both to change the password** (the user's choice, "better safe than sorry"): that same phone must not be enough to replace the password. Turning two-factor login off takes only a code, which does not weaken this: the current password is still needed after it. The password is checked first, so mistyping it uses up no code.
+* **No half-logged-in state:** the right password without a code answers `code_required`, and the app sends both together again. The password is hashed twice, about half a second more on a Raspberry Pi; nothing has to be kept or expired between the two.
+* **The right password alone never calls `recordSuccess`:** whoever knows it could otherwise clear the failures between guesses at the code, without end. With the overall limit of one guess per five minutes, a day of guessing without pause succeeds about one time in a thousand (3 valid codes in a million, 288 guesses), and the log says "right password, wrong two-factor code".
+* **Each code once,** by the step of the last one accepted, in memory only (a restart forgets it, for at most a minute and a half). Two in a row, as logging in and then allowing an app, can mean waiting for the next code; a code used already says so and is not a failed attempt.
+* **A file, `.auth/totp`, not a table:** its presence is what turns it on, as the password's. So `disable-2fa` only deletes a file and is safe as root, where opening SQLite could leave files the server cannot write. The key cannot be hashed, as codes are computed from it; encrypting it with a key kept beside it would add nothing. Present but unreadable, it refuses: failing open would let a damaged file remove the second factor.
+* **Recovery codes** (the user's request; the first proposal had only the command): the normal way back after a lost phone, the command being the emergency. In the setup code's alphabet, 60 random bits, so SHA-256 is enough. Accepted wherever a code is: with the phone lost, one logs in and another turns it off. A used one is taken out of the file before it opens anything.
+* **Not in config.yaml:** turning it on needs the password and a first code, and a line in a file could turn it off by mistake.
+* **The Account page, not Settings:** beside the password.
+* **Said only to a session** (`twoFactor` in `/api/auth/status`), so the dialogs know which field to show; one left open while it is turned on or off elsewhere changes its field when the server asks for the other (`identity.ts`).
+* **Demo:** `/api/auth/totp` is in `DEMO_BLOCKED`, and the Account page is hidden there already.
+* **Left out:** passkeys (they need HTTPS and a fixed address, which plain HTTP on a home network has not); remembering a device (sessions already last while used).

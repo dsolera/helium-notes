@@ -22,7 +22,7 @@ import { Hono, type Context } from "hono";
 import { readSettings } from "../settings";
 import type { Auth } from "./auth";
 import type { OAuthClient } from "./oauth-store";
-import { confirmPassword, requester, type AuthEnv } from "./routes";
+import { confirmIdentity, requester, type AuthEnv } from "./routes";
 import type { TokenScope } from "./tokens";
 
 /** The consent page of the app, where clients send the user. */
@@ -268,7 +268,7 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
   });
 
   /**
-   * `POST /api/oauth/authorize`: the user's answer, `{request, allow, scope, password}`. Allowed,
+   * `POST /api/oauth/authorize`: the user's answer, `{request, allow, scope, password | code}`. Allowed,
    * with the right password: a code for the client. Refused: `access_denied`. Either way the page
    * is told where to send the browser.
    */
@@ -285,7 +285,7 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
     }
     const scope = body.scope === "write" ? "write" : body.scope === "read" ? "read" : null;
     if (!scope || !SCOPES.includes(scope)) return c.json({ error: "invalid_request" }, 400);
-    const refused = await confirmPassword(c, auth, body.password, `allowing "${checked.client.name}" through OAuth`);
+    const refused = await confirmIdentity(c, auth, body, `allowing "${checked.client.name}" through OAuth`);
     if (refused) return refused;
     prune();
     const code = randomCode();

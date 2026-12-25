@@ -2,7 +2,7 @@
  * The Shares page's routes (Requirements: 55), behind the session like the rest of the app's API:
  * the shared folders with each link's state, an invitation made for a folder, one previewed and
  * accepted, a sync asked for, held deletions let through, a share ended. Making and accepting an
- * invitation ask for the password again, as making a token does: a session left open on a lost
+ * invitation ask for the password (or a two-factor code) again, as making a token does: a session left open on a lost
  * device must not be enough to send a folder elsewhere.
  */
 import { join } from "node:path";
@@ -10,7 +10,7 @@ import { Hono } from "hono";
 import { foldersOverlap, validFolder } from "../../shared/config-options";
 import type { Auth } from "../auth/auth";
 import { publicOrigin } from "../auth/oauth";
-import { confirmPassword, requester, type AuthEnv } from "../auth/routes";
+import { confirmIdentity, requester, type AuthEnv } from "../auth/routes";
 import { matchFolders } from "../folders";
 import { readSettings } from "../settings";
 import { SharedFolder } from "./folder";
@@ -71,7 +71,7 @@ export function sharingRoutes(sharing: Sharing, auth: Auth) {
   });
 
   /**
-   * `POST /shares {folder, password}`: an invitation for a folder (made when missing), answered
+   * `POST /shares {folder, password | code}`: an invitation for a folder (made when missing), answered
    * once with when it expires. A folder already invited but not accepted gets a new invitation.
    */
   r.post("/shares", async (c) => {
@@ -81,7 +81,7 @@ export function sharingRoutes(sharing: Sharing, auth: Auth) {
     const pending = store.shares().find((s) => typeof body.folder === "string" && pathKey(s.root) === pathKey(body.folder.trim().replace(/^\/+|\/+$/g, "")) && !store.links(s.id).length);
     const checked = await checkFolder(body.folder, pending);
     if ("error" in checked) return c.json(checked, 409);
-    const denied = await confirmPassword(c, auth, body.password, "inviting to a shared folder");
+    const denied = await confirmIdentity(c, auth, body, "inviting to a shared folder");
     if (denied) return denied;
     if (!(await mkdirIn(sharing.notes, checked.root))) return c.json({ error: "invalid_folder" }, 409);
     // Again, with nothing awaited before the share is made: another may have been made meanwhile.
@@ -112,7 +112,7 @@ export function sharingRoutes(sharing: Sharing, auth: Auth) {
   });
 
   /**
-   * `POST /shares/accept {invitation, folder, password}`: accepts an invitation into a folder here
+   * `POST /shares/accept {invitation, folder, password | code}`: accepts an invitation into a folder here
    * (a new one, or one with notes already, merged at the first sync), swapping keys with the
    * inviting instance; this side then runs the syncs. Answers the share, its first sync started.
    */
@@ -124,7 +124,7 @@ export function sharingRoutes(sharing: Sharing, auth: Auth) {
     if (store.share(inv.share)) return c.json({ error: "already_shared" }, 409);
     const checked = await checkFolder(body.folder);
     if ("error" in checked) return c.json(checked, 409);
-    const denied = await confirmPassword(c, auth, body.password, "accepting a shared folder");
+    const denied = await confirmIdentity(c, auth, body, "accepting a shared folder");
     if (denied) return denied;
     const url = publicOrigin(c.req.raw);
     sharing.rememberAddress(url);

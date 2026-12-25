@@ -41,6 +41,7 @@ export const DEMO_BLOCKED: readonly string[] = [
   "/api/auth/login",
   "/api/auth/logout",
   "/api/auth/password",
+  "/api/auth/totp",
   "/api/sessions",
   "/api/tokens",
   "/api/oauth",

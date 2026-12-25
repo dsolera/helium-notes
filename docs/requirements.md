@@ -176,11 +176,11 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 
 ### Authentication
 
-36. Helium Notes has a single user, protected by a password.
+36. Helium Notes has a single user, protected by a password, and by two-factor login when turned on (58).
 37. Login creates a secure session cookie. Failed login attempts are rate-limited.
     * Only a hash of the password is stored (argon2id), in the data volume, never in environment variables or configuration files.
     * On first run no password is set. Helium Notes prints a one-time **setup code** to its log, and the password is chosen in the app by entering that code, so reaching the server first is not enough to claim it.
-    * A forgotten password is reset with `helium-notes reset-password` run inside the container. It ends every session and a new setup code is printed.
+    * A forgotten password is reset with `helium-notes reset-password` run inside the container. It ends every session, turns two-factor login (58) off, and a new setup code is printed.
     * Notes, journal entries, attachments, the index, configuration and anything else from the data folder are only ever sent to a client with a valid session. Without one, the server serves nothing but the login and setup screens, the app shell, the bundled fonts, the app icon and a health check. No file from the data folder is served directly; content goes through the API, behind the session check. The one exception is the custom app icon (`icon.svg`, `icon.png`), which browsers fetch before logging in.
     * A session ends after 30 days without use. A session in use has no time limit: it lasts until logout or until it is ended from the Account page.
     * Rate limiting counts per client address. Behind a reverse proxy, the client address is taken from `X-Forwarded-For` only when the request comes from a proxy listed in `HELIUM_TRUSTED_PROXIES`.
@@ -190,7 +190,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * An ended session stops working at once: its next request is refused and the device returns to the login page.
     * At that moment the device also wipes everything Helium Notes keeps on it: cached pages and notes, unsaved edits kept for recovery (requirement 7), and notes created, edits and list changes made offline that were not sent yet (requirement 34).
     * A device that is offline is wiped the next time it reaches the server.
-    * Changing the password, on the same page (in a dialog), ends every session except the current one.
+    * Changing the password, on the same page (in a dialog), ends every session except the current one. With two-factor login on (58) it asks for a code as well as the current password.
     * The Storage page shows the space used in the data folder on the server: the notes (with how many), the attachments (with how many), the history, the bin (47), everything else (the index, templates, configuration, sessions, and files Helium Notes skips) and the total. It is measured after the page opens, so a large folder does not hold the page up.
     * **A storage limit** (optional, `storage.limit` in config.yaml, a size such as `20 GB`; off by default) is soft: once the data folder, counted whole as the Storage page totals it, would grow past it with a new file, that file is refused, whether attached in the editor, shared to the app (35) or uploaded through the REST API (43), and the app says that the limit is reached, the space used and the limit, that notes are still saved, and that emptying the bin or deleting files frees space. Nothing else is limited: notes are created, edited, versioned (47), deleted to the bin and imported past it, and attachments are renamed, moved and restored. It is set by editing config.yaml only: the Settings page does not show it, and its API (`PATCH /api/config`) refuses to set or reset it, so a session or token cannot raise it. An invalid value is off, with a warning in the log, as every option. When set, the Storage page shows it, read only, below the total (Storage limit, with the share used and "Set in config.yaml"), and, while the total is at or past it, an alert at the top saying so, with both sizes, what is refused and what frees space.
     * Below it, the whole data folder can be downloaded as a ZIP file, to keep a copy or move Helium Notes elsewhere; unzipped into an empty data folder, it restores the installation. Its name has the date and time it was made (`helium-notes-2026-12-03-0915.zip`). The history and the bin (47) are included when ticked (Include history, Include the bin, each with its size; unticked whenever the page opens, the choice not kept), at their paths, and the name then ends in `-full` (both), `-history` or `-bin`. The search index is left out (Helium Notes rebuilds it), and so is `.auth/` (the password hash, login sessions, agent tokens and push keys): a restored copy asks for a new password with a setup code, as on a first run, and every device logs in again. The archive is streamed as it is written, never held in memory or on disk, so it works on a small host and for a folder of hundreds of megabytes; photos, videos and other files that are compressed already are stored as they are, the rest is compressed. A download past 65 535 files or 4 GB (a large history) is written as ZIP64, other downloads as plain ZIP files.
@@ -338,12 +338,12 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 *Built (0.106.0). The design is in [decisions.md](decisions.md), "Security events in the log".*
 
 52. The server's **log** (what `docker logs` or `docker compose logs` shows, where the setup code is printed, 37) records the events that matter for the safety of the notes, so a break-in, a lost device or a data loss can be followed afterwards. Each line says what happened and who: the device (as the Account page names it, 39) and the client address (37), or the address alone without a session.
-    * **Logins**: each wrong password or setup code, saying when further attempts from that address are held back and for how long; also a wrong password where one is asked again (changing it, making a token, allowing an app, 42); each login and the password set with the setup code; each logout; devices logged out from the Account page; the password changed, with how many devices, tokens and apps that ended.
+    * **Logins**: each wrong password or setup code, saying when further attempts from that address are held back and for how long; also a wrong password where one is asked again (changing it, making a token, allowing an app, 42), and each wrong two-factor code (58), said to follow the right password at login; two-factor login turned on or off, each recovery code used (with how many are left) and new ones made; each login and the password set with the setup code; each logout; devices logged out from the Account page; the password changed, with how many devices, tokens and apps that ended.
     * **Access tokens** (42, 43): each one made (its name, scope, interfaces and expiry) or revoked, an app disconnected, the MCP server or the REST API turned on or off on the Settings page, and each request refused for its token: unknown or revoked, expired, or made for the other interface, by the token's name when it is known. A request without any token is not one (an MCP client finding out it must sign in, already in the `OAuth:` lines).
     * **Deleted for good**: an entry emptied from the bin (by hand, or after `bin.keep-days`), the history of a note removed outside Helium Notes, one version of a note's history, a new note discarded unsaved, and a template (templates have no bin). Each names the notes and files, up to ten, and for a bin entry when it was deleted and by whom. Versions removed by the daily history thinning are logged too: the notes, up to ten, each with how many versions it lost. Deletes into the bin are not logged: they can be undone.
     * **The data folder downloaded** as a ZIP file (39), with how many files and how large; and **notes imported** from one, with how many were added, replaced, kept, unchanged and skipped.
     * **Shared folders** (55): invitations made and accepted, shares ended (by which side), a shared folder's key or an invitation refused, many deletions held back and allowed.
-    * Never a password, a setup code typed, a token, a cookie or a note's text.
+    * Never a password, a setup code typed, a two-factor or recovery code, a token, a cookie or a note's text.
 
 ### Appearance
 
@@ -389,7 +389,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 56. **Helium Notes can run as a public demo**, for anyone to try without an account: `demo.enabled: true` in config.yaml, set in the file only (never on the Settings page, refused by `PATCH /api/config`), read at startup.
     * **Or the environment variable `HELIUM_DEMO=true`**, for hosts where the data folder cannot be prepared beforehand (Google Cloud Run, temporary storage): at startup it writes `demo.enabled: true` into config.yaml (made from the commented-out default when missing), with what the samples use where the file does not set it (`journal.folder: Journal`, diagrams and math on), keeping the file's comments; only on a folder the demo may take (below), and nothing when all of it is there already. Removing the variable leaves the option in the file.
     * **Only on a data folder of its own:** at startup, an empty data folder (no notes) is filled with the sample notes and templates (`samples/`, embedded in the executable) and marked as a demo's (`/data/.demo`); a folder with the mark is a demo again, its notes as they are, and filled again if its notes folder was emptied. Any other folder, with notes the demo did not put there, never becomes a demo: the log says why and nothing is changed, so a stray line in a real Helium Notes' config.yaml cannot open its notes to anyone.
-    * **No password:** every visitor is logged in at their first request, with a session of their own (ended after a day unused); no setup code, login, logout or password change.
+    * **No password:** every visitor is logged in at their first request, with a session of their own (ended after a day unused); no setup code, login, logout, password change or two-factor login (58).
     * **Off:** the Account page (devices, password, tokens, connected apps) and the Storage page (space used, download, import), and importing a ZIP file anywhere (dropped on a page; in the editor it is attached instead); agent access (MCP, OAuth) and the REST API, whatever config.yaml says; shared folders; notifications. Their routes answer 403 `demo`; the menu has no Account or Log out.
     * **Settings that apply to every visitor** are shown but cannot be changed (a note says so); those of the device stay (theme, text size). The groups a demo has no use for (Notifications, Agents, Sharing) and the Storage row are hidden.
     * **Not installable:** no web app manifest and no service worker (a worker from before is removed), so the demo stays a web page and works online only.
@@ -407,6 +407,21 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * **Its text is shown under it**, with a Copy button, an `http` or `https` address alone as a link; `text=no` on the opening line hides it. `caption="…"` puts a caption between the two. No other settings.
     * A block without text, with more than a code holds (2331 bytes, error correction M) or with another setting stays code, with the reason under it. Offline, before the drawing code was ever loaded, it is a code block, as in a note's history.
     * `qr` is suggested after a fence in the editor. Through MCP (42), the instructions say how to write one, and a write answers `warnings` for each that cannot be drawn, with the line of its opening fence; the note is saved anyway.
+
+### Two-factor login
+
+*Built (0.137.0). The design is in [decisions.md](decisions.md), "Two-factor login".*
+
+58. **Two-factor login** is optional, off by default: when on, logging in asks for the password and then a code from an authenticator app (TOTP: 6 digits, a new one every 30 seconds).
+    * **Turned on** from the Account page (Login → Two-factor login): the password, then the key as a QR code, as text and as a link that opens the authenticator app on the same device; it is on once a first code is accepted. A first code right for another time says that a clock is wrong, and by how much. The key waits ten minutes. Sessions, tokens, connected apps and shared folders stay as they are.
+    * **At login** the code is asked once the password is right, never before. Nothing says that two-factor login is on to anyone without the password or a session.
+    * **Where the password is asked again** (making a token or allowing an app, 42; making and accepting an invitation, 55), a code is asked **instead**. Changing the password asks for **both** the current password and a code. New recovery codes and turning it off ask for a code.
+    * **A code works once**, whichever of these it is used for. The one before and the one after are accepted too, for clocks a little apart.
+    * **Recovery codes**: ten, each replacing a code from the app once, anywhere one is asked. Shown once, when it is turned on, with Copy and Download; the Account page says how many are left, warns at three or fewer, and makes a new set, which replaces the old one.
+    * **Rate limits**: wrong codes count with wrong passwords (37). The right password without the right code never clears the failures.
+    * **In an emergency**, with both the app and the recovery codes lost, `helium-notes disable-2fa` run inside the container turns it off; the password, sessions and tokens stay. `reset-password` turns it off too.
+    * The key and the hashes of the recovery codes are kept in `/data/.auth/totp`, never in the ZIP download. If that file is there but cannot be read, no code is accepted and the log says what to do: login never falls back to the password alone.
+    * Not in a public demo (56): nothing of it is shown, and the server refuses its routes.
 
 ## Technical requirements
 
@@ -437,7 +452,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
   icon.svg        optional custom app icon (browser tabs)
   icon.png        optional custom app icon (PNG: home screens, older browsers), square, 512px or more
   .demo           only in a public demo's data folder, which the demo filled (requirement 56)
-  .auth/          password hash, login sessions with their notification subscriptions, the push keys (not rebuildable: deleting it logs out every device)
+  .auth/          password hash, two-factor login's key and recovery codes, login sessions with their notification subscriptions, the push keys (not rebuildable: deleting it logs out every device)
   .index.db       search index, can be deleted and rebuilt at any time
   history/        earlier versions of notes, one file each, by the note's path (requirement 47, not built yet)
   bin/            deleted notes' histories and deleted attachments, one folder per delete (requirement 47, not built yet)
