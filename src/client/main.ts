@@ -246,6 +246,9 @@ function registerServiceWorker(): void {
 /** Counts the calls to start(), so an offline one that waited does not cover a later one. */
 let starts = 0;
 
+/** The setup or login screen shown, if one is. */
+let entryScreen: { state: string; view: View } | null = null;
+
 /** The note the current address shows (Home at `/`), or null for another page. */
 function routeNotePath(): string | null {
   const notePath = notePathFromUrl(location.pathname);
@@ -330,11 +333,17 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
     return;
   }
 
+  // Back on the login (or setup) screen, from the authenticator app or a password manager: it
+  // stays as it was, with what is typed in it and the field for a code (Requirements: 58).
+  if (options.onlyIfEnded && entryScreen?.state === state && entryScreen.view === current) return;
+
   // No valid session on this device: make sure nothing from an ended session stays on it.
   signedIn = false;
   await wipeLocalData();
   clearDue();
-  render(state === "setup" ? setupView(ctx) : loginView(ctx), false);
+  const view = state === "setup" ? setupView(ctx) : loginView(ctx);
+  entryScreen = { state, view };
+  render(view, false);
 }
 
 setSessionEndedHandler(() => void start());

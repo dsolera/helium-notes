@@ -5,7 +5,7 @@
  * shown once; then new recovery codes, and turning it off, each with a code.
  */
 import { t } from "../shared/i18n";
-import { api, errorMessage } from "./api";
+import { api, ApiError, errorMessage } from "./api";
 import { dialogHead } from "./dialog-head";
 import { h } from "./dom";
 import { codeField, identityField, setTwoFactor } from "./identity";
@@ -21,6 +21,47 @@ interface TwoFactorState {
 
 /** At this many recovery codes left, or fewer, the row warns. */
 const FEW_CODES = 3;
+
+/**
+ * The key being added to an authenticator app, kept for this tab while its dialog is open: going
+ * to that app and back can reload the page (a phone short of memory drops tabs in the background;
+ * the development server's hot reload), and the dialog then opens again where it was, with the
+ * same key. Forgotten once the dialog closes, and after the ten minutes the server waits.
+ */
+const KEPT_KEY = "helium-two-factor-setup";
+const KEPT_MS = 10 * 60_000;
+
+interface NewKey {
+  key: string;
+  uri: string;
+}
+
+function keepKey(key: NewKey): void {
+  try {
+    sessionStorage.setItem(KEPT_KEY, JSON.stringify({ ...key, until: Date.now() + KEPT_MS }));
+  } catch {
+    // No storage: a reload starts over.
+  }
+}
+
+function keptKey(): NewKey | null {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(KEPT_KEY) ?? "null") as (NewKey & { until: number }) | null;
+    if (kept && Date.now() < kept.until) return kept;
+  } catch {
+    // Unreadable: as none.
+  }
+  forgetKey();
+  return null;
+}
+
+function forgetKey(): void {
+  try {
+    sessionStorage.removeItem(KEPT_KEY);
+  } catch {
+    // No storage, nothing kept.
+  }
+}
 
 export function twoFactorRow(): HTMLElement {
   const text = note(t("common.loading"));
@@ -42,6 +83,9 @@ export function twoFactorRow(): HTMLElement {
           ? [button(t("twoFactor.newCodes"), () => showNewCodesDialog(reload)), button(t("twoFactor.turnOff"), () => showTurnOffDialog(reload), true)]
           : [button(t("twoFactor.turnOn"), () => showTurnOnDialog(reload))]),
       );
+      const kept = keptKey();
+      if (on) forgetKey();
+      else if (kept && buttons.isConnected) resumeTurnOn(kept, reload);
     } catch (err) {
       text.textContent = errorMessage(err);
     }
@@ -114,13 +158,27 @@ function showTurnOnDialog(done: () => void): void {
     d.error,
     h("div", { class: "dialog-actions" }, d.cancel(), d.submit(t("twoFactor.continue"))),
   );
-  d.onSubmit(async () => showKey(d, await api<{ key: string; uri: string }>("POST", "/api/auth/totp", identity.body())), identity.failed);
+  d.onSubmit(async () => {
+    const key = await api<NewKey>("POST", "/api/auth/totp", identity.body());
+    keepKey(key);
+    showKey(d, key);
+  }, identity.failed);
   d.dialog.showModal();
   identity.focus();
 }
 
+/** The dialog again, at the key, after the page was reloaded. */
+function resumeTurnOn(key: NewKey, done: () => void): void {
+  const d = openDialog(done);
+  if (!d) return;
+  showKey(d, key);
+  d.dialog.showModal();
+  d.form.querySelector<HTMLInputElement>("input[name=code]")?.focus();
+}
+
 /** The key, three ways, and the field for its first code. */
-function showKey(d: Dialog, { key, uri }: { key: string; uri: string }): void {
+function showKey(d: Dialog, { key, uri }: NewKey): void {
+  d.dialog.addEventListener("close", forgetKey);
   const qr = h("div", { class: "invitation-qr" });
   void qrCode(uri, t("twoFactor.qrLabel")).then(
     (svg) => qr.replaceChildren(svg),
@@ -144,11 +202,16 @@ function showKey(d: Dialog, { key, uri }: { key: string; uri: string }): void {
   d.onSubmit(
     async () => {
       const { recoveryCodes } = await api<{ recoveryCodes: string[] }>("POST", "/api/auth/totp/confirm", { code: code.input.value });
+      forgetKey();
       setTwoFactor(true);
       showToast(t("twoFactor.turnedOn"));
       showRecoveryCodes(d, recoveryCodes);
     },
-    () => code.input.select(),
+    (err) => {
+      // The server no longer waits for this key: a reload must not offer it again.
+      if (err instanceof ApiError && err.status === 409) forgetKey();
+      code.input.select();
+    },
   );
   code.input.focus({ preventScroll: true });
 }
