@@ -9,6 +9,7 @@
  * Default and Journal are always listed, and can be edited, but neither renamed nor deleted:
  * Reset puts their built-in text back instead (the server refuses the rest too: notes.ts).
  */
+import { clearSavedTick, showSavedTick } from "./saved-tick";
 import { t } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage } from "./api";
@@ -279,7 +280,11 @@ export function templateView(ctx: ViewContext): View {
 
   function showState(state: SaveState): void {
     const label = STATUS_LABEL[state]?.();
+    // Saved just now: a tick for a moment. Not when the editor opens, or a change was undone unsaved.
+    const justSaved = state === "saved" && action.dataset.state === "saving";
+    clearSavedTick(action);
     action.dataset.state = state;
+    if (justSaved) showSavedTick(action, () => (action.dataset.state = "saved"));
     action.replaceChildren(...(label ? [h("span", { class: "save-label" }, label)] : []), icon(DONE_ICON));
     action.title = state === "saved" ? t("note.done") : t("save.doneState", { state: STATUS[state]() });
     action.setAttribute("aria-label", action.title);
@@ -501,6 +506,7 @@ export function templateView(ctx: ViewContext): View {
           keepTemplatesOffline(true);
         });
       }
+      clearSavedTick(action);
       editor?.destroy();
       toolbar?.destroy();
     },

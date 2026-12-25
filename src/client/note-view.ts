@@ -37,10 +37,11 @@ import { localDate } from "../shared/values";
 import { articleSource, createToc, editorSource, headingAt, scrollToHeading, type Toc } from "./toc";
 import { drawListWidget, fillWidgets } from "./widget-view";
 import { redrawListBlock } from "./list-view";
+import { clearSavedTick, showSavedTick } from "./saved-tick";
 import { createNumbered, editingNotes, onDraftsSent, sendDrafts } from "./draft-sync";
 import { EditEntry } from "./edit-entry";
 import { lockNote, notesEdited } from "./edit-lock";
-import { loadListOutbox, onListSync, onListWaiting, queuedListOps, queueListOp, whenListOpsSent, withQueuedListOps, type ListSync } from "./list-outbox";
+import { listOpsWaiting, loadListOutbox, onListQueue, onListSync, onListWaiting, queuedListOps, queueListOp, whenListOpsSent, withQueuedListOps, type ListSync } from "./list-outbox";
 import { applyListOp, type ListOp, type ListOpResult } from "../shared/list-block";
 import { createParser, type Parser } from "../shared/markdown-parse";
 import { keptWidgetsLoaded, loadKeptWidgets } from "./widget-cache";
@@ -328,6 +329,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     action.title = kind === "edit" ? t("note.edit") : t("note.done");
     // What the button does, whatever its label says (the language, the save state).
     action.dataset.mode = kind;
+    clearSavedTick(action);
     delete action.dataset.state;
     status.textContent = "";
     action.onclick =
@@ -335,6 +337,26 @@ export function noteView(path: string, ctx: ViewContext): View {
         ? // After the list changes on their way (changeList): the editor starts from the version they make.
           () => void whenListOpsSent(path).then(() => edit(note?.content ?? blank, note?.version ?? null, note?.content ?? blank))
         : () => void done();
+    if (kind === "edit") showListState();
+  }
+
+  /**
+   * The list changes made in view mode (changeList), on the Edit button as an editor's on Done: a
+   * dot while any is not saved yet, then a tick for a moment once all are (`saved`). Only the
+   * tick is read out, so ticking many items in a row is not noisy.
+   */
+  function showListState(saved = false): void {
+    if (closed || action.dataset.mode !== "edit") return;
+    clearSavedTick(action);
+    const count = queuedListOps(path);
+    const waiting = listOpsWaiting(path);
+    const state = count ? (waiting ? t("list.waiting", { count: waiting }) : t("save.saving")) : saved ? t("save.saved") : null;
+    if (count) action.dataset.state = "saving";
+    else if (saved) showSavedTick(action, () => showListState());
+    else delete action.dataset.state;
+    action.title = state ? t("save.editState", { state }) : t("note.edit");
+    action.setAttribute("aria-label", action.title);
+    status.textContent = !count && state ? state : "";
   }
 
   function message(text: string, buttons: [string, () => void][] = [], kind: "notice" | "error" = "notice"): void {
@@ -1236,7 +1258,10 @@ export function noteView(path: string, ctx: ViewContext): View {
    * note as the server has it. What could not be made is said by main.ts, on any screen.
    */
   function listSynced(sync: ListSync): void {
-    if (sync.path !== path || closed || editor || !answered) return;
+    if (sync.path !== path || closed) return;
+    // All made: the tick; one refused or not made is said in a banner instead.
+    showListState(!sync.error && !sync.notMade.length);
+    if (editor || !answered) return;
     if (!sync.note) return void reloadNote();
     if (queuedListOps(path) > 0) return;
     const shown = note?.content;
@@ -1258,7 +1283,14 @@ export function noteView(path: string, ctx: ViewContext): View {
     banner.replaceChildren();
     void reloadNote();
   });
-  const stopListWaiting = onListWaiting(redrawLists);
+  const stopListWaiting = onListWaiting(() => {
+    redrawLists();
+    showListState();
+  });
+  const stopListQueue = onListQueue(() => {
+    // None left: listSynced has said how it went, unless another tab sent them.
+    if (queuedListOps(path) > 0 || action.dataset.state === "saving") showListState();
+  });
 
   /** The note drawn again where the reader is. */
   function redraw(): void {
@@ -1597,11 +1629,15 @@ export function noteView(path: string, ctx: ViewContext): View {
   /** The dialog shown when Done cannot save; closed by itself if a retry saves meanwhile. */
   let unsavedDialog: HTMLDialogElement | null = null;
 
-  /** The save state, on the Done button: a dot while saving, a short label when not saved. */
+  /** The save state, on the Done button: a dot while saving, a tick for a moment once saved, a short label when not. */
   function showState(state: SaveState): void {
     markAttach();
     const label = STATUS_LABEL[state]?.();
+    // Saved just now: a tick for a moment. Not when the editor opens, or a change was undone unsaved.
+    const justSaved = state === "saved" && action.dataset.state === "saving";
+    clearSavedTick(action);
     action.dataset.state = state;
+    if (justSaved) showSavedTick(action, () => (action.dataset.state = "saved"));
     action.replaceChildren(...(label ? [h("span", { class: "save-label" }, label)] : []), icon(DONE_ICON));
     action.title = state === "saved" ? t("note.done") : t("save.doneState", { state: STATUS[state]() });
     action.setAttribute("aria-label", action.title);
@@ -2156,6 +2192,8 @@ export function noteView(path: string, ctx: ViewContext): View {
       entry.dispose();
       stopListSync();
       stopListWaiting();
+      stopListQueue();
+      clearSavedTick(action);
       stopDraftsSent();
       clearInterval(checkTimer);
       clearTimeout(idleTimer);

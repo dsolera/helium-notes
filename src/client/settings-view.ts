@@ -74,8 +74,10 @@ interface Row<K extends ConfigKey = ConfigKey> {
   /** The line under the label: its hint, replaced by an error, with Reset when it applies. */
   note: HTMLElement;
   hint: (Node | string)[];
-  /** Where "Saved" shows for a moment. */
+  /** Where "Saving…" shows, then "Saved" for a moment (showMark). */
   saved: HTMLElement;
+  /** Its changes not answered yet. */
+  saving?: number;
   fill: (value: ConfigValues[K]) => void;
   /** The value typed and not saved yet (a field still focused), to save before leaving. */
   pending?: () => ConfigValues[K] | undefined;
@@ -102,6 +104,25 @@ function rowFrame(label: string, labelFor: string | null, control: Node | null, 
   return { el, note, saved };
 }
 
+/** "Saving…" shows only for a save that takes this long, so a quick one does not flicker. */
+const SAVING_DELAY_MS = 200;
+const SAVED_MS = 1500;
+const markTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+
+/** By an option's label: "Saving…" (soon, unless answered before), "Saved" for a moment, or nothing. */
+function showMark(el: HTMLElement, mark: "saving" | "saved" | null): void {
+  clearTimeout(markTimers.get(el));
+  const write = (text: string) => {
+    el.textContent = text;
+    el.classList.toggle("shown", text !== "");
+  };
+  if (mark === "saving") markTimers.set(el, setTimeout(() => write(t("save.saving")), SAVING_DELAY_MS));
+  else if (mark === "saved") {
+    write(t("settings.saved"));
+    markTimers.set(el, setTimeout(() => write(""), SAVED_MS));
+  } else write("");
+}
+
 export function settingsView(): View {
   let state: ConfigState | null = null;
   const message = h("p", { class: "error", role: "alert" });
@@ -110,14 +131,23 @@ export function settingsView(): View {
   let saving = Promise.resolve();
 
   function save<K extends ConfigKey>(key: K, value: ConfigValues[K]): void {
-    saving = saving.then(() => saveNow(key, value));
+    const row = rows.find((r) => r.key === key)!;
+    row.saving = (row.saving ?? 0) + 1;
+    showMark(row.saved, "saving");
+    saving = saving
+      .then(() => saveNow(key, value))
+      .then((saved) => {
+        // Not saved (an error says why) or nothing to save; one more of its changes keeps "Saving…".
+        if (--row.saving! === 0 && !saved) showMark(row.saved, null);
+      });
   }
 
-  async function saveNow<K extends ConfigKey>(key: K, value: ConfigValues[K], retry = true): Promise<void> {
-    if (!state || state.error) return;
+  /** Whether it was saved. */
+  async function saveNow<K extends ConfigKey>(key: K, value: ConfigValues[K], retry = true): Promise<boolean> {
+    if (!state || state.error) return false;
     const row = rows.find((r) => r.key === key)!;
     const option = state.options[key];
-    if (same(value, option.value) && !option.invalid) return;
+    if (same(value, option.value) && !option.invalid) return false;
     const isDefault = same(value, configOption(key).default);
     try {
       const next = await api<ConfigState>("PATCH", "/api/config", {
@@ -126,12 +156,13 @@ export function settingsView(): View {
         reset: isDefault ? [key] : [],
       });
       show(next, key);
-      flashSaved(row);
+      if (row.saving === 1) showMark(row.saved, "saved");
       if (key === "appearance.palette") setPalette(next.options["appearance.palette"].value);
       if (key === "appearance.font") setFont(next.options["appearance.font"].value);
-      if (key === "appearance.language" && (await setLanguageChoice(next.options["appearance.language"].value))) return void location.reload();
+      if (key === "appearance.language" && (await setLanguageChoice(next.options["appearance.language"].value))) location.reload();
       if (key === "appearance.dates" || key === "appearance.numbers") setFormatChoice(next.options["appearance.dates"].value, next.options["appearance.numbers"].value);
       if (key === "journal.folder") void journalInfo();
+      return true;
     } catch (err) {
       if (err instanceof ApiError && err.code === "config_changed") {
         const now = err.data.state as ConfigState;
@@ -151,16 +182,8 @@ export function settingsView(): View {
       } else {
         showNote(row, errorMessage(err), true);
       }
+      return false;
     }
-  }
-
-  function flashSaved(row: Row): void {
-    row.saved.textContent = t("settings.saved");
-    row.saved.classList.add("shown");
-    setTimeout(() => {
-      row.saved.classList.remove("shown");
-      row.saved.textContent = "";
-    }, 1500);
   }
 
   /** The line under a row's label: its hint, or an error in its place, and Reset when it applies. */
@@ -315,12 +338,7 @@ export function settingsView(): View {
         id,
         onchange: () => {
           setTextSize(select.value as TextSize);
-          frame.saved.textContent = t("settings.saved");
-          frame.saved.classList.add("shown");
-          setTimeout(() => {
-            frame.saved.classList.remove("shown");
-            frame.saved.textContent = "";
-          }, 1500);
+          showMark(frame.saved, "saved");
         },
       },
       ...TEXT_SIZES.map((size) => h("option", { value: size }, textSizeName(size))),

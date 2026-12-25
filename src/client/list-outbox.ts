@@ -74,6 +74,7 @@ let retry: ReturnType<typeof setTimeout> | null = null;
 const editId = "list-" + randomId().slice(0, 10);
 const synced = new Set<(sync: ListSync) => void>();
 const waiting = new Set<() => void>();
+const queued = new Set<() => void>();
 let store: OutboxStore | null = null;
 let loaded: Promise<void> | null = null;
 
@@ -125,6 +126,7 @@ async function readStored(): Promise<void> {
 export async function queueListOp(path: string, block: number, fence: string, op: ListOp, now = Date.now()): Promise<void> {
   const entry: QueuedListOp = { id: randomId(), path, block, fence, op, queued: now };
   queue.push(entry);
+  queued.forEach((fn) => fn());
   try {
     entry.seq = await outbox().add(entry);
   } catch {
@@ -174,6 +176,15 @@ export function onListWaiting(listener: () => void): () => void {
   return () => waiting.delete(listener);
 }
 
+/**
+ * Called when a change is made, and when none is left (queuedListOps tells), whoever sent them:
+ * for showing that a note's changes are being saved.
+ */
+export function onListQueue(listener: () => void): () => void {
+  queued.add(listener);
+  return () => queued.delete(listener);
+}
+
 function setStalled(value: boolean): void {
   if (retry) clearTimeout(retry);
   retry = value && queue.length ? setTimeout(() => void sendListOps(), RETRY_MS) : null;
@@ -216,7 +227,10 @@ async function drain(): Promise<void> {
     // As stored: another tab may have sent some, or added its own.
     await readStored();
     const first = queue[0];
-    if (!first) return setStalled(false);
+    if (!first) {
+      setStalled(false);
+      return queued.forEach((fn) => fn());
+    }
     const batch: QueuedListOp[] = [];
     for (const e of queue) {
       if (e.path !== first.path || batch.length === BATCH) break;

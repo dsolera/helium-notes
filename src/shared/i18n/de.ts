@@ -185,6 +185,7 @@ const de: Translation = {
   "save.offlineShort": "Offline",
   "save.notSaved": "Nicht gespeichert",
   "save.doneState": "Fertig. {state}",
+  "save.editState": "Bearbeiten. {state}",
   "save.merged": "Mit den anderswo gemachten Änderungen zusammengeführt",
   "note.edit": "Bearbeiten",
   "note.done": "Fertig",

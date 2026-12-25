@@ -5,6 +5,7 @@ import { createParser } from "../shared/markdown-parse";
 import {
   listOpsWaiting,
   memoryOutbox,
+  onListQueue,
   onListSync,
   queuedListOps,
   queueListOp,
@@ -90,6 +91,22 @@ describe("the outbox", () => {
     server.bodies = [];
     await realFetchLike(again);
     expect(server.content).toBe(drawn);
+  });
+
+  test("the note view hears of a change at once, and when none is left", async () => {
+    const server = fakeServer();
+    server.down = true;
+    const counts: number[] = [];
+    const off = onListQueue(() => counts.push(queuedListOps("Shop")));
+    const kept = queueListOp("Shop", 0, "list", { op: "check", item: 0, text: "Milk" });
+    expect(counts).toEqual([1]);
+    await kept;
+    await sendListOps();
+    expect(counts).toEqual([1]);
+    server.down = false;
+    await sendListOps();
+    off();
+    expect(counts).toEqual([1, 0]);
   });
 
   test("what could not be made is told, but not a removal of an item already gone", async () => {

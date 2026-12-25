@@ -189,6 +189,7 @@ const en = {
   "save.offlineShort": "Offline",
   "save.notSaved": "Not saved",
   "save.doneState": "Done. {state}",
+  "save.editState": "Edit. {state}",
   "save.merged": "Merged with changes made elsewhere",
   "note.edit": "Edit",
   "note.done": "Done",
