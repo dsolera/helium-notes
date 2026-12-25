@@ -4658,6 +4658,9 @@ button.icon-only {
 .markdown .widget .widget-task > a {
   flex: 1;
   min-width: 0;
+  /* The first line's middle at 22px, as the checkbox's: one line is centred in the 44px row. */
+  justify-content: flex-start;
+  padding-top: calc(22px - 0.75em);
 }
 
 .markdown .widget .widget-task.done .task-text {
@@ -4665,11 +4668,15 @@ button.icon-only {
   text-decoration: line-through;
 }
 
-/* The checkbox, drawn like the task checkboxes in notes, centred in a 44px square. */
+/*
+ * The checkbox, drawn like the task checkboxes in notes, centred in a 44px square; in a taller
+ * row it stays level with the text's first line, its label covering the whole height.
+ */
 .markdown .widget .widget-box {
   display: flex;
   flex: none;
-  align-items: center;
+  align-items: flex-start;
+  padding-top: calc(22px - 0.4375em * var(--box-scale));
   justify-content: center;
   width: 44px;
   /* The checkbox (0.875em, scaled, centred) starts at the text's left edge. */
@@ -4740,7 +4747,9 @@ button.icon-only {
   min-height: 40px;
 }
 
+/* Level with the first line, its middle at 20px in these lower rows. */
 .markdown .list-widget .list-item > .widget-box {
+  padding-top: calc(20px - 0.4375em * var(--box-scale));
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -4748,7 +4757,9 @@ button.icon-only {
   display: flex;
   flex: 1;
   min-width: 0;
-  align-items: center;
+  align-items: flex-start;
+  /* One line (1.5em) fills the row's 40px; more lines keep the same space above and below. */
+  padding-block: calc(20px - 0.75em);
   cursor: text;
   -webkit-tap-highlight-color: transparent;
 }
@@ -4845,7 +4856,10 @@ button.icon-only {
 
 .markdown .list-widget .list-remove {
   flex: none;
+  align-self: flex-start;
   width: 44px;
+  /* Not the 44px of other buttons, which would make every row that tall. */
+  min-height: 40px;
   padding: 0;
   border: none;
   background: none;
@@ -6357,6 +6371,14 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   /* List blocks' rows as tight as a list's: touch targets are of no use on paper. */
   .markdown .list-widget .list-item {
     min-height: 0;
+  }
+
+  .markdown .list-widget .list-text {
+    padding-block: 0;
+  }
+
+  .markdown .list-widget .list-item > .widget-box {
+    padding-top: calc(0.75em - 0.4375em * var(--box-scale));
   }
 
   .fold-row {
