@@ -107,5 +107,5 @@ jobs:
           user: ${{ github.repository_owner }}
           type: container
           names: helium-notes
-          semver-pattern: "<0.128.0"
+          semver-pattern: "<0.136.0"
           keep: 0
