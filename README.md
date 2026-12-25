@@ -17,7 +17,7 @@ The full specification is [docs/requirements.md](docs/requirements.md); why thin
 
 ## Run Helium Notes
 
-Helium Notes runs from its published image, `ghcr.io/dsolera/helium-notes`, for linux/amd64 and linux/arm64 (Docker picks the one the host needs): `latest` is the newest release, and each release also has its version as a tag (`0.137.2`; the [releases](https://github.com/dsolera/helium-notes/releases) list what each one changed). Nothing needs building or cloning. It runs with plain Docker (`docker run`), or with Docker Compose if you prefer the settings in a file: both are supported and run the same container. Put a reverse proxy with HTTPS in front of it ([Behind a reverse proxy](#behind-a-reverse-proxy)): the installable app, offline use and notifications work only over HTTPS.
+Helium Notes runs from its published image, `ghcr.io/dsolera/helium-notes`, for linux/amd64 and linux/arm64 (Docker picks the one the host needs): `latest` is the newest release, and each release also has its version as a tag (the [releases](https://github.com/dsolera/helium-notes/releases) list what each one changed). Nothing needs building or cloning. It runs with plain Docker (`docker run`), or with Docker Compose if you prefer the settings in a file: both are supported and run the same container. Put a reverse proxy with HTTPS in front of it ([Behind a reverse proxy](#behind-a-reverse-proxy)): the installable app, offline use and notifications work only over HTTPS.
 
 ### First run
 
@@ -73,7 +73,7 @@ docker compose -f compose.image.yaml pull
 docker compose -f compose.image.yaml up -d
 ```
 
-To update only when you choose, run a version instead of `latest`: `ghcr.io/dsolera/helium-notes:0.137.2` in the `docker run` command, or `HELIUM_IMAGE=ghcr.io/dsolera/helium-notes:0.137.2` in `.env`. Change it to update; going back to an earlier version works the same way, with the data folder from the backup made before the update (a newer version may have changed what it keeps there).
+To update only when you choose, run a version instead of `latest`: `ghcr.io/dsolera/helium-notes:<version>` in the `docker run` command, or `HELIUM_IMAGE=ghcr.io/dsolera/helium-notes:<version>` in `.env`, with a number from the [releases](https://github.com/dsolera/helium-notes/releases) without its `v` (the images of old ones are deleted). Change it to update; going back to an earlier version works the same way, with the data folder from the backup made before the update (a newer version may have changed what it keeps there).
 
 ### Password and search index
 
