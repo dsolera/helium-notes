@@ -422,6 +422,10 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * **In an emergency**, with both the app and the recovery codes lost, `helium-notes disable-2fa` run inside the container turns it off; the password, sessions and tokens stay. `reset-password` turns it off too.
     * The key and the hashes of the recovery codes are kept in `/data/.auth/totp`, never in the ZIP download. If that file is there but cannot be read, no code is accepted and the log says what to do: login never falls back to the password alone.
     * Not in a public demo (56): nothing of it is shown, and the server refuses its routes.
+59. **Finding a setting**, on the Settings and Account pages: a button in the top bar, at the title's right, turns the title into a field, already focused. As it is typed in, only the page's rows that match stay, under their groups and still working, then those of the other page as links, which open it at the setting, highlighted for a moment.
+    * A setting is found by its name, explanation, choices, group and other words for it ("dark" for the palette, "2fa" for two-factor login), in the interface's language, whatever the case, accents and order of the words.
+    * The same button (×), Escape and the browser's Back close it: the whole page is back, scrolled where it was. Ctrl+F opens it too; pressed again in the field, the browser's own find.
+    * Search in the toolbar, and `/`, search the notes there as on every page. A demo (56) finds only its Settings page.
 
 ## Technical requirements
 

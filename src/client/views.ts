@@ -7,6 +7,7 @@ import { icon } from "./header";
 import { formatDate, formatSize } from "../shared/format";
 import { group, linkRow, note, row } from "./rows";
 import { STORAGE_PAGE, type StorageUsage } from "./storage-view";
+import { settingsFind } from "./settings-find";
 import { tokensSection } from "./tokens-view";
 import { type CodeField, codeField, isTwoFactor, setTwoFactor } from "./identity";
 import { twoFactorRow } from "./two-factor";
@@ -295,20 +296,30 @@ export function accountView(ctx: ViewContext): View {
     }),
   );
 
-  void load();
   const devicesGroup = group(t("account.devices"), [], endOthers);
   devicesGroup.querySelector(".settings-rows")!.replaceWith(devices);
+  /** With its id for finding it (settings-index.ts). */
+  const found = (id: string, el: HTMLElement) => {
+    el.dataset.setting = id;
+    return el;
+  };
   const content = h(
     "div",
     { class: "settings account" },
     h("p", { class: "settings-intro" }, t("account.intro")),
     message,
-    devicesGroup,
-    group(t("account.login"), [row(t("password.password"), note(t("account.passwordHint")), changePassword), twoFactorRow()]),
-    tokensSection(),
-    group(t("account.data"), [storageRow()]),
+    found("devices", devicesGroup),
+    group(t("account.login"), [
+      found("password", row(t("password.password"), note(t("account.passwordHint")), changePassword)),
+      found("two-factor", twoFactorRow()),
+    ]),
+    found("tokens", tokensSection()),
+    group(t("account.data"), [found("storage", storageRow())]),
   );
-  return { title: t("menu.account"), content };
+  const find = settingsFind("account", content);
+  // Once the devices are listed, above the rest: what is shown then stays where it is.
+  void load().then(find.ready);
+  return { title: t("menu.account"), content, actions: find.actions, onPop: find.onPop, dispose: find.dispose };
 }
 
 /**

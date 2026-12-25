@@ -7,6 +7,8 @@
  * Browsers skip, on Back, entries a page added with no tap or key on the entry before. An editor
  * opened by itself (New note, Today) therefore adds its entry at the first tap or key in it; until
  * then Back returns to the page before, as nothing was done.
+ *
+ * "Find a setting" (settings-find.ts) uses it too: its field open is such a step.
  */
 
 /** How long to wait for the browser to go back over the entry, should it never say so. */

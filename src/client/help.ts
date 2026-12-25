@@ -134,6 +134,7 @@ const KEYS: Row[] = [
   ["g h", "help.keys6"],
   ["g j", "help.keys7"],
   ["g s", "help.keys8"],
+  ["Ctrl+F", "help.keys9"],
 ];
 
 /** While editing (editor.ts). */

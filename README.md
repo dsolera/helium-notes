@@ -627,6 +627,8 @@ Installed on Android from Chrome (or another Chromium browser: Edge, Samsung Int
 
 ### Account and devices
 
+**Finding a setting.** On the Settings and Account pages, the button at the title's right (or Ctrl+F) opens a field: type a word, such as "dark", "backup" or "2fa", and only the settings that match stay, ready to change; those on the other page are listed under them, a tap away. ×, Escape or Back brings the whole page back. The magnifier in the toolbar still searches your notes.
+
 **Account** in the menu lists the devices logged in (each phone, computer and installed app has its own session): when each logged in, was last used and from which address. End any one of them, or all but this one, for example after losing a phone. The devices that get notifications of tasks due say so (they are turned on in Settings). The password is changed there too, which logs out the other devices. At the bottom, **Storage** (with the space used in all) opens a page of its own, not in the menu as it is rarely needed; Settings links to it too, under History and bin. It shows the space used in the data folder: notes, attachments, history, bin, everything else (index, templates, settings, sessions) and the total, and downloads the whole folder as a ZIP file; tick **Include history** and **Include the bin** to add those two (both unticked whenever the page opens). A **storage limit** can be set in `config.yaml` only (not in Settings, which cannot change it): past it, files are no longer attached (in the editor, shared to the app or through the REST API), while notes are still created, edited, versioned and imported, so nothing written is lost; it counts the whole data folder, as the total on this page, and emptying the bin or deleting files frees space. When set, this page shows it below the total with the share used, and an alert at the top once it is reached.
 
 ```yaml
@@ -671,7 +673,7 @@ Where your password is asked again (making a token, allowing an app, sharing a f
 
 ### Keyboard shortcuts
 
-With a keyboard: `/` search, `n` new note, `e` edit, `t` today's journal entry, `g h`, `g j`, `g s` go to Home, the journal and search, `?` Help. While editing: Ctrl+Enter or Escape for Done, Ctrl+S to save now, Ctrl+B, Ctrl+I, Ctrl+E and Ctrl+Shift+X for bold, italic, code and strikethrough, Ctrl+K for a link, Ctrl+F to find and replace (⌘ on a Mac). The **Help** dialog, at the bottom of the menu, lists them with a summary of the syntax.
+With a keyboard: `/` search, `n` new note, `e` edit, `t` today's journal entry, `g h`, `g j`, `g s` go to Home, the journal and search, `?` Help. On the Settings and Account pages, Ctrl+F finds a setting. While editing: Ctrl+Enter or Escape for Done, Ctrl+S to save now, Ctrl+B, Ctrl+I, Ctrl+E and Ctrl+Shift+X for bold, italic, code and strikethrough, Ctrl+K for a link, Ctrl+F to find and replace (⌘ on a Mac). The **Help** dialog, at the bottom of the menu, lists them with a summary of the syntax.
 
 ## Development
 

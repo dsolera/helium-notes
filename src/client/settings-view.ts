@@ -14,6 +14,7 @@
  * and Appearance this device's text size (appearance.ts), which are not options of the file: they
  * work even when it cannot be read.
  */
+import { settingsFind } from "./settings-find";
 import { t, tNodes } from "../shared/i18n";
 import { formatDate, formatNumber, withFormats } from "../shared/format";
 import { baseLanguage, LANGUAGE_NAMES, LANGUAGES, type Language } from "../shared/i18n/languages";
@@ -346,6 +347,7 @@ export function settingsView(): View {
     select.value = savedTextSize();
     const frame = rowFrame(t("settings.textSize"), id, select);
     frame.note.textContent = t("settings.textSizeHint");
+    frame.el.dataset.setting = "text-size";
     return frame.el;
   }
 
@@ -816,6 +818,7 @@ export function settingsView(): View {
   const maxAge = numberRow("history.max-age", t("settings.daysUnit"), t("settings.maxAgeHint"), 1, 36500);
   const keepDays = numberRow("bin.keep-days", t("settings.daysUnit"), t("settings.keepDaysHint"), 1, 36500);
   rows.push(...([palette, font, language, dates, numbers, notifications, remind, journal, diagrams, math, maps, ignore, mcp, rest, sharing, instance, interval, maxAge, keepDays] as Row[]));
+  for (const row of rows) row.el.dataset.setting = row.key;
 
   /** A group of rows; `demo: false` hides it in a demo (client/demo.ts), which has no use for it. */
   const group = (title: string, ...items: (HTMLElement | { demo: false })[]) => {
@@ -828,7 +831,12 @@ export function settingsView(): View {
       h("div", { class: "settings-rows" }, ...items.filter((i): i is HTMLElement => i instanceof HTMLElement)),
     );
   };
-  const storageLink = linkRow(STORAGE_PAGE, t("settings.downloadOrImport"), h("span", { class: "settings-note" }, t("settings.downloadOrImportHint")));
+  /** A row that is not one of the options, found by its id (settings-index.ts). */
+  const found = (id: string, el: HTMLElement) => {
+    el.dataset.setting = id;
+    return el;
+  };
+  const storageLink = found("download", linkRow(STORAGE_PAGE, t("settings.downloadOrImport"), h("span", { class: "settings-note" }, t("settings.downloadOrImportHint"))));
   storageLink.classList.add("not-in-demo");
 
   const page = h(
@@ -837,8 +845,8 @@ export function settingsView(): View {
     message,
     isDemo() && messageBanner("notice", t("demo.settingsLocked"), { role: "note" }),
     group(t("settings.groupAppearance"), palette.el, font.el, textSizeRow(), language.el, dates.el, numbers.el),
-    group(t("settings.groupNotifications"), { demo: false }, notifications.el, remind.el, ...device.rows),
-    group(t("settings.groupNotes"), templatesRow(), journal.el, diagrams.el, math.el),
+    group(t("settings.groupNotifications"), { demo: false }, notifications.el, remind.el, ...device.rows.map((el, i) => found(i ? "push-send" : "push", el))),
+    group(t("settings.groupNotes"), found("templates", templatesRow()), journal.el, diagrams.el, math.el),
     group(t("settings.groupLocations"), maps.el),
     group(t("settings.groupFiles"), ignore.el),
     group(
@@ -854,12 +862,13 @@ export function settingsView(): View {
       { demo: false },
       sharing.el,
       instance.el,
-      linkRow(SHARES_PAGE, t("shares.title"), h("span", { class: "settings-note" }, t("settings.sharesHint"))),
+      found("shares", linkRow(SHARES_PAGE, t("shares.title"), h("span", { class: "settings-note" }, t("settings.sharesHint")))),
     ),
   );
 
   const loading = h("p", { class: "muted" }, t("common.loading"));
   const content = h("div", { class: "settings-page" }, loading);
+  const find = settingsFind("settings", content);
   void api<ConfigState>("GET", "/api/config").then(
     (s) => {
       content.replaceChildren(page);
@@ -867,6 +876,7 @@ export function settingsView(): View {
       setPalette(s.options["appearance.palette"].value);
       setFont(s.options["appearance.font"].value);
       setFormatChoice(s.options["appearance.dates"].value, s.options["appearance.numbers"].value);
+      find.ready();
     },
     (err) => (loading.textContent = errorMessage(err)),
   );
@@ -878,5 +888,9 @@ export function settingsView(): View {
       if (value !== undefined) save(row.key, value as never);
     }
   };
-  return { title: t("menu.settings"), content, dispose: savePending, onHide: savePending };
+  const dispose = () => {
+    savePending();
+    find.dispose();
+  };
+  return { title: t("menu.settings"), content, actions: find.actions, onPop: find.onPop, dispose, onHide: savePending };
 }
