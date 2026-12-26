@@ -43,6 +43,8 @@ When it is fine, add it here with the reason, so that the next check does not lo
 |---|---|---|---|
 | `@codemirror/language-data` | `ARCHIVED` | CodeMirror moved from GitHub to code.haverbeke.berlin, as the archived README says; its other packages are released from there | 2026-12-23 |
 | `jsqr` | `QUIET` | Abandoned (last release and commit in 2021), but kept: no known vulnerability, no dependencies, runs only in the browser, on pixels, where the browser's own QR reader is missing or finds nothing. Its open bug with version 23 codes (cozmo/jsQR#251) did not show on clean codes of all 40 versions. **Re-assess from 2027-02-23** (two months, not six); alternatives: `qr`, `barcode-detector` | 2026-12-23 |
+| `@iconify/types` | `QUIET` | Type definitions only (a development dependency, nothing of it runs), and finished: the icon data's format has not changed | 2026-12-26 |
+| `@types/web-push` | `QUIET` | Type definitions only (a development dependency, nothing of it runs). Still needed: `web-push` 4.0.0 ships no types of its own | 2026-12-26 |
 
 ## 3. Update
 

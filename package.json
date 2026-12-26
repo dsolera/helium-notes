@@ -1,6 +1,6 @@
 {
   "name": "helium-notes",
-  "version": "0.138.0",
+  "version": "0.138.1",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -32,7 +32,7 @@
     "@mermaid-js/plugin-icons": "13.0.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "dompurify": "^3.5.2",
-    "hono": "^5.0.5",
+    "hono": "^5.0.6",
     "jsqr": "^1.4.0",
     "markdown-it": "^15.2.1",
     "mathjs": "^15.3.0",
