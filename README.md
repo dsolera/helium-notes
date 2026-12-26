@@ -799,6 +799,8 @@ Old images are deleted at each release: those in the workflow's `semver-pattern`
 git tag v0.131.0 && git push origin v0.131.0
 ```
 
+With Claude Code, the `release` skill ([.claude/skills/release/SKILL.md](.claude/skills/release/SKILL.md)) does it when asked for a release: it checks that the version is ready, runs the tests, pushes `main` and the tag, and waits until the image and the GitHub release are out.
+
 The package is public, so pulling it needs no login. Were it made private (in its settings on GitHub), each host would log in once with a personal access token that has the `read:packages` scope: `docker login ghcr.io -u dsolera`.
 
 ### Local builds

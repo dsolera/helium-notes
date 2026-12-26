@@ -1,0 +1,75 @@
+---
+name: release
+description: Publishes a new release of Helium Notes - checks that the version is ready, tags it `v<version>`, pushes main and the tag, and follows the GitHub workflow until the image and the GitHub release are out. Use it when the user asks to release, publish, ship or tag a version, or to push a new image to the registry. Never on your own initiative - a finished feature or a commit is not a request to release - though a question such as "what would the next release contain?" can use its check.
+---
+
+# Release
+
+Pushing a tag `v<version>` that matches `package.json` makes GitHub build the image for both platforms, push it as `<version>` and `latest`, make the GitHub release and delete the retired images (`.github/workflows/image.yml`). Everybody who runs `latest` gets it at their next pull, so a tag is not taken back once pushed.
+
+The user's request to release covers pushing `main` and the tag. It does not cover committing pending changes, raising the version, retiring images or moving a tag: ask about those.
+
+The scripts run on the host, with only bash, git and curl. They change nothing, apart from fetching from `origin`.
+
+## 1. Check
+
+```bash
+.claude/skills/release/scripts/preflight.sh
+```
+
+It prints the version, the last release, the commits that would go out (their subjects become the release's notes, as written) and the images to be deleted, then `READY` or one `STOP` line per problem:
+
+| `STOP` | What to do |
+|---|---|
+| Not on `main`, or behind `origin/main` | Tell the user; do not merge or rebase on your own |
+| Uncommitted changes | Show them and ask: commit them first, or leave them out of the release |
+| The version is already tagged | With no commits since, there is nothing to release: say so. With commits that change the app, the version should have been raised: propose the number (CLAUDE.md, Versioning) and ask. With docs-only commits, they go out with the next release |
+| The version is lower than the last release's | A mistake in `package.json`: ask |
+
+Read the commit subjects too: they are public, and must hold no details of anyone's machines or notes.
+
+## 2. Verify
+
+The workflow builds the image but runs no tests, so they run here, on the commit to be released. Skip them only if they passed in this session on the very same files.
+
+```bash
+docker compose run --rm helium-notes bun run typecheck
+docker compose run --rm helium-notes bun run test
+```
+
+If the `Dockerfile` or the build changed since the last release, build the image as well, for the host's own platform (`uname -m`: `aarch64` is arm64, `x86_64` is amd64): `scripts/build-image.sh --platform <amd64|arm64>`.
+
+Anything that fails stops the release: report it.
+
+## 3. Tag and push
+
+```bash
+version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)
+git tag "v$version" && git push --atomic origin main "v$version"
+```
+
+A plain (lightweight) tag, as all the earlier ones. `--atomic` pushes both or neither. Name the tag: never `--tags`, which would push any other local tag, nor `--force`.
+
+If the push is refused, delete the local tag (`git tag -d "v$version"`), so that it does not pass for a release, and report why.
+
+## 4. Follow
+
+```bash
+.claude/skills/release/scripts/watch.sh "v$version"
+```
+
+It takes two to three minutes, so run it in the background. It waits for the workflow, then checks that the GitHub release exists and that the registry has the image, with `latest` pointing at it. It ends with `RELEASED` or `FAILED`, naming the jobs that failed; `UNKNOWN` means that GitHub could not be read (without an account it answers 60 requests an hour) or took too long: say so, give the link, and do not report the release as out.
+
+When a job failed, its log needs a GitHub account: give the user the link. By job:
+
+* **`build`:** nothing was published. A passing fault (network, registry): the user re-runs the failed jobs from the Actions tab. A fault in the code: fix it, raise the patch and release that version. Do not move or delete the pushed tag unless the user asks.
+* **`release`:** the image is out, without its GitHub release. Re-running the job makes it.
+* **`cleanup`:** the release is complete; only the old images are still there. The next release deletes them.
+
+## 5. Report
+
+Keep it short: the version, the link to the release, the image's name, what it contains in a line or two, and anything skipped or failed. Mention that hosts running the image get it when they pull it: this skill updates none.
+
+## Retiring old images
+
+Only when the user asks. Raise `semver-pattern` in `.github/workflows/image.yml` and the value quoted in `README.md` (Releases) in one commit before the tag: images it matches are deleted for good at the next release, and nobody can go back to them. Git tags and GitHub releases stay.
