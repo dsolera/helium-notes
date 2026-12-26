@@ -1,6 +1,6 @@
 ---
 name: release
-description: Publishes a new release of Helium Notes - checks that the version is ready, tags it `v<version>`, pushes main and the tag, and follows the GitHub workflow until the image and the GitHub release are out. Use it when the user asks to release, publish, ship or tag a version, or to push a new image to the registry. Never on your own initiative - a finished feature or a commit is not a request to release - though a question such as "what would the next release contain?" can use its check.
+description: Publishes a new release of Helium Notes - checks that the version is ready, tags it `v<version>`, pushes main and the tag, and follows the GitHub workflow until the image and the GitHub release are out, then alerts the user. Use it when the user asks to release, publish, ship or tag a version, or to push a new image to the registry. Never on your own initiative - a finished feature or a commit is not a request to release - though a question such as "what would the next release contain?" can use its check.
 ---
 
 # Release
@@ -52,13 +52,23 @@ A plain (lightweight) tag, as all the earlier ones. `--atomic` pushes both or ne
 
 If the push is refused, delete the local tag (`git tag -d "v$version"`), so that it does not pass for a release, and report why.
 
-## 4. Follow
+## 4. Wait for the build, then alert the user
 
 ```bash
 .claude/skills/release/scripts/watch.sh "v$version"
 ```
 
-It takes two to three minutes, so run it in the background. It waits for the workflow, then checks that the GitHub release exists and that the registry has the image, with `latest` pointing at it. It ends with `RELEASED` or `FAILED`, naming the jobs that failed; `UNKNOWN` means that GitHub could not be read (without an account it answers 60 requests an hour) or took too long: say so, give the link, and do not report the release as out.
+Always run it, in the background (`run_in_background`): the build takes two to three minutes, and the script gives up after about 15. Tell the user that the tag is pushed, that the image is being built and that an alert will follow, then end the turn: the script's end resumes the session. The release is not finished until it has ended and the alert is sent.
+
+It waits for the workflow, then checks that the GitHub release exists and that the registry has the image, with `latest` pointing at it. It ends with `RELEASED` or `FAILED`, naming the jobs that failed; `UNKNOWN` means that GitHub could not be read (without an account it answers 60 requests an hour) or took too long: say so, give the link, and do not report the release as out.
+
+**The alert:** as soon as the script ends, whatever the result, send one with the `PushNotification` tool (load it with ToolSearch if it is deferred): one line, under 200 characters, no Markdown, the result first. Asking for a release is asking for this alert, so send it even if the wait was short.
+
+* `RELEASED`: `Helium Notes 0.138.1 is ready: image published, latest updated`
+* `FAILED`: `Helium Notes 0.138.1 failed: build job, nothing published` (the job, and what is out or missing)
+* `UNKNOWN`: `Helium Notes 0.138.1: could not confirm the release, check GitHub Actions`
+
+The tool sends nothing when the user is at the terminal or has notifications off, and says so: that is no error, do not send it again. Without the tool, the report is the alert. Then report (step 5).
 
 When a job failed, its log needs a GitHub account: give the user the link. By job:
 
