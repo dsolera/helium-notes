@@ -42,7 +42,7 @@ A map of [README.md](../README.md): what each section documents, what must stay 
 | Appearance | Settings → Appearance: the palette (Slate, Grey, Paper; light or dark still per device in the menu; `appearance.palette`, the same on every device), the font (Argon, Neon, Fantasque, Maple; `appearance.font`, the same on every device), the language (`appearance.language`, a tag), dates and numbers (ISO or local, plain or local; `appearance.dates`, `appearance.numbers`, the same on every device; notes unchanged) and the text size (per device; iOS fields at Small) | Palettes, fonts, formats, the text size or the theme change |
 | Keyboard shortcuts | All shortcuts | A shortcut is added or changed |
 | Development | Dev server (Compose and `docker run`), `TZ` via `.env`, `HELIUM_DEV_HOSTS` behind an HTTPS proxy, `HELIUM_DEV_HMR=false` to test on a phone, dev `reset-password`/`disable-2fa`/`reindex`, sample notes and templates, typecheck and tests, the index benchmark | Dev setup or scripts change (also docs/dev-environment.md) |
-| Build the image | Production built on GitHub, local builds for trying the image; Releases: the workflow on a `v<version>` tag, both platforms to `ghcr.io/dsolera/helium-notes`, then a GitHub release for the tag (commits since the previous tag), old images deleted (the workflow's `semver-pattern`), the `release` skill, the package public (login if made private); Local builds: `build-image.sh` options and pruning, platforms, `copy-image.sh` with `.env.copy`, `docker load` and `HELIUM_IMAGE=helium-notes:latest` | Build or copy scripts, or the workflow, change |
+| Build the image | Production built on GitHub, local builds for trying the image; Releases: the workflow on a `v<version>` tag, both platforms to `ghcr.io/dsolera/helium-notes`, then a GitHub release for the tag (commits since the previous tag), old images deleted (the workflow's `semver-pattern`), the `release` skill, the public demo on Render redeployed (`deploy-demo.sh`, `.env.demo`), the package public (login if made private); Local builds: `build-image.sh` options and pruning, platforms, `copy-image.sh` with `.env.copy`, `docker load` and `HELIUM_IMAGE=helium-notes:latest` | Build or copy scripts, or the workflow, change |
 | Project layout | Top-level folders and files | A top-level folder or file is added |
 | License | MIT, copyright Dario Solera (`LICENSE`); the bundled Monaspace, Fantasque and Maple fonts (OFL), Font Awesome Free (CC BY 4.0 icons, OFL fonts, MIT code) and npm packages under their own licenses | The license or a bundled font, icon set or asset with its own license changes |
 
@@ -58,6 +58,7 @@ docker compose run --rm helium-notes bun scripts/bench-index.ts 5000
 mkdir -p data/notes && cp -r --update=none samples/notes/. data/notes/
 scripts/build-image.sh [--platform arm64] [--no-prune]
 scripts/copy-image.sh [--no-build] [--platform arm64]  # destination in .env.copy
+scripts/deploy-demo.sh [version]                       # the public demo on Render; settings in .env.demo
 ```
 
 In the running image: `/app/helium-notes reset-password`, `/app/helium-notes disable-2fa` and `/app/helium-notes reindex` (through `docker exec` or `docker compose exec`).
