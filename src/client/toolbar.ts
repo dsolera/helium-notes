@@ -114,8 +114,8 @@ const ACTIONS: Record<EditorAction, { name: PlainKey; label: Label; keys?: strin
 /**
  * The phone's buttons, in order. Eight fit on a phone, Undo last, at the screen's right edge,
  * with Redo just beyond it, half shown; the rest are reached by scrolling the toolbar sideways
- * (decisions.md). Find comes first after Redo, Help last. No strikethrough: rare on a phone. No
- * Move up and Move down either (Alt+↑/↓ on a computer): they made room for Icon.
+ * (decisions.md). Find comes first after Redo, Help last. No Move up and Move down (Alt+↑/↓ on a
+ * computer): they made room for Icon.
  */
 const PHONE: EditorAction[] = [
   "task",
@@ -134,6 +134,7 @@ const PHONE: EditorAction[] = [
   "outdent",
   "bold",
   "italic",
+  "strike",
   "highlight",
   "link",
   "quote",
