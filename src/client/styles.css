@@ -1231,20 +1231,23 @@ button.danger {
   box-sizing: border-box;
   width: calc(0.875em * var(--box-scale));
   height: calc(0.875em * var(--box-scale));
-  /* On the first line of the text, as in notes: its middle where a 0.875em box's is. */
-  margin-top: calc(0.75em - 0.4375em * var(--box-scale));
+  /*
+   * The row lines up baselines, and an empty box's is its bottom edge: moved down so that its
+   * middle is on the capitals' (--cap-middle), as in notes.
+   */
+  top: calc(0.4375em * var(--box-scale) - var(--cap-middle));
   background: var(--bg);
   border: 2px solid var(--muted);
   border-radius: 0.2em;
 }
 
-.task-box.checked {
+.task-box.done {
   background: var(--accent);
   border-color: var(--accent);
 }
 
 /* The tick: the same mask as the task checkboxes in notes. */
-.task-box.checked::before {
+.task-box.done::before {
   content: "";
   position: absolute;
   inset: 0;
