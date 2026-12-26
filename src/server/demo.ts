@@ -16,7 +16,7 @@
  * templates, history and bin emptied and the samples written again (resetDemo, from api.ts).
  *
  * Asked for by `demo.enabled` in config.yaml, or by the HELIUM_DEMO environment variable, for
- * hosts where the data folder cannot be prepared beforehand (Cloud Run, temporary storage): it
+ * hosts where the data folder cannot be prepared beforehand (temporary storage): it
  * writes `demo.enabled: true` into config.yaml, with the settings the samples use (DEMO_SETTINGS)
  * where the file does not set them, keeping its comments, and only on a folder a demo may take.
  *
