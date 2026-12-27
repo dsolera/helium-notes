@@ -2142,3 +2142,8 @@ The smaller findings, in 0.138.6:
 * **Restoring from the bin** looks up the user's choices by path in an object: a file named `constructor` seemed to have one, and replaced the file there unasked. Own keys only.
 * **The container** runs with `no_new_privs` (`setpriv --no-new-privs` in the entrypoint, with `--user` too), rather than a `security_opt` everyone would have to add to their own Compose file or `docker run`. Dropping capabilities was not added: the server has none once it is not root, and the entrypoint needs a few to give folders to `PUID:PGID`.
 * **The workflow's actions** are pinned to commits, and only the jobs that push or delete images may write packages. A pin does not follow new versions: the `dependency-check` skill looks at them.
+
+## Not in search engines (2026-12-27)
+
+* **`noindex` everywhere** (0.138.7, the user's request for the demo and the login page): a robots meta tag in `index.html`, the one page served at every address, and `X-Robots-Tag: noindex` on every answer of the API, where a demo's attachments are open to anyone. A tag rather than a header on the page: Bun serves it from its HTML bundle, which takes no headers. Not only in a demo: nobody wants their own notes' login page found by a search.
+* **No robots.txt:** one refusing crawlers would keep them from reading the tag, and an address linked from elsewhere could still be listed, without its text.

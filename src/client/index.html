@@ -15,6 +15,12 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'sha256-nlELbvW95eWvatQpAhYymifxR3GF7B66v1b/NYAK2Bo=' 'sha256-ES8VF47udzjVFFPh4RhgcgjUrADRd1Ef0GD9UagS2mY='; style-src 'self' 'unsafe-inline'; img-src * data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"
     />
+    <!--
+      Kept out of search engines, whatever the address: this page is the login page, the public demo
+      and every note. A robots.txt must not refuse crawlers instead: they would never read this.
+      The API's answers say the same in a header (src/server/api.ts).
+    -->
+    <meta name="robots" content="noindex" />
     <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1c1d1f" media="(prefers-color-scheme: dark)" />

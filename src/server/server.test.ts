@@ -323,6 +323,12 @@ describe.each([false, true])("server without a session (development: %p)", (dev)
     }
   });
 
+  test("the page tells search engines to leave it out, at every address", async () => {
+    for (const path of ["/", "/settings/account", "/Projects/Plan"]) {
+      expect((await rawGet(server.port!, path)).body).toMatch(/<meta name="robots" content="noindex"\s*\/?>/);
+    }
+  });
+
   test("source files and project files are not served", async () => {
     for (const path of ["/package.json", "/src/server/index.ts", "/src/server/auth/auth.ts", "/compose.yaml"]) {
       const res = await rawGet(server.port!, path);

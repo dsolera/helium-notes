@@ -439,6 +439,12 @@ describe("cross-site requests", () => {
     }
   });
 
+  test("no answer of the API may be kept by a search engine", async () => {
+    for (const path of ["/api/health", "/api/icon", "/api/sessions", "/api/nothing"]) {
+      expect((await call("GET", path)).headers.get("x-robots-tag")).toBe("noindex");
+    }
+  });
+
   test("rejects a POST from another origin and accepts one from the same host", async () => {
     await setUp();
     const evil = await call("POST", "/api/auth/login", {
