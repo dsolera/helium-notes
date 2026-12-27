@@ -153,6 +153,7 @@ export class Auth {
   revokeAccess(): number {
     const tokens = this.tokens.count();
     const grants = this.oauth.grants();
+    this.oauth.codes.clear(); // An app allowed just now, its code not exchanged yet.
     for (const grant of grants) this.oauth.deleteGrant(grant.id);
     // Every token: those made by hand and the access tokens of the grants just revoked.
     this.tokens.deleteAll();

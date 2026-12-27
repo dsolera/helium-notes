@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { OAUTH_TABLES } from "./oauth-store";
+import { OAUTH_TABLES, OAUTH_USED_TABLE } from "./oauth-store";
 import { TOKENS_TABLE } from "./tokens";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -112,6 +112,13 @@ export class SessionStore {
         ALTER TABLE tokens ADD COLUMN grant_id TEXT;
         ${OAUTH_TABLES}
         PRAGMA user_version = 5;
+      `);
+    }
+    if (version < 6) {
+      // Refresh tokens already replaced, so that one sent again ends its grant (oauth-store.ts).
+      this.db.exec(`
+        ${OAUTH_USED_TABLE}
+        PRAGMA user_version = 6;
       `);
     }
   }

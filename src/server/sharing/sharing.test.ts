@@ -4,7 +4,7 @@
  * Syncs are run by hand (no timers).
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApi } from "../api";
@@ -371,6 +371,31 @@ describe("syncing", () => {
     await sync();
     expect((await call(b, "GET", "/api/shares")).body.shares[0].links[0].state).toBe("ended");
     expect(await exists(a, "Family/Garden/Plan.md")).toBe(true);
+    expect(await exists(b, "Shared/Anna garden/Plan.md")).toBe(true);
+  });
+
+  test("a link in the folder leading elsewhere in the notes is not followed for the other side", async () => {
+    await sync();
+    const key = keyOf(b);
+    await put(a, "Private/Diary.md", "secret");
+    await put(a, "Private/Photo.png", "secret");
+    await symlink("../../Private", file(a, "Family/Garden/Link"));
+    await symlink("../../Private/Diary.md", file(a, "Family/Garden/Alias.md"));
+    for (const path of ["/files/Link/Diary.md", "/files/link/diary.md", "/files/Link/Photo.png", "/files/Alias.md"]) {
+      expect((await withKey(a, key, "GET", path)).status).toBe(404);
+    }
+    expect((await withKey(a, key, "PUT", "/files/Link/New.md", "x")).status).toBe(400);
+    expect((await withKey(a, key, "PUT", "/files/link/New.png", "x")).status).toBe(400);
+    expect((await readdir(file(a, "Private"))).sort()).toEqual(["Diary.md", "Photo.png"]);
+    const rename = (from: string, to: string) =>
+      a.app.fetch(new Request(`${a.url}/api/share/v1/rename`, { method: "POST", body: JSON.stringify({ kind: "note", from, to }), headers: { Authorization: `Bearer ${key}` } }), { ip: "192.0.2.1" });
+    expect((await rename("Link/Diary.md", "Taken.md")).status).toBe(400);
+    expect((await rename("Plan.md", "Link/Plan.md")).status).toBe(400);
+    const removed = await a.app.fetch(new Request(`${a.url}/api/share/v1/files/Link/Photo.png`, { method: "DELETE", headers: { Authorization: `Bearer ${key}`, "If-Match": '"x"' } }), { ip: "192.0.2.1" });
+    expect(removed.status).toBe(400);
+    // The user, on this side, still reads through it.
+    expect((await call(a, "GET", "/api/note?path=Family/Garden/Link/Diary")).body.content).toBe("secret");
+    await sync();
     expect(await exists(b, "Shared/Anna garden/Plan.md")).toBe(true);
   });
 

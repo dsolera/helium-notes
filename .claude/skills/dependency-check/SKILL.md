@@ -67,6 +67,8 @@ Then read `git diff package.json`. Some packages need more than the command:
 
 **Debian:** the tag (`trixie-slim`) follows its own updates, so a newer build needs no change here. Only a new stable release does, in the `Dockerfile`.
 
+**The workflow's actions** (`.github/workflows/image.yml`) are pinned to commits, so they never move by themselves, and the script does not look at them. For each, list the versions with `git ls-remote --tags https://github.com/<owner>/<action>`; to take a newer one, read its release notes, then change the commit and the version in the comment together (of an annotated tag, the commit is on the line ending in `^{}`). The next release is what tries them.
+
 ## 4. Verify
 
 Only if something changed, a pulled Bun included. In this order, fixing the code as needed (the image build is the slow one):

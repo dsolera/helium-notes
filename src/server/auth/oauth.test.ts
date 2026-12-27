@@ -7,6 +7,7 @@ import type { Config } from "../config";
 import { NoteIndex } from "../search-index";
 import { Auth, passwordFile } from "./auth";
 import { wellKnownRoutes } from "./oauth";
+import { revokeInterface } from "./token-routes";
 import { PasswordStore, TEST_HASH_COST } from "./password";
 
 const PASSWORD = "correct horse";
@@ -350,6 +351,42 @@ describe("tokens", () => {
     expect((await mcpTools(second.json.access_token)).status).toBe(200);
     expect((await mcpTools(first.access_token)).status).toBe(401);
     expect((await refresh(first.refresh_token)).json.error).toBe("invalid_grant");
+  });
+
+  test("a replaced refresh token sent again is refused, and after a minute ends the app's access", async () => {
+    const clientId = await register();
+    const first = (await exchange(clientId, await allow(clientId))).json;
+    const refresh = (token: string, client = clientId) => call("POST", "/api/oauth/token", { form: { grant_type: "refresh_token", refresh_token: token, client_id: client } });
+    const second = (await refresh(first.refresh_token)).json;
+    // At once: the app asking twice. Only refused.
+    expect((await refresh(first.refresh_token)).json.error).toBe("invalid_grant");
+    expect((await mcpTools(second.access_token)).status).toBe(200);
+    const third = (await refresh(second.refresh_token)).json;
+    clock += 2 * 60_000;
+    // Another app cannot end it.
+    await refresh(first.refresh_token, await register());
+    expect(auth.oauth.grants()).toHaveLength(1);
+    expect((await refresh(first.refresh_token)).status).toBe(400);
+    expect(auth.oauth.grants()).toEqual([]);
+    expect((await mcpTools(third.access_token)).status).toBe(401);
+    expect((await refresh(third.refresh_token)).status).toBe(400);
+    expect(logs.some((l) => l.includes('"Claude" disconnected: a refresh token'))).toBe(true);
+  });
+
+  test("a code not exchanged yet ends with the access revoked by a new password, or with MCP turned off", async () => {
+    const clientId = await register();
+    const kept = await allow(clientId);
+    const change = (current: string, password: string, revokeAccess: boolean) => call("POST", "/api/auth/password", { session: true, json: { current, password, revokeAccess } });
+    expect((await change(PASSWORD, "another password", false)).status).toBe(200);
+    expect((await exchange(clientId, kept)).status).toBe(200);
+    expect((await change("another password", PASSWORD, false)).status).toBe(200);
+    const revoked = await allow(clientId);
+    expect((await change(PASSWORD, "another password", true)).status).toBe(200);
+    expect((await exchange(clientId, revoked)).json.error).toBe("invalid_grant");
+    expect((await change("another password", PASSWORD, false)).status).toBe(200);
+    const off = await allow(clientId);
+    revokeInterface(auth, "mcp");
+    expect((await exchange(clientId, off)).json.error).toBe("invalid_grant");
   });
 
   test("an access token ends after an hour; refreshing goes on", async () => {

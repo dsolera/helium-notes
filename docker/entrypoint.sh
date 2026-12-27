@@ -3,6 +3,7 @@
 #
 # Started as root (the default): drops to PUID:PGID, so files in /data belong
 # to that user on the host. Started with `docker run --user ...`: runs as is.
+# Either way with no_new_privs: nothing it starts can gain rights (setuid programs).
 set -eu
 
 DATA_DIR="${HELIUM_DATA_DIR:-/data}"
@@ -36,7 +37,7 @@ if [ "$(id -u)" = "0" ]; then
     done
   done < /proc/self/mountinfo
 
-  exec setpriv --reuid="$PUID" --regid="$PGID" --clear-groups -- "$@"
+  exec setpriv --reuid="$PUID" --regid="$PGID" --clear-groups --no-new-privs -- "$@"
 fi
 
-exec "$@"
+exec setpriv --no-new-privs -- "$@"

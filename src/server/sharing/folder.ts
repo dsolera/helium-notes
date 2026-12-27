@@ -6,9 +6,10 @@
  * delete says which version it replaces. The sync uses it for this side (sync.ts), and the routes
  * the other side calls use it for theirs (peer-routes.ts).
  */
-import { realpath, stat } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { lstat, realpath, stat } from "node:fs/promises";
+import { dirname, join, sep } from "node:path";
 import { isNoteName } from "../attachments";
+import { matchPath } from "../folders";
 import type { Source } from "../history";
 import { fileVersion, NOTE_EXT, noteVersion, walkNotesFolder } from "../note-files";
 import type { NoteStore } from "../note-store";
@@ -56,6 +57,25 @@ export class SharedFolder {
     return full.slice(this.root.length + 1) + (note ? NOTE_EXT : "");
   }
 
+  /**
+   * Whether a path inside the folder stays there on disk: a symbolic link in it may lead elsewhere
+   * in the notes, which the note store allows and the other side must not reach. Its folders and
+   * name matched as the store matches them, then the nearest one there followed to its real place.
+   */
+  private async within(path: string): Promise<boolean> {
+    const base = await realpath(join(this.store.notesDir, this.root)).catch(() => null);
+    if (!base || path.split("/").some((s) => s === "" || s.startsWith("."))) return false;
+    let at = join(this.store.notesDir, await matchPath(this.store.notesDir, `${this.root}/${path}`));
+    const top = join(this.store.notesDir, this.root);
+    for (; at.startsWith(top + sep); at = dirname(at)) {
+      // lstat: a link leading nowhere is one too, not a free name.
+      if (!(await lstat(at).catch(() => null))) continue;
+      const real = await realpath(at).catch(() => null);
+      return real !== null && real.startsWith(base + sep);
+    }
+    return true;
+  }
+
   /** Whether the folder is there, inside the notes folder (a symbolic link out of it does not count). */
   async exists(): Promise<boolean> {
     const root = await realpath(this.store.notesDir).catch(() => null);
@@ -87,7 +107,7 @@ export class SharedFolder {
 
   /** A note's or file's bytes and version; null when it is not there. */
   async read(path: string): Promise<{ bytes: Uint8Array; version: string } | null> {
-    const file = await this.store.file(`${this.root}/${path}`);
+    const file = (await this.within(path)) ? await this.store.file(`${this.root}/${path}`) : null;
     if (!file) return null;
     const bytes = await Bun.file(file).bytes().catch(() => null);
     return bytes ? { bytes, version: versionOf(path, bytes) } : null;
@@ -95,6 +115,7 @@ export class SharedFolder {
 
   /** Writes a note or file: created when `base` is null, else only over that version. */
   async write(path: string, bytes: Uint8Array, base: string | null, source: Source): Promise<WriteResult> {
+    if (!(await this.within(path))) return { ok: false, error: "invalid_path" };
     if (isNoteName(path)) {
       const saved = await this.store.save(this.full(path), textOf(bytes), base, undefined, source);
       if (saved.ok) return { ok: true, version: saved.version };
@@ -107,6 +128,7 @@ export class SharedFolder {
 
   /** Deletes a note or file to the bin, only while its version is `base`; one not there counts as deleted. */
   async remove(path: string, base: string, source: Source): Promise<WriteResult> {
+    if (!(await this.within(path))) return { ok: false, error: "invalid_path" };
     const deleted = isNoteName(path) ? await this.store.delete(this.full(path), base, [], source) : await this.store.deleteFile(this.full(path), base, source);
     if (deleted.ok || deleted.error === "not_found") return { ok: true, version: base };
     return deleted.error === "conflict" ? { ok: false, error: "conflict", version: (deleted as { version: string | null }).version } : { ok: false, error: deleted.error };
@@ -117,6 +139,7 @@ export class SharedFolder {
    * user renames it here; a note changed meanwhile is renamed as it is (a rename loses nothing).
    */
   async rename(kind: "note" | "file", from: string, to: string, source: Source): Promise<{ ok: true; path: string } | { ok: false; error: string }> {
+    if (!(await this.within(from)) || !(await this.within(to))) return { ok: false, error: "invalid_path" };
     if (kind === "note") {
       if (!isNoteName(from) || !isNoteName(to)) return { ok: false, error: "invalid_path" };
       const version = await this.store.version(this.full(from));

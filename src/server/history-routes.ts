@@ -88,7 +88,7 @@ export function historyRoutes(store: NoteStore) {
   r.post("/bin/restore", async (c) => {
     const body = (await c.req.json().catch(() => null)) as { id?: unknown; choices?: unknown; only?: unknown } | null;
     if (!body || typeof body.id !== "string") return c.json({ error: "invalid_request" }, 400);
-    const choices: Record<string, ClashChoice> = {};
+    const choices: Record<string, ClashChoice> = Object.create(null); // Any path is a key, `__proto__` too.
     if (body.choices !== undefined) {
       if (!body.choices || typeof body.choices !== "object" || Array.isArray(body.choices)) return c.json({ error: "invalid_request" }, 400);
       for (const [path, choice] of Object.entries(body.choices)) {

@@ -464,3 +464,18 @@ describe("paths from outside", () => {
     expect(await readFile(join(outside, id), "utf8")).toBe("secret\n");
   });
 });
+
+test("restoring a file or note named as a member of every object asks before replacing one there", async () => {
+  await writeFile(join(notes, "constructor"), "old");
+  await save("toString", "old\n");
+  await index.rescan();
+  const file = await store.deleteAttachment("constructor");
+  const note = await store.delete("toString", noteVersion("old\n"));
+  if (!file.ok || !note.ok) throw new Error("not deleted");
+  await writeFile(join(notes, "constructor"), "new");
+  await save("toString", "new\n");
+  expect(await store.restore(file.bin)).toMatchObject({ ok: false, error: "clash" });
+  expect(await store.restore(note.bin!)).toMatchObject({ ok: false, error: "clash" });
+  expect(await readFile(join(notes, "constructor"), "utf8")).toBe("new");
+  expect(await store.restore(file.bin, { constructor: "keep" } as never)).toMatchObject({ ok: true, files: [{ to: "constructor 2" }] });
+});

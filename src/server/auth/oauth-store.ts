@@ -31,11 +31,29 @@ export const OAUTH_TABLES = `
   );
 `;
 
+/**
+ * Refresh tokens already replaced, by hash (version 6), kept as long as one lasts: one of them sent
+ * again is a sign that it was copied (rotate).
+ */
+export const OAUTH_USED_TABLE = `
+  CREATE TABLE oauth_used_refresh (
+    hash     TEXT PRIMARY KEY,
+    grant_id TEXT NOT NULL,
+    used_at  INTEGER NOT NULL
+  );
+`;
+
 /** A refresh token's prefix, so it is recognised in logs. */
 export const REFRESH_PREFIX = "hnr_";
 
 /** A refresh token lasts this long from its last use: a connection used once a quarter stays. */
 export const REFRESH_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;
+
+/**
+ * A replaced refresh token sent again within this long is only refused: an app asking twice at
+ * once, or trying again as an answer got lost. Later, the grant ends.
+ */
+export const REUSE_GRACE_MS = 60 * 1000;
 
 /** At most this many registered clients: registration is open to anyone, so it is bounded. */
 export const MAX_CLIENTS = 50;
@@ -83,7 +101,21 @@ interface GrantRow {
 
 const GRANT_COLUMNS = "id, client_id, client_name, redirect_host, scope, interfaces, created_at, last_used_at, last_ip, refresh_expires_at";
 
+/** An authorization code given and not exchanged yet (oauth.ts), by its hash, in memory only. */
+export interface PendingCode {
+  clientId: string;
+  redirectUri: string;
+  redirectHost: string;
+  challenge: string;
+  scope: TokenScope;
+  resource: string;
+  expiresAt: number;
+}
+
 export class OAuthStore {
+  /** Here, not in the routes, so that whatever revokes the grants ends the codes on their way too. */
+  readonly codes = new Map<string, PendingCode>();
+
   constructor(
     private readonly db: Database,
     private readonly now: () => number = Date.now,
@@ -141,20 +173,35 @@ export class OAuthStore {
   /**
    * Uses a refresh token: the grant it belongs to, with a new refresh token replacing it (the old
    * one stops working, OAuth 2.1's rotation for public clients) and its 90 days counted again.
-   * Null when the token is unknown, already used, expired, or not the client's.
+   * Null when the token is unknown, already used, expired, or not the client's. One used already
+   * is held by two, the app and someone who copied it, and which of them renewed it cannot be
+   * told: past REUSE_GRACE_MS the grant ends for both (OAuth 2.1), and `reused` is told its app.
    */
-  rotate(refreshToken: string, clientId: string, ip?: string): { grant: Grant; refreshToken: string } | null {
+  rotate(refreshToken: string, clientId: string, ip?: string, reused?: (grant: Grant) => void): { grant: Grant; refreshToken: string } | null {
     if (!refreshToken || refreshToken.length > 128) return null;
     const row = this.db
       .query<GrantRow, { hash: string }>(`SELECT ${GRANT_COLUMNS} FROM oauth_grants WHERE refresh_hash = $hash`)
       .get({ hash: hashToken(refreshToken) });
-    if (!row || row.client_id !== clientId) return null;
     const now = this.now();
+    if (!row) {
+      const used = this.db
+        .query<{ grant_id: string; used_at: number }, { hash: string }>("SELECT grant_id, used_at FROM oauth_used_refresh WHERE hash = $hash")
+        .get({ hash: hashToken(refreshToken) });
+      const grant = used && now - used.used_at > REUSE_GRACE_MS ? this.grant(used.grant_id) : null;
+      if (grant && grant.clientId === clientId) {
+        this.deleteGrant(grant.id);
+        reused?.(grant);
+      }
+      return null;
+    }
+    if (row.client_id !== clientId) return null;
     if (now >= row.refresh_expires_at) {
       this.deleteGrant(row.id);
       return null;
     }
     const next = REFRESH_PREFIX + randomToken(32);
+    this.db.query("DELETE FROM oauth_used_refresh WHERE used_at < $cutoff").run({ cutoff: now - REFRESH_LIFETIME_MS });
+    this.db.query("INSERT OR REPLACE INTO oauth_used_refresh (hash, grant_id, used_at) VALUES ($hash, $id, $now)").run({ hash: hashToken(refreshToken), id: row.id, now });
     this.db
       .query("UPDATE oauth_grants SET refresh_hash = $hash, refresh_expires_at = $expiresAt, last_used_at = $now, last_ip = COALESCE($ip, last_ip) WHERE id = $id")
       .run({ hash: hashToken(next), expiresAt: now + REFRESH_LIFETIME_MS, now, ip: cleanIp(ip), id: row.id });
@@ -180,12 +227,14 @@ export class OAuthStore {
 
   /** Revokes a grant: its refresh token stops working (its access tokens are deleted by the caller). */
   deleteGrant(id: string): boolean {
+    this.db.query("DELETE FROM oauth_used_refresh WHERE grant_id = $id").run({ id });
     return this.db.query("DELETE FROM oauth_grants WHERE id = $id").run({ id }).changes > 0;
   }
 
   /** Everything OAuth holds, for `helium reset-password`. */
   deleteAll(): void {
-    this.db.exec("DELETE FROM oauth_grants; DELETE FROM oauth_clients;");
+    this.codes.clear();
+    this.db.exec("DELETE FROM oauth_grants; DELETE FROM oauth_clients; DELETE FROM oauth_used_refresh;");
   }
 
   /** Forgets clients registered more than a day ago that the user never allowed. */

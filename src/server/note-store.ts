@@ -967,6 +967,8 @@ export class NoteStore {
       const entry = await this.bin.read(id);
       if (!entry) return { ok: false, error: "not_found" } as const;
       const wanted = (path: string) => !only || only.includes(path);
+      // Its own keys only: a file named `constructor` has no choice made by being an object's member.
+      const choice = (path: string) => (Object.hasOwn(choices, path) ? choices[path] : undefined);
       await index.rescan().catch(() => {});
       const clashes: Clash[] = [];
 
@@ -978,7 +980,7 @@ export class NoteStore {
         const existing = await resolveNotePath(notesDir, spelt);
         if (!existing) files.push({ from: f.path, at, spelt, existing, action: "move" });
         else if (await sameBytes(existing, at)) files.push({ from: f.path, at, spelt, existing, action: "drop" });
-        else if (choices[f.path]) files.push({ from: f.path, at, spelt, existing, action: choices[f.path]! });
+        else if (choice(f.path)) files.push({ from: f.path, at, spelt, existing, action: choice(f.path)! });
         else clashes.push({ path: f.path, kind: "file", links: index.fileUsers(spelt).length });
       }
 
@@ -994,7 +996,7 @@ export class NoteStore {
         const current = existing ? await Bun.file(existing).text() : null;
         if (!existing) notes.push({ from: n.path, folder, content, spelt, existing, action: "write" });
         else if (current === content) notes.push({ from: n.path, folder, content, spelt, existing, action: "drop" });
-        else if (choices[n.path]) notes.push({ from: n.path, folder, content, spelt, existing, action: choices[n.path]! });
+        else if (choice(n.path)) notes.push({ from: n.path, folder, content, spelt, existing, action: choice(n.path)! });
         else clashes.push({ path: n.path, kind: "note", links: index.backlinks(spelt).length });
       }
       if (clashes.length) return { ok: false, error: "clash", clashes } as const;

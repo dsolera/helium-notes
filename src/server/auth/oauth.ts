@@ -172,16 +172,6 @@ function redirectWith(uri: string, params: Record<string, string | undefined>): 
   return url.href;
 }
 
-interface PendingCode {
-  clientId: string;
-  redirectUri: string;
-  redirectHost: string;
-  challenge: string;
-  scope: TokenScope;
-  resource: string;
-  expiresAt: number;
-}
-
 function sha256base64url(text: string): string {
   return new Bun.CryptoHasher("sha256").update(text).digest("base64url");
 }
@@ -206,7 +196,7 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
   const r = new Hono<AuthEnv>();
   /** Each step in the server's log, refusals with their reason, so a failed sign-in can be followed; never a secret. */
   const note = (message: string) => log(`OAuth: ${message}`);
-  const codes = new Map<string, PendingCode>();
+  const { codes } = auth.oauth;
   const registrations = new Map<string, number[]>();
 
   const prune = () => {
@@ -359,7 +349,10 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
     }
 
     if (str("grant_type") === "refresh_token") {
-      const rotated = auth.oauth.rotate(str("refresh_token") ?? "", client.id, c.env?.ip);
+      const rotated = auth.oauth.rotate(str("refresh_token") ?? "", client.id, c.env?.ip, (grant) => {
+        auth.tokens.deleteForGrant(grant.id);
+        note(`"${grant.clientName}" disconnected: a refresh token it had already replaced was sent again, from ${c.env?.ip ?? "an unknown address"}, so someone may have copied it; allow the app again if it is yours`);
+      });
       if (!rotated) return fail("invalid_grant", "The refresh token is unknown, used, revoked or expired");
       auth.throttle.recordSuccess(key);
       // The grant's earlier access tokens end: only the newest one works.

@@ -88,6 +88,7 @@ export function tokenRoutes(dataDir: string, auth: Auth) {
  */
 export function revokeInterface(auth: Auth, iface: TokenInterface): void {
   let apps = 0;
+  if (iface === "mcp") auth.oauth.codes.clear(); // OAuth is for MCP only.
   for (const grant of auth.oauth.grants()) {
     if (!grant.interfaces.includes(iface)) continue;
     auth.oauth.deleteGrant(grant.id);
