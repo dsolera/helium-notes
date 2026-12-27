@@ -13,7 +13,7 @@ import { Hono, type Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import type { Auth } from "../auth/auth";
 import type { AuthEnv } from "../auth/routes";
-import { readIgnoreTest, readSettings } from "../settings";
+import { readIgnoreTest } from "../settings";
 import { isNoteName } from "../attachments";
 import { SharedFolder, shareSource } from "./folder";
 import { decodeOrigin, ORIGIN_HEADER } from "./peer-client";
@@ -86,9 +86,9 @@ export function peerRoutes(sharing: Sharing, auth: Auth) {
     auth.log(`Sharing: ${why}, from ${ip(c)}`);
   };
 
-  // Nothing here while sharing is off.
-  r.use("/share/v1", async (c, next) => ((await readSettings(dataDir)).sharingEnabled ? next() : c.json({ error: "Not found" }, 404)));
-  r.use("/share/v1/*", async (c, next) => ((await readSettings(dataDir)).sharingEnabled ? next() : c.json({ error: "Not found" }, 404)));
+  // Nothing here while sharing is off, or no password is set (reset-password: every share ends).
+  r.use("/share/v1", async (c, next) => ((await sharing.enabled()) ? next() : c.json({ error: "Not found" }, 404)));
+  r.use("/share/v1/*", async (c, next) => ((await sharing.enabled()) ? next() : c.json({ error: "Not found" }, 404)));
 
   /** The share an invitation's secret is for, with its folder; null (and the attempt counted) when it is unknown or expired. */
   const invited = async (c: C): Promise<{ share: Share; body: Record<string, unknown> } | Response> => {
@@ -162,7 +162,8 @@ export function peerRoutes(sharing: Sharing, auth: Auth) {
     const sent = bearer(c.req.header("authorization"));
     const link = sent ? sharing.store.linkByToken(sent) : null;
     const share = link && sharing.store.share(link.shareId);
-    if (!link || !share) {
+    // An ended share stays listed until it is removed here, but its key opens nothing any more.
+    if (!link || !share || link.state === "ended") {
       if (sent) refused(c, "a shared folder's key refused (unknown or ended)");
       c.header("WWW-Authenticate", "Bearer");
       return c.json({ error: "unauthenticated" }, 401);

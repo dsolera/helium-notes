@@ -1212,6 +1212,8 @@ const de: Translation = {
   "oauth.warning": "Erlaube es nur, wenn du diese App gerade selbst verbunden hast. Der Zugriff lässt sich jederzeit unter Konto → Agenten und API-Zugriff widerrufen.",
   "share.filesLost": { one: "Die Datei wurde nicht aufbewahrt: Das Teilen von Dateien braucht eine Verbindung.", other: "Die {count} Dateien wurden nicht aufbewahrt: Das Teilen von Dateien braucht eine Verbindung." },
   "share.nothingKept": "Nichts wurde aufbewahrt: Teilen braucht eine Verbindung.",
+  "share.ask": "Eine andere App oder eine Website hat dies an Helium Notes gesendet. Als neue Notiz speichern?",
+  "share.save": "Als Notiz speichern",
   "share.saving": "Geteiltes wird gespeichert…",
   "share.nothing": "Es wurde nichts geteilt, oder es ist schon gespeichert.",
   "share.notSaved": "Die Notiz konnte nicht gespeichert werden. {error}",

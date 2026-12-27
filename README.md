@@ -77,7 +77,7 @@ To update only when you choose, run a version instead of `latest`: `ghcr.io/dsol
 
 ### Password and search index
 
-Forgotten password: remove it, then set a new one with the new setup code printed in the log. This ends every session, and turns [two-factor login](#account-and-devices) off.
+Forgotten password: remove it, then set a new one with the new setup code printed in the log. This ends every session, access token and shared folder (their notes stay on both sides; share them again afterwards), and turns [two-factor login](#account-and-devices) off.
 
 ```sh
 docker exec helium-notes /app/helium-notes reset-password
@@ -260,7 +260,7 @@ While off, shared folders do not sync and the other side cannot reach this one (
 * The shared folder is never removed for being empty, and New note and moving a note suggest it even before it has a note. If it disappears (removed outside Helium Notes), syncing stops until it is back, rather than deleting everything on the other side.
 * **Links:** by name (`[[Plan]]`) and relative links work on both sides. A link spelling out the folder's own path on one side (`[[Family/Garden/Plan]]`) does not work on the other, where the folder has another name.
 
-**The page.** Each shared folder shows the other side, when it last synced and anything that needs you (Deletions waiting, Not syncing, Ended), with **Sync now** and **Stop sharing**. Stopping, on either side, leaves the folder and its notes on both; the other side is told and shows the share as ended, with Remove. One other side per folder, for now.
+**The page.** Each shared folder shows the other side, when it last synced and anything that needs you (Deletions waiting, Not syncing, Ended), with **Sync now** and **Stop sharing**. Stopping, on either side, leaves the folder and its notes on both; the other side is told and shows the share as ended, with Remove; the keys stop working on both at once. One other side per folder, for now.
 
 **Safety.** The two Helium Notes instances call each other with a key made for that one folder, which reaches nothing else; logging in to the app or an access token never works there. Making and accepting an invitation ask for the password. Wrong keys and invitations are rate-limited and logged, as are invitations made and accepted and shares ended. The keys and the record of each sync are in `/data/.auth/sharing.db`, left out of the ZIP download: a restored copy shares nothing, and the folders are shared again from the page.
 
@@ -623,7 +623,7 @@ When the server cannot be reached (installed or not):
 
 Logging out removes everything Helium Notes kept on the device: the app's copy, the notes kept, notes created, edits and list changes not sent yet.
 
-Installed on Android from Chrome (or another Chromium browser: Edge, Samsung Internet), Helium Notes appears in the share sheet of other apps; Firefox does not support this, so install it from Chrome to share into it. Whatever you share (text, a web page, photos or other files) becomes a new note named by the date and time, with the files attached, and opens for editing. Without a connection, shared text becomes a new note on the device, opened for editing and saved once the server is back; files need a connection.
+Installed on Android from Chrome (or another Chromium browser: Edge, Samsung Internet), Helium Notes appears in the share sheet of other apps; Firefox does not support this, so install it from Chrome to share into it. Whatever you share (text, a web page, photos or other files) becomes a new note named by the date and time, with the files attached, and opens for editing. In a browser tab rather than the installed app, Helium Notes shows what it received and asks before saving it, as any website could have sent it. Without a connection, shared text becomes a new note on the device, opened for editing and saved once the server is back; files need a connection.
 
 ### Account and devices
 

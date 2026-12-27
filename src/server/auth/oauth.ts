@@ -190,6 +190,9 @@ function randomCode(): string {
   return Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
 }
 
+/** What a client sent, short enough for the log (which makes it one line: auth.ts, logLine). */
+const clip = (text: string) => (text.length > 100 ? `${text.slice(0, 100)}…` : text);
+
 /** An OAuth error answer (RFC 6749 §5.2): `{error, error_description}`, never cached. */
 function oauthError(c: Context<AuthEnv>, error: string, description: string, status: 400 | 401 | 404 | 429 = 400) {
   return c.json({ error, error_description: description }, status, { "Cache-Control": "no-store" });
@@ -238,7 +241,7 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
       note("registration refused: 50 apps registered already");
       return oauthError(c, "temporarily_unavailable", "Too many apps are registered; revoke some in Helium Notes first", 400);
     }
-    note(`registered "${name}" (${client.id}), returning to ${(uris as string[]).map((u) => new URL(u).host).join(", ")}; it asked for ${JSON.stringify(body.token_endpoint_auth_method ?? "none")}, answered "none"`);
+    note(`registered "${name}" (${client.id}), returning to ${(uris as string[]).map((u) => new URL(u).host).join(", ")}; it asked for ${clip(JSON.stringify(body.token_endpoint_auth_method ?? "none"))}, answered "none"`);
     return c.json(
       {
         client_id: client.id,
@@ -308,6 +311,7 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
    */
   r.post("/oauth/token", async (c) => {
     if (!(await mcpEnabled(dataDir))) return c.json({ error: "Not found" }, 404);
+    await auth.passwordIsSet(); // Removed (reset-password): every app and refresh token ends now.
     const key = `oauth:${c.env?.ip ?? "unknown"}`;
     const wait = auth.throttle.retryAfterMs(key);
     if (wait > 0) {
@@ -319,7 +323,7 @@ export function oauthRoutes(dataDir: string, auth: Auth, now: () => number = Dat
     const p = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
     const str = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : undefined);
     const fail = (error: string, description: string) => {
-      note(`token refused (${str("grant_type") ?? "no grant_type"}, client ${clientId ?? "none"}): ${error}, ${description}`);
+      note(`token refused (${clip(str("grant_type") ?? "no grant_type")}, client ${clip(clientId ?? "none")}): ${error}, ${description}`);
       auth.throttle.recordFailure(key);
       return oauthError(c, error, description, error === "invalid_client" ? 401 : 400);
     };

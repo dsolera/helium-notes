@@ -31,7 +31,7 @@ import { BIN_PAGE, binView } from "./bin-view";
 import { HISTORY_PAGE, historyView } from "./history-view";
 import { settingsView } from "./settings-view";
 import { TEMPLATE_PAGE, TEMPLATES_PAGE, templatesView, templateView } from "./template-view";
-import { accountView, loginView, setupView, type View, type ViewContext } from "./views";
+import { accountView, isInstalled, loginView, setupView, type View, type ViewContext } from "./views";
 import { STORAGE_PAGE, storageView } from "./storage-view";
 import { SHARES_PAGE, sharesView } from "./shares-view";
 import { wipeLocalData } from "./wipe";
@@ -286,6 +286,11 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
     // on this device, opened in the editor below; with nothing to keep, a notice.
     let notice: string | null = null;
     if (location.pathname === SHARE_PAGE) {
+      // In a browser tab it may come from any website: asked first, as online (share.ts).
+      if (!isInstalled() && wasSignedIn()) {
+        if (startedAt === starts) render(shareView(ctx), false, true);
+        return;
+      }
       const kept = await keepSharedOffline();
       history.replaceState(null, "", kept?.path ? noteUrl(kept.path) : "/");
       if (kept?.path && kept.message) showToast(kept.message);

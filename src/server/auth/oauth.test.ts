@@ -229,6 +229,19 @@ describe("registration", () => {
     expect(ok.json).toMatchObject({ client_name: "Claude Code", token_endpoint_auth_method: "none", redirect_uris: ["http://localhost:4242/callback"] });
   });
 
+  test("what an app sends cannot write log lines of its own, nor long ones", async () => {
+    logs.length = 0;
+    await call("POST", "/api/oauth/register", { json: { client_name: "x\nLogin: logged in, forged\u2028y", redirect_uris: [CALLBACK], token_endpoint_auth_method: "m".repeat(50_000) } });
+    await call("POST", "/api/oauth/token", { json: { client_id: "z\r\nPassword changed, forged", grant_type: "g".repeat(50_000) } });
+    expect(logs.length).toBeGreaterThan(2);
+    for (const line of logs) {
+      expect(line).not.toMatch(/[\u0000-\u001f\u2028\u2029]/);
+      expect(line.length).toBeLessThan(1000);
+    }
+    // Still says what was refused, and why.
+    expect(logs.at(-1)).toContain("client z Password changed, forged): invalid_client");
+  });
+
   test("is rate-limited by address", async () => {
     const statuses: number[] = [];
     for (let i = 0; i < 12; i++) statuses.push((await call("POST", "/api/oauth/register", { json: { redirect_uris: [CALLBACK] }, ip: "198.51.100.1" })).status);
@@ -386,6 +399,24 @@ describe("tokens", () => {
     expect((await call("GET", "/api/auth/status")).json.state).toBe("setup");
     expect(auth.oauth.grants()).toEqual([]);
     expect((await mcpTools(tokens.access_token)).status).toBe(401);
+  });
+
+  test("reset-password ends access and refresh tokens at their next use, before the app is opened", async () => {
+    const clientId = await register();
+    const first = (await exchange(clientId, await allow(clientId))).json;
+    const second = (await exchange(clientId, await allow(clientId))).json;
+    expect((await mcpTools(first.access_token)).status).toBe(200);
+    await new PasswordStore(passwordFile(dataDir)).remove();
+    const refreshed = await call("POST", "/api/oauth/token", { form: { grant_type: "refresh_token", refresh_token: second.refresh_token, client_id: clientId } });
+    expect(refreshed.status).toBe(401);
+    expect((await mcpTools(first.access_token)).status).toBe(401);
+  });
+
+  test("a token made by hand ends at once with reset-password, too", async () => {
+    const { token } = auth.tokens.create({ name: "script", scope: "read", interfaces: ["mcp"], expiresInDays: null });
+    expect((await mcpTools(token)).status).toBe(200);
+    await new PasswordStore(passwordFile(dataDir)).remove();
+    expect((await mcpTools(token)).status).toBe(401);
   });
 
   test("changing the password revokes every app and its tokens, unless asked not to", async () => {

@@ -1216,6 +1216,8 @@ const en = {
   "oauth.warning": "Allow it only if you just connected this app yourself. It can be revoked any time in Account → Agents and API access.",
   "share.filesLost": { one: "The file was not kept: sharing files needs a connection.", other: "The {count} files were not kept: sharing files needs a connection." },
   "share.nothingKept": "Nothing was kept: sharing needs a connection.",
+  "share.ask": "Another app or a website sent this to Helium Notes. Save it as a new note?",
+  "share.save": "Save as a note",
   "share.saving": "Saving what was shared…",
   "share.nothing": "Nothing was shared, or it was already saved.",
   "share.notSaved": "The note could not be saved. {error}",

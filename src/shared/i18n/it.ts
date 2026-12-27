@@ -1211,6 +1211,8 @@ const it: Translation = {
   "oauth.warning": "Consentilo solo se hai appena connesso tu questa app. Si può revocare in qualsiasi momento in Account → Agenti e accesso API.",
   "share.filesLost": { one: "Il file non è stato conservato: condividere file richiede una connessione.", many: "I {count} di file non sono stati conservati: condividere file richiede una connessione.", other: "I {count} file non sono stati conservati: condividere file richiede una connessione." },
   "share.nothingKept": "Non è stato conservato nulla: condividere richiede una connessione.",
+  "share.ask": "Un'altra app o un sito web ha inviato questo a Helium Notes. Salvarlo come nuova nota?",
+  "share.save": "Salva come nota",
   "share.saving": "Salvataggio di ciò che è stato condiviso…",
   "share.nothing": "Non è stato condiviso nulla, oppure è già stato salvato.",
   "share.notSaved": "Impossibile salvare la nota. {error}",

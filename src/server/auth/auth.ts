@@ -21,6 +21,19 @@ const SETUP_CODE_LENGTH = 12;
 /** How long the answer to a wrong password (or setup code) is held back, after the check. */
 export const WRONG_PASSWORD_DELAY_MS = 1000;
 
+/** Longest line written to the log: more is cut, so no request can fill the disk with one. */
+const MAX_LOG_LINE = 2000;
+
+/**
+ * A log line made safe: some of what is logged comes from requests, those without a session
+ * included (an app's name, a grant type), so line breaks and other control characters, with which
+ * a request could write lines of its own ("Login: logged in…"), become spaces, and it is cut.
+ */
+export function logLine(message: string): string {
+  const cut = message.length > MAX_LOG_LINE ? `${message.slice(0, MAX_LOG_LINE)}… (cut)` : message;
+  return cut.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ");
+}
+
 /** The key of the overall limit: failed attempts from every address together. */
 const GLOBAL_KEY = "all";
 
@@ -75,10 +88,12 @@ export class Auth {
   private readonly wrongPasswordDelayMs: number;
   /** Set when an attempt run by `attempt` records a failure. */
   private failing = false;
-  /** The server's log (the setup code, OAuth's steps). */
+  /** The server's log (the setup code, OAuth's steps), each line made safe (logLine). */
   readonly log: (message: string) => void;
   private setupCode: string | null = null;
   private queue: Promise<unknown> = Promise.resolve();
+  /** Told when the password is found removed (onReset). */
+  private readonly resetListeners: (() => void)[] = [];
 
   private constructor(dataDir: string, options: AuthOptions) {
     const dir = join(dataDir, AUTH_DIR);
@@ -91,7 +106,8 @@ export class Auth {
     this.throttle = new LoginThrottle(options.throttle ?? DEFAULT_THROTTLE, now);
     this.globalThrottle = new LoginThrottle(options.globalThrottle ?? GLOBAL_THROTTLE, now);
     this.wrongPasswordDelayMs = options.wrongPasswordDelayMs ?? WRONG_PASSWORD_DELAY_MS;
-    this.log = options.log ?? console.log;
+    const write = options.log ?? console.log;
+    this.log = (message) => write(logLine(message));
   }
 
   static async open(options: AuthOptions): Promise<Auth> {
@@ -106,7 +122,8 @@ export class Auth {
   /**
    * Whether a password is set. When it is not (first run, or removed by `helium reset-password`),
    * every session is ended, every access token and OAuth grant revoked (a forgotten password may
-   * mean a lost device), two-factor login turned off, and a setup code is made available.
+   * mean a lost device), two-factor login turned off, shared folders ended (onReset), and a setup
+   * code is made available.
    */
   async passwordIsSet(): Promise<boolean> {
     if (await this.passwords.isSet()) return true;
@@ -115,7 +132,18 @@ export class Auth {
     this.oauth.deleteAll();
     await this.totp.remove();
     this.ensureSetupCode();
+    for (const listener of this.resetListeners) listener();
     return false;
+  }
+
+  /**
+   * Calls `listener` whenever the password is found not set, as sessions and tokens end then: what
+   * else gives access ends too (shared folders, api.ts). At once when it is not set now. Called
+   * again at each check until a password is set, so it must do nothing the second time.
+   */
+  onReset(listener: () => void): void {
+    this.resetListeners.push(listener);
+    if (this.setupCode) listener();
   }
 
   /**

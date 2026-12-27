@@ -6632,3 +6632,11 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   font: inherit;
   word-break: break-all;
 }
+
+/* What another app or a website sent, shown before it is saved (share.ts). */
+.received-text {
+  max-height: 50vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

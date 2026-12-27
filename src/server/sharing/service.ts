@@ -17,8 +17,8 @@ import { keepFolders } from "../note-files";
 import type { NoteStore } from "../note-store";
 import { readSettings } from "../settings";
 import { isShareSource, SharedFolder } from "./folder";
-import { type Fetcher, PeerClient } from "./peer-client";
-import { type Link, pathKey, SharingStore } from "./store";
+import { type Fetcher, PeerClient, PeerError } from "./peer-client";
+import { type Link, pathKey, type Share, SharingStore } from "./store";
 import { type SyncReport, syncLink } from "./sync";
 import { NOTE_EXT } from "../note-files";
 
@@ -43,6 +43,9 @@ export interface Invitation {
   /** The inviting instance's name. */
   name: string;
 }
+
+/** How long ending a share waits for the other side to hear of it. */
+const END_TIMEOUT_MS = 5000;
 
 const INVITATION_PREFIX = "helium-share:";
 
@@ -75,6 +78,12 @@ export interface SharingOptions {
   now?: () => number;
   /** Whether syncs run by themselves (off in tests, which run them by hand). */
   timers?: boolean;
+  /**
+   * Whether a password is set (Auth.passwordIsSet, which ends every share when it is not). Asked at
+   * every sync and every call from another instance, so `reset-password`, run in another process,
+   * ends them at once.
+   */
+  passwordIsSet?: () => Promise<boolean>;
 }
 
 export class Sharing {
@@ -82,6 +91,7 @@ export class Sharing {
   readonly fetcher?: Fetcher;
   readonly log: (message: string) => void;
   private readonly now: () => number;
+  private readonly passwordIsSet: () => Promise<boolean>;
   /** The sync running for each link, so two never run at once. */
   private readonly running = new Map<string, Promise<SyncReport>>();
   /** Each share's folder as last synced or nudged for (SharedFolder.fingerprint). */
@@ -99,6 +109,7 @@ export class Sharing {
     this.fetcher = options.fetcher;
     this.log = options.log ?? console.warn;
     this.now = options.now ?? Date.now;
+    this.passwordIsSet = options.passwordIsSet ?? (async () => true);
     keepFolders(notes.notesDir, (folder) => this.store.shares().some((s) => pathKey(s.root) === pathKey(folder)));
     notes.onRename((kind, from, to, source) => this.renamed(kind, from, to, source));
     if (options.timers !== false) {
@@ -143,8 +154,41 @@ export class Sharing {
     }
   }
 
-  private async enabled(): Promise<boolean> {
-    return (await readSettings(this.dataDir)).sharingEnabled;
+  /** Whether shared folders work now: turned on, and a password set. The setting first: a demo has no password. */
+  async enabled(): Promise<boolean> {
+    return (await readSettings(this.dataDir)).sharingEnabled && (await this.passwordIsSet());
+  }
+
+  /**
+   * Ends a share here, its keys first, then tells the other side; the folder and its notes stay on
+   * both. Whether the other side could be told.
+   */
+  async end(share: Share): Promise<boolean> {
+    const links = this.store.links(share.id).filter((l) => l.state !== "ended");
+    this.store.deleteShare(share.id);
+    if (!links.length) return true;
+    const me = await this.instance();
+    let told = true;
+    for (const link of links) {
+      try {
+        await Promise.race([
+          new PeerClient(link.peerUrl, link.tokenOut, me, this.fetcher).end(),
+          new Promise((_, reject) => setTimeout(() => reject(new PeerError("unreachable")), END_TIMEOUT_MS).unref()),
+        ]);
+      } catch (err) {
+        // Refused: it found the share ended meanwhile (its sync came first), so it knows.
+        if (!(err instanceof PeerError && err.code === "ended")) told = false;
+      }
+    }
+    return told;
+  }
+
+  /** Ends every share, invitations included, as the password was removed; the other sides are told meanwhile. */
+  endAll(): void {
+    for (const share of this.store.shares()) {
+      this.log(`Sharing: "${share.root}" no longer shared, as the password was reset`);
+      this.end(share).catch((err) => this.log(`Sharing: the other side of "${share.root}" could not be told: ${err instanceof Error ? err.message : String(err)}`));
+    }
   }
 
   /**

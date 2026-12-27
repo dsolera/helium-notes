@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { isDemo, readSettings } from "./settings";
 import { DEMO_RESET_MS, resetDemo } from "./demo";
 import type { Auth } from "./auth/auth";
-import { authRoutes, requireSession, sameOrigin, type AuthEnv } from "./auth/routes";
+import { authRoutes, PUBLIC_PATHS, requireSession, sameOrigin, type AuthEnv } from "./auth/routes";
 import { revokeInterface, tokenRoutes } from "./auth/token-routes";
 import { OAUTH_CORS_HEADERS, OAUTH_CORS_PATHS, oauthRoutes, publicOrigin } from "./auth/oauth";
 import type { Config } from "./config";
@@ -29,6 +29,16 @@ import { Sharing, type SharingOptions } from "./sharing/service";
  * is held to what Bun allows by default, so nothing else reads a huge body into memory.
  */
 export const MAX_BODY_BYTES = 128 * 1024 * 1024;
+
+/**
+ * Largest body of a request anyone can send, without a session, token or key: a password, a code,
+ * an app's registration, an invitation's secret. Read before the rate limits, so it is kept small:
+ * a few large ones at once could fill a small server's memory.
+ */
+export const MAX_PUBLIC_BODY_BYTES = 64 * 1024;
+
+/** The paths held to it: the public ones, and the two calls that take an invitation's secret. */
+const PUBLIC_BODY_PATHS: ReadonlySet<string> = new Set([...PUBLIC_PATHS, "/api/share/v1/invitation", "/api/share/v1/accept"]);
 
 /**
  * What a public demo answers 403 `demo` to (Requirements: 56): logging in or out and the password,
@@ -80,7 +90,7 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
   api.use(async (c, next) => {
     const length = Number(c.req.header("content-length") ?? 0);
     const chunked = !c.req.header("content-length") && /chunked/i.test(c.req.header("transfer-encoding") ?? "");
-    const limit = c.req.method === "POST" && c.req.path === "/api/import" ? MAX_IMPORT_BYTES : MAX_BODY_BYTES;
+    const limit = c.req.method === "POST" && c.req.path === "/api/import" ? MAX_IMPORT_BYTES : PUBLIC_BODY_PATHS.has(c.req.path) ? MAX_PUBLIC_BODY_BYTES : MAX_BODY_BYTES;
     if (length > limit) return c.json({ error: "too_large" }, 413);
     // Without a length, the size cannot be checked before reading: only the import may stream.
     if (chunked && limit !== MAX_IMPORT_BYTES) return c.json({ error: "length_required" }, 411);
@@ -119,7 +129,9 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
   const hotSharing = globalThis as { heliumSharing?: Map<string, Sharing> };
   hotSharing.heliumSharing ??= new Map();
   hotSharing.heliumSharing.get(config.dataDir)?.stop();
-  const sharing = new Sharing(config.dataDir, store, { log: auth.log, ...sharingOptions });
+  const sharing = new Sharing(config.dataDir, store, { log: auth.log, passwordIsSet: () => auth.passwordIsSet(), ...sharingOptions });
+  // The password removed (reset-password): shared folders end with the sessions and tokens.
+  auth.onReset(() => sharing.endAll());
   hotSharing.heliumSharing.set(config.dataDir, sharing);
   api.route("/", notesRoutes(store, () => sharing.folders()));
   api.route("/", historyRoutes(store));

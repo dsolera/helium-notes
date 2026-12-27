@@ -1212,6 +1212,8 @@ const fr: Translation = {
   "oauth.warning": "N'autorisez que si vous venez de connecter vous-même cette application. L'accès peut être révoqué à tout moment dans Compte → Agents et accès API.",
   "share.filesLost": { one: "Le fichier n'a pas été conservé : partager des fichiers nécessite une connexion.", many: "Les {count} de fichiers n'ont pas été conservés : partager des fichiers nécessite une connexion.", other: "Les {count} fichiers n'ont pas été conservés : partager des fichiers nécessite une connexion." },
   "share.nothingKept": "Rien n'a été conservé : le partage nécessite une connexion.",
+  "share.ask": "Une autre application ou un site web a envoyé ceci à Helium Notes. L'enregistrer comme nouvelle note ?",
+  "share.save": "Enregistrer comme note",
   "share.saving": "Enregistrement de ce qui a été partagé…",
   "share.nothing": "Rien n'a été partagé, ou c'est déjà enregistré.",
   "share.notSaved": "La note n'a pas pu être enregistrée. {error}",

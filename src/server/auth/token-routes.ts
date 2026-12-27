@@ -121,6 +121,9 @@ function bearer(header: string | undefined): string | null {
 export function requireToken(dataDir: string, auth: Auth, iface: TokenInterface) {
   return createMiddleware<AuthEnv & { Variables: { token: TokenInfo } }>(async (c, next) => {
     if (!(await enabledInterfaces(dataDir))[iface]) return c.json({ error: "Not found" }, 404);
+    // The password removed by `reset-password`, in another process: this revokes every token, so
+    // the one sent is refused below. After the setting, as a demo has no password and must not be asked.
+    await auth.passwordIsSet();
     const key = `token:${c.env?.ip ?? "unknown"}`;
     const wait = auth.throttle.retryAfterMs(key);
     if (wait > 0) {

@@ -8,13 +8,14 @@ import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApi } from "../api";
-import { Auth } from "../auth/auth";
-import { TEST_HASH_COST } from "../auth/password";
+import { Auth, passwordFile } from "../auth/auth";
+import { PasswordStore, TEST_HASH_COST } from "../auth/password";
 import { SESSION_COOKIE } from "../auth/routes";
 import type { Config } from "../config";
 import { NoteIndex } from "../search-index";
 import { conflictPath, MASS_DELETE } from "./sync";
 import { decodeInvitation, encodeInvitation } from "./service";
+import { SharingStore } from "./store";
 
 const PASSWORD = "correct horse";
 
@@ -107,6 +108,9 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  // A sync still running in the background reaches neither side once they are gone.
+  for (const host of ["a.test", "b.test"]) reachable.set(host, false);
+  await Bun.sleep(20); // A call under way ends first.
   for (const side of [a, b]) {
     side.index.close();
     side.auth.close();
@@ -320,6 +324,61 @@ describe("syncing", () => {
     expect((await call(b, "GET", "/api/shares")).body.shares[0].links[0].state).toBe("ended");
     expect(await exists(a, "Family/Garden/Plan.md")).toBe(true);
     expect(await exists(b, "Shared/Anna garden/Plan.md")).toBe(true);
+  });
+
+  /** A call from the other side of a share, with its key. */
+  const withKey = (side: Side, key: string, method: string, path: string, body?: string) =>
+    side.app.fetch(new Request(`${side.url}/api/share/v1${path}`, { method, body, headers: { Authorization: `Bearer ${key}`, ...(body === undefined ? {} : { "If-None-Match": "*" }) } }), { ip: "192.0.2.1" });
+
+  /** The key `side` calls the other side with. */
+  function keyOf(side: Side): string {
+    const store = new SharingStore(side.dataDir);
+    try {
+      return store.links()[0]!.tokenOut;
+    } finally {
+      store.close();
+    }
+  }
+
+  test("once ended, the key opens nothing on the side that still lists the share", async () => {
+    await sync();
+    const key = keyOf(a);
+    expect((await withKey(b, key, "GET", "/state")).status).toBe(200);
+    await call(a, "DELETE", `/api/shares/${shareId}`);
+    expect((await call(b, "GET", "/api/shares")).body.shares[0].links[0].state).toBe("ended");
+    expect((await withKey(b, key, "GET", "/state")).status).toBe(401);
+    expect((await withKey(b, key, "GET", "/files/Plan.md")).status).toBe(401);
+    expect((await withKey(b, key, "PUT", "/files/Planted.md", "x")).status).toBe(401);
+    expect(await exists(b, "Shared/Anna garden/Planted.md")).toBe(false);
+  });
+
+  test("reset-password ends every share at the other side's next call, and invitations; the folders stay", async () => {
+    await sync();
+    const invited = await call(a, "POST", "/api/shares", { folder: "Other", password: PASSWORD });
+    expect(invited.status).toBe(201);
+    const key = keyOf(b);
+    // As the command does, from another process: nothing else asks this server anything.
+    await new PasswordStore(passwordFile(a.dataDir)).remove();
+    expect((await withKey(a, key, "GET", "/state")).status).toBe(404);
+    const store = new SharingStore(a.dataDir);
+    expect(store.shares()).toEqual([]);
+    expect(store.links()).toEqual([]);
+    store.close();
+    // A new password does not bring them back, and the other side finds the share ended.
+    await a.auth.completeSetup("another password");
+    expect((await withKey(a, key, "GET", "/state")).status).toBe(401);
+    expect((await call(b, "POST", "/api/shares/preview", { invitation: invited.body.invitation })).body.error).toBe("invalid_invitation");
+    await sync();
+    expect((await call(b, "GET", "/api/shares")).body.shares[0].links[0].state).toBe("ended");
+    expect(await exists(a, "Family/Garden/Plan.md")).toBe(true);
+    expect(await exists(b, "Shared/Anna garden/Plan.md")).toBe(true);
+  });
+
+  test("changing the password keeps the shares", async () => {
+    await sync();
+    const key = keyOf(b);
+    expect((await call(a, "POST", "/api/auth/password", { current: PASSWORD, password: "another password" })).status).toBe(200);
+    expect((await withKey(a, key, "GET", "/state")).status).toBe(200);
   });
 
   test("the shared folder stays when its last note goes", async () => {

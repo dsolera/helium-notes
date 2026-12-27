@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createApi } from "../api";
+import { createApi, MAX_PUBLIC_BODY_BYTES } from "../api";
 import { NoteIndex } from "../search-index";
 import type { Config } from "../config";
-import { Auth } from "./auth";
+import { Auth, logLine } from "./auth";
 import { TEST_HASH_COST } from "./password";
 import { PasswordStore } from "./password";
 import { passwordFile } from "./auth";
@@ -307,7 +307,22 @@ describe("password change and reset", () => {
   });
 });
 
+test("requests anyone can send are held to a small body, whatever the path's limit is with a session", async () => {
+  const send = (path: string, size: number) =>
+    app.fetch(new Request(`http://localhost${path}`, { method: "POST", headers: { "Content-Type": "application/json", "Content-Length": String(size) }, body: "{}" }), { ip: "192.0.2.1" });
+  for (const path of ["/api/auth/login", "/api/auth/setup", "/api/oauth/register", "/api/oauth/token", "/api/share/v1/invitation", "/api/share/v1/accept"]) {
+    expect((await send(path, MAX_PUBLIC_BODY_BYTES + 1)).status).toBe(413);
+    expect((await send(path, MAX_PUBLIC_BODY_BYTES)).status).not.toBe(413);
+  }
+  expect((await send("/api/note", MAX_PUBLIC_BODY_BYTES + 1)).status).toBe(401);
+});
+
 describe("the log", () => {
+  test("every line is one line, and not endless", () => {
+    expect(logLine("a\nb\r\n\tc\u001b[31m")).toBe("a b c [31m");
+    expect(logLine("x".repeat(10_000)).length).toBeLessThan(2100);
+  });
+
   test("names failed and good logins, logouts, devices ended and password changes, with the device and address", async () => {
     const cookie = await setUp();
     expect((await login("wrong one", LAPTOP_UA, "203.0.113.5")).status).toBe(401);

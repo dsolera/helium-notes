@@ -5,6 +5,8 @@
  * at the top of the notes folder, with the files attached next to it, and opens it for editing.
  * Offline, the text becomes a note created on this device, opened for editing and created on the
  * server once it is back (keepSharedOffline, draft-sync.ts); files need a connection.
+ * Any website can post to /share too, and the worker cannot tell it from Android: only the installed
+ * app, where Android opens shares, saves at once; in a browser tab the user is asked first.
  * See docs/decisions.md, "Sharing to Helium Notes".
  */
 import { t } from "../shared/i18n";
@@ -19,7 +21,7 @@ import { wasSignedIn } from "./signed-in";
 import { createNumbered } from "./draft-sync";
 import { drafts } from "./drafts";
 import { keptIndex } from "./offline-notes";
-import type { View, ViewContext } from "./views";
+import { isInstalled, type View, type ViewContext } from "./views";
 
 export const SHARE_PAGE = "/share";
 const SHARE_CACHE = "share-inbox";
@@ -123,6 +125,15 @@ export function shareView(ctx: ViewContext): View {
       content.append(h("p", {}, h("a", { href: "/", "data-nav": true }, t("nav.home"))));
       return;
     }
+    if (!isInstalled()) {
+      if (!(await askToSave(shared))) {
+        await clearShared();
+        history.replaceState(null, "", "/");
+        ctx.restart();
+        return;
+      }
+      content.replaceChildren(status);
+    }
     const now = new Date();
     const base = defaultNoteName(now);
     const links: string[] = [];
@@ -167,6 +178,24 @@ export function shareView(ctx: ViewContext): View {
       );
     }
   })();
+
+  /** Shows what was received, as text, and asks whether to save it. */
+  function askToSave(shared: Shared): Promise<boolean> {
+    const text = sharedMarkdown(shared);
+    return new Promise((resolve) => {
+      content.replaceChildren(
+        h("p", {}, t("share.ask")),
+        ...(text ? [h("pre", { class: "received-text" }, text)] : []),
+        ...(shared.files.length ? [h("ul", {}, ...shared.files.map((f) => h("li", {}, f.name)))] : []),
+        h(
+          "div",
+          { class: "dialog-actions" },
+          h("button", { type: "button", onclick: () => resolve(false) }, t("note.discard")),
+          h("button", { type: "button", class: "primary", onclick: () => resolve(true) }, t("share.save")),
+        ),
+      );
+    });
+  }
 
   /** Lost the connection before anything was saved: the same as sharing offline. */
   async function offline(err: unknown): Promise<void> {

@@ -14,13 +14,10 @@ import { confirmIdentity, requester, type AuthEnv } from "../auth/routes";
 import { matchFolders } from "../folders";
 import { readSettings } from "../settings";
 import { SharedFolder } from "./folder";
-import { type InvitationPreview, invitationCall, PeerClient, PeerError } from "./peer-client";
+import { type InvitationPreview, invitationCall, PeerError } from "./peer-client";
 import { decodeInvitation, encodeInvitation, INVITATION_LIFETIME_MS, type Sharing } from "./service";
 import { pathKey, randomSecret, type Share } from "./store";
 import { mkdirIn } from "./sync";
-
-/** How long ending a share waits for the other side to hear of it. */
-const END_TIMEOUT_MS = 5000;
 
 export function sharingRoutes(sharing: Sharing, auth: Auth) {
   const r = new Hono<AuthEnv>();
@@ -195,20 +192,7 @@ export function sharingRoutes(sharing: Sharing, auth: Auth) {
   r.delete("/shares/:id", async (c) => {
     const share = store.share(c.req.param("id"));
     if (!share) return c.json({ error: "not_found" }, 404);
-    const me = await sharing.instance();
-    let told = true;
-    for (const link of store.links(share.id)) {
-      if (link.state === "ended") continue;
-      try {
-        await Promise.race([
-          new PeerClient(link.peerUrl, link.tokenOut, me, sharing.fetcher).end(),
-          new Promise((_, reject) => setTimeout(() => reject(new PeerError("unreachable")), END_TIMEOUT_MS).unref()),
-        ]);
-      } catch {
-        told = false;
-      }
-    }
-    store.deleteShare(share.id);
+    const told = await sharing.end(share);
     auth.log(`Sharing: "${share.root}" no longer shared${told ? "" : " (the other side could not be told)"}, ${requester(c)}`);
     return c.json({ ended: true, told });
   });
