@@ -22,7 +22,7 @@ export function updateStep(server: string, page: string, offered: string): "show
  */
 export function watchUpdates(): HTMLElement {
   const updateBanners = h("div", { class: "banners update-banners" });
-  // The version the banner was last shown for: put off with Later, it returns only for another.
+  // The version the banner was last shown for: drawn again only for another.
   let offered = VERSION;
   onServerVersion((version) => {
     const step = updateStep(version, VERSION, offered);
@@ -32,10 +32,7 @@ export function watchUpdates(): HTMLElement {
     if (step === "clear") return;
     updateBanners.append(
       messageBanner("notice", t("update.available", { version }), {
-        actions: [
-          h("button", { type: "button", onclick: () => location.reload() }, t("update.refresh")),
-          h("button", { type: "button", onclick: () => updateBanners.replaceChildren() }, t("update.later")),
-        ],
+        actions: [h("button", { type: "button", onclick: () => location.reload() }, t("update.refresh"))],
       }),
     );
   });

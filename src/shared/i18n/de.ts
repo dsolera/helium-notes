@@ -1198,7 +1198,6 @@ const de: Translation = {
   // The server updated under an open page (update.ts)
   "update.available": "Helium Notes wurde auf dem Server auf Version {version} aktualisiert. Lade die Seite neu, um sie zu verwenden.",
   "update.refresh": "Neu laden",
-  "update.later": "Später",
 
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "Die auf diesem Gerät aufbewahrte Kopie und wann. Änderungen werden gespeichert, sobald der Server wieder da ist, auch die an Listen.",

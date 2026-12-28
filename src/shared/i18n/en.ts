@@ -1202,7 +1202,6 @@ const en = {
   // The server updated under an open page (update.ts)
   "update.available": "Helium Notes was updated to version {version} on the server. Refresh the page to use it.",
   "update.refresh": "Refresh",
-  "update.later": "Later",
 
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "The copy kept on this device, and when. Edits are saved once the server is back; lists too.",
