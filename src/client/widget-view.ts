@@ -34,7 +34,7 @@ import { createParser, extractNote } from "../shared/markdown-parse";
 import { parseTagsWidget, parseWidget, rowsShown, tagsWidgetQuery, tagTree, type QueryWidget, type TagNode, type TagsWidget } from "../shared/widgets";
 import { fileItem, lineAnchor, markedText, noteItem, taskDetails, taskResultClass, type SearchResponse, type TaskResult } from "./search-view";
 import { isOpen } from "../shared/task-state";
-import { setTask } from "./tasks";
+import { setTask } from "../shared/tasks";
 import { localDate } from "../shared/values";
 import { drawList, type ListViewOptions } from "./list-view";
 

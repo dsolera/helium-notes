@@ -13,8 +13,10 @@
  * is an empty checklist. Only at the top of the note: in a quote or a list item the marker is an
  * attribute like any other. After `checklist`, options separated by commas (CHECKLIST_OPTIONS).
  *
- * Its items are ordinary Markdown, with whatever is nested in them, but not tasks: they are left
- * out of `is:open`, the Todo widget and the Due counts, and ticking never writes `[done: …]`.
+ * Its items are ordinary Markdown, with whatever is nested in them, but not tasks, left out of
+ * `is:open`, the Todo widget and the Due counts, unless they have a due date (`[due: …]`): then
+ * they are, and ticking them writes `[done: …]` and adds the next occurrence of one that repeats,
+ * as for any task (tasks.ts). So for the items nested in them.
  *
  * The parser (createParser) runs `checklistRule`, which puts a `checklist_open` token, its `meta`
  * a Checklist, and a `checklist_close` around the lists, so the renderer, the index and the
@@ -31,6 +33,7 @@ import type { StateCore, Token } from "markdown-it";
 import { joinList, t } from "./i18n";
 import { ICON_PATTERN } from "./icons";
 import type { Parser } from "./markdown-parse";
+import { isPastOccurrence, setTask, withoutDone } from "./tasks";
 
 /** An item: the text of its first line, as written after its box, and whether it is ticked. */
 export interface ListItem {
@@ -262,6 +265,8 @@ function readItem(tokens: Token[], open: number, close: number, lines: readonly 
     if (!box) continue;
     if (token.level === tokens[open]!.level + 2 && k === open + 2) {
       token.children = token.children!.filter((c) => c.type !== "html_inline");
+      // For the index: with a due date, the item is a task (extractNote).
+      tokens[open]!.meta = { box: box.content };
       continue;
     }
     // One written on a line of its own can be ticked; any other (in a quote) is only shown.
@@ -301,13 +306,15 @@ export interface RemovedItem {
  *   it is unticked instead (ticked) or left alone (open), so it keeps its place.
  * - `check`, `uncheck`: with `sub`, the box at that place among those nested in the item, with
  *   `subText`; and `check`, `uncheck`, `remove`: the item at `item` (its place among the checklist's items, from 0)
- *   with that `text`; if the item there has other text, the first with that text.
+ *   with that `text`; if the item there has other text, the first with that text. With `date`, the
+ *   device's (`YYYY-MM-DD`), ticking one with a due date writes `[done: …]`, and adds the next
+ *   occurrence of one that repeats. Nothing changes when the box is so already.
  * - `move`: the item at `item` (with `text`) put just before the item at `to` (with `toText`), or
  *   just after it with `after`, its lines, sub-items included, moved in the file (those between, blank ones too, stay).
  * - `edit`: the item at `item` (with `text`) given the text `newText` (cleaned as an added one),
  *   its marker, box and further lines kept.
  * - `clear`: ticked items removed; `reset`: ticked items unticked, and the boxes nested in
- *   them. With `seen`, only those items
+ *   them, but for the past occurrences of those that repeat. With `seen`, only those items
  *   (the ticked ones the reader saw), so an item ticked elsewhere meanwhile stays as it is.
  * - `restore`: lines removed by `remove` or `clear` put back at their places (Undo), each unless
  *   that item is at its place already.
@@ -317,7 +324,7 @@ export interface RemovedItem {
  */
 export type ListOp =
   | { op: "add"; text: string }
-  | { op: "check" | "uncheck"; item: number; text: string; sub?: number; subText?: string }
+  | { op: "check" | "uncheck"; item: number; text: string; date?: string; sub?: number; subText?: string }
   | { op: "remove"; item: number; text: string }
   | { op: "move"; item: number; text: string; to: number; toText: string; after: boolean }
   | { op: "edit"; item: number; text: string; newText: string }
@@ -343,7 +350,8 @@ export function readListOp(body: unknown): ListOp | null {
     case "check":
     case "uncheck": {
       if (!Number.isSafeInteger(b.item) || (b.item as number) < 0 || typeof b.text !== "string") return null;
-      const change = { op: b.op, item: b.item as number, text: b.text };
+      if (b.date !== undefined && (typeof b.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(b.date))) return null;
+      const change = { op: b.op, item: b.item as number, text: b.text, ...(b.date !== undefined ? { date: b.date } : {}) };
       if (b.sub === undefined) return change;
       return Number.isSafeInteger(b.sub) && (b.sub as number) >= 0 && typeof b.subText === "string" ? { ...change, sub: b.sub as number, subText: b.subText } : null;
     }
@@ -446,7 +454,23 @@ export function applyListOp(md: Parser, source: string, n: number, op: ListOp, h
   const textsOf = (item: ChecklistItem) => lines.slice(item.line, item.end).map((l) => l.text);
   const indentOf = (item: ChecklistItem) => /^[ \t]*/.exec(lines[item.line]!.text)![0];
   const put = (at: number, texts: readonly string[]) => lines.splice(at, 0, ...texts.map((text) => ({ text, eol })));
-  const setBox = (line: number, checked: boolean) => (lines[line]!.text = withBox(lines[line]!.text, checked));
+  /** Unticks a line, its `[done: …]` taken out. */
+  const untick = (line: number) => {
+    const text = withBox(lines[line]!.text, false);
+    lines[line]!.text = setTask(text, 0, false, "") ?? text;
+  };
+  /** The note with a line ticked or not, as any task is; as it is when the box is so already. */
+  const ticked = (line: number, checked: boolean, date?: string): ListOpResult => {
+    const text = lines[line]!.text;
+    if (isTicked(BOXED.exec(text)?.[2]) === checked) return same;
+    if (!checked) {
+      untick(line);
+      return done();
+    }
+    if (!BOXED.test(text)) lines[line]!.text = withBox(text, false);
+    const content = setTask(written(), line, true, date);
+    return content === null ? gone : { ok: true, content };
+  };
   /** Takes items out, last first, so the lines before them keep their numbers. */
   const remove = (picked: number[]): RemovedItem[] => {
     const removed = picked.map((at) => ({ at, line: textsOf(items[at]!).join("\n"), ...(items[at - 1]?.end === items[at]!.line ? { joined: true } : {}) }));
@@ -474,8 +498,16 @@ export function applyListOp(md: Parser, source: string, n: number, op: ListOp, h
     if (lines[line + texts.length]?.text.trim()) put(line + texts.length, [""]);
   };
 
-  /** An item by its place, when its text is still there, else the first with that text; -1 when gone. */
-  const find = (among: readonly ListItem[], at: number, text: string) => (among[at]?.text === text ? at : among.findIndex((it) => it.text === text));
+  /**
+   * An item by its place, when its text is still there, else the first with that text; -1 when
+   * gone. Failing that, the same without the `[done: …]` ticking adds: ticked or not meanwhile, or
+   * by this very change, made again.
+   */
+  const find = (among: readonly ListItem[], at: number, text: string) => {
+    const by = (is: (it: ListItem) => boolean) => (among[at] && is(among[at]) ? at : among.findIndex(is));
+    const exact = by((it) => it.text === text);
+    return exact >= 0 ? exact : by((it) => withoutDone(it.text) === withoutDone(text));
+  };
   /** The items seen (`seen`), found as they are now and ticked, or every ticked one without it. */
   const tickedItems = (seen: SeenItem[] | undefined) =>
     seen
@@ -487,7 +519,7 @@ export function applyListOp(md: Parser, source: string, n: number, op: ListOp, h
       const text = cleanItemText(op.text);
       const there = items.find((it) => plainItemText(it.text).toLowerCase() === plainItemText(text).toLowerCase());
       if (there) {
-        if (there.checked) setBox(there.line, false);
+        if (there.checked) untick(there.line);
         return done({ existing: true });
       }
       const last = items.at(-1);
@@ -529,14 +561,9 @@ export function applyListOp(md: Parser, source: string, n: number, op: ListOp, h
     case "uncheck": {
       const at = find(items, op.item, op.text);
       if (at < 0) return gone;
-      if (op.sub === undefined) setBox(items[at]!.line, op.op === "check");
-      else {
-        const { subs } = items[at]!;
-        const sub = subs[find(subs, op.sub, op.subText ?? "")];
-        if (!sub) return gone;
-        setBox(sub.line, op.op === "check");
-      }
-      return done();
+      const { subs, line } = items[at]!;
+      const target = op.sub === undefined ? line : subs[find(subs, op.sub, op.subText ?? "")]?.line;
+      return target === undefined ? gone : ticked(target, op.op === "check", op.date);
     }
     case "remove": {
       const at = find(items, op.item, op.text);
@@ -549,9 +576,12 @@ export function applyListOp(md: Parser, source: string, n: number, op: ListOp, h
       return done({ removed });
     }
     case "reset": {
+      // Not the past occurrences of what repeats: their next one is in the list already.
+      const again = (line: number) => !isPastOccurrence(lines[line]!.text) && untick(line);
       for (const at of tickedItems(op.seen)) {
-        setBox(items[at]!.line, false);
-        for (const sub of items[at]!.subs) if (sub.checked) setBox(sub.line, false);
+        if (isPastOccurrence(lines[items[at]!.line]!.text)) continue;
+        again(items[at]!.line);
+        for (const sub of items[at]!.subs) if (sub.checked) again(sub.line);
       }
       return done();
     }

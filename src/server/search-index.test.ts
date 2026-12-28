@@ -48,7 +48,7 @@ test("the schema is pinned to its version: change one, change the other", () => 
   // would leave existing indexes without the change (tables or columns missing). When this
   // fails: bump SCHEMA_VERSION, then update both values here.
   const hash = new Bun.CryptoHasher("sha256").update(SCHEMA).digest("hex").slice(0, 16);
-  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 21, hash: "7e03b4a5b7b0c04a" });
+  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 22, hash: "7e03b4a5b7b0c04a" });
 });
 
 describe("building", () => {

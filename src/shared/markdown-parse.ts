@@ -226,7 +226,9 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
   const attributes: NoteAttribute[] = [];
   const tasks: NoteTask[] = [];
   /** The list items around the current block, innermost last; `task` when it is one. */
-  const items: { line: number; task: NoteTask | null }[] = [];
+  const items: { line: number; task: NoteTask | null; box?: string }[] = [];
+  /** The items of checklists, and those nested in them: tasks only with a due date (checklist.ts). */
+  const listed = new Set<NoteTask>();
   /** Table cells of the current row, joined into one line when the row ends. */
   let row: string[] | null = null;
   let rowLine = 0;
@@ -236,7 +238,7 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
     if (block.map) blockLine = block.map[0];
     if (block.type === "frontmatter") hidden.push(block.content);
     if (block.type === "list_item_open") {
-      items.push({ line: block.map?.[0] ?? blockLine, task: null });
+      items.push({ line: block.map?.[0] ?? blockLine, task: null, box: (block.meta as { box?: string } | null)?.box });
       continue;
     }
     if (block.type === "list_item_close") {
@@ -273,15 +275,17 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
     const lines = [""];
     const bare = [""];
     const item = items.at(-1) ?? null;
-    // The first paragraph of a task item starts with its checkbox (taskListRule). A checklist's
-    // items have none, and the boxes nested in them (`list-sub`) are not tasks either (checklist.ts).
-    const box = block.children[0];
-    if (item && !item.task && box?.type === "html_inline" && box.content.includes("task-checkbox") && !box.content.includes("list-sub")) {
+    // The first paragraph of a task item starts with its checkbox (taskListRule); a
+    // checklist's item has it on the item, and those nested in it are marked `list-sub`.
+    const first = block.children[0];
+    const box = item?.box ?? (first?.type === "html_inline" && first.content.includes("task-checkbox") ? first.content : undefined);
+    const startsTask = Boolean(item && !item.task && box);
+    if (item && !item.task && box) {
       const parent = items.slice(0, -1).findLast((i) => i.task);
-      item.task = { line: item.line, parentLine: parent?.line ?? null, text: "", state: boxState(box.content), due: null };
+      item.task = { line: item.line, parentLine: parent?.line ?? null, text: "", state: boxState(box), due: null };
       tasks.push(item.task);
+      if (item.box || box.includes("list-sub")) listed.add(item.task);
     }
-    const startsTask = item?.task?.text === "" && box?.type === "html_inline";
     const found: { item: { context: string }; at: number }[] = [];
     let line = blockLine;
     for (const token of block.children) {
@@ -406,6 +410,10 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
     const due = attributes.find((a) => a.itemLine === task.line && a.name === "due");
     task.due = due ? parseDate(due.value) : null;
   }
+  const kept = tasks.filter((task) => task.due || !listed.has(task));
+  const lines = new Set(kept.map((task) => task.line));
+  // Nested in an item that is no task: in the task around that one, if any.
+  for (const task of kept) while (task.parentLine !== null && !lines.has(task.parentLine)) task.parentLine = tasks.find((t) => t.line === task.parentLine)?.parentLine ?? null;
   return {
     text: out.map((o) => o.text).join("\n"),
     textLines: out.map((o) => o.line),
@@ -413,7 +421,7 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
     links,
     tags,
     attributes,
-    tasks,
+    tasks: kept,
   };
 }
 

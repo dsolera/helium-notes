@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Draft, DraftBase, DraftStore } from "./drafts";
 import { ConflictError, NoteSaver, type SaveFn, type SaveState } from "./saver";
-import { setTask } from "./tasks";
+import { setTask } from "../shared/tasks";
 
 describe("tasks", () => {
   const note = "# Tasks\n\n- [ ] one\n* [x] two\n  1. [ ] nested\n> - [ ] quoted\nnot a task [ ]\n";

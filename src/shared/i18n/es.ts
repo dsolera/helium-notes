@@ -962,7 +962,7 @@ const es: Translation = {
   "help.listsHeading": "Compra",
   "help.listsExample1": "Leche",
   "help.listsExample2": "Pan",
-  "help.listsItems": "Sus elementos son Markdown como el resto de la nota, con enlaces, etiquetas, iconos y subelementos, pero no tareas: el widget Todo, is:open y el punto de vencimientos los dejan fuera. Sin la marca vuelven a ser tareas. has:list encuentra las notas con una lista para marcar.",
+  "help.listsItems": "Sus elementos son Markdown como el resto de la nota, con enlaces, etiquetas, iconos y subelementos, pero solo son tareas con fecha de vencimiento: el widget Todo, is:open y el punto de vencimientos dejan fuera los demás. [due: 2026-12-15] y [repeat: weekly] funcionan como en cualquier tarea. Sin la marca, cada elemento es una tarea. has:list encuentra las notas con una lista para marcar.",
   "help.listsSaving": "Cada cambio se guarda al momento, sobre la nota tal como está, así que la misma lista usada en dos teléfonos nunca entra en conflicto. Sin conexión, los cambios se envían al recuperarla. La marca funciona en el primer nivel de una nota, no dentro de una cita o un elemento de lista. Opciones, tras una coma en la marca, como [list: checklist, by name]:",
   "help.templatesNote": "Las plantillas se editan en Ajustes, Plantillas. Marcadores de una plantilla, que se rellenan al crear la nota (escribe {braces} para ver la lista):",
   "help.keyboard": "Teclado",

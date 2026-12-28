@@ -962,7 +962,7 @@ const fr: Translation = {
   "help.listsHeading": "Courses",
   "help.listsExample1": "Lait",
   "help.listsExample2": "Pain",
-  "help.listsItems": "Ses éléments sont du Markdown comme le reste de la note, avec liens, étiquettes, icônes et sous-éléments, mais pas des tâches : le widget Todo, is:open et le point des échéances les ignorent. Sans la marque, ils redeviennent des tâches. has:list trouve les notes avec une liste à cocher.",
+  "help.listsItems": "Ses éléments sont du Markdown comme le reste de la note, avec liens, étiquettes, icônes et sous-éléments, mais ne sont des tâches qu'avec une échéance : le widget Todo, is:open et le point des échéances ignorent les autres. [due: 2026-12-15] et [repeat: weekly] fonctionnent comme dans toute tâche. Sans la marque, chaque élément est une tâche. has:list trouve les notes avec une liste à cocher.",
   "help.listsSaving": "Chaque changement est enregistré aussitôt, sur la note telle qu'elle est, donc la même liste utilisée sur deux téléphones n'entre jamais en conflit. Hors ligne, les changements sont envoyés au retour en ligne. La marque fonctionne au premier niveau d'une note, pas dans une citation ou un élément de liste. Options, après une virgule dans la marque, comme [list: checklist, by name] :",
   "help.templatesNote": "Les modèles se modifient dans Paramètres, Modèles. Champs d'un modèle, remplis à la création de la note (tapez {braces} pour la liste) :",
   "help.keyboard": "Clavier",

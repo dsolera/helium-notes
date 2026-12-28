@@ -2264,3 +2264,12 @@ The smaller findings, in 0.138.6:
 * **The Checklist button** is in the insert group, beside Widget, so it stays in a table's toolbar, which replaces the blocks group with as many buttons.
 * **The API** names a checklist by its marker's line, `head` (was `fence`). MCP's `edit_list` takes `list` (was `block`).
 * **Not done:** ordinary tasks ticked through the same operations (no conflicts, offline), which is the natural next step but must handle done dates and repeats; numbered checklists; adding sub-items in view mode.
+
+## Due dates and repeats in checklists (2026-12-28)
+
+* **What** (0.147.0, the user's request): `[due: …]` and `[repeat: …]` work fully on a checklist's items and those nested in them (Requirements: 49).
+* **The due date makes the task.** An item with one is a task everywhere; the others stay out, as a shopping list must not fill Todo. No setting: a date says already that the item is to be done by then. `[repeat: …]` alone does nothing, as in any task. The index makes a task of every box, then drops a checklist's without a due date.
+* **The same code as any task's** (`setTask`, moved to `src/shared/tasks.ts`), so done dates and next occurrences cannot differ. The operation carries the device's date, as a tick made offline is of the day it was made; MCP's is the server's.
+* **Made twice to no effect, still.** Ticking now changes the item's text, by which it is found: failing the exact text, it is found without `[done: …]`, and a box already so is left alone, so no second occurrence is added.
+* **Untick all leaves past occurrences ticked** (due, repeat and done): unticking them would put each beside its next one, overdue. Remove ticked removes them.
+* **Not done:** suggestions and the date picker in the list's own fields (type `[due: 2026-12-30]`, or use the editor); a repeating item's sub-items in its next occurrence, as for any task.

@@ -961,7 +961,7 @@ const it: Translation = {
   "help.listsHeading": "Spesa",
   "help.listsExample1": "Latte",
   "help.listsExample2": "Pane",
-  "help.listsItems": "Le sue voci sono Markdown come il resto della nota, con collegamenti, tag, icone e sottovoci, ma non attività: il widget Todo, is:open e il punto delle scadenze le ignorano. Senza il contrassegno tornano a essere attività. has:list trova le note con una lista da spuntare.",
+  "help.listsItems": "Le sue voci sono Markdown come il resto della nota, con collegamenti, tag, icone e sottovoci, ma sono attività solo con una scadenza: il widget Todo, is:open e il punto delle scadenze ignorano le altre. [due: 2026-12-15] e [repeat: weekly] funzionano come in ogni attività. Senza il contrassegno ogni voce è un'attività. has:list trova le note con una lista da spuntare.",
   "help.listsSaving": "Ogni modifica viene salvata subito, sulla nota così com'è, quindi la stessa lista usata su due telefoni non va mai in conflitto. Offline, le modifiche vengono inviate al ritorno online. Il contrassegno funziona al primo livello di una nota, non dentro una citazione o una voce di elenco. Opzioni, dopo una virgola nel contrassegno, come [list: checklist, by name]:",
   "help.templatesNote": "I modelli si modificano in Impostazioni, Modelli. Segnaposto in un modello, compilati quando la nota viene creata (scrivi {braces} per l'elenco):",
   "help.keyboard": "Tastiera",

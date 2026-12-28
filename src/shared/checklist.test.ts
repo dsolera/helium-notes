@@ -80,9 +80,33 @@ describe("changes to a checklist", () => {
     expect(content(NOTE, { op: "check", item: 0, text: "Milk" })).toBe(NOTE.replace("- [ ] Milk", "- [x] Milk"));
     expect(content(NOTE, { op: "uncheck", item: 1, text: "Bread" })).toBe(NOTE.replace("* [x] Bread", "* [ ] Bread"));
     expect(content(NOTE, { op: "check", item: 2, text: "Apples" })).toBe(NOTE.replace("- Apples", "- [x] Apples"));
-    // Never a done date, even with a due date in the text.
-    const due = "[list: checklist]\n* [ ] Pay [due: 2026-12-01]";
-    expect(content(due, { op: "check", item: 0, text: "Pay [due: 2026-12-01]" })).toBe(due.replace("[ ]", "[x]"));
+  });
+
+  test("an item with a due date: done on the device's date, its next occurrence added, once", () => {
+    const M = "[list: checklist]\n\n";
+    const pay = "Pay [due: 2026-12-01]";
+    const tick: ListOp = { op: "check", item: 0, text: pay, date: "2026-12-28" };
+    const paid = `${M}* [x] ${pay} [done: 2026-12-28]\n* [ ] Milk\n`;
+    expect(content(`${M}* [ ] ${pay}\n* [ ] Milk\n`, tick)).toBe(paid);
+    expect(content(`${M}* ${pay}\n* [ ] Milk\n`, tick)).toBe(paid);
+    // Made again: found without its done date, and left as it is.
+    expect(apply(paid, tick)).toEqual({ ok: true, content: paid });
+    expect(content(paid, { op: "uncheck", item: 0, text: `${pay} [done: 2026-12-28]` })).toBe(`${M}* [ ] ${pay}\n* [ ] Milk\n`);
+    // No due date, no done date.
+    expect(content(`${M}* [ ] Milk`, { op: "check", item: 0, text: "Milk", date: "2026-12-28" })).toBe(`${M}* [x] Milk`);
+
+    const water = "Water [due: 2026-12-27] [repeat: weekly]";
+    const again: ListOp = { op: "check", item: 0, text: water, date: "2026-12-28" };
+    const once = content(`${M}* [ ] ${water}\n  * [ ] Ferns\n* [x] Milk\n`, again);
+    expect(once).toBe(`${M}* [x] ${water} [done: 2026-12-28]\n  * [ ] Ferns\n* [ ] Water [due: 2027-01-03] [repeat: weekly]\n* [x] Milk\n`);
+    expect(content(once, again)).toBe(once);
+    // Untick all starts the list again: what is done of a repeating item stays done.
+    expect(content(once, { op: "reset" })).toBe(once.replace("[x] Milk", "[ ] Milk"));
+    expect(readListOp({ ...again, date: "today" })).toBeNull();
+    // Nested in an item too.
+    expect(content(`${M}* [ ] Plants\n  * [ ] ${water}\n`, { op: "check", item: 0, text: "Plants", sub: 0, subText: water, date: "2026-12-28" })).toBe(
+      `${M}* [ ] Plants\n  * [x] ${water} [done: 2026-12-28]\n  * [ ] Water [due: 2027-01-03] [repeat: weekly]\n`,
+    );
   });
 
   test("a box nested in an item, by its place or its text", () => {
@@ -265,12 +289,14 @@ describe("each change made twice does nothing more (a change sent again, or repl
   });
 });
 
-test("the index: a checklist's items are the note's words, tags and links, never tasks, nor are their sub-items", () => {
+test("the index: a checklist's items are the note's words, tags and links, tasks only with a due date, sub-items too", () => {
   const source = "## Shop [list: checklist]\n\n* [ ] Milk [due: 2026-12-01]\n  * [ ] Oat\n* [x] #bread for [[Garden plan|the shed]]\n\nText\n\n* [ ] A task\n";
   const note = extractNote(md, source, "Shop");
   expect(note.text.split("\n")).toEqual(["Shop", "Milk due: 2026-12-01", "Oat", "#bread for the shed", "Text", "A task"]);
   expect(note.textLines).toEqual([0, 2, 3, 4, 6, 8]);
-  expect(note.tasks.map((task) => task.text)).toEqual(["A task"]);
+  expect(note.tasks.map((task) => [task.text, task.due, task.line])).toEqual([["Milk", "2026-12-01", 2], ["A task", null, 8]]);
+  const nested = extractNote(md, "[list: checklist]\n* [ ] A\n  * [x] B [due: 2026-12-02]\n* [ ] C [due: soon]\n", "Shop");
+  expect(nested.tasks).toEqual([{ line: 2, parentLine: null, text: "B", state: "done", due: "2026-12-02" }]);
   expect(note.tags.map((tag) => tag.tag)).toEqual(["bread"]);
   expect(note.links).toEqual([{ kind: "wiki", target: "Garden plan", line: 4, context: "#bread for the shed" }]);
   // `has:list` finds the note.

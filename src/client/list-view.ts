@@ -17,6 +17,7 @@ import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { showToast } from "./toast";
 import { cleanItemText, DONE_FOLD_MIN, MAX_ITEM_LENGTH, parseChecklistOptions, plainItemText, shownOrder, type ListItem, type ListOp, type ListOpResult } from "../shared/checklist";
+import { localDate } from "../shared/values";
 import { listOpsWaiting } from "./list-outbox";
 
 export interface ListViewOptions {
@@ -91,7 +92,7 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
     const name = plainItemText(item.text);
     const box = h("input", { type: "checkbox", class: "widget-checkbox", checked: item.checked, disabled: !live, "aria-label": name });
     box.addEventListener("change", () => {
-      if (!change({ op: box.checked ? "check" : "uncheck", item: i, text: item.text })) box.checked = !box.checked;
+      if (!change({ op: box.checked ? "check" : "uncheck", item: i, text: item.text, date: localDate(new Date()) })) box.checked = !box.checked;
     });
     // Alt+↑ and Alt+↓ move the item among its group, as the editor moves list items.
     if (movable) {
@@ -234,7 +235,7 @@ function tickSubItems(el: HTMLElement, items: ListItem[], change: (op: ListOp) =
     const { items, change } = subItems.get(el)!;
     const item = Number(box.closest<HTMLElement>(".list-item")?.dataset.item);
     const sub = box.dataset.sub;
-    const made = items[item] && sub !== undefined && change({ op: box.checked ? "check" : "uncheck", item, text: items[item].text, sub: Number(sub), subText: box.dataset.text ?? "" });
+    const made = items[item] && sub !== undefined && change({ op: box.checked ? "check" : "uncheck", item, text: items[item].text, date: localDate(new Date()), sub: Number(sub), subText: box.dataset.text ?? "" });
     if (!made) box.checked = !box.checked;
   });
 }

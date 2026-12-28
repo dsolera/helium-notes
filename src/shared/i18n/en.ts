@@ -966,7 +966,7 @@ const en = {
   "help.listsHeading": "Groceries",
   "help.listsExample1": "Milk",
   "help.listsExample2": "Bread",
-  "help.listsItems": "Its items are Markdown like the rest of the note, with links, tags, icons and sub-items, but not tasks: the Todo widget, is:open and the Due dot leave them out. Without the marker they are tasks again. has:list finds the notes with a checklist.",
+  "help.listsItems": "Its items are Markdown like the rest of the note, with links, tags, icons and sub-items, but tasks only with a due date: the Todo widget, is:open and the Due dot leave the others out. [due: 2026-12-15] and [repeat: weekly] work as in any task. Without the marker every item is a task. has:list finds the notes with a checklist.",
   "help.listsSaving": "Each change is saved at once, on the note as it is, so the same list used on two phones never conflicts. Offline, changes are sent once back online. The marker works at the top level of a note, not inside a quote or a list item. Options, after a comma in the marker, such as [list: checklist, by name]:",
   "help.templatesNote": "Templates are edited under Settings, Templates. Placeholders in a template, filled when the note is created (type {braces} for the list):",
   "help.keyboard": "Keyboard",

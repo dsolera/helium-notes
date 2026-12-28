@@ -1,5 +1,5 @@
-import { nextDue, parseRepeat, writeDate } from "../shared/repeat";
-import { parseDate } from "../shared/values";
+import { nextDue, parseRepeat, writeDate } from "./repeat";
+import { parseDate } from "./values";
 
 /**
  * A task list item's marker: optional blockquote prefixes, a list marker, then `[ ]`, `[x]`, or
@@ -95,6 +95,19 @@ function insertAfterItem(source: string, line: number, text: string, copy: strin
   lines.splice(last + 1, 0, copy + (crlf ? "\r" : ""));
   // The last line of a file without a final newline: the copy becomes the last line, after one.
   return lines.join("\n");
+}
+
+/** Whether a ticked line is one occurrence, done, of a task that repeats: its next one was added when it was ticked. */
+export function isPastOccurrence(line: string): boolean {
+  const text = line.replace(CODE, "");
+  const due = DUE.exec(text);
+  const repeat = REPEAT.exec(text);
+  return Boolean(due && parseDate(due[1]!) && repeat && parseRepeat(repeat[1]!) && /\[done:/i.test(text));
+}
+
+/** An item's text without the `[done: …]` that ticking adds. */
+export function withoutDone(text: string): string {
+  return removeOutsideCode(text, 0).trim();
 }
 
 /** The line without its `[done: …]` attributes, those in inline code left alone. */

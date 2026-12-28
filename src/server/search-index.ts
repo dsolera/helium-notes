@@ -34,7 +34,7 @@ type LinkRow = { id: number; path: string; kind: string; target: string; embed: 
 const WRITE_SLICE_MS = 40;
 
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
-export const SCHEMA_VERSION = 21;
+export const SCHEMA_VERSION = 22;
 
 /** The schema. */
 export const SCHEMA = `

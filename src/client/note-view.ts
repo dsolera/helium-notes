@@ -33,7 +33,7 @@ import { offlineNoteText } from "./new-note";
 import { noteItem } from "./search-view";
 import { attachmentsOption, loadAttachments } from "./note-attachments";
 import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, type SaveState } from "./saver";
-import { setTask } from "./tasks";
+import { setTask } from "../shared/tasks";
 import { localDate } from "../shared/values";
 import { articleSource, createToc, editorSource, headingAt, scrollToHeading, type Toc } from "./toc";
 import { drawListWidget, fillWidgets } from "./widget-view";
@@ -1334,8 +1334,10 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (queuedListOps(path) > 0) return;
     const shown = note?.content;
     note = sync.note;
-    if (sync.note.content !== shown) redraw();
-    else redrawLists();
+    if (sync.note.content !== shown) return redraw();
+    // The note's own widgets may list an item with a due date; the lists' count of changes waiting.
+    const article = body.querySelector<HTMLElement>("article");
+    if (article) fillWidgets(article, widgetOptions);
   }
 
   /** The checklists drawn again where they are (their count of changes waiting), the add field keeping the focus. */

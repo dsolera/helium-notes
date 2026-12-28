@@ -962,7 +962,7 @@ const de: Translation = {
   "help.listsHeading": "Einkaufen",
   "help.listsExample1": "Milch",
   "help.listsExample2": "Brot",
-  "help.listsItems": "Ihre Einträge sind Markdown wie der Rest der Notiz, mit Links, Tags, Symbolen und Untereinträgen, aber keine Aufgaben: Das Todo-Widget, is:open und der Fälligkeitspunkt lassen sie aus. Ohne die Markierung sind sie wieder Aufgaben. has:list findet die Notizen mit einer Checkliste.",
+  "help.listsItems": "Ihre Einträge sind Markdown wie der Rest der Notiz, mit Links, Tags, Symbolen und Untereinträgen, aber nur mit Fälligkeitsdatum Aufgaben: Das Todo-Widget, is:open und der Fälligkeitspunkt lassen die anderen aus. [due: 2026-12-15] und [repeat: weekly] wirken wie bei jeder Aufgabe. Ohne die Markierung ist jeder Eintrag eine Aufgabe. has:list findet die Notizen mit einer Checkliste.",
   "help.listsSaving": "Jede Änderung wird sofort gespeichert, an der Notiz, wie sie ist, sodass dieselbe Liste auf zwei Telefonen nie in Konflikt gerät. Offline gemachte Änderungen werden gesendet, sobald du wieder online bist. Die Markierung wirkt auf der obersten Ebene einer Notiz, nicht in einem Zitat oder Listeneintrag. Optionen, nach einem Komma in der Markierung, etwa [list: checklist, by name]:",
   "help.templatesNote": "Vorlagen werden unter Einstellungen, Vorlagen bearbeitet. Platzhalter in einer Vorlage, beim Erstellen der Notiz ausgefüllt (tippe {braces} für die Liste):",
   "help.keyboard": "Tastatur",

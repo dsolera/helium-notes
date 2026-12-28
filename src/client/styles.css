@@ -3220,7 +3220,8 @@ details[open] > summary > .fold-chevron,
  * ticked here. The task is in :where() so the rule beats the due colours above but not the hover
  * and press below.
  */
-.markdown :where(.task-list-item:has(> .task-checkbox:checked)) > :is(a.attribute, p > a.attribute) {
+.markdown :where(.task-list-item:has(> .task-checkbox:checked)) > :is(a.attribute, p > a.attribute),
+.markdown .list-widget .list-item.done .list-text a.attribute:not(:hover, :active) {
   --pill: var(--attr-bg);
   color: var(--fg);
 }
