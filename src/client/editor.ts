@@ -291,6 +291,9 @@ const theme = EditorView.theme({
     backgroundColor: "var(--bg)",
     boxShadow: "0 8px 24px rgb(0 0 0 / 0.2)",
     overflow: "hidden",
+    // Buttons, not text: a finger scrolling the list on a phone would select the text of a row.
+    WebkitUserSelect: "none",
+    userSelect: "none",
   },
   ".cm-tooltip.cm-tooltip-autocomplete > ul": { fontFamily: "var(--font-mono)", maxHeight: "min(15rem, 40vh)", minWidth: "12rem", maxWidth: "min(36rem, calc(100vw - 2rem))" },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > li": {
