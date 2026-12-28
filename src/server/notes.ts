@@ -65,6 +65,7 @@ const STATUS: Record<string, 400 | 403 | 404 | 409 | 413 | 507> = {
   note_file: 400,
   upload_failed: 400,
   home: 403,
+  journal_entry: 403,
   not_found: 404,
   conflict: 409,
   exists: 409,
@@ -385,7 +386,7 @@ export function notesRoutes(store: NoteStore, sharedFolders: () => Promise<strin
    * Renames or moves a note (Requirements: 15): `POST /api/note/rename` with `{path, to, base,
    * attachments?}` (NoteStore.rename). Answers the new path and version, the notes whose links
    * were updated and the attachments moved along; 409 when the note changed since `base`, or
-   * `to` is taken; 403 for Home.
+   * `to` is taken; 403 for Home, and for a journal entry while the journal is on.
    */
   r.post("/note/rename", async (c) => {
     const body = (await c.req.json().catch(() => null)) as { path?: unknown; to?: unknown; base?: unknown; attachments?: unknown } | null;

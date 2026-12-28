@@ -270,6 +270,18 @@ describe("appending", () => {
     expect((await call("POST", "/api/v1/append/Inbox", { text: "" })).status).toBe(400);
   });
 
+  test("PATCH refuses to rename or move a journal entry while the journal is on", async () => {
+    await writeFile(join(dataDir, "config.yaml"), "rest:\n  enabled: true\njournal:\n  folder: Journal\n");
+    const { path } = (await call("POST", "/api/v1/journal/today", { text: "Snow." })).json;
+    const { version } = (await call("GET", `/api/v1/notes/${path}`)).json;
+    for (const to of ["Journal/Snow", "Archive/Snow"]) {
+      const refused = await call("PATCH", `/api/v1/notes/${path}`, { json: { path: to }, headers: { "If-Match": version } });
+      expect(refused.status).toBe(403);
+      expect(refused.json.error).toBe("journal_entry");
+    }
+    expect(await read(`${path}.md`)).toContain("Snow.");
+  });
+
   test("POST /journal/today adds to today's entry, from the journal template; 409 while the journal is off", async () => {
     expect((await call("POST", "/api/v1/journal/today", { text: "Planted garlic." })).json.error).toBe("journal_off");
     expect((await call("GET", "/api/v1/journal")).json.folder).toBeNull();

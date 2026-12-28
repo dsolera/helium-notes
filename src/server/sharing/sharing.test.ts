@@ -273,6 +273,22 @@ describe("syncing", () => {
     expect(await read(b, "Shared/Anna garden/Plan.md")).toBe("# Plan\n\nChanged at Anna's.\n");
   });
 
+  test("a rename on the other side is followed, even of a journal entry here", async () => {
+    await put(a, "Trip/2026-12-01.md", "Snow.\n");
+    shareId = await share("Trip", "Journal");
+    await sync();
+    await writeFile(join(b.dataDir, "config.yaml"), "sharing:\n  enabled: true\ninstance:\n  name: Davide\njournal:\n  folder: Journal\n");
+    const { version } = (await call(b, "GET", "/api/note?path=Journal/2026-12-01")).body;
+    // Not here, where it is an entry; on A's side it is an ordinary note.
+    expect((await call(b, "POST", "/api/note/rename", { path: "Journal/2026-12-01", to: "Journal/Snow", base: version })).body.error).toBe("journal_entry");
+    expect((await call(a, "POST", "/api/note/rename", { path: "Trip/2026-12-01", to: "Trip/Snow", base: version })).status).toBe(200);
+    await sync();
+    expect(await exists(b, "Journal/2026-12-01.md")).toBe(false);
+    expect(await read(b, "Journal/Snow.md")).toBe("Snow.\n");
+    // Followed as a rename: not a deletion, which would be in the bin, and a new note.
+    expect(await stat(join(b.dataDir, "bin")).catch(() => null)).toBeNull();
+  });
+
   test("a rename in Helium Notes is made on the other side, links rewritten there too", async () => {
     await put(a, "Family/Garden/Ideas list.md", "See [[Plan]].\n");
     await sync();

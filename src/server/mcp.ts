@@ -357,7 +357,7 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
     {
       title: "Rename or move a note",
       description:
-        "Renames a note or moves it to another folder, with the version read_note gave you. Links to it in other notes (and its own relative links) are rewritten, as when renaming in the app. With move_attachments, the files only this note uses move to the attachments folder of its new folder. Home cannot be renamed or moved.",
+        "Renames a note or moves it to another folder, with the version read_note gave you. Links to it in other notes (and its own relative links) are rewritten, as when renaming in the app. With move_attachments, the files only this note uses move to the attachments folder of its new folder. Home cannot be renamed or moved, nor can a journal entry (a note named by its day in the journal folder) while the journal is on.",
       inputSchema: z.object({
         path: pathField,
         to: pathField.describe('The new path, without ".md": "Archive/Garden plan"'),
@@ -378,6 +378,8 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
       switch (renamed.error) {
         case "home":
           return refusal("Home stays where it is: it cannot be renamed or moved.");
+        case "journal_entry":
+          return refusal(`"${from}" is a journal entry, named by its day: it cannot be renamed or moved while the journal is on.`);
         case "not_found":
           return refusal(`There is no note at "${from}".`);
         case "exists":

@@ -231,7 +231,8 @@ function sameList(a: readonly string[], b: readonly string[]): boolean {
  * entry is the exception: it is saved with its template at once, typed in or not (Requirements: 25).
  *
  * Home (`Home.md`, shown at `/`: shared/home.ts) is edited like any other note, but has no
- * rename or delete: its name opens a dialog with its history only. When it is missing, it is offered with its first content, in one tap.
+ * rename or delete: its name opens a dialog with its history only. A journal entry has no rename
+ * either, while the journal is on: its history and Delete. When it is missing, it is offered with its first content, in one tap.
  */
 export function noteView(path: string, ctx: ViewContext): View {
   const enc = encodeURIComponent(path);
@@ -688,6 +689,7 @@ export function noteView(path: string, ctx: ViewContext): View {
    * created yet only changes its address.
    */
   function showRenameDialog(): void {
+    if (isJournalEntry()) return showEntryDialog();
     if ((!editor && !note) || document.querySelector(".rename-dialog")) return;
     const current = note;
     // The name has the focus on opening (`autofocus`: showModal would focus × in the title row).
@@ -841,7 +843,9 @@ export function noteView(path: string, ctx: ViewContext): View {
             ? takenMessage(err instanceof ApiError && typeof err.data.path === "string" ? err.data.path : to)
             : code === "conflict"
               ? t("rename.conflict")
-              : code === "invalid_name"
+              : code === "journal_entry"
+                ? t("rename.journalEntry")
+                : code === "invalid_name"
                 ? t("rename.invalidName")
                 : errorMessage(err);
       }
@@ -852,6 +856,50 @@ export function noteView(path: string, ctx: ViewContext): View {
     dialog.showModal();
     nameInput.focus();
     nameInput.select();
+  }
+
+  /**
+   * Whether this note is a journal entry with the journal on, as far as known: by what the server
+   * said last, so also before the note is loaded and offline.
+   */
+  function isJournalEntry(): boolean {
+    const journalFolder = knownJournal()?.folder;
+    return Boolean(journalFolder && entryDate(path, journalFolder));
+  }
+
+  /**
+   * A journal entry's name in the top bar: its name is its day, by which Today and the calendar
+   * find it, so it cannot be renamed or moved (Requirements: 26). Its dialog says so, with its
+   * history and, where the Rename dialog has it, Delete.
+   */
+  function showEntryDialog(): void {
+    if ((!editor && !note) || document.querySelector(".entry-dialog")) return;
+    const dialog = h(
+      "dialog",
+      { class: "dialog entry-dialog", "aria-labelledby": "entry-dialog-title" },
+      h(
+        "div",
+        { class: "form" },
+        dialogHead("entry-dialog-title", name, () => dialog.close()),
+        h("p", { class: "muted" }, t("rename.journalEntry")),
+        note &&
+          h(
+            "a",
+            { href: historyUrl(path), "data-nav": true, class: "dialog-link", onclick: () => dialog.close() },
+            icon(HISTORY_ICON),
+            h("span", { class: "dialog-link-text" }, t("note.history")),
+            chevron(),
+          ),
+        h(
+          "div",
+          { class: "dialog-actions" },
+          h("button", { type: "button", class: "danger dialog-aside", onclick: () => (dialog.close(), showDeleteDialog()) }, t("rename.deleteNote")),
+        ),
+      ),
+    );
+    dialog.addEventListener("close", () => dialog.remove());
+    content.append(dialog);
+    dialog.showModal();
   }
 
   /**
@@ -2179,7 +2227,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     content,
     actions: [status, discardButton, action],
     // Home stays where it is: no rename, move or delete, only its history.
-    onTitle: isHome ? { label: t("note.history"), run: showHomeDialog } : { label: t("rename.title"), run: showRenameDialog },
+    onTitle: isHome ? { label: t("note.history"), run: showHomeDialog } : { label: isJournalEntry() ? t("rename.entryTitle") : t("rename.title"), run: showRenameDialog },
     onHide: () => void saver?.flush(true),
     edit() {
       // As tapping Edit: only in view mode, once the note (or its starting text) is loaded.

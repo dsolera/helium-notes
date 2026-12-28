@@ -40,6 +40,7 @@ const STATUS: Record<string, 400 | 403 | 404 | 409 | 413 | 428 | 507> = {
   upload_failed: 400,
   forbidden_scope: 403,
   home: 403,
+  journal_entry: 403,
   not_found: 404,
   exists: 409,
   conflict: 409,

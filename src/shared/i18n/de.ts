@@ -263,6 +263,8 @@ const de: Translation = {
   "rename.done": "{what}. {links}",
   "rename.conflict": "Diese Notiz wurde anderswo geändert. Schließe dies, öffne die Notiz erneut und versuche es noch einmal.",
   "rename.invalidName": "Helium Notes kann diesen Namen nicht verwenden.",
+  "rename.entryTitle": "Verlauf oder löschen",
+  "rename.journalEntry": "Ein Tagebucheintrag ist nach seinem Tag benannt und kann daher nicht umbenannt oder verschoben werden.",
   "delete.title": "Diese Notiz löschen?",
   "delete.delete": "Löschen",
   "delete.name": "„{name}“",

@@ -306,6 +306,17 @@ describe("the write tools", () => {
     expect(text).toEndWith("Planted garlic.\n- [ ] Water the beds\n");
   });
 
+  test("rename_note refuses a journal entry while the journal is on, saying why", async () => {
+    await writeFile(join(dataDir, "config.yaml"), "mcp:\n  enabled: true\njournal:\n  folder: Journal\n");
+    const client = await connect(makeToken("write"));
+    const { path } = await call(client, "append_to_journal", { text: "Snow." });
+    const { version } = await call(client, "read_note", { path });
+    for (const to of ["Journal/Snow", "Archive/Snow"]) {
+      expect((await call(client, "rename_note", { path, to, version })).error).toContain("is a journal entry");
+    }
+    expect(await read(`${path}.md`)).toContain("Snow.");
+  });
+
   test("rename_note moves a note with its links rewritten, its own files when asked, and never Home", async () => {
     const client = await connect(makeToken("write"));
     await call(client, "create_note", { path: "Projects/Seeds", content: "# Seeds\n\n![[seedlings.png]]\n" });

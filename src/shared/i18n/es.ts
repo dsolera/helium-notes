@@ -263,6 +263,8 @@ const es: Translation = {
   "rename.done": "{what}. {links}",
   "rename.conflict": "Esta nota se ha cambiado en otro lugar. Cierra esto, vuelve a abrir la nota e inténtalo de nuevo.",
   "rename.invalidName": "Helium Notes no puede usar ese nombre.",
+  "rename.entryTitle": "Historial o eliminar",
+  "rename.journalEntry": "Una entrada del diario lleva el nombre de su día, por lo que no se puede renombrar ni mover.",
   "delete.title": "¿Eliminar esta nota?",
   "delete.delete": "Eliminar",
   "delete.name": "«{name}»",

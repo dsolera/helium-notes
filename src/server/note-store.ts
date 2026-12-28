@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import { applyListOp, type ListOp, type RemovedItem } from "../shared/list-block";
 import { HOME_PATH } from "../shared/home";
+import { entryDate } from "../shared/journal";
 import { attachmentsFolderOf, noteFolder } from "../shared/links";
 import { parseQuery, type Sort } from "../shared/query";
 import { Bin, type BinEntry } from "./bin";
@@ -385,7 +386,8 @@ export class NoteStore {
    * note changed since, nothing happens, as for a save. The links to it in other notes, and its
    * own relative links when its folder changes, are rewritten (rename.ts). `attachments`: files
    * to carry along to its new folder's attachments folder, those it uses only being moved (see
-   * moveAttachmentsAlong). Home cannot be renamed or moved. Answers the new path and version, the
+   * moveAttachmentsAlong). Home cannot be renamed or moved, nor a journal
+   * entry while the journal is on (Requirements: 26). Answers the new path and version, the
    * other notes whose links were updated and the attachments moved.
    */
   async rename(
@@ -396,7 +398,7 @@ export class NoteStore {
     source: Source = UNKNOWN_SOURCE,
   ): Promise<
     | { ok: true; path: string; version: string; updated: string[]; moved: { from: string; to: string }[] }
-    | Failure<"home" | "invalid_name" | "not_found">
+    | Failure<"home" | "journal_entry" | "invalid_name" | "not_found">
     | Failure<"exists", { path: string }>
     | Conflict
   > {
@@ -408,6 +410,12 @@ export class NoteStore {
     if (to === path) to = await matchFolders(notesDir, rawTo);
     // Home is shown at `/` and stays where it is (shared/home.ts).
     if (path === HOME_PATH) return { ok: false, error: "home" };
+    // A journal entry is found by its name, the day. Not refused to a shared folder's other side:
+    // there it is done already, and would come back as a deletion and a new note.
+    if (to !== path && !source.key.startsWith("share:")) {
+      const { journalFolder } = await readSettings(this.dataDir);
+      if (journalFolder && entryDate(path, journalFolder)) return { ok: false, error: "journal_entry" };
+    }
     if (!validNotePath(to)) return { ok: false, error: "invalid_name" };
 
     return this.queue.run(async () => {

@@ -263,6 +263,8 @@ const fr: Translation = {
   "rename.done": "{what}. {links}",
   "rename.conflict": "Cette note a été modifiée ailleurs. Fermez ceci, rouvrez la note et réessayez.",
   "rename.invalidName": "Helium Notes ne peut pas utiliser ce nom.",
+  "rename.entryTitle": "Historique ou suppression",
+  "rename.journalEntry": "Une entrée du journal porte le nom de son jour : elle ne peut être ni renommée ni déplacée.",
   "delete.title": "Supprimer cette note ?",
   "delete.delete": "Supprimer",
   "delete.name": "« {name} »",

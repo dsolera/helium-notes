@@ -2156,3 +2156,10 @@ The smaller findings, in 0.138.6:
 
 * **`noindex` everywhere** (0.138.7, the user's request for the demo and the login page): a robots meta tag in `index.html`, the one page served at every address, and `X-Robots-Tag: noindex` on every answer of the API, where a demo's attachments are open to anyone. A tag rather than a header on the page: Bun serves it from its HTML bundle, which takes no headers. Not only in a demo: nobody wants their own notes' login page found by a search.
 * **No robots.txt:** one refusing crawlers would keep them from reading the tag, and an address linked from elsewhere could still be listed, without its text.
+
+## Journal entries keep their names (2026-12-28)
+
+* **No rename or move of an entry while the journal is on** (0.138.12, the user's request): Today, the calendar and the previous and next links find an entry by its name, so a renamed one is lost to them, and Today would start the day again. The store refuses it (`NoteStore.rename`, 403 `journal_entry`), so the app, MCP and REST all do.
+* **What counts:** a note named by a day directly in `journal.folder`. Other notes there, and everything while the journal is off, are renamed as before. Another note may still be renamed to a free day: that makes an entry, and loses none.
+* **The dialog** from its name says why, with History and Delete, rather than a Rename dialog with its fields disabled.
+* **Shared folders:** a rename made on the other side, whose journal may be off or elsewhere, is still followed. Refused, the sync would take it for a deletion and a new note, losing the history and the links.

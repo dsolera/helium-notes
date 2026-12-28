@@ -56,6 +56,23 @@ async function rename(path: string, to: string, base?: string, attachments?: unk
 }
 
 describe("renaming", () => {
+  test("a journal entry stays while the journal is on; other notes in its folder do not", async () => {
+    await mkdir(join(notes, "Diary"), { recursive: true });
+    await writeFile(join(notes, "Diary/2026-12-01.md"), "Snow.\n");
+    await writeFile(join(notes, "Diary/2026-12-02.md"), "Rain.\n");
+    await writeFile(join(notes, "Diary/Ideas.md"), "Skis.\n");
+    await writeFile(join(dataDir, "config.yaml"), "journal:\n  folder: Diary\n");
+    for (const to of ["Diary/First snow", "Diary/2026-12-03", "Archive/2026-12-01"]) {
+      const res = await rename("Diary/2026-12-01", to);
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "journal_entry" });
+    }
+    expect(await exists("Diary/2026-12-01.md")).toBe(true);
+    expect((await rename("Diary/Ideas", "Diary/Winter ideas")).status).toBe(200);
+    await writeFile(join(dataDir, "config.yaml"), "journal:\n  folder:\n");
+    expect((await rename("Diary/2026-12-02", "Diary/Rain")).status).toBe(200);
+  });
+
   test("in its folder: the file moves, links to it change everywhere", async () => {
     const res = await rename("Projects/Garden plan", "Projects/Vegetable garden");
     expect(res.status).toBe(200);

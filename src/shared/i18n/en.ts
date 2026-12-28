@@ -267,6 +267,8 @@ const en = {
   "rename.done": "{what}. {links}",
   "rename.conflict": "This note was changed somewhere else. Close this, open the note again and retry.",
   "rename.invalidName": "Helium Notes cannot use that name.",
+  "rename.entryTitle": "History or delete",
+  "rename.journalEntry": "A journal entry is named by its day, so it cannot be renamed or moved.",
   "delete.title": "Delete this note?",
   "delete.delete": "Delete",
   "delete.name": "\"{name}\"",
