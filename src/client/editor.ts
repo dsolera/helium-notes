@@ -51,6 +51,8 @@ import { hangingIndentPlugin } from "./editor-indent";
 import { noteSpacingPlugin } from "./editor-spacing";
 import { suggestOnTap } from "./editor-tap";
 import { htmlToMarkdown } from "./paste-html";
+import { loadSuggestData } from "./query-suggest";
+import { searchLinkCompletion } from "./search-link-completion";
 import { linkCompletion } from "./link-completion";
 import { iconCompletion, iconOption } from "./icon-completion";
 import { insertIcon } from "./icon-dialog";
@@ -504,6 +506,8 @@ export function createEditor(
             widgetCompletion(options.path ?? ""),
             tagCompletion(() => api<{ tags: TagCount[] }>("GET", "/api/tags").then((r) => r.tags)),
             iconCompletion(),
+            // After [[?, the search box's suggestions (search-link-completion.ts).
+            searchLinkCompletion(loadSuggestData),
             // Offline (Requirements: 34): the notes and files last listed on this device, with the
             // notes created offline, and other notes' headings from their kept copies; tags
             // need the server (none suggested).

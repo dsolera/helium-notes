@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { attachmentMarkdown, isImageName, joinFileName, resolveEmbed, resolveRelative, resolveWikilinkFile, splitFileName } from "./links";
+import { attachmentMarkdown, isImageName, joinFileName, resolveEmbed, resolveRelative, resolveWikilink, resolveWikilinkFile, foldersAllowed, noteNameAllowed, searchLinkQuery, shortestWikilink, splitFileName } from "./links";
 
 describe("attachment links", () => {
   test("images are embedded, other files linked", () => {
@@ -108,4 +108,28 @@ describe("wikilinks to files, [[report.pdf]]", () => {
       expect(resolveWikilinkFile(t, "Welcome", FILES)).toBeNull();
     }
   });
+});
+
+test("a note whose name starts with ? is linked with a / before it, not as a search", () => {
+  const notes = ["?Odd", "Work/?Odd", "?Folder/Plan"];
+  const link = shortestWikilink("Work/?Odd", "Work/A", notes);
+  expect(link).toBe("/?Odd");
+  expect(resolveWikilink(link, "Work/A", notes).path).toBe("Work/?Odd");
+  expect(searchLinkQuery(link)).toBeNull();
+  expect(searchLinkQuery(" ?is:open ")).toBe("is:open");
+});
+
+test("the names Helium Notes gives a note; one it does not give is still linked to, but for what a wikilink cannot hold", () => {
+  for (const name of ["Go!", "50% & more", "Plan (2)", "Città, 2026"]) expect(noteNameAllowed(`Ideas #1/${name}`)).toBe(true);
+  for (const name of ["Plan #2", "A|b", "[Draft", "Draft]", "A\tb"]) expect(noteNameAllowed(`Work/${name}`)).toBe(false);
+  for (const name of ["What now?", "?Plan", "A: b", "C* <d>", 'The "plan"']) {
+    expect(noteNameAllowed(name)).toBe(false);
+    expect(resolveWikilink(shortestWikilink(name, "Welcome", ["Welcome", name]), "Welcome", ["Welcome", name])).toEqual({ path: name, exists: true });
+  }
+});
+
+test("a new folder follows the same rule; one that notes or files are in may have any name", () => {
+  const known = ["Ideas: 2027/Plan", "What?/Attachments/a.png"];
+  for (const path of ["Plan", "New/Plan", "ideas: 2027/Other", "What?/New/Plan"]) expect(foldersAllowed(path, known)).toBe(true);
+  for (const path of ["Ideas: 2028/Plan", "Ideas: 2027/A*b/Plan"]) expect(foldersAllowed(path, known)).toBe(false);
 });

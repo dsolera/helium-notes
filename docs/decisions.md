@@ -2174,3 +2174,27 @@ The smaller findings, in 0.138.6:
 * **A banner, not a toast or a reload:** it is something to decide, and a page reloaded by itself could lose what is half done (a dialog, a search). Hidden while editing (the text would move under the cursor), shown after Done. Later puts off that version only; a server back at the page's version takes the banner away.
 * Any other version counts, not only a newer one: after going back to an earlier image, the page should follow it too.
 * Pages opened before 0.139.0 cannot notice: they need one refresh by hand.
+
+## Links to a search (2026-12-28)
+
+**Decision (built in 0.141.0, the user's request).** Requirements 61: `[[?query]]` and `[[?query|text]]` link to a search.
+
+* **Why this syntax:** the user first thought of `[q!search terms]`. Wikilinks and `|text` are known already, so only the `?` is new. Single brackets are close to attributes: `[q: garden]` is one, so a slip would silently make an attribute. Other apps show a link to a missing note: readable, though it does not work there.
+* **Its own token** (`search_link`, from `wikilinkRule`), not a wikilink with an odd target, so nothing that reads links (backlinks, `is:broken`, `is:unresolved`, the footer) can take it for one. The renames read lines with their own pattern, which skips `[[?`. The index's schema version is raised (20), as what is extracted changed.
+* **`![[?…]]`** is a `!` and a link: results in place are the query widget's.
+* **The magnifier** is in the link's left padding, placed there, not in the line: an inline picture could be left alone at a line's end.
+* **Suggestions** (`search-link-completion.ts`) come from the search box's own `querySuggestions`, so the two never differ. The note's, heading's and tag's suggestions keep out of `[[?`.
+* **A target starting with `?`** (a folder, or a note named so elsewhere) is written with a `/` before it by `shortestWikilink`: `[[/?Odd]]`.
+* **Not built:** a sort order in the link.
+
+## Characters refused in note and folder names (2026-12-28)
+
+**Decision (built in 0.141.0, the user's choice).** Requirements 1: Helium Notes gives no note a name with `#`, `[`, `]` or `|`, nor with `<`, `>`, `:`, `"`, `?` or `*` (`NAME_CHARACTERS` in shared/links.ts), nor control characters.
+
+* **Links:** `#`, `[`, `]` and `|` break the wikilinks to the note (`[[A#b]]` is a section of A), and a rename to such a name broke every link to it, silently. A `?` at the start makes a link to a search.
+* **Windows:** the others work in Helium Notes, but not as file names on Windows, nor well on SMB shares: a ZIP unpacked there, a synced or shared folder. Attachments' names never had them (`attachmentName`).
+* **`!` is allowed:** it causes no trouble. A ban on only `?` and `!` was built first, and dropped before it was released.
+* **Only for what Helium Notes names:** a new note (saved, or created by an append) and a rename that changes the name (`nameRefused` in note-store.ts, 400 `name_characters`; `invalid_path` with a message through REST). Files are the source of truth, so notes already named so, or that appear in the folder, are indexed, read, edited and moved to another folder like any other.
+* **Let through:** a shared folder's other side, where the note exists already (refused, the sync would never end), a ZIP import, and restoring from the bin or history: a backup must come back whole.
+* **New folders too** (`newFolderRefused` in folders.ts, 400 `folder_characters`), whatever would make them: a note, a move, an attachment, a share, the journal's folder set in Settings. Only those not on the disk yet: a note made in a folder `Ideas #1` already there must not be refused. The app cannot see empty folders, so a link to a missing note in an empty one with such a name is said not to be possible, though New note works there.
+* **A link to a missing note** with such a name (`[[What now?]]`) says so at once: opening the editor would let the user type a text that cannot be saved.

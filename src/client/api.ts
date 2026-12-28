@@ -1,5 +1,6 @@
 import { t } from "../shared/i18n";
 import { formatSize } from "../shared/format";
+import { NAME_CHARACTERS } from "../shared/links";
 import { wipeLocalData } from "./wipe";
 
 export class ApiError extends Error {
@@ -147,6 +148,10 @@ export function errorMessage(err: unknown): string {
         return t("error.interfaceOff");
       case "too_many_tokens":
         return t("error.tooManyTokens");
+      case "name_characters":
+        return t("rename.nameCharacters", { characters: NAME_CHARACTERS });
+      case "folder_characters":
+        return t("rename.folderCharacters", { characters: NAME_CHARACTERS });
       case "note_file":
         return t("error.noteFile");
       case "demo":

@@ -21,6 +21,7 @@ import { createMcpHandler, McpServer, type CallToolResult } from "@modelcontextp
 import { Hono } from "hono";
 import * as z from "zod";
 import { MAX_SEARCH_LIMIT, type NoteStore } from "./note-store";
+import { NAME_CHARACTERS } from "../shared/links";
 import { validNotePath } from "./rename";
 import { backlinks, iso, noteSummary, searchAnswer, splitPath, tags, type Note } from "./public-types";
 import type { Auth } from "./auth/auth";
@@ -42,8 +43,11 @@ import { readSettings } from "./settings";
 /** The path agents connect to. Guarded by a token, not a session (auth/routes.ts, TOKEN_PATHS). */
 export const MCP_PATH = "/api/mcp";
 
-const INSTRUCTIONS = `Helium Notes is a personal notes app: Markdown notes in folders, with tags (#garden, nested #garden/veg), attributes ([status: active], [due: 2026-12-24]), tasks (* [ ] task, * [x] done, * [/] doing, * [-] cancelled) and [[wikilinks]] between notes. ![[Note]] or ![[Note#Heading]] alone on a line shows that note's text, or that section, in place; read_note gives the line as written.
-Paths are from the top of the notes folder, with "/", and without ".md" for notes: "Projects/Garden plan". Files (attachments) keep their extension.
+const NAME_REFUSED = `A note's name cannot contain any of ${NAME_CHARACTERS}: choose another name.`;
+const FOLDER_REFUSED = `A new folder's name cannot contain any of ${NAME_CHARACTERS}: choose another name.`;
+
+const INSTRUCTIONS = `Helium Notes is a personal notes app: Markdown notes in folders, with tags (#garden, nested #garden/veg), attributes ([status: active], [due: 2026-12-24]), tasks (* [ ] task, * [x] done, * [/] doing, * [-] cancelled) and [[wikilinks]] between notes. ![[Note]] or ![[Note#Heading]] alone on a line shows that note's text, or that section, in place; read_note gives the line as written. [[?is:open #garden]] is a link to a search, in the search tool's syntax, and [[?is:open #garden|Garden tasks]] shows the text instead.
+Paths are from the top of the notes folder, with "/", and without ".md" for notes: "Projects/Garden plan". Files (attachments) keep their extension. A note's name, or a new folder's, cannot contain any of ${NAME_CHARACTERS}.
 Use search to find notes and tasks (the search tool's description has the query syntax), read_note to read one, list_notes to see what is in a folder, list_tags for the tags.
 A fenced block starting with \`\`\`list is a list the user ticks in the app, such as a shopping list: one item per line (* [ ] item, * [x] ticked, or the text alone), text with only **bold**, *italic*, ~~struck~~, \`code\`, ==highlight== and links ([[Note]], [text](https://…)), no tags or attributes, not tasks (searches find its words, not its items as tasks).
 Icons: icon:name in the text shows a Font Awesome Free 7 icon, by Font Awesome's own name (icon:car, icon:cart-shopping, icon:github for a brand), and icon:name/outline its outline style where Font Awesome has one (icon:bell/outline); icon\\:car is the text itself.
@@ -248,6 +252,8 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
       if (saved.ok) return written({ path: saved.path, version: saved.version, modified: iso(saved.modified) }, text);
       if (saved.error === "conflict") return refusal(`A note already exists at "${saved.path}". Read it with read_note, then change it with edit_note.`);
       if (saved.error === "too_large") return refusal("The content is too large: 5 MB at most.");
+      if (saved.error === "name_characters") return refusal(NAME_REFUSED);
+      if (saved.error === "folder_characters") return refusal(FOLDER_REFUSED);
       return refusal(`"${clean}" cannot be a note's path here (a skipped or hidden name, or outside the notes folder).`);
     },
   );
@@ -378,6 +384,10 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
       switch (renamed.error) {
         case "home":
           return refusal("Home stays where it is: it cannot be renamed or moved.");
+        case "name_characters":
+          return refusal(NAME_REFUSED);
+        case "folder_characters":
+          return refusal(FOLDER_REFUSED);
         case "journal_entry":
           return refusal(`"${from}" is a journal entry, named by its day: it cannot be renamed or moved while the journal is on.`);
         case "not_found":

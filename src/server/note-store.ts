@@ -13,12 +13,12 @@ import { createParser, extractNote } from "../shared/markdown-parse";
 import { applyListOp, type ListOp, type RemovedItem } from "../shared/list-block";
 import { HOME_PATH } from "../shared/home";
 import { entryDate } from "../shared/journal";
-import { attachmentsFolderOf, noteFolder } from "../shared/links";
+import { attachmentsFolderOf, noteFolder, noteName, noteNameAllowed } from "../shared/links";
 import { parseQuery, type Sort } from "../shared/query";
 import { Bin, type BinEntry } from "./bin";
 import { History, validHistoryPath, validVersionId, type Source, type Version } from "./history";
 import { attachmentName, attachmentsDirName, isNoteName, MAX_ATTACHMENT_BYTES, numberedName, validAttachmentPath } from "./attachments";
-import { matchFolders } from "./folders";
+import { matchFolders, newFolderRefused } from "./folders";
 import {
   fileVersion,
   MAX_NOTE_BYTES,
@@ -85,6 +85,9 @@ export type ClashChoice = "keep" | "replace";
 
 /** How many renames are remembered (renamedTo): the most recent ones, in memory. */
 const RENAMES_KEPT = 1000;
+
+/** A name refused for its characters: the note's, or a folder's it would make. */
+export type NameRefused = "name_characters" | "folder_characters";
 
 /** Largest search limit, per kind (notes, tasks, files): enough for "Show more" several times over. */
 export const MAX_SEARCH_LIMIT = 1000;
@@ -201,6 +204,17 @@ export class NoteStore {
   }
 
   /**
+   * Whether `path` is refused for the characters in the note's name (when `named`: a new note, or
+   * a new name) or in that of a folder it would make. Not to a shared folder's other side, where
+   * they have these names already: the sync would never end.
+   */
+  private async nameRefused(path: string, source: Source, named = true): Promise<NameRefused | null> {
+    if (source.key.startsWith("share:")) return null;
+    if (named && !noteNameAllowed(path)) return "name_characters";
+    return (await newFolderRefused(this.notesDir, path)) ? "folder_characters" : null;
+  }
+
+  /**
    * Saves a note. `base` is the version the caller started from, or null to create a new note.
    * When the file has changed since (or exists already, for a new note), nothing is written and
    * the note as it is now comes back, so a save never overwrites changes made elsewhere
@@ -217,7 +231,7 @@ export class NoteStore {
     source: Source = UNKNOWN_SOURCE,
   ): Promise<
     | { ok: true; path: string; version: string; modified: number }
-    | Failure<"too_large" | "invalid_path">
+    | Failure<"too_large" | "invalid_path" | NameRefused>
     | (Conflict & { path: string; renamed?: string })
   > {
     // A time a file system takes, from 1970 to a day ahead (a clock a little off); new notes only.
@@ -238,6 +252,8 @@ export class NoteStore {
         const renamed = current === null && base !== null ? await this.renamedTo(path) : null;
         return { ok: false, error: "conflict", version: currentVersion, content: current, path, ...(renamed ? { renamed } : {}) } as const;
       }
+      const refused = current === null ? await this.nameRefused(path, source) : null;
+      if (refused) return { ok: false, error: refused } as const;
       const before = current === null ? undefined : await this.mtime(file);
       await this.versioned(path, () => this.history.keep(path, current, before, undefined, file));
       await writeAtomically(file, content);
@@ -261,7 +277,7 @@ export class NoteStore {
     text: string,
     initial?: () => Promise<string>,
     source: Source = UNKNOWN_SOURCE,
-  ): Promise<{ ok: true; path: string; version: string; modified: number; created: boolean } | Failure<"invalid_path" | "not_found" | "too_large">> {
+  ): Promise<{ ok: true; path: string; version: string; modified: number; created: boolean } | Failure<"invalid_path" | NameRefused | "not_found" | "too_large">> {
     const line = text.endsWith("\n") ? text : text + "\n";
     // Matched in the queue, as for save.
     return this.queue.run(async () => {
@@ -271,6 +287,8 @@ export class NoteStore {
       if (!file) return { ok: false, error: "invalid_path" } as const;
       const current = await Bun.file(file).text().catch(() => null);
       if (current === null && !initial) return { ok: false, error: "not_found" } as const;
+      const refused = current === null ? await this.nameRefused(path, source) : null;
+      if (refused) return { ok: false, error: refused } as const;
       const start = current ?? (await initial!());
       const content = start === "" || start.endsWith("\n") ? start + line : `${start}\n${line}`;
       if (Buffer.byteLength(content) > MAX_NOTE_BYTES) return { ok: false, error: "too_large" } as const;
@@ -398,7 +416,7 @@ export class NoteStore {
     source: Source = UNKNOWN_SOURCE,
   ): Promise<
     | { ok: true; path: string; version: string; updated: string[]; moved: { from: string; to: string }[] }
-    | Failure<"home" | "journal_entry" | "invalid_name" | "not_found">
+    | Failure<"home" | "journal_entry" | "invalid_name" | NameRefused | "not_found">
     | Failure<"exists", { path: string }>
     | Conflict
   > {
@@ -417,6 +435,8 @@ export class NoteStore {
       if (journalFolder && entryDate(path, journalFolder)) return { ok: false, error: "journal_entry" };
     }
     if (!validNotePath(to)) return { ok: false, error: "invalid_name" };
+    const refused = await this.nameRefused(to, source, noteName(to) !== noteName(path));
+    if (refused) return { ok: false, error: refused };
 
     return this.queue.run(async () => {
       const sourceFile = await resolveNotePath(notesDir, path + NOTE_EXT);
@@ -599,7 +619,7 @@ export class NoteStore {
     size = 0,
   ): Promise<
     | { ok: true; path: string; name: string }
-    | Failure<"invalid_path" | "invalid_name" | "note_file" | "invalid_request" | "too_large" | "upload_failed" | "exists">
+    | Failure<"invalid_path" | "invalid_name" | NameRefused | "note_file" | "invalid_request" | "too_large" | "upload_failed" | "exists">
     | StorageFull
   > {
     const { notesDir, index } = this;
@@ -607,6 +627,8 @@ export class NoteStore {
     const name = attachmentName(rawName);
     if (!validNotePath(note)) return { ok: false, error: "invalid_path" };
     if (!name) return { ok: false, error: "invalid_name" };
+    const refused = await this.nameRefused(note, UNKNOWN_SOURCE, false);
+    if (refused) return { ok: false, error: refused };
     if (isNoteName(name)) return { ok: false, error: "note_file" };
     if (!body) return { ok: false, error: "invalid_request" };
     // Refused at once when the size is announced; checked again once written (chunked uploads).
@@ -679,11 +701,13 @@ export class NoteStore {
     rawPath: string,
     body: ReadableStream<Uint8Array> | null,
     size = 0,
-  ): Promise<{ ok: true; path: string } | Failure<"invalid_path" | "note_file" | "invalid_request" | "too_large" | "upload_failed" | "exists"> | StorageFull> {
+  ): Promise<{ ok: true; path: string } | Failure<"invalid_path" | NameRefused | "note_file" | "invalid_request" | "too_large" | "upload_failed" | "exists"> | StorageFull> {
     const { notesDir, index } = this;
     const path = await matchFolders(notesDir, rawPath);
     if (isNoteName(path)) return { ok: false, error: "note_file" };
     if (!validAttachmentPath(path)) return { ok: false, error: "invalid_path" };
+    const refused = await this.nameRefused(path, UNKNOWN_SOURCE, false);
+    if (refused) return { ok: false, error: refused };
     if (!body) return { ok: false, error: "invalid_request" };
     if (size > MAX_ATTACHMENT_BYTES) return { ok: false, error: "too_large" };
     const target = await resolveWritablePath(notesDir, path);
@@ -825,10 +849,12 @@ export class NoteStore {
     path: string,
     rawTo: string,
     source: Source = UNKNOWN_SOURCE,
-  ): Promise<{ ok: true; path: string; updated: string[] } | Failure<"note_file" | "invalid_name" | "not_found" | "exists">> {
+  ): Promise<{ ok: true; path: string; updated: string[] } | Failure<"note_file" | "invalid_name" | NameRefused | "not_found" | "exists">> {
     const to = await matchFolders(this.notesDir, rawTo);
     if (isNoteName(to)) return { ok: false, error: "note_file" };
     if (!validAttachmentPath(to)) return { ok: false, error: "invalid_name" };
+    const refused = await this.nameRefused(to, source, false);
+    if (refused) return { ok: false, error: refused };
     return this.queue.run(async () => {
       const moved = await this.moveAttachment(path, to, source);
       return "error" in moved ? ({ ok: false, error: moved.error } as const) : ({ ok: true, path: to, updated: moved.updated } as const);

@@ -1,7 +1,7 @@
 import MarkdownIt, { type Delimiter, type StateBlock, type StateCore, type StateInline, type Token } from "markdown-it";
 import { readFrontmatter } from "./frontmatter";
 import { commentLength, commentText, detailsOpenLine, inlineTag, isDetailsClose, summaryLine, type InlineTag } from "./html-tags";
-import { embedPath, resolveRelative, wikilinkPath } from "./links";
+import { embedPath, resolveRelative, wikilinkPath, searchLinkQuery } from "./links";
 import { parseDate } from "./values";
 import { widgetKind } from "./widgets";
 import { isListFence, parseListLine } from "./list-block";
@@ -381,6 +381,10 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
           }
           break;
         }
+        case "search_link":
+          // Its text as shown; a search is no link to a note.
+          lines[at] += (token.meta as { text: string }).text;
+          break;
         case "embed": {
           // As an image: its alternative text, or its file name.
           const meta = token.meta as EmbedMeta;
@@ -664,7 +668,8 @@ function embedRule(state: StateInline, silent: boolean): boolean {
   if (/[\n[\]]/.test(inner)) return false;
   const bar = inner.indexOf("|");
   const target = (bar < 0 ? inner : inner.slice(0, bar)).trim();
-  if (!target) return false;
+  // `![[?…]]` embeds nothing: a `!`, then a link to a search.
+  if (!target || searchLinkQuery(target) !== null) return false;
   if (!silent) {
     const after = bar < 0 ? "" : inner.slice(bar + 1).trim();
     const size = /^(\d{1,5})(?:x(\d{1,5}))?$/.exec(after);
@@ -680,7 +685,7 @@ function embedRule(state: StateInline, silent: boolean): boolean {
   return true;
 }
 
-/** `[[target]]` and `[[target|text]]`, on one line. */
+/** `[[target]]` and `[[target|text]]`, on one line; `[[?query]]` and `[[?query|text]]` link to a search (Requirements: 61). */
 function wikilinkRule(state: StateInline, silent: boolean): boolean {
   const start = state.pos;
   if (state.src.charCodeAt(start) !== 0x5b || state.src.charCodeAt(start + 1) !== 0x5b) return false;
@@ -688,9 +693,14 @@ function wikilinkRule(state: StateInline, silent: boolean): boolean {
   if (end < 0) return false;
   const inner = state.src.slice(start + 2, end);
   if (!inner.trim() || /[\n[\]]/.test(inner)) return false;
-  if (!silent) {
-    const bar = inner.indexOf("|");
-    const target = (bar < 0 ? inner : inner.slice(0, bar)).trim();
+  const bar = inner.indexOf("|");
+  const target = (bar < 0 ? inner : inner.slice(0, bar)).trim();
+  const query = searchLinkQuery(target);
+  if (query === "") return false;
+  if (!silent && query !== null) {
+    const text = (bar < 0 ? "" : inner.slice(bar + 1)).trim() || query;
+    state.push("search_link", "", 0).meta = { query, text };
+  } else if (!silent) {
     const text = (bar < 0 ? inner : inner.slice(bar + 1)).trim() || target;
     const token = state.push("wikilink", "", 0);
     token.meta = { target, text };

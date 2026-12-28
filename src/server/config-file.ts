@@ -12,6 +12,7 @@
  * - Back to the default: the option's lines are taken out when its commented-out example is
  *   still in the file, and commented out (`#` in front) otherwise, so the value is kept to see.
  */
+import { matchFolders, newFolderRefused } from "./folders";
 import { Hono } from "hono";
 import { rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -294,6 +295,9 @@ export function configRoutes(
   r.patch("/config", async (c) => {
     const change = checkChange(await c.req.json().catch(() => null));
     if (!("etag" in change)) return c.json({ error: "invalid_value", ...change }, 400);
+    // A journal folder not there yet is made by its first entry, which would be refused (note-store.ts).
+    const journal = change.set["journal.folder"];
+    if (journal && (await newFolderRefused(join(dataDir, "notes"), await matchFolders(join(dataDir, "notes"), `${journal}/x`)))) return c.json({ error: "folder_characters" }, 400);
     const result = queue.catch(() => {}).then(async () => {
       const text = await readConfigText(dataDir);
       if (configEtag(text) !== change.etag) return { status: 409 as const, body: { error: "config_changed", state: configState(text) } };

@@ -671,3 +671,30 @@ describe("bare web addresses next to formatting marks", () => {
     expect(html("_see https://example.com/a_b_ ok_")).toContain(link("https://example.com/a_b_"));
   });
 });
+
+describe("links to a search", () => {
+  const render = createRenderer();
+  const env = { path: "work/Ideas", notes: NOTES, files: [] };
+  /** The links as [address, tooltip, text], without the magnifier. */
+  const links = (html: string) =>
+    [...html.matchAll(/<a href="([^"]*)" class="search-link" data-nav(?: title="([^"]*)")?><svg.*?<\/svg>(.*?)<\/a>/g)].map((m) => [m[1], m[2] ?? null, m[3]]);
+
+  test("[[?query]] and [[?query|text]], in notes and list blocks", () => {
+    expect(links(render("See [[?is:open #garden]] and [[? due<=today+7 | This week]].", env))).toEqual([
+      ["/search?q=is%3Aopen%20%23garden", null, "is:open #garden"],
+      ["/search?q=due%3C%3Dtoday%2B7", "due&lt;=today+7", "This week"],
+    ]);
+    expect(links(createItemRenderer()('[[?"raised beds"]]', env))).toEqual([["/search?q=%22raised%20beds%22", null, "&quot;raised beds&quot;"]]);
+    expect(links(render("| a |\n| - |\n| [[?is:open\\|To do]] |", env))).toEqual([["/search?q=is%3Aopen", "is:open", "To do"]]);
+  });
+
+  test("this in a link term is the note itself", () => {
+    expect(links(render("[[?links-to:this]]", env))).toEqual([["/search?q=links-to%3Awork%2FIdeas", null, "links-to:this"]]);
+  });
+
+  test("not without a query, in code or escaped; nothing is embedded", () => {
+    for (const text of ["[[?]]", "[[ ? |text]]", "`[[?a]]`", "\\[[?a]]"]) expect(links(render(text, env))).toEqual([]);
+    expect(render("![[?is:open]]", env)).toContain('>!<a href="/search?q=is%3Aopen" class="search-link"');
+    expect(render("[[/?Odd]]", env)).toContain('class="wikilink missing"');
+  });
+});

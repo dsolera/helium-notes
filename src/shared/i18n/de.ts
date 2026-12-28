@@ -252,6 +252,9 @@ const de: Translation = {
   "rename.emptyName": "Der Name darf nicht leer sein.",
   "rename.slashInName": "Ein Name darf kein / enthalten: Um die Notiz zu verschieben, ändere ihren Ordner.",
   "rename.dotName": "Namen, die mit einem Punkt beginnen, sind vor Helium Notes verborgen.",
+  "rename.nameCharacters": "Ein Name darf keines dieser Zeichen enthalten: {characters}",
+  "rename.folderCharacters": "Der Name eines neuen Ordners darf keines dieser Zeichen enthalten: {characters}",
+  "note.nameRefused": "Es gibt keine Notiz mit dem Namen „{name}“, und sie kann nicht erstellt werden. Ein Name darf keines dieser Zeichen enthalten: {characters}. Ändere den Namen im Link.",
   "rename.notSavedYet": "Die letzten Änderungen sind noch nicht gespeichert, daher kann die Notiz nicht umbenannt werden. Versuche es erneut, sobald sie gespeichert sind.",
   "rename.renamed": "Umbenannt",
   "rename.moved": "Verschoben",
@@ -883,6 +886,7 @@ const de: Translation = {
   "help.writing23": "beim Bearbeiten Dateien einfügen, ablegen oder auswählen: Sie kommen in den Ordner Attachments neben der Notiz",
   "help.writing24": "ein QR-Code mit dem Text des Blocks, wie geschrieben: eine Adresse, ein WLAN (WIFI:T:WPA;S:Name;P:Passwort;;), beliebiger Text. Tippe darauf, um ihn im Vollbild zu öffnen. Der Text steht darunter, außer mit ```qr text=no; caption=\"Gäste-WLAN\" fügt eine Beschriftung hinzu",
   "help.writing25": "eine Notiz an Ort und Stelle, allein in ihrer Zeile: Ihr Text erscheint in dieser, schreibgeschützt, unter einem Link auf sie. ![[Note#Heading]] zeigt einen Abschnitt. In einem Satz ist es ein Link",
+  "help.writing26": "ein Link auf eine Suche, geschrieben wie im Suchfeld; [[?is:open|Zu tun]] zeigt den Text",
   "help.html1": "eine Taste, als Tastenkappe gezeichnet",
   "help.html2": "tief- und hochgestellter Text",
   "help.html3": "unterstrichen (<ins> auch); <s> und <del> streichen durch, <small> ist kleiner",
@@ -979,7 +983,7 @@ const de: Translation = {
   "help.sequence": "g h: g drücken, dann h.",
 
   // Help: more search terms
-  "help.search17": "Notizen, die auf diese Notiz (oder Datei) verlinken, benannt wie in einem [[Link]]; in einem Widget ist links-to:this die Notiz, in der es steht",
+  "help.search17": "Notizen, die auf diese Notiz (oder Datei) verlinken, benannt wie in einem [[Link]]; in einem Widget oder einem Link auf eine Suche ist links-to:this die Notiz, in der es steht",
   "help.search18": "die Notizen und Dateien, auf die diese Notiz verlinkt; linked-from:this in einem Widget",
   "help.search19": "Notizen, Dateien und Aufgaben im Ordner oder einem darunter; folder:/ der Stammordner",
   "help.search20": "ohne; funktioniert mit jedem Begriff",

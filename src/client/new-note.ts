@@ -3,7 +3,7 @@ import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { defaultNoteName } from "../shared/values";
 import { field, h } from "./dom";
-import { noteFolder, notePathFromUrl, noteUrl } from "../shared/links";
+import { noteFolder, notePathFromUrl, noteUrl, NAME_CHARACTERS, foldersAllowed, noteNameAllowed } from "../shared/links";
 import { folderOptions, suggestFolders } from "./folder-suggest";
 import { editWhenOpened } from "./edit-next";
 import { drafts } from "./drafts";
@@ -115,6 +115,7 @@ export function showNewNoteDialog(ctx: ViewContext): void {
     if (name.startsWith(".") || folder.split("/").some((s) => s.startsWith("."))) {
       return void (error.textContent = t("rename.dotName"));
     }
+    if (!noteNameAllowed(name)) return void (error.textContent = t("rename.nameCharacters", { characters: NAME_CHARACTERS }));
     const path = folder ? `${folder}/${name}` : name;
     const template = templateSelect.value;
     submit.disabled = true;
@@ -132,6 +133,8 @@ export function showNewNoteDialog(ctx: ViewContext): void {
       submit.disabled = false;
       // Offline: created on this device, then on the server once it is back (Requirements: 34).
       if (err instanceof NetworkError) {
+        const index = await keptIndex();
+        if (!foldersAllowed(path, [...index.notes, ...index.files])) return void (error.textContent = t("rename.folderCharacters", { characters: NAME_CHARACTERS }));
         const taken = await createOffline(path, name, template);
         if (taken) return void (error.textContent = takenMessage(taken));
         dialog.close();

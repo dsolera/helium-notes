@@ -11,7 +11,7 @@ import { foldersOverlap, validFolder } from "../../shared/config-options";
 import type { Auth } from "../auth/auth";
 import { publicOrigin } from "../auth/oauth";
 import { confirmIdentity, requester, type AuthEnv } from "../auth/routes";
-import { matchFolders } from "../folders";
+import { matchFolders, newFolderRefused } from "../folders";
 import { readSettings } from "../settings";
 import { SharedFolder } from "./folder";
 import { type InvitationPreview, invitationCall, PeerError } from "./peer-client";
@@ -37,6 +37,7 @@ export function sharingRoutes(sharing: Sharing, auth: Auth) {
     // Spelt as the folders there (`family/garden` is `Family/Garden`): matchFolders leaves the last segment.
     const root = (await matchFolders(join(sharing.dataDir, "notes"), `${folder}/x`)).slice(0, -2);
     if (taken(root, own)) return { error: "already_shared" };
+    if (await newFolderRefused(join(sharing.dataDir, "notes"), `${root}/x`)) return { error: "folder_characters" };
     return { root };
   };
 

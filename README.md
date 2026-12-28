@@ -311,7 +311,10 @@ A note may also start with YAML frontmatter, as Obsidian, Hugo, Jekyll and other
 | `![[Note]]`, `![[Note#Heading]]` | note embedding, alone on its line: the note's text, or one section, shown in place; in a sentence, a link |
 | `[[Note#Heading]]`, `[[#Heading]]` | a link to a section: opens the note at that heading (`[[#Heading]]`: in the same note); while editing, `#` in a link suggests the note's headings |
 | `[[report.pdf]]`, `[[seedlings.png\|the photo]]` | a plain link to a file, found by name like an embed; an image is not shown |
+| `[[?is:open #garden]]`, `[[?is:open\|To do]]` | a link to a search, written as in the [search box](#search-and-widgets), or with a text of its own; while editing, the search terms are suggested after `[[?`. For the results in the note itself, use a [widget](#search-and-widgets) |
 | `![Tray](Attachments/seedlings.png)`, `[list](Attachments/seed%20list.txt)` | standard Markdown, relative to the note: what attaching a file inserts, and what other editors read |
+
+The name of a note, or of a new folder, cannot contain `#`, `[`, `]` or `|`, which links could not hold, nor `<`, `>`, `:`, `"`, `?` or `*`, which Windows refuses in file names. Notes and folders already named so, imported or put in the folder by another app, work as any other.
 
 An embed's name is matched as a wikilink's is: exact case first, then any case. When several files have it, the one in the note's folder wins, then the one in its `Attachments/` folder (`attachments/` too), then the one nearest the top of the notes folder. A wikilink whose target has an extension (`[[report.pdf]]`) links to the file of that name when there is one, even over a note named `report.pdf` (`[[report.pdf.md]]` still reaches the note); otherwise it is a link to a note. Renaming or moving a file or a note in Helium Notes updates `![[…]]` embeds and `[[file]]` links as it does the other links.
 
@@ -474,7 +477,7 @@ Search is the magnifier in the top or bottom bar (or `/`). The search box and th
 | `is:broken` | notes with a link or image whose target is gone |
 | `is:unresolved` | notes with a `[[link]]` to a note that does not exist yet |
 | `is:tagged` | notes with at least one tag; `-is:tagged` the notes without one |
-| `links-to:"Garden plan"`, `links-to:report.pdf` | notes that link to that note or attachment, each with the line of its link. Named as in a `[[link]]`: by name, or by path when names repeat (`links-to:"Projects/Garden plan"`). In a query widget, `links-to:this` is the note the widget is in. Takes the place of an attribute called `links-to` |
+| `links-to:"Garden plan"`, `links-to:report.pdf` | notes that link to that note or attachment, each with the line of its link. Named as in a `[[link]]`: by name, or by path when names repeat (`links-to:"Projects/Garden plan"`). In a query widget, or a link to a search (`[[?links-to:this]]`), `links-to:this` is the note it is in. Takes the place of an attribute called `links-to` |
 | `linked-from:"Garden plan"` | the notes and files that note links to or shows; `linked-from:this` in a widget. Takes the place of an attribute called `linked-from` |
 | `folder:Projects`, `folder:"My stuff"` | notes, files and tasks in the folder or a folder under it (`folder:Projects` also finds `Projects/Garden`); `folder:/` those in the root folder, the top of the notes folder |
 | `-compost`, `-#garden`, `-is:done` | without it; alone, everything else (`-is:done` is every task not done: open, in progress or cancelled) |
@@ -522,7 +525,7 @@ Apples
 
 * **One item per line:** `* [ ] text` (open), `* [x] text` (ticked), `* text` or just the text (open). Blank lines are skipped; there are no sub-items. An item is **text with a little formatting**: `**bold**`, `*italic*` (or `_italic_`), `~~struck~~`, `` `code` `` and `==highlight==`, shown in view mode, **and links**; no tags or attributes, so no due dates, and ticking never adds `[done: …]`. Items are not tasks: a search finds their words in the note, but the Todo widget, `is:open` and the Due dot leave them out.
 * **Tap an item's box** to tick it (only the box ticks, so a tap elsewhere on the row is never a mistake): it moves under the open ones at once, struck through. Untick it and it goes back to its place, since the list keeps the order you wrote: write it in the order of the shop's aisles and reuse it each week.
-* **Links** work as in the rest of the note: `[[Garden plan]]`, `[the shop](https://example.com)`, or an address on its own. They count as the note's links: they show under the notes they link to, and follow renames. `[[` suggests notes in the editor, not in the list's own fields.
+* **Links** work as in the rest of the note: `[[Garden plan]]`, `[the shop](https://example.com)`, `[[?is:open]]` to a search, or an address on its own. Those to notes and files count as the note's links: they show under the notes they link to, and follow renames. `[[` suggests notes in the editor, not in the list's own fields.
 * **Tap an item's text** to change it: it becomes a field in its place. Enter, or tapping elsewhere, saves it; Escape leaves it as it was. A link opens when tapped: to edit an item with one, tap beside it.
 * **Drag an item** to put it elsewhere in its group: on a phone, press and hold it until it lifts, then move it (near the top or bottom of the screen the page scrolls along); with a mouse, just drag it (a click still edits); with a keyboard, Alt+↑ and Alt+↓ on its checkbox. Its line moves in the note, so a ticked item you moved goes back near its new neighbours when unticked. Not with `sort=name`.
 * **×** at the end of a row removes the item; the message at the bottom has **Undo**, which puts it back where it was.

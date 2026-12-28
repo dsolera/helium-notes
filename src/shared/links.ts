@@ -78,6 +78,48 @@ export function attributeUrl(name: string, value: string): string {
   return "/search?q=" + encodeURIComponent(`${name.toLowerCase()}:${v}`);
 }
 
+/** The search page with this query: `/search?q=is%3Aopen`. */
+export function searchUrl(query: string): string {
+  return "/search?q=" + encodeURIComponent(query);
+}
+
+/** The query of a link to a search (`[[?is:open #garden]]`), from its target; null for any other link, "" for `?` alone. */
+export function searchLinkQuery(target: string): string | null {
+  const t = target.trim();
+  return t.startsWith("?") ? t.slice(1).trim() : null;
+}
+
+/** What a note's or a new folder's name given in Helium Notes cannot contain (nameAllowed), as messages list it. */
+export const NAME_CHARACTERS = '# [ ] | < > : " ? *';
+
+/**
+ * Whether Helium Notes gives a note this path's name (Requirements: 1): not one with a character a
+ * wikilink cannot hold (`#`, `|`, `[`, `]`), or that Windows and SMB shares refuse in a file's name
+ * (`<>:"|?*` and control characters), as attachments' names. A note already named so, by another
+ * tool, an import or an earlier version, is read, edited and moved as any other.
+ */
+export function noteNameAllowed(path: string): boolean {
+  return nameAllowed(noteName(path));
+}
+
+/** The same for one name, a note's or a folder's. */
+export function nameAllowed(name: string): boolean {
+  return !/[#[\]|<>:"?*\u0000-\u001f\u007f]/.test(name);
+}
+
+/**
+ * Whether the folders of `path` are there, as far as `known` (the paths of notes and files) tells,
+ * or have a name Helium Notes may give a new one (nameAllowed). The server looks on the disk.
+ */
+export function foldersAllowed(path: string, known: readonly string[]): boolean {
+  const segments = path.split("/");
+  return segments.slice(0, -1).every((segment, i) => {
+    if (nameAllowed(segment)) return true;
+    const folder = segments.slice(0, i + 1).join("/").toLowerCase() + "/";
+    return known.some((p) => p.toLowerCase().startsWith(folder));
+  });
+}
+
 /** The attachment manager with one file's dialog open: `/settings/attachments?file=…`. */
 export function attachmentUrl(path: string): string {
   return "/settings/attachments?file=" + encodeURIComponent(path);
@@ -217,7 +259,8 @@ export function resolveWikilinkFile(target: string, from: string, files: readonl
 /**
  * The shortest wikilink target that resolves to `target` from the note at `from`: its name, or
  * its name with as many folders as it takes (`Work/Ideas`), or its whole path. With
- * `resolveEmbed` and the files, the same for an embed (`![[seedlings.png]]`).
+ * `resolveEmbed` and the files, the same for an embed (`![[seedlings.png]]`). One starting with
+ * `?` gets a `/` before it, or it would be a link to a search.
  */
 export function shortestWikilink(
   target: string,
@@ -225,13 +268,14 @@ export function shortestWikilink(
   notes: readonly string[],
   resolve: (target: string, from: string, paths: readonly string[]) => LinkTarget = resolveWikilink,
 ): string {
+  const written = (t: string) => (t.startsWith("?") ? "/" + t : t);
   const segments = target.split("/");
   for (let k = 1; k < segments.length; k++) {
     const candidate = segments.slice(-k).join("/");
     const found = resolve(candidate, from, notes);
-    if (found.exists && found.path === target) return candidate;
+    if (found.exists && found.path === target) return written(candidate);
   }
-  return target;
+  return written(target);
 }
 
 /**

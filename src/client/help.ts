@@ -38,6 +38,7 @@ const code = (text: string) => h("code", {}, text);
 const WRITING: Row[] = [
   ["[[Note]]", "help.writing1"],
   ["[[Note#Heading]]", "help.writing2"],
+  ["[[?is:open #garden]]", "help.writing26"],
   ["![[photo.jpg]]", "help.writing3"],
   ["![[Note]]", "help.writing25"],
   ["[[report.pdf]]", "help.writing4"],

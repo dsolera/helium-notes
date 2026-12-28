@@ -16,7 +16,7 @@ import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { field, h } from "./dom";
 import { folderOptions, suggestFolders } from "./folder-suggest";
-import { noteFolder, notePathFromUrl, noteUrl, shortestWikilink } from "../shared/links";
+import { noteFolder, notePathFromUrl, noteUrl, shortestWikilink, NAME_CHARACTERS, noteNameAllowed } from "../shared/links";
 import { HOME_PATH } from "../shared/home";
 import { defaultNoteName } from "./new-note";
 import { isZipFile, showZipDialog } from "./import-view";
@@ -33,7 +33,7 @@ export function isNoteFile(file: File): boolean {
 
 /**
  * The note's name from the file's: without `.md`, with no `/` or `\` (a folder is chosen in the
- * dialog), no leading dots (hidden from Helium Notes) and no spaces at the ends. Empty when nothing
+ * dialog), none of the characters a name cannot contain (noteNameAllowed), no leading dots (hidden from Helium Notes) and no spaces at the ends. Empty when nothing
  * is left.
  */
 export function noteNameFromFile(fileName: string): string {
@@ -42,6 +42,9 @@ export function noteNameFromFile(fileName: string): string {
     .replace(/\.md$/i, "")
     .replace(/[/\\]/g, "-")
     .replace(/[\u0000-\u001f\u007f]/g, "")
+    // Between letters or digits a dash (`10:30`), elsewhere nothing (`Garden: plan`).
+    .replace(/(?<=[\p{L}\p{N}])[#[\]|<>:"?*]+(?=[\p{L}\p{N}])/gu, "-")
+    .replace(/[#[\]|<>:"?*]/g, "")
     .replace(/^[\s.]+/, "")
     .trim();
 }
@@ -228,7 +231,9 @@ export function showNoteFromFileDialog(ctx: ViewContext, picked: File[], options
           ? t("drop.slashInName")
           : name.startsWith(".")
             ? t("rename.dotName")
-            : null;
+            : !noteNameAllowed(name)
+              ? t("rename.nameCharacters", { characters: NAME_CHARACTERS })
+              : null;
       if (problem) {
         row.hint.textContent = problem;
         row.input.focus();

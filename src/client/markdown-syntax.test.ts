@@ -127,6 +127,7 @@ test("the editor marks a wikilink's and an embed's brackets as one pair", () => 
 test("the editor finds wikilinks and embeds where view mode does", () => {
   const cases = [
     "![[a.png]] and ![[b c.pdf|x]] and [[Note]] and [[Folder/Note|text]]",
+    "[[?]] and [[?|text]] and ![[?]]",
     "`![[code.png]]` `[[Code]]`",
     "![[|x]] ![[a\nb.png]] [[a\nb]] [[]] [[ ]] [[|x]] [[a [b] c]]",
     "- [ ] ![[task.png]] [[Task note]]",
@@ -316,4 +317,10 @@ test("the editor finds the same icons as view mode", () => {
   ];
   for (const src of cases) expect(editorIcons(src)).toEqual(viewIcons(src));
   expect(editorIcons("a icon:car b")).toEqual(["icon:car"]);
+});
+
+test("a link to a search is a link in the editor, its tags not the note's", () => {
+  const src = "[[?is:open #garden|To do]] ![[?is:open]] [[?]]";
+  expect(editorLinks(src).filter((l) => !l.startsWith("("))).toEqual(["Link [[?is:open #garden|To do]]", "Link [[?is:open]]", ...editorLinks("[[?]]").filter((l) => !l.startsWith("("))]);
+  expect(editorTags(src)).toEqual([]);
 });

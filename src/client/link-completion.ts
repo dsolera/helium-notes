@@ -27,10 +27,10 @@ export interface LinkTargets {
   journal?: string | null;
 }
 
-/** `[[` or `![[` and the target typed so far, right before the cursor: up to `|` or `#`. */
-const TYPED = /(!?)\[\[([^[\]|#\n]*)$/;
+/** `[[` or `![[` and the target typed so far, right before the cursor: up to `|` or `#`. Not `[[?`, a search (search-link-completion.ts). */
+const TYPED = /(!?)\[\[(?![ \t]*\?)([^[\]|#\n]*)$/;
 /** `[[`, a note's target (none for this note) and `#`, then the heading typed so far, right before the cursor. */
-const TYPED_HEADING = /(!?)\[\[([^[\]|#\n]*)#([^[\]|\n]*)$/;
+const TYPED_HEADING = /(!?)\[\[(?![ \t]*\?)([^[\]|#\n]*)#([^[\]|\n]*)$/;
 /** The rest of a heading after the cursor. */
 const REST_HEADING = /^[^[\]|\n]*/;
 /** The rest of a target after the cursor, while editing one in the middle. */
@@ -79,7 +79,7 @@ export interface HeadingTyping {
 }
 
 /** Whether the link starting at `from` (after its `[[`) is in code, where `[[` is text, or in a list block's item, where it is a link. */
-function codeAt(state: EditorState, from: number): "code" | "list" | null {
+export function codeAt(state: EditorState, from: number): "code" | "list" | null {
   for (let node: ReturnType<ReturnType<typeof syntaxTree>["resolveInner"]> | null = syntaxTree(state).resolveInner(from, -1); node; node = node.parent) {
     if (node.name === "FencedCode") {
       const info = node.getChild("CodeInfo");

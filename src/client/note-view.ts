@@ -24,7 +24,7 @@ import { takenMessage } from "./new-note";
 import { inTurn, isNoteFile, showNoteFromFileDialog } from "./note-drop";
 import { isZipFile, showZipDialog } from "./import-view";
 import { withName } from "./attachment-names";
-import { attachmentMarkdown, attachmentUrl, isImageName, noteFolder, noteName, noteUrl } from "../shared/links";
+import { attachmentMarkdown, attachmentUrl, isImageName, noteFolder, noteName, noteUrl, foldersAllowed, NAME_CHARACTERS, noteNameAllowed } from "../shared/links";
 import { createRenderer } from "./markdown";
 import { forgetNote, keepIndex, keepNote, keptIndex, keptIndexNow, keptNote, keptNoteNow, moveNote, type KeptIndex, type KeptNote } from "./offline-notes";
 import { keptNoteBody, offlineNoteState } from "./offline-note-view";
@@ -481,6 +481,11 @@ export function noteView(path: string, ctx: ViewContext): View {
       offerHome();
       return;
     }
+    // A link to a note that cannot have that name, or that folder: said now, not at the first save.
+    if (!draft && !pathAllowed()) {
+      if (!(await offerDeleted(showNameRefused)) && !closed) showNameRefused();
+      return;
+    }
     // A new note starts as the blank template: its name as the heading, or Default.md; a journal
     // entry as Journal.md, with its own date (templates.ts).
     const template = await api<{ content: string }>("GET", `/api/template?path=${enc}&title=${encodeURIComponent(name)}`).then(
@@ -549,6 +554,10 @@ export function noteView(path: string, ctx: ViewContext): View {
       void edit(draft.content, null, null, true);
       return true;
     }
+    if (!pathAllowed()) {
+      showNameRefused();
+      return true;
+    }
     const journalFolder = knownJournal()?.folder;
     const day = journalFolder ? entryDate(path, journalFolder) : null;
     const text = await offlineNoteText(name, null, day);
@@ -558,6 +567,16 @@ export function noteView(path: string, ctx: ViewContext): View {
     // has its entry even when nothing is typed); Discard drops it.
     void edit(text, null, day ? null : text, true);
     return true;
+  }
+
+  /** Whether this note, missing, may be created with its name, and with its folder where that is missing too. */
+  const pathAllowed = () => noteNameAllowed(path) && foldersAllowed(path, [...notes, ...filePaths]);
+
+  /** A missing note that cannot be created for its name, or its folder's (pathAllowed): no editor, but why. */
+  function showNameRefused(): void {
+    action.hidden = true;
+    banner.replaceChildren();
+    setBody(h("p", { class: "muted" }, noteNameAllowed(path) ? t("rename.folderCharacters", { characters: NAME_CHARACTERS }) : t("note.nameRefused", { name, characters: NAME_CHARACTERS })));
   }
 
   /**
@@ -775,6 +794,8 @@ export function noteView(path: string, ctx: ViewContext): View {
       if (newName.startsWith(".") || newFolder.split("/").some((s) => s.startsWith("."))) {
         return void (error.textContent = t("rename.dotName"));
       }
+      // Its own name, given by another tool, may stay while the note is moved.
+      if (newName !== name && !noteNameAllowed(newName)) return void (error.textContent = t("rename.nameCharacters", { characters: NAME_CHARACTERS }));
       const to = newFolder ? `${newFolder}/${newName}` : newName;
       if (to === path) return void dialog.close();
       submit.disabled = true;

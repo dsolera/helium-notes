@@ -31,7 +31,7 @@ export function deleteIndexFiles(dataDir: string): boolean {
 type LinkRow = { id: number; path: string; kind: string; target: string; embed: string | null; wiki: number };
 
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 20;
 
 /** The schema. */
 export const SCHEMA = `

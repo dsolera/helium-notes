@@ -2,7 +2,8 @@ import { t } from "../shared/i18n";
 import { mapUrl, parseLocation } from "../shared/location";
 import { knownMapsUrl } from "./maps";
 import { FOLD_CHEVRON_HTML } from "./fold";
-import { attributeUrl, fileUrl, headingSlug, isImageName, noteUrl, resolveEmbed, resolveEmbedNote, resolveRelative, resolveWikilink, resolveWikilinkFile, tagUrl, wikilinkHeading, wikilinkPath } from "../shared/links";
+import { withThisNote } from "../shared/query";
+import { attributeUrl, fileUrl, headingSlug, isImageName, noteUrl, resolveEmbed, resolveEmbedNote, resolveRelative, resolveWikilink, resolveWikilinkFile, searchUrl, tagUrl, wikilinkHeading, wikilinkPath } from "../shared/links";
 import { createItemParser, createParser, type EmbedMeta } from "../shared/markdown-parse";
 import { widgetKind } from "../shared/widgets";
 import { listBlocks } from "../shared/list-block";
@@ -68,6 +69,9 @@ function noteLink(md: ReturnType<typeof createParser>, target: string, text: str
   return `<a href="${e(noteUrl(link.path) + hash)}" class="${cls}" data-nav${title}>${e(text)}</a>`;
 }
 
+const SEARCH_MARK =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>';
+
 /** How links are written, in notes and in list blocks' items: to notes, to files and to other sites. */
 function linkRules(md: ReturnType<typeof createParser>): void {
   // A wikilink to a note, or to an attachment by its name (`[[report.pdf]]`, links.ts): a plain
@@ -78,6 +82,14 @@ function linkRules(md: ReturnType<typeof createParser>): void {
     const file = resolveWikilinkFile(target, path, files ?? []);
     if (file) return `<a href="${md.utils.escapeHtml(fileUrl(file))}" class="file-link">${md.utils.escapeHtml(text)}</a>`;
     return noteLink(md, target, text, path, notes);
+  };
+
+  // A link to a search (Requirements: 61), told apart by a magnifier; `this` in a link term is this note, as in a widget.
+  md.renderer.rules.search_link = (tokens, idx, _options, env) => {
+    const e = md.utils.escapeHtml;
+    const { query, text } = tokens[idx]!.meta as { query: string; text: string };
+    const title = text === query ? "" : ` title="${e(query)}"`;
+    return `<a href="${e(searchUrl(withThisNote(query, (env as unknown as RenderEnv).path)))}" class="search-link" data-nav${title}>${SEARCH_MARK}${e(text)}</a>`;
   };
 
   const defaultLinkOpen = md.renderer.rules.link_open ?? ((tokens, idx, options, _env, self) => self.renderToken(tokens, idx, options));
@@ -404,7 +416,7 @@ function inlineText(tokens: readonly Token[]): string {
   for (const t of tokens) {
     if (t.type === "text" || t.type === "code_inline" || t.type === "html_inline") text += t.content;
     else if (t.type === "softbreak" || t.type === "hardbreak") text += " ";
-    else if (t.type === "wikilink") text += (t.meta as { text: string }).text;
+    else if (t.type === "wikilink" || t.type === "search_link") text += (t.meta as { text: string }).text;
     else if (t.type === "hashtag") text += `#${(t.meta as { tag: string }).tag}`;
     else if (t.type === "attribute") text += (t.meta as { value: string }).value;
     else if (t.type === "image") text += inlineText(t.children ?? []);

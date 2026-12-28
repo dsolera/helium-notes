@@ -170,6 +170,16 @@ describe("routes", () => {
     expect(await readdir(join(dataDir, IMPORT_DIR))).toEqual([]);
   });
 
+  test("notes keep names Helium Notes gives to none itself", async () => {
+    const names = ["What now?", "Ideas: 2027/Meeting: plan #2", 'The "plan" [a|b] *'];
+    const res = await upload(routes(), await makeZip(Object.fromEntries(names.map((n) => [`${n}.md`, "Kept.\n"]))));
+    expect(((await res.json()) as { result: object }).result).toMatchObject({ added: 3, skipped: [] });
+    for (const name of names) {
+      expect(await read(`${name}.md`)).toBe("Kept.\n");
+      expect(index.allPaths()).toContain(name);
+    }
+  });
+
   test("conflicts are asked about: each replaced or kept as chosen", async () => {
     await put("A.md", "mine A");
     await put("B.md", "mine B");

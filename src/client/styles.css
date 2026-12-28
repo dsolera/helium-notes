@@ -2944,6 +2944,23 @@ details[open] > summary > .fold-chevron,
   border-radius: 0.5rem;
 }
 
+/*
+ * A link to a search (`[[?is:open]]`): a magnifier before its text, in the link's own padding, as
+ * one drawn in the line could be left alone at its end.
+ */
+.markdown a.search-link {
+  position: relative;
+  padding-left: 1.1em;
+}
+
+.markdown a.search-link > svg {
+  position: absolute;
+  top: 0.2em;
+  left: 0;
+  width: 0.85em;
+  height: 0.85em;
+}
+
 .markdown a.wikilink.missing {
   color: var(--muted);
   text-decoration-style: dashed;

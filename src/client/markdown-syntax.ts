@@ -1,4 +1,5 @@
 /** Markdown syntax the editor's parser (@lezer/markdown) needs on top of GFM. */
+import { searchLinkQuery } from "../shared/links";
 import { styleTags, Tag, tags as t } from "@lezer/highlight";
 import type { BlockContext, Element, MarkdownConfig } from "@lezer/markdown";
 import { readFrontmatter } from "../shared/frontmatter";
@@ -181,6 +182,9 @@ export const Attribute: MarkdownConfig = {
  * empty (an embed's target before `|` not empty either).
  */
 function linkInner(inner: string, embed: boolean): boolean {
+  const query = searchLinkQuery(inner.split("|")[0]!);
+  // `![[?…]]` is a `!` and a link to a search, and `[[?]]` text.
+  if (embed ? query !== null : query === "") return false;
   return !/[\n[\]]/.test(inner) && !!(embed ? inner.split("|")[0]! : inner).trim();
 }
 
@@ -219,7 +223,11 @@ export const Embed: MarkdownConfig = {
       parse(cx, next, pos) {
         if (next !== 33 || cx.char(pos + 1) !== 91 || cx.char(pos + 2) !== 91) return -1;
         const close = cx.slice(pos + 3, cx.end).indexOf("]]");
-        if (close < 0 || !linkInner(cx.slice(pos + 3, pos + 3 + close), true)) return -1;
+        if (close < 0) return -1;
+        const inner = cx.slice(pos + 3, pos + 3 + close);
+        // A `!` before a link to a search is text: passed over, or the parser reads an image.
+        if (searchLinkQuery(inner.split("|")[0]!) && linkInner(inner, false)) return pos + 1;
+        if (!linkInner(inner, true)) return -1;
         const end = pos + 3 + close + 2;
         return cx.addElement(cx.elt("Image", pos, end, [cx.elt("LinkMark", pos, pos + 3), cx.elt("LinkMark", end - 2, end)]));
       },

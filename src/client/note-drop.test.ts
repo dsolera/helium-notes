@@ -13,6 +13,8 @@ test("the note's name is the file's, without .md, folders, leading dots or space
   expect(noteNameFromFile("Garden plan.md")).toBe("Garden plan");
   expect(noteNameFromFile("README.MD")).toBe("README");
   expect(noteNameFromFile("a/b\\c.md")).toBe("a-b-c");
+  expect(noteNameFromFile("What now?!.md")).toBe("What now!");
+  expect(noteNameFromFile("[Draft] Plan #2: at 10:30.md")).toBe("Draft Plan 2 at 10-30");
   expect(noteNameFromFile("..hidden .md")).toBe("hidden");
   expect(noteNameFromFile(" Spaced .md")).toBe("Spaced");
   expect(noteNameFromFile(".md")).toBe("");

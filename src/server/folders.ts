@@ -1,6 +1,7 @@
 import type { Dirent } from "node:fs";
-import { readdir } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { nameAllowed } from "../shared/links";
 
 /**
  * The path with each of its folders (every segment but the last) spelt as a folder already
@@ -44,4 +45,19 @@ export async function matchPath(notesDir: string, relative: string): Promise<str
   if (files.includes(name)) return matched;
   const same = files.filter((n) => n.toLowerCase() === name.toLowerCase()).sort();
   return same.length ? folder + same[0] : matched;
+}
+
+/**
+ * Whether writing to `relative` (its folders matched, matchFolders) would make a folder with a name
+ * Helium Notes gives to none (nameAllowed, Requirements: 1). Folders already there may have any.
+ */
+export async function newFolderRefused(notesDir: string, relative: string): Promise<boolean> {
+  const folders = relative.split("/").slice(0, -1);
+  // Nothing to look for on the disk, as nearly always.
+  if (folders.every(nameAllowed)) return false;
+  for (let i = 0; i < folders.length; i++) {
+    const there = await stat(join(notesDir, ...folders.slice(0, i + 1))).catch(() => null);
+    if (!there) return !folders.slice(i).every(nameAllowed);
+  }
+  return false;
 }

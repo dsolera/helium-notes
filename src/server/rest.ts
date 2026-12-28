@@ -21,6 +21,7 @@ import { tokenSource } from "./history";
 import type { Failure, NoteStore } from "./note-store";
 import { FILE_HEADERS } from "./notes";
 import { backlinks, iso, noteSummary, searchAnswer, splitPath, tags } from "./public-types";
+import { NAME_CHARACTERS } from "../shared/links";
 import { validNotePath } from "./rename";
 import { readIgnoreTest, readSettings } from "./settings";
 import { fillTemplate, readDefaultTemplate, readTemplate, templateFolder } from "./templates";
@@ -55,9 +56,11 @@ function fail(c: C, error: string, extra: object = {}) {
   return c.json({ error, ...extra }, STATUS[error] ?? 400);
 }
 
-/** A refusal from the store, with what came with it; the store's `invalid_name` is an `invalid_path` here. */
+/** A refusal from the store, with what came with it; the store's `invalid_name`, `name_characters` and `folder_characters` are an `invalid_path` here. */
 function refuse(c: C, failure: Failure<string, object>) {
   const { ok: _, error, ...extra } = failure;
+  if (error === "name_characters") return fail(c, "invalid_path", { message: `A note's name cannot contain any of ${NAME_CHARACTERS}` });
+  if (error === "folder_characters") return fail(c, "invalid_path", { message: `A new folder's name cannot contain any of ${NAME_CHARACTERS}` });
   return fail(c, error === "invalid_name" ? "invalid_path" : error, extra);
 }
 

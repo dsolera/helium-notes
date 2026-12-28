@@ -6,6 +6,7 @@
 import type { Completion, CompletionContext, CompletionResult, CompletionSource } from "@codemirror/autocomplete";
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
+import { searchLinkBeforeCursor } from "./search-link-completion";
 
 /** A tag with its number of notes, as `/api/tags` sends them (lowercased). */
 export interface TagCount {
@@ -58,7 +59,8 @@ export function tagCompletion(load: () => Promise<readonly TagCount[]>): Complet
   let options: Promise<Completion[]> | null = null;
   return async (context: CompletionContext): Promise<CompletionResult | null> => {
     const found = tagBeforeCursor(context.state, context.pos);
-    if (!found) return null;
+    // In a link to a search, its own suggestions have the tags.
+    if (!found || searchLinkBeforeCursor(context.state, context.pos)) return null;
     options ??= load().then(tagOptions, () => ((options = null), []));
     const list = await options;
     if (!list.length) return null;

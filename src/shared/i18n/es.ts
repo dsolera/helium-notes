@@ -252,6 +252,9 @@ const es: Translation = {
   "rename.emptyName": "El nombre no puede estar vacío.",
   "rename.slashInName": "Un nombre no puede contener /: para mover la nota, cambia su carpeta.",
   "rename.dotName": "Los nombres que empiezan por un punto quedan ocultos para Helium Notes.",
+  "rename.nameCharacters": "Un nombre no puede contener ninguno de estos caracteres: {characters}",
+  "rename.folderCharacters": "El nombre de una carpeta nueva no puede contener ninguno de estos caracteres: {characters}",
+  "note.nameRefused": "No hay ninguna nota llamada «{name}», y no se puede crear. Un nombre no puede contener ninguno de estos caracteres: {characters}. Cambia el nombre en el enlace.",
   "rename.notSavedYet": "Los últimos cambios aún no se han guardado, así que la nota no se puede renombrar. Vuelve a intentarlo cuando se guarden.",
   "rename.renamed": "Nota renombrada",
   "rename.moved": "Nota movida",
@@ -883,6 +886,7 @@ const es: Translation = {
   "help.writing23": "al editar, pega, suelta o elige archivos: van a la carpeta Attachments junto a la nota",
   "help.writing24": "un código QR con el texto del bloque, tal como está escrito: una dirección, una red wifi (WIFI:T:WPA;S:nombre;P:contraseña;;), cualquier texto. Tócalo para abrirlo a pantalla completa. El texto se muestra debajo, salvo con ```qr text=no; caption=\"Wifi de invitados\" añade un pie",
   "help.writing25": "una nota en su sitio, sola en su línea: su texto se muestra dentro de esta, de solo lectura, bajo un enlace a ella. ![[Note#Heading]] muestra una sección. En una frase es un enlace",
+  "help.writing26": "un enlace a una búsqueda, escrita como en el cuadro de búsqueda; [[?is:open|Pendiente]] muestra el texto",
   "help.html1": "una tecla, dibujada como una tecla",
   "help.html2": "texto en subíndice y en superíndice",
   "help.html3": "subrayado (<ins> también); <s> y <del> tachan, <small> es más pequeño",
@@ -979,7 +983,7 @@ const es: Translation = {
   "help.sequence": "g h: pulsa g y luego h.",
 
   // Help: more search terms
-  "help.search17": "notas que enlazan a esa nota (o archivo), nombrada como en un [[enlace]]; en un widget, links-to:this es la nota que lo contiene",
+  "help.search17": "notas que enlazan a esa nota (o archivo), nombrada como en un [[enlace]]; en un widget o un enlace a una búsqueda, links-to:this es la nota que lo contiene",
   "help.search18": "las notas y archivos a los que enlaza esa nota; linked-from:this en un widget",
   "help.search19": "notas, archivos y tareas en la carpeta o en una de sus subcarpetas; folder:/ la carpeta raíz",
   "help.search20": "sin él; funciona con cualquier término",

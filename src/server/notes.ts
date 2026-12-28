@@ -62,6 +62,8 @@ const STATUS: Record<string, 400 | 403 | 404 | 409 | 413 | 507> = {
   invalid_request: 400,
   invalid_path: 400,
   invalid_name: 400,
+  name_characters: 400,
+  folder_characters: 400,
   note_file: 400,
   upload_failed: 400,
   home: 403,

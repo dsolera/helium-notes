@@ -17,7 +17,7 @@ Helium Notes: a personal web app for notes kept as plain Markdown files, one use
 
 ### Storage
 
-1. Notes are `.md` files in `notes/`, any depth; name = file name without `.md`, path includes folders. No folder or note differing only in case from one there (writes go to the existing spelling; a name taken in another case is refused; twins made elsewhere stay separate). Dot names and the `ignore` list (default `@eaDir`, `#recycle`) are skipped everywhere.
+1. Notes are `.md` files in `notes/`, any depth; name = file name without `.md`, path includes folders. None of `# [ ] | < > : " ? *` in a new note's name, a new name or a new folder's (app, MCP, REST); notes and folders that have them stay and work. No folder or note differing only in case from one there (writes go to the existing spelling; a name taken in another case is refused; twins made elsewhere stay separate). Dot names and the `ignore` list (default `@eaDir`, `#recycle`) are skipped everywhere.
 2. Attachments are any other file inside `notes/`, linked with relative Markdown links or by name (`![[…]]`, `[[file.ext]]`).
 3. Changes made outside Helium Notes are detected and indexed.
 
@@ -166,6 +166,7 @@ Helium Notes: a personal web app for notes kept as plain Markdown files, one use
 58. Optional TOTP login, off by default. Turned on from Account → Login (the password, then the key as QR code, text and `otpauth://` link, then a first code; a clock that is off is said; the dialog resumes after a page reload, ten minutes). Login: password, then a code, asked only once the password is right. Where the password is asked again (tokens, OAuth, shared folders' invitations), a code instead; changing the password asks for both; new recovery codes and turning off, a code. A code works once (one step either side accepted). Ten recovery codes, single use, valid wherever a code is; shown once, how many left on the Account page (a warning at 3), a new set replaces the old. Wrong codes count in the login rate limits; the right password alone never clears failures. Emergency: `helium-notes disable-2fa` (`reset-password` turns it off too). `.auth/totp`, not in the ZIP; unreadable: no login, never the password alone. Logged (52), never a code. Not in a demo (56). Built (0.137.0).
 59. Finding a setting on the Settings and Account pages: a button in the top bar turns the title into a focused field; only matching rows stay (still working), then the other page's as links opening it at the setting, highlighted. By name, explanation, choices, group and synonyms, in the interface's language, no case or accents. ×, Escape and Back close it, scrolled where it was; Ctrl+F opens it. Search and `/` stay the notes'. Built (0.138.0).
 60. The server updated under an open page: noticed at the page's next request, a banner on any screen names the new version, with Refresh and Later (hidden until a reload or another version); never refreshed by itself; while editing, it waits until Done. Built (0.139.0).
+61. Links to a search: `[[?query]]`, `[[?query|text]]`, the query as in the search box, opening the search page; a magnifier before it; also in tables and list blocks; `links-to:this` is its note. Not a link to a note (never missing, no backlink, not renamed); its tags are not the note's. The search box's suggestions after `[[?`. Built (0.141.0).
 
 ## Technical requirements
 

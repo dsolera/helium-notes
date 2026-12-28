@@ -26,9 +26,9 @@ export interface Rename {
 
 /**
  * `[[target|text]]` on one line, as the wikilink rule reads it (markdown-parse.ts); not after a
- * `!` (unless escaped, `\![[…]]`), which makes it an embed.
+ * `!` (unless escaped, `\![[…]]`), which makes it an embed. Not `[[?…]]`, a link to a search.
  */
-const WIKILINK = /(?<!(?<!\\)!)\[\[([^[\]\n]+)\]\]/g;
+const WIKILINK = /(?<!(?<!\\)!)\[\[(?![ \t]*\?)([^[\]\n]+)\]\]/g;
 
 /** `![[file|text]]` on one line, as the embed rule reads it (markdown-parse.ts). */
 const EMBED = /(?<!\\)!\[\[([^[\]\n]+)\]\]/g;

@@ -256,6 +256,9 @@ const en = {
   "rename.emptyName": "The name cannot be empty.",
   "rename.slashInName": "A name cannot contain /: to move the note, change its folder.",
   "rename.dotName": "Names starting with a dot are hidden from Helium Notes.",
+  "rename.nameCharacters": "A name cannot contain any of {characters}",
+  "rename.folderCharacters": "The name of a new folder cannot contain any of {characters}",
+  "note.nameRefused": "There is no note named \"{name}\", and one cannot be created: a name cannot contain any of {characters}. Change the link to another name.",
   "rename.notSavedYet": "The latest changes are not saved yet, so the note cannot be renamed. Try again once they are.",
   "rename.renamed": "Renamed",
   "rename.moved": "Moved",
@@ -887,6 +890,7 @@ const en = {
   "help.writing23": "while editing, paste, drop or pick files: they go to the Attachments folder next to the note",
   "help.writing24": "a QR code of the block's text, as written: an address, a Wi-Fi network (WIFI:T:WPA;S:name;P:password;;), any text. Tap it to open it full screen. The text shows under it, unless ```qr text=no; caption=\"Guest Wi-Fi\" adds a caption",
   "help.writing25": "a note in place, alone on its line: its text shows inside this one, read only, under a link to it. ![[Note#Heading]] shows one section. In a sentence it is a link",
+  "help.writing26": "a link to a search, written as in the search box; [[?is:open|To do]] shows the text",
   "help.html1": "a key, drawn as a key cap",
   "help.html2": "lowered and raised text",
   "help.html3": "underlined (<ins> too); <s> and <del> strike through, <small> is smaller",
@@ -983,7 +987,7 @@ const en = {
   "help.sequence": "g h: press g, then h.",
 
   // Help: more search terms
-  "help.search17": "notes linking to that note (or file), named as in a [[link]]; in a widget, links-to:this is the note it is in",
+  "help.search17": "notes linking to that note (or file), named as in a [[link]]; in a widget or a link to a search, links-to:this is the note it is in",
   "help.search18": "the notes and files that note links to; linked-from:this in a widget",
   "help.search19": "notes, files and tasks in the folder or one under it; folder:/ the root folder",
   "help.search20": "without it; works with any term",

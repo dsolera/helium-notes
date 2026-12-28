@@ -216,3 +216,9 @@ describe("embeds, ![[file]]", () => {
     );
   });
 });
+
+test("a link to a search is left alone, whatever it holds", () => {
+  const before = ["Welcome", "Ideas", "?Ideas"];
+  expect(rewrite("[[Ideas]] and [[?Ideas]] and [[?Ideas|Ideas]]\n", "Welcome", { from: "Ideas", to: "Plans" }, before)).toBe("[[Plans]] and [[?Ideas]] and [[?Ideas|Ideas]]\n");
+  expect(rewrite("[[Welcome]] [[?Ideas]]\n", "Welcome", { from: "?Ideas", to: "Plans" }, before)).toBeNull();
+});

@@ -55,6 +55,74 @@ async function rename(path: string, to: string, base?: string, attachments?: unk
   );
 }
 
+describe("names with characters links or Windows refuse", () => {
+  const save = (path: string, base: string | null, content = "Text.\n") =>
+    api.fetch(
+      new Request(`http://helium.test/api/note?path=${encodeURIComponent(path)}`, { method: "PUT", headers: { "Content-Type": "application/json", Cookie: cookie }, body: JSON.stringify({ content, base }) }),
+      {},
+    );
+
+  test("are given to no new note, nor by a rename", async () => {
+    for (const path of ["Plan #2", "Projects/A|b", "[Draft", "Draft]", "What now?", "Meeting: plan", 'The "plan"', "A*b", "<b>"]) {
+      const res = await save(path, null);
+      expect([res.status, await res.json()]).toEqual([400, { error: "name_characters" }]);
+      expect(await exists(`${path}.md`)).toBe(false);
+    }
+    const res = await rename("Welcome", "Welcome #1");
+    expect([res.status, await res.json()]).toEqual([400, { error: "name_characters" }]);
+    expect(await exists("Welcome.md")).toBe(true);
+  });
+
+  test("stay on notes that have them: saved, moved, and renamed without; folders may have them", async () => {
+    for (const name of ["What now?", 'The "plan": a*b']) {
+      await writeFile(join(notes, `${name}.md`), "Old.\n");
+      expect((await save(name, noteVersion("Old.\n"))).status).toBe(200);
+      expect((await rename(name, `Archive/${name}`)).status).toBe(200);
+      expect(await read(`Archive/${name}`)).toBe("Text.\n");
+    }
+    expect((await save("Go!", null)).status).toBe(200);
+    await writeFile(join(notes, "Plan #2.md"), "Old.\n");
+    expect((await save("Plan #2", noteVersion("Old.\n"))).status).toBe(200);
+    await mkdir(join(notes, "Ideas #1"));
+    expect((await rename("Plan #2", "Ideas #1/Plan #2")).status).toBe(200);
+    expect((await rename("Ideas #1/Plan #2", "Ideas #1/Plan #3")).status).toBe(400);
+    expect((await rename("Ideas #1/Plan #2", "Ideas #1/Plan 2")).status).toBe(200);
+    expect((await save("Ideas #1/Another", null)).status).toBe(200);
+  });
+});
+
+describe("new folders with characters links or Windows refuse", () => {
+  const send = (method: string, path: string, body?: unknown) =>
+    api.fetch(
+      new Request(`http://helium.test/api${path}`, { method, headers: { "Content-Type": "application/json", Cookie: cookie }, body: typeof body === "string" ? body : JSON.stringify(body) }),
+      {},
+    );
+  const save = (path: string) => send("PUT", `/note?path=${encodeURIComponent(path)}`, { content: "Text.\n", base: null });
+  const refused = async (res: Response) => expect([res.status, await res.json()]).toEqual([400, { error: "folder_characters" }]);
+
+  test("are not made: by a new note, a move, an attachment, the journal's setting", async () => {
+    await refused(await save("Ideas: 2027/Plan"));
+    await refused(await save("Projects/What?/Deep/Plan"));
+    await refused(await rename("Welcome", "Ideas #1/Welcome"));
+    await refused(await send("POST", "/attachment/rename", { path: "Attachments/hills-at-sunset.png", to: "A*b/hills.png" }));
+    await refused(await send("POST", `/attachment?note=${encodeURIComponent("A|b/Plan")}&name=a.txt`, "seeds"));
+    const { etag } = (await (await send("GET", "/config")).json()) as { etag: string };
+    await refused(await send("PATCH", "/config", { etag, set: { "journal.folder": "Diary: mine" }, reset: [] }));
+    for (const folder of ["Ideas: 2027", "Projects/What?", "Ideas #1", "A*b", "A|b"]) expect(await exists(folder)).toBe(false);
+  });
+
+  test("already there are used, in any case, and take new folders with other names", async () => {
+    await mkdir(join(notes, "Ideas: 2027"));
+    expect((await save("ideas: 2027/Plan")).status).toBe(200);
+    expect(await exists("Ideas: 2027/Plan.md")).toBe(true);
+    expect((await save("Ideas: 2027/Garden/Plan")).status).toBe(200);
+    await refused(await save("Ideas: 2027/Garden?/Plan"));
+    expect((await rename("Welcome", "Ideas: 2027/Welcome")).status).toBe(200);
+    const { etag } = (await (await send("GET", "/config")).json()) as { etag: string };
+    expect((await send("PATCH", "/config", { etag, set: { "journal.folder": "Ideas: 2027" }, reset: [] })).status).toBe(200);
+  });
+});
+
 describe("renaming", () => {
   test("a journal entry stays while the journal is on; other notes in its folder do not", async () => {
     await mkdir(join(notes, "Diary"), { recursive: true });

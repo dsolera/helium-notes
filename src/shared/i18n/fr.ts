@@ -252,6 +252,9 @@ const fr: Translation = {
   "rename.emptyName": "Le nom ne peut pas être vide.",
   "rename.slashInName": "Un nom ne peut pas contenir / : pour déplacer la note, changez son dossier.",
   "rename.dotName": "Les noms commençant par un point sont cachés à Helium Notes.",
+  "rename.nameCharacters": "Un nom ne peut contenir aucun de ces caractères : {characters}",
+  "rename.folderCharacters": "Le nom d'un nouveau dossier ne peut contenir aucun de ces caractères : {characters}",
+  "note.nameRefused": "Aucune note ne s'appelle « {name} », et elle ne peut pas être créée. Un nom ne peut contenir aucun de ces caractères : {characters}. Changez le nom dans le lien.",
   "rename.notSavedYet": "Les dernières modifications ne sont pas encore enregistrées, donc la note ne peut pas être renommée. Réessayez une fois qu'elles le sont.",
   "rename.renamed": "Note renommée",
   "rename.moved": "Note déplacée",
@@ -883,6 +886,7 @@ const fr: Translation = {
   "help.writing23": "pendant la modification, collez, déposez ou choisissez des fichiers : ils vont dans le dossier Attachments à côté de la note",
   "help.writing24": "un code QR du texte du bloc, tel qu'il est écrit : une adresse, un réseau Wi-Fi (WIFI:T:WPA;S:nom;P:mot de passe;;), n'importe quel texte. Touchez-le pour l'ouvrir en plein écran. Le texte s'affiche dessous, sauf avec ```qr text=no ; caption=\"Wi-Fi invités\" ajoute une légende",
   "help.writing25": "une note sur place, seule sur sa ligne : son texte s'affiche dans celle-ci, en lecture seule, sous un lien vers elle. ![[Note#Heading]] affiche une section. Dans une phrase, c'est un lien",
+  "help.writing26": "un lien vers une recherche, écrite comme dans le champ de recherche ; [[?is:open|À faire]] affiche le texte",
   "help.html1": "une touche, dessinée comme une touche de clavier",
   "help.html2": "texte en indice et en exposant",
   "help.html3": "souligné (<ins> aussi) ; <s> et <del> barrent, <small> est plus petit",
@@ -979,7 +983,7 @@ const fr: Translation = {
   "help.sequence": "g h : appuyez sur g, puis sur h.",
 
   // Help: more search terms
-  "help.search17": "les notes renvoyant à cette note (ou ce fichier), nommée comme dans un [[lien]] ; dans un widget, links-to:this est la note qui le contient",
+  "help.search17": "les notes renvoyant à cette note (ou ce fichier), nommée comme dans un [[lien]] ; dans un widget ou un lien vers une recherche, links-to:this est la note qui le contient",
   "help.search18": "les notes et fichiers vers lesquels cette note renvoie ; linked-from:this dans un widget",
   "help.search19": "les notes, fichiers et tâches dans le dossier ou un de ses sous-dossiers ; folder:/ le dossier racine",
   "help.search20": "sans lui ; fonctionne avec n'importe quel terme",

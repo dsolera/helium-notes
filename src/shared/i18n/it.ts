@@ -251,6 +251,9 @@ const it: Translation = {
   "rename.emptyName": "Il nome non può essere vuoto.",
   "rename.slashInName": "Un nome non può contenere /: per spostare la nota, cambia la sua cartella.",
   "rename.dotName": "I nomi che iniziano con un punto sono nascosti a Helium Notes.",
+  "rename.nameCharacters": "Un nome non può contenere {characters}",
+  "rename.folderCharacters": "Il nome di una nuova cartella non può contenere {characters}",
+  "note.nameRefused": "Non c'è nessuna nota di nome «{name}», e non si può creare: un nome non può contenere {characters}. Cambia il nome nel collegamento.",
   "rename.notSavedYet": "Le ultime modifiche non sono ancora salvate, quindi la nota non si può rinominare. Riprova quando lo saranno.",
   "rename.renamed": "Rinominata",
   "rename.moved": "Spostata",
@@ -882,6 +885,7 @@ const it: Translation = {
   "help.writing23": "mentre modifichi, incolla, trascina o scegli file: vanno nella cartella Attachments accanto alla nota",
   "help.writing24": "un codice QR con il testo del blocco, com'è scritto: un indirizzo, una rete Wi-Fi (WIFI:T:WPA;S:nome;P:password;;), qualsiasi testo. Toccalo per aprirlo a schermo intero. Il testo compare sotto, tranne con ```qr text=no; caption=\"Wi-Fi ospiti\" aggiunge una didascalia",
   "help.writing25": "una nota al suo posto, da sola sulla riga: il suo testo compare dentro questa, in sola lettura, sotto un collegamento a essa. ![[Note#Heading]] mostra una sezione. In una frase è un collegamento",
+  "help.writing26": "un collegamento a una ricerca, scritta come nella casella di ricerca; [[?is:open|Da fare]] mostra il testo",
   "help.html1": "un tasto, disegnato come un tasto della tastiera",
   "help.html2": "testo abbassato e alzato",
   "help.html3": "sottolineato (anche <ins>); <s> e <del> barrano, <small> è più piccolo",
@@ -978,7 +982,7 @@ const it: Translation = {
   "help.sequence": "g h: premi g, poi h.",
 
   // Help: more search terms
-  "help.search17": "note che collegano a quella nota (o file), nominata come in un [[link]]; in un widget, links-to:this è la nota in cui si trova",
+  "help.search17": "note che collegano a quella nota (o file), nominata come in un [[link]]; in un widget o in un collegamento a una ricerca, links-to:this è la nota in cui si trova",
   "help.search18": "le note e i file a cui quella nota collega; linked-from:this in un widget",
   "help.search19": "note, file e attività nella cartella o in una sotto di essa; folder:/ la cartella principale",
   "help.search20": "senza di esso; funziona con qualsiasi termine",

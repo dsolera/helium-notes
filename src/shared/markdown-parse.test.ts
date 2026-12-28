@@ -239,3 +239,10 @@ describe("icons", () => {
     expect(tasks[0]!.text).toBe("Buy compost");
   });
 });
+
+test("a link to a search is text, not a link to a note, nor its tags the note's", () => {
+  const { links, tags, text } = extract("See [[?is:open #garden]], [[?#work|the work]] and [[Ideas]].\n\n```list\n* [[?is:open]]\n```\n");
+  expect(links.map((l) => l.target)).toEqual(["Ideas"]);
+  expect(tags).toEqual([]);
+  expect(text).toBe("See is:open #garden, the work and Ideas.\nis:open");
+});
