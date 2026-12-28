@@ -1,6 +1,6 @@
 {
   "name": "helium-notes",
-  "version": "0.138.8",
+  "version": "0.138.9",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -34,7 +34,7 @@
     "dompurify": "^3.5.2",
     "hono": "^5.0.6",
     "jsqr": "^1.4.0",
-    "markdown-it": "^15.2.1",
+    "markdown-it": "^15.2.2",
     "mathjs": "^15.3.0",
     "mermaid": "13.0.0",
     "temml": "^0.14.1",
