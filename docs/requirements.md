@@ -440,6 +440,10 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * It is no link to a note: never missing, not in "Linked from", `is:broken` or `is:unresolved`, and left alone by renames. Its tags are not the note's; its text is found by a search.
     * While editing, the search box's suggestions follow `[[?` (terms, tags, folders, values). `[[?]]` stays text, and `![[?…]]` shows no results in place: the query widget (27) does.
 62. **A tap always shows something at once:** the page opened is shown without waiting for the server, a note from the copy kept on the device (34). While the server is slow to answer for a note, or when the app starts, a thin line runs along the top of the screen, after a quarter of a second, so quick answers do not flicker; without movement where the device asks for less of it.
+63. **Items pasted into a list join it,** plain or rich text (9), with any marker (also `•` and the like): no marker or task box is ever doubled.
+    * On an item with no text they take its place from there on; at the start of an item's text, or before its marker, they go above it; at the end of its text, under it; on an empty line beside a list, they join that list. In the middle of a text, in code, or away from a list, the text goes in as it is; so does a single item pasted after a space (`Temperature: ` and `- 5`).
+    * They take the list's marker, indentation and quoting; numbers go on, and the items after them are numbered again. In a list of tasks they are tasks, keeping the boxes they have; tasks pasted into a plain list stay tasks.
+    * Sub-items, further lines and code stay under their item, at the column of its text, with their own markers; in a list block (49), which has no sub-items, all are items. One Undo takes it all back.
 
 ## Technical requirements
 

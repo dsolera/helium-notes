@@ -51,6 +51,7 @@ import { hangingIndentPlugin } from "./editor-indent";
 import { noteSpacingPlugin } from "./editor-spacing";
 import { suggestOnTap } from "./editor-tap";
 import { htmlToMarkdown } from "./paste-html";
+import { pasteIntoList } from "./paste-list";
 import { loadSuggestData } from "./query-suggest";
 import { searchLinkCompletion } from "./search-link-completion";
 import { linkCompletion } from "./link-completion";
@@ -592,6 +593,12 @@ export function createEditor(
           for (const place of places) place.pos = update.changes.mapPos(place.pos, -1);
           onChange(written(update.state.sliceDoc()));
         }),
+        // A phone keyboard's own clipboard types the text in, without a paste event.
+        EditorView.inputHandler.of((view, from, to, text) => {
+          const items = /\S\n|\n\S/.test(text) && view.state.selection.ranges.length === 1 ? pasteIntoList(view.state, text, from, to) : null;
+          if (items) view.dispatch(items);
+          return items !== null;
+        }),
         EditorView.domEventHandlers({
           // A due date, repeat or widget setting tapped: its suggestions, to change it.
           click(event, view) {
@@ -606,6 +613,14 @@ export function createEditor(
               return true;
             }
             const markdown = pastedMarkdown(event.clipboardData, view.state);
+            // Items pasted into a list join it (paste-list.ts).
+            const text = markdown ?? event.clipboardData?.getData("text/plain");
+            const items = text && view.state.selection.ranges.length === 1 ? pasteIntoList(view.state, text) : null;
+            if (items) {
+              event.preventDefault();
+              view.dispatch(items);
+              return true;
+            }
             if (markdown === null) return false;
             event.preventDefault();
             view.dispatch({ ...view.state.replaceSelection(markdown), scrollIntoView: true, userEvent: "input.paste" });

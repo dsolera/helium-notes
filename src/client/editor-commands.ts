@@ -233,7 +233,7 @@ const ITEM = /^(\s*(?:>\s*)*)([-*+]|\d+[.)])(\s+)/;
 const NEST = /^((?:[ \t]*>[ \t]?)*)( *)(?:([-*+]|\d{1,9}[.)])( +|$))?/;
 
 /** A line's parts, for nesting list items: its quoting, indentation and list marker. */
-function nestLine(text: string) {
+export function nestLine(text: string) {
   const m = NEST.exec(text)!;
   const marker = m[3];
   return {
@@ -254,7 +254,7 @@ function nestLine(text: string) {
  * quoting and kind of marker. A list ends at a blank line (two lists, as in view mode:
  * markdown-parse.ts), an item less indented or of another kind; deeper lines are its items'.
  */
-function listOf(lines: string[], n: number): number[] {
+export function listOf(lines: string[], n: number): number[] {
   const at = nestLine(lines[n]!);
   const items = [n];
   for (const step of [-1, 1]) {
@@ -274,7 +274,7 @@ function listOf(lines: string[], n: number): number[] {
  * Numbers the items of a numbered list from `start`. When a number gets wider or narrower
  * (9 to 10), the lines nested under its item move with its text, so they stay nested.
  */
-function renumber(lines: string[], items: number[], start: number): void {
+export function renumber(lines: string[], items: number[], start: number): void {
   items.forEach((n, k) => {
     const line = nestLine(lines[n]!);
     const from = line.quote.length + line.indent;
@@ -295,7 +295,7 @@ function renumber(lines: string[], items: number[], start: number): void {
 }
 
 /** Each line of `lines` that differs from `old` (the lines of `doc`), as the smallest change: the cursor stays with the text around it. */
-function lineChanges(doc: Text, old: string[], lines: string[]): { from: number; to: number; insert: string }[] {
+export function lineChanges(doc: Text, old: string[], lines: string[]): { from: number; to: number; insert: string }[] {
   const changes: { from: number; to: number; insert: string }[] = [];
   lines.forEach((text, n) => {
     const was = old[n]!;
@@ -561,7 +561,7 @@ export function renumberAfterSplit(tr: Transaction): TransactionSpec | null {
 }
 
 /** The lines of a document, as plain strings. */
-function docLines(doc: Text): string[] {
+export function docLines(doc: Text): string[] {
   const lines: string[] = [];
   for (let n = 1; n <= doc.lines; n++) lines.push(doc.line(n).text);
   return lines;

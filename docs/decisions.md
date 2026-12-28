@@ -2214,3 +2214,13 @@ The smaller findings, in 0.138.6:
 * **"Last used" does not wait** (0.142.0): `quickWrite` sets `synchronous = NORMAL` for that write alone (sessions, tokens, OAuth grants). A power cut may lose it, no more. Logins, ends and revocations still wait for the disk. The index never waits: it is a cache.
 * **The index is written in slices** of 40 ms, requests answered in between, rather than 200 notes at once. Embeds are resolved again once, after all the notes (and at the first scan, in case an earlier one was stopped), not after each batch, which looked at every embed each time. The longest a session check waited while 3,000 notes were indexed on a Raspberry Pi 4: 1.1 s before, 0.2 s now; with 24,000 note embeds among them, 28.8 s before, 0.2 s now. The build itself takes a little longer (7.2 s for 6.5 s).
 * **The log tells** (`stalls.ts`): `Slow:` lines from 2 s, for a request, and for the thread held up (a timer late by as much), as a request waiting then is not seen yet. No such line for a slow page: the network or the proxy.
+
+## Pasting into a list (2026-12-28)
+
+* **The problem** (the user): a list copied with its markers and pasted into an item gave `* [ ] * [ ] Eggs`, and lists mixing `-` and `*`, which Markdown reads as separate lists.
+* **What** (0.143.0, `paste-list.ts`, `pasteIntoList`): the items pasted are written again as items of the list the cursor is in, before they go in, as one change, so Undo takes them back at once. Rich text goes through it too, once it is Markdown (paste-html.ts).
+* **The list's own marker wins** at its level, numbers included: items with another marker would start a new list. Sub-items keep theirs, at the column of their parent's text.
+* **Boxes:** an item pasted keeps its own, whatever the list; one without gets an open one in a list of tasks, so the list stays all tasks.
+* **Only when the place is clear:** in the middle of an item's text, or for a single item after a space, the text goes in as typed; `- 5` may be a number.
+* **On phones,** a keyboard's own clipboard may type the text in without a paste event: text with a line break coming that way is treated the same (`inputHandler`).
+* **Blank lines between items are kept,** as elsewhere: they part lists here.

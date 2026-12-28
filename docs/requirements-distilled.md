@@ -168,6 +168,7 @@ Helium Notes: a personal web app for notes kept as plain Markdown files, one use
 60. The server updated under an open page: noticed at the page's next request, a banner on any screen names the new version, with Refresh and Later (hidden until a reload or another version); never refreshed by itself; while editing, it waits until Done. Built (0.139.0).
 61. Links to a search: `[[?query]]`, `[[?query|text]]`, the query as in the search box, opening the search page; a magnifier before it; also in tables and list blocks; `links-to:this` is its note. Not a link to a note (never missing, no backlink, not renamed); its tags are not the note's. The search box's suggestions after `[[?`. Built (0.141.0).
 62. A tap shows its page at once, not waiting for the server (a note from its kept copy); a thin line at the top of the screen while a note or the app's start takes over 0.25 s. Built (0.142.0).
+63. Items pasted into a list join it: its marker, numbers, indentation, quoting and task boxes (their own kept), never doubled; above, under or in place of the item by where the cursor is; sub-items stay nested. As it is in the middle of a text, in code or away from a list. Built (0.143.0).
 
 ## Technical requirements
 
