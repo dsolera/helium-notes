@@ -2244,6 +2244,7 @@ details[open] > summary > .fold-chevron,
   }
 }
 
+.is-editing .update-banners,
 .is-editing .journal-nav {
   display: none;
 }

@@ -1,6 +1,6 @@
 /** The API client: failures without an answer from the server are NetworkErrors. */
 import { afterEach, describe, expect, test } from "bun:test";
-import { api, ApiError, NetworkError, REQUEST_TIMEOUT_MS } from "./api";
+import { api, ApiError, NetworkError, onServerVersion, REQUEST_TIMEOUT_MS } from "./api";
 
 const realFetch = globalThis.fetch;
 const realOnLine = Object.getOwnPropertyDescriptor(navigator, "onLine");
@@ -38,6 +38,19 @@ describe("api", () => {
     expect(calls[0]!.signal).toBeInstanceOf(AbortSignal);
     expect(fired).toBe(false);
     expect(REQUEST_TIMEOUT_MS).toBeLessThanOrEqual(10_000);
+  });
+
+  test("the server's version is reported at each answer that names it, errors included", async () => {
+    const seen: string[] = [];
+    onServerVersion((version) => seen.push(version));
+    mockFetch(async () => Response.json({}, { headers: { "X-Helium-Version": "1.2.3" } }));
+    await api("GET", "/api/notes");
+    mockFetch(async () => Response.json({ error: "not_found" }, { status: 404, headers: { "X-Helium-Version": "1.2.4" } }));
+    await expect(api("GET", "/api/note/version?path=a")).rejects.toBeInstanceOf(ApiError);
+    mockFetch(async () => new Response("Bad gateway", { status: 502 }));
+    await expect(api("GET", "/api/notes")).rejects.toBeInstanceOf(ApiError);
+    onServerVersion(() => {});
+    expect(seen).toEqual(["1.2.3", "1.2.4"]);
   });
 
   test("a file is sent as it is, not as JSON", async () => {

@@ -432,6 +432,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * A setting is found by its name, explanation, choices, group and other words for it ("dark" for the palette, "2fa" for two-factor login), in the interface's language, whatever the case, accents and order of the words.
     * The same button (×), Escape and the browser's Back close it: the whole page is back, scrolled where it was. Ctrl+F opens it too; pressed again in the field, the browser's own find.
     * Search in the toolbar, and `/`, search the notes there as on every page. A demo (56) finds only its Settings page.
+60. **The server updated under an open page:** a page left open while the server is updated notices it at its next request (opening a page, coming back to the app, the check for changes every minute while a note is open), and a banner on any screen names the new version, with **Refresh** and **Later**. The page is never refreshed by itself. Later hides the banner until the page is loaded again or the server's version changes once more. While editing, it waits until Done.
 
 ## Technical requirements
 

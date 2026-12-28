@@ -86,6 +86,8 @@ export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier
     c.res.headers.set("X-Frame-Options", "DENY");
     // Nor in a search engine: a demo's attachments are open to anyone (the page has a meta tag, index.html).
     c.res.headers.set("X-Robots-Tag", "noindex");
+    // A page left open through an update sees it is older than the server (client/update.ts). As public as /api/health.
+    c.res.headers.set("X-Helium-Version", config.version);
     const csp = c.res.headers.get("Content-Security-Policy");
     c.res.headers.set("Content-Security-Policy", csp ? `${csp}; frame-ancestors 'none'` : "frame-ancestors 'none'");
   });

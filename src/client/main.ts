@@ -34,6 +34,7 @@ import { TEMPLATE_PAGE, TEMPLATES_PAGE, templatesView, templateView } from "./te
 import { accountView, isInstalled, loginView, setupView, type View, type ViewContext } from "./views";
 import { STORAGE_PAGE, storageView } from "./storage-view";
 import { SHARES_PAGE, sharesView } from "./shares-view";
+import { watchUpdates } from "./update";
 import { wipeLocalData } from "./wipe";
 import { isDemo, removeServiceWorkers, setDemo } from "./demo";
 import { setTwoFactor } from "./identity";
@@ -50,6 +51,7 @@ keepImagesAtOwnSize();
 watchKeyboard();
 installPrint();
 watchDue();
+const updateBanners = watchUpdates();
 closeDialogsOnTapOutside();
 
 const app = document.getElementById("app")!;
@@ -186,7 +188,7 @@ function render(view: View, signedIn: boolean, offline = false): void {
         onToday: () => void openToday(ctx),
         offline,
       }),
-      h("main", { class: "content" }, signedIn && isDemo() && demoBanner(), syncBanners, view.content),
+      h("main", { class: "content" }, signedIn && isDemo() && demoBanner(), updateBanners, syncBanners, view.content),
       (signedIn || offline) && bottomBar({ onNewNote: () => showNewNoteDialog(ctx), onToday: () => void openToday(ctx), offline: !signedIn }),
     ),
   );

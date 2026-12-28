@@ -1200,6 +1200,11 @@ const en = {
   "draft.renamed": "\"{note}\", created offline, is saved as \"{saved}\": a note with its name was created elsewhere meanwhile.",
   "draft.savedAs": "Saved as \"{note}\"",
 
+  // The server updated under an open page (update.ts)
+  "update.available": "Helium Notes was updated to version {version} on the server. Refresh the page to use it.",
+  "update.refresh": "Refresh",
+  "update.later": "Later",
+
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "The copy kept on this device, and when. Edits are saved once the server is back; lists too.",
   "offline.strip": "Offline · {when}",

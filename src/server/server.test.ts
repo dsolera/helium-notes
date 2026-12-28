@@ -110,6 +110,14 @@ describe("API", () => {
     ]);
   });
 
+  test("every answer names the server's version, without a session too", async () => {
+    const api = createApi(config, auth, index);
+    for (const path of ["/api/auth/status", "/api/notes", "/api/nothing"]) {
+      const res = await api.fetch(new Request(`http://helium.test${path}`), {});
+      expect({ path, version: res.headers.get("X-Helium-Version") }).toEqual({ path, version: "test" });
+    }
+  });
+
   test("the endpoints guarded by a token instead of a session are exactly the expected ones", async () => {
     expect([...TOKEN_PATHS].sort()).toEqual(["/api/mcp"]);
     expect([...TOKEN_PREFIXES]).toEqual(["/api/v1/", "/api/share/v1/"]);

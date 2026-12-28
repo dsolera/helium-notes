@@ -29,6 +29,13 @@ export function onNoteWrite(handler: () => void): void {
   noteWritten = handler;
 }
 
+let serverVersion: (version: string) => void = () => {};
+
+/** Called at each answer with the version the server runs, which an update changes under an open page (update.ts). */
+export function onServerVersion(handler: (version: string) => void): void {
+  serverVersion = handler;
+}
+
 /**
  * How long a request may take before it counts as failed, as if offline. Without a limit, a
  * server whose machine does not answer at all (rather than refusing the connection) keeps a
@@ -67,6 +74,9 @@ export async function api<T>(method: string, path: string, body?: unknown, optio
   } catch (err) {
     throw new NetworkError(err instanceof Error ? err.message : String(err));
   }
+  // None in an answer that is not Helium Notes' own (a proxy's error page).
+  const version = res.headers.get("X-Helium-Version");
+  if (version) serverVersion(version);
   let data: Record<string, unknown>;
   try {
     data = (await res.json()) as Record<string, unknown>;

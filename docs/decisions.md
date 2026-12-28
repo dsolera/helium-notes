@@ -553,7 +553,7 @@ One generic widget covers Todo and Query (Requirements: 27). Todo is `is:open`. 
 ## Versioning (2026-11-27)
 
 * **Semantic versioning, raised by hand.** The version lives in `package.json`. Each commit that changes the app raises it: the patch for a small change, the minor for each step of the initial development (with the patch back to 0). 1.0.0 marks the end of the initial development. Docs-only commits keep it. Started at 0.1.0. Nothing raises it automatically: no build step or git hook writes to the repository.
-* **Where it shows.** The server reads it from package.json (shared/version.ts, built into the executable) and reports it in `/api/health`, which is public. The menu shows it at the end of Help's row, its last (until 0.35 "Helium Notes 0.1.0" on a line of its own under Help; one row for both since 2026-12-02, small and muted like Due's counts, read out as "Helium Notes version 0.35.1"), asking `/api/health` once per page load, so the client bundle carries nothing from package.json (importing it there put the whole file, dependencies included, into the page's script). `scripts/build-image.sh` tags the image with it by default. `HELIUM_VERSION` is gone: the version is the code's, not the environment's.
+* **Where it shows.** The server reads it from package.json (shared/version.ts, built into the executable) and reports it in `/api/health`, which is public. The menu shows it at the end of Help's row, its last (until 0.35 "Helium Notes 0.1.0" on a line of its own under Help; one row for both since 2026-12-02, small and muted like Due's counts, read out as "Helium Notes version 0.35.1"), asking `/api/health` once per page load, so the client bundle carries nothing from package.json (importing it there put the whole file, dependencies included, into the page's script; no longer so, and the page has its own version since 0.139.0: see "The server updated under an open page"). `scripts/build-image.sh` tags the image with it by default. `HELIUM_VERSION` is gone: the version is the code's, not the environment's.
 
 ## New notes and templates (2026-11-27)
 
@@ -2163,3 +2163,12 @@ The smaller findings, in 0.138.6:
 * **What counts:** a note named by a day directly in `journal.folder`. Other notes there, and everything while the journal is off, are renamed as before. Another note may still be renamed to a free day: that makes an entry, and loses none.
 * **The dialog** from its name says why, with History and Delete, rather than a Rename dialog with its fields disabled.
 * **Shared folders:** a rename made on the other side, whose journal may be off or elsewhere, is still followed. Refused, the sync would take it for a deletion and a new note, losing the history and the links.
+
+## The server updated under an open page (2026-12-28)
+
+* **Why:** a page left open (a tab, the installed app on a phone) goes on running the old code after the server is updated, with nothing saying so, and what it loads later (the editor, diagrams) may be gone from the server (0.139.0, the user's request).
+* **How it is noticed:** every answer of the API carries the server's version (`X-Helium-Version`), and `api()` compares it with the page's own (`client/update.ts`). No request, route or timer of its own: the page already asks the server at each navigation, on return to the foreground and every minute with a note open. The version is no secret: `/api/health` is public.
+* **The page's own version** is built into it (`shared/version.ts`), not the first one the server names: the service worker may open an old copy of the app when the server is slow, and that page must notice too. Bun now keeps only `version` of package.json in the page's script (checked in the bundle), so the reason not to import it there is gone.
+* **A banner, not a toast or a reload:** it is something to decide, and a page reloaded by itself could lose what is half done (a dialog, a search). Hidden while editing (the text would move under the cursor), shown after Done. Later puts off that version only; a server back at the page's version takes the banner away.
+* Any other version counts, not only a newer one: after going back to an earlier image, the page should follow it too.
+* Pages opened before 0.139.0 cannot notice: they need one refresh by hand.

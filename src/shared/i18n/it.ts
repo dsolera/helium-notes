@@ -1195,6 +1195,11 @@ const it: Translation = {
   "draft.renamed": "«{note}», creata offline, è salvata come «{saved}»: nel frattempo è stata creata altrove una nota con il suo nome.",
   "draft.savedAs": "Salvata come «{note}»",
 
+  // The server updated under an open page (update.ts)
+  "update.available": "Helium Notes è stato aggiornato alla versione {version} sul server. Ricarica la pagina per usarla.",
+  "update.refresh": "Ricarica",
+  "update.later": "Più tardi",
+
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "La copia conservata su questo dispositivo, e quando. Le modifiche vengono salvate quando il server torna raggiungibile; anche quelle alle liste.",
   "offline.strip": "Offline · {when}",

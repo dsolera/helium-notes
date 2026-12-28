@@ -73,6 +73,8 @@ docker compose -f compose.image.yaml pull
 docker compose -f compose.image.yaml up -d
 ```
 
+Pages left open during an update notice it and show a message with **Refresh**; **Later** hides it until the page is next loaded. While you edit a note, it waits until Done. (Pages opened with a version before 0.139.0 do not notice: refresh them by hand.)
+
 To update only when you choose, run a version instead of `latest`: `ghcr.io/dsolera/helium-notes:<version>` in the `docker run` command, or `HELIUM_IMAGE=ghcr.io/dsolera/helium-notes:<version>` in `.env`, with a number from the [releases](https://github.com/dsolera/helium-notes/releases) without its `v` (the images of old ones are deleted). Change it to update; going back to an earlier version works the same way, with the data folder from the backup made before the update (a newer version may have changed what it keeps there).
 
 ### Password and search index
