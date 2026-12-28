@@ -322,7 +322,7 @@ describe("embeds, ![[file]]", () => {
   });
 });
 
-describe("notes shown in place, ![[Note]]", () => {
+describe("note embedding, ![[Note]]", () => {
   const withLines = createRenderer();
   const env = { path: "projects/Garden plan", notes: NOTES, files: [], embeddedIn: ["projects/Garden plan"] };
   const IDEAS =

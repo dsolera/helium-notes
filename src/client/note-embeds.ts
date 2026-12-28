@@ -1,5 +1,5 @@
 /**
- * Notes embedded in a note in view mode (Requirements: 12), Obsidian's transclusion: each
+ * Note embedding (Requirements: 12): in view mode, each
  * placeholder the renderer leaves for `![[Note]]` or `![[Note#Heading]]` alone on its line
  * (markdown.ts) gets that note's text, or that section's, under a link to it.
  *

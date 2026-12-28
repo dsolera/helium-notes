@@ -306,7 +306,7 @@ A note may also start with YAML frontmatter, as Obsidian, Hugo, Jekyll and other
 | `![[seedlings.png]]` | an image (or a link, for any other file) found by its name anywhere in the notes folder |
 | `![[Projects/Attachments/seedlings.png]]` | the same, with the folder, when several files share the name |
 | `![[seedlings.png\|Spring seedlings]]`, `![[seedlings.png\|300]]` | with alternative text, or a width in pixels (`300x200`: width and height), which can shrink an image but never draw it larger than its own size (SVG excepted) |
-| `![[Note]]`, `![[Note#Heading]]` | alone on its line: the note's text, or one section, shown in place; in a sentence, a link |
+| `![[Note]]`, `![[Note#Heading]]` | note embedding, alone on its line: the note's text, or one section, shown in place; in a sentence, a link |
 | `[[Note#Heading]]`, `[[#Heading]]` | a link to a section: opens the note at that heading (`[[#Heading]]`: in the same note); while editing, `#` in a link suggests the note's headings |
 | `[[report.pdf]]`, `[[seedlings.png\|the photo]]` | a plain link to a file, found by name like an embed; an image is not shown |
 | `![Tray](Attachments/seedlings.png)`, `[list](Attachments/seed%20list.txt)` | standard Markdown, relative to the note: what attaching a file inserts, and what other editors read |
