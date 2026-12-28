@@ -7,11 +7,11 @@
  * drawSelection): they behave best with the Android and iOS on-screen keyboards. On a computer the
  * editor draws them itself, as it must to show several selections: Alt-drag selects a column.
  */
-import { type CompletionContext, autocompletion, completionStatus, startCompletion } from "@codemirror/autocomplete";
+import { type CompletionContext, autocompletion, startCompletion } from "@codemirror/autocomplete";
 import { taskCompletion } from "./task-completion";
-import { dueCompletion, dueValueAt } from "./due-completion";
-import { repeatCompletion, repeatValueAt } from "./repeat-completion";
-import { configureWidget, insertWidget, widgetCompletion, widgetMistakesPlugin, widgetValueAt } from "./widget-completion";
+import { dueCompletion } from "./due-completion";
+import { repeatCompletion } from "./repeat-completion";
+import { configureWidget, insertWidget, widgetCompletion, widgetMistakesPlugin } from "./widget-completion";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, moveLineDown, moveLineUp, redo, redoDepth, simplifySelection, undo, undoDepth } from "@codemirror/commands";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree, HighlightStyle, syntaxHighlighting, syntaxTree } from "@codemirror/language";
@@ -34,6 +34,7 @@ import {
   cycleHeading,
   insertCodeBlock,
   insertDue,
+  insertRepeat,
   insertLink,
   insertTag,
   insertWikilink,
@@ -48,6 +49,7 @@ import { addColumn, addRow, cycleAlign, deleteColumn, deleteRow, insertTable, mo
 import { closeFind, findExtension, findNext, findPrevious, openFind, searchPanelOpen } from "./editor-find";
 import { hangingIndentPlugin } from "./editor-indent";
 import { noteSpacingPlugin } from "./editor-spacing";
+import { suggestOnTap } from "./editor-tap";
 import { htmlToMarkdown } from "./paste-html";
 import { linkCompletion } from "./link-completion";
 import { iconCompletion, iconOption } from "./icon-completion";
@@ -68,6 +70,7 @@ export type EditorAction =
   | "wikilink"
   | "tag"
   | "due"
+  | "repeat"
   | "indent"
   | "outdent"
   | "location"
@@ -570,15 +573,6 @@ export function createEditor(
           const can: [boolean, boolean] = [undoDepth(update.state) > 0, redoDepth(update.state) > 0];
           if (can[0] !== undoRedo[0] || can[1] !== undoRedo[1]) options.onHistory?.(...(undoRedo = can));
         }),
-        // A due date, repeat or widget setting's value tapped: its suggestions, to change it
-        // (due-completion.ts, repeat-completion.ts, widget-completion.ts).
-        EditorView.updateListener.of((update) => {
-          if (!update.transactions.some((tr) => tr.isUserEvent("select.pointer"))) return;
-          const { main } = update.state.selection;
-          if (!main.empty || completionStatus(update.state)) return;
-          if (!dueValueAt(update.state, main.head) && !repeatValueAt(update.state, main.head) && !widgetValueAt(update.state, main.head)) return;
-          setTimeout(() => startCompletion(update.view));
-        }),
         EditorView.updateListener.of((update) => {
           if (options.onParsed && !update.docChanged && syntaxTree(update.state) !== syntaxTree(update.startState)) options.onParsed();
         }),
@@ -595,6 +589,11 @@ export function createEditor(
           onChange(written(update.state.sliceDoc()));
         }),
         EditorView.domEventHandlers({
+          // A due date, repeat or widget setting tapped: its suggestions, to change it.
+          click(event, view) {
+            suggestOnTap(event, view);
+            return false;
+          },
           paste(event, view) {
             const files = options.onFiles && pastedFiles(event.clipboardData);
             if (files) {
@@ -705,6 +704,7 @@ export function createEditor(
           wikilink: insertWikilink,
           tag: insertTag,
           due: (s: EditorState) => insertDue(s),
+          repeat: insertRepeat,
           heading: cycleHeading,
           bold: (s: EditorState) => toggleWrap(s, "**"),
           italic: (s: EditorState) => toggleWrap(s, "*"),
@@ -727,8 +727,8 @@ export function createEditor(
           tidy: tidyTable,
         }[action];
         tableCommand(view, command);
-        // The toolbar's #, [[ ]] and due date are not typing: ask for the suggestions.
-        if (action === "tag" || action === "wikilink" || action === "due") startCompletion(view);
+        // The toolbar's #, [[ ]], due date and repeat are not typing: ask for the suggestions.
+        if (action === "tag" || action === "wikilink" || action === "due" || action === "repeat") startCompletion(view);
       }
       view.focus();
     },

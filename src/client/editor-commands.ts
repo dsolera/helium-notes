@@ -84,12 +84,22 @@ export function today(now = new Date()): string {
 
 /** Inserts `[due: <date>]` with the date selected, so typing replaces it. */
 export function insertDue(state: EditorState, date = today()): TransactionSpec {
+  return insertAttribute(state, "due", date);
+}
+
+/** Inserts `[repeat: weekly]` (what the Repeat dialog starts from too) with the rule selected, so typing replaces it. */
+export function insertRepeat(state: EditorState): TransactionSpec {
+  return insertAttribute(state, "repeat", "weekly");
+}
+
+/** Inserts `[name: value]` with the value selected. */
+function insertAttribute(state: EditorState, name: string, value: string): TransactionSpec {
   return {
     ...state.changeByRange((range) => {
-      const prefix = spaceBefore(state, range.from) + "[due: ";
-      const insert = `${prefix}${date}]`;
+      const prefix = `${spaceBefore(state, range.from)}[${name}: `;
+      const insert = `${prefix}${value}]`;
       const start = range.from + prefix.length;
-      return { changes: { from: range.from, to: range.to, insert }, range: EditorSelection.range(start, start + date.length) };
+      return { changes: { from: range.from, to: range.to, insert }, range: EditorSelection.range(start, start + value.length) };
     }),
     scrollIntoView: true,
     userEvent: "input",

@@ -48,6 +48,10 @@ const svg = (paths: string) =>
 const TABLE_ICON = svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M12 9.5v10"/>');
 /** A star, as "insert a symbol" is often drawn: an icon (`icon:car`), chosen in the Icon dialog (icon-dialog.ts). */
 const ICON_ICON = svg('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>');
+/** A calendar page with one day marked: a due date. The journal's page (header.ts) has a line instead. */
+const DUE_ICON = svg('<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><rect x="13" y="13" width="4" height="4" rx="0.75" fill="currentColor" stroke-width="1"/>');
+/** Two arrows chasing each other in a loop: a task that comes back (`[repeat: …]`). */
+const REPEAT_ICON = svg('<path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H20"/><path d="m17 3 3 3-3 3"/><path d="M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4"/><path d="m7 15-3 3 3 3"/>');
 /** A row, a plus above or below it: a new row there. */
 const ROW_ABOVE_ICON = svg('<rect x="3.5" y="12.5" width="17" height="8" rx="1.5"/><path d="M12 12.5v8"/><path d="M12 3v6M9 6h6"/>');
 const ROW_BELOW_ICON = svg('<rect x="3.5" y="3.5" width="17" height="8" rx="1.5"/><path d="M12 3.5v8"/><path d="M12 15v6M9 18h6"/>');
@@ -79,7 +83,8 @@ const ACTIONS: Record<EditorAction, { name: PlainKey; label: Label; keys?: strin
   wikilink: { name: "toolbar.wikilink", label: { text: "[[]]", class: "tb-text" }, keys: "[[" },
   // A tag pill, as tags look in the note: not mistaken for the heading's H.
   tag: { name: "toolbar.tag", label: { text: "#tag", class: "tb-tag" }, keys: "#" },
-  due: { name: "toolbar.due", label: { text: "due", class: "tb-text" } },
+  due: { name: "toolbar.due", label: { svg: DUE_ICON } },
+  repeat: { name: "toolbar.repeat", label: { svg: REPEAT_ICON } },
   attach: { name: "toolbar.attach", label: { svg: ATTACH_ICON } },
   location: { name: "toolbar.location", label: { svg: LOCATION_ICON } },
   heading: { name: "toolbar.heading", label: { text: "H", class: "tb-heading" } },
@@ -114,7 +119,7 @@ const ACTIONS: Record<EditorAction, { name: PlainKey; label: Label; keys?: strin
 /**
  * The phone's buttons, in order. Eight fit on a phone, Undo last, at the screen's right edge,
  * with Redo just beyond it, half shown; the rest are reached by scrolling the toolbar sideways
- * (decisions.md). Find comes first after Redo, Help last. No Move up and Move down (Alt+↑/↓ on a
+ * (decisions.md). Find comes first after Redo, then Repeat, Help last. No Move up and Move down (Alt+↑/↓ on a
  * computer): they made room for Icon.
  */
 const PHONE: EditorAction[] = [
@@ -128,6 +133,7 @@ const PHONE: EditorAction[] = [
   "undo",
   "redo",
   "find",
+  "repeat",
   "bullets",
   "numbers",
   "indent",
@@ -148,15 +154,15 @@ const PHONE: EditorAction[] = [
 /**
  * The desktop's buttons, every one, in groups divided by a thin line; Find is editing, not
  * formatting. Help is in the top bar instead (header.ts): one more button here would make the
- * row wrap on screens just over 1100px wide (1150px over HTTPS, with Location), and Icon took the
+ * row wrap on wider screens (it fits from about 1080px, 1120px over HTTPS, with Location), and Icon took the
  * place of Move up and Move down (Alt+↑/↓). No table buttons on phones (decisions.md, "Table
  * editing").
  */
 const DESKTOP: EditorAction[][] = [
   ["undo", "redo", "find"],
   ["heading", "bold", "italic", "strike", "highlight"],
-  ["bullets", "numbers", "task", "indent", "outdent", "quote", "code", "codeblock", "table"],
-  ["wikilink", "link", "tag", "due", "location", "attach", "icon", "widget"],
+  ["task", "bullets", "numbers", "indent", "outdent", "quote", "code", "codeblock", "table"],
+  ["wikilink", "link", "tag", "due", "repeat", "location", "attach", "icon", "widget"],
 ];
 
 /**

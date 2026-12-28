@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { EditorSelection, EditorState, type Extension, type TransactionSpec } from "@codemirror/state";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { deleteCharBackward, insertNewlineAndIndent, undo, history } from "@codemirror/commands";
-import { continueList, emptiedFirstItem, moveItem, nestList, renumberAfterDelete, renumberAfterSplit, cycleHeading, insertCodeBlock, insertDue, insertLink, insertTag, insertWikilink, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
+import { continueList, emptiedFirstItem, moveItem, nestList, renumberAfterDelete, renumberAfterSplit, cycleHeading, insertCodeBlock, insertDue, insertLink, insertRepeat, insertTag, insertWikilink, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
 
 /** Applies a command to `doc`, where `|` marks the cursor and `^…^` a selection. */
 function run(doc: string, command: (s: EditorState) => TransactionSpec | null, extensions: Extension = []): string {
@@ -62,6 +62,11 @@ describe("wikilink, tag and due date", () => {
   test("due: today's date, selected so typing replaces it", () => {
     expect(run("- [ ] Call|", (s) => insertDue(s, "2026-11-26"))).toBe("- [ ] Call [due: ^2026-11-26^]");
     expect(run("|", (s) => insertDue(s, "2026-11-26"))).toBe("[due: ^2026-11-26^]");
+  });
+
+  test("inserts a repeat rule, selected", () => {
+    expect(run("* [ ] Call [due: 2026-11-26]|", insertRepeat)).toBe("* [ ] Call [due: 2026-11-26] [repeat: ^weekly^]");
+    expect(run("|", insertRepeat)).toBe("[repeat: ^weekly^]");
   });
 
   test("today is the local date", () => {

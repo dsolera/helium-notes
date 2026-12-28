@@ -541,6 +541,7 @@ const en = {
   "toolbar.wikilink": "Link to a note",
   "toolbar.tag": "Tag",
   "toolbar.due": "Due date",
+  "toolbar.repeat": "Repeat",
   "toolbar.attach": "Attach a file or photo",
   "toolbar.location": "Insert location",
   "toolbar.heading": "Heading",

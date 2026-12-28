@@ -537,6 +537,7 @@ const fr: Translation = {
   "toolbar.wikilink": "Lien vers une note",
   "toolbar.tag": "Étiquette",
   "toolbar.due": "Échéance",
+  "toolbar.repeat": "Répétition",
   "toolbar.attach": "Joindre un fichier ou une photo",
   "toolbar.location": "Insérer la position",
   "toolbar.heading": "Intertitre",

@@ -537,6 +537,7 @@ const de: Translation = {
   "toolbar.wikilink": "Link auf eine Notiz",
   "toolbar.tag": "Tag",
   "toolbar.due": "Fälligkeitsdatum",
+  "toolbar.repeat": "Wiederholung",
   "toolbar.attach": "Datei oder Foto anhängen",
   "toolbar.location": "Standort einfügen",
   "toolbar.heading": "Überschrift",

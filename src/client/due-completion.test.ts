@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { CompletionContext } from "@codemirror/autocomplete";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorState } from "@codemirror/state";
-import { dueChoices, dueCompletion, dueValueAt, setDue } from "./due-completion";
+import { attributeAround, dueChoices, dueCompletion, dueValueAt, setDue } from "./due-completion";
 
 /** Wednesday 9 December 2026, at noon. */
 const WED = new Date(2026, 11, 9, 12);
@@ -76,6 +76,30 @@ describe("due-date suggestions", () => {
     expect(suggest("[due: 2026-12-15] |", true)).toBeNull();
     expect(suggest("`[due: |`")).toBeNull();
     expect(suggest("```\n[due: |\n```")).toBeNull();
+  });
+});
+
+describe("the attribute under a tap", () => {
+  /** The value of the attribute with `|` anywhere on it. */
+  const around = (text: string, name = "due") => {
+    const { state, pos } = at(text);
+    const found = attributeAround(state, pos, name);
+    return found && state.sliceDoc(found.from, found.to) + " " + state.sliceDoc(found.value.from, found.value.to);
+  };
+
+  test("its name, brackets and value", () => {
+    for (const text of ["Pay |[due: 2026-12-30]", "Pay [d|ue: 2026-12-30]", "Pay [due: 2026|-12-30]", "Pay [due: 2026-12-30]| now"]) {
+      expect(around(text)).toBe("[due: 2026-12-30] 2026-12-30");
+    }
+    expect(around("[due: 2026-12-30] [rep|eat: weekly]", "repeat")).toBe("[repeat: weekly] weekly");
+    expect(around("[d|ue: ]")).toBe("[due: ] ");
+  });
+
+  test("not beside it, in another attribute, or in code", () => {
+    expect(around("P|ay [due: 2026-12-30]")).toBeNull();
+    expect(around("[due: 2026-12-30] n|ow")).toBeNull();
+    expect(around("[sta|tus: due]")).toBeNull();
+    expect(around("`[d|ue: 2026-12-30]`")).toBeNull();
   });
 });
 

@@ -49,6 +49,26 @@ export function attributeValueAt(state: EditorState, pos: number, name: string):
   return { from: line.from + start, to: line.from + end, closed: close >= 0 };
 }
 
+/** A whole attribute, brackets included, and its value. */
+export interface AttributeAround {
+  from: number;
+  to: number;
+  value: DueValue;
+}
+
+/** The closed `[name: …]` with `pos` anywhere on it, its name and brackets too (editor-tap.ts), or null; outside code. */
+export function attributeAround(state: EditorState, pos: number, name: string): AttributeAround | null {
+  const line = state.doc.lineAt(pos);
+  for (const m of line.text.matchAll(new RegExp(`\\[${name}:[ \\t]*[^\\[\\]]*\\]`, "gi"))) {
+    const from = line.from + m.index;
+    const to = from + m[0].length;
+    if (pos < from || pos > to) continue;
+    const value = attributeValueAt(state, to - 1, name);
+    if (value) return { from, to, value };
+  }
+  return null;
+}
+
 /** The suggested dates on the device's date `now`: label and `YYYY-MM-DD`. */
 export function dueChoices(now: Date): { label: string; date: string }[] {
   const day = (n: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
