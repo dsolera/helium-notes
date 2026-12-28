@@ -28,6 +28,9 @@ import { fillWidgets } from "./widget-view";
 /** The most embedded notes one page draws: a few notes embedding many others add up quickly. */
 const MAX_EMBEDS = 50;
 
+/** A name longer than this leaves too little of a phone's line for the text beside it: it gets a row of its own there (styles.css). */
+const LONG_NAME = 24;
+
 export interface EmbedOptions {
   /** The notes the embeds are in: the note on the page, then each one embedded down to these. */
   chain: readonly string[];
@@ -70,6 +73,7 @@ function fillAll(root: HTMLElement, options: EmbedOptions, round: Round): void {
 
 async function fill(el: HTMLElement, options: EmbedOptions, round: Round): Promise<void> {
   const path = el.dataset.path!;
+  el.classList.toggle("long-name", (el.querySelector(":scope > .note-embed-title")?.textContent?.length ?? 0) > LONG_NAME);
   const now = keptNoteNow(path);
   const shown = bodyOf(el);
   // Filled before: its widgets and embeds are brought up to date too.

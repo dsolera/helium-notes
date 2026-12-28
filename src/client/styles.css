@@ -2976,27 +2976,47 @@ details[open] > summary > .fold-chevron,
 
 /*
  * A note embedded in another (`![[Note]]`, note-embeds.ts): a thin frame, so it reads as another
- * note's text, its name at the top, small, a link to it. Little padding: on a phone each level
- * takes from the text's width.
+ * note's text, its name at the top right, small, a link to it. Little padding: on a phone each
+ * level takes from the text's width.
  */
 .markdown .note-embed {
+  display: flow-root;
   margin: 0 0 var(--space-block);
-  padding: 0.25rem 0.75rem 0.75rem;
+  padding: 0.75rem;
   border: 1px solid var(--border);
   border-radius: 0.5rem;
 }
 
+/*
+ * Beside the text's first line, which goes around it: no row of its own. 44px to tap, but one
+ * line tall in the layout (the negative margins), so only that line is shorter.
+ */
 .markdown .note-embed-title {
-  margin: 0;
+  float: right;
+  max-width: 100%;
+  margin: -0.625rem 0 -0.625rem 2ch;
   font-size: 0.875rem;
+  text-align: right;
   overflow-wrap: anywhere;
 }
 
-/* 44px to tap, the text's height apart. */
+/* What cannot go around the name (a table, code, a widget, another embed) starts under it. */
+.note-embed-body.markdown > :not(p, h1, h2, h3, h4, h5, h6, ul, ol) {
+  clear: right;
+}
+
+/* On a phone, a long name leaves too little of the line: the text starts under it (note-embeds.ts). */
+@media (max-width: 767px) {
+  .markdown .note-embed.long-name > :is(.note-embed-body, .note-embed-status) {
+    clear: right;
+  }
+}
+
+/* One line and its padding: 44px. Two lines are taller by one, in the layout too. */
 .markdown .note-embed-title a {
-  display: flex;
-  align-items: center;
-  min-height: 2.75rem;
+  display: block;
+  padding: calc((2.75rem - 1.5em) / 2) 0;
+  line-height: 1.5;
   color: var(--muted);
   text-decoration: none;
 }
