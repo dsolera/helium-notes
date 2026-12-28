@@ -1,3 +1,4 @@
+import { watchStalls } from "./stalls";
 import { Auth, passwordFile, totpFile } from "./auth/auth";
 import { DEMO_SESSION_IDLE_MS } from "./auth/sessions";
 import { PasswordStore } from "./auth/password";
@@ -83,7 +84,9 @@ async function main(): Promise<void> {
 
   // Built or brought up to date in the background: the server answers meanwhile. In development,
   // `bun --hot` runs this again on every change: the previous index (its watcher) is closed first.
-  const hot = globalThis as { heliumIndex?: NoteIndex; heliumNotifyTimer?: Timer };
+  const hot = globalThis as { heliumIndex?: NoteIndex; heliumNotifyTimer?: Timer; heliumStalls?: () => void };
+  hot.heliumStalls?.();
+  hot.heliumStalls = watchStalls(auth.log);
   hot.heliumIndex?.close();
   const index = new NoteIndex(config.dataDir);
   hot.heliumIndex = index;

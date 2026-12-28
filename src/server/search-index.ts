@@ -30,6 +30,9 @@ export function deleteIndexFiles(dataDir: string): boolean {
 /** A link by name as stored, to be resolved again (`id` its rowid, `path` its note). */
 type LinkRow = { id: number; path: string; kind: string; target: string; embed: string | null; wiki: number };
 
+/** How long the index is written before requests waiting are answered. */
+const WRITE_SLICE_MS = 40;
+
 /** Bumped whenever the schema or what is extracted changes: an index of another version is rebuilt. */
 export const SCHEMA_VERSION = 20;
 
@@ -369,6 +372,8 @@ export class NoteIndex {
   private connect(): Database {
     const db = new Database(this.file, { create: true, strict: true });
     db.exec("PRAGMA journal_mode = WAL");
+    // Writes do not wait for the disk: what a power cut loses is indexed again at the next scan.
+    db.exec("PRAGMA synchronous = NORMAL");
     db.exec("PRAGMA busy_timeout = 5000");
     db.exec("PRAGMA foreign_keys = ON");
     return db;
@@ -485,17 +490,27 @@ export class NoteIndex {
         this.resolveEmbeds();
       })();
     }
-    // Read in batches, each written in one transaction: a large first build stays quick.
+    // Read in batches, and written a slice of time at a time, each in one transaction: a large
+    // first build stays quick, and requests are answered in between (one thread does it all).
     for (let i = 0; i < changed.length; i += 200) {
       const batch = await Promise.all(
         changed.slice(i, i + 200).map(async (f) => ({ file: f, content: await this.read(f) })),
       );
-      if (this.closed) return;
-      this.db.transaction(() => {
-        for (const { file, content } of batch) if (content !== null) this.write(file, content);
-        this.resolveEmbeds();
-      })();
+      for (let next = 0; next < batch.length; ) {
+        if (this.closed) return;
+        this.db.transaction(() => {
+          const until = performance.now() + WRITE_SLICE_MS;
+          do {
+            const { file, content } = batch[next++]!;
+            if (content !== null) this.write(file, content);
+          } while (next < batch.length && performance.now() < until);
+        })();
+        await Bun.sleep(0);
+      }
     }
+    // Once, after them all, not after each slice: it looks at every embed. Also at the first scan,
+    // as an earlier one may have been stopped before it.
+    if (changed.length || !this.built) await this.resolveEmbedsInSlices();
   }
 
   /**
@@ -574,6 +589,30 @@ export class NoteIndex {
         )
         .all(),
     );
+  }
+
+  /** The same for a scan, answering requests in between: each slice asks for its links anew, as notes may change meanwhile. */
+  private async resolveEmbedsInSlices(): Promise<void> {
+    for (let last = 0; !this.closed; ) {
+      const until = performance.now() + WRITE_SLICE_MS;
+      let rows: LinkRow[] = [];
+      this.db.transaction(() => {
+        do {
+          rows = this.db
+            .query<LinkRow, { last: number }>(
+              `SELECT l.rowid AS id, n.path, l.kind, l.target, l.embed, l.wiki FROM links l JOIN notes n ON n.id = l.note_id
+               WHERE l.rowid > $last AND l.embed IS NOT NULL AND l.wiki = 0
+                 AND (l.kind = 'wiki' OR NOT EXISTS (SELECT 1 FROM files f WHERE f.path = l.target))
+               ORDER BY l.rowid LIMIT 50`,
+            )
+            .all({ last });
+          this.retarget(rows);
+          last = rows.at(-1)?.id ?? last;
+        } while (rows.length && performance.now() < until);
+      })();
+      if (!rows.length) return;
+      await Bun.sleep(0);
+    }
   }
 
   /**

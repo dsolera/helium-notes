@@ -1,3 +1,4 @@
+import { slowRequests } from "./stalls";
 import { Hono } from "hono";
 import { isDemo, readSettings } from "./settings";
 import { DEMO_RESET_MS, resetDemo } from "./demo";
@@ -79,6 +80,7 @@ const MAINTAIN_EVERY_MS = 24 * 60 * 60 * 1000;
 export function createApi(config: Config, auth: Auth, index: NoteIndex, notifier = new Notifier(config.dataDir, auth, index), sharingOptions: SharingOptions = {}) {
   const api = new Hono<AuthEnv>().basePath("/api");
 
+  api.use(slowRequests(auth.log));
   // No answer of the API is ever shown inside another site's page (clickjacking); the app's own
   // page checks for a frame itself (client/frame-guard.ts), as Bun serves it without these.
   api.use(async (c, next) => {

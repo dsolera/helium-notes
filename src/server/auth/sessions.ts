@@ -1,3 +1,4 @@
+import { quickWrite } from "./quick-write";
 import { Database } from "bun:sqlite";
 import { OAUTH_TABLES, OAUTH_USED_TABLE } from "./oauth-store";
 import { TOKENS_TABLE } from "./tokens";
@@ -175,7 +176,7 @@ export class SessionStore {
     const renewed = now - row.last_used_at > TOUCH_INTERVAL_MS;
     const address = cleanIp(ip) ?? row.last_ip;
     if (renewed || address !== row.last_ip) {
-      this.db.query("UPDATE sessions SET last_used_at = $now, last_ip = $ip WHERE id = $id").run({ now, ip: address, id: row.id });
+      quickWrite(this.db, () => this.db.query("UPDATE sessions SET last_used_at = $now, last_ip = $ip WHERE id = $id").run({ now, ip: address, id: row.id }));
       row.last_used_at = now;
       row.last_ip = address;
     }

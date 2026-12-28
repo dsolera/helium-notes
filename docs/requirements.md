@@ -348,6 +348,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * **Deleted for good**: an entry emptied from the bin (by hand, or after `bin.keep-days`), the history of a note removed outside Helium Notes, one version of a note's history, a new note discarded unsaved, and a template (templates have no bin). Each names the notes and files, up to ten, and for a bin entry when it was deleted and by whom. Versions removed by the daily history thinning are logged too: the notes, up to ten, each with how many versions it lost. Deletes into the bin are not logged: they can be undone.
     * **The data folder downloaded** as a ZIP file (39), with how many files and how large; and **notes imported** from one, with how many were added, replaced, kept, unchanged and skipped.
     * **Shared folders** (55): invitations made and accepted, shares ended (by which side), a shared folder's key or an invitation refused, many deletions held back and allowed.
+    * **When it was slow**: a request answered in two seconds or more (its path, without its query; not files up and down, nor what waits for another server), and the server held up as long by anything (62).
     * Each entry is one line of limited length, whatever a request holds: line breaks and other control characters in it become spaces.
     * Never a password, a setup code typed, a two-factor or recovery code, a token, a cookie or a note's text.
 
@@ -438,6 +439,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * Drawn as a link with a small magnifier before it; with a text of its own, the tooltip is the query. `this` in `links-to:this` and `linked-from:this` is the note the link is in, as in a widget.
     * It is no link to a note: never missing, not in "Linked from", `is:broken` or `is:unresolved`, and left alone by renames. Its tags are not the note's; its text is found by a search.
     * While editing, the search box's suggestions follow `[[?` (terms, tags, folders, values). `[[?]]` stays text, and `![[?…]]` shows no results in place: the query widget (27) does.
+62. **A tap always shows something at once:** the page opened is shown without waiting for the server, a note from the copy kept on the device (34). While the server is slow to answer for a note, or when the app starts, a thin line runs along the top of the screen, after a quarter of a second, so quick answers do not flicker; without movement where the device asks for less of it.
 
 ## Technical requirements
 

@@ -1,3 +1,4 @@
+import { quickWrite } from "./quick-write";
 import type { Database } from "bun:sqlite";
 
 /**
@@ -190,7 +191,7 @@ export class TokenStore {
     }
     const address = ip && ip.length <= MAX_IP_LENGTH ? ip : row.last_ip;
     if (row.last_used_at === null || now - row.last_used_at > TOUCH_INTERVAL_MS || address !== row.last_ip) {
-      this.db.query("UPDATE tokens SET last_used_at = $now, last_ip = $ip WHERE id = $id").run({ now, ip: address, id: row.id });
+      quickWrite(this.db, () => this.db.query("UPDATE tokens SET last_used_at = $now, last_ip = $ip WHERE id = $id").run({ now, ip: address, id: row.id }));
       info.lastUsedAt = now;
       info.lastIp = address;
     }

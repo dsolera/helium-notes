@@ -139,7 +139,7 @@ Helium Notes: a personal web app for notes kept as plain Markdown files, one use
 
 ### Security events in the log (built)
 
-52. The server's log names, with the device and client address: wrong passwords and setup codes (and when further attempts are held back), also where the password is asked again; logins, logouts, devices ended, password changes; tokens made, revoked or refused (unknown, expired, other interface), apps disconnected, MCP/REST turned on or off; everything deleted for good (bin entries by hand or expired, orphan histories, a history version, versions thinned (by note), a discarded new note, a template); ZIP downloads and imports; shared folders (55): invitations made and accepted, shares ended, keys or invitations refused, deletions held and allowed. Never a secret or a note's text. Built (0.106.0). One line per entry, of limited length, whatever a request holds.
+52. The server's log names, with the device and client address: wrong passwords and setup codes (and when further attempts are held back), also where the password is asked again; logins, logouts, devices ended, password changes; tokens made, revoked or refused (unknown, expired, other interface), apps disconnected, MCP/REST turned on or off; everything deleted for good (bin entries by hand or expired, orphan histories, a history version, versions thinned (by note), a discarded new note, a template); ZIP downloads and imports; shared folders (55): invitations made and accepted, shares ended, keys or invitations refused, deletions held and allowed. Requests of 2 s or more, and the server held up as long (`Slow:`, 0.142.0). Never a secret or a note's text. Built (0.106.0). One line per entry, of limited length, whatever a request holds.
 
 ### Appearance (built)
 
@@ -167,6 +167,7 @@ Helium Notes: a personal web app for notes kept as plain Markdown files, one use
 59. Finding a setting on the Settings and Account pages: a button in the top bar turns the title into a focused field; only matching rows stay (still working), then the other page's as links opening it at the setting, highlighted. By name, explanation, choices, group and synonyms, in the interface's language, no case or accents. ×, Escape and Back close it, scrolled where it was; Ctrl+F opens it. Search and `/` stay the notes'. Built (0.138.0).
 60. The server updated under an open page: noticed at the page's next request, a banner on any screen names the new version, with Refresh and Later (hidden until a reload or another version); never refreshed by itself; while editing, it waits until Done. Built (0.139.0).
 61. Links to a search: `[[?query]]`, `[[?query|text]]`, the query as in the search box, opening the search page; a magnifier before it; also in tables and list blocks; `links-to:this` is its note. Not a link to a note (never missing, no backlink, not renamed); its tags are not the note's. The search box's suggestions after `[[?`. Built (0.141.0).
+62. A tap shows its page at once, not waiting for the server (a note from its kept copy); a thin line at the top of the screen while a note or the app's start takes over 0.25 s. Built (0.142.0).
 
 ## Technical requirements
 

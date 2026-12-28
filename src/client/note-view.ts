@@ -1,3 +1,4 @@
+import { showProgress } from "./progress";
 import { t, tNodes } from "../shared/i18n";
 import { formatDate, formatTime } from "../shared/format";
 import { dialogHead } from "./dialog-head";
@@ -2241,7 +2242,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   window.addEventListener("online", onBackOnline);
   const checkTimer = setInterval(() => void checkForChanges(), CHECK_MS);
 
-  void load();
+  void showProgress(load());
 
   return {
     title: name,

@@ -42,6 +42,7 @@ import { adoptQuickNotes, onDraftsSent, sendDrafts } from "./draft-sync";
 import { offlineNoteState } from "./offline-note-view";
 import { showToast } from "./toast";
 import { allQueuedListOps, loadListOutbox, onListSync, sendListOps, type ListSync } from "./list-outbox";
+import { showProgress } from "./progress";
 import { joinList, t } from "../shared/i18n";
 import { plainItemText } from "../shared/list-block";
 
@@ -225,6 +226,7 @@ async function logout(): Promise<void> {
   } catch {
     // Logged out locally anyway.
   }
+  signedIn = false;
   await wipeLocalData();
   // Logging back in opens Home rather than a settings page (Change password, Sessions…),
   // which would look like the old session was still going.
@@ -270,14 +272,21 @@ window.addEventListener("offline", () => (wentOffline = true));
  * setup/login screen. Run on start, on every navigation, when the app comes back to the
  * foreground and when the connection returns, so a session ended from another device is noticed
  * (and this device wiped) even on screens that make no other request.
+ *
+ * With a session a moment ago, a navigation does not wait for the answer: the route is shown at
+ * once (a note from its kept copy), and replaced if the session turns out to have ended.
  */
 async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
   const startedAt = options.onlyIfEnded ? starts : ++starts;
   let state: string;
   let demo: boolean | undefined;
   let twoFactor: boolean | undefined;
+  // Not a share, taken only once (share.ts), nor offline, where what is shown depends on the answer.
+  const shown = !options.onlyIfEnded && signedIn && !wentOffline && navigator.onLine !== false && location.pathname !== SHARE_PAGE;
+  if (shown) showRoute();
   try {
-    ({ state, demo, twoFactor } = await api<{ state: string; demo?: boolean; twoFactor?: boolean }>("GET", "/api/auth/status"));
+    const status = api<{ state: string; demo?: boolean; twoFactor?: boolean }>("GET", "/api/auth/status");
+    ({ state, demo, twoFactor } = await (options.onlyIfEnded || shown ? status : showProgress(status)));
   } catch (err) {
     // Offline: keep what is on screen (and on the device); it is checked again once back online
     // (Requirements: 34).
@@ -307,6 +316,8 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
     const kept = notePath !== null && (await offlineNoteState(notePath)) !== null;
     // Moved on meanwhile (a link tapped while the check was waiting): that navigation renders.
     if (startedAt !== starts) return;
+    // Shown already, and being edited since: the editor stays, its edits kept on the device.
+    if (shown && current?.busy?.()) return;
     if (known && location.pathname === "/search") render(searchView(ctx), false, true);
     else render(kept ? noteView(notePath!, ctx) : offlineView(err, retry, notice), false, wasSignedIn());
     if (kept) window.scrollTo(0, 0);
@@ -321,7 +332,7 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
     if (isDemo()) removeServiceWorkers();
     else registerServiceWorker();
     // Back online while editing a note opened offline: the editor stays (its saver sends the edits).
-    if (!options.onlyIfEnded || (!signedIn && !current?.busy?.())) showRoute();
+    if ((!options.onlyIfEnded && !shown) || (options.onlyIfEnded && !signedIn && !current?.busy?.())) showRoute();
     signedIn = true;
     void sendListOps();
     // Edits left unsaved offline: saved now, merged with changes made elsewhere.
@@ -353,7 +364,11 @@ async function start(options: { onlyIfEnded?: boolean } = {}): Promise<void> {
   render(view, false);
 }
 
-setSessionEndedHandler(() => void start());
+setSessionEndedHandler(() => {
+  // Nothing is shown before the server says what to show.
+  signedIn = false;
+  void start();
+});
 
 // Markdown files dropped on a page become notes (note-drop.ts); the editor attaches other files.
 watchNoteDrops(ctx, () => signedIn);

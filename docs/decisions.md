@@ -2198,3 +2198,19 @@ The smaller findings, in 0.138.6:
 * **Let through:** a shared folder's other side, where the note exists already (refused, the sync would never end), a ZIP import, and restoring from the bin or history: a backup must come back whole.
 * **New folders too** (`newFolderRefused` in folders.ts, 400 `folder_characters`), whatever would make them: a note, a move, an attachment, a share, the journal's folder set in Settings. Only those not on the disk yet: a note made in a folder `Ideas #1` already there must not be refused. The app cannot see empty folders, so a link to a missing note in an empty one with such a name is said not to be possible, though New note works there.
 * **A link to a missing note** with such a name (`[[What now?]]`) says so at once: opening the editor would let the user type a text that cannot be saved.
+
+## Pages shown without waiting for the session check (2026-12-28)
+
+* **The problem** (the user, on a phone): a tapped note that loads slowly gave no sign of anything happening. Each navigation waited for `/api/auth/status` before drawing, so the old page stayed as it was, though the note's copy was on the device.
+* **Now** (0.142.0): with a session a moment ago, `start()` shows the route at once and asks alongside; the answer only replaces it when the session has ended (wiped, then the login page) or the server is out of reach (the offline screens, as before; not over an editor opened meanwhile). With the server slowed by 2 s, a kept note's text is there within 60 ms of the tap.
+* **What it costs:** after a session is ended from another device, a tap may show a kept note until the server answers. That copy was on the device already, and readable there offline.
+* **Still waiting first:** the app's start, the login, a share (taken only once), and while offline.
+* **The line** (`progress.ts`, `showProgress`) covers what is left: a note this device does not keep, a kept one still read only until the server answers, the app's start. After 250 ms, so it does not flicker. At the top of the screen rather than a spinner by the link: the page has changed already.
+
+## The server held up (2026-12-28)
+
+* **The question** (the user): can the session check stall? The check takes about 1 ms, but the server does nearly everything on one thread, SQLite included, so it waits for whatever is running. On the user's NAS slow taps came now and then after a break, never on a machine without disks that sleep.
+* **Not proven:** a sleeping disk is the likely cause. A login's "last used" is written at most once a minute, and SQLite waited for the disk, with the whole server.
+* **"Last used" does not wait** (0.142.0): `quickWrite` sets `synchronous = NORMAL` for that write alone (sessions, tokens, OAuth grants). A power cut may lose it, no more. Logins, ends and revocations still wait for the disk. The index never waits: it is a cache.
+* **The index is written in slices** of 40 ms, requests answered in between, rather than 200 notes at once. Embeds are resolved again once, after all the notes (and at the first scan, in case an earlier one was stopped), not after each batch, which looked at every embed each time. The longest a session check waited while 3,000 notes were indexed on a Raspberry Pi 4: 1.1 s before, 0.2 s now; with 24,000 note embeds among them, 28.8 s before, 0.2 s now. The build itself takes a little longer (7.2 s for 6.5 s).
+* **The log tells** (`stalls.ts`): `Slow:` lines from 2 s, for a request, and for the thread held up (a timer late by as much), as a request waiting then is not seen yet. No such line for a slow page: the network or the proxy.

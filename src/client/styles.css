@@ -3431,6 +3431,43 @@ details[open] > summary > .fold-chevron,
   animation: toast-out 160ms ease-in forwards;
 }
 
+/* While a page is being loaded (progress.ts): a short bar running along the top of the screen. */
+.progress-line {
+  position: fixed;
+  top: env(safe-area-inset-top);
+  left: 0;
+  right: 0;
+  z-index: 40;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.progress-line::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: var(--accent);
+  animation: progress-run 1.1s ease-in-out infinite;
+}
+
+@keyframes progress-run {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-line::before {
+    width: 100%;
+    animation: none;
+  }
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;
@@ -6412,6 +6449,7 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   .journal-nav,
   .banners,
   .banner,
+  .progress-line,
   .toast,
   .menu,
   dialog,

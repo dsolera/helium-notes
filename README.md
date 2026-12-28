@@ -147,6 +147,8 @@ Passwords, setup codes typed, tokens and note text never appear. To see only the
 docker logs helium-notes 2>&1 | grep -E "^(Login|Password|Token|OAuth|Deleted for good|Export|Import|MCP server|REST API)"
 ```
 
+The log also says when Helium Notes itself was slow, two seconds or more: `Slow: the server was held up for 6.2 s`, or `Slow: GET /api/note took 2.4 s` (add `-t` to `docker logs` for the time). A page slow to load with no such line was held up on the way: the network, or a proxy.
+
 | Variable | Default | Meaning |
 |---|---|---|
 | `HELIUM_PORT` | `3000` | HTTP port inside the container |
