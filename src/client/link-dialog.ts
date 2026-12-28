@@ -1,5 +1,5 @@
 /**
- * The Link dialog (Requirements: 64), opened by the toolbar's [[]] button: finds a note, a file or
+ * The Link dialog (Requirements: 64), opened by the toolbar's note link button: finds a note, a file or
  * a search, and writes a link to it, or shows it in place (`![[…]]`). On a link already in the
  * note, it starts from that one and changes it. Typing `[[` stays the quick way, with its own
  * suggestions (link-completion.ts).
@@ -37,7 +37,7 @@ export interface LinkSources {
   headings: (path: string) => Promise<readonly OutlineHeading[]>;
 }
 
-/** The toolbar's [[]] button: the dialog, its link written at the cursor or in place of the one there. */
+/** The toolbar's note link button: the dialog, its link written at the cursor or in place of the one there. */
 export function insertNoteLink(view: EditorView, sources: LinkSources): void {
   const place = linkPlace(view.state);
   const doc = view.state.doc;

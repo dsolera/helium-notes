@@ -4049,7 +4049,7 @@ details[open] > summary > .fold-chevron,
   display: none;
 }
 
-/* Square for icons; text labels ([[]], #tag) as wide as they need. */
+/* Square for icons; text labels (#tag) as wide as they need. */
 .desktop-toolbar button {
   display: inline-flex;
   align-items: center;

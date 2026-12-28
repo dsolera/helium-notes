@@ -2236,3 +2236,4 @@ The smaller findings, in 0.138.6:
 * **Not listed:** notes and files whose name a link cannot hold (brackets, `|`, `#`).
 * **Left out:** web links (their button has nothing to find), a note's text as a copy (it goes stale; embeds are for that), and looking inside notes' text (names only, so it answers at once).
 * **Not built yet:** the way back, "Link to this search instead…" in the Widget dialog, to be added if missed.
+* **The button's icon** (0.144.1, the user's request): a page with a chain link at its corner. `[[]]` said what the button once wrote, and it was among the few without a picture. An arrow leaving the page read as an export, and an arrow in brackets as nothing known. The web link keeps the plain chain. The tooltip still gives `[[`, the quick way.

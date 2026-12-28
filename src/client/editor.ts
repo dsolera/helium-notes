@@ -486,7 +486,7 @@ export function createEditor(
     return found;
   }
 
-  /** The toolbar's [[]] button: the Link dialog (link-dialog.ts). Offline, when each note changed is in the kept copies. */
+  /** The toolbar's note link button: the Link dialog (link-dialog.ts). Offline, when each note changed is in the kept copies. */
   function openLinkDialog(): void {
     const path = options.path ?? "";
     insertNoteLink(view, {

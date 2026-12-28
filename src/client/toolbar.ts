@@ -44,6 +44,8 @@ const CODE_BLOCK_ICON =
 const svg = (paths: string) =>
   `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 
+/** A page with a chain link at its corner: a link to a note, beside the web link's plain chain. */
+const NOTE_LINK_ICON = svg('<path d="M18 9V7.5L13.5 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h1"/><path d="M13 3.5V8h4.5"/><path d="M14 13.5h-.5a3.5 3.5 0 0 0 0 7h.5M18 13.5h.5a3.5 3.5 0 0 1 0 7H18M14 17h4"/>');
 /** A grid of two columns and three rows: a table. */
 const TABLE_ICON = svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M12 9.5v10"/>');
 /** A star, as "insert a symbol" is often drawn: an icon (`icon:car`), chosen in the Icon dialog (icon-dialog.ts). */
@@ -80,7 +82,7 @@ const ACTIONS: Record<EditorAction, { name: PlainKey; label: Label; keys?: strin
   undo: { name: "toolbar.undo", label: { svg: UNDO_ICON }, keys: "Mod+Z" },
   redo: { name: "toolbar.redo", label: { svg: REDO_ICON }, keys: "Mod+Shift+Z" },
   task: { name: "toolbar.task", label: { svg: TASK_ICON } },
-  wikilink: { name: "toolbar.wikilink", label: { text: "[[]]", class: "tb-text" }, keys: "[[" },
+  wikilink: { name: "toolbar.wikilink", label: { svg: NOTE_LINK_ICON }, keys: "[[" },
   // A tag pill, as tags look in the note: not mistaken for the heading's H.
   tag: { name: "toolbar.tag", label: { text: "#tag", class: "tb-tag" }, keys: "#" },
   due: { name: "toolbar.due", label: { svg: DUE_ICON } },
