@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { EditorSelection, EditorState, type Extension, type TransactionSpec } from "@codemirror/state";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { deleteCharBackward, insertNewlineAndIndent, undo, history } from "@codemirror/commands";
-import { continueList, emptiedFirstItem, moveItem, nestList, renumberAfterDelete, renumberAfterSplit, cycleHeading, insertCodeBlock, insertDue, insertLink, insertRepeat, insertTag, insertWikilink, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
+import { continueList, emptiedFirstItem, moveItem, nestList, renumberAfterDelete, renumberAfterSplit, cycleHeading, insertCodeBlock, insertDue, insertLink, insertRepeat, insertTag, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
 
 /** Applies a command to `doc`, where `|` marks the cursor and `^…^` a selection. */
 function run(doc: string, command: (s: EditorState) => TransactionSpec | null, extensions: Extension = []): string {
@@ -47,12 +47,7 @@ describe("task", () => {
   });
 });
 
-describe("wikilink, tag and due date", () => {
-  test("wikilink: empty puts the cursor inside, a selection is wrapped", () => {
-    expect(run("See |", insertWikilink)).toBe("See [[|]]");
-    expect(run("See ^Garden plan^ now", insertWikilink)).toBe("See [[Garden plan]]| now");
-  });
-
+describe("tag and due date", () => {
   test("tag: adds a space when stuck to a word", () => {
     expect(run("idea|", insertTag)).toBe("idea #|");
     expect(run("idea |", insertTag)).toBe("idea #|");

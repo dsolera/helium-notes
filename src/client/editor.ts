@@ -20,7 +20,7 @@ import { asLf, usesCrlf, withEndings } from "../shared/line-endings";
 import { crosshairCursor, drawSelection, EditorView, keymap, type KeyBinding } from "@codemirror/view";
 import { classHighlighter, tags as t } from "@lezer/highlight";
 import { api, NetworkError } from "./api";
-import { keptIndex, keptNote } from "./offline-notes";
+import { keptIndex, keptNote, keptNotes } from "./offline-notes";
 import { drafts } from "./drafts";
 import { h } from "./dom";
 import { showHelpDialog } from "./help";
@@ -37,7 +37,6 @@ import {
   insertRepeat,
   insertLink,
   insertTag,
-  insertWikilink,
   toggleList,
   toggleQuote,
   toggleTask,
@@ -54,7 +53,8 @@ import { htmlToMarkdown } from "./paste-html";
 import { pasteIntoList } from "./paste-list";
 import { loadSuggestData } from "./query-suggest";
 import { searchLinkCompletion } from "./search-link-completion";
-import { linkCompletion } from "./link-completion";
+import { linkCompletion, type LinkTargets } from "./link-completion";
+import { insertNoteLink } from "./link-dialog";
 import { iconCompletion, iconOption } from "./icon-completion";
 import { insertIcon } from "./icon-dialog";
 import { boldMarks } from "./editor-bold";
@@ -449,6 +449,56 @@ export function createEditor(
   /** Other notes' headings, for suggestions after `[[Note#`. */
   const otherHeadings = new Map<string, Promise<OutlineHeading[]>>();
 
+  /**
+   * The notes and files links are made to. Offline (Requirements: 34): those last listed on this
+   * device, with the notes created offline; tags need the server (none suggested).
+   */
+  const loadTargets = (): Promise<LinkTargets> =>
+    api<{ notes: { path: string; modified?: number }[]; files?: string[] }>("GET", "/api/notes").then(
+      (r) => ({
+        notes: r.notes.map((n) => n.path),
+        files: r.files ?? [],
+        journal: knownJournal()?.folder ?? null,
+        modified: new Map(r.notes.map((n) => [n.path, n.modified ?? 0])),
+      }),
+      async (err) => {
+        if (!(err instanceof NetworkError)) throw err;
+        const index = await keptIndex();
+        const created = drafts.paths().filter((p) => drafts.get(p)?.base === null && !index.notes.includes(p));
+        return { notes: [...index.notes, ...created], files: index.files, journal: knownJournal()?.folder ?? null };
+      },
+    );
+
+  /** Another note's headings (offline, from its kept copy), read once per editor, parsed as the editor would. */
+  function noteHeadings(path: string): Promise<OutlineHeading[]> {
+    let found = otherHeadings.get(path);
+    if (!found) {
+      found = api<{ content: string }>("GET", `/api/note?path=${encodeURIComponent(path)}`)
+        .catch(async (err) => {
+          const kept = err instanceof NetworkError ? await keptNote(path) : null;
+          if (!kept) throw err;
+          return kept;
+        })
+        .then((note) => outline(EditorState.create({ doc: note.content, extensions: noteLanguage }), 500))
+        .catch(() => (otherHeadings.delete(path), []));
+      otherHeadings.set(path, found);
+    }
+    return found;
+  }
+
+  /** The toolbar's [[]] button: the Link dialog (link-dialog.ts). Offline, when each note changed is in the kept copies. */
+  function openLinkDialog(): void {
+    const path = options.path ?? "";
+    insertNoteLink(view, {
+      path,
+      load: async () => {
+        const targets = await loadTargets();
+        return targets.modified ? targets : { ...targets, modified: new Map((await keptNotes()).map((n) => [n.path, n.modified ?? 0])) };
+      },
+      headings: async (note) => (note === path ? outline(view.state) : noteHeadings(note)),
+    });
+  }
+
   const view = new EditorView({
     parent,
     state: EditorState.create({
@@ -509,42 +559,7 @@ export function createEditor(
             iconCompletion(),
             // After [[?, the search box's suggestions (search-link-completion.ts).
             searchLinkCompletion(loadSuggestData),
-            // Offline (Requirements: 34): the notes and files last listed on this device, with the
-            // notes created offline, and other notes' headings from their kept copies; tags
-            // need the server (none suggested).
-            linkCompletion(
-              options.path ?? "",
-              () =>
-                api<{ notes: { path: string }[]; files?: string[] }>("GET", "/api/notes").then(
-                  (r) => ({
-                    notes: r.notes.map((n) => n.path),
-                    files: r.files ?? [],
-                    journal: knownJournal()?.folder ?? null,
-                  }),
-                  async (err) => {
-                    if (!(err instanceof NetworkError)) throw err;
-                    const index = await keptIndex();
-                    const created = drafts.paths().filter((p) => drafts.get(p)?.base === null && !index.notes.includes(p));
-                    return { notes: [...index.notes, ...created], files: index.files, journal: knownJournal()?.folder ?? null };
-                  },
-                ),
-              // Another note's headings, read once per editor, parsed as the editor would.
-              (path) => {
-                let found = otherHeadings.get(path);
-                if (!found) {
-                  found = api<{ content: string }>("GET", `/api/note?path=${encodeURIComponent(path)}`)
-                    .catch(async (err) => {
-                      const kept = err instanceof NetworkError ? await keptNote(path) : null;
-                      if (!kept) throw err;
-                      return kept;
-                    })
-                    .then((note) => outline(EditorState.create({ doc: note.content, extensions: noteLanguage }), 500))
-                    .catch(() => (otherHeadings.delete(path), []));
-                  otherHeadings.set(path, found);
-                }
-                return found;
-              },
-            ),
+            linkCompletion(options.path ?? "", loadTargets, noteHeadings),
           ],
           icons: false,
           // An icon suggestion shows its icon before its name (icon-completion.ts).
@@ -715,12 +730,13 @@ export function createEditor(
       else if (action === "widget") return insertWidget(view, options.path ?? "");
       // The Icon dialog (icon-dialog.ts): the icon chosen is written at the cursor.
       else if (action === "icon") return insertIcon(view);
+      // The Link dialog (link-dialog.ts), on the link the cursor is in, if any.
+      else if (action === "wikilink") return openLinkDialog();
       // At its Writing section: the syntax, while writing (the menu is out of reach on a phone).
       else if (action === "help") return showHelpDialog("writing");
       else {
         const command = {
           task: toggleTask,
-          wikilink: insertWikilink,
           tag: insertTag,
           due: (s: EditorState) => insertDue(s),
           repeat: insertRepeat,
@@ -746,8 +762,8 @@ export function createEditor(
           tidy: tidyTable,
         }[action];
         tableCommand(view, command);
-        // The toolbar's #, [[ ]], due date and repeat are not typing: ask for the suggestions.
-        if (action === "tag" || action === "wikilink" || action === "due" || action === "repeat") startCompletion(view);
+        // The toolbar's #, due date and repeat are not typing: ask for the suggestions.
+        if (action === "tag" || action === "due" || action === "repeat") startCompletion(view);
       }
       view.focus();
     },

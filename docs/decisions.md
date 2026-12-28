@@ -2224,3 +2224,15 @@ The smaller findings, in 0.138.6:
 * **Only when the place is clear:** in the middle of an item's text, or for a single item after a space, the text goes in as typed; `- 5` may be a number.
 * **On phones,** a keyboard's own clipboard may type the text in without a paste event: text with a line break coming that way is treated the same (`inputHandler`).
 * **Blank lines between items are kept,** as elsewhere: they part lists here.
+
+## The Link dialog (2026-12-28)
+
+* **The wish** (the user): the toolbar's `[[]]` button, which wrote empty brackets and opened the suggestions, as a dialog with finding and filtering, and a choice of what to write: a link, an embed, a search. Built in 0.144.0 to be tried, then improved or dropped.
+* **Typing `[[` is unchanged:** the quick way for a plain link, which the dialog makes a step longer.
+* **A tap chooses, Insert writes.** Writing a link at the first tap, with a small button for the options, was the alternative: quicker, but it hides Embed, the reason for the dialog. With a keyboard nothing is lost: a few letters, then Enter.
+* **What Enter can write:** the best match, chosen as soon as something is typed. The search and the new note under the matches are never chosen by themselves, so a slip of the keys does not make a link to a note that is not there; nor is the first note when nothing is typed.
+* **One job per dialog** (the user's concern, that it would overlap with the Widget dialog): the Link dialog points at something, the Widget dialog shows results in the note and is the only one with their settings. "List the results in the note, as a widget…" closes the first and opens the second with the search and the text as its title. It goes through the Widget button's own path: a block is written, and taken out again, with what it replaced, unless Insert is chosen.
+* **Embeds on their own line** (`linkChange`): `![[Note]]` in a sentence is only a link. In a list or a quote, the new line continues the item. The link in the sentence stays, so the sentence still reads. An image goes in the line, as it is shown there.
+* **Not listed:** notes and files whose name a link cannot hold (brackets, `|`, `#`).
+* **Left out:** web links (their button has nothing to find), a note's text as a copy (it goes stale; embeds are for that), and looking inside notes' text (names only, so it answers at once).
+* **Not built yet:** the way back, "Link to this search instead…" in the Widget dialog, to be added if missed.

@@ -52,6 +52,8 @@ export interface WidgetDialogOptions {
   dropped: string[];
   /** The fence the block uses (```` ``` ````, `~~~`), for the text shown. */
   fence: string;
+  /** Whether the widget is a new one: Insert rather than Update, even when it comes with a search. */
+  isNew?: boolean;
   onSet: (draft: WidgetDraft) => void;
   onClose?: () => void;
 }
@@ -115,7 +117,7 @@ const spec = (kind: DialogKind, name: string): SettingSpec | undefined => WIDGET
 
 export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOptions): void {
   if (document.querySelector(".widget-dialog")) return;
-  const isNew = !initial.body.trim() && Object.keys(initial.settings).length === 0;
+  const isNew = options.isNew || (!initial.body.trim() && Object.keys(initial.settings).length === 0);
   let kind = initial.kind;
   let settings: Record<string, string> = { ...initial.settings };
   const tags = splitTags(initial.kind === "tags" ? initial.body : "");

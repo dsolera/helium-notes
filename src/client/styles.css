@@ -6177,6 +6177,193 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
 }
 
 /*
+ * The Link dialog (link-dialog.ts): a fixed height, so it does not jump as the rows narrow; the
+ * rows scroll, the options of the one chosen and the buttons under them stay. Full screen on a
+ * phone (full-on-phone), where the keyboard leaves room for the rows or the options, not both.
+ */
+.dialog.link-dialog {
+  width: min(40rem, calc(100% - 1rem));
+  height: min(46rem, calc(100dvh - 2rem));
+  overflow: hidden;
+}
+
+.dialog.link-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.link-dialog-frame {
+  flex: 1;
+  gap: 0.5rem;
+  min-height: 0;
+}
+
+.link-dialog-find,
+.link-dialog-query {
+  flex: none;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.link-dialog-show {
+  flex: none;
+}
+
+.link-dialog-show button {
+  flex: 1;
+  padding: 0 0.375rem;
+}
+
+.link-dialog-results {
+  flex: 1 1 8rem;
+  min-height: 3rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.link-dialog-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link-dialog-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 44px;
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .link-dialog-rows li:hover {
+    background: var(--surface);
+  }
+}
+
+.link-dialog-rows li[aria-selected="true"] {
+  color: var(--accent-fg);
+  background: var(--accent);
+}
+
+.link-dialog-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.link-dialog-folder {
+  flex: 0 3 auto;
+  max-width: 50%;
+  font-size: 0.875rem;
+  color: var(--muted);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.link-dialog-rows li[aria-selected="true"] .link-dialog-folder {
+  color: inherit;
+}
+
+.dialog .link-dialog-status {
+  margin: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+.link-dialog-options {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  /* Into the dialog's padding, so a focus ring is not cut at the sides. */
+  margin: 0 -0.5rem;
+  padding: 0.75rem 0.5rem 0.25rem;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+}
+
+.link-dialog-options button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.link-dialog-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: 0.75rem;
+}
+
+.link-dialog-fields .field {
+  min-width: 0;
+}
+
+.link-dialog-fields :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+
+.link-dialog-options .link-button {
+  align-self: flex-start;
+  text-align: left;
+}
+
+/* The Markdown Insert writes: named, and in a box as code is, not a field to type in. */
+.link-dialog-written {
+  flex: none;
+}
+
+.link-dialog-written pre {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--code-bg);
+  border-radius: 0.5rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.link-dialog .dialog-actions {
+  flex: none;
+  margin-top: 0.25rem;
+}
+
+.link-dialog [hidden] {
+  display: none;
+}
+
+/* On a phone the folder goes under the name: side by side, long ones broke inside their words. */
+@media (max-width: 767px) {
+  .link-dialog-rows li {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+  }
+
+  .link-dialog-folder {
+    max-width: 100%;
+    text-align: left;
+  }
+}
+
+@media (max-width: 767px) and (pointer: coarse) {
+  .link-dialog-frame:has(.link-dialog-find:focus) .link-dialog-options,
+  .link-dialog-frame:has(.link-dialog-options input:focus) .link-dialog-results {
+    display: none;
+  }
+}
+
+/*
  * The Widget dialog (widget-dialog.ts): the title row at the top and Cancel and Insert at the
  * bottom stay in place; the form and the preview scroll between them, side by side from 900px,
  * the preview staying in view while the form scrolls. On a phone (full screen) Settings and

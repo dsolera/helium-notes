@@ -19,7 +19,7 @@ import { t } from "../shared/i18n";
 import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
 import { startCompletion } from "@codemirror/autocomplete";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
-import type { EditorState, Range } from "@codemirror/state";
+import type { EditorSelection, EditorState, Range } from "@codemirror/state";
 import { Decoration, ViewPlugin, WidgetType, type DecorationSet, type EditorView, type ViewUpdate } from "@codemirror/view";
 import type { SyntaxNode } from "@lezer/common";
 import { keptSettings, readSettings, widgetBlock, WIDGET_KINDS, WIDGET_SETTINGS, widgetKind, type WidgetKind } from "../shared/widgets";
@@ -170,7 +170,7 @@ function headingAbove(state: EditorState, pos: number): number {
 }
 
 /** The prefix of the lines inside a block: a list item's marker as spaces, a quote's `>` kept. */
-function innerPrefix(prefix: string): string {
+export function innerPrefix(prefix: string): string {
   return prefix.replace(/(?:[-*+]|\d+[.)])(?=\s)/g, (m) => " ".repeat(m.length));
 }
 
@@ -197,6 +197,14 @@ export function readWidget(state: EditorState, at: number): { draft: WidgetDraft
   return { draft: { kind, settings, body: body.filter(Boolean).join("\n") }, dropped, open, from: first.from, to };
 }
 
+/** A search handed over by the Link dialog (link-dialog.ts): its text as the title, and where its link is, or would go. */
+export interface WidgetSearch {
+  query: string;
+  title: string;
+  from: number;
+  to: number;
+}
+
 /** The block written from the dialog's draft, its lines inside indented or quoted as the block is. */
 export function writeWidget(open: Opening, draft: WidgetDraft): string {
   const inner = innerPrefix(open.prefix);
@@ -206,14 +214,16 @@ export function writeWidget(open: Opening, draft: WidgetDraft): string {
 
 /**
  * The toolbar's Widget button: an empty `query` block on an empty line, or after the cursor's
- * line (the selection is left alone), and where its opening line starts.
+ * line (the selection is left alone), and where its opening line starts. With `search`, the block
+ * holds it, and takes the place of the link it comes from when that is alone on its line.
  */
-export function widgetInsertion(state: EditorState): { from: number; to: number; insert: string; block: number } {
-  const line = state.doc.lineAt(state.selection.main.head);
-  const blank = !line.text.trim();
+export function widgetInsertion(state: EditorState, search?: WidgetSearch): { from: number; to: number; insert: string; block: number } {
+  const line = state.doc.lineAt(search?.from ?? state.selection.main.head);
+  const blank = !(search ? state.sliceDoc(line.from, search.from) + state.sliceDoc(search.to, line.to) : line.text).trim();
   const from = blank ? line.from : line.to;
   const lead = blank ? "" : "\n";
-  return { from, to: line.to, insert: `${lead}\`\`\`query\n\n\`\`\``, block: from + lead.length };
+  const block = search ? widgetBlock("query", search.title ? { title: search.title } : {}, search.query).join("\n") : "```query\n\n```";
+  return { from, to: line.to, insert: lead + block, block: from + lead.length };
 }
 
 /**
@@ -238,25 +248,27 @@ export function widgetBlockAt(state: EditorState, pos: number): number | null {
  * The toolbar's Widget button: with the cursor on a line of a widget, the Widget dialog on that
  * widget; else it writes an empty block (widgetInsertion) and opens the dialog on it, as Configure… does.
  * Insert writes the widget into it; closing the dialog any other way takes the empty block out
- * again, so nothing is left behind.
+ * again, so nothing is left behind. With `search`, a new widget on it, from the Link dialog.
  */
-export function insertWidget(view: EditorView, path: string): void {
-  const existing = widgetBlockAt(view.state, view.state.selection.main.head);
+export function insertWidget(view: EditorView, path: string, search?: WidgetSearch): void {
+  const existing = search ? null : widgetBlockAt(view.state, view.state.selection.main.head);
   if (existing !== null) {
     configureWidget(view, existing, path);
     return;
   }
-  const { from, to, insert, block } = widgetInsertion(view.state);
+  const { from, to, insert, block } = widgetInsertion(view.state, search);
+  const { selection } = view.state;
+  const replaced = view.state.sliceDoc(from, to);
   view.dispatch({ changes: { from, to, insert }, selection: { anchor: block }, userEvent: "input" });
-  configureWidget(view, block, path, { from, insert });
+  configureWidget(view, block, path, { from, insert, replaced, selection });
 }
 
 /**
  * Configure… (and Fix… in view mode): the Widget dialog on the block at `at`, written back as one
  * change. With `fresh`, the block was just written (insertWidget) and goes again when the dialog
- * is closed without Insert.
+ * is closed without Insert, what it `replaced` and the `selection` before it coming back.
  */
-export function configureWidget(view: EditorView, at: number, path: string, fresh?: { from: number; insert: string }): boolean {
+export function configureWidget(view: EditorView, at: number, path: string, fresh?: { from: number; insert: string; replaced: string; selection: EditorSelection }): boolean {
   const read = readWidget(view.state, at);
   if (!read) return false;
   let written = false;
@@ -264,6 +276,7 @@ export function configureWidget(view: EditorView, at: number, path: string, fres
     path,
     above: headingAbove(view.state, read.from),
     dropped: read.dropped,
+    isNew: Boolean(fresh),
     fence: read.open.fence,
     onSet: (draft) => {
       written = true;
@@ -275,7 +288,7 @@ export function configureWidget(view: EditorView, at: number, path: string, fres
     },
     onClose: () => {
       if (fresh && !written && view.state.sliceDoc(fresh.from, fresh.from + fresh.insert.length) === fresh.insert) {
-        view.dispatch({ changes: { from: fresh.from, to: fresh.from + fresh.insert.length }, selection: { anchor: fresh.from }, userEvent: "delete" });
+        view.dispatch({ changes: { from: fresh.from, to: fresh.from + fresh.insert.length, insert: fresh.replaced }, selection: fresh.selection, userEvent: "delete" });
       }
       view.focus();
     },

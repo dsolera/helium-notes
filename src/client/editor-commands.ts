@@ -44,20 +44,6 @@ export function toggleTask(state: EditorState): TransactionSpec {
   return { changes: changeSet, selection: state.selection.map(changeSet, 1), scrollIntoView: true, userEvent: "input" };
 }
 
-/** Wraps the selection in `[[…]]`, or inserts `[[]]` with the cursor inside. */
-export function insertWikilink(state: EditorState): TransactionSpec {
-  return {
-    ...state.changeByRange((range) => {
-      const text = state.sliceDoc(range.from, range.to);
-      const insert = `[[${text}]]`;
-      const cursor = text ? range.from + insert.length : range.from + 2;
-      return { changes: { from: range.from, to: range.to, insert }, range: EditorSelection.cursor(cursor) };
-    }),
-    scrollIntoView: true,
-    userEvent: "input",
-  };
-}
-
 /** A space before an insertion when it would otherwise stick to the previous word. */
 function spaceBefore(state: EditorState, pos: number): string {
   const before = state.sliceDoc(Math.max(0, pos - 1), pos);

@@ -25,6 +25,8 @@ export interface LinkTargets {
   notes: readonly string[];
   files: readonly string[];
   journal?: string | null;
+  /** When each note last changed, in ms, as far as known (the Link dialog's order). */
+  modified?: ReadonlyMap<string, number>;
 }
 
 /** `[[` or `![[` and the target typed so far, right before the cursor: up to `|` or `#`. Not `[[?`, a search (search-link-completion.ts). */
