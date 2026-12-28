@@ -167,7 +167,7 @@ describe("versions", () => {
     });
 
     test("ticking a list and deleting it keep the bytes too", async () => {
-      await writeFile(join(notes, "Menu.md"), Buffer.concat([Buffer.from(LATIN1), Buffer.from("\n```list\n- [ ] soup\n```\n")]));
+      await writeFile(join(notes, "Menu.md"), Buffer.concat([Buffer.from(LATIN1), Buffer.from("\n[list: checklist]\n\n- [ ] soup\n")]));
       const ticked = await store.editList("Menu", 0, { op: "check", item: 0, text: "soup" }, PHONE);
       expect(ticked.ok).toBe(true);
       expect(new Uint8Array((await versionBytes("Menu")).at(-1)!).slice(0, LATIN1.length)).toEqual(LATIN1);

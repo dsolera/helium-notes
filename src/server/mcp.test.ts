@@ -273,9 +273,9 @@ describe("the write tools", () => {
     expect(await read("Home.md")).toBe(appWon ? "# Home\n\nFrom the app.\n" : "# Home\n\nFrom the agent.\n");
   });
 
-  test("edit_list adds, ticks and clears items in a list block by their text, without a version", async () => {
+  test("edit_list adds, ticks and clears items in a checklist by their text, without a version", async () => {
     const client = await connect(makeToken("write"));
-    await call(client, "create_note", { path: "Groceries", content: "# Groceries\n\n```list\n- [ ] Milk\n- [x] Bread\n```\n" });
+    await call(client, "create_note", { path: "Groceries", content: "# Groceries\n\n## Food [list: checklist]\n\n- [ ] Milk\n- [x] Bread\n" });
     const added = await call(client, "edit_list", { path: "groceries", action: "add", items: ["Eggs", "bread"] });
     expect(added.items).toEqual([
       { text: "Milk", checked: false },
@@ -286,8 +286,8 @@ describe("the write tools", () => {
     expect(ticked.notFound).toEqual(["Cheese"]);
     expect(ticked.items[2]).toEqual({ text: "Eggs", checked: true });
     expect((await call(client, "edit_list", { path: "Groceries", action: "clear" })).items.map((i: { text: string }) => i.text)).toEqual(["Milk", "Bread"]);
-    expect(await read("Groceries.md")).toBe("# Groceries\n\n```list\n- [ ] Milk\n- [ ] Bread\n```\n");
-    expect((await call(client, "edit_list", { path: "Groceries", block: 1, action: "clear" })).error).toContain("no list block 1");
+    expect(await read("Groceries.md")).toBe("# Groceries\n\n## Food [list: checklist]\n\n- [ ] Milk\n- [ ] Bread\n");
+    expect((await call(client, "edit_list", { path: "Groceries", list: 1, action: "clear" })).error).toContain("no checklist 1");
     expect((await call(client, "edit_list", { path: "Groceries", action: "add" })).error).toContain("needs the items");
   });
 

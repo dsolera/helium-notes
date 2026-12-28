@@ -1,21 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { FOLD_CHEVRON_HTML } from "./fold";
 import { resolveRelative, resolveWikilink, notePathFromUrl, noteUrl } from "../shared/links";
-import { createItemRenderer, createRenderer } from "./markdown";
+import { createRenderer } from "./markdown";
 
 const NOTES = ["Welcome", "projects/Garden plan", "projects/Ideas", "work/Ideas", "journal/2026-11-25", "a/b/Deep"];
-
-test("links in a list block's item are written as in a note", () => {
-  const item = createItemRenderer();
-  const env = { path: "work/Shop", notes: NOTES, files: ["work/report.pdf"] };
-  expect(item("**See** [[Garden plan|the plan]]", env)).toBe('<strong>See</strong> <a href="/projects/Garden%20plan" class="wikilink" data-nav>the plan</a>');
-  expect(item("[[Nowhere]]", env)).toContain('class="wikilink missing"');
-  expect(item("[[report.pdf]]", env)).toContain('class="file-link"');
-  expect(item("[Ideas](Ideas.md)", env)).toBe('<a href="/work/Ideas" data-nav="">Ideas</a>');
-  for (const text of ["[a](https://example.com)", "https://example.com", "<https://example.com>"]) {
-    expect(item(text, env)).toStartWith('<a href="https://example.com" target="_blank" rel="noopener noreferrer">');
-  }
-});
 
 describe("wikilinks", () => {
   test("by name, by path and by path suffix", () => {
@@ -227,15 +215,19 @@ describe("rendering", () => {
     expect(html).toContain('<ul class="contains-task-list">');
   });
 
-  test("a list block is a widget placeholder, numbered when at the top of the note", () => {
-    const html = withLines('# Shop\n\n```list title="Dairy"\n- [ ] Milk\n```\n\n> ```list\n> - [ ] Soap\n> ```\n\n```list\nTea\n```', env);
-    const blocks = [...html.matchAll(/<div class="widget list-widget" data-kind="list" data-line="(\d+)" data-info="([^"]*)"(?: data-block="(\d+)")? data-query="([^"]*)"><\/div>/g)];
-    expect(blocks.map((m) => [m[1], m[2], m[3], m[4]])).toEqual([
-      ["2", "list title=&quot;Dairy&quot;", "0", "- [ ] Milk\n"],
-      // In a quote: read only, no number; the next one at the top is number 1.
-      ["6", "list", undefined, "- [ ] Soap\n"],
-      ["10", "list", "1", "Tea\n"],
-    ]);
+  test("a checklist is its list in a box of its own, its items without task boxes, the marker not shown", () => {
+    const source = "## Dairy [list: checklist, by name]\n\n* [x] **Milk**\n  * [ ] Oat \"X\"\n\n* Eggs\n\nText\n\n[list: checklist]";
+    const html = withLines(source, env);
+    expect(html).toContain('<h2 data-line="0" data-anchor="dairy">Dairy</h2>\n<div class="widget list-widget" data-kind="list" data-line="2" data-block="0" data-head="## Dairy [list: checklist, by name]" data-options="checklist, by name">');
+    expect(html).toContain('<li data-item="0" data-text="**Milk**" data-checked="" data-line="2"><strong class="bold">Milk</strong>');
+    expect(html).toContain('class="task-checkbox list-sub" data-sub="0" data-text="Oat &quot;X&quot;" data-line="3"');
+    expect(html).toContain('<li data-item="1" data-text="Eggs" data-line="5">Eggs</li>');
+    // One with no items yet: an empty box where its marker is.
+    expect(html).toContain('data-line="9" data-block="1" data-head="[list: checklist]" data-options="checklist">\n</div>');
+    // An earlier version of a note shows it as written.
+    const asWritten = withLines(source, { ...env, fencesAsWritten: true });
+    expect(asWritten).not.toContain("list-widget");
+    expect(asWritten).toContain('class="task-checkbox" data-line="2" checked');
   });
 
   test("GFM tables, strikethrough and bare URLs", () => {
@@ -679,12 +671,11 @@ describe("links to a search", () => {
   const links = (html: string) =>
     [...html.matchAll(/<a href="([^"]*)" class="search-link" data-nav(?: title="([^"]*)")?><svg.*?<\/svg>(.*?)<\/a>/g)].map((m) => [m[1], m[2] ?? null, m[3]]);
 
-  test("[[?query]] and [[?query|text]], in notes and list blocks", () => {
+  test("[[?query]] and [[?query|text]], in a note", () => {
     expect(links(render("See [[?is:open #garden]] and [[? due<=today+7 | This week]].", env))).toEqual([
       ["/search?q=is%3Aopen%20%23garden", null, "is:open #garden"],
       ["/search?q=due%3C%3Dtoday%2B7", "due&lt;=today+7", "This week"],
     ]);
-    expect(links(createItemRenderer()('[[?"raised beds"]]', env))).toEqual([["/search?q=%22raised%20beds%22", null, "&quot;raised beds&quot;"]]);
     expect(links(render("| a |\n| - |\n| [[?is:open\\|To do]] |", env))).toEqual([["/search?q=is%3Aopen", "is:open", "To do"]]);
   });
 

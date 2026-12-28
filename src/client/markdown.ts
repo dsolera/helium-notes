@@ -4,9 +4,9 @@ import { knownMapsUrl } from "./maps";
 import { FOLD_CHEVRON_HTML } from "./fold";
 import { withThisNote } from "../shared/query";
 import { attributeUrl, fileUrl, headingSlug, isImageName, noteUrl, resolveEmbed, resolveEmbedNote, resolveRelative, resolveWikilink, resolveWikilinkFile, searchUrl, tagUrl, wikilinkHeading, wikilinkPath } from "../shared/links";
-import { createItemParser, createParser, type EmbedMeta } from "../shared/markdown-parse";
+import { createParser, type EmbedMeta } from "../shared/markdown-parse";
 import { widgetKind } from "../shared/widgets";
-import { listBlocks } from "../shared/list-block";
+import { checklists, type Checklist } from "../shared/checklist";
 import { isCalcFence } from "../shared/math";
 import { isQrFence } from "../shared/qr-block";
 import { dueState } from "../shared/values";
@@ -38,7 +38,8 @@ export interface RenderEnv {
   maps?: string;
   /**
    * Every fenced block shown as written, fences and info string included, rather than as a widget,
-   * diagram, formula or coloured code: a page that does not draw them (an earlier version).
+   * diagram, formula or coloured code, and a checklist as the list it is written as: a page that
+   * does not draw them (an earlier version).
    */
   fencesAsWritten?: boolean;
   /**
@@ -72,7 +73,7 @@ function noteLink(md: ReturnType<typeof createParser>, target: string, text: str
 const SEARCH_MARK =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>';
 
-/** How links are written, in notes and in list blocks' items: to notes, to files and to other sites. */
+/** How links are written: to notes, to files and to other sites. */
 function linkRules(md: ReturnType<typeof createParser>): void {
   // A wikilink to a note, or to an attachment by its name (`[[report.pdf]]`, links.ts): a plain
   // link to the file, never shown in place, even for an image (that is `![[…]]`).
@@ -108,16 +109,6 @@ function linkRules(md: ReturnType<typeof createParser>): void {
     }
     return defaultLinkOpen(tokens, idx, options, env, self);
   };
-}
-
-/**
- * A list block's item to HTML (list-view.ts): its few inline marks and its links, as in the note.
- * The parser (createItemParser) allows no HTML or other markup, so the output is only those tags.
- */
-export function createItemRenderer(): (text: string, env: RenderEnv) => string {
-  const md = createItemParser();
-  linkRules(md);
-  return (text, env) => md.renderInline(text, { ...env });
 }
 
 /**
@@ -246,10 +237,9 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     return defaultImage(tokens, idx, options, env, self);
   };
 
-  // A ```query, ```tags or ```list block is a widget (widgets.ts): a placeholder carrying its
+  // A ```query or ```tags block is a widget (widgets.ts): a placeholder carrying its
   // kind, settings and text, filled once the note is on the page (widget-view.ts). Other blocks
-  // are code. A list block at the top of the note has its number (list-block.ts, listBlocks), to
-  // be changed from view mode; elsewhere it is drawn read only.
+  // are code.
   const defaultFence = md.renderer.rules.fence!;
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const token = tokens[idx]!;
@@ -263,12 +253,22 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     if (!kind && (isCalcFence(token.info) || isQrFence(token.info))) token.attrSet("data-info", token.info.trim());
     if (!kind) return defaultFence(tokens, idx, options, env, self);
     const e = md.utils.escapeHtml;
-    const block = kind === "list" ? listBlocks(tokens).indexOf(token) : -1;
     return (
-      `<div class="widget${kind === "list" ? " list-widget" : ""}" data-kind="${kind}" data-line="${e(String(token.attrGet("data-line") ?? ""))}" data-info="${e(token.info.trim())}"` +
-      `${block >= 0 ? ` data-block="${block}"` : ""} data-query="${e(token.content)}">${kind === "list" ? "" : '<p class="muted widget-status">Loading…</p>'}</div>\n`
+      `<div class="widget" data-kind="${kind}" data-line="${e(String(token.attrGet("data-line") ?? ""))}" data-info="${e(token.info.trim())}"` +
+      ` data-query="${e(token.content)}"><p class="muted widget-status">Loading…</p></div>\n`
     );
   };
+
+  // A checklist (Requirements: 49, checklist.ts): its lists as any other, in a box carrying its
+  // number, its marker's line and its options, which list-view.ts turns into a list to use.
+  md.renderer.rules.checklist_open = (tokens, idx) => {
+    const list = tokens[idx]!.meta as Checklist;
+    const e = md.utils.escapeHtml;
+    const block = checklists(tokens).indexOf(list);
+    return `<div class="widget list-widget" data-kind="list" data-line="${list.items[0]?.line ?? list.line}" data-block="${block}" data-head="${e(list.head)}" data-options="${e(list.options)}">\n`;
+  };
+  md.renderer.rules.checklist_close = () => "</div>\n";
+  md.renderer.rules.checklist_marker = () => "";
 
   // An empty item at the end of a list (`- `, `1. `, or `- [ ]` with nothing after it: often what
   // Enter leaves when a note is left mid-list) is not shown; a list of only those, not at all.

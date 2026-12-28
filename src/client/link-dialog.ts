@@ -165,8 +165,7 @@ function showLinkDialog(place: LinkPlace, alone: boolean, sources: LinkSources, 
 
   /** What the row chosen can be shown as in place here, or null: a link only. */
   function inPlace(): "image" | "note" | null {
-    const what = chosen && embeddable(chosen, sources.path);
-    return what === "image" && !place.images ? null : what;
+    return chosen && embeddable(chosen, sources.path);
   }
 
   function chosenAs(): LinkAs {

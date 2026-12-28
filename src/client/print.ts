@@ -1,6 +1,6 @@
 /**
  * Printing a note (Requirements: 4): the print styles are in styles.css (`@media print`). Here,
- * just before printing: the folded sections on the page (`<details>`, in notes and list blocks'
+ * just before printing: the folded sections on the page (`<details>`, in notes and checklists'
  * ticked items) are opened, so the paper has all of the note, and the links to the web whose text
  * is not their address are marked (`data-print-href`), so the address is printed after the text;
  * both undone afterwards.

@@ -13,7 +13,7 @@ import { t } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
 import { h } from "./dom";
 import { tableContext } from "./editor-table";
-import { codeAt } from "./link-completion";
+import { inCode } from "./link-completion";
 import { linkChange } from "./link-insert";
 
 /** A web link as written in the note. */
@@ -57,7 +57,7 @@ export function webLinkPlace(state: EditorState): WebLinkPlace {
   const table = tableContext(state) !== null;
   if (to > line.to) return { from: head, to: head, link: null, selected: "", table };
   const unescape = (text: string) => (table ? text.replaceAll("\\|", "|") : text);
-  if (codeAt(state, head) !== "code") {
+  if (!inCode(state, head)) {
     for (const m of line.text.matchAll(LINKS)) {
       const bare = m[2] === undefined && m[5] === undefined;
       const start = line.from + m.index;

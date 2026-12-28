@@ -242,13 +242,13 @@ describe("saving", () => {
   });
 });
 
-describe("list blocks (POST /api/note/list)", () => {
+describe("checklists (POST /api/note/list)", () => {
   function post(path: string, body: unknown, withSession = true): Promise<Response> {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (withSession) headers.Cookie = cookie;
     return Promise.resolve(api.fetch(new Request(`http://helium.test/api/note/list?path=${q(path)}`, { method: "POST", headers, body: JSON.stringify(body) }), {}));
   }
-  const LIST = "# Groceries\n\n```list\n- [ ] Milk\n- [x] Bread\n```\n";
+  const LIST = "# Groceries\n\n## Food [list: checklist]\n\n- [ ] Milk\n- [x] Bread\n";
 
   test("ticks, adds and removes items on the note as it is, without a version", async () => {
     await writeFile(join(dataDir, "notes", "Groceries.md"), LIST);
@@ -264,26 +264,26 @@ describe("list blocks (POST /api/note/list)", () => {
     body = (await res.json()) as { content: string; version: string };
     expect(body.content).toBe(`Shopping on Saturday\n${LIST.replace("- [ ] Milk", "- [x] Milk").replace("- [x] Bread\n", "- [x] Bread\n- [ ] Eggs\n")}`);
     res = await post("Groceries", { block: 0, op: "clear" });
-    expect(((await res.json()) as { removed: unknown }).removed).toEqual([{ at: 0, line: "- [x] Milk" }, { at: 1, line: "- [x] Bread" }]);
-    expect(await readFile(join(dataDir, "notes", "Groceries.md"), "utf8")).toBe("Shopping on Saturday\n# Groceries\n\n```list\n- [ ] Eggs\n```\n");
+    expect(((await res.json()) as { removed: unknown }).removed).toEqual([{ at: 0, line: "- [x] Milk" }, { at: 1, line: "- [x] Bread", joined: true }]);
+    expect(await readFile(join(dataDir, "notes", "Groceries.md"), "utf8")).toBe("Shopping on Saturday\n# Groceries\n\n## Food [list: checklist]\n\n- [ ] Eggs\n");
     // Its words are found; it has no tasks.
     const found = (await (await get("/api/search?q=eggs")).json()) as { results: { path: string; line: number }[]; tasks: unknown[] };
-    expect(found.results.map((n) => [n.path, n.line])).toEqual([["Groceries", 4]]);
+    expect(found.results.map((n) => [n.path, n.line])).toEqual([["Groceries", 5]]);
     expect(found.tasks).toEqual([]);
   });
 
   test("changes several at once, each with an id made once; an item gone changes nothing", async () => {
     await writeFile(join(dataDir, "notes", "Groceries.md"), LIST);
     const ops = [
-      { id: "aaaaaaaa-1", block: 0, fence: "list", op: "add", text: "Eggs" },
-      { id: "aaaaaaaa-2", block: 0, fence: "list", op: "check", item: 0, text: "Milk" },
-      { id: "aaaaaaaa-3", block: 0, fence: "list", op: "check", item: 0, text: "Cheese" },
-      { id: "aaaaaaaa-4", block: 0, fence: "list", op: "remove", item: 1, text: "Bread" },
+      { id: "aaaaaaaa-1", block: 0, head: "## Food [list: checklist]", op: "add", text: "Eggs" },
+      { id: "aaaaaaaa-2", block: 0, head: "## Food [list: checklist]", op: "check", item: 0, text: "Milk" },
+      { id: "aaaaaaaa-3", block: 0, head: "## Food [list: checklist]", op: "check", item: 0, text: "Cheese" },
+      { id: "aaaaaaaa-4", block: 0, head: "## Food [list: checklist]", op: "remove", item: 1, text: "Bread" },
     ];
     let res = await post("Groceries", { edit: "list-test", ops });
     expect(res.status).toBe(200);
     let body = (await res.json()) as { content: string; results: { id: string; status: string }[] };
-    const after = "# Groceries\n\n```list\n- [x] Milk\n- [ ] Eggs\n```\n";
+    const after = "# Groceries\n\n## Food [list: checklist]\n\n- [x] Milk\n- [ ] Eggs\n";
     expect(body.content).toBe(after);
     expect(body.results.map((r) => r.status)).toEqual(["applied", "applied", "gone", "applied"]);
     // Sent again (the answer lost): made once. Another Bread added meanwhile is not removed.

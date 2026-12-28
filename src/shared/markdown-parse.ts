@@ -4,7 +4,7 @@ import { commentLength, commentText, detailsOpenLine, inlineTag, isDetailsClose,
 import { embedPath, resolveRelative, wikilinkPath, searchLinkQuery } from "./links";
 import { parseDate } from "./values";
 import { widgetKind } from "./widgets";
-import { isListFence, parseListLine } from "./list-block";
+import { checklistRule } from "./checklist";
 import { taskState, type TaskState } from "./task-state";
 import { mathBlockRule, mathInlineRule } from "./math";
 import { iconAt } from "./icons";
@@ -20,6 +20,8 @@ import { iconAt } from "./icons";
  * YAML frontmatter at the top (frontmatter.ts) is a paragraph of its attributes and hashtags.
  * Math (math.ts): `$…$` is a `math_inline` token and `$$ … $$` a `math_block`, nothing inside them
  * a link, a tag or formatting, whether math is on or off.
+ * A checklist (`[list: checklist]`, checklist.ts) is its lists between `checklist_open` and
+ * `checklist_close`.
  */
 export function createParser() {
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
@@ -41,31 +43,7 @@ export function createParser() {
   md.core.ruler.after("split_lists", "details_balance", detailsBalanceRule);
   md.core.ruler.after("inline", "task_list", taskListRule);
   md.core.ruler.after("inline", "html_balance", htmlBalanceRule);
-  return md;
-}
-
-/**
- * The inline Markdown a list block's item may hold (Requirements: 49): `**bold**`, `*italic*`
- * (and `_`), `~~struck~~`, `` `code` `` and `==highlight==`, with `\` escapes, and links as in
- * the note: wikilinks, `[text](address)`, `<address>` and bare addresses. Nothing else: no images
- * or embeds, tags, attributes, icons, math or HTML, so an item stays a line of text (`[due: …]`
- * is words). Drawn by createItemRenderer (client/markdown.ts), its output holds only `strong`,
- * `em`, `s`, `code`, `mark` and `a`.
- */
-export function createItemParser() {
-  const md = new MarkdownIt("zero", { html: false, linkify: true });
-  md.enable(["emphasis", "strikethrough", "backticks", "escape", "link", "autolink", "linkify"]);
-  md.inline.ruler.at("linkify", linkifyRule);
-  // The `![` of an image or an embed is text, and what follows it no wikilink.
-  md.inline.ruler.before("link", "no_image", (state, silent) => {
-    if (!state.src.startsWith("![", state.pos)) return false;
-    if (!silent) state.pending += "![";
-    state.pos += 2;
-    return true;
-  });
-  md.inline.ruler.before("link", "wikilink", wikilinkRule);
-  md.inline.ruler.before("emphasis", "mark", markTokenize);
-  md.inline.ruler2.before("emphasis", "mark", markPostProcess);
+  md.core.ruler.after("task_list", "checklists", checklistRule);
   return md;
 }
 
@@ -157,21 +135,6 @@ function cloneToken(t: Token): Token {
 
 /** The configured markdown-it instance. */
 export type Parser = ReturnType<typeof createParser>;
-
-let itemParser: ReturnType<typeof createItemParser> | null = null;
-
-/** A list block's items as inline tokens, each at its source line: their formatting and links read as a paragraph's. */
-function listItemTokens(fence: Token): Token[] {
-  itemParser ??= createItemParser();
-  const first = (fence.map?.[0] ?? 0) + 1;
-  return fence.content.split("\n").flatMap((line, i) => {
-    const item = parseListLine(line);
-    if (!item) return [];
-    const tokens = itemParser!.parseInline(item.text, {});
-    for (const token of tokens) token.map = [first + i, first + i + 1];
-    return tokens;
-  });
-}
 
 /** A link from a note to another note, or to a file (an image, an attachment), found in its Markdown. */
 export interface NoteLink {
@@ -268,10 +231,7 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
   let row: string[] | null = null;
   let rowLine = 0;
   let blockLine = 0;
-  // A list block's items are the note's words, found by a search, and their links its links, but
-  // they are not tasks: no state, no due date (list-block.ts). One line each, at its source line.
-  const blocks = md.parse(source, {}).flatMap((token) => (token.type === "fence" && isListFence(token.info) ? listItemTokens(token) : token));
-  for (const block of blocks) {
+  for (const block of md.parse(source, {})) {
     // Inline tokens in table cells have no line of their own: they use their row's.
     if (block.map) blockLine = block.map[0];
     if (block.type === "frontmatter") hidden.push(block.content);
@@ -313,9 +273,10 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
     const lines = [""];
     const bare = [""];
     const item = items.at(-1) ?? null;
-    // The first paragraph of a task item starts with its checkbox (taskListRule).
+    // The first paragraph of a task item starts with its checkbox (taskListRule). A checklist's
+    // items have none, and the boxes nested in them (`list-sub`) are not tasks either (checklist.ts).
     const box = block.children[0];
-    if (item && !item.task && box?.type === "html_inline" && box.content.includes("task-checkbox")) {
+    if (item && !item.task && box?.type === "html_inline" && box.content.includes("task-checkbox") && !box.content.includes("list-sub")) {
       const parent = items.slice(0, -1).findLast((i) => i.task);
       item.task = { line: item.line, parentLine: parent?.line ?? null, text: "", state: boxState(box.content), due: null };
       tasks.push(item.task);
@@ -361,6 +322,14 @@ export function extractNote(md: Parser, source: string, path: string): NoteText 
           attributes.push(attribute);
           found.push({ item: attribute, at });
           continue; // Not in `bare`.
+        }
+        case "checklist_marker": {
+          // The note's attribute (`has:list`), but no text: view mode shows the list instead.
+          const { name, value } = token.meta as { name: string; value: string };
+          const attribute = { name: name.toLowerCase(), value, line, itemLine: null, context: "" };
+          attributes.push(attribute);
+          found.push({ item: attribute, at });
+          break;
         }
         case "hashtag": {
           const tag = (token.meta as { tag: string }).tag;

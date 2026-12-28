@@ -4,7 +4,7 @@
  * from an editor state to a transaction, as the commands beside it (editor-commands.ts).
  */
 import { ChangeSet, type EditorState, type TransactionSpec } from "@codemirror/state";
-import { codeAt } from "./link-completion";
+import { inCode } from "./link-completion";
 import { docLines, lineChanges, listOf, nestLine, renumber } from "./editor-commands";
 
 /** An item in pasted text: indentation, marker (Markdown's, or a bullet other apps write), task box, text. */
@@ -49,8 +49,7 @@ export function pasteIntoList(state: EditorState, text: string, from = state.sel
   const firstIsItem = PASTED.test(lines[0]!);
   if (!lines.some((l) => PASTED.test(l)) || lines.some((l) => /^ *>/.test(l))) return null;
   const doc = state.doc;
-  const place = codeAt(state, from);
-  if (place === "code") return null;
+  if (inCode(state, from)) return null;
 
   const first = doc.lineAt(from);
   const last = doc.lineAt(to);
@@ -130,7 +129,7 @@ export function pasteIntoList(state: EditorState, text: string, from = state.sel
     if (item || i === 0) {
       const was = item ? item[1]!.length : least;
       while (around.length && around.at(-1)!.was >= was) around.pop();
-      const parent = place === "list" ? undefined : around.at(-1);
+      const parent = around.at(-1);
       const marker = parent ? item![2]!.replace(/[•◦▪‣⁃●○]/, "*") : item || fills ? nextMarker() : "";
       const own = item?.[3] ? `${item[3].trim()} ` : "";
       const at = parent ? parent.text : indent;

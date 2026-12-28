@@ -4897,7 +4897,7 @@ button.icon-only {
 }
 
 /*
- * List blocks (Requirements: 49, list-view.ts): each item a row, its checkbox in a 44px label
+ * Checklists (Requirements: 49, list-view.ts): each item a row, its checkbox in a 44px label
  * (as in query widgets) the only thing that ticks, its text tapped to edit it in place, × at the
  * end to remove it. Ticked items are struck through and dimmed, after the open ones; from five,
  * folded under their count.
@@ -4920,9 +4920,37 @@ button.icon-only {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The item's text and, under it, what else it holds (sub-items, more text). */
+.markdown .list-widget .list-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.markdown .list-widget .list-more {
+  min-width: 0;
+  padding-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.markdown .list-widget .list-more > :last-child {
+  margin-bottom: 0;
+}
+
+/* Its boxes are small: a larger target around each, half the space between the lines. */
+.markdown .list-widget .list-sub::after {
+  content: "";
+  position: absolute;
+  inset: -0.5rem -0.75rem;
+}
+
+.markdown .list-widget .list-item.done .list-more {
+  color: var(--muted);
+}
+
 .markdown .list-widget .list-text {
   display: flex;
-  flex: 1;
   min-width: 0;
   align-items: flex-start;
   /* One line (1.5em) fills the row's 40px; more lines keep the same space above and below. */
@@ -4939,10 +4967,10 @@ button.icon-only {
 
 /* The text being edited: a field in its place, its text where the item's was. */
 .markdown .list-widget .list-edit-input {
-  flex: 1;
   min-width: 0;
-  align-self: center;
-  margin: 0 0 0 calc(-0.5rem - 1px);
+  /* As tall as a row of one line, with a little space around the field. */
+  min-height: 36px;
+  margin: 2px 0 2px calc(-0.5rem - 1px);
   padding: 0.25rem 0.5rem;
   font: inherit;
   color: inherit;
@@ -5228,7 +5256,7 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
 
 /*
  * On wider screens the rows of widgets and backlinks fill two columns, left to right then down,
- * so the rows are not mostly empty space (not a list block's: one column, in the order written).
+ * so the rows are not mostly empty space (not a checklist's: one column, in the order written).
  * A widget's `columns=1…6` sets its own number (`--columns`, widget-view.ts), the most there are:
  * as many as fit in the widget's width, at least 10rem each (six in the full text column). The
  * rows side by side share their height (the link fills its row), so their hover backgrounds line
@@ -6715,7 +6743,7 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
     break-inside: avoid;
   }
 
-  /* List blocks' rows as tight as a list's: touch targets are of no use on paper. */
+  /* Checklists' rows as tight as a list's: touch targets are of no use on paper. */
   .markdown .list-widget .list-item {
     min-height: 0;
   }

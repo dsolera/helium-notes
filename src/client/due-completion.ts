@@ -30,7 +30,7 @@ export function dueValueAt(state: EditorState, pos: number): DueValue | null {
 
 /**
  * The value of the `[name: …]` attribute the cursor at `pos` is in, or null; outside code. The
- * name is any case, as in the index. Also for `repeat` (repeat-completion.ts).
+ * name is any case, as in the index. Also for `repeat` (repeat-completion.ts) and `list` (checklist-completion.ts).
  */
 export function attributeValueAt(state: EditorState, pos: number, name: string): DueValue | null {
   const line = state.doc.lineAt(pos);

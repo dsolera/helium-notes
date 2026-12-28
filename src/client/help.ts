@@ -1,3 +1,4 @@
+import { CHECKLIST_MARKER, CHECKLIST_OPTIONS } from "../shared/checklist";
 import { t, tNodes, type PlainKey } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
 import { h } from "./dom";
@@ -48,7 +49,7 @@ const WRITING: Row[] = [
   ["* [ ] task", "help.writing8"],
   ["* [/] task", "help.writing9"],
   ["* [-] task", "help.writing10"],
-  ["```list", "help.writing11"],
+  ["[list: checklist]", "help.writing11"],
   ["[location: 45.46421, 9.19003]", "help.writing12"],
   ["[repeat: monthly]", "help.writing13"],
   ["---", "help.writing14"],
@@ -105,7 +106,7 @@ function settingRows(kind: WidgetKind): [string, string][] {
   return WIDGET_SETTINGS[kind].map((spec) => [settingExample(spec), spec.help]);
 }
 
-/** Using a list block in view mode (list-view.ts): what to do (words, translated), then what it does. */
+/** Using a checklist in view mode (list-view.ts): what to do (words, translated), then what it does. */
 const LISTS: [PlainKey, PlainKey][] = [
   ["help.lists1Action", "help.lists1"],
   ["help.lists2Action", "help.lists2"],
@@ -201,18 +202,17 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
       example("```tags sort=name\n#garden #work -#garden/archive\n```"),
       note(...tNodes("help.tagsNote", { tags: code("tags") })),
       textRows(settingRows("tags")),
-      note(...tNodes("help.listNote", { list: code("list") })),
       note(t("help.widgetsEditing")),
     ),
     section(
       t("help.lists"),
       open === "lists",
       note(t("help.listsNote")),
-      example(`\`\`\`list title="${t("widget.listTitleExample")}"\n* [ ] ${t("help.listsExample1")}\n* [x] ${t("help.listsExample2")}\n${t("help.listsExample3")}\n\`\`\``),
+      example(`## ${t("help.listsHeading")} ${CHECKLIST_MARKER}\n\n* [ ] ${t("help.listsExample1")}\n* [x] ${t("help.listsExample2")}`),
       note(t("help.listsItems")),
       textRows(LISTS.map(([action, meaning]) => [t(action), t(meaning)])),
       note(t("help.listsSaving")),
-      textRows(settingRows("list")),
+      textRows(CHECKLIST_OPTIONS.map((o) => [o.value, o.help()])),
     ),
     section(
       t("settings.templates"),

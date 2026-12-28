@@ -44,7 +44,7 @@ import { showToast } from "./toast";
 import { allQueuedListOps, loadListOutbox, onListSync, sendListOps, type ListSync } from "./list-outbox";
 import { showProgress } from "./progress";
 import { joinList, t } from "../shared/i18n";
-import { plainItemText } from "../shared/list-block";
+import { plainItemText } from "../shared/checklist";
 
 registerFonts();
 applyTheme();

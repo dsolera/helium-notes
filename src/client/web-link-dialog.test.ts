@@ -26,7 +26,6 @@ describe("the link the cursor is in", () => {
     expect(at("<https://a.‸org>").link).toEqual(link({}));
     expect(at("<anna@‸a.org>").link).toEqual(link({ address: "anna@a.org" }));
     expect(at("(see https://a.‸org/x_(y)).")).toMatchObject({ written: "https://a.org/x_(y)", link: link({ address: "https://a.org/x_(y)", bare: true }) });
-    expect(at("```list\n* [ ] [a](https://a.‸org)\n```").link).toEqual(link({ text: "a" }));
     expect(at("| a |\n| - |\n| [x\\|y](https://a.‸org) |")).toMatchObject({ table: true, link: link({ text: "x|y" }) });
   });
 

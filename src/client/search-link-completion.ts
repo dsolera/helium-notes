@@ -1,11 +1,11 @@
 /**
  * Suggestions while writing a link to a search (Requirements: 61), after `[[?`: those of the
  * search box (query-suggest.ts), as the query's own terms: `is:`, tags, folders, values. Not in
- * code, where `[[` is plain text; in a list block's items too, whose links work as in the note.
+ * code, where `[[` is plain text.
  */
 import { startCompletion, type Completion, type CompletionContext, type CompletionResult, type CompletionSource } from "@codemirror/autocomplete";
 import type { EditorState } from "@codemirror/state";
-import { codeAt } from "./link-completion";
+import { inCode } from "./link-completion";
 import { querySuggestions, type SuggestData } from "./query-suggest";
 
 /** `[[?` and the query typed so far, right before the cursor: up to `|`. */
@@ -27,7 +27,7 @@ export function searchLinkBeforeCursor(state: EditorState, pos: number): QueryTy
   if (!m) return null;
   // `\[[` is an escaped bracket, not a link.
   if (m.index > 0 && before[m.index - 1] === "\\") return null;
-  if (codeAt(state, line.from + m.index + 2) === "code") return null;
+  if (inCode(state, line.from + m.index + 2)) return null;
   const after = state.sliceDoc(pos, line.to);
   const rest = REST.exec(after)![0];
   // Not closed yet: what follows on the line is the note's text, not the query.

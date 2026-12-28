@@ -1,12 +1,12 @@
 /**
- * List changes waiting to be sent (Requirements: 49): every change made to a list block in view
+ * List changes waiting to be sent (Requirements: 49): every change made to a checklist in view
  * mode, online or offline, is kept on this device first, then sent, so a tick in a shop with no
  * signal is kept and sent once the server can be reached again. See docs/decisions.md, "List
  * changes offline".
  *
  * Each change has an id of its own, made here: the server remembers the ids it has made
  * (list-op-log.ts), so a change sent again (its answer lost, or two tabs sending) is made once.
- * The changes say what the list should become (list-block.ts), so replaying the ones waiting over
+ * The changes say what the list should become (checklist.ts), so replaying the ones waiting over
  * a note that has them already (`withQueuedListOps`) changes nothing more.
  *
  * Kept in the device's IndexedDB (`helium-offline`, store `list-ops`, offline-notes.ts), in the
@@ -17,7 +17,7 @@
  */
 import { api, ApiError, NetworkError } from "./api";
 import { keepNote, keptNote, LIST_OPS, runOffline } from "./offline-notes";
-import { applyListOp, type ListOp } from "../shared/list-block";
+import { applyListOp, type ListOp } from "../shared/checklist";
 import type { Parser } from "../shared/markdown-parse";
 
 export interface QueuedListOp {
@@ -27,8 +27,8 @@ export interface QueuedListOp {
   id: string;
   path: string;
   block: number;
-  /** The block's opening line's info, as drawn: finds it if blocks were added above. */
-  fence: string;
+  /** The line of its marker, as drawn: finds it if checklists were added above. */
+  head: string;
   op: ListOp;
   /** When it was made, in ms. */
   queued: number;
@@ -120,11 +120,11 @@ async function readStored(): Promise<void> {
 }
 
 /**
- * Keeps a change made to a list block of the note at `path` (already drawn), then sends what is
+ * Keeps a change made to a checklist of the note at `path` (already drawn), then sends what is
  * waiting. The change is in memory at once, for drawing the note again.
  */
-export async function queueListOp(path: string, block: number, fence: string, op: ListOp, now = Date.now()): Promise<void> {
-  const entry: QueuedListOp = { id: randomId(), path, block, fence, op, queued: now };
+export async function queueListOp(path: string, block: number, head: string, op: ListOp, now = Date.now()): Promise<void> {
+  const entry: QueuedListOp = { id: randomId(), path, block, head, op, queued: now };
   queue.push(entry);
   queued.forEach((fn) => fn());
   try {
@@ -135,7 +135,7 @@ export async function queueListOp(path: string, block: number, fence: string, op
   void sendListOps();
 }
 
-/** How many changes to the note at `path` (to its block `block`, if given) are waiting. */
+/** How many changes to the note at `path` (to its checklist `block`, if given) are waiting. */
 export function queuedListOps(path: string, block?: number): number {
   return queue.filter((e) => e.path === path && (block === undefined || e.block === block)).length;
 }
@@ -153,12 +153,12 @@ export function listOpsWaiting(path: string, block?: number): number {
 /**
  * A note's text with the changes waiting for it made, in order: the note as this device last
  * had it, or as the server just answered, drawn with what was changed here and not sent yet.
- * Changes it has already are made again to no effect (list-block.ts).
+ * Changes it has already are made again to no effect (checklist.ts).
  */
 export function withQueuedListOps(md: Parser, path: string, content: string): string {
   for (const e of queue) {
     if (e.path !== path) continue;
-    const result = applyListOp(md, content, e.block, e.op, e.fence);
+    const result = applyListOp(md, content, e.block, e.op, e.head);
     if (result.ok) content = result.content;
   }
   return content;
@@ -240,7 +240,7 @@ async function drain(): Promise<void> {
     try {
       answer = await api("POST", `/api/note/list?path=${encodeURIComponent(first.path)}`, {
         edit: editId,
-        ops: batch.map((e) => ({ ...e.op, id: e.id, block: e.block, fence: e.fence })),
+        ops: batch.map((e) => ({ ...e.op, id: e.id, block: e.block, head: e.head })),
       });
     } catch (err) {
       // Not reached, busy, or the session ended (start() takes over): kept for later.

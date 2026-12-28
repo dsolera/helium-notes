@@ -78,7 +78,6 @@ describe("nesting", () => {
 
   test("in a quote, and in a list block, where items are flat", () => {
     expect(paste("> * |", "- Eggs\n  - Brown")).toBe("> * Eggs\n>   - Brown|");
-    expect(paste("```list\n* [ ] |\n```", "- Eggs\n  - Brown")).toBe("```list\n* [ ] Eggs\n* [ ] Brown|\n```");
   });
 });
 

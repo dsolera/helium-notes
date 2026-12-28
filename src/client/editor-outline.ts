@@ -1,5 +1,6 @@
 import { ensureSyntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
+import { MARKER_PATTERN } from "../shared/checklist";
 import { ICON_PATTERN } from "../shared/icons";
 
 /**
@@ -18,10 +19,11 @@ export interface OutlineHeading {
 
 /**
  * The heading's text as view mode shows it: without its marks, emphasis, code and link syntax,
- * and icons (`icon:car`), which add no text there.
+ * icons (`icon:car`) and a checklist's marker, which add no text there.
  */
 export function plainHeadingText(source: string): string {
   return source
+    .replace(MARKER_PATTERN, "")
     .replace(/^\s*#{1,6}(?:[ \t]+|$)/, "")
     .replace(/(?:^|[ \t]+)#+[ \t]*$/, "")
     .replace(/!?\[\[([^\]|]*)\|([^\]]*)\]\]/g, "$2")

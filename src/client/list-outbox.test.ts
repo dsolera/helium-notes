@@ -1,6 +1,6 @@
 /** List changes kept on the device and sent later (list-outbox.ts, Requirements: 49). */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { applyListOp, readListOp } from "../shared/list-block";
+import { applyListOp, readListOp } from "../shared/checklist";
 import { createParser } from "../shared/markdown-parse";
 import {
   listOpsWaiting,
@@ -18,7 +18,7 @@ import {
 
 const md = createParser();
 const realFetch = globalThis.fetch;
-const NOTE = "# Shop\n\n```list\n- [ ] Milk\n- [ ] Bread\n```\n";
+const NOTE = "# Shop\n\n## Food [list: checklist]\n\n- [ ] Milk\n- [ ] Bread\n";
 
 /** A server making list changes as Helium Notes' does: once per id, on the note as it is. */
 function fakeServer(content = NOTE) {
@@ -59,10 +59,10 @@ afterEach(() => {
 describe("the outbox", () => {
   test("a change is kept, sent with its id and the block's opening line, then forgotten", async () => {
     const server = fakeServer();
-    await queueListOp("Shop", 0, "list", { op: "check", item: 0, text: "Milk" });
+    await queueListOp("Shop", 0, "## Food [list: checklist]", { op: "check", item: 0, text: "Milk" });
     await sendListOps();
     expect(server.content).toBe(NOTE.replace("- [ ] Milk", "- [x] Milk"));
-    expect(server.bodies[0]!.ops[0]).toMatchObject({ op: "check", block: 0, fence: "list", item: 0, text: "Milk" });
+    expect(server.bodies[0]!.ops[0]).toMatchObject({ op: "check", block: 0, head: "## Food [list: checklist]", item: 0, text: "Milk" });
     expect(server.bodies[0]!.ops[0]!.id).toMatch(/^[0-9a-f]{32}$/);
     expect(await store.all()).toEqual([]);
     expect(syncs).toEqual([{ path: "Shop", note: { content: server.content, version: "v", modified: 1 }, notMade: [], error: null }]);
@@ -71,14 +71,14 @@ describe("the outbox", () => {
   test("offline: the changes wait, drawn over the note, then go together, each once", async () => {
     const server = fakeServer();
     server.down = true;
-    await queueListOp("Shop", 0, "list", { op: "check", item: 0, text: "Milk" });
-    await queueListOp("Shop", 0, "list", { op: "add", text: "Eggs" });
+    await queueListOp("Shop", 0, "## Food [list: checklist]", { op: "check", item: 0, text: "Milk" });
+    await queueListOp("Shop", 0, "## Food [list: checklist]", { op: "add", text: "Eggs" });
     await sendListOps();
     expect(queuedListOps("Shop")).toBe(2);
     expect(listOpsWaiting("Shop", 0)).toBe(2);
     expect(listOpsWaiting("Shop", 1)).toBe(0);
     const drawn = withQueuedListOps(md, "Shop", NOTE);
-    expect(drawn).toBe("# Shop\n\n```list\n- [x] Milk\n- [ ] Bread\n- [ ] Eggs\n```\n");
+    expect(drawn).toBe("# Shop\n\n## Food [list: checklist]\n\n- [x] Milk\n- [ ] Bread\n- [ ] Eggs\n");
     // Over a note that has them already (sent, the answer lost): nothing more.
     expect(withQueuedListOps(md, "Shop", drawn)).toBe(drawn);
     server.down = false;
@@ -98,7 +98,7 @@ describe("the outbox", () => {
     server.down = true;
     const counts: number[] = [];
     const off = onListQueue(() => counts.push(queuedListOps("Shop")));
-    const kept = queueListOp("Shop", 0, "list", { op: "check", item: 0, text: "Milk" });
+    const kept = queueListOp("Shop", 0, "## Food [list: checklist]", { op: "check", item: 0, text: "Milk" });
     expect(counts).toEqual([1]);
     await kept;
     await sendListOps();
@@ -112,8 +112,8 @@ describe("the outbox", () => {
   test("what could not be made is told, but not a removal of an item already gone", async () => {
     const server = fakeServer();
     server.content = NOTE.replace("- [ ] Bread\n", "");
-    await queueListOp("Shop", 0, "list", { op: "check", item: 1, text: "Bread" });
-    await queueListOp("Shop", 0, "list", { op: "remove", item: 1, text: "Bread" });
+    await queueListOp("Shop", 0, "## Food [list: checklist]", { op: "check", item: 1, text: "Bread" });
+    await queueListOp("Shop", 0, "## Food [list: checklist]", { op: "remove", item: 1, text: "Bread" });
     await sendListOps();
     expect(syncs[0]!.notMade.map((e) => e.op.op)).toEqual(["check"]);
   });
@@ -121,7 +121,7 @@ describe("the outbox", () => {
   test("refused (the note gone): not sent again, and told", async () => {
     const server = fakeServer();
     server.refuse = 404;
-    await queueListOp("Gone", 0, "list", { op: "add", text: "Eggs" });
+    await queueListOp("Gone", 0, "## Food [list: checklist]", { op: "add", text: "Eggs" });
     await sendListOps();
     expect(queuedListOps("Gone")).toBe(0);
     expect(syncs[0]).toMatchObject({ path: "Gone", note: null });
@@ -131,9 +131,9 @@ describe("the outbox", () => {
   test("a note's changes go together, in the order made", async () => {
     const server = fakeServer();
     server.down = true;
-    await queueListOp("Shop", 0, "list", { op: "add", text: "Eggs" });
-    await queueListOp("Other", 0, "list", { op: "add", text: "Nails" });
-    await queueListOp("Shop", 0, "list", { op: "add", text: "Rice" });
+    await queueListOp("Shop", 0, "## Food [list: checklist]", { op: "add", text: "Eggs" });
+    await queueListOp("Other", 0, "## Food [list: checklist]", { op: "add", text: "Nails" });
+    await queueListOp("Shop", 0, "## Food [list: checklist]", { op: "add", text: "Rice" });
     server.down = false;
     await sendListOps();
     expect(server.bodies.map((b) => b.ops.map((o) => o.text))).toEqual([["Eggs"], ["Nails"], ["Rice"]]);

@@ -12,7 +12,7 @@ import type { EditorState, TransactionSpec } from "@codemirror/state";
 import { entryDate } from "../shared/journal";
 import { foldersAllowed, isImageName, noteName, noteNameAllowed, resolveEmbed, resolveEmbedNote, resolveWikilink, resolveWikilinkFile, searchLinkQuery, shortestWikilink } from "../shared/links";
 import { tableContext } from "./editor-table";
-import { codeAt, type LinkTargets } from "./link-completion";
+import { inCode, type LinkTargets } from "./link-completion";
 import { innerPrefix } from "./widget-completion";
 
 export type LinkAs = "link" | "embed";
@@ -39,8 +39,6 @@ export interface LinkPlace {
   table: boolean;
   /** Whether a note can be embedded here: not in a table nor in a block. */
   blocks: boolean;
-  /** Whether an image can be shown here: not in a list block's item. */
-  images: boolean;
 }
 
 /** The link or embed around the selection, or else the selection itself when it is on one line, or the cursor. */
@@ -49,9 +47,9 @@ export function linkPlace(state: EditorState): LinkPlace {
   const line = state.doc.lineAt(from);
   const oneLine = to <= line.to;
   const table = tableContext(state) !== null;
-  const code = codeAt(state, head);
-  const place = { table, blocks: !table && code === null, images: code !== "list" };
-  if (oneLine && code !== "code") {
+  const code = inCode(state, head);
+  const place = { table, blocks: !table && !code };
+  if (oneLine && !code) {
     for (const m of line.text.matchAll(/(!?)\[\[([^[\]]*)\]\]/g)) {
       const start = line.from + m.index;
       const end = start + m[0].length;

@@ -1,7 +1,7 @@
 /**
  * The sample notes (samples/notes) as a test fixture. Tests pin names, tasks and dates in them,
  * so two samples are left out: the Widget playground, whose tasks are meant to be overdue or due
- * soon and whose widgets are for trying things by hand, and the Shopping list, list blocks to
+ * soon and whose widgets are for trying things by hand, and the Shopping list, checklists to
  * tick by hand, whose words would change the counts pinned. Home, whose guide holds
  * tasks to try and a link to a missing note, is replaced with the widgets alone (homeContent).
  */

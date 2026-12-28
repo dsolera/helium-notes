@@ -1,5 +1,5 @@
 /**
- * Widgets (Requirements: 27–28, 49): fenced code blocks in the `query`, `tags` or `list` language,
+ * Widgets (Requirements: 27–28): fenced code blocks in the `query` or `tags` language,
  * with a few settings on the opening line. In other Markdown editors they stay readable code blocks.
  * Shared by the renderer (which leaves a placeholder), the index (which leaves their text out)
  * and the client code that fills them (widget-view.ts). Each kind's settings are described once
@@ -17,7 +17,7 @@ import { formatNumber } from "./format";
 import { joinList, t } from "./i18n";
 import { parseSort, type Sort } from "./query";
 
-export const WIDGET_KINDS = ["query", "tags", "list"] as const;
+export const WIDGET_KINDS = ["query", "tags"] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
 /** What a query widget shows: one group of results, or (null) every group the search page would. */
@@ -210,33 +210,8 @@ const TAGS_SETTINGS: readonly SettingSpec[] = [
   ),
 ];
 
-/** From this many ticked items, a list block (`done=fold`) folds them under their count. */
-export const DONE_FOLD_MIN = 5;
-
-/** A list block's settings (list-block.ts). */
-export const LIST_SETTINGS: readonly SettingSpec[] = [
-  words({ name: "title", type: "text" as const }, { label: () => t("widget.title"), example: () => t("widget.listTitleExample"), help: () => t("widget.listTitleHelp") }),
-  words(
-    {
-      name: "done",
-      type: "choice" as const,
-      values: [value("fold", () => t("widget.doneFold", { count: DONE_FOLD_MIN })), value("show", () => t("widget.doneShow")), value("hide", () => t("widget.doneHide"))],
-      default: "fold",
-    },
-    { label: () => t("widget.done"), help: () => t("widget.doneHelp", { count: DONE_FOLD_MIN }) },
-  ),
-  words(
-    { name: "add", type: "choice" as const, values: [value("yes", () => t("widget.yes")), value("no", () => t("widget.no"))], default: "yes" },
-    { label: () => t("widget.add"), help: () => t("widget.addHelp") },
-  ),
-  words(
-    { name: "sort", type: "choice" as const, values: [value("name", () => t("widget.sortName"))] },
-    { label: () => t("widget.sort"), unset: () => t("widget.asWritten"), help: () => t("widget.listSortHelp") },
-  ),
-];
-
 /** Each kind's settings, in the order they are written. */
-export const WIDGET_SETTINGS: Record<WidgetKind, readonly SettingSpec[]> = { query: QUERY_SETTINGS, tags: TAGS_SETTINGS, list: LIST_SETTINGS };
+export const WIDGET_SETTINGS: Record<WidgetKind, readonly SettingSpec[]> = { query: QUERY_SETTINGS, tags: TAGS_SETTINGS };
 
 /** A setting as Help shows it: `title="This week"`, `limit=10`, `sort=relevance|name|modified`. */
 export function settingExample(spec: SettingSpec): string {

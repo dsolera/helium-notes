@@ -9,16 +9,18 @@
  * name can still be edited with a click.
  */
 import { startCompletion } from "@codemirror/autocomplete";
+import { CHECKLIST_ATTRIBUTE } from "../shared/checklist";
 import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { attributeAround, dueValueAt, type AttributeAround } from "./due-completion";
+import { checklistValueAt } from "./checklist-completion";
 import { repeatValueAt } from "./repeat-completion";
 import { widgetValueAt } from "./widget-completion";
 
 /** How far beside the brackets a finger still counts as on them, in pixels. */
 const SLACK = 6;
 
-const inValue = (state: EditorState, pos: number) => Boolean(dueValueAt(state, pos) || repeatValueAt(state, pos) || widgetValueAt(state, pos));
+const inValue = (state: EditorState, pos: number) => Boolean(dueValueAt(state, pos) || repeatValueAt(state, pos) || checklistValueAt(state, pos) || widgetValueAt(state, pos));
 
 export function suggestOnTap(event: MouseEvent, view: EditorView): void {
   // Not a double tap, which selects a word, nor a click with a key held.
@@ -52,7 +54,9 @@ function domCursor(view: EditorView): number | null {
 function attributeUnder(event: MouseEvent, view: EditorView): AttributeAround | null {
   const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
   if (pos === null) return null;
-  for (const name of ["due", "repeat"]) {
+  for (const name of ["due", "repeat", CHECKLIST_ATTRIBUTE]) {
+    // Another `[list: …]`, such as `[list: groceries]`, has no suggestions.
+    if (name === CHECKLIST_ATTRIBUTE && !checklistValueAt(view.state, attributeAround(view.state, pos, name)?.value.to ?? pos)) continue;
     const found = attributeAround(view.state, pos, name);
     if (!found) continue;
     if (pos === found.from && event.clientX < (view.coordsAtPos(pos, 1)?.left ?? 0) - SLACK) continue;

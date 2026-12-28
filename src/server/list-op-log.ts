@@ -2,7 +2,7 @@
  * The list changes already made, by the id their client gave them (Requirements: 49), so a change
  * sent again (its answer lost, or queued offline and sent from two tabs) is answered as made
  * rather than made twice. Changes are also written so that making them twice does nothing more
- * (list-block.ts); the ids cover the rest: a second `remove` of one of two items with the same
+ * (checklist.ts); the ids cover the rest: a second `remove` of one of two items with the same
  * text, which would otherwise take the other one.
  *
  * Kept in `/data/.list-ops.json` (`{ "id": time in ms }`), read once, written after each run of

@@ -31,7 +31,7 @@ import { fillWidgets } from "./widget-view";
 import { searchesTasks } from "../shared/query";
 import { MAX_COLUMNS, widgetBlock, WIDGET_SETTINGS, writeInfo, type SettingSpec } from "../shared/widgets";
 
-/** The widgets the dialog builds: a list block's body is its items, written in the note. */
+/** The widgets the dialog builds. */
 export const DIALOG_KINDS = ["query", "tags"] as const;
 export type DialogKind = (typeof DIALOG_KINDS)[number];
 

@@ -27,7 +27,7 @@ import {
 import { readSettings } from "./settings";
 import { entryDate } from "../shared/journal";
 import { localDate } from "../shared/values";
-import { readListOp } from "../shared/list-block";
+import { readListOp } from "../shared/checklist";
 
 /** A note in the listing. `path` is relative to the notes folder, with `/` and without `.md`. */
 export interface NoteEntry {
@@ -93,7 +93,7 @@ export const MAX_CONTENTS_PATHS = 200;
 /** The most list changes sent at once (POST /api/note/list with `ops`). */
 const MAX_LIST_CHANGES = 500;
 
-/** A list change sent by a client (`{block, fence?, id?, op, …}`), checked; null when it is not one. */
+/** A list change sent by a client (`{block, head?, id?, op, …}`), checked; null when it is not one. */
 function readListChange(body: unknown): ListChange | null {
   const op = readListOp(body);
   if (!op) return null;
@@ -101,8 +101,8 @@ function readListChange(body: unknown): ListChange | null {
   const block = b.block;
   if (typeof block !== "number" || !Number.isSafeInteger(block) || block < 0) return null;
   if (b.id !== undefined && !isListOpId(b.id)) return null;
-  if (b.fence !== undefined && (typeof b.fence !== "string" || b.fence.length > 1000)) return null;
-  return { block, op, ...(b.id !== undefined ? { id: b.id as string } : {}), ...(b.fence !== undefined ? { fence: b.fence as string } : {}) };
+  if (b.head !== undefined && typeof b.head !== "string") return null;
+  return { block, op, ...(b.id !== undefined ? { id: b.id as string } : {}), ...(b.head !== undefined ? { head: b.head as string } : {}) };
 }
 
 /**
@@ -359,16 +359,17 @@ export function notesRoutes(store: NoteStore, sharedFolders: () => Promise<strin
   });
 
   /**
-   * Changes list blocks in a note from view mode (Requirements: 49): `POST /api/note/list?path=…`
-   * with one change, `{block, fence?, id?, edit?, op, …}` (list-block.ts, ListOp: `add` with
-   * `text`; `check`, `uncheck`, `remove` with `item` and `text`; `edit` with those and `newText`;
+   * Changes checklists in a note from view mode (Requirements: 49): `POST /api/note/list?path=…`
+   * with one change, `{block, head?, id?, edit?, op, …}` (checklist.ts, ListOp: `add` with
+   * `text`; `check`, `uncheck`, `remove` with `item` and `text`, the first two with `sub` and `subText` for
+   * a box nested in the item; `edit` with those and `newText`;
    * `move`; `clear` and `reset` with `seen`; `restore` with `items`), or several in order,
-   * `{edit?, ops: [{block, fence?, id, op, …}, …]}`: the changes queued on a device (list-outbox.ts).
+   * `{edit?, ops: [{block, head?, id, op, …}, …]}`: the changes queued on a device (list-outbox.ts).
    * No version: each change is made on the note as it is (NoteStore.editLists); one with an `id`
    * made before is not made again. One change answers the note's content and version after it,
    * and `removed` (for Undo), `existing`, `gone` or `duplicate`; several answer the note and
    * `results`, each change's `id` and `status` (`applied`, `duplicate`, `gone`, `not_found`).
-   * 404 without such a note (or, for one change, block).
+   * 404 without such a note (or, for one change, checklist).
    */
   r.post("/note/list", async (c) => {
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
@@ -380,7 +381,7 @@ export function notesRoutes(store: NoteStore, sharedFolders: () => Promise<strin
     }
     const change = readListChange(body);
     if (!change) return c.json({ error: "invalid_request" }, 400);
-    const changed = await store.editList(c.req.query("path") ?? "", change.block, change.op, sourceOf(c, body?.edit), { id: change.id, fence: change.fence });
+    const changed = await store.editList(c.req.query("path") ?? "", change.block, change.op, sourceOf(c, body?.edit), { id: change.id, head: change.head });
     return changed.ok ? answer(c, changed) : refuse(c, changed);
   });
 

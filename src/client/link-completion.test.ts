@@ -51,8 +51,6 @@ describe("where links are suggested", () => {
     expect(at("`[[Wel‸`")).toBe(null);
     expect(at("```\n[[Wel‸\n```")).toBe(null);
     // But in a list block, whose items hold links, not embeds.
-    expect(at("```list\n* [ ] See [[Wel‸\n```")).toBe("Wel");
-    expect(at("```list\n* [ ] ![[Wel‸\n```")).toBe(null);
     expect(at("```listing\n[[Wel‸\n```")).toBe(null);
     expect(at("    [[Wel‸")).toBe(null);
   });
@@ -138,7 +136,6 @@ describe("headings after #", () => {
     expect(heading("See [[Garden plan#Be‸ds]] now")).toMatchObject({ target: "Garden plan", typed: "Be", closed: true });
     expect(heading("[[Garden plan#Beds‸|the beds]]")).toMatchObject({ closed: true });
     expect(heading("![[Garden plan#Be‸")).toMatchObject({ target: "Garden plan", typed: "Be" });
-    expect(heading("```list\n* ![[Garden plan#‸\n```")).toBe(null);
     expect(heading("\\[[#‸")).toBe(null);
     expect(heading("`[[#‸`")).toBe(null);
     expect(heading("[[Garden plan|text#‸")).toBe(null);

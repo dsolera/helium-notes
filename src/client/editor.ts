@@ -10,6 +10,7 @@
 import { type CompletionContext, autocompletion, startCompletion } from "@codemirror/autocomplete";
 import { taskCompletion } from "./task-completion";
 import { dueCompletion } from "./due-completion";
+import { checklistCompletion, toggleChecklist } from "./checklist-completion";
 import { repeatCompletion } from "./repeat-completion";
 import { configureWidget, insertWidget, widgetCompletion, widgetMistakesPlugin } from "./widget-completion";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore, indentWithTab, moveLineDown, moveLineUp, redo, redoDepth, simplifySelection, undo, undoDepth } from "@codemirror/commands";
@@ -90,6 +91,7 @@ export type EditorAction =
   | "code"
   | "codeblock"
   | "widget"
+  | "checklist"
   | "icon"
   | "help"
   | "find"
@@ -545,7 +547,8 @@ export function createEditor(
         // After #, the tags of every note, most used first (tag-completion.ts). After [[ or ![[,
         // the notes and files, and after [[# or [[Note#, that note's headings (link-completion.ts). After a list marker and [, the task boxes
         // (task-completion.ts). In a [due: …] value, dates (due-completion.ts); in [repeat: …],
-        // the rules, and a dialog for others (repeat-completion.ts). On a fenced block's opening
+        // the rules, and a dialog for others (repeat-completion.ts); in [list: …], a checklist and its
+        // options (checklist-completion.ts). On a fenced block's opening
         // line, the widgets and their settings (widget-completion.ts). After icon:, the icons
         // (icon-completion.ts).
         autocompletion({
@@ -554,6 +557,7 @@ export function createEditor(
             taskCompletion,
             (context) => dueCompletion(context),
             repeatCompletion,
+            checklistCompletion,
             widgetCompletion(options.path ?? ""),
             tagCompletion(() => api<{ tags: TagCount[] }>("GET", "/api/tags").then((r) => r.tags)),
             iconCompletion(),
@@ -752,6 +756,7 @@ export function createEditor(
           numbers: (s: EditorState) => toggleList(s, "number"),
           code: (s: EditorState) => toggleWrap(s, "`"),
           codeblock: insertCodeBlock,
+          checklist: toggleChecklist,
           table: insertTable,
           rowAbove: (s: EditorState) => addRow(s, false),
           rowBelow: (s: EditorState) => addRow(s, true),

@@ -32,7 +32,6 @@ test("the search box's terms, tags and values, in open and closed links", async 
   expect(await offered("See [[?is:op‸")).toEqual({ labels: ["is:open"], replaces: "is:op" });
   expect(await offered("See [[?is:open #ga‸]] later")).toEqual({ labels: ["#garden"], replaces: "#ga" });
   expect(await offered("[[?links-to:Gar‸|text]]")).toEqual({ labels: ["links-to:Garden plan"], replaces: "links-to:Gar" });
-  expect((await offered("```list\n* [[?is:op‸\n```"))?.labels).toEqual(["is:open"]);
 });
 
 test("not elsewhere: another link, its text, code, escaped", () => {

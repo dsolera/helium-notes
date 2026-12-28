@@ -1,88 +1,89 @@
 /**
- * List blocks in view mode (Requirements: 49): the placeholder the renderer leaves for a
- * ```list block (markdown.ts) drawn as a list to use without the editor: tick and untick an item
- * with its box (it moves under the open ones at once), edit one's text by tapping it (a link in it
- * opens instead), remove one with ×, add one in the field under the list,
- * remove every ticked item or untick them all. Each change goes to the note view (`onListOp`),
- * which applies it to the note at once and sends it to the server (note-view.ts).
+ * Checklists in view mode (Requirements: 49): the lists after a `[list: checklist]` marker, as the
+ * renderer drew them (markdown.ts), turned into a list to use without the editor: tick and untick
+ * an item with its box (it moves under the open ones at once), edit one's text by tapping it (a
+ * link in it opens instead), remove one with ×, add one in the field under the list, remove every
+ * ticked item or untick them all. Each change goes to the note view (`onListOp`), which applies it
+ * to the note at once and sends it to the server (note-view.ts).
  *
  * Offline too, in the copy kept on this device (offline-note-view.ts): the changes wait on the
  * device until they can be sent (list-outbox.ts), and the list says how many are waiting. Read
- * only (boxes disabled, no field, no buttons) in the kept copy shown while the server is asked, in
- * the Widget dialog's preview, and for a block not at the top of the note (in a quote or a list
- * item: no `data-block`).
+ * only (boxes disabled, no field, no buttons) in the kept copy shown while the server is asked, and
+ * in a note embedded in another (no `data-block`).
  */
 import { own } from "./embed-scope";
 import { t } from "../shared/i18n";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { showToast } from "./toast";
-import { cleanItemText, listBlocks, MAX_ITEM_LENGTH, parseListItems, parseListSettings, plainItemText, shownOrder, type ListItem, type ListOp, type ListOpResult } from "../shared/list-block";
-import type { Parser } from "../shared/markdown-parse";
-import { createItemRenderer } from "./markdown";
+import { cleanItemText, DONE_FOLD_MIN, MAX_ITEM_LENGTH, parseChecklistOptions, plainItemText, shownOrder, type ListItem, type ListOp, type ListOpResult } from "../shared/checklist";
 import { listOpsWaiting } from "./list-outbox";
-import { DONE_FOLD_MIN } from "../shared/widgets";
 
 export interface ListViewOptions {
-  /** The note the list is in: its folds opened are remembered by note and block. */
+  /** The note the list is in: its folds opened are remembered by note and checklist. */
   path: string;
-  offline?: boolean;
   keptOnly?: boolean;
-  preview?: boolean;
   /**
-   * Applies a change to the list block numbered `block` in the note shown, and draws it; null
+   * Applies a change to the checklist numbered `block` in the note shown, and draws it; null
    * when it cannot be made now. Without it, lists are read only.
    */
   onListOp?: (el: HTMLElement, block: number, op: ListOp) => ListOpResult | null;
-  /** The notes and other files there are, for the links in items (those to a missing note look so). */
-  targets?: () => { notes: readonly string[]; files: readonly string[] };
-  /** A list whose settings cannot be read: the error's place, as for other widgets. */
-  onError: (el: HTMLElement, kind: string, error: string) => void;
-  /** Its title: a heading one level below the one above (widget-view.ts). */
-  title: (el: HTMLElement, text: string) => HTMLElement;
 }
 
-let renderItem: ReturnType<typeof createItemRenderer> | null = null;
+/** An item as the renderer drew it: the text of its first paragraph, and what is under it (sub-items, more text), if anything. */
+interface DrawnItem extends ListItem {
+  line: string;
+  inner: HTMLElement;
+  more: HTMLElement | null;
+}
 
-/**
- * An item's text as shown: its inline Markdown (bold, italic, struck, code, highlight, links)
- * drawn, the rest as text (createItemRenderer: its output is only those tags).
- */
-function itemText(text: string, options: ListViewOptions): HTMLSpanElement {
-  renderItem ??= createItemRenderer();
-  // In a span of its own: the item's box is a flex row, where spaces between the text and a
-  // formatted word would be lost.
-  const inner = h("span", {});
-  inner.innerHTML = renderItem(text, { path: options.path, ...(options.targets?.() ?? { notes: [], files: [] }) });
-  // With a mouse, dragging a link moves its item, not the link.
-  for (const link of inner.querySelectorAll("a")) link.draggable = false;
-  return h("span", { class: "task-text list-text", "data-text": text }, inner);
+/** Each checklist's items, their elements moved into the new rows at each drawing. */
+const drawnItems = new WeakMap<HTMLElement, DrawnItem[]>();
+
+/** What ends an item's own text, when it is not in a paragraph (a list without blank lines in its items). */
+const BLOCKS = new Set(["UL", "OL", "P", "PRE", "DIV", "TABLE", "BLOCKQUOTE", "SECTION", "DETAILS", "HR", "H1", "H2", "H3", "H4", "H5", "H6"]);
+
+/** Takes the items out of a checklist as the renderer drew it. */
+function readItems(el: HTMLElement): DrawnItem[] {
+  return [...el.querySelectorAll<HTMLElement>(":scope > ul > li[data-item]")].map((li) => {
+    // In a span of its own: the item's text is a flex row, where spaces between the text and a
+    // formatted word would be lost.
+    const inner = h("span", {});
+    const first = li.firstElementChild;
+    if (first?.tagName === "P" && !first.previousSibling?.textContent?.trim()) {
+      inner.append(...first.childNodes);
+      first.remove();
+    } else {
+      while (li.firstChild && !BLOCKS.has((li.firstChild as Element).tagName)) inner.append(li.firstChild);
+    }
+    // With a mouse, dragging a link or a picture moves its item, not the link.
+    for (const child of inner.querySelectorAll<HTMLElement>("a, img")) child.draggable = false;
+    const more = li.firstElementChild ? h("div", { class: "list-more" }, ...li.childNodes) : null;
+    return { text: li.dataset.text ?? "", checked: li.dataset.checked !== undefined, line: li.dataset.line ?? "", inner, more };
+  });
 }
 
 /** The ticked items folded under their count that the reader opened, by note and block. */
 const openFolds = new Set<string>();
 
 /**
- * Draws a list block in its placeholder, from its settings (`data-info`) and body
- * (`data-query`). Drawn again after each change: the add field, made once, stays where it is, so
- * it keeps the focus and the keyboard stays open while items are added one after the other. The
- * field sits under the open items, the ticked ones below it.
+ * Draws a checklist in the renderer's box, from its options (`data-options`) and items. Drawn
+ * again after each change: the add field, made once, stays where it is, so it keeps the focus and
+ * the keyboard stays open while items are added one after the other. The field sits under the open
+ * items, the ticked ones below it.
  */
 export function drawList(el: HTMLElement, options: ListViewOptions): void {
-  const parsed = parseListSettings(el.dataset.info ?? "");
-  if ("error" in parsed) {
-    options.onError(el, t("help.lists"), parsed.error);
-    return;
-  }
-  const settings = parsed.settings;
-  const items = parseListItems(el.dataset.query ?? "");
+  const { settings, error } = parseChecklistOptions(el.dataset.options ?? "");
+  let items = drawnItems.get(el)!;
+  if (!items) drawnItems.set(el, (items = readItems(el)));
   const block = el.dataset.block === undefined ? null : Number(el.dataset.block);
-  const live = block !== null && !!options.onListOp && !options.keptOnly && !options.preview;
+  const live = block !== null && !!options.onListOp && !options.keptOnly;
   const change = (op: ListOp) => (live ? options.onListOp!(el, block, op) : null);
   const foldKey = `${options.path}#${block ?? el.dataset.line}`;
   // Items keep the order written unless sorted by name: only then can they be moved.
   const movable = live && settings.sort === null;
   if (movable) enableMoving(el, items, change);
+  tickSubItems(el, items, change);
 
   const row = (i: number) => {
     const item = items[i]!;
@@ -119,14 +120,15 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
         "×",
       );
     // Only the box ticks (its label a 44px square around it); the text is edited where it is.
-    const text = itemText(item.text, options);
+    const text = h("span", { class: "task-text list-text", "data-text": item.text }, item.inner);
+    for (const sub of item.more?.querySelectorAll<HTMLInputElement>(".list-sub") ?? []) sub.disabled = !live || sub.dataset.sub === undefined;
     if (live) {
       // A button cannot hold links: with some, a group that Enter edits.
       text.setAttribute("role", text.querySelector("a") ? "group" : "button");
       text.tabIndex = 0;
       text.setAttribute("aria-label", t("list.editItem", { text: name }));
       text.addEventListener("click", (e) => {
-        if ((e.target as Element).closest("a")) return;
+        if ((e.target as Element).closest("a, img, button")) return;
         editItem(text, item, (newText) => change({ op: "edit", item: i, text: item.text, newText }));
       });
       text.addEventListener("keydown", (e) => {
@@ -135,13 +137,13 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
         text.click();
       });
     }
-    return h("li", { class: item.checked ? "list-item done" : "list-item", "data-item": String(i) }, h("label", { class: "widget-box", title: item.checked ? t("list.untick") : t("list.tick") }, box), text, remove);
+    return h("li", { class: item.checked ? "list-item done" : "list-item", "data-item": String(i), "data-line": item.line }, h("label", { class: "widget-box", title: item.checked ? t("list.untick") : t("list.tick") }, box), h("div", { class: "list-main" }, text, item.more), remove);
   };
 
   const { open, done } = shownOrder(items, settings.sort);
   const seenDone = () => done.map((i) => ({ item: i, text: items[i]!.text }));
   const head: HTMLElement[] = [];
-  if (settings.title) head.push(options.title(el, settings.title));
+  if (error) head.push(h("p", { class: "widget-status error" }, error));
   if (!items.length) head.push(h("p", { class: "widget-status muted" }, t("list.empty")));
   if (open.length) head.push(h("ul", { class: "widget-list list-items" }, ...open.map(row)));
 
@@ -189,26 +191,52 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
 }
 
 /**
- * A list block drawn again after a change to the note's text (`before` to `after`), in place
- * (`draw`), and the source lines of what follows it in the note moved by the lines it gained or
- * lost, so ticking a task below it, or a link to a line, still finds the right line. False when
- * the block is not in the new text: the note is to be drawn again whole.
+ * A checklist drawn again after a change to the note's text (`before` to `after`), in place
+ * (`draw`): its items taken from the note rendered anew (`html`), and the source lines of what
+ * follows it in the note moved by the lines it gained or lost, so ticking a task below it, or a
+ * link to a line, still finds the right line. False when it is not in the new text: the note is to
+ * be drawn again whole.
  */
-export function redrawListBlock(el: HTMLElement, md: Parser, block: number, before: string, after: string, draw: () => void): boolean {
-  const token = listBlocks(md.parse(after, {}))[block];
-  if (!token) return false;
-  el.dataset.query = token.content;
+export function redrawChecklist(el: HTMLElement, block: number, before: string, after: string, html: string, draw: () => void): boolean {
+  // A template is inert: nothing in the rest of the note is loaded.
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const fresh = template.content.querySelector<HTMLElement>(`.list-widget[data-block="${block}"]`);
+  if (!fresh) return false;
   const delta = after.split("\n").length - before.split("\n").length;
   const from = Number(el.dataset.line);
   const article = el.closest("article");
   if (delta && article) {
     for (const node of own(article, "[data-line]")) {
       const line = Number(node.dataset.line);
-      if (Number.isInteger(line) && line > from) node.dataset.line = String(line + delta);
+      if (Number.isInteger(line) && line > from && !el.contains(node)) node.dataset.line = String(line + delta);
     }
   }
+  el.dataset.line = fresh.dataset.line;
+  drawnItems.set(el, readItems(fresh));
   draw();
   return true;
+}
+
+/** The checklists listening to the boxes nested in their items, with what those act on now. */
+const subItems = new WeakMap<HTMLElement, { items: ListItem[]; change: (op: ListOp) => ListOpResult | null }>();
+
+/** Ticking a box nested in an item: changes that box alone, where it is; the item does not move. */
+function tickSubItems(el: HTMLElement, items: ListItem[], change: (op: ListOp) => ListOpResult | null): void {
+  const known = subItems.has(el);
+  subItems.set(el, { items, change });
+  if (known) return;
+  el.addEventListener("change", (e) => {
+    const box = e.target;
+    if (!(box instanceof HTMLInputElement) || !box.classList.contains("list-sub")) return;
+    // Not a task of the note's (note-view.ts, toggleTask).
+    e.stopPropagation();
+    const { items, change } = subItems.get(el)!;
+    const item = Number(box.closest<HTMLElement>(".list-item")?.dataset.item);
+    const sub = box.dataset.sub;
+    const made = items[item] && sub !== undefined && change({ op: box.checked ? "check" : "uncheck", item, text: items[item].text, sub: Number(sub), subText: box.dataset.text ?? "" });
+    if (!made) box.checked = !box.checked;
+  });
 }
 
 /** The field under the open items: Enter (or +) adds what is typed, and the field stays ready for the next. */
@@ -253,6 +281,8 @@ function focusItem(el: HTMLElement, text: string): void {
  * is drawn again with it), Escape puts the item back as it was; emptied, nothing changes.
  */
 function editItem(text: HTMLElement, item: ListItem, save: (newText: string) => ListOpResult | null): void {
+  // One longer than what can be added (written in the editor) may stay as long as it is.
+  const maxLength = Math.max(MAX_ITEM_LENGTH, item.text.length);
   const input = h("input", {
     type: "text",
     class: "list-edit-input",
@@ -261,14 +291,14 @@ function editItem(text: HTMLElement, item: ListItem, save: (newText: string) => 
     autocomplete: "off",
     autocapitalize: "sentences",
     enterkeyhint: "done",
-    maxlength: String(MAX_ITEM_LENGTH),
+    maxlength: String(maxLength),
   });
   let done = false;
   /** Left by a key, the focus goes back to the item; left by tapping elsewhere, it stays there. */
   const finish = (keep: boolean, byKey: boolean) => {
     if (done) return;
     done = true;
-    const newText = cleanItemText(input.value);
+    const newText = cleanItemText(input.value, maxLength);
     if (keep && newText && newText !== item.text && save(newText)) return;
     input.replaceWith(text);
     if (byKey) text.focus();
@@ -298,7 +328,7 @@ const MOUSE_SLOP_PX = 5;
 const EDGE_PX = 72;
 const SCROLL_PX = 12;
 
-/** The list block element whose pointer listeners are set, with the items they currently act on. */
+/** The checklist elements whose pointer listeners are set, with the items they currently act on. */
 const moving = new WeakMap<HTMLElement, { items: ListItem[]; change: (op: ListOp) => ListOpResult | null }>();
 
 /**
@@ -306,7 +336,7 @@ const moving = new WeakMap<HTMLElement, { items: ListItem[]; change: (op: ListOp
  * a touch screen, a press and a drag with a mouse (a click still ticks). While dragged, the item
  * moves among the others as the pointer passes their middle; dropped, its line moves in the file
  * (`move`, just before the next item in the group, or after the last). The page scrolls near the
- * screen's edges. Set once per block element; the items are updated at each drawing.
+ * screen's edges. Set once per checklist; the items are updated at each drawing.
  */
 function enableMoving(el: HTMLElement, items: ListItem[], change: (op: ListOp) => ListOpResult | null): void {
   const known = moving.get(el);

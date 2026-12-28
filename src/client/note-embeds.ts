@@ -3,7 +3,7 @@
  * placeholder the renderer leaves for `![[Note]]` or `![[Note#Heading]]` alone on its line
  * (markdown.ts) gets that note's text, or that section's, under a link to it.
  *
- * - Read only: its tasks and list blocks are changed in the note itself, a tap on the title away.
+ * - Read only: its tasks and checklists are changed in the note itself, a tap on the title away.
  * - Drawn at once from the copy kept on this device (offline-notes.ts), then as the server has it,
  *   again only when it changed; offline, from the copy alone.
  * - An embedded note may embed others, EMBED_DEPTH levels deep; one already open around it (a
@@ -23,7 +23,7 @@ import { hasMath } from "./math-switch";
 import { decorateNote } from "./note-decorate";
 import { keepNote, keptNote, keptNoteNow } from "./offline-notes";
 import { keptWidgetsLoaded, loadKeptWidgets } from "./widget-cache";
-import { fillWidgets } from "./widget-view";
+import { drawListWidget, fillWidgets, type WidgetOptions } from "./widget-view";
 
 /** The most embedded notes one page draws: a few notes embedding many others add up quickly. */
 const MAX_EMBEDS = 50;
@@ -135,12 +135,21 @@ function draw(el: HTMLElement, source: Source, options: EmbedOptions, round: Rou
   fillInside(body, path, options, round);
 }
 
+/** A checklist of the note on the page drawn again after a change to it, with what its items hold: icons, math, widgets, notes. */
+export function drawChecklistAgain(el: HTMLElement, options: WidgetOptions, embeds: EmbedOptions): void {
+  drawListWidget(el, options);
+  // `embedded`: the results kept of the note's other widgets stay.
+  fillWidgets(el, { ...options, embedded: true });
+  decorateNote(el);
+  fillEmbeds(el, embeds);
+}
+
 /** The note's text each embed shows: the same text is not drawn again. */
 const shownText = new WeakMap<HTMLElement, string>();
 
 function fillInside(body: HTMLElement, path: string, options: EmbedOptions, round: Round): void {
-  const { offline, keptOnly, onNoteChanged, targets } = options;
-  fillWidgets(body, { path, targets, onNoteChanged, offline, keptOnly, embedded: true });
+  const { offline, keptOnly, onNoteChanged } = options;
+  fillWidgets(body, { path, onNoteChanged, offline, keptOnly, embedded: true });
   fillAll(body, { ...options, chain: [...options.chain, path] }, round);
 }
 

@@ -54,9 +54,8 @@ describe("where the dialog writes", () => {
   });
 
   test("no notes embedded in a table or a block, no images in a list block", () => {
-    expect(linkPlace(stateOf("| a |\n| - |\n| ‸ |"))).toMatchObject({ table: true, blocks: false, images: true });
-    expect(linkPlace(stateOf("```list\n* [ ] ‸x\n```"))).toMatchObject({ blocks: false, images: false });
-    expect(linkPlace(stateOf("* item ‸"))).toMatchObject({ table: false, blocks: true, images: true });
+    expect(linkPlace(stateOf("| a |\n| - |\n| ‸ |"))).toMatchObject({ table: true, blocks: false });
+    expect(linkPlace(stateOf("* item ‸"))).toMatchObject({ table: false, blocks: true });
   });
 });
 

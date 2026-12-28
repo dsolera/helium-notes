@@ -5,7 +5,7 @@ import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage, NetworkError } from "./api";
 import { own } from "./embed-scope";
 import { decorateNote } from "./note-decorate";
-import { fillEmbeds, type EmbedOptions } from "./note-embeds";
+import { drawChecklistAgain, fillEmbeds, type EmbedOptions } from "./note-embeds";
 import { messageBanner } from "./banner";
 import { enableWhenChanged, field, h } from "./dom";
 import { foldChevron } from "./fold";
@@ -37,13 +37,13 @@ import { setTask } from "./tasks";
 import { localDate } from "../shared/values";
 import { articleSource, createToc, editorSource, headingAt, scrollToHeading, type Toc } from "./toc";
 import { drawListWidget, fillWidgets } from "./widget-view";
-import { redrawListBlock } from "./list-view";
+import { redrawChecklist } from "./list-view";
 import { clearSavedTick, showSavedTick } from "./saved-tick";
 import { createNumbered, editingNotes, onDraftsSent, sendDrafts } from "./draft-sync";
 import { EditEntry } from "./edit-entry";
 import { lockNote, notesEdited } from "./edit-lock";
 import { listOpsWaiting, loadListOutbox, onListQueue, onListSync, onListWaiting, queuedListOps, queueListOp, whenListOpsSent, withQueuedListOps, type ListSync } from "./list-outbox";
-import { applyListOp, type ListOp, type ListOpResult } from "../shared/list-block";
+import { applyListOp, type ListOp, type ListOpResult } from "../shared/checklist";
 import { createParser, type Parser } from "../shared/markdown-parse";
 import { keptWidgetsLoaded, loadKeptWidgets } from "./widget-cache";
 import { locate, type Locating } from "./geolocation";
@@ -117,18 +117,12 @@ export function countWords(text: string): number {
 
 /**
  * The words of a rendered note, for its size in the footer: its text without query widgets'
- * results and embedded notes (other notes' words) or formulas' source; a list block by its items.
+ * results and embedded notes (other notes' words) or formulas' source.
  */
 function noteWords(article: HTMLElement): number {
   const copy = article.cloneNode(true) as HTMLElement;
-  let words = 0;
-  for (const widget of copy.querySelectorAll<HTMLElement>(".widget")) {
-    // Its items' source, without their boxes (`- [x]`).
-    if (widget.classList.contains("list-widget")) words += countWords((widget.dataset.query ?? "").replace(/^\s*[-*+]\s+\[.\]/gm, ""));
-    widget.remove();
-  }
-  copy.querySelectorAll(".note-embed, .math-inline, .math-display").forEach((m) => m.remove());
-  return words + countWords(copy.textContent ?? "");
+  copy.querySelectorAll(".widget:not(.list-widget), .note-embed, .math-inline, .math-display").forEach((m) => m.remove());
+  return countWords(copy.textContent ?? "");
 }
 
 const PREVIOUS_ICON =
@@ -651,6 +645,11 @@ export function noteView(path: string, ctx: ViewContext): View {
     body.querySelector(".note-footer")?.replaceWith(noteFooter(true));
   }
 
+  function html(content: string): string {
+    render ??= createRenderer();
+    return render(content, { path, notes, files: filePaths, embeddedIn: [path] });
+  }
+
   /**
    * View mode. `kept`: the copy kept on this device, while the server is asked (drawKept): read
    * only, its widgets' last results without fetching, no backlinks yet.
@@ -658,10 +657,9 @@ export function noteView(path: string, ctx: ViewContext): View {
   function showView(kept = false): void {
     if (kept) action.hidden = true;
     else setAction("edit");
-    render ??= createRenderer();
     const article = h("article", { class: "markdown" });
     // Safe: the renderer escapes all text and drops raw HTML from the note (markdown.ts).
-    article.innerHTML = render(note!.content, { path, notes, files: filePaths, embeddedIn: [path] });
+    article.innerHTML = html(note!.content);
     article.addEventListener("change", (event) => {
       const box = event.target;
       if (box instanceof HTMLInputElement && box.classList.contains("task-checkbox")) void toggleTask(article, box);
@@ -1275,7 +1273,6 @@ export function noteView(path: string, ctx: ViewContext): View {
   let resumeAt: { line: number; column: number } | null = null;
   const widgetOptions = {
     path,
-    targets: () => ({ notes, files: filePaths }),
     onNoteChanged: (changed: string) => noteChanged(changed),
     onFix: (line: number) => {
       // As tapping Edit: only in view mode, once the note is loaded (not its kept copy alone).
@@ -1287,7 +1284,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   };
 
   /** The notes embedded in this one, in view mode (note-embeds.ts). */
-  const embedOptions: EmbedOptions = { chain: [path], targets: widgetOptions.targets, onNoteChanged: (changed) => noteChanged(changed) };
+  const embedOptions: EmbedOptions = { chain: [path], targets: () => ({ notes, files: filePaths }), onNoteChanged: (changed) => noteChanged(changed) };
 
   /** A task was ticked in a widget: this note, or one embedded in it, is shown as saved. */
   function noteChanged(changed: string): void {
@@ -1297,10 +1294,10 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   /**
-   * A change to a list block from view mode (Requirements: 49): made at once on the note shown,
+   * A change to a checklist from view mode (Requirements: 49): made at once on the note shown,
    * the list drawn again in place (a ticked item moves at once; the add field keeps the focus),
    * then kept on this device and sent (list-outbox.ts), which the server makes on the file as it
-   * is then (list-block.ts). Offline, it waits on the device; once sent, the note is drawn as the
+   * is then (checklist.ts). Offline, it waits on the device; once sent, the note is drawn as the
    * server has it (listSynced). Null (nothing done) while editing or before the server has
    * answered for the note.
    */
@@ -1308,8 +1305,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (!note || editor || closed || provisional !== null) return null;
     listParser ??= createParser();
     const before = note.content;
-    const fence = el.dataset.info ?? "";
-    const result = applyListOp(listParser, before, block, op, fence);
+    const head = el.dataset.head ?? "";
+    const result = applyListOp(listParser, before, block, op, head);
     if (!result.ok) {
       void reloadNote();
       return null;
@@ -1317,8 +1314,9 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (result.content === before) return result;
     note = { ...note, content: result.content };
     // Queued first (at once, in memory), so the list drawn counts it among the changes waiting.
-    void queueListOp(path, block, fence, op);
-    if (!redrawListBlock(el, listParser, block, before, result.content, () => drawListWidget(el, widgetOptions))) redraw();
+    void queueListOp(path, block, head, op);
+    const drawn = redrawChecklist(el, block, before, result.content, html(result.content), () => drawChecklistAgain(el, widgetOptions, embedOptions));
+    if (!drawn) redraw();
     return result;
   }
 
@@ -1340,7 +1338,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     else redrawLists();
   }
 
-  /** The list blocks drawn again where they are (their count of changes waiting), the add field keeping the focus. */
+  /** The checklists drawn again where they are (their count of changes waiting), the add field keeping the focus. */
   function redrawLists(): void {
     if (closed || editor || provisional !== null) return;
     for (const el of body.querySelectorAll<HTMLElement>(".list-widget[data-block]")) drawListWidget(el, widgetOptions);

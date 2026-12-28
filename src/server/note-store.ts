@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, realpath, rm, rmdir, stat, utimes } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createParser, extractNote } from "../shared/markdown-parse";
-import { applyListOp, type ListOp, type RemovedItem } from "../shared/list-block";
+import { applyListOp, type ListOp, type RemovedItem } from "../shared/checklist";
 import { HOME_PATH } from "../shared/home";
 import { entryDate } from "../shared/journal";
 import { attachmentsFolderOf, noteFolder, noteName, noteNameAllowed } from "../shared/links";
@@ -50,16 +50,16 @@ export type Failure<E extends string = string, Extra = {}> = { ok: false; error:
 export type StorageFull = Failure<"storage_full", { used: number; limit: number }>;
 
 /** A version check that failed: the note as it is now (null when there is none), so nothing is lost. */
-/** A change to a list block (editLists): its id, if the client gave one, and the block's opening line as seen. */
+/** A change to a checklist (editLists): its id, if the client gave one, its number, and its marker's line as seen. */
 export interface ListChange {
   id?: string;
   block: number;
-  /** The block's opening line's info, as the client saw it: finds it if blocks were added above. */
-  fence?: string;
+  /** The line of its marker, as the client saw it: finds it if checklists were added above. */
+  head?: string;
   op: ListOp;
 }
 
-/** What became of a change to a list block (editLists). */
+/** What became of a change to a checklist (editLists). */
 export interface ListChangeResult {
   id?: string;
   status: "applied" | "duplicate" | "gone" | "not_found";
@@ -303,19 +303,19 @@ export class NoteStore {
   }
 
   /**
-   * Changes a list block in a note (Requirements: 49): `block` numbers the note's list blocks at
-   * the top (list-block.ts, listBlocks), `op` the change, made on the file as it is now, in the
+   * Changes a checklist in a note (Requirements: 49): `block` numbers the note's checklists
+   * (checklist.ts), `op` the change, made on the file as it is now, in the
    * write queue, so it needs no version (editLists, with one change). Answers the note as it is
    * then (with the change), its version, what was removed (for Undo), `existing` for an item
    * added that was there, `gone` for an item named that is not there any more (nothing changed);
-   * `not_found` for no such note or block.
+   * `not_found` for no such note or checklist.
    */
   async editList(
     rawPath: string,
     block: number,
     op: ListOp,
     source: Source = UNKNOWN_SOURCE,
-    options: { id?: string; fence?: string } = {},
+    options: { id?: string; head?: string } = {},
   ): Promise<
     | { ok: true; path: string; content: string; version: string; modified: number; removed?: RemovedItem[]; existing?: boolean; gone?: boolean; duplicate?: boolean }
     | Failure<"not_found" | "too_large">
@@ -329,10 +329,10 @@ export class NoteStore {
   }
 
   /**
-   * Several changes to a note's list blocks, made in order on the file as it is, in one turn of
+   * Several changes to a note's checklists, made in order on the file as it is, in one turn of
    * the write queue: one write, one version in the history. A change with an `id` made before
    * (list-op-log.ts) is not made again (`duplicate`); the others are `applied`, `gone` (the item
-   * is not there any more: nothing changed) or `not_found` (no such block). The ids are
+   * is not there any more: nothing changed) or `not_found` (no such checklist). The ids are
    * remembered once the note is written. `too_large` writes nothing.
    */
   async editLists(
@@ -355,7 +355,7 @@ export class NoteStore {
           continue;
         }
         if (change.id !== undefined) made.push(change.id);
-        const result = applyListOp(this.md, content, change.block, change.op, change.fence);
+        const result = applyListOp(this.md, content, change.block, change.op, change.head);
         if (!result.ok) {
           results.push({ ...(change.id !== undefined ? { id: change.id } : {}), status: "not_found" });
           continue;
@@ -377,7 +377,7 @@ export class NoteStore {
         await this.index.update(path, content).catch(() => {}); // The next re-scan catches up.
       }
       // After the note: a crash in between makes the changes again when sent again, which
-      // changes nothing more (list-block.ts). The note is written whatever happens here.
+      // changes nothing more (checklist.ts). The note is written whatever happens here.
       await this.listOps.record(made).catch((err) => this.log(`Lists: could not remember the changes made: ${err instanceof Error ? err.message : String(err)}`));
       const modified = (await this.mtime(file)) ?? Date.now();
       return { ok: true, path, content, version: noteVersion(content), modified, results } as const;

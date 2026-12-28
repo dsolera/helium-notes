@@ -1,12 +1,12 @@
 /**
  * Notes offline (Requirements: 34): a note kept on this device (offline-notes.ts), shown by the
- * note view when the server cannot be reached (note-view.ts, which also edits it), its list blocks
+ * note view when the server cannot be reached (note-view.ts, which also edits it), its checklists
  * changed in place, their changes waiting on the device until they can be sent (list-outbox.ts,
  * Requirements: 49), and the notes kept, for Search offline (search-view.ts).
  */
 import { t } from "../shared/i18n";
 import { decorateNote } from "./note-decorate";
-import { fillEmbeds } from "./note-embeds";
+import { drawChecklistAgain, fillEmbeds, type EmbedOptions } from "./note-embeds";
 import { changedWhen } from "./changed-when";
 import { messageBanner } from "./banner";
 import { h } from "./dom";
@@ -15,10 +15,10 @@ import { createRenderer } from "./markdown";
 import { keptIndex, keptNote, keptNotes } from "./offline-notes";
 import { drafts } from "./drafts";
 import { HOME_PATH } from "../shared/home";
-import { drawListWidget, fillWidgets, type WidgetOptions } from "./widget-view";
-import { redrawListBlock } from "./list-view";
+import { fillWidgets, type WidgetOptions } from "./widget-view";
+import { redrawChecklist } from "./list-view";
 import { loadListOutbox, queueListOp, withQueuedListOps } from "./list-outbox";
-import { applyListOp } from "../shared/list-block";
+import { applyListOp } from "../shared/checklist";
 import { createParser, type Parser } from "../shared/markdown-parse";
 import { loadKeptWidgets } from "./widget-cache";
 import { noteItem } from "./search-view";
@@ -58,31 +58,32 @@ export async function keptNoteBody(path: string, retry: () => void): Promise<HTM
   let content = withQueuedListOps(md, path, note.content);
   const article = h("article", { class: "markdown" });
   // Safe: the renderer escapes all text and drops raw HTML from the note (markdown.ts).
-  article.innerHTML = render(content, { path, notes: index.notes, files: index.files, embeddedIn: [path] });
+  const html = (text: string) => render!(text, { path, notes: index.notes, files: index.files, embeddedIn: [path] });
+  article.innerHTML = html(content);
   // Read only: ticking a task needs the server.
   for (const box of article.querySelectorAll<HTMLInputElement>(".task-checkbox")) box.disabled = true;
   // Widgets are answered by the server's index: their last results, read only, if any (widget-view.ts).
-  // List blocks change here, as online: each change kept on the device, to be sent later.
+  // Checklists change here, as online: each change kept on the device, to be sent later.
+  const embeds: EmbedOptions = { chain: [path], targets: () => index, onNoteChanged: () => {}, offline: true };
   const options: WidgetOptions = {
     path,
-    targets: () => index,
     onNoteChanged: () => {},
     offline: true,
     onListOp: (el, block, op) => {
       const before = content;
-      const fence = el.dataset.info ?? "";
-      const result = applyListOp(md, before, block, op, fence);
+      const head = el.dataset.head ?? "";
+      const result = applyListOp(md, before, block, op, head);
       if (!result.ok || result.content === before) return result.ok ? result : null;
       content = result.content;
       // Queued first (at once, in memory), so the list drawn counts it among the changes waiting.
-      void queueListOp(path, block, fence, op);
-      redrawListBlock(el, md, block, before, content, () => drawListWidget(el, options));
+      void queueListOp(path, block, head, op);
+      redrawChecklist(el, block, before, content, html(content), () => drawChecklistAgain(el, options, embeds));
       return result;
     },
   };
   fillWidgets(article, options);
   decorateNote(article);
-  fillEmbeds(article, { chain: [path], targets: () => index, onNoteChanged: () => {}, offline: true });
+  fillEmbeds(article, embeds);
   const body = h(
     "div",
     { class: "note offline-note" },

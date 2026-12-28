@@ -30,7 +30,6 @@ import { languagesFor } from "./code-languages";
 const KIND_DETAIL: Record<WidgetKind, () => string> = {
   query: () => t("widgetSuggest.query"),
   tags: () => t("widgetSuggest.tags"),
-  list: () => t("widgetSuggest.list"),
 };
 
 /** The parsed tree up to `pos`: the opening line just typed must be in it. */
@@ -141,8 +140,6 @@ function suggestions(context: CompletionContext, path: string): CompletionResult
   const kind = widgetKind(info);
   if (!kind) return null;
   const result = settingOptions(state, kind, tokens(state.sliceDoc(kindTo, open.infoTo), kindTo), pos, explicit);
-  // A list block has no dialog: its items are written in the note.
-  if (kind === "list") return result;
   // Configure… ends the list; alone, only when asked for (Ctrl+Space, a tap).
   if (!result && !explicit) return null;
   const configure: Completion = {
@@ -180,7 +177,7 @@ export function readWidget(state: EditorState, at: number): { draft: WidgetDraft
   if (!open) return null;
   const info = state.sliceDoc(open.infoFrom, open.infoTo);
   const kind = widgetKind(info);
-  if (!kind || kind === "list") return null;
+  if (!kind) return null;
   const first = state.doc.lineAt(open.block.from);
   let to = first.to;
   const body: string[] = [];
@@ -237,7 +234,7 @@ export function widgetBlockAt(state: EditorState, pos: number): number | null {
     if (node.name !== "FencedCode") continue;
     const open = opening(state, node);
     const kind = open && widgetKind(state.sliceDoc(open.infoFrom, open.infoTo));
-    if (!open || !kind || kind === "list") return null;
+    if (!open || !kind) return null;
     if (!closed(state, open) && state.doc.lineAt(node.from).number !== line.number) return null;
     return node.from;
   }

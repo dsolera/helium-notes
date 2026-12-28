@@ -23,6 +23,9 @@ const OUTDENT_ICON =
 /** Four tiles, one of them lifted out: a widget. */
 const WIDGET_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" fill="currentColor"/></svg>';
+/** Ticked lines above an open one: a checklist, used in view mode. Unlike Task's single box. */
+const CHECKLIST_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 1.5 1.5L7.5 4.5M3 13l1.5 1.5 3-3M11.5 6H21M11.5 13H21M11.5 19.5H21"/><circle cx="5" cy="19.5" r="1"/></svg>';
 /** Two chain links: a web link. */
 const LINK_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
@@ -105,6 +108,7 @@ const ACTIONS: Record<EditorAction, { name: PlainKey; label: Label; keys?: strin
   codeblock: { name: "toolbar.codeblock", label: { svg: CODE_BLOCK_ICON } },
   icon: { name: "toolbar.icon", label: { svg: ICON_ICON } },
   widget: { name: "toolbar.widget", label: { svg: WIDGET_ICON } },
+  checklist: { name: "toolbar.checklist", label: { svg: CHECKLIST_ICON } },
   help: { name: "toolbar.help", label: { svg: HELP_ICON } },
   find: { name: "toolbar.find", label: { svg: SEARCH_ICON }, keys: "Mod+F" },
   table: { name: "toolbar.table", label: { svg: TABLE_ICON } },
@@ -150,13 +154,14 @@ const PHONE: EditorAction[] = [
   "codeblock",
   "icon",
   "widget",
+  "checklist",
   "help",
 ];
 
 /**
  * The desktop's buttons, every one, in groups divided by a thin line; Find is editing, not
  * formatting. Help is in the top bar instead (header.ts): one more button here would make the
- * row wrap on wider screens (it fits from about 1080px, 1120px over HTTPS, with Location), and Icon took the
+ * row wrap on wider screens (it fits from about 1100px, 1140px over HTTPS, with Location), and Icon took the
  * place of Move up and Move down (Alt+↑/↓). No table buttons on phones (decisions.md, "Table
  * editing").
  */
@@ -164,7 +169,7 @@ const DESKTOP: EditorAction[][] = [
   ["undo", "redo", "find"],
   ["heading", "bold", "italic", "strike", "highlight"],
   ["task", "bullets", "numbers", "indent", "outdent", "quote", "code", "codeblock", "table"],
-  ["wikilink", "link", "tag", "due", "repeat", "location", "attach", "icon", "widget"],
+  ["wikilink", "link", "tag", "due", "repeat", "location", "attach", "icon", "widget", "checklist"],
 ];
 
 /**
