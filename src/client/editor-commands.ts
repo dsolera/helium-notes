@@ -1,6 +1,6 @@
 /**
  * Edits behind the formatting toolbars (Requirements: 33) and the editor's keyboard
- * shortcuts (bold, italic, code, highlight, link, heading, quote, lists, code blocks). Pure functions from an editor
+ * shortcuts (bold, italic, code, highlight, heading, quote, lists, code blocks). Pure functions from an editor
  * state to a transaction, so they are tested without a browser (editor-commands.test.ts).
  */
 import { insertNewlineContinueMarkup } from "@codemirror/lang-markdown";
@@ -134,25 +134,6 @@ export function toggleWrap(state: EditorState, marker: "**" | "*" | "`" | "~~" |
         changes: { from: range.from, to: range.to, insert: marker + text + marker },
         range: EditorSelection.range(range.from + n, range.to + n),
       };
-    }),
-    scrollIntoView: true,
-    userEvent: "input",
-  };
-}
-
-/**
- * A Markdown link, for Mod+K: the selected text becomes `[text]()` with the cursor in the
- * parentheses, for the address; a selected address becomes `[](address)` with the cursor in the
- * brackets, for the text; nothing selected inserts `[]()` with the cursor in the brackets.
- */
-export function insertLink(state: EditorState): TransactionSpec {
-  return {
-    ...state.changeByRange((range) => {
-      const text = state.sliceDoc(range.from, range.to);
-      const isUrl = /^[a-z][a-z0-9+.-]*:\S+$/i.test(text);
-      const insert = isUrl ? `[](${text})` : `[${text}]()`;
-      const cursor = text && !isUrl ? range.from + text.length + 3 : range.from + 1;
-      return { changes: { from: range.from, to: range.to, insert }, range: EditorSelection.cursor(cursor) };
     }),
     scrollIntoView: true,
     userEvent: "input",

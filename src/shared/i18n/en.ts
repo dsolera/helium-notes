@@ -1275,6 +1275,11 @@ const en = {
   "linkDialog.imageText": "Width in pixels, or a description",
   "linkDialog.showResults": "List the results in the note, as a widget…",
   "linkDialog.written": "What goes in the note",
+
+  // The Web link dialog (web-link-dialog.ts)
+  "webLink.address": "Address",
+  "webLink.invalid": "This is not a web address.",
+  "webLink.remove": "Remove link",
   "widgetSuggest.query": "widget: a search's results",
   "widgetSuggest.tags": "widget: the tags",
   "widgetSuggest.list": "a list to tick, add to and clear in view mode",

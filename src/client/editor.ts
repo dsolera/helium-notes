@@ -35,7 +35,6 @@ import {
   insertCodeBlock,
   insertDue,
   insertRepeat,
-  insertLink,
   insertTag,
   toggleList,
   toggleQuote,
@@ -57,6 +56,7 @@ import { linkCompletion, type LinkTargets } from "./link-completion";
 import { insertNoteLink } from "./link-dialog";
 import { iconCompletion, iconOption } from "./icon-completion";
 import { insertIcon } from "./icon-dialog";
+import { insertWebLink } from "./web-link-dialog";
 import { boldMarks } from "./editor-bold";
 import { knownJournal } from "./journal";
 import { placeholderCompletion, placeholderMarks } from "./placeholder-completion";
@@ -204,7 +204,7 @@ function shortcuts(options: EditorOptions): KeyBinding[] {
     { key: "Mod-e", run: command((s) => toggleWrap(s, "`")) },
     // As in Slack and Teams; Firefox's own Ctrl+Shift+X (switch text direction) gives way.
     { key: "Mod-Shift-x", run: command((s) => toggleWrap(s, "~~")) },
-    { key: "Mod-k", run: command(insertLink) },
+    { key: "Mod-k", run: (view) => (insertWebLink(view), true) },
   ];
 }
 
@@ -732,6 +732,8 @@ export function createEditor(
       else if (action === "icon") return insertIcon(view);
       // The Link dialog (link-dialog.ts), on the link the cursor is in, if any.
       else if (action === "wikilink") return openLinkDialog();
+      // The same for a web link (web-link-dialog.ts).
+      else if (action === "link") return insertWebLink(view);
       // At its Writing section: the syntax, while writing (the menu is out of reach on a phone).
       else if (action === "help") return showHelpDialog("writing");
       else {
@@ -745,7 +747,6 @@ export function createEditor(
           italic: (s: EditorState) => toggleWrap(s, "*"),
           strike: (s: EditorState) => toggleWrap(s, "~~"),
           highlight: (s: EditorState) => toggleWrap(s, "=="),
-          link: insertLink,
           quote: toggleQuote,
           bullets: (s: EditorState) => toggleList(s, "bullet"),
           numbers: (s: EditorState) => toggleList(s, "number"),

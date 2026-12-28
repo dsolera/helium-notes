@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { EditorSelection, EditorState, type Extension, type TransactionSpec } from "@codemirror/state";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { deleteCharBackward, insertNewlineAndIndent, undo, history } from "@codemirror/commands";
-import { continueList, emptiedFirstItem, moveItem, nestList, renumberAfterDelete, renumberAfterSplit, cycleHeading, insertCodeBlock, insertDue, insertLink, insertRepeat, insertTag, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
+import { continueList, emptiedFirstItem, moveItem, nestList, renumberAfterDelete, renumberAfterSplit, cycleHeading, insertCodeBlock, insertDue, insertRepeat, insertTag, today, toggleList, toggleQuote, toggleTask, toggleWrap } from "./editor-commands";
 
 /** Applies a command to `doc`, where `|` marks the cursor and `^…^` a selection. */
 function run(doc: string, command: (s: EditorState) => TransactionSpec | null, extensions: Extension = []): string {
@@ -105,20 +105,6 @@ describe("bold, italic and code", () => {
     expect(run("a |", bold)).toBe("a **|**");
     expect(run("a **|**", bold)).toBe("a |");
     expect(run("a |", code)).toBe("a `|`");
-  });
-});
-
-describe("link", () => {
-  test("selected text becomes the link's text, the cursor goes to the address", () => {
-    expect(run("see ^the docs^ now", insertLink)).toBe("see [the docs](|) now");
-  });
-
-  test("a selected address becomes the link's address, the cursor goes to the text", () => {
-    expect(run("^https://example.com/a^", insertLink)).toBe("[|](https://example.com/a)");
-  });
-
-  test("nothing selected: an empty link, the cursor in the text", () => {
-    expect(run("a |", insertLink)).toBe("a [|]()");
   });
 });
 

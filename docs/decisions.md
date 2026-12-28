@@ -2237,3 +2237,14 @@ The smaller findings, in 0.138.6:
 * **Left out:** web links (their button has nothing to find), a note's text as a copy (it goes stale; embeds are for that), and looking inside notes' text (names only, so it answers at once).
 * **Not built yet:** the way back, "Link to this search instead…" in the Widget dialog, to be added if missed.
 * **The button's icon** (0.144.1, the user's request): a page with a chain link at its corner. `[[]]` said what the button once wrote, and it was among the few without a picture. An arrow leaving the page read as an export, and an arrow in brackets as nothing known. The web link keeps the plain chain. The tooltip still gives `[[`, the quick way.
+
+## The Web link dialog (2026-12-28)
+
+* **The wish** (the user): a dialog like the Link dialog for web links. The button and Ctrl+K wrote `[]()` with the cursor in it, whose brackets are hard to move between on a phone.
+* **Its own dialog, not a part of the Link dialog** (0.145.0): there is nothing to find, only an address and a text, so it is a short form. It shows what goes in the note the same way.
+* **Ctrl+K opens it too,** as in most editors: select, Ctrl+K, paste, Enter.
+* **Addresses are completed:** `[x](example.com)` is a link to a file next to the note, a mistake that does not show until it is followed. Local addresses get `http://`, as they seldom have a certificate.
+* **No text, no brackets:** `<https://…>` is a link in the note and in list blocks, whatever comes after it, where an address alone may take in, or lose, the punctuation around it. A link already written as an address alone stays so.
+* **What was not changed is written back as it was:** formatting or an image in the text, a title, a relative address.
+* **Found by a pattern on the line** rather than from the syntax tree, which has no links in list blocks.
+* **Left out:** reading the page's title for the text: the server would fetch any address given to it, and the browser may not.

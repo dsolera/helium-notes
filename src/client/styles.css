@@ -6363,6 +6363,22 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   }
 }
 
+/* The Web link dialog (web-link-dialog.ts): a short form, wide enough for an address. */
+.dialog.web-link-dialog {
+  width: min(32rem, calc(100% - 2rem));
+}
+
+.web-link-dialog .link-dialog-written[hidden],
+.web-link-dialog small[hidden] {
+  display: none;
+}
+
+.web-link-dialog pre {
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /*
  * The Widget dialog (widget-dialog.ts): the title row at the top and Cancel and Insert at the
  * bottom stay in place; the form and the preview scroll between them, side by side from 900px,

@@ -452,6 +452,9 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * A note embedded needs a line of its own: it goes in place when the line has nothing else, else on a line under it, the sentence and its link left as they are. Not offered in a table or a block.
     * **List the results in the note, as a widget…**, for a search, opens the Widget dialog (27) with it: the new widget takes the place of the link when it is alone on its line. Closing that dialog without Insert leaves the note as it was.
     * Full screen on a phone. Works offline, on the notes kept on the device (34).
+65. **The Web link dialog,** from the toolbar's Web link button and Ctrl+K: the address and the text shown, with the Markdown that will be written, `[text](address)`, or `<address>` without a text.
+    * An address is typed as it is read: `example.com` gets `https://`, `localhost` or a number `http://`, an email address `mailto:`. Spaces and unpaired brackets are encoded. Anything else is said not to be an address, and Insert waits.
+    * An address selected fills Address, other text fills Text. With the cursor in a link (in any of its forms, and to a file too), the dialog starts from it: Update changes it, **Remove link** leaves its text.
 
 ## Technical requirements
 

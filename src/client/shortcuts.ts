@@ -42,7 +42,7 @@ export function installShortcuts({ active, run }: ShortcutContext): void {
     const editing = Boolean(document.querySelector(".is-editing"));
     const dialog = Boolean(document.querySelector("dialog[open]"));
 
-    // Mod+K: search, from anywhere but the editor (where it inserts a link) and dialogs.
+    // Mod+K: search, from anywhere but the editor (where it opens the Web link dialog) and dialogs.
     if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "k") {
       if (editing || dialog) return;
       event.preventDefault();

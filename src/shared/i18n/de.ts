@@ -1271,6 +1271,11 @@ const de: Translation = {
   "linkDialog.imageText": "Breite in Pixeln oder eine Beschreibung",
   "linkDialog.showResults": "Ergebnisse in der Notiz auflisten, als Widget…",
   "linkDialog.written": "Das kommt in die Notiz",
+
+  // The Web link dialog (web-link-dialog.ts)
+  "webLink.address": "Adresse",
+  "webLink.invalid": "Das ist keine Webadresse.",
+  "webLink.remove": "Link entfernen",
   "widgetSuggest.query": "Widget: die Ergebnisse einer Suche",
   "widgetSuggest.tags": "Widget: die Tags",
   "widgetSuggest.list": "eine Liste zum Abhaken, Ergänzen und Leeren im Lesemodus",
