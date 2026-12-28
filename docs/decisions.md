@@ -2273,3 +2273,14 @@ The smaller findings, in 0.138.6:
 * **Made twice to no effect, still.** Ticking now changes the item's text, by which it is found: failing the exact text, it is found without `[done: …]`, and a box already so is left alone, so no second occurrence is added.
 * **Untick all leaves past occurrences ticked** (due, repeat and done): unticking them would put each beside its next one, overdue. Remove ticked removes them.
 * **Not done:** suggestions and the date picker in the list's own fields (type `[due: 2026-12-30]`, or use the editor); a repeating item's sub-items in its next occurrence, as for any task.
+
+## Toolbar buttons that follow the cursor (2026-12-28)
+
+* **What** (0.148.0, the user's request: the toolbar had become crowded, and the editor should be opinionated): the toolbar shows what fits where the cursor is (Requirements: 33). 27 buttons become 23, on both.
+* **Swapped, not hidden.** A button that comes and goes would move those after it, under a finger already on its way, and make the desktop row wrap, and the text jump, as the cursor crosses a list. So each button for one place shares its place with one of no use there, as the table controls already did with the blocks group: Indent and Outdent with Quote and Code block; Due and Repeat with Heading and Bulleted list on a phone, where a task then has them on the first screen, and with Table and Widget on a computer, where Heading and lists are in groups of their own.
+* **Dimmed** where nothing takes its place (`aria-disabled`, as Undo with nothing to undo): Table and Widget on a line with text (the user's point: they used to go under it, not where the cursor was), Repeat before there is a due date, Due on an item that is no task (Task is right there), everything that writes marks in code, blocks in a table or, for Heading and Widget, in an item. On a phone, an item that is no task keeps Bulleted list, which takes its marker away.
+* **Due and Repeat change what is there:** with a value on the line already, they select it and open its suggestions. Before, a second one was written. A new one goes at the end of the task, a repeat right after the due date, not at the cursor: pressed one after the other, Repeat would else write inside the date just written, still selected.
+* **Given up:** a due date for a whole note, and a block inside an item, from the toolbar. Both rare, both still typed; `[due:` has its suggestions anywhere.
+* **Bold and the like stay,** also without a selection, as they then write a pair of marks to type in.
+* **Moved for it:** on a computer Checklist and Widget are in the blocks group, which has nine buttons, as many as the table controls; Checklist so leaves the toolbar in a table, where it does nothing.
+* **From the syntax tree** (`editContext`), looked at when the cursor, the text or the tree changes, and told only when the answer differs; a list line is also known by its marker, as an item just begun is not one for the parser yet.

@@ -4045,6 +4045,11 @@ details[open] > summary > .fold-chevron,
   border-left: 1px solid var(--border);
 }
 
+/* The button of two that share a place that is not for here (toolbar-context.ts). */
+:is(.format-toolbar, .desktop-toolbar) button[hidden] {
+  display: none;
+}
+
 /* The blocks group, or the table controls in its place while the cursor is in a table (toolbar.ts). */
 .desktop-toolbar-group[hidden] {
   display: none;
@@ -4083,7 +4088,7 @@ details[open] > summary > .fold-chevron,
 }
 
 /*
- * Undo and Redo with nothing to undo or redo (toolbar.ts): faint, and no hover or press colour.
+ * Undo and Redo with nothing to undo or redo, and what does not work where the cursor is (toolbar.ts): faint, and no hover or press colour.
  * After the rules above, which they override.
  */
 :is(.format-toolbar, .desktop-toolbar) button:is([aria-disabled="true"], [data-unavailable]) {

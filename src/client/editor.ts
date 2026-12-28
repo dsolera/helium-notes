@@ -44,10 +44,11 @@ import {
 } from "./editor-commands";
 import { screenColumnSelection } from "./editor-columns";
 import { outline, type OutlineHeading } from "./editor-outline";
-import { addColumn, addRow, cycleAlign, deleteColumn, deleteRow, insertTable, moveCell, moveRow, tableContext, tableEnter, tidyTable, type TableContext } from "./editor-table";
+import { addColumn, addRow, cycleAlign, deleteColumn, deleteRow, insertTable, moveCell, moveRow, tableEnter, tidyTable } from "./editor-table";
 import { closeFind, findExtension, findNext, findPrevious, openFind, searchPanelOpen } from "./editor-find";
 import { hangingIndentPlugin } from "./editor-indent";
 import { noteSpacingPlugin } from "./editor-spacing";
+import { atAttributePlace, attributeOnLine, editContext, PLAIN, sameContext, type EditContext } from "./toolbar-context";
 import { suggestOnTap } from "./editor-tap";
 import { htmlToMarkdown } from "./paste-html";
 import { pasteIntoList } from "./paste-list";
@@ -148,7 +149,7 @@ export interface EditorOptions {
    * The cursor went into a table, out of one, or to a column aligned otherwise (null: not in a
    * table). The computer's toolbar shows the table controls in place of the blocks.
    */
-  onTable?: (table: TableContext | null) => void;
+  onContext?: (context: EditContext) => void;
   /**
    * The parser got further through the text without an edit (a long note is parsed a part at a
    * time, in the background): what is read from the syntax tree, such as the headings, may have
@@ -395,8 +396,13 @@ export function createEditor(
   const places = new Set<{ pos: number }>();
   /** Whether there is an edit to undo, and one to redo, as last reported (onHistory). */
   let undoRedo: [boolean, boolean] = [false, false];
-  /** The table the cursor is in, as last reported (onTable). */
-  let table: TableContext | null = null;
+  /** Where the cursor is, as last reported (onContext). */
+  let context: EditContext = PLAIN;
+  const reportContext = (state: EditorState) => {
+    if (!options.onContext) return;
+    const now = editContext(state);
+    if (!sameContext(now, context)) options.onContext((context = now));
+  };
 
   function insertion(pos: number): Insertion {
     const place = { pos };
@@ -600,11 +606,9 @@ export function createEditor(
         EditorView.updateListener.of((update) => {
           if (options.onParsed && !update.docChanged && syntaxTree(update.state) !== syntaxTree(update.startState)) options.onParsed();
         }),
-        // In a table or not, and its column's alignment, for the toolbar's table controls.
+        // In a list, a table, code or other text, for the toolbar's buttons.
         EditorView.updateListener.of((update) => {
-          if (!options.onTable || (!update.selectionSet && !update.docChanged)) return;
-          const now = tableContext(update.state);
-          if (now?.align !== table?.align || !now !== !table) options.onTable((table = now));
+          if (update.selectionSet || update.docChanged || syntaxTree(update.state) !== syntaxTree(update.startState)) reportContext(update.state);
         }),
         EditorView.updateListener.of((update) => {
           if (!update.docChanged) return;
@@ -656,6 +660,8 @@ export function createEditor(
       ],
     }),
   });
+  // Where the cursor starts, once the toolbar is there to hear it.
+  queueMicrotask(() => reportContext(view.state));
   return {
     content: () => written(view.state.sliceDoc()),
     setContent(text) {
@@ -767,7 +773,11 @@ export function createEditor(
           align: cycleAlign,
           tidy: tidyTable,
         }[action];
-        tableCommand(view, command);
+        // A date or a rule there already is changed, not written twice.
+        const there = action === "due" || action === "repeat" ? attributeOnLine(view.state, action) : null;
+        if (there) view.dispatch({ selection: { anchor: there.from, head: there.to }, scrollIntoView: true });
+        else if (action === "due" || action === "repeat") view.dispatch(command(atAttributePlace(view.state, action))!);
+        else tableCommand(view, command);
         // The toolbar's #, due date and repeat are not typing: ask for the suggestions.
         if (action === "tag" || action === "due" || action === "repeat") startCompletion(view);
       }

@@ -1,7 +1,7 @@
 import { t, type PlainKey } from "../shared/i18n";
 import { h, isIOS } from "./dom";
 import type { EditorAction } from "./editor";
-import type { TableContext } from "./editor-table";
+import { DESKTOP_SWAPS, dimmed, PHONE_SWAPS, PLAIN, swapped, type EditContext, type Swap } from "./toolbar-context";
 import { canLocate } from "./geolocation";
 import { showToast } from "./toast";
 import { ATTACH_ICON, HELP_ICON, icon, LOCATION_ICON, SEARCH_ICON } from "./header";
@@ -125,33 +125,29 @@ const ACTIONS: Record<EditorAction, { name: PlainKey; label: Label; keys?: strin
 /**
  * The phone's buttons, in order. Eight fit on a phone, Undo last, at the screen's right edge,
  * with Redo just beyond it, half shown; the rest are reached by scrolling the toolbar sideways
- * (decisions.md). Find comes first after Redo, then Repeat, Help last. No Move up and Move down (Alt+↑/↓ on a
- * computer): they made room for Icon.
+ * (decisions.md). Find comes first after Redo, Help last. Some change with where the cursor is, in
+ * place (PHONE_SWAPS, toolbar-context.ts): on a task, Due and Repeat are on the first screen.
  */
 const PHONE: EditorAction[] = [
   "task",
   "wikilink",
   "tag",
-  "due",
+  "heading",
   "attach",
   "location",
-  "heading",
+  "bullets",
   "undo",
   "redo",
   "find",
-  "repeat",
-  "bullets",
   "numbers",
-  "indent",
-  "outdent",
+  "quote",
+  "codeblock",
   "bold",
   "italic",
   "strike",
   "highlight",
   "link",
-  "quote",
   "code",
-  "codeblock",
   "icon",
   "widget",
   "checklist",
@@ -159,17 +155,16 @@ const PHONE: EditorAction[] = [
 ];
 
 /**
- * The desktop's buttons, every one, in groups divided by a thin line; Find is editing, not
- * formatting. Help is in the top bar instead (header.ts): one more button here would make the
- * row wrap on wider screens (it fits from about 1100px, 1140px over HTTPS, with Location), and Icon took the
- * place of Move up and Move down (Alt+↑/↓). No table buttons on phones (decisions.md, "Table
- * editing").
+ * The desktop's buttons, in groups divided by a thin line; Find is editing, not formatting. Some
+ * change with where the cursor is, in place (DESKTOP_SWAPS, toolbar-context.ts), so the row keeps
+ * its width. Help is in the top bar instead (header.ts). No table buttons on phones (decisions.md,
+ * "Table editing").
  */
 const DESKTOP: EditorAction[][] = [
   ["undo", "redo", "find"],
   ["heading", "bold", "italic", "strike", "highlight"],
-  ["task", "bullets", "numbers", "indent", "outdent", "quote", "code", "codeblock", "table"],
-  ["wikilink", "link", "tag", "due", "repeat", "location", "attach", "icon", "widget", "checklist"],
+  ["task", "bullets", "numbers", "checklist", "code", "quote", "codeblock", "table", "widget"],
+  ["wikilink", "link", "tag", "location", "attach", "icon"],
 ];
 
 /**
@@ -227,6 +222,30 @@ function markUnavailable(bar: HTMLElement, action: EditorAction, why: string | n
   else delete button.dataset.unavailable;
 }
 
+/** The buttons for `actions`, each that shares its place followed by the other one, hidden for now. */
+function buttons(actions: readonly EditorAction[], swaps: readonly Swap[], onAction: (action: EditorAction) => void, desktop: boolean): HTMLButtonElement[] {
+  return actions.flatMap((action) => {
+    const other = swaps.find(([text]) => text === action)?.[1];
+    return [button(action, onAction, desktop), ...(other ? [button(other, onAction, desktop)] : [])];
+  });
+}
+
+/** Shows the buttons that fit where the cursor is, and dims those that do not work there. */
+function markContext(bar: HTMLElement, context: EditContext, swaps: readonly Swap[], phone: boolean): void {
+  const find = (action: EditorAction) => bar.querySelector<HTMLElement>(`[data-action="${action}"]`);
+  for (const swap of swaps) {
+    const other = swapped(swap, context, phone);
+    find(swap[0])?.toggleAttribute("hidden", other);
+    find(swap[1])?.toggleAttribute("hidden", !other);
+  }
+  for (const el of bar.querySelectorAll<HTMLElement>("[data-action]")) {
+    const action = el.dataset.action as EditorAction;
+    if (action === "undo" || action === "redo" || el.closest("[data-table]")) continue;
+    if (dimmed(action, context)) el.setAttribute("aria-disabled", "true");
+    else el.removeAttribute("aria-disabled");
+  }
+}
+
 /** Keeps the focus (and a phone's keyboard) in the editor when the bar is pressed anywhere. */
 function keepFocus(el: HTMLElement): void {
   el.addEventListener("pointerdown", (e) => e.preventDefault());
@@ -256,8 +275,8 @@ export interface Toolbar {
   setPressed(action: EditorAction, pressed: boolean): void;
   /** Undo and Redo: dimmed, and doing nothing, while there is nothing to undo or redo. */
   setHistory(undo: boolean, redo: boolean): void;
-  /** The cursor in a table (its column's alignment), or not (null): on a computer, the table controls. */
-  setTable(table: TableContext | null): void;
+  /** Where the cursor is: the buttons that fit there, on a computer the table controls in a table. */
+  setContext(context: EditContext): void;
   destroy(): void;
 }
 
@@ -286,7 +305,7 @@ export function formattingToolbar(shell: Element, onAction: (action: EditorActio
   const available = (action: EditorAction) => canShow(action) && !omit.includes(action);
   if (!matchMedia("(pointer: coarse)").matches) return desktopToolbar(shell, onAction, available);
   // The buttons scroll sideways inside the bar, which keeps its background and border still.
-  const scroller = h("div", { class: "format-toolbar-scroll" }, ...PHONE.filter(available).map((a) => button(a, onAction, false)));
+  const scroller = h("div", { class: "format-toolbar-scroll" }, ...buttons(PHONE.filter(available), PHONE_SWAPS, onAction, false));
   const el = h("div", { class: "format-toolbar", role: "toolbar", "aria-label": t("toolbar.formatting") }, scroller);
   // A touch between the buttons too, which starts a scroll. Cancelling pointerdown does not stop
   // the scroll (only touchstart would).
@@ -301,6 +320,8 @@ export function formattingToolbar(shell: Element, onAction: (action: EditorActio
   scroller.addEventListener("scroll", edges, { passive: true });
   const resized = new ResizeObserver(edges);
   resized.observe(scroller);
+
+  markContext(el, PLAIN, PHONE_SWAPS, true);
 
   const root = document.documentElement;
   root.classList.add("editing");
@@ -329,7 +350,7 @@ export function formattingToolbar(shell: Element, onAction: (action: EditorActio
     },
     setPressed: (action, pressed) => markPressed(el, action, pressed),
     // No table controls on phones: Enter, Indent and Outdent work in tables there.
-    setTable: () => {},
+    setContext: (context) => markContext(el, context, PHONE_SWAPS, true),
     destroy() {
       findHost.remove();
       resized.disconnect();
@@ -344,21 +365,22 @@ export function formattingToolbar(shell: Element, onAction: (action: EditorActio
 }
 
 /**
- * The computer's toolbar: every button, in groups, as a second row of the top bar, which stays at
+ * The computer's toolbar: its buttons, in groups, as a second row of the top bar, which stays at
  * the top while the page scrolls. No scrolling: on a narrow window the groups wrap onto another
  * row. Each button's tooltip gives its keyboard shortcut, when it has one.
  */
 function desktopToolbar(shell: Element, onAction: (action: EditorAction) => void, available: (action: EditorAction) => boolean): Toolbar {
   const groups = DESKTOP.map((group) =>
-    h("div", { class: "desktop-toolbar-group", role: "group" }, ...group.filter(available).map((a) => button(a, onAction, true))),
+    h("div", { class: "desktop-toolbar-group", role: "group" }, ...buttons(group.filter(available), DESKTOP_SWAPS, onAction, true)),
   );
   const blocks = groups[BLOCKS]!;
-  const tableGroup = h("div", { class: "desktop-toolbar-group", role: "group", "aria-label": t("toolbar.table"), hidden: true }, ...TABLE_GROUP.map((a) => button(a, onAction, true)));
+  const tableGroup = h("div", { class: "desktop-toolbar-group", role: "group", "aria-label": t("toolbar.table"), "data-table": true, hidden: true }, ...TABLE_GROUP.map((a) => button(a, onAction, true)));
   groups.splice(BLOCKS + 1, 0, tableGroup);
   // The groups sit in a box shifted left by one divider, whose left strip is clipped, so the group
   // that starts a row (the first, or one wrapped) has its divider cut off.
   const el = h("div", { class: "desktop-toolbar", role: "toolbar", "aria-label": t("toolbar.formatting") }, h("div", { class: "desktop-toolbar-groups" }, ...groups));
   keepFocus(el);
+  markContext(el, PLAIN, DESKTOP_SWAPS, false);
   const findHost = h("div", { class: "find-host" });
   (shell.querySelector(".topbar") ?? shell).append(el, findHost);
   return {
@@ -372,11 +394,11 @@ function desktopToolbar(shell: Element, onAction: (action: EditorAction) => void
       b?.setAttribute("aria-pressed", String(busy));
     },
     setPressed: (action, pressed) => markPressed(el, action, pressed),
-    setTable(table) {
+    setContext(context) {
+      const { table } = context;
+      markContext(el, context, DESKTOP_SWAPS, false);
       blocks.hidden = Boolean(table);
       tableGroup.hidden = !table;
-      // No headings in a cell: Heading dimmed, as Undo is with nothing to undo.
-      el.querySelector('[data-action="heading"]')?.setAttribute("aria-disabled", String(Boolean(table)));
       if (!table) return;
       // The Align button shows how its column is aligned now.
       const align = table.align ?? "none";

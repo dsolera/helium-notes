@@ -265,7 +265,7 @@ export function templateView(ctx: ViewContext): View {
       template: true,
       templateFolder: name !== "Journal",
       onHistory: (undo, redo) => toolbar?.setHistory(undo, redo),
-      onTable: (table) => toolbar?.setTable(table),
+      onContext: (context) => toolbar?.setContext(context),
       onDone: () => void done(),
       onSave: () => void saver?.flush(),
       findHost: toolbar.findHost,

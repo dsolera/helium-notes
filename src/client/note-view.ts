@@ -1671,7 +1671,7 @@ export function noteView(path: string, ctx: ViewContext): View {
       onFiles: attachFiles,
       onLocate: insertLocation,
       onHistory: (undo, redo) => toolbar?.setHistory(undo, redo),
-      onTable: (table) => toolbar?.setTable(table),
+      onContext: (context) => toolbar?.setContext(context),
       // Headings found once the parser gets to them (the table of contents was empty on phones).
       onParsed: () => toc?.refresh(),
       onDone: () => void done(),
