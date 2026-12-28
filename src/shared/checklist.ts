@@ -33,6 +33,7 @@ import type { StateCore, Token } from "markdown-it";
 import { joinList, t } from "./i18n";
 import { ICON_PATTERN } from "./icons";
 import type { Parser } from "./markdown-parse";
+import { taskState } from "./task-state";
 import { isPastOccurrence, setTask, withoutDone } from "./tasks";
 
 /** An item: the text of its first line, as written after its box, and whether it is ticked. */
@@ -194,7 +195,7 @@ function markerIn(open: Token, inline: Token | undefined): Token | null {
  * Finds the checklists of a note (createParser, after the task boxes are made). The marker becomes
  * a `checklist_marker` token, which shows nothing. The lists after it go between `checklist_open`
  * (its `meta` the Checklist) and `checklist_close`; each item carries its place, text and state
- * (`data-item`, `data-text`, `data-checked`) instead of a task's box, and each box nested in it its
+ * (`data-item`, `data-text`, `data-checked`, `data-state`) instead of a task's box, and each box nested in it its
  * place among the item's (`data-sub`). An item with nothing in it is left out, as in any list.
  * With `fencesAsWritten` in the environment (an earlier version of a note) nothing is changed.
  */
@@ -232,6 +233,7 @@ export function checklistRule(state: StateCore): void {
             ["data-item", String(list.items.length)],
             ["data-text", item.text],
             ...(item.checked ? ([["data-checked", ""]] as [string, string][]) : []),
+            ...stateAttribute(lines[item.line]!),
           ];
           list.items.push(item);
         }
@@ -249,6 +251,12 @@ export function checklistRule(state: StateCore): void {
     tokens.splice(start, 0, around("checklist_open"));
     i = end + 1;
   }
+}
+
+/** `data-state` for an item in progress (`[/]`) or cancelled (`[-]`), drawn as such; written in the editor only. */
+function stateAttribute(line: string): [string, string][] {
+  const mark = BOXED.exec(line)?.[2];
+  return mark === "/" || mark === "-" ? [["data-state", taskState(mark)]] : [];
 }
 
 /** The item between `open` and `close`, its box taken out and those nested in it numbered; null when it has nothing in it. */

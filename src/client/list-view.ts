@@ -33,6 +33,8 @@ export interface ListViewOptions {
 
 /** An item as the renderer drew it: the text of its first paragraph, and what is under it (sub-items, more text), if anything. */
 interface DrawnItem extends ListItem {
+  /** In progress or cancelled, as written in the editor: only shown. */
+  state: "doing" | "cancelled" | null;
   line: string;
   inner: HTMLElement;
   more: HTMLElement | null;
@@ -60,7 +62,8 @@ function readItems(el: HTMLElement): DrawnItem[] {
     // With a mouse, dragging a link or a picture moves its item, not the link.
     for (const child of inner.querySelectorAll<HTMLElement>("a, img")) child.draggable = false;
     const more = li.firstElementChild ? h("div", { class: "list-more" }, ...li.childNodes) : null;
-    return { text: li.dataset.text ?? "", checked: li.dataset.checked !== undefined, line: li.dataset.line ?? "", inner, more };
+    const state = li.dataset.state;
+    return { text: li.dataset.text ?? "", checked: li.dataset.checked !== undefined, state: state === "doing" || state === "cancelled" ? state : null, line: li.dataset.line ?? "", inner, more };
   });
 }
 
@@ -90,7 +93,7 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
     const item = items[i]!;
     // Names in labels and toasts without their marks, as they are shown.
     const name = plainItemText(item.text);
-    const box = h("input", { type: "checkbox", class: "widget-checkbox", checked: item.checked, disabled: !live, "aria-label": name });
+    const box = h("input", { type: "checkbox", class: item.state ? `widget-checkbox ${item.state}` : "widget-checkbox", checked: item.checked, disabled: !live, "aria-label": item.state ? `${name} (${t(item.state === "doing" ? "task.doing" : "task.cancelled")})` : name });
     box.addEventListener("change", () => {
       if (!change({ op: box.checked ? "check" : "uncheck", item: i, text: item.text, date: localDate(new Date()) })) box.checked = !box.checked;
     });
@@ -138,7 +141,7 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
         text.click();
       });
     }
-    return h("li", { class: item.checked ? "list-item done" : "list-item", "data-item": String(i), "data-line": item.line }, h("label", { class: "widget-box", title: item.checked ? t("list.untick") : t("list.tick") }, box), h("div", { class: "list-main" }, text, item.more), remove);
+    return h("li", { class: item.checked ? "list-item done" : "list-item", "data-item": String(i), "data-line": item.line }, h("label", { class: "widget-box", title: item.state === "cancelled" ? t("task.cancelledOpen") : item.checked ? t("list.untick") : t("list.tick") }, box), h("div", { class: "list-main" }, text, item.more), remove);
   };
 
   const { open, done } = shownOrder(items, settings.sort);

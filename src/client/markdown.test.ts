@@ -222,6 +222,11 @@ describe("rendering", () => {
     expect(html).toContain('<li data-item="0" data-text="**Milk**" data-checked="" data-line="2"><strong class="bold">Milk</strong>');
     expect(html).toContain('class="task-checkbox list-sub" data-sub="0" data-text="Oat &quot;X&quot;" data-line="3"');
     expect(html).toContain('<li data-item="1" data-text="Eggs" data-line="5">Eggs</li>');
+    // In progress and cancelled, drawn as such, nested ones too.
+    const states = withLines("[list: checklist]\n* [/] Half\n* [-] No\n  * [/] Sub", env);
+    expect(states).toContain('data-text="Half" data-state="doing"');
+    expect(states).toContain('data-text="No" data-checked="" data-state="cancelled"');
+    expect(states).toContain('data-text="Sub" data-line="3" data-state="doing"');
     // One with no items yet: an empty box where its marker is.
     expect(html).toContain('data-line="9" data-block="1" data-head="[list: checklist]" data-options="checklist">\n</div>');
     // An earlier version of a note shows it as written.
