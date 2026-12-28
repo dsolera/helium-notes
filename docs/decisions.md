@@ -1832,6 +1832,8 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **Defaults unchanged:** a query widget without the setting keeps its 2 columns (`DEFAULT_COLUMNS`, so `columns=2` is not written by the Widget dialog); a tags widget keeps as many 15rem columns as fit, its own layout for short rows, and `columns=` fixes the number instead. List blocks have no columns: their items are in the order written and reordered by dragging.
 * **A choice, not a number:** four values, so the Widget dialog shows them as buttons (with As many as fit for tags) and a larger number is refused, not cut, unlike `limit`.
 * **How:** widget-view.ts writes the number as `data-columns` on the widget (none for tags without it), and styles.css sets the grid for each value from 768px; backlinks keep their 2 columns. Task rows, files and `group=note` lists follow it too.
+* **Up to 6, fewer where they do not fit** (0.140.0, the user's request): the number is now the most columns there are. Each is at least 10rem wide, so all six fit the full text column (about 180px each), five a 1000px window, four one of 768px, as `columns=4` always had there. Measured on the widget's own width, not the window's, so the Widget dialog's narrow preview and a note embedded in another get fewer too.
+* **How, since then:** in CSS alone, with the number as `--columns`: the grid's `auto-fill` with a column's least width at a full share of the row (so never more than asked) or 10rem, whichever is wider; for tags, `columns: <number> 10rem`, which does the same by itself. Tags without the setting keep their 15rem. Not container queries: a rule for each number and width.
 
 ## Pinning the table of contents (2026-12-18)
 

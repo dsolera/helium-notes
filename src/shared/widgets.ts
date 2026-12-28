@@ -47,7 +47,7 @@ export interface QueryWidget {
   changed: boolean;
   /** `group=note`: the tasks under a heading for each note they are in, instead of one list. */
   group: "note" | null;
-  /** Columns of rows on a computer (`columns=1…4`); phones always have one. */
+  /** Columns of rows on a computer (`columns=1…6`), fewer where they do not fit; phones always have one. */
   columns: number;
 }
 
@@ -69,14 +69,14 @@ export interface TagsWidget {
   include: string[];
   /** Never these tags, nor the tags nested under them, even inside an included one. */
   exclude: string[];
-  /** Columns of tags on a computer (`columns=1…4`); null for as many as fit. Phones have one. */
+  /** Columns of tags on a computer (`columns=1…6`), fewer where they do not fit; null for as many as fit. Phones have one. */
   columns: number | null;
 }
 
 export const DEFAULT_LIMIT = 10;
 /** A query widget's columns on a computer without the setting. */
 export const DEFAULT_COLUMNS = 2;
-export const MAX_COLUMNS = 4;
+export const MAX_COLUMNS = 6;
 export const DEFAULT_TAGS_LIMIT = 20;
 export const MAX_LIMIT = 100;
 
@@ -149,7 +149,7 @@ function words<T extends object, P extends "label" | "help" | "unset" | "example
 /** A value of a choice, with its name in a form. */
 const value = (v: string, label: () => string): SettingValue => words({ value: v }, { label });
 
-/** `columns=1|2|3|4`: rows side by side on a computer. */
+/** `columns=1|2|3|4|5|6`: rows side by side on a computer, at most. */
 const columnValues = () => Array.from({ length: MAX_COLUMNS }, (_, i) => value(String(i + 1), () => formatNumber(i + 1)));
 
 const QUERY_SETTINGS: readonly SettingSpec[] = [

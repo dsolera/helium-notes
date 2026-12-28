@@ -193,10 +193,15 @@ export function fillWidgets(root: HTMLElement, options: WidgetOptions): void {
   }
 }
 
-/** Its rows' columns on a computer (`columns=`), read by styles.css; none for the default layout. */
+/** Its rows' columns on a computer at most (`columns=`), read by styles.css; none for the default layout. */
 function setColumns(el: HTMLElement, columns: number | null): void {
-  if (columns === null) delete el.dataset.columns;
-  else el.dataset.columns = String(columns);
+  if (columns === null) {
+    delete el.dataset.columns;
+    el.style.removeProperty("--columns");
+  } else {
+    el.dataset.columns = String(columns);
+    el.style.setProperty("--columns", String(columns));
+  }
 }
 
 /** A list block (list-view.ts), drawn from the block itself: at once, and again after each change. */

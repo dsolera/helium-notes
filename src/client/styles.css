@@ -5175,15 +5175,18 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
 /*
  * On wider screens the rows of widgets and backlinks fill two columns, left to right then down,
  * so the rows are not mostly empty space (not a list block's: one column, in the order written).
- * A widget's `columns=1…4` sets its own number (`data-columns`, widget-view.ts). The rows side by
- * side share their height (the link fills its row), so their hover backgrounds line up. Tags
- * are laid out apart, in columns of their own (below).
+ * A widget's `columns=1…6` sets its own number (`--columns`, widget-view.ts), the most there are:
+ * as many as fit in the widget's width, at least 10rem each (six in the full text column). The
+ * rows side by side share their height (the link fills its row), so their hover backgrounds line
+ * up. Tags are laid out apart, in columns of their own (below).
  */
 @media (min-width: 768px) {
   .markdown .widget:not(.list-widget) ul.widget-list,
   .note-links .item-list {
+    --gaps: (var(--columns, 2) - 1) * 1.5rem;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* A column is a full share of the width or 10rem, whichever is wider: never more than --columns fit. */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(10rem, (100% - var(--gaps)) / var(--columns, 2))), 1fr));
     column-gap: 1.5rem;
   }
 
@@ -5203,36 +5206,9 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
     break-inside: avoid;
   }
 
-  .markdown .widget[data-columns="1"]:not(.list-widget) > ul.widget-list {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .markdown .widget[data-columns="2"]:not(.list-widget) > ul.widget-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .markdown .widget[data-columns="3"]:not(.list-widget) > ul.widget-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .markdown .widget[data-columns="4"]:not(.list-widget) > ul.widget-list {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .markdown .widget[data-columns="1"] > ul.widget-tags {
-    columns: 1;
-  }
-
-  .markdown .widget[data-columns="2"] > ul.widget-tags {
-    columns: 2;
-  }
-
-  .markdown .widget[data-columns="3"] > ul.widget-tags {
-    columns: 3;
-  }
-
-  .markdown .widget[data-columns="4"] > ul.widget-tags {
-    columns: 4;
+  /* `columns` as the most there are: the browser makes fewer when they would be under 10rem. */
+  .markdown .widget[data-columns] > ul.widget-tags {
+    columns: var(--columns) 10rem;
   }
 
   .markdown .widget:not(.list-widget) ul.widget-list > li:not(.widget-task),

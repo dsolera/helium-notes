@@ -211,7 +211,7 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
     ],
     t("widgetDialog.openHint"),
   );
-  // Columns: 1 to 4 (a query widget's default is 2; tags fit as many as they can without it).
+  // Columns: 1 to 6 (a query widget's default is 2; tags fit as many as they can without it).
   const columnChoices = (unset: [string, string][]) => [...unset, ...Array.from({ length: MAX_COLUMNS }, (_, i): [string, string] => [String(i + 1), formatNumber(i + 1)])];
   const columnsQuery = choiceGroup("columns", t("widget.columns"), columnChoices([]), t("widgetDialog.columnsHint"));
   const columnsTags = choiceGroup("columns", t("widget.columns"), columnChoices([["", t("widget.columnsFit")]]), t("widgetDialog.columnsHint"));

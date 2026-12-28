@@ -32,11 +32,11 @@ describe("query widgets", () => {
     expect(parseWidget("query group=folder", "is:open")).toEqual({ error: "group must be note" });
   });
 
-  test("columns=1…4 on a computer, 2 without it; others refused", () => {
+  test("columns=1…6 on a computer, 2 without it; others refused", () => {
     expect(parseWidget("query columns=3", "#x")).toMatchObject({ widget: { columns: 3 } });
     expect(parseWidget("query columns=1", "#x")).toMatchObject({ widget: { columns: 1 } });
-    expect(parseWidget("query columns=5", "#x")).toEqual({ error: "columns must be 1, 2, 3 or 4" });
-    expect(parseTagsWidget("tags columns=4", "")).toMatchObject({ widget: { columns: 4 } });
+    expect(parseWidget("query columns=7", "#x")).toEqual({ error: "columns must be 1, 2, 3, 4, 5 or 6" });
+    expect(parseTagsWidget("tags columns=6", "")).toMatchObject({ widget: { columns: 6 } });
     expect(writeInfo("query", { columns: "2" })).toBe("query");
     expect(writeInfo("tags", { columns: "2" })).toBe("tags columns=2");
   });
@@ -139,8 +139,8 @@ describe("the settings' one description", () => {
   });
 
   test("Help's lines", () => {
-    expect(WIDGET_SETTINGS.query.map(settingExample)).toEqual(['title="This week"', "limit=10", "show=notes|tasks|files", "sort=relevance|name|modified", "open=top|line", "changed=yes|no", "group=note", "columns=1|2|3|4"]);
-    expect(WIDGET_SETTINGS.tags.map(settingExample)).toEqual(['title="Tags"', "limit=20", "sort=count|name", "columns=1|2|3|4"]);
+    expect(WIDGET_SETTINGS.query.map(settingExample)).toEqual(['title="This week"', "limit=10", "show=notes|tasks|files", "sort=relevance|name|modified", "open=top|line", "changed=yes|no", "group=note", "columns=1|2|3|4|5|6"]);
+    expect(WIDGET_SETTINGS.tags.map(settingExample)).toEqual(['title="Tags"', "limit=20", "sort=count|name", "columns=1|2|3|4|5|6"]);
   });
 
   test("only the settings written, checked, the last one winning", () => {
