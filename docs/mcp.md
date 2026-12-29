@@ -164,7 +164,7 @@ The search syntax is the one in the README ("Search and widgets") and in the `se
 
 ## Behind Cloudflare
 
-*Through a Cloudflare Tunnel, Claude's MCP calls went through with Cloudflare's default settings (tested 2026-12-10). Signing in with OAuth worked too (tested the same day) once the discovery documents were let through: a WAF rule skipping everything for `/.well-known/` (and `/api/`), as below; Helium Notes then names the public address from the tunnel's `X-Forwarded-Host` (0.76.4). Other clients (a script, `curl`, an agent with an unusual user agent) may still get a 403 while the browser works; then a WAF custom rule skipping everything for `/api/mcp` was enough in an earlier test. The rest of this section is not tested.*
+*Through a Cloudflare Tunnel, Claude's MCP calls went through with Cloudflare's default settings (tested 2026-12-10). Signing in with OAuth worked too (tested the same day) once the discovery documents were let through: a WAF rule skipping everything for `/.well-known/` (and `/api/`), as below; Helium Notes then names the public address from the tunnel's `X-Forwarded-Host` (0.76.4). Other clients (a script, `curl`, an agent with an unusual user agent) may still get a 403 while the browser works; then a WAF custom rule skipping everything for `/api/mcp` was enough in an earlier test. The rest of this section is not tested, Cloudflare Access included.*
 
 A browser passes Cloudflare's checks; an agent or a script (no cookies, no JavaScript, an unusual user agent) is often refused before the request reaches Helium Notes. To tell which refused, send a request from outside your LAN:
 
@@ -181,26 +181,56 @@ curl -si -X POST https://notes.example.com/api/mcp \
 | An HTML page with `server: cloudflare`, maybe `cf-mitigated: challenge`, "Sorry, you have been blocked", error 1010 or 1020 | Cloudflare's bot and security checks |
 | A redirect to `….cloudflareaccess.com`, or a page from Cloudflare Access | Cloudflare Access (Zero Trust) protecting the hostname |
 
-**Bot and security checks.** Let the token routes skip them; Helium Notes itself requires a token there and rate-limits wrong ones:
+### Bot and security checks
+
+Let the token routes skip them; Helium Notes itself requires a token there and rate-limits wrong ones:
 
 * *Security → WAF → Custom rules* (**enough when a client was refused**): a rule matching `http.request.uri.path eq "/api/mcp"`, action **Skip**, with everything it offers to skip ticked (the remaining custom rules, rate limiting, managed rules, Super Bot Fight Mode where the plan has it, and the other components listed). For the REST API, add `or starts_with(http.request.uri.path, "/api/v1/")`; for signing in with OAuth, `or starts_with(http.request.uri.path, "/.well-known/") or starts_with(http.request.uri.path, "/api/oauth/")` (Cloudflare refused the discovery documents by default).
 * *Rules → Configuration Rules* (only if the rule above is not enough): for the same expression, **Browser Integrity Check** off.
 * *Security → Bots*: **Bot Fight Mode** (the free plan's) cannot be skipped by a rule; if it is on, it has to be turned off for the whole site. Look also at **Block AI bots** and at rules that challenge by country or user agent.
 
-**Cloudflare Access.** Either of:
+### Cloudflare Access in front of Helium Notes
 
-* **A service token** (keeps Access in front of everything): *Zero Trust → Access → Service Auth*, create a service token; in the Helium Notes application, a policy with the action **Service Auth** including it. Agents then send two more headers besides Helium Notes' token:
+*From Cloudflare's and Anthropic's documentation (read 2026-12-29), not tested with Helium Notes.*
 
-  ```sh
-  claude mcp add --transport http helium-notes https://notes.example.com/api/mcp \
-    --header "Authorization: Bearer hn_…" \
-    --header "CF-Access-Client-Id: …" --header "CF-Access-Client-Secret: …"
-  ```
+The whole host name can be put behind a [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/) application (*Zero Trust → Access → Applications*, self-hosted), with a policy that says who gets in: an **Allow** policy for your email address, say. Cloudflare then asks a browser to sign in before anything reaches Helium Notes. Helium Notes' own login stays, as a second lock.
 
-  A script on the Claude API cannot send them (its MCP connector sends only the `authorization_token`), nor can a claude.ai connector unless Anthropic approves those header names: use the bypass for them.
-* **A bypass for the token routes**: a second Access application for `notes.example.com/api/mcp` (and `/api/v1` later) with a **Bypass** policy for everyone, so Helium Notes' token is the only lock there. Clients that cannot add those headers need this: claude.ai's connectors (Claude Desktop's and the phone app's too) and the Claude API's MCP connector.
+That works for people with a browser. Agents and scripts cannot go through Access' sign-in page: they get it, or a redirect to it, instead of an answer. Cloud agents (claude.ai's connectors, the Claude API) also call from their provider's servers, not from your device, so a policy that lets in your own addresses does not let them in. The token routes therefore need a way through, one of these:
 
-**The client's address.** Every request reaches Helium Notes from the `cloudflared` connector, which puts the client's address in `X-Forwarded-For`. List the connector in `HELIUM_TRUSTED_PROXIES` (its address, or `172.16.0.0/12` when it runs in a container on the same Docker network; README, "Behind a reverse proxy"). Without it, every agent and device shares one rate limit, so a few wrong tokens from anyone block everyone for a while, and the Account page shows the connector's address as each token's and device's last.
+| Who calls | What to do |
+|---|---|
+| Claude Code, your own scripts: anything that can send headers of your choice | A service token (custom headers) |
+| claude.ai, Claude Desktop, the phone app, the Claude API's MCP connector, and other cloud agents that only send Helium Notes' token | An exception for the routes they use |
+
+**A service token** keeps Access in front of everything. Create one (*Zero Trust → Access → Service credentials*, or *Service Auth*), and add to the Helium Notes application a policy with the action **Service Auth** that includes it (with Allow, Access would still ask to sign in). The agent sends two more headers, besides Helium Notes' token:
+
+```sh
+claude mcp add --transport http helium-notes https://notes.example.com/api/mcp \
+  --header "Authorization: Bearer hn_…" \
+  --header "CF-Access-Client-Id: …" --header "CF-Access-Client-Secret: …"
+```
+
+The same two headers go with every request to the [REST API](api.md). Access can also read the service token from a single header, but do not choose `Authorization` for it: Helium Notes' token is there. A script on the Claude API cannot send these headers (its MCP connector sends only the `authorization_token`), nor can a claude.ai connector unless Anthropic approves those header names.
+
+**An exception for the token routes**: a second Access application, for these paths only, with a **Bypass** policy. The more specific path wins over the application for the whole host.
+
+| Path | Needed for |
+|---|---|
+| `notes.example.com/api/mcp` | MCP |
+| `notes.example.com/api/v1/*` | The REST API |
+| `notes.example.com/.well-known/*`, `notes.example.com/api/oauth/register`, `notes.example.com/api/oauth/token` | Signing in with OAuth (claude.ai's **Sign in now**), besides `/api/mcp`. The **Connect an app** page (`/oauth/authorize`) opens in your browser, so it can stay behind Access |
+| `notes.example.com/api/share/v1/*` | [Shared folders](../README.md#shared-folders-between-instances), when the other Helium Notes calls this one |
+
+Add only those you use. In a path, `*` stands for what comes after the slash, not for the path without it.
+
+* **Who the exception is for:** *Everyone*, or only the provider's addresses (*IP ranges*) when it publishes them: [Anthropic's](https://platform.claude.com/docs/en/api/ip-addresses) are under "Outbound IP addresses", and can change, with notice. All its customers share them, so they narrow who can knock and do not say who is calling. Agents whose provider publishes no addresses, or that call from anywhere, need *Everyone*.
+* **What still protects those routes:** Helium Notes itself. MCP and the REST API want a token, wrong ones are rate-limited, and both are off until turned on in Settings; the OAuth documents and registration are public by design, and allowing an app asks for your password. Bypass turns Access off for those paths and its requests are not logged by Cloudflare: Helium Notes' log and each token's last use (Account page) are what you have. Never bypass `/api/*` or the whole host.
+
+Access is not the only thing that may refuse an agent: the bot and security checks above apply to the bypassed paths too.
+
+### The client's address
+
+Every request reaches Helium Notes from the `cloudflared` connector, which puts the client's address in `X-Forwarded-For`. List the connector in `HELIUM_TRUSTED_PROXIES` (its address, or `172.16.0.0/12` when it runs in a container on the same Docker network; README, "Behind a reverse proxy"). Without it, every agent and device shares one rate limit, so a few wrong tokens from anyone block everyone for a while, and the Account page shows the connector's address as each token's and device's last.
 
 ## Signing in with OAuth
 

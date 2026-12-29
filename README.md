@@ -171,6 +171,8 @@ Only list addresses you control: a listed address can claim to be any client. Wi
 
 Through a Cloudflare Tunnel, the proxy is the `cloudflared` connector: list its address (or the Docker network's range when it runs in a container next to Helium Notes). Claude's MCP calls went through a tunnel with Cloudflare's default settings; other agents and scripts may be refused by its bot checks or by Cloudflare Access while the browser works: [docs/mcp.md](docs/mcp.md), "Behind Cloudflare", has the settings to try (a WAF rule skipping everything for `/api/mcp` was enough when needed).
 
+**Cloudflare Access.** Helium Notes can also sit behind a Cloudflare Access application, whose policy decides who reaches it at all (your email address, say); Helium Notes' own login comes after it. Agents and scripts cannot pass Access' sign-in page, and cloud agents call from their provider's addresses, not yours. So MCP, the REST API and folders shared with another Helium Notes need either custom headers (an Access service token), where the caller can send them, or an exception for their paths: [docs/mcp.md](docs/mcp.md#cloudflare-access-in-front-of-helium-notes), "Cloudflare Access in front of Helium Notes", says which. Not tested yet.
+
 ### Custom icon
 
 To replace Helium Notes' icon in browser tabs and on phone home screens, put your own in the data folder:

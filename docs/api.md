@@ -17,7 +17,7 @@ Helium Notes has a REST API at `/api/v1`, for scripts, phone shortcuts and anyth
 
 2. **Account** → Agents and API access → **New…**: a name, the access (read only allows `GET` only; read and write allows everything, deleting included), **Works with: REST API** (shown when the MCP server is on too), an expiry, and your password (a code instead, with two-factor login on). Copy the token (`hn_…`): it is shown once.
 
-Every request sends it: `Authorization: Bearer hn_…`. Logging in to the app does not open `/api/v1`, and a token does not open the app. Behind Cloudflare, see [mcp.md](mcp.md), "Behind Cloudflare" (add `/api/v1/` to the rule there if scripts are refused).
+Every request sends it: `Authorization: Bearer hn_…`. Logging in to the app does not open `/api/v1`, and a token does not open the app. Behind Cloudflare, see [mcp.md](mcp.md), "Behind Cloudflare" (add `/api/v1/` to the rule there if scripts are refused; with Cloudflare Access in front, scripts send a service token's two headers as well, or `/api/v1/*` gets an exception).
 
 The examples below use:
 
