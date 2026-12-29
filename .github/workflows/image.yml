@@ -1,7 +1,7 @@
 # Builds the production image for linux/amd64 and linux/arm64 and pushes it to
 # the GitHub Container Registry as ghcr.io/<owner>/helium-notes:<version> and
 # :latest, when a tag v<version> is pushed (or by hand, from the Actions tab),
-# then makes a GitHub release for the tag (job release) and deletes the old
+# then makes and announces a GitHub release for the tag (job release) and deletes the old
 # images (job cleanup).
 # The version comes from package.json; a tag that does not match it fails.
 # No emulation is needed: the Dockerfile cross-compiles, and its runtime stage
@@ -59,8 +59,10 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # A GitHub release for the tag, once its image is pushed: the image's name,
-  # then one line per commit since the previous tag (none for the first tag).
+  # A GitHub release for the tag, once its image is pushed, announced in
+  # Discussions (Announcements) with the same text, scripts/release-notes.sh: the
+  # summary in the tag's message, the image's name, then one line per commit
+  # since the previous tag. If it cannot be announced, the release is made alone.
   # Also when started by hand on a tag (Use workflow from: the tag), which
   # makes the release for a tag pushed before this job existed; a tag that
   # already has a release is left alone.
@@ -70,6 +72,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      discussions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,17 +86,14 @@ jobs:
             echo "Release $GITHUB_REF_NAME already exists"
             exit 0
           fi
-          previous="$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_REF_NAME^" 2>/dev/null || true)"
-          {
-            echo "Image: \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/helium-notes:${GITHUB_REF_NAME#v}\`"
-            if [ -n "$previous" ]; then
-              echo
-              echo "Changes since $previous:"
-              echo
-              git log --format='- %s' "$previous..$GITHUB_REF_NAME"
-            fi
-          } > notes.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md
+          # The checkout leaves the commit under the tag's name, without the tag's message.
+          git fetch --quiet --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          scripts/release-notes.sh "$GITHUB_REF_NAME" > notes.md
+          create() { gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md "$@"; }
+          if ! create --discussion-category Announcements; then
+            echo "::warning::The release could not be announced in Discussions (is the Announcements category still there?)"
+            gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || create
+          fi
 
   # Old images are deleted from the registry once a new one is pushed: those in
   # semver-pattern. Raise it to retire more; their git tags and GitHub releases
@@ -111,5 +111,5 @@ jobs:
           user: ${{ github.repository_owner }}
           type: container
           names: helium-notes
-          semver-pattern: "<0.136.0"
+          semver-pattern: "<0.139.0"
           keep: 0

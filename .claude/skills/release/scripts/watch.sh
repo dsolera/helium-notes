@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Waits for the workflow of a pushed release tag, then checks what it published:
-# the GitHub release, and the image in the registry, under its version and as
+# the GitHub release and its announcement, and the image in the registry, under its version and as
 # latest. Reads only, without an account: GitHub allows 60 requests an hour, so
 # it asks every 20 seconds, for 15 minutes at most (45 requests).
 #
@@ -55,9 +55,16 @@ fi
 failed=0
 unknown=0
 
-code="$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "$api/releases/tags/$tag" || true)"
+# The answer, then its HTTP code on a last line.
+answer="$(curl -sS --max-time 15 -w '\n%{http_code}' "$api/releases/tags/$tag" || true)"
+code="${answer##*$'\n'}"
 case "$code" in
-  200) echo "GitHub release: https://github.com/$repo/releases/tag/$tag" ;;
+  200)
+    echo "GitHub release: https://github.com/$repo/releases/tag/$tag"
+    # Its discussion, when it was announced: without one, the release stands all the same.
+    discussion="$(value discussion_url <<<"$answer")"
+    echo "Announcement: ${discussion:-MISSING, the release was not announced}"
+    ;;
   404) echo "GitHub release: missing"; failed=1 ;;
   *) echo "GitHub release: could not be read (HTTP $code)"; unknown=1 ;;
 esac

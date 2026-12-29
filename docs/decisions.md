@@ -2336,3 +2336,12 @@ The smaller findings, in 0.138.6:
 * **The distilled docs are for AI agents** (the user's words: mostly), so the README no longer sends readers to them. `readme-distilled.md` keeps its name and maps the README, the manual and the two developers' docs.
 * **The guide in a new Home** links to the manual on GitHub (0.152.1); Home notes already created still name the README, which links to it.
 * Older entries here that name the README mean the section of the same title, now perhaps in the manual.
+
+## Releases announced in Discussions (2026-12-29)
+
+**Decision (the user's request).** Each release, small ones too, is announced in the repository's Discussions, under Announcements, by the workflow that makes it (`--discussion-category` of `gh release create`, which links the two).
+
+* **One text for both:** GitHub fills the discussion with the release's notes, so these now start with a summary for users. Commit subjects alone, as before, are long and hold work users do not see; they stay below it.
+* **The summary is the tag's message,** so tags are annotated from now on: it is written before the release, travels with the tag, and needs no file in the repository. The release skill writes it and never tags before the user has confirmed the whole text, printed by the same script the workflow uses (`scripts/release-notes.sh`).
+* **A failed announcement never holds back a release:** it is made without one, with a warning, and `watch.sh` says that the announcement is missing.
+* **The workflow fetches the tag again:** `actions/checkout` leaves the commit under the tag's name, and the message would be lost.

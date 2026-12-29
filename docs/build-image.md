@@ -6,15 +6,18 @@ The image that runs in production is built on GitHub for each release ([Releases
 
 Pushing a tag named after the version in `package.json` builds the image on GitHub ([.github/workflows/image.yml](../.github/workflows/image.yml)), for both linux/amd64 and linux/arm64 under the same tags, and pushes it to the GitHub Container Registry as `ghcr.io/dsolera/helium-notes:<version>` and `:latest`. A tag that does not match the version fails the build. It can also be started by hand from the repository's Actions tab.
 
-Once the image is pushed, the workflow makes a GitHub release for the tag, titled with it: the image's name, then one line per commit since the previous tag (only the name for the first tag). Started by hand on a tag (**Use workflow from** set to the tag), it makes the release for a tag pushed before; a tag that already has a release is left alone. Started on a branch, it builds the image only.
+Once the image is pushed, the workflow makes a GitHub release for the tag, titled with it, and announces it in the repository's Discussions, under Announcements, with the same text (`scripts/release-notes.sh`): the summary in the tag's message, the image's name, then one line per commit since the previous tag. A tag without a message (a lightweight one) gets no summary. If the announcement cannot be made, the release is made without it, and the workflow shows a warning. Started by hand on a tag (**Use workflow from** set to the tag), it makes the release for a tag pushed before; a tag that already has a release is left alone. Started on a branch, it builds the image only.
 
-Old images are deleted at each release: those in the workflow's `semver-pattern` (now `<0.136.0`), with the [Delete old packages](https://github.com/marketplace/actions/delete-old-packages) action. Their git tags and GitHub releases stay, but the images can no longer be pulled. Raise the pattern to retire more.
+Old images are deleted at each release: those in the workflow's `semver-pattern` (now `<0.139.0`), with the [Delete old packages](https://github.com/marketplace/actions/delete-old-packages) action. Their git tags and GitHub releases stay, but the images can no longer be pulled. Raise the pattern to retire more.
 
 ```sh
-git tag v0.131.0 && git push origin v0.131.0
+scripts/release-notes.sh v0.153.0 summary.md     # preview the notes, with the summary in that file
+git tag -a v0.153.0 --cleanup=whitespace -F summary.md && git push origin v0.153.0
 ```
 
-With Claude Code, the `release` skill ([.claude/skills/release/SKILL.md](../.claude/skills/release/SKILL.md)) does it when asked for a release: it checks that the version is ready, runs the tests, pushes `main` and the tag, waits until the image and the GitHub release are out, redeploys the public demo, which runs on Render (`scripts/deploy-demo.sh`, its settings in `.env.demo`, not committed), and sends a notification when all is done, or if the build fails.
+`--cleanup=whitespace` keeps the summary's lines that start with `#`, which git takes for comments otherwise.
+
+With Claude Code, the `release` skill ([.claude/skills/release/SKILL.md](../.claude/skills/release/SKILL.md)) does it when asked for a release: it checks that the version is ready, runs the tests, writes the summary and asks to confirm it, pushes `main` and the tag, waits until the image and the GitHub release are out, redeploys the public demo, which runs on Render (`scripts/deploy-demo.sh`, its settings in `.env.demo`, not committed), and sends a notification when all is done, or if the build fails.
 
 The package is public, so pulling it needs no login. Were it made private (in its settings on GitHub), each host would log in once with a personal access token that has the `read:packages` scope: `docker login ghcr.io -u dsolera`.
 
