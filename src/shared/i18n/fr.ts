@@ -862,6 +862,8 @@ const fr: Translation = {
   "storage.overLimit": "La limite de stockage est dépassée ({used} sur {limit}) : impossible de joindre des fichiers, les notes sont toujours enregistrées. Vider la corbeille ou supprimer des fichiers libère de la place.",
 
   // Help (help.ts): what each piece of syntax does; the syntax in these texts stays as written
+  "help.manual": "Ceci est la version courte : {manual} (en anglais) contient tout.",
+  "help.manualLink": "le manuel",
   "help.writing1": "un lien vers une note ; [[Note|text]] affiche le texte",
   "help.writing2": "un lien vers une section d'une note ; [[#Heading]] dans la même note ; # dans un lien propose les intertitres",
   "help.writing3": "un fichier par son nom : une image est affichée, tout autre fichier devient un lien. Ajoutez |texte alternatif pour le texte d'une image",

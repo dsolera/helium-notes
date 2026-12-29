@@ -72,8 +72,8 @@ test("links between the docs lead to a file, and to a heading in it", async () =
   expect(checked).toBeGreaterThan(100);
 });
 
-test("links to the repository on GitHub, in the docs and in a new Home, lead to a file or folder", async () => {
-  const sources = [...docs(), "samples/notes/Home.md", ...LANGUAGES.map((language) => `src/shared/i18n/${language}.ts`)];
+test("links to the repository on GitHub, in the docs, Help and a new Home, lead to a file or folder", async () => {
+  const sources = [...docs(), "samples/notes/Home.md", "src/client/help.ts", ...LANGUAGES.map((language) => `src/shared/i18n/${language}.ts`)];
   const broken: string[] = [];
   for (const source of sources) {
     for (const [, path] of (await read(source)).matchAll(/dsolera\/helium-notes\/(?:(?:tree|blob)\/)?main\/([\w./-]+)/g)) {

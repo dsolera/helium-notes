@@ -866,6 +866,8 @@ const en = {
   "storage.overLimit": "Over the storage limit ({used} of {limit}): files can no longer be attached; notes are still saved. Emptying the bin or deleting files frees space.",
 
   // Help (help.ts): what each piece of syntax does; the syntax in these texts stays as written
+  "help.manual": "This is the short version: {manual} has everything.",
+  "help.manualLink": "the manual",
   "help.writing1": "a link to a note; [[Note|text]] shows the text",
   "help.writing2": "a link to a section of a note; [[#Heading]] in the same note; # in a link suggests the headings",
   "help.writing3": "a file by name: an image is shown, another file linked. Add |alt text for an image's text",

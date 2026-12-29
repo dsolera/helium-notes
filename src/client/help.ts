@@ -34,6 +34,9 @@ function note(...children: (Node | string)[]): HTMLParagraphElement {
   return h("p", { class: "help-note" }, ...children);
 }
 
+/** The full reference, on GitHub: a page per topic, in English whatever the interface's language. */
+const MANUAL_URL = "https://github.com/dsolera/helium-notes/tree/main/docs/manual";
+
 const code = (text: string) => h("code", {}, text);
 
 const WRITING: Row[] = [
@@ -174,6 +177,11 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
     "dialog",
     { class: "dialog full-on-phone help-dialog", "aria-labelledby": "help-title" },
     dialogHead("help-title", t("menu.help"), () => dialog.close()),
+    note(
+      ...tNodes("help.manual", {
+        manual: h("a", { href: MANUAL_URL, target: "_blank", rel: "noopener noreferrer" }, t("help.manualLink")),
+      }),
+    ),
     section(
       t("help.writing"),
       open === "writing",

@@ -861,6 +861,8 @@ const it: Translation = {
   "storage.overLimit": "Il limite di spazio è superato ({used} di {limit}): non si possono più allegare file, le note vengono comunque salvate. Svuotare il cestino o eliminare file libera spazio.",
 
   // Help (help.ts): what each piece of syntax does; the syntax in these texts stays as written
+  "help.manual": "Questa è la versione breve: {manual} (in inglese) contiene tutto.",
+  "help.manualLink": "il manuale",
   "help.writing1": "un collegamento a una nota; [[Note|text]] mostra il testo",
   "help.writing2": "un collegamento a una sezione di una nota; [[#Heading]] nella stessa nota; # in un collegamento suggerisce i titoli",
   "help.writing3": "un file per nome: un'immagine viene mostrata, un altro file collegato. Aggiungi |testo alternativo per il testo di un'immagine",

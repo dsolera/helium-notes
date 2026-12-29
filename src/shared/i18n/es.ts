@@ -862,6 +862,8 @@ const es: Translation = {
   "storage.overLimit": "Se ha superado el límite de almacenamiento ({used} de {limit}): ya no se pueden adjuntar archivos, pero las notas se siguen guardando. Vaciar la papelera o eliminar archivos libera espacio.",
 
   // Help (help.ts): what each piece of syntax does; the syntax in these texts stays as written
+  "help.manual": "Esta es la versión corta: {manual} (en inglés) lo contiene todo.",
+  "help.manualLink": "el manual",
   "help.writing1": "un enlace a una nota; [[Note|text]] muestra el texto",
   "help.writing2": "un enlace a una sección de una nota; [[#Heading]] en la misma nota; # en un enlace sugiere los encabezados",
   "help.writing3": "un archivo por su nombre: una imagen se muestra, otro archivo se enlaza. Añade |texto alternativo para el texto de una imagen",

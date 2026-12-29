@@ -862,6 +862,8 @@ const de: Translation = {
   "storage.overLimit": "Das Speicherlimit ist überschritten ({used} von {limit}): Dateien können nicht mehr angehängt werden, Notizen werden weiter gespeichert. Leere den Papierkorb oder lösche Dateien, um Platz zu schaffen.",
 
   // Help (help.ts): what each piece of syntax does; the syntax in these texts stays as written
+  "help.manual": "Das ist die Kurzfassung: {manual} (auf Englisch) enthält alles.",
+  "help.manualLink": "das Handbuch",
   "help.writing1": "ein Link auf eine Notiz; [[Note|text]] zeigt den Text",
   "help.writing2": "ein Link auf einen Abschnitt einer Notiz; [[#Heading]] in derselben Notiz; # in einem Link schlägt die Überschriften vor",
   "help.writing3": "eine Datei über ihren Namen: Ein Bild wird angezeigt, eine andere Datei verlinkt. Füge |Alternativtext für den Text eines Bildes hinzu",
