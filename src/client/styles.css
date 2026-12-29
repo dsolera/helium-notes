@@ -1611,22 +1611,70 @@ button.danger {
   color: var(--danger);
 }
 
+/* All the width there is, so that Upload ends the row. */
+.attachment-missing .attachment-info {
+  flex: 1;
+}
+
+/* Centred on the row: the icon alone on phones, where the names need the width, else the word. */
+.attachment-upload {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  padding: 0 0.625rem;
+}
+
+.attachment-upload-word {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .attachment-upload {
+    padding: 0 1rem;
+  }
+
+  .attachment-upload svg {
+    display: none;
+  }
+
+  .attachment-upload-word {
+    display: inline;
+  }
+}
+
+/*
+ * The links are 44px high to the touch, but the line looks as high as its text: the rest reaches
+ * over the name above and the row's edge below, so the text stays centred beside the tile.
+ */
 .attachment-links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   column-gap: 0.75rem;
+  margin: -0.6875rem 0;
+  overflow: visible;
 }
 
-.item-list .attachment-missing a {
+/* "Linked from", as high as the links, also on a line of its own. */
+.attachment-links > span {
+  line-height: 44px;
+}
+
+/* Links in a line of text, not rows: without the rows' box and their background on hover or tap. */
+.item-list .attachment-missing a,
+.item-list .attachment-missing a:hover,
+.item-list .attachment-missing a:active {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  margin: 0;
   padding: 0;
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 0.2em;
-  border: 0;
+  background: none;
 }
 
 .attachment-none {

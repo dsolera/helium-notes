@@ -277,6 +277,55 @@ describe("the attachment manager's list", () => {
   });
 });
 
+describe("uploading a missing file", () => {
+  const put = (path: string, body = "bytes", withCookie = true) =>
+    api.fetch(
+      new Request(`http://helium.test/api/attachment?path=${encodeURIComponent(path)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/octet-stream", ...(withCookie ? { Cookie: cookie } : {}) },
+        body,
+      }),
+      {},
+    );
+  const missing = async () => ((await (await call("GET", "/api/attachments")).json()) as { missing: { path: string }[] }).missing.map((f) => f.path);
+
+  test("at the path the notes link to, its folders created: no longer missing", async () => {
+    await Bun.write(join(notes, "Work/Trip.md"), "![Map](Maps/2026/route.png)\n");
+    expect(await missing()).toEqual(["Work/Maps/2026/route.png"]);
+    const res = await put("Work/Maps/2026/route.png");
+    expect(res.status).toBe(201);
+    expect(await res.json()).toEqual({ path: "Work/Maps/2026/route.png", updated: [] });
+    expect(await readFile(join(notes, "Work/Maps/2026/route.png"), "utf8")).toBe("bytes");
+    expect(await missing()).toEqual([]);
+  });
+
+  test("an embed by name finds it", async () => {
+    await Bun.write(join(notes, "Work/Trip.md"), "![[route.png]]\n");
+    expect(await missing()).toEqual(["route.png"]);
+    expect((await put("route.png")).status).toBe(201);
+    expect(await missing()).toEqual([]);
+  });
+
+  test("a folder there in another case is used, and the links follow", async () => {
+    await Bun.write(join(notes, "Projects/Trip.md"), "![Map](attachments/route.png) `attachments/route.png`\n");
+    const res = await put("Projects/attachments/route.png");
+    expect(await res.json()).toEqual({ path: "Projects/Attachments/route.png", updated: ["Projects/Trip"] });
+    expect(await note("Projects/Trip")).toBe("![Map](Attachments/route.png) `attachments/route.png`\n");
+    expect(await missing()).toEqual([]);
+  });
+
+  test("refused: a file there, a note, unsafe paths, no session", async () => {
+    const before = await readFile(join(notes, "Projects/Attachments/seed-list.txt"), "utf8");
+    const taken = await put("Projects/Attachments/seed-list.txt");
+    expect([taken.status, await taken.json()]).toEqual([409, { error: "exists" }]);
+    expect(await readFile(join(notes, "Projects/Attachments/seed-list.txt"), "utf8")).toBe(before);
+    expect(await (await put("Projects/New.md")).json()).toEqual({ error: "note_file" });
+    for (const path of ["", "/a.png", "../a.png", ".hidden.png", "what?.png"]) expect((await put(path)).status).toBe(400);
+    expect((await put("a.png", "x", false)).status).toBe(401);
+    expect(await exists("a.png")).toBe(false);
+  });
+});
+
 describe("renaming and moving attachments", () => {
   test("in its folder: the links in every note follow", async () => {
     const res = await move("Projects/Attachments/seed-list.txt", "Projects/Attachments/seeds 2027.txt");

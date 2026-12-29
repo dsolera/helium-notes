@@ -2358,3 +2358,14 @@ The smaller findings, in 0.138.6:
 * **The summary is the tag's message,** so tags are annotated from now on: it is written before the release, travels with the tag, and needs no file in the repository. The release skill writes it and never tags before the user has confirmed the whole text, printed by the same script the workflow uses (`scripts/release-notes.sh`).
 * **A failed announcement never holds back a release:** it is made without one, with a warning, and `watch.sh` says that the announcement is missing.
 * **The workflow fetches the tag again:** `actions/checkout` leaves the commit under the tag's name, and the message would be lost.
+
+## Uploading a missing file (2026-12-29)
+
+**Decision (the user's choice, 0.154.0).** Each file in the attachment manager's Missing list has Upload. The list said to "put the file back", which the app had no direct way to do: attaching it in a note writes a second link, and may choose another folder or name.
+
+* **At the linked path, whatever the picked file is called:** the links are right and the file is what is missing. An embed by name (`![[route.png]]`) has no folder, so its file goes at the top of the notes folder, the path the list shows.
+* **`POST /api/attachment?path=…`,** a parameter of the route that attaches, not a new one. It is REST's `putFile`: the same limits, and never over a file there (409, not a numbered name, which no link would reach).
+* **A folder there in another case** (`attachments/` in the link, `Attachments/` on the disk) is used, as everywhere, never a twin; a relative link tells case apart and would stay broken, so the links are rewritten to it, as when a file is moved. When the file itself is there too, it is refused as taken, and the message says to look at the link's capital letters.
+* **Only the same extension,** in any case, `.jpeg` as `.jpg`: a HEIC photo saved as `.png` would show nothing. The picker is told the type, and the client checks again.
+* **Not offered for a name without an extension, or `.md`:** `![[Old plan]]` counts as a missing file while no note has that name, and a file called that would hide the note written later.
+* **Not a general upload.** Considered with it: an Upload button for any file, with a folder to choose. Left out for now: every such file starts as unused, which weakens the Unused list, and it needs a folder where attaching in a note needs none.

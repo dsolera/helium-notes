@@ -759,6 +759,35 @@ export class NoteStore {
   }
 
   /**
+   * Uploads a missing file (Requirements: 30) at the path the notes link to, as putFile: never over
+   * a file there. A folder already there with its name in another case is used, as everywhere, and
+   * a relative link, which tells case apart, would still not reach the file: such links are then
+   * rewritten to where it went. Answers its path and the notes whose links were updated.
+   */
+  async putMissing(rawPath: string, body: ReadableStream<Uint8Array> | null, size = 0, source: Source = UNKNOWN_SOURCE) {
+    const put = await this.putFile(rawPath, body, size);
+    if (!put.ok) return put;
+    const { path } = put;
+    const updated: string[] = [];
+    if (path !== rawPath) {
+      await this.queue.run(async () => {
+        for (const p of this.index.fileUsers(rawPath)) {
+          const file = await resolveNotePath(this.notesDir, p + NOTE_EXT);
+          if (!file) continue;
+          const text = await Bun.file(file).text();
+          const lines = new Set(extractNote(this.md, text, p).links.map((l) => l.line));
+          const next = rewriteFileLinks(text, p, lines, rawPath, path);
+          if (next === null) continue;
+          await this.writeLinks(p, file, next, source);
+          updated.push(p);
+        }
+        if (updated.length) await this.index.rescan();
+      });
+    }
+    return { ok: true, path, updated: updated.sort((a, b) => a.localeCompare(b)) } as const;
+  }
+
+  /**
    * Writes a file (an attachment) at exactly `rawPath`, from a shared folder's other side
    * (sharing/): created when `base` is null and nothing is there, or replacing the file whose
    * version (fileVersion) is `base`; otherwise nothing is written and the version there now comes

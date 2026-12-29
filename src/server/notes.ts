@@ -420,10 +420,17 @@ export function notesRoutes(store: NoteStore, sharedFolders: () => Promise<strin
   /**
    * Attaches a file to a note (Requirements: 29): `POST /api/attachment?note=…&name=…` with the
    * file's bytes as the body (NoteStore.attach). Answers 201 with the file's path in the notes
-   * folder and its final name.
+   * folder and its final name. With `?path=…` instead, uploads a missing file at that path, the
+   * one notes link to (Requirements: 30; NoteStore.putMissing): 201 with the path and the notes
+   * whose links were `updated`, or 409 `exists`, never numbered.
    */
   r.post("/attachment", async (c) => {
     const size = Number(c.req.header("content-length") ?? 0);
+    const path = c.req.query("path");
+    if (path !== undefined) {
+      const put = await store.putMissing(path, c.req.raw.body, size, sourceOf(c));
+      return put.ok ? answer(c, put, 201) : refuse(c, put);
+    }
     const attached = await store.attach(c.req.query("note") ?? "", c.req.query("name") ?? "", c.req.raw.body, size);
     return attached.ok ? answer(c, attached, 201) : refuse(c, attached);
   });

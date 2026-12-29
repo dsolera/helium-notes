@@ -2,7 +2,8 @@
  * The attachment manager (Requirements: 30), at `/settings/attachments`: every file in the notes
  * folder that is not a note, with the notes using it. Filter by name, show only the unused ones,
  * sort by name, size or date. Missing lists the files notes link to that are not there, each with
- * links to those notes at the line of the link. A file opens a dialog with its preview, the notes using it, and
+ * links to those notes at the line of the link, and Upload, which puts a file picked where they
+ * expect it. A file opens a dialog with its preview, the notes using it, and
  * Rename (name and folder: the server moves it and updates the links to it) or Delete. The
  * extension is beside the name, not in its field, and changes only once tapped.
  * `?file=path` opens that file's dialog at once: search results and widgets link here.
@@ -18,7 +19,7 @@ import { enableWhenChanged, field, h } from "./dom";
 import { countFiles, suggestFolders, type FolderOption } from "./folder-suggest";
 import { showToast } from "./toast";
 import { restoreError, restoreFromBin, restoredText } from "./bin-restore";
-import { BIN_ICON, EDIT_ICON, icon } from "./header";
+import { BIN_ICON, EDIT_ICON, icon, UPLOAD_ICON } from "./header";
 import { attachmentsFolderOf, attachmentUrl, fileUrl, isAttachmentsFolder, isImageName, joinFileName, noteFolder, noteUrl, splitFileName } from "../shared/links";
 import type { NoteEntry, View } from "./views";
 
@@ -57,6 +58,21 @@ function extension(name: string): string {
   return dot > 0 ? name.slice(dot + 1, dot + 5).toUpperCase() : "FILE";
 }
 
+/** The extension as compared when a missing file is uploaded: in any case, `.jpeg` as `.jpg`. */
+export function sameExtension(a: string, b: string): boolean {
+  const key = (name: string) => splitFileName(name).ext.toLowerCase().replace(/^\.jpeg$/, ".jpg");
+  return key(a) === key(b);
+}
+
+/**
+ * Whether a missing file can be uploaded: one with an extension, and not a note's. Without one it
+ * is most likely a note that is gone (`![[Old plan]]`), which counts as a file until it exists.
+ */
+export function canUpload(name: string): boolean {
+  const { ext } = splitFileName(name);
+  return ext !== "" && ext.toLowerCase() !== ".md";
+}
+
 /** A small square: the image itself (loaded when scrolled to), or the file's extension. */
 function tile(file: Attachment): HTMLElement {
   return isImageName(file.name)
@@ -69,6 +85,8 @@ export function attachmentsView(): View {
   let files: Attachment[] = [];
   let missing: MissingFile[] = [];
   let noteFolders: string[] = [];
+  /** The missing files being uploaded, by path: their Upload stays off when the list is drawn again. */
+  const uploading = new Set<string>();
   let mode: Mode = "all";
   let sort: Sort = "name";
 
@@ -207,7 +225,7 @@ export function attachmentsView(): View {
   /**
    * The files notes link to that are not there: moved or deleted outside Helium Notes, or a link
    * typed wrong. Each with the notes linking to it, opening at the line of the link, to fix it
-   * there (or put the file back).
+   * there, and Upload, to put the file back.
    */
   function showMissing(shown: MissingFile[]): void {
     const notes = new Set(missing.flatMap((f) => f.usedIn.map((n) => n.path))).size;
@@ -236,11 +254,73 @@ export function attachmentsView(): View {
                 ...file.usedIn.map((n) => h("a", { href: `${noteUrl(n.path)}#L${n.line + 1}`, "data-nav": true, title: n.path }, n.name)),
               ),
             ),
+            canUpload(file.name) &&
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "attachment-upload",
+                  "aria-label": t("attachments.uploadFile", { name: file.name }),
+                  title: t("attachments.uploadFile", { name: file.name }),
+                  disabled: uploading.has(file.path),
+                  onclick: () => pickMissing(file),
+                },
+                // Phones show the icon, wider screens the word (styles.css).
+                icon(UPLOAD_ICON),
+                h("span", { class: "attachment-upload-word" }, t("attachments.upload")),
+              ),
           ),
         ),
       ),
     );
     if (missing.length && !shown.length) list.append(h("li", { class: "muted attachment-none" }, t("attachments.noMatch")));
+  }
+
+  /** Asks for the file to put where `file` is missing: of its type, whatever its own name. */
+  function pickMissing(file: MissingFile): void {
+    if (navigator.onLine === false) return void showToast(t("attachments.offline"));
+    const ext = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+    const input = h("input", { type: "file", hidden: true, accept: /^\.jpe?g$/.test(ext) ? ".jpg,.jpeg" : ext });
+    input.addEventListener("change", () => {
+      const picked = input.files?.[0];
+      input.remove();
+      if (picked) void upload(file, picked);
+    });
+    input.addEventListener("cancel", () => input.remove());
+    // Some browsers only open the picker for an input that is in the page.
+    document.body.append(input);
+    input.click();
+  }
+
+  /** Uploads `picked` as the missing `file`, at the path the notes link to. */
+  async function upload(file: MissingFile, picked: File): Promise<void> {
+    // A picker can be told to show every file: another type would be served as what it is not.
+    if (!sameExtension(picked.name, file.name)) {
+      return notice(t("attachments.otherType", { picked: picked.name, name: file.name, extension: splitFileName(file.name).ext }), "error");
+    }
+    banner.replaceChildren();
+    uploading.add(file.path);
+    show();
+    const progress = showToast(t("attach.attaching", { name: file.name }), { duration: null });
+    try {
+      const { updated } = await api<{ path: string; updated: string[] }>("POST", "/api/attachment?path=" + encodeURIComponent(file.path), picked);
+      const done = t("attachments.uploaded", { name: file.name });
+      notice(updated.length ? `${done} ${t("rename.linksUpdated", { count: updated.length })}` : done);
+    } catch (err) {
+      progress.dismiss();
+      const code = err instanceof ApiError ? err.code : null;
+      notice(
+        code === "exists"
+          ? t("attachments.alreadyThere", { name: file.name })
+          : code === "invalid_path"
+            ? t("attachments.invalidName", { characters: '< > : " | ? *' })
+            : errorMessage(err),
+        "error",
+      );
+    } finally {
+      uploading.delete(file.path);
+    }
+    await load();
   }
 
   /** One file: preview, details, the notes using it, and Rename, move or delete. */
