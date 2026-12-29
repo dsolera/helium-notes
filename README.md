@@ -123,7 +123,7 @@ At its first start the demo fills the folder with the sample notes and templates
 
 * **Visitors are logged in without a password**, each with a session of their own; there is no setup code, login, logout or password.
 * **Off:** the Account and Storage pages (devices, tokens, download, import), importing a ZIP file, agent access and the REST API, shared folders, notifications and installing the app, whatever `config.yaml` says. Their addresses answer 403 `demo`.
-* **Settings** that apply to every visitor are shown but cannot be changed; the theme and the text size, which are the device's own, still can.
+* **Settings** that apply to every visitor are shown but cannot be changed; the theme, the text size and the content width, which are the device's own, still can.
 * **A storage limit** of 50 MB applies unless `storage.limit` sets another.
 * **Reset every 30 minutes:** the notes, templates, history and bin go back to the samples, while it runs. Visitors stay logged in; settings stay as they are.
 * **A banner** on every screen says it is a demo, that anyone can edit the notes, and that they are reset regularly (without saying how often).
@@ -676,6 +676,8 @@ Where your password is asked again (making a token, allowing an app, sharing a f
 * **Font**: **Argon** (the default: humanist and warm) or **Neon** (neo-grotesque), both of the [Monaspace](https://monaspace.githubnext.com/) family; **Fantasque** ([Fantasque Sans Mono](https://github.com/belluzj/fantasque-sans): narrow and quirky) or **Maple** ([Maple Mono](https://github.com/subframe7536/maple-font): round and soft). All have ligatures; lines break in the same places in Argon and Neon, elsewhere in the other two, whose letters are narrower. Maple draws a few words in square brackets and capitals, such as `[TODO]` and `[INFO]`, as badges; the note itself is unchanged. Like the palette, the same on every device (`font: neon` under `appearance:`); each device downloads only the font in use.
 
 * **Text size**: Small, Normal or Large, for the whole interface, **on this device only**, as what reads well depends on the screen: Large on a phone, Normal on a computer, for example. On iPhones and iPads, fields and the editor stay at their usual size at Small, as Safari would zoom into them.
+
+* **Content width**: Narrow, Normal or Wide (80, 120 or 160 characters), for notes, the editor and every other page, **on this device only**, as it depends on the screen. It is ignored on phones, also held sideways, and in small windows, which use their whole width.
 
 * **Language**: the language of the interface (menus, dialogs, messages, Help, notifications), the same on every device: `language: en` under `appearance:`, a language tag such as `en`, `en-GB`, `de`, `es`, `fr` or `it`: English (the default), German, Spanish, French or Italian. Tags, attributes, searches, widget settings and the rest of the syntax stay as they are, in English, whatever the language. Local dates and numbers follow the language's tag.
 

@@ -47,6 +47,7 @@ export const FINDABLE: readonly Findable[] = [
   setting("appearance.palette", appearance, () => t("settingsFind.words.palette"), () => t("settings.paletteHint")),
   setting("appearance.font", appearance, () => t("settingsFind.words.font"), () => t("settings.fontHint")),
   { id: "text-size", page: "settings", group: appearance, label: () => t("settings.textSize"), hint: () => t("settings.textSizeHint"), words: () => t("settingsFind.words.textSize") },
+  { id: "content-width", page: "settings", group: appearance, label: () => t("settings.width"), hint: () => t("settings.widthHint"), words: () => t("settingsFind.words.width") },
   setting("appearance.language", appearance, () => t("settingsFind.words.language"), () => t("settings.languageHint")),
   setting("appearance.dates", appearance, () => t("settingsFind.words.dates")),
   setting("appearance.numbers", appearance, () => t("settingsFind.words.numbers")),

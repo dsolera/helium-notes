@@ -21,6 +21,7 @@ test("every word, in any order, without case or accents; short ones only at a wo
 test("found by name, group and other words, each on its page", () => {
   expect(ids("palette", "settings")).toEqual(["appearance.palette"]);
   expect(ids("dark", "settings")).toContain("appearance.palette");
+  expect(ids("wider", "settings")).toEqual(["content-width"]);
   expect(ids("trash", "settings")).toEqual(["bin.keep-days"]);
   expect(ids("2fa", "account")).toEqual(["two-factor"]);
   expect(ids("backup", "account")).toEqual(["storage"]);

@@ -13,7 +13,7 @@
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'sha256-nlELbvW95eWvatQpAhYymifxR3GF7B66v1b/NYAK2Bo=' 'sha256-ES8VF47udzjVFFPh4RhgcgjUrADRd1Ef0GD9UagS2mY='; style-src 'self' 'unsafe-inline'; img-src * data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"
+      content="default-src 'self'; script-src 'self' 'sha256-0DOXISfFr6NyOsrYEwCsS0Kek8+7C6YGpRAyyqv/6u0=' 'sha256-ES8VF47udzjVFFPh4RhgcgjUrADRd1Ef0GD9UagS2mY='; style-src 'self' 'unsafe-inline'; img-src * data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"
     />
     <!--
       Kept out of search engines, whatever the address: this page is the login page, the public demo
@@ -25,8 +25,8 @@
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1c1d1f" media="(prefers-color-scheme: dark)" />
     <!--
-      Before the first paint: the theme and the text size chosen on this device (theme.ts,
-      appearance.ts), the palette and the font as last known (appearance.ts), and the app icon, the
+      Before the first paint: the theme, the text size and the content width chosen on this device
+      (theme.ts, appearance.ts), the palette and the font as last known (appearance.ts), and the app icon, the
       user's own or the default (src/server/icon.ts). The icon links are added here rather than
       written as tags because Bun's HTML bundler would try to bundle their API paths as files.
       A PNG for browsers without SVG icons, then the main icon (browsers that can use it pick the
@@ -40,6 +40,8 @@
         if (p) document.documentElement.setAttribute("data-palette", p[1]);
         var t = /(?:^|;\s*)helium-text-size=(small|large)(?:;|$)/.exec(document.cookie);
         if (t) document.documentElement.setAttribute("data-text-size", t[1]);
+        var w = /(?:^|;\s*)helium-width=(narrow|wide)(?:;|$)/.exec(document.cookie);
+        if (w) document.documentElement.setAttribute("data-width", w[1]);
         var f = /(?:^|;\s*)helium-font=(neon|fantasque|maple)(?:;|$)/.exec(document.cookie);
         if (f) document.documentElement.setAttribute("data-font", f[1]);
         [

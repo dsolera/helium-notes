@@ -1,6 +1,7 @@
 import { monthRange, spokenDate, weekdayName } from "../shared/format";
 import { currentLanguage, t, tNodes } from "../shared/i18n";
 import { api, errorMessage } from "./api";
+import { currentContentWidth } from "./appearance";
 import { h } from "./dom";
 import { JOURNAL_PAGE, journalInfo } from "./journal";
 import { entryDate } from "../shared/journal";
@@ -44,10 +45,10 @@ function longDate(date: string): string {
 /** A title starting with a capital, as headings do, though the language writes month names in lower case (`dicembre 2026`). */
 const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase(currentLanguage()) + text.slice(1);
 
-/** Columns of months: three on a desktop, two on a tablet, one on a phone (the widths of styles.css). */
+/** Columns of months: three on a desktop, two on a tablet or in narrow content, one on a phone (the rules of styles.css). */
 const WIDE = "(min-width: 1100px)";
 const MEDIUM = "(min-width: 768px)";
-const columnCount = () => (matchMedia(WIDE).matches ? 3 : matchMedia(MEDIUM).matches ? 2 : 1);
+const columnCount = () => (matchMedia(WIDE).matches && currentContentWidth() !== "narrow" ? 3 : matchMedia(MEDIUM).matches ? 2 : 1);
 /** The most weeks a month spans, Monday first. */
 const MAX_WEEKS = 6;
 

@@ -101,8 +101,10 @@
   --code-definition: light-dark(#4a6d8c, #8aa9c6);
   --code-property: light-dark(#82692f, #d1ba87);
   --code-tag: light-dark(#b04a3e, #dc8577);
-  /* The text column on wide screens: see .content. */
-  --column: calc(120ch + 2rem);
+  /* The text column on wide screens: see .content. Its characters are Argon's, --char-scale makes up for a narrower font's. */
+  --column-chars: 120;
+  --char-scale: 1;
+  --column: calc(var(--column-chars) * var(--char-scale) * 1ch + 2rem);
   /*
    * The same monospace font everywhere: notes, editor, menus and forms. Argon by default; another
    * bundled font chosen in Settings below (data-font, appearance.ts, fonts.ts).
@@ -248,8 +250,8 @@
 :root[data-font="fantasque"] {
   --font-mono: "Fantasque Sans Mono", "Fantasque Symbols", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --cap-middle: 0.335em;
-  /* As wide as Argon's 120 characters: its own are narrower, so more of them fit. */
-  --column: calc(136ch + 2rem);
+  /* As wide as Argon's characters: its own are narrower, so 136 fit in the width of 120. */
+  --char-scale: calc(136 / 120);
   --pill-pad: 0.18em;
   font-feature-settings: "calt", "liga";
 }
@@ -271,6 +273,23 @@
 
 :root[data-text-size="large"] {
   font-size: 17px;
+}
+
+/*
+ * Content width, chosen per device on the Settings page (appearance.ts sets data-width): the
+ * characters in the text column. Ignored in windows under 768px and on phones, also held
+ * sideways, when they can be wider than that: device-width and device-height are the screen's,
+ * whose shorter side is under 600px on a phone. Not the window's height: a tablet's keyboard
+ * changes it. The same condition is in appearance.ts (WIDTH_APPLIES).
+ */
+@media (min-width: 768px) and (min-device-width: 600px) and (min-device-height: 600px) {
+  :root[data-width="narrow"] {
+    --column-chars: 80;
+  }
+
+  :root[data-width="wide"] {
+    --column-chars: 160;
+  }
 }
 
 /*
@@ -625,7 +644,8 @@ html:has(.menu:popover-open) {
 }
 
 /*
- * On wider screens the text column is 120 characters of the monospace font (about 1150px): wide
+ * On wider screens the text column is 120 characters of the monospace font (about 1150px), unless
+ * Settings says 80 or 160 (data-width): wide
  * enough for tables and code, the usual upper limit for code lines, and still readable for
  * prose. In `ch`, so it follows the font, not the pixel size.
  */
@@ -5411,8 +5431,8 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
 
 /*
  * Journal calendar: months, Monday first, centred. One on a phone, no wider than it needs; two
- * columns of two from 768px (a tablet), three of two from 1100px (journal-view.ts counts them
- * with the same widths). Every day is a 44px target; the days with an entry are filled with the
+ * columns of two from 768px (a tablet), three of two from 1100px, unless the content is narrow
+ * (journal-view.ts counts them with the same rules). Every day is a 44px target; the days with an entry are filled with the
  * accent colour, today is outlined.
  */
 .journal-page {
@@ -5450,6 +5470,13 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
 
   .calendar-months {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Narrow content (data-width, where it applies): two columns at most. */
+@media (min-width: 768px) and (min-device-width: 600px) and (min-device-height: 600px) {
+  :root[data-width="narrow"] .calendar-months {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

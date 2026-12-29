@@ -1,6 +1,6 @@
 /**
- * The palette, the font and the text size (Requirements: 53), applied as `data-palette`,
- * `data-font` and `data-text-size` on the page's root, which styles.css follows (the font
+ * The palette, the font, the text size and the content width (Requirements: 53), applied as
+ * `data-palette`, `data-font`, `data-text-size` and `data-width` on the page's root, which styles.css follows (the font
  * through --font-mono, among the faces fonts.ts declares).
  *
  * The palette and the font are the same on every device (`appearance.palette` and
@@ -10,8 +10,9 @@
  * paint, so the page does not show the defaults first; the server's answer replaces them when
  * they differ.
  *
- * The text size is chosen on each device (Settings page), as what reads well depends on the
- * screen, and kept only in the `helium-text-size` cookie, also applied by index.html.
+ * The text size and the content width are chosen on each device (Settings page), as what reads
+ * well depends on the screen, and kept only in the `helium-text-size` and `helium-width` cookies,
+ * also applied by index.html.
  * The language (`appearance.language`, `helium-language`) and how dates and numbers are shown
  * (`appearance.dates` and `appearance.numbers`, Requirements: 54)
  * is kept the same way, in `helium-dates` and `helium-numbers`, read here when the app starts
@@ -35,6 +36,7 @@ export const textSizeName = (size: TextSize) => ({ small: () => t("settings.text
 
 const PALETTE_COOKIE = "helium-palette";
 const SIZE_COOKIE = "helium-text-size";
+const WIDTH_COOKIE = "helium-width";
 const FONT_COOKIE = "helium-font";
 
 /** The text size chosen on this device: Normal without a choice. */
@@ -47,6 +49,30 @@ export function setTextSize(size: TextSize): void {
   writeCookie(SIZE_COOKIE, size === "normal" ? null : size);
   if (size === "normal") document.documentElement.removeAttribute("data-text-size");
   else document.documentElement.dataset.textSize = size;
+}
+
+export const CONTENT_WIDTHS = ["narrow", "normal", "wide"] as const;
+export type ContentWidth = (typeof CONTENT_WIDTHS)[number];
+
+/** Each content width's name on the Settings page. */
+export const contentWidthName = (width: ContentWidth) => ({ narrow: () => t("settings.widthNarrow"), normal: () => t("settings.widthNormal"), wide: () => t("settings.widthWide") })[width]();
+
+/** The content width chosen on this device: Normal without a choice. */
+export function savedContentWidth(): ContentWidth {
+  const value = readCookie(WIDTH_COOKIE);
+  return value === "narrow" || value === "wide" ? value : "normal";
+}
+
+/** Where the content width applies: not in narrow windows, nor on phones (the condition of styles.css). */
+const WIDTH_APPLIES = "(min-width: 768px) and (min-device-width: 600px) and (min-device-height: 600px)";
+
+/** The content width in use: Normal where the choice is ignored. */
+export const currentContentWidth = (): ContentWidth => (matchMedia(WIDTH_APPLIES).matches ? savedContentWidth() : "normal");
+
+export function setContentWidth(width: ContentWidth): void {
+  writeCookie(WIDTH_COOKIE, width === "normal" ? null : width);
+  if (width === "normal") document.documentElement.removeAttribute("data-width");
+  else document.documentElement.dataset.width = width;
 }
 
 /** The palette in use: the server's last answer, or this device's copy of it. */

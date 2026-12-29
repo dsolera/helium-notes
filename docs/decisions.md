@@ -178,6 +178,8 @@ With the chosen layout, moving a folder moves its attachments with it, and the r
 
 ## Content width on wide screens (2026-11-26)
 
+*Since 0.150.0 this is the Normal width, one of three: "A choice of content widths".*
+
 **Decision.** From 768px up, the text column (notes in view mode and in the editor, and every other page) is at most 120 characters of the font wide, about 1150px of text (about 1190px with Monaspace Argon): `max-width: calc(120ch + 2rem)` including the padding (136ch in Fantasque, whose characters are narrower: "Fonts from outside Monaspace"). The top bar's background stays full width, but its contents line up with the column (see Top bar).
 
 **Why 120 characters.** It is the usual upper limit for lines of code, so code blocks and tables rarely need to scroll, while prose lines stay readable. Expressed in `ch`, it follows the font rather than a pixel size. Phones are unaffected: they are narrower than the column. Since 0.37.1 code blocks wrap their long lines instead of scrolling sideways (2026-12-02), as the editor always did: on a phone, about 40 characters wide, most lines scrolled; on desktop the 120 characters rarely wrap. A wrapped line restarts at the left edge, so deep indentation and text drawings suffer on a phone; Copy still copies the original lines. The first lines wrap around the Copy button in the corner (a float the size of the button), so nothing is hidden under it.
@@ -1765,6 +1767,16 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **Browser toolbar colour:** `theme.ts` reads `--bar-bg` in each colour scheme through a probe element, instead of the hard-coded `BAR_COLOR`, so `theme-color` follows the palette.
 * **Diagrams** are drawn again when `data-palette` changes, as when the theme does (they take the app's colours).
 * **Printing** keeps forcing the light theme, in the palette in use.
+
+## A choice of content widths (2026-12-29)
+
+**Decision (built in 0.150.0, the user's request).** Requirements 53: the text column ("Content width on wide screens") is **Narrow**, **Normal** (as it was, the default) or **Wide**: 80, 120 or 160 characters.
+
+* **The widths:** 80 characters is the classic line for prose; 160 (about 1600px) gives tables, code and widgets more room, and still leaves a margin for the contents' dashes on a 1920px screen. In characters, like Normal, so they follow the font and the text size. A window narrower than the column just fills.
+* **Per device,** like the text size and for its reason: what suits depends on the screen. Kept in the `helium-width` cookie, applied before the first paint by index.html's inline script (`data-width`; its CSP hash changed), on the Settings page after Text size, not in the menu.
+* **Ignored on phones and in windows under 768px.** A phone held sideways can be over 900px wide, where Narrow would waste space, so the window's width is not enough: the rule also asks that both sides of the screen are at least 600px (`min-device-width`, `min-device-height`). Deprecated names, but supported everywhere, and the only ones that say the screen's size: the window's height changes with a tablet's keyboard, which would change the width while typing. appearance.ts has the same condition for the calendar.
+* **How:** `--column` is made of `--column-chars` (80, 120 or 160) and `--char-scale` (1, or 136/120 in Fantasque, whose characters are narrower), so widths and fonts combine without a rule for each pair. Everything in line with the column (top bar, toolbar, Find bar, menu, contents) uses `--column` and follows.
+* **In Narrow,** the desktop toolbar wraps to a second row, as it does in a window that narrow, rather than sticking out of the column; the journal calendar shows two months side by side, not three, so that days stay large enough to press.
 
 ## A choice of Monaspace fonts (2026-12-17)
 

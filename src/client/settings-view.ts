@@ -11,7 +11,7 @@
  *
  * Templates, files of their own rather than settings, have a row here opening their page
  * (template-view.ts). Notifications also has this device's switch and Send now (notifications.ts),
- * and Appearance this device's text size (appearance.ts), which are not options of the file: they
+ * and Appearance this device's text size and content width (appearance.ts), which are not options of the file: they
  * work even when it cannot be read.
  */
 import { settingsFind } from "./settings-find";
@@ -19,7 +19,7 @@ import { t, tNodes } from "../shared/i18n";
 import { formatDate, formatNumber, withFormats } from "../shared/format";
 import { baseLanguage, LANGUAGE_NAMES, LANGUAGES, type Language } from "../shared/i18n/languages";
 import { api, ApiError, errorMessage } from "./api";
-import { savedTextSize, setFont, setFormatChoice, setLanguageChoice, setPalette, setTextSize, textSizeName, TEXT_SIZES, type TextSize } from "./appearance";
+import { contentWidthName, CONTENT_WIDTHS, savedContentWidth, savedTextSize, setContentWidth, setFont, setFormatChoice, setLanguageChoice, setPalette, setTextSize, textSizeName, TEXT_SIZES, type ContentWidth, type TextSize } from "./appearance";
 import { messageBanner } from "./banner";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
@@ -348,6 +348,27 @@ export function settingsView(): View {
     const frame = rowFrame(t("settings.textSize"), id, select);
     frame.note.textContent = t("settings.textSizeHint");
     frame.el.dataset.setting = "text-size";
+    return frame.el;
+  }
+
+  /** The width of the text column, on this device only, as the text size is. */
+  function contentWidthRow(): HTMLElement {
+    const id = nextId("content-width");
+    const select = h(
+      "select",
+      {
+        id,
+        onchange: () => {
+          setContentWidth(select.value as ContentWidth);
+          showMark(frame.saved, "saved");
+        },
+      },
+      ...CONTENT_WIDTHS.map((width) => h("option", { value: width }, contentWidthName(width))),
+    );
+    select.value = savedContentWidth();
+    const frame = rowFrame(t("settings.width"), id, select);
+    frame.note.textContent = t("settings.widthHint");
+    frame.el.dataset.setting = "content-width";
     return frame.el;
   }
 
@@ -844,7 +865,7 @@ export function settingsView(): View {
     { class: "settings" },
     message,
     isDemo() && messageBanner("notice", t("demo.settingsLocked"), { role: "note" }),
-    group(t("settings.groupAppearance"), palette.el, font.el, textSizeRow(), language.el, dates.el, numbers.el),
+    group(t("settings.groupAppearance"), palette.el, font.el, textSizeRow(), contentWidthRow(), language.el, dates.el, numbers.el),
     group(t("settings.groupNotifications"), { demo: false }, notifications.el, remind.el, ...device.rows.map((el, i) => found(i ? "push-send" : "push", el))),
     group(t("settings.groupNotes"), found("templates", templatesRow()), journal.el, diagrams.el, math.el),
     group(t("settings.groupLocations"), maps.el),
