@@ -6,6 +6,7 @@
  */
 import { configOption, type ConfigKey } from "../shared/config-options";
 import { t } from "../shared/i18n";
+import { matchesWords } from "./match-words";
 
 export type FindPage = "settings" | "account";
 
@@ -77,24 +78,6 @@ export const FINDABLE: readonly Findable[] = [
   { id: "tokens", page: "account", group: () => t("settings.groupAgents"), label: () => t("tokens.tokens"), hint: () => t("tokens.noneHint"), words: () => t("settingsFind.words.tokens") },
   { id: "storage", page: "account", group: () => t("account.data"), label: () => t("storage.title"), hint: () => t("account.storageHint"), words: () => t("settingsFind.words.storage") },
 ];
-
-/** Lower case, without accents: "Schrift größer" and "schrift grosser" alike but for ß. */
-function plain(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-}
-
-/**
- * Whether every word typed is in `text`, in any order, ignoring case and accents: anywhere in it
- * from three letters on (compound words), at the start of a word when shorter ("ai", "ip").
- */
-export function matchesWords(text: string, query: string): boolean {
-  const inside = plain(text);
-  const starts = " " + inside.replace(/[^\p{L}\p{N}]+/gu, " ");
-  return plain(query)
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((word) => (word.length < 3 ? starts.includes(" " + word) : inside.includes(word)));
-}
 
 /** All the text a setting is found by. */
 export function findText(f: Findable): string {

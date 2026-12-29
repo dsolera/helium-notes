@@ -1,6 +1,6 @@
 # The Helium Notes manual
 
-The full reference for using Helium Notes. The **Help** dialog, at the bottom of the app's menu, is the short one. Installing, updating and configuring it are in the [README](../../README.md).
+The full reference for using Helium Notes. The **Help** dialog, at the bottom of the app's menu, is the short one, with a field to find in it, by common other words too ("deadline" finds due dates). Installing, updating and configuring it are in the [README](../../README.md).
 
 ## Using Helium Notes
 

@@ -10,8 +10,9 @@ import { isDemo } from "./demo";
 import { h } from "./dom";
 import { EditEntry } from "./edit-entry";
 import { icon, SEARCH_ICON } from "./header";
+import { matchesWords } from "./match-words";
 import { linkRow, note } from "./rows";
-import { FIND_PAGES, FINDABLE, findSettings, findText, matchesWords, type FindPage } from "./settings-index";
+import { FIND_PAGES, FINDABLE, findSettings, findText, type FindPage } from "./settings-index";
 
 /** A magnifier over lines: finding in this list, unlike the plain one, which searches the notes. */
 const FIND_ICON =

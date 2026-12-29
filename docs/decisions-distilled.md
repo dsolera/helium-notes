@@ -28,7 +28,7 @@ The decisions that matter for everyday work, as short rules. Each one names its 
 * **Toasts** (toast.ts) for what just happened and needs nothing more; **banners** for what must be read or decided (drafts to restore, conflicts, errors) and for being offline or a demo, all made by `messageBanner` (banner.ts), one look: an icon by kind, a soft tint, buttons beside a short text; never a banner styled on its own. One toast at a time; Undo only after a delete (it restores from the bin). → "Toasts for confirmations"
 * **Touch:** targets at least 44px; buttons that act on the editor cancel `pointerdown`/`mousedown` and are not focusable, so the keyboard stays open. → "Phone formatting toolbar"
 * **App icon:** "He" on dark slate, the "e" blue (0.136.1); default SVG plus PNGs made with `rsvg-convert` in a throwaway container; a custom `/data/icon.svg` or `/data/icon.png` replaces it. The `/api/icon*` routes are public by exception. → "App icon"
-* **Help:** a dialog, one section open at a time; kept in step by hand with the manual (`docs/manual/`, the full reference, linked under its title) and `query.ts`. → "Help dialog"
+* **Help:** a dialog, one section open at a time; kept in step by hand with the manual (`docs/manual/`, the full reference, linked under its title) and `query.ts`. Its field (0.155.0) filters rows and notes in every section with `matchesWords` (`match-words.ts`, Find a setting's), by their text, their section's title and other words, `help.words.*`, by topic, shared by rows, in every language: a new row names a topic, or gets one. → "Help dialog"
 
 ## Notes, folders and files
 

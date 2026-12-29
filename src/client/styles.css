@@ -5425,6 +5425,27 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   width: min(48rem, calc(100% - 2rem));
 }
 
+/* Anchored at the top on a computer, so the field stays put while the results get shorter. */
+@media (min-width: 768px) {
+  .help-dialog {
+    margin-block: 1rem auto;
+  }
+}
+
+/* The field is Find a setting's (.settings-find), as wide as the dialog. */
+.help-find {
+  margin: 0 0 0.75rem;
+}
+
+.help-find .settings-find-input {
+  max-width: none;
+}
+
+.help-dialog .not-found,
+.help-find-none:empty {
+  display: none;
+}
+
 .help-section {
   border-top: 1px solid var(--border);
 }

@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { CONFIG_OPTIONS } from "../shared/config-options";
 import { setLanguage } from "../shared/i18n";
 import de from "../shared/i18n/de";
-import { FINDABLE, findSettings, matchesWords, type FindPage } from "./settings-index";
+import { matchesWords } from "./match-words";
+import { FINDABLE, findSettings, type FindPage } from "./settings-index";
 
 afterEach(() => setLanguage("en"));
 const ids = (query: string, page: FindPage) => findSettings(query, page).map((f) => f.id);
@@ -16,6 +17,7 @@ test("every word, in any order, without case or accents; short ones only at a wo
   expect(matchesWords("Papierkorb", "korb")).toBe(true);
   expect(matchesWords("Maintain", "ai")).toBe(false);
   expect(matchesWords("an AI agent", "ai")).toBe(true);
+  expect(matchesWords("==text== highlighted", "==")).toBe(true);
 });
 
 test("found by name, group and other words, each on its page", () => {
