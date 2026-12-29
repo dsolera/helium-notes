@@ -103,7 +103,7 @@ await section("Bun: security advisories", async () => {
 });
 
 await section("Bun: version named in the repository", async () => {
-  for (const path of ["compose.yaml", "Dockerfile", "README.md", "docs/dev-environment.md"]) {
+  for (const path of ["compose.yaml", "Dockerfile", "docs/dev-environment.md"]) {
     const text = await Bun.file(path).text();
     const found = [...text.matchAll(/(?:oven\/bun:|BUN_VERSION=)(\d[\w.-]*)/g)].map((match) => match[1]);
     console.log(`${path}: ${found.join(", ") || "no version"}`);

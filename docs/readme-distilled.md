@@ -1,50 +1,108 @@
-# README, distilled
+# README and manual, distilled
 
-A map of [README.md](../README.md): what each section documents, what must stay in step with it, and the commands used most. The README is the user's full reference (the Help dialog is the short one). Open a README section only to change it, or when a task needs its exact wording or examples.
+For AI agents: which file and section documents what, when to update it, and the commands used most. [README.md](../README.md) holds setup, updating and configuration; [manual/](manual/README.md) is the user's full reference, a file per topic (the Help dialog is the short one). Find the section here, then open only that one: to change it, or when a task needs its exact wording or examples.
 
-**Keeping the two in step.** When a README section is added, removed or changes what it covers, change its line here too. Ordinary edits inside a section (a new search term, a new option's example) need no change here.
+**Keeping them in step.** When a section is added, removed, moved or changes what it covers, change its line here, and the manual's index ([manual/README.md](manual/README.md)) if it is in the manual. Ordinary edits inside a section (a new search term, a new option's example) need no change here.
 
 ## What each section holds, and when to update it
 
+### [README.md](../README.md)
+
 | Section | Holds | Update when |
 |---|---|---|
-| Intro | Feature list (icons and diagrams included); links to Requirements and the decisions | A major feature lands |
+| Intro, Documentation | Feature list (icons and diagrams included); links to the manual, MCP, REST and the developers' docs | A major feature lands, or a doc is added |
 | Run Helium Notes | The published image `ghcr.io/dsolera/helium-notes` (`latest` or a version, both platforms, releases linked); `docker run` the default, Compose the second option; HTTPS proxy needed for the app's install, offline and notifications | The image's name or tags change |
 | First run | `docker run` first, then Compose (`compose.image.yaml` downloaded with `curl`, variables in `.env`); the setup code in the log, choosing the password | Ports, volumes, env vars or startup change (both setups, always) |
 | Data and backups | The `/data` volume, Settings saving into `config.yaml`, backup by ZIP download (history and bin when ticked), restoring | What lives in `/data` or the download changes |
 | Updating | Release notes and a backup first; pull, `rm` and `run` again, or `pull` and `up -d`; pinning a version and going back; the message with Refresh on pages left open | How updates or the image tags work changes |
 | Password and search index | `reset-password`, `disable-2fa` (two-factor login off, an emergency) and `reindex` for both setups | The CLI commands change |
-| A public demo | `HELIUM_DEMO=true` on an empty data folder (`docker run`, then Compose), writing `demo.enabled` and the samples' settings into `config.yaml` (or the option by hand), removing the variable not enough to end it, the samples filled and the folder marked, what is off, read-only settings, the 50 MB limit, the banner, never on a folder with notes, the samples' dates moved to today, reset every 30 minutes (fixed), or sooner by deleting the notes and restarting | Demo mode changes |
-| The security log | What the log records (logins, tokens, deletes for good, exports, imports), the line prefixes, a `grep` to see them; the `Slow:` lines | Security log lines are added or change prefix |
-| Environment variables table | `HELIUM_PORT`, `HELIUM_DATA_DIR`, `PUID`/`PGID`, `HELIUM_TRUSTED_PROXIES`, `HELIUM_DEMO`, `TZ` | A variable is added or changes meaning |
+| Configuration: Environment variables | `HELIUM_PORT`, `HELIUM_DATA_DIR`, `PUID`/`PGID`, `HELIUM_TRUSTED_PROXIES`, `HELIUM_DEMO`, `TZ` | A variable is added or changes meaning (`compose.image.yaml`'s comments too) |
+| Configuration: Options in config.yaml | **Every option, its default and allowed values**, in one table, each linked to the section explaining it | An option in `src/shared/config-options.ts` is added, or its default or values change |
+| Ignored files | Dot names, the `ignore` option, its default | Skipping rules change |
 | Behind a reverse proxy | Which address to put in `HELIUM_TRUSTED_PROXIES`; a Cloudflare Tunnel's connector, pointing to docs/mcp.md for Cloudflare's settings; Cloudflare Access in front, and what agents, scripts and shared folders then need | Client-address handling changes |
 | Custom icon | `icon.svg`, `icon.png` in `/data` | Icon routes or rules change |
-| Ignored files | Dot names, the `ignore` option, its default | Skipping rules change |
-| Several people, with shared notes | `docker run`, then Compose, with a shared mount (the way on one server); owners, first start, links, backups | Anything about mounts or moves across them |
-| Shared folders between instances | Turning it on (`sharing.enabled`, `instance.name`), the Shared folders page, invitations (once, 24 h, also as a QR code) and accepting (pasted or scanned), who reaches whom (the accepting side syncs), merges and conflict copies, renames, held deletions, links, Stop sharing, keys in `.auth/sharing.db` | Shared folders change |
+| Project layout | Top-level folders and files | A top-level folder or file is added |
+| License | MIT, copyright Dario Solera (`LICENSE`); the bundled Monaspace, Fantasque and Maple fonts (OFL), Font Awesome Free (CC BY 4.0 icons, OFL fonts, MIT code) and npm packages under their own licenses | The license or a bundled font, icon set or asset with its own license changes |
+
+### [docs/manual/writing.md](manual/writing.md)
+
+| Section | Holds | Update when |
+|---|---|---|
 | Notes and editing | Edit/Done, autosave, conflicts, toolbars (hiding them), moving list items, pasting (formatted text, lists into lists), tables, Find and replace, column selection, New note, rename/move/delete, the footer (fields, links, Search, folding), printing, TOC (pinning it), code blocks, HTML tags | Editing or note-level actions change |
 | Tags and attributes | Tags, attributes, YAML frontmatter (read as attributes and tags), `location` and the `maps` option | Syntax, frontmatter or the map option changes |
 | Links and images | Table of link and embed syntax, links to a search (`[[?query]]`); the Link and Web link dialogs; the characters a note's or new folder's name cannot have; resolution rules; note embedding (`![[Note]]`); zooming images and diagrams full screen | Link syntax or resolution changes |
+| Attachments | Attaching, `.md` and ZIP drops, the attachment manager | Attaching or the manager change |
+| History and the bin | Versions (from the name dialog: view, changes, restore, copy, delete one), how often versions are made, outside changes, thinning, the Bin page, restore clashes, the options, the folders on disk, in the download and the import | History, bin or their options change |
+
+### [docs/manual/icons-diagrams-math.md](manual/icons-diagrams-math.md)
+
+| Section | Holds | Update when |
+|---|---|---|
 | Icons | `icon:name` and `icon:name/outline` (Font Awesome Free names), where they work, no words added, unknown names and offline, the toolbar's Icon dialog (search, categories, Outline, recent), suggestions after `icon:` (search terms, `/outline`, in Mermaid blocks), agents warned | Icon syntax or suggestions change |
 | Diagrams | Mermaid blocks, turning them on (Settings → Notes, `mermaid.enabled`), how they look (shrunk to the column, tap to zoom), icons (`icon:car` as in the text, or Mermaid's `fa:fa-car`) and what labels keep, errors and offline, agents' diagrams checked | Diagram behaviour or the option changes |
 | QR codes | `qr` blocks (addresses, Wi-Fi syntax), the text under the code and `text=no`, `caption`, tap to zoom, the size limit, errors, offline and history, agents warned | QR code behaviour or settings change |
 | Math and calculations | `$…$`, `$$ … $$`, ```` ```math ```` and ```` ```calc ```` blocks, `` `=expr` ``, turning it on (Settings → Notes, `math.enabled`), the dollar rules, Temml and the math font, mathjs syntax (units, `%`, variables, functions, `precision=2`), numeric attributes as variables, errors and offline, agents' math checked | Math or calculation behaviour or the option changes |
+
+### [docs/manual/tasks-and-lists.md](manual/tasks-and-lists.md)
+
+| Section | Holds | Update when |
+|---|---|---|
 | Tasks and due dates | Task states, due/repeat suggestions, date formats, `[done: …]`, repeats, a pointer to Lists for shopping lists, the due dot, notifications and reminders of tasks with a time (all in Settings → Notifications; `notifications.time`, `notifications.remind`) | Task behaviour or notifications change |
-| Search and widgets | **The full query syntax table**; `query` and `tags` widget settings, suggestions, Widget dialog, Fix… | Any change to `query.ts` or widget settings (keep Help in step too) |
 | Lists | Checklists (`[list: checklist]`): the marker, where it goes and what it covers, the Checklist button, items (Markdown, sub-items, tasks only with a due date, repeats, `has:list`), ticking by the box, editing by tapping the text, ×/Undo, the add field, Remove ticked, Untick all, options, saving without conflicts, changes offline (kept and sent later, the count waiting, the banner, made once), MCP `edit_list` | Checklists change |
-| Attachments | Attaching, `.md` and ZIP drops, the attachment manager | Attaching or the manager change |
-| History and the bin | Versions (from the name dialog: view, changes, restore, copy, delete one), how often versions are made, outside changes, thinning, the Bin page, restore clashes, the options, the folders on disk, in the download and the import | History, bin or their options change |
+
+### [docs/manual/search.md](manual/search.md)
+
+| Section | Holds | Update when |
+|---|---|---|
+| Search and widgets | **The full query syntax table**; `query` and `tags` widget settings, suggestions, Widget dialog, Fix… | Any change to `query.ts` or widget settings (keep Help in step too) |
+
+### [docs/manual/home-templates-journal.md](manual/home-templates-journal.md)
+
+| Section | Holds | Update when |
+|---|---|---|
 | Home page | `Home.md` | Home behaviour changes |
 | Templates | Templates page, placeholder table, a template's folder, `Default.md` and Blank | Placeholders or template rules change |
 | Journal | Turning it on (`journal.folder`), Today, `/calendar`, `Journal.md`, entries last in search and `[[` suggestions | Journal behaviour changes |
+
+### [docs/manual/app-and-account.md](manual/app-and-account.md)
+
+| Section | Holds | Update when |
+|---|---|---|
 | Installing, offline and sharing | PWA install, the message about an expired sign-in of a proxy in front, every note kept on the device and synced (readable and editable offline, merged when back; lists usable), new notes offline (created when back, numbered if taken), Search offline listing every note filtered by name, wipe on logout, Android share target | PWA or offline behaviour changes |
 | Account and devices | Finding a setting (on Settings and Account); devices (which get notifications), password, the Storage page (not in the menu; space used, the storage limit set in config.yaml only, download with history and bin when ticked, Import notes, a Helium Notes download's history and bin merged); two-factor login (turning it on, recovery codes, a lost phone); agent access (switches in Settings, tokens made, listed and revoked, apps connected with OAuth listed and revoked; connecting an agent is in docs/mcp.md, the REST API in docs/api.md) | The Account page changes |
 | Appearance | Settings → Appearance: the palette (Slate, Grey, Paper; light or dark still per device in the menu; `appearance.palette`, the same on every device), the font (Argon, Neon, Fantasque, Maple; `appearance.font`, the same on every device), the language (`appearance.language`, a tag), dates and numbers (ISO or local, plain or local; `appearance.dates`, `appearance.numbers`, the same on every device; notes unchanged) the text size (per device; iOS fields at Small) and the content width (Narrow, Normal, Wide; per device), the editor toolbar (shown or not; per device) | Palettes, fonts, formats, the text size, the content width, the toolbar's switch or the theme change |
 | Keyboard shortcuts | All shortcuts | A shortcut is added or changed |
-| Development | Dev server (Compose and `docker run`), `TZ` via `.env`, `HELIUM_DEV_HOSTS` behind an HTTPS proxy, `HELIUM_DEV_HMR=false` to test on a phone, dev `reset-password`/`disable-2fa`/`reindex`, sample notes and templates, typecheck and tests, the index benchmark | Dev setup or scripts change (also docs/dev-environment.md) |
+
+### [docs/manual/sharing.md](manual/sharing.md)
+
+| Section | Holds | Update when |
+|---|---|---|
+| Several people, with shared notes | `docker run`, then Compose, with a shared mount (the way on one server); owners, first start, links, backups | Anything about mounts or moves across them |
+| Shared folders between instances | Turning it on (`sharing.enabled`, `instance.name`), the Shared folders page, invitations (once, 24 h, also as a QR code) and accepting (pasted or scanned), who reaches whom (the accepting side syncs), merges and conflict copies, renames, held deletions, links, Stop sharing, keys in `.auth/sharing.db` | Shared folders change |
+
+### [docs/manual/security-log.md](manual/security-log.md)
+
+| Section | Holds | Update when |
+|---|---|---|
+| The security log | What the log records (logins, tokens, deletes for good, exports, imports), the line prefixes, a `grep` to see them; the `Slow:` lines | Security log lines are added or change prefix |
+
+### [docs/manual/public-demo.md](manual/public-demo.md)
+
+| Section | Holds | Update when |
+|---|---|---|
+| A public demo | `HELIUM_DEMO=true` on an empty data folder (`docker run`, then Compose), writing `demo.enabled` and the samples' settings into `config.yaml` (or the option by hand), removing the variable not enough to end it, the samples filled and the folder marked, what is off, read-only settings, the 50 MB limit, the banner, never on a folder with notes, the samples' dates moved to today, reset every 30 minutes (fixed), or sooner by deleting the notes and restarting | Demo mode changes |
+
+### [docs/dev-environment.md](dev-environment.md)
+
+| Section | Holds | Update when |
+|---|---|---|
+| Development | Dev server (Compose and `docker run`), `TZ` via `.env`, `HELIUM_DEV_HOSTS` behind an HTTPS proxy, `HELIUM_DEV_HMR=false` to test on a phone, dev `reset-password`/`disable-2fa`/`reindex`, sample notes and templates, typecheck and tests, the index benchmark | Dev setup or scripts change |
+
+### [docs/build-image.md](build-image.md)
+
+| Section | Holds | Update when |
+|---|---|---|
 | Build the image | Production built on GitHub, local builds for trying the image; Releases: the workflow on a `v<version>` tag, both platforms to `ghcr.io/dsolera/helium-notes`, then a GitHub release for the tag (commits since the previous tag), old images deleted (the workflow's `semver-pattern`), the `release` skill, the public demo on Render redeployed (`deploy-demo.sh`, `.env.demo`), the package public (login if made private); Local builds: `build-image.sh` options and pruning, platforms, `copy-image.sh` with `.env.copy`, `docker load` and `HELIUM_IMAGE=helium-notes:latest` | Build or copy scripts, or the workflow, change |
-| Project layout | Top-level folders and files | A top-level folder or file is added |
-| License | MIT, copyright Dario Solera (`LICENSE`); the bundled Monaspace, Fantasque and Maple fonts (OFL), Font Awesome Free (CC BY 4.0 icons, OFL fonts, MIT code) and npm packages under their own licenses | The license or a bundled font, icon set or asset with its own license changes |
 
 ## Commands used most
 

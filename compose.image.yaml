@@ -24,7 +24,8 @@
 #                       searches              (default: UTC)
 #   HELIUM_DEMO         true: a public demo, its settings written into
 #                       config.yaml at startup; only on an empty data
-#                       folder or a demo's (default: false, see README.md)
+#                       folder or a demo's (default: false, see
+#                       docs/manual/public-demo.md)
 
 # Own project name, so it can run next to the development compose.yaml.
 name: helium-notes

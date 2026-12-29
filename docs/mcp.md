@@ -90,7 +90,7 @@ With a **read-and-write** token the agent also sees (a read-only token does not 
 | `create_note` | `path`, `content` | Creates the note, and its folders. Refused when a note is there (in any case), and for a hidden, skipped or `..` path |
 | `edit_note` | `path` and either `content` with `version`, or `append` | Replaces the whole note, only from the version read: if it changed meanwhile, in the app or elsewhere, nothing is written and the agent is told to read it again. Or adds `append` at the end, on a line of its own, without a version (an append loses nothing) |
 | `append_to_journal` | `text` | Adds to today's journal entry (the server's date), creating it from the journal template (`templates/Journal.md`) as the app does. Refused while the journal is off |
-| `edit_list` | `path`, `list` (optional, from 0), `action` (`add`, `check`, `uncheck`, `remove`, `clear`, `reset`), `items` (their text, for the first four) | Changes a checklist (a list marked `[list: checklist]`) as the app does (README, "Lists"), without a version: each change is made on the note as it is. `add` puts each item at the end, or unticks it when it is there already; the others find items by their text (the first line, without its box). Answers the checklist's items after it, and `notFound` for the items it could not find |
+| `edit_list` | `path`, `list` (optional, from 0), `action` (`add`, `check`, `uncheck`, `remove`, `clear`, `reset`), `items` (their text, for the first four) | Changes a checklist (a list marked `[list: checklist]`) as the app does ([Lists](manual/tasks-and-lists.md#lists)), without a version: each change is made on the note as it is. `add` puts each item at the end, or unticks it when it is there already; the others find items by their text (the first line, without its box). Answers the checklist's items after it, and `notFound` for the items it could not find |
 | `rename_note` | `path`, `to`, `version`, `move_attachments` | Renames or moves the note from the version read, rewriting the links to it as the app does; with `move_attachments`, the files only it uses go to its new folder's attachments folder. Home stays where it is, as do journal entries while the journal is on |
 | `delete_note` | `path`, `version` | Moves the note, from the version read, to the bin (the app's Bin page restores it, with its history); its attachments stay. Home cannot be deleted |
 
@@ -100,7 +100,7 @@ A note's `version` changes with its content; `edit_note`, `rename_note` and `del
 
 ### Icons
 
-Whatever else is on, an agent can put **Font Awesome Free icons** in a note's text (README, "Icons"): `icon:car` (a solid icon, or the brand of that name: `icon:github`), `icon:bell/outline` (the outline style, where the icon has one), by Font Awesome's own names ([the free icons](https://fontawesome.com/search?ic=free)). The server's instructions say so, as do the descriptions of `create_note`, `edit_note` and `append_to_journal`. Each icon written in the text is looked up, and a name that does not exist comes back in `warnings`, once, with its line; the note is saved anyway:
+Whatever else is on, an agent can put **Font Awesome Free icons** in a note's text ([Icons](manual/icons-diagrams-math.md#icons)): `icon:car` (a solid icon, or the brand of that name: `icon:github`), `icon:bell/outline` (the outline style, where the icon has one), by Font Awesome's own names ([the free icons](https://fontawesome.com/search?ic=free)). The server's instructions say so, as do the descriptions of `create_note`, `edit_note` and `append_to_journal`. Each icon written in the text is looked up, and a name that does not exist comes back in `warnings`, once, with its line; the note is saved anyway:
 
 ```json
 { "path": "Plan", "version": "…", "modified": "…",
@@ -109,7 +109,7 @@ Whatever else is on, an agent can put **Font Awesome Free icons** in a note's te
 
 ### QR codes
 
-An agent can put a **QR code** in a note with a ```` ```qr ```` block holding its text (README, "QR codes"). The server's instructions and the descriptions of the same three tools say how. A block that cannot be drawn (no text, more than 2331 bytes, a setting other than `caption` and `text`) comes back in `warnings`, with the line of its opening fence; the note is saved anyway:
+An agent can put a **QR code** in a note with a ```` ```qr ```` block holding its text ([QR codes](manual/icons-diagrams-math.md#qr-codes)). The server's instructions and the descriptions of the same three tools say how. A block that cannot be drawn (no text, more than 2331 bytes, a setting other than `caption` and `text`) comes back in `warnings`, with the line of its opening fence; the note is saved anyway:
 
 ```json
 { "path": "Guests", "version": "…", "modified": "…",
@@ -118,7 +118,7 @@ An agent can put a **QR code** in a note with a ```` ```qr ```` block holding it
 
 ### Diagrams
 
-While diagrams are on (Settings → Notes → Diagrams, or `mermaid.enabled` in `config.yaml`; README, "Diagrams"), an agent can draw **Mermaid diagrams** in the notes it writes, with the same icons. The server's instructions say how (the diagram types, which tags labels keep, how to write icons, that Helium Notes sets the theme and font), and so do the descriptions of `create_note`, `edit_note` and `append_to_journal`, as some clients do not show the instructions to the model. While diagrams are off, nothing is said about them.
+While diagrams are on (Settings → Notes → Diagrams, or `mermaid.enabled` in `config.yaml`; [Diagrams](manual/icons-diagrams-math.md#diagrams)), an agent can draw **Mermaid diagrams** in the notes it writes, with the same icons. The server's instructions say how (the diagram types, which tags labels keep, how to write icons, that Helium Notes sets the theme and font), and so do the descriptions of `create_note`, `edit_note` and `append_to_journal`, as some clients do not show the instructions to the model. While diagrams are off, nothing is said about them.
 
 Icons are written as in the text, and Mermaid's own syntax works too:
 
@@ -149,7 +149,7 @@ The Pro sets (`fal:`, `fak:`) and other icon sets (`logos:`) are not available.
 
 The note is saved anyway, so the agent fixes the diagram with `edit_note` from the version answered. Only the syntax and the icon names are checked: a few mistakes (a gantt task's date) show only when the note is drawn. While diagrams are off, nothing is checked.
 
-While math is on (Settings → Notes → Math, or `math.enabled` in `config.yaml`; README, "Math and calculations"), the instructions and the same three tools' descriptions also say how to write **LaTeX formulas** (`$…$`, `$$ … $$`, ```` ```math ````) and **calculations** (```` ```calc ```` blocks, `` `=expression` ``), and that results are not written into the note: Helium Notes shows them. Each formula an agent writes is read with Temml and each calculation line parsed with mathjs; what cannot be read comes back in `warnings`, with its line:
+While math is on (Settings → Notes → Math, or `math.enabled` in `config.yaml`; [Math and calculations](manual/icons-diagrams-math.md#math-and-calculations)), the instructions and the same three tools' descriptions also say how to write **LaTeX formulas** (`$…$`, `$$ … $$`, ```` ```math ````) and **calculations** (```` ```calc ```` blocks, `` `=expression` ``), and that results are not written into the note: Helium Notes shows them. Each formula an agent writes is read with Temml and each calculation line parsed with mathjs; what cannot be read comes back in `warnings`, with its line:
 
 ```json
 { "path": "Sums", "version": "…", "modified": "…",
@@ -160,7 +160,7 @@ Calculation lines are only parsed, not evaluated, since a variable can come from
 
 ### Search syntax
 
-The search syntax is the one in the README ("Search and widgets") and in the `search` tool's description, which agents read: words, `"phrases"`, `#tags`, `attribute:value`, comparisons (`due<today`), `is:open` and the other task states, `folder:`, `-` to leave out, `OR` and parentheses.
+The search syntax is the one in the manual ([Search and widgets](manual/search.md)) and in the `search` tool's description, which agents read: words, `"phrases"`, `#tags`, `attribute:value`, comparisons (`due<today`), `is:open` and the other task states, `folder:`, `-` to leave out, `OR` and parentheses.
 
 ## Behind Cloudflare
 
@@ -219,7 +219,7 @@ The same two headers go with every request to the [REST API](api.md). Access can
 | `notes.example.com/api/mcp` | MCP |
 | `notes.example.com/api/v1/*` | The REST API |
 | `notes.example.com/.well-known/*`, `notes.example.com/api/oauth/register`, `notes.example.com/api/oauth/token` | Signing in with OAuth (claude.ai's **Sign in now**), besides `/api/mcp`. The **Connect an app** page (`/oauth/authorize`) opens in your browser, so it can stay behind Access |
-| `notes.example.com/api/share/v1/*` | [Shared folders](../README.md#shared-folders-between-instances), when the other Helium Notes calls this one |
+| `notes.example.com/api/share/v1/*` | [Shared folders](manual/sharing.md#shared-folders-between-instances), when the other Helium Notes calls this one |
 
 Add only those you use. In a path, `*` stands for what comes after the slash, not for the path without it.
 
@@ -239,7 +239,7 @@ Access is not the only thing that may refuse an agent: the bot and security chec
 
 ### The client's address
 
-Every request reaches Helium Notes from the `cloudflared` connector, which puts the client's address in `X-Forwarded-For`. List the connector in `HELIUM_TRUSTED_PROXIES` (its address, or `172.16.0.0/12` when it runs in a container on the same Docker network; README, "Behind a reverse proxy"). Without it, every agent and device shares one rate limit, so a few wrong tokens from anyone block everyone for a while, and the Account page shows the connector's address as each token's and device's last.
+Every request reaches Helium Notes from the `cloudflared` connector, which puts the client's address in `X-Forwarded-For`. List the connector in `HELIUM_TRUSTED_PROXIES` (its address, or `172.16.0.0/12` when it runs in a container on the same Docker network; [Behind a reverse proxy](../README.md#behind-a-reverse-proxy)). Without it, every agent and device shares one rate limit, so a few wrong tokens from anyone block everyone for a while, and the Account page shows the connector's address as each token's and device's last.
 
 ## Signing in with OAuth
 

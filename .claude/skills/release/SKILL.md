@@ -84,4 +84,4 @@ Keep it short: the version, the link to the release, the image's name, what it c
 
 ## Retiring old images
 
-Only when the user asks. Raise `semver-pattern` in `.github/workflows/image.yml` and the value quoted in `README.md` (Releases) in one commit before the tag: images it matches are deleted for good at the next release, and nobody can go back to them. Git tags and GitHub releases stay.
+Only when the user asks. Raise `semver-pattern` in `.github/workflows/image.yml` and the value quoted in `docs/build-image.md` (Releases) in one commit before the tag: images it matches are deleted for good at the next release, and nobody can go back to them. Git tags and GitHub releases stay.

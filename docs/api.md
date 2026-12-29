@@ -54,7 +54,7 @@ T="Authorization: Bearer hn_…"
 | PUT | `/files/{path}` | write | Uploads the raw body (streamed, 100 MB at most) under exactly that name: a taken name is `409 exists`, never overwritten or renumbered; `.md` is `400 note_file`. `201`, `Location` |
 | PATCH | `/files/{path}` | write | Renames or moves it: `{path: "new/path.ext"}`; links to it rewritten in every note. Answers `{path, linksUpdatedIn}` |
 | DELETE | `/files/{path}` | write | Deletes it, into the bin, and the folders left empty; `?ifUnused=1` refuses one a note uses (`409 in_use`, with `usedIn`). `204` |
-| GET | `/search?q=&limit=&sort=&kind=` | read | The full query syntax (README, "Search and widgets"); `limit` per kind (default 30, up to 1000), `sort` `relevance`, `name` or `modified`, `kind` any of `notes,tasks,files`. Answers `notes`, `tasks`, `files` (plain-text snippets with their line), `more` per kind, and `indexing` while the index is being built |
+| GET | `/search?q=&limit=&sort=&kind=` | read | The full query syntax ([Search and widgets](manual/search.md)); `limit` per kind (default 30, up to 1000), `sort` `relevance`, `name` or `modified`, `kind` any of `notes,tasks,files`. Answers `notes`, `tasks`, `files` (plain-text snippets with their line), `more` per kind, and `indexing` while the index is being built |
 | GET | `/tags` | read | `{tags: [{tag, notes}]}` |
 
 ## Examples

@@ -4,16 +4,17 @@ Personal note-taking app. The spec is docs/requirements.md: read its distilled v
 
 ## Docs: distilled and complete
 
-* The three large docs each have a distilled version for everyday tasks, and the complete one for when very specific details are required:
+* The large docs each have a distilled version, written for AI agents, for everyday tasks, and the complete one for when very specific details are required:
 
   | Distilled (read for everyday tasks) | Complete (read only the part a task needs) |
   |---|---|
   | [docs/requirements-distilled.md](docs/requirements-distilled.md) | [docs/requirements.md](docs/requirements.md), the spec |
   | [docs/decisions-distilled.md](docs/decisions-distilled.md) | [docs/decisions.md](docs/decisions.md), every design decision with its reasons |
-  | [docs/readme-distilled.md](docs/readme-distilled.md) | [README.md](README.md), the user's full reference |
+  | [docs/readme-distilled.md](docs/readme-distilled.md) | [README.md](README.md), setup and configuration, and [docs/manual/](docs/manual/README.md), the user's full reference, a file per topic |
 
   Never read a complete file whole: open only the requirement, entry or section needed.
-* Keep each pair up to date in the same commit. The complete file changes first; then the distilled one: a requirement's line under the same number (numbers never reused); a decision's summary (a line or a few, naming its entry) under the matching topic, rewritten when the decision is reversed (decisions.md keeps the history); a README section added, removed or changing what it covers, in the README map.
+* Keep each pair up to date in the same commit. The complete file changes first; then the distilled one: a requirement's line under the same number (numbers never reused); a decision's summary (a line or a few, naming its entry) under the matching topic, rewritten when the decision is reversed (decisions.md keeps the history); a README or manual section added, removed or changing what it covers, in its map (and in the manual's index, `docs/manual/README.md`).
+* How to use a feature goes in the manual; the README keeps to setup, updating and configuration, with every environment variable and `config.yaml` option in its tables. Development is in `docs/dev-environment.md`, image builds and releases in `docs/build-image.md`.
 
 ## Environment
 

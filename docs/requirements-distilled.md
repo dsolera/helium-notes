@@ -94,7 +94,7 @@ Helium Notes: a personal web app for notes kept as plain Markdown files, one use
 
 ### Help
 
-40. Help dialog in the menu: short references (writing, search, widgets, placeholders, shortcuts); the README is the full reference. Every dialog closes on a tap outside.
+40. Help dialog in the menu: short references (writing, search, widgets, placeholders, shortcuts); the manual (`docs/manual/`) is the full reference. Every dialog closes on a tap outside.
 41. Keyboard shortcuts: single keys away from fields (`/`, `?`, `n`, `e`, `t`, `g h|j|s`), Ctrl+K search; in the editor Ctrl+Enter/Escape, Ctrl+S, Ctrl+B/I/E, Ctrl+Shift+X, Ctrl+K, Ctrl+F/G; in tables Tab/Shift+Tab, Enter, Alt+↑/↓. None replaces a browser or system shortcut, except Ctrl+F and Ctrl+G while editing.
 
 ### Agent access (built)

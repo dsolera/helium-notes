@@ -1,6 +1,6 @@
 # Development environment: runs Helium Notes from source with hot reload.
 # Nothing but Docker is needed on the host. The same setup as the
-# `docker run` command in README.md: keep the two in sync.
+# `docker run` command in docs/dev-environment.md: keep the two in sync.
 #
 #   docker compose up
 #
@@ -23,11 +23,11 @@ services:
       BUN_INSTALL_CACHE_DIR: /app/.cache/bun
       NODE_ENV: development
       # Time zone for "today" in searches. Bun follows TZ only, not the OS setting: put the host's
-      # time zone in .env (not committed), as README.md explains under Development.
+      # time zone in .env (not committed), as docs/dev-environment.md explains.
       TZ: ${TZ:-UTC}
-      # Names the dev server is reached by through an HTTPS proxy, in .env too (README.md, Development).
+      # Names the dev server is reached by through an HTTPS proxy, in .env too (docs/dev-environment.md).
       HELIUM_DEV_HOSTS: ${HELIUM_DEV_HOSTS:-}
-      # false turns hot reload off, to test on a phone (README.md, Development).
+      # false turns hot reload off, to test on a phone (docs/dev-environment.md).
       HELIUM_DEV_HMR: ${HELIUM_DEV_HMR:-}
       HELIUM_DATA_DIR: /data
       HELIUM_PORT: "3000"

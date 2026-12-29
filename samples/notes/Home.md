@@ -88,5 +88,5 @@ Use folders for where a note lives, tags for what it is about, links for how not
 
 ## More
 
-* **Help**, in the menu (or <kbd>?</kbd>), sums up the syntax, searches, widgets and shortcuts; the README is the full reference.
+* **Help**, in the menu (or <kbd>?</kbd>), sums up the syntax, searches, widgets and shortcuts; [the manual](https://github.com/dsolera/helium-notes/tree/main/docs/manual) is the full reference.
 * **Settings** turns on the journal (a folder for daily notes, opened by **Today**) and more.

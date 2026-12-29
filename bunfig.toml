@@ -1,4 +1,4 @@
-# Settings for `bun test` (see the Tests section of README.md).
+# Settings for `bun test` (see docs/dev-environment.md, Development).
 [test]
 # Prints only the tests that fail, each with its error, then the totals: the whole report fits
 # on a screen, so one run is enough to see what broke.

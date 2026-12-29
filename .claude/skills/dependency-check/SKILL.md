@@ -63,7 +63,7 @@ Then read `git diff package.json`. Some packages need more than the command:
 
 **A vulnerable transitive package:** update the package that brings it in. If that has no fixed release yet, add an `overrides` entry in `package.json` for the fixed version, and mention it in the log so that a later check removes it once it is no longer needed.
 
-**A new minor or major Bun:** change every place the script lists under "version named in the repository" (`compose.yaml`, `BUN_VERSION` in the `Dockerfile`, the `docker run` commands in `README.md`). Pull again, and raise `@types/bun` with it.
+**A new minor or major Bun:** change every place the script lists under "version named in the repository" (`compose.yaml`, `BUN_VERSION` in the `Dockerfile`, the `docker run` commands in `docs/dev-environment.md`). Pull again, and raise `@types/bun` with it.
 
 **Debian:** the tag (`trixie-slim`) follows its own updates, so a newer build needs no change here. Only a new stable release does, in the `Dockerfile`.
 
@@ -99,7 +99,7 @@ That file is never committed, because the repository is public, and this skill i
 **The commit:** commit when the user has asked for it; otherwise leave the changes in the working tree and offer. When the check comes before a feature, keep it a separate commit. The message follows the earlier ones:
 
 ```
-Dependencies: Bun 1.5 (1.5.0) in compose.yaml, the Dockerfile and README; markdown-it 15.1.1, @types/bun 1.5.0. bun audit finds no vulnerabilities (0.114.4)
+Dependencies: Bun 1.5 (1.5.0) in compose.yaml, the Dockerfile and docs/dev-environment.md; markdown-it 15.1.1, @types/bun 1.5.0. bun audit finds no vulnerabilities (0.114.4)
 ```
 
 **The dev server:** if Bun changed and the dev container is running, it is still on the old one. Offer to recreate it with `docker compose up -d`.

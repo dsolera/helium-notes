@@ -686,7 +686,7 @@ Requirements 6: a note open here and changed on another device, or by another to
 * **Mobile first:** one section per topic, closed except the first (Writing), so the list of topics fits a phone screen; the dialog scrolls inside the screen. Only one is open at a time (`<details name>`): opening one closes the other, so the dialog never grows into a long page. Rows wrap, the syntax over its meaning on phones.
 * **Drawn like the search page's examples** (2026-12-03, 0.46.3): each row is the syntax in a pill (as tags and attributes are in notes) with what it does under it, small and muted, as the empty search page shows its searches to try; two columns where there is room. The dialog is 48rem wide on desktop (was 36rem, so one long column), still the screen's width less a margin on phones, where the rows stay one column.
 * **Settings in use** *(dropped 2026-12-04: the Settings page shows and changes them)* came from what the client already asks for (`/api/journal`, `/api/templates`): no new API path. Today is the server's (its `TZ`); when it differs from the device's date, the dialog says so, since it decides `today` in searches and the journal.
-* **Kept in sync by hand** with the README (search syntax, widget settings, placeholders): the README is the full reference, the dialog a short one (`src/client/help.ts`).
+* **Kept in sync by hand** with the manual (`docs/manual/`, in the README until 2026-12-29: search syntax, widget settings, placeholders): the manual is the full reference, the dialog a short one (`src/client/help.ts`).
 * The menu holds more than account settings now (Attachments, theme, Help), so "User menu" became "Menu", with a three-line icon.
 * **Every dialog closes on a tap outside it** (the backdrop), as with Escape: a `cancel` event, then `close`, so no dialog loses anything Escape would not. One listener for all dialogs (`closeDialogsOnTapOutside` in dom.ts); a tap counts only when it starts and ends outside the dialog, so selecting text in a field and releasing outside does not close it. `closedby="any"` would do it natively, but not every browser has it yet.
 
@@ -2323,3 +2323,14 @@ The smaller findings, in 0.138.6:
 * **Bold and the like stay,** also without a selection, as they then write a pair of marks to type in.
 * **Moved for it:** on a computer Checklist and Widget are in the blocks group, which has nine buttons, as many as the table controls; Checklist so leaves the toolbar in a table, where it does nothing.
 * **From the syntax tree** (`editContext`), looked at when the cursor, the text or the tree changes, and told only when the answer differs; a list line is also known by its marker, as an item just begun is not one for the parser yet.
+
+## The README split: setup there, the manual in docs/manual (2026-12-29)
+
+**Decision (the user's request).** The README had grown to 110 KB, setup, manual and development in one page. It now holds what a first-time user needs, or one coming back for an update: running, updating and configuring Helium Notes.
+
+* **The manual is `docs/manual/`,** a file per topic, with an index (`README.md`, which GitHub shows when the folder is opened). Several files rather than one, so that each page is short enough to read and an agent opens only its topic.
+* **One table of every `config.yaml` option** in the README, with defaults and allowed values, linked to the manual's explanations: they were spread over a dozen sections. It is kept by hand in step with `config-options.ts`.
+* **Development** joined `docs/dev-environment.md`, and building and releasing the image is `docs/build-image.md`.
+* **The distilled docs are for AI agents** (the user's words: mostly), so the README no longer sends readers to them. `readme-distilled.md` keeps its name and maps the README, the manual and the two developers' docs.
+* **The guide in a new Home** links to the manual on GitHub (0.152.1); Home notes already created still name the README, which links to it.
+* Older entries here that name the README mean the section of the same title, now perhaps in the manual.
