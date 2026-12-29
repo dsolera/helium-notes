@@ -6404,20 +6404,6 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   text-align: left;
 }
 
-/* The Markdown Insert writes: named, and in a box as code is, not a field to type in. */
-.link-dialog-written {
-  flex: none;
-}
-
-.link-dialog-written pre {
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  background: var(--code-bg);
-  border-radius: 0.5rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 .link-dialog .dialog-actions {
   flex: none;
   margin-top: 0.25rem;
@@ -6454,15 +6440,8 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   width: min(32rem, calc(100% - 2rem));
 }
 
-.web-link-dialog .link-dialog-written[hidden],
 .web-link-dialog small[hidden] {
   display: none;
-}
-
-.web-link-dialog pre {
-  font-size: 0.875rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 /*
@@ -6672,20 +6651,6 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
   padding: 0 0.75rem;
   border: 1px dashed var(--border);
   border-radius: 0.5rem;
-}
-
-.widget-text pre {
-  margin: 0.5rem 0 0;
-  padding: 0.5rem 0.75rem;
-  overflow-x: auto;
-  font-size: 0.875rem;
-  background: var(--surface);
-  border-radius: 0.5rem;
-}
-
-/* "Text": a fold's row, muted. */
-.widget-text summary {
-  color: var(--muted);
 }
 
 /* Fix… after a widget's error (widget-view.ts): a link-like button, a tap target as tall as a row. */

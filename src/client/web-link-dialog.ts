@@ -149,8 +149,6 @@ export function insertWebLink(view: EditorView): void {
   });
   const invalid = h("small", { class: "muted", role: "status" });
   const text = h("input", { type: "text", autocomplete: "off", enterkeyhint: "done", value: link ? shownText(link.text) : selectedAddress ? "" : place.selected });
-  const code = h("code", {});
-  const written = h("div", { class: "field link-dialog-written" }, h("span", {}, t("linkDialog.written")), h("pre", {}, code));
   const submit = h("button", { type: "submit", class: "primary" }, link ? t("widgetDialog.update") : t("widgetDialog.insert"));
   const dialog = h(
     "dialog",
@@ -161,7 +159,6 @@ export function insertWebLink(view: EditorView): void {
       dialogHead("web-link-title", t("toolbar.link"), () => dialog.close()),
       h("label", { class: "field" }, h("span", {}, t("webLink.address")), address, invalid),
       h("label", { class: "field" }, h("span", {}, t("linkDialog.text")), text),
-      written,
       h(
         "div",
         { class: "dialog-actions" },
@@ -187,8 +184,6 @@ export function insertWebLink(view: EditorView): void {
     invalid.textContent = address.value.trim() && !now ? t("webLink.invalid") : "";
     invalid.hidden = !invalid.textContent;
     text.placeholder = address.value.trim();
-    code.textContent = now ?? "";
-    written.hidden = !now;
     submit.disabled = !now;
   }
 

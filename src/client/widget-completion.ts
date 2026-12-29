@@ -274,7 +274,6 @@ export function configureWidget(view: EditorView, at: number, path: string, fres
     above: headingAbove(view.state, read.from),
     dropped: read.dropped,
     isNew: Boolean(fresh),
-    fence: read.open.fence,
     onSet: (draft) => {
       written = true;
       // The block where it is now: the note may have changed under the dialog (a save, a reload).

@@ -8,8 +8,8 @@
  *   typed, the best match is chosen, so Enter writes it; with nothing typed, or only the last rows
  *   (a search, a note not there yet) left, none is, so Enter does not write what was not meant.
  *   A click or a tap chooses a row; Insert, Enter or a double click writes it.
- * - For the row chosen: link or in place, where both make sense, the section of a note, the text
- *   shown, and the Markdown that will be written.
+ * - For the row chosen: link or in place, where both make sense, the section of a note, and
+ *   the text shown.
  * - A search only gets a link. Its results in the note are a widget: "List the results in the note, as a widget…"
  *   hands the search over to the Widget dialog (widget-dialog.ts), the only one with its settings.
  * - On a phone the options are hidden while the keyboard is up for the field, the rows while it is
@@ -138,9 +138,7 @@ function showLinkDialog(place: LinkPlace, alone: boolean, sources: LinkSources, 
   const textLabel = h("span", {});
   const textField = h("label", { class: "field" }, textLabel, text);
   const toWidget = h("button", { type: "button", class: "link-button", onclick: () => handOver() }, t("linkDialog.showResults"));
-  const code = h("code", {});
-  const written = h("div", { class: "field link-dialog-written" }, h("span", {}, t("linkDialog.written")), h("pre", {}, code));
-  const options = h("div", { class: "link-dialog-options" }, asField, h("div", { class: "link-dialog-fields" }, sectionField, textField), toWidget, written);
+  const options = h("div", { class: "link-dialog-options" }, asField, h("div", { class: "link-dialog-fields" }, sectionField, textField), toWidget);
 
   const submit = h("button", { type: "submit", class: "primary" }, link ? t("widgetDialog.update") : t("widgetDialog.insert"));
   const dialog = h(
@@ -273,7 +271,7 @@ function showLinkDialog(place: LinkPlace, alone: boolean, sources: LinkSources, 
     update();
   }
 
-  /** The form for the row chosen, and the text it writes. */
+  /** The form for the row chosen. */
   function update(): void {
     showButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.show === show)));
     find.hidden = show === "search";
@@ -293,8 +291,6 @@ function showLinkDialog(place: LinkPlace, alone: boolean, sources: LinkSources, 
     const d = draft();
     text.placeholder = now === "embed" && what === "image" ? "300" : d ? (searchLinkQuery(d.target) ?? [d.target, d.section].filter(Boolean).join(now === "embed" ? " › " : "#")) : "";
     toWidget.hidden = chosen?.kind !== "search" || !place.blocks || !d;
-    code.textContent = d ? writeLink(d, place.table) : "";
-    written.hidden = !d;
     submit.disabled = !d;
   }
 

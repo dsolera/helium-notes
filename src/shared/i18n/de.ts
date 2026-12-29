@@ -523,7 +523,6 @@ const de: Translation = {
   "widgetDialog.kind": "Art",
   "widgetDialog.how": "Aussehen",
   "widgetDialog.preview": "Vorschau",
-  "widgetDialog.text": "Text",
   "widgetDialog.insert": "Einfügen",
   "widgetDialog.update": "Aktualisieren",
   "widgetDialog.titlePlaceholder": "Eine Überschrift über der Liste",
@@ -1279,7 +1278,6 @@ const de: Translation = {
   "linkDialog.text": "Text",
   "linkDialog.imageText": "Breite in Pixeln oder eine Beschreibung",
   "linkDialog.showResults": "Ergebnisse in der Notiz auflisten, als Widget…",
-  "linkDialog.written": "Das kommt in die Notiz",
 
   // The Web link dialog (web-link-dialog.ts)
   "webLink.address": "Adresse",

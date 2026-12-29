@@ -523,7 +523,6 @@ const es: Translation = {
   "widgetDialog.kind": "Tipo",
   "widgetDialog.how": "Aspecto",
   "widgetDialog.preview": "Vista previa",
-  "widgetDialog.text": "Texto",
   "widgetDialog.insert": "Insertar",
   "widgetDialog.update": "Actualizar",
   "widgetDialog.titlePlaceholder": "Un encabezado sobre la lista",
@@ -1279,7 +1278,6 @@ const es: Translation = {
   "linkDialog.text": "Texto",
   "linkDialog.imageText": "Ancho en píxeles, o una descripción",
   "linkDialog.showResults": "Mostrar los resultados en la nota, con un widget…",
-  "linkDialog.written": "Lo que se escribe en la nota",
 
   // The Web link dialog (web-link-dialog.ts)
   "webLink.address": "Dirección",

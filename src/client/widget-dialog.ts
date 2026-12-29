@@ -15,8 +15,7 @@
  *   Pinned, Recently changed.
  * - The preview is the widget itself, drawn by widget-view.ts a moment after each change, read
  *   only: tasks are not ticked, links do not open, nothing is kept on the device. Its title has
- *   the level it will have in the note (`above`, the heading over the block). The text it writes
- *   is under it.
+ *   the level it will have in the note (`above`, the heading over the block).
  * - The title row and Cancel and Insert stay in place; between them the form and the preview
  *   scroll, side by side on a wide screen. On a phone (full screen), Settings and Preview are two
  *   panes, with the preview's number of rows on its switch.
@@ -25,11 +24,10 @@ import { t } from "../shared/i18n";
 import { formatNumber } from "../shared/format";
 import { dialogHead } from "./dialog-head";
 import { h } from "./dom";
-import { foldChevron } from "./fold";
 import { suggestQuery } from "./query-suggest";
 import { fillWidgets } from "./widget-view";
 import { searchesTasks } from "../shared/query";
-import { MAX_COLUMNS, widgetBlock, WIDGET_SETTINGS, writeInfo, type SettingSpec } from "../shared/widgets";
+import { MAX_COLUMNS, WIDGET_SETTINGS, writeInfo, type SettingSpec } from "../shared/widgets";
 
 /** The widgets the dialog builds. */
 export const DIALOG_KINDS = ["query", "tags"] as const;
@@ -50,8 +48,6 @@ export interface WidgetDialogOptions {
   above: number;
   /** Words on the opening line that are not settings, dropped on Update. */
   dropped: string[];
-  /** The fence the block uses (```` ``` ````, `~~~`), for the text shown. */
-  fence: string;
   /** Whether the widget is a new one: Insert rather than Update, even when it comes with a search. */
   isNew?: boolean;
   onSet: (draft: WidgetDraft) => void;
@@ -261,19 +257,17 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
     dropped,
   );
 
-  // The preview, and the text written
+  // The preview
   const previewWidget = h("div", { class: "widget", "data-above": String(options.above) });
   const previewRoot = h("div", { class: "markdown widget-preview" }, previewWidget);
   const previewNote = h("p", { class: "muted widget-status" });
   const previewCount = h("span", { class: "widget-preview-count" });
-  const code = h("code", {});
   const preview = h(
     "section",
     { class: "widget-dialog-preview", "aria-labelledby": "widget-preview-title" },
     h("h3", { id: "widget-preview-title", class: "widget-group-title" }, t("widgetDialog.preview"), " ", previewCount),
     previewNote,
     previewRoot,
-    h("details", { class: "widget-text" }, h("summary", { class: "fold-row" }, h("span", {}, t("widgetDialog.text")), foldChevron()), h("pre", {}, code)),
   );
 
   // On a phone, two panes: the switch, with the preview's count.
@@ -387,8 +381,6 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
     const gone = [...options.dropped, ...unused];
     dropped.textContent = gone.length ? t("widgetDialog.dropped", { settings: gone.join(" ") }) : "";
     dropped.hidden = !gone.length;
-    const d = draft();
-    code.textContent = widgetBlock(d.kind, d.settings, d.body, options.fence).join("\n");
     clearTimeout(timer);
     timer = setTimeout(drawPreview, PREVIEW_DELAY_MS);
   }

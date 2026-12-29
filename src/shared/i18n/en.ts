@@ -527,7 +527,6 @@ const en = {
   "widgetDialog.kind": "Kind",
   "widgetDialog.how": "How it looks",
   "widgetDialog.preview": "Preview",
-  "widgetDialog.text": "Text",
   "widgetDialog.insert": "Insert",
   "widgetDialog.update": "Update",
   "widgetDialog.titlePlaceholder": "A heading over the list",
@@ -1283,7 +1282,6 @@ const en = {
   "linkDialog.text": "Text",
   "linkDialog.imageText": "Width in pixels, or a description",
   "linkDialog.showResults": "List the results in the note, as a widget…",
-  "linkDialog.written": "What goes in the note",
 
   // The Web link dialog (web-link-dialog.ts)
   "webLink.address": "Address",

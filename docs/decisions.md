@@ -1700,6 +1700,7 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 * **Fixed frame:** the title row (with ×) and Cancel and Insert, over a line, stay in place; the form and the preview scroll between them. From 900px the settings column is 28rem (24rem wrapped Sort and Try) beside the preview, which stays in view. On a phone (full screen) **Settings** and **Preview** are two panes, switched under the title; the switch shows the preview's number of rows (`Preview · 6`, counted as the preview is drawn), as the preview heading does on a wide screen, so a change's effect shows without switching.
 * **Switching kind starts afresh:** a title or a number of rows meant for tasks is not one for tags (before, "This week" stayed as the tag list's title).
 * **Tested** in the headless browser (desktop at 1280, 900 and 800px; emulated Pixel 7): the settings shown for an empty search, This week, `#garden`, Last changed (the checkbox following), Files and Tags; the text written; the actions in view; both panes; Configure on the sample `show=tasks` widget naming it as dropped.
+* **The block's text under the preview,** folded under Text, is gone since 0.152.3: see "The Link dialog".
 
 ## Security events in the log (2026-12-17)
 
@@ -2266,11 +2267,12 @@ The smaller findings, in 0.138.6:
 * **Left out:** web links (their button has nothing to find), a note's text as a copy (it goes stale; embeds are for that), and looking inside notes' text (names only, so it answers at once).
 * **Not built yet:** the way back, "Link to this search instead…" in the Widget dialog, to be added if missed.
 * **The button's icon** (0.144.1, the user's request): a page with a chain link at its corner. `[[]]` said what the button once wrote, and it was among the few without a picture. An arrow leaving the page read as an export, and an arrow in brackets as nothing known. The web link keeps the plain chain. The tooltip still gives `[[`, the quick way.
+* **The Markdown to be written is no longer shown** (0.152.3, the user's request, in all three dialogs: Link, Web link, Widget): it crowded the form, and the editor shows it as soon as it is inserted.
 
 ## The Web link dialog (2026-12-28)
 
 * **The wish** (the user): a dialog like the Link dialog for web links. The button and Ctrl+K wrote `[]()` with the cursor in it, whose brackets are hard to move between on a phone.
-* **Its own dialog, not a part of the Link dialog** (0.145.0): there is nothing to find, only an address and a text, so it is a short form. It shows what goes in the note the same way.
+* **Its own dialog, not a part of the Link dialog** (0.145.0): there is nothing to find, only an address and a text, so it is a short form. It showed what goes in the note the same way, until 0.152.3 ("The Link dialog").
 * **Ctrl+K opens it too,** as in most editors: select, Ctrl+K, paste, Enter.
 * **Addresses are completed:** `[x](example.com)` is a link to a file next to the note, a mistake that does not show until it is followed. Local addresses get `http://`, as they seldom have a certificate.
 * **No text, no brackets:** `<https://…>` is a link in the note and in list blocks, whatever comes after it, where an address alone may take in, or lose, the punctuation around it. A link already written as an address alone stays so.
