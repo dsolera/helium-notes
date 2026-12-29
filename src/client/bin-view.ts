@@ -12,7 +12,7 @@ import { api, errorMessage } from "./api";
 import { restoreError, restoreFromBin, restoredText } from "./bin-restore";
 import { messageBanner } from "./banner";
 import { h } from "./dom";
-import { BIN_ICON, icon } from "./header";
+import { BIN_ICON, icon, SEARCH_ICON } from "./header";
 import { formatDate, formatNumber, formatSize, isoDate } from "../shared/format";
 import { historyUrl, sourceText, versionWhen } from "./history-view";
 import { showToast } from "./toast";
@@ -323,7 +323,7 @@ export function binView(): View {
     "section",
     { class: "attachments bin" },
     banner,
-    h("div", { class: "search-form" }, filter),
+    h("div", { class: "search-form" }, icon(SEARCH_ICON), filter),
     h("div", { class: "attachment-controls" }, h("div", { class: "segmented", role: "group", "aria-label": t("widget.show") }, allButton, notesButton, filesButton)),
     summary,
     list,

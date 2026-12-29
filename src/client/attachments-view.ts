@@ -19,7 +19,7 @@ import { enableWhenChanged, field, h } from "./dom";
 import { countFiles, suggestFolders, type FolderOption } from "./folder-suggest";
 import { showToast } from "./toast";
 import { restoreError, restoreFromBin, restoredText } from "./bin-restore";
-import { BIN_ICON, EDIT_ICON, icon, UPLOAD_ICON } from "./header";
+import { BIN_ICON, EDIT_ICON, icon, SEARCH_ICON, UPLOAD_ICON } from "./header";
 import { attachmentsFolderOf, attachmentUrl, fileUrl, isAttachmentsFolder, isImageName, joinFileName, noteFolder, noteUrl, splitFileName } from "../shared/links";
 import type { NoteEntry, View } from "./views";
 
@@ -535,7 +535,7 @@ export function attachmentsView(): View {
     "section",
     { class: "attachments" },
     banner,
-    h("div", { class: "search-form" }, filter),
+    h("div", { class: "search-form" }, icon(SEARCH_ICON), filter),
     h("div", { class: "attachment-controls" }, h("div", { class: "segmented", role: "group", "aria-label": t("widget.show") }, allButton, unusedButton, missingButton), sortSelect),
     summary,
     list,

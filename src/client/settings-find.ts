@@ -9,7 +9,7 @@ import { t } from "../shared/i18n";
 import { isDemo } from "./demo";
 import { h } from "./dom";
 import { EditEntry } from "./edit-entry";
-import { icon } from "./header";
+import { icon, SEARCH_ICON } from "./header";
 import { linkRow, note } from "./rows";
 import { FIND_PAGES, FINDABLE, findSettings, findText, matchesWords, type FindPage } from "./settings-index";
 
@@ -66,6 +66,7 @@ export function settingsFind(page: FindPage, content: HTMLElement): SettingsFind
         if (matchMedia("(pointer: coarse)").matches) input.blur();
       },
     },
+    icon(SEARCH_ICON),
     input,
   );
   const button = h("button", { type: "button", class: "icon-button", onclick: () => (open ? close() : show()) });

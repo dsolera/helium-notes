@@ -784,6 +784,7 @@ button.danger {
 }
 
 .settings-find {
+  position: relative;
   flex: 1;
   min-width: 0;
   margin-right: 0.25rem;
@@ -794,7 +795,7 @@ button.danger {
   width: 100%;
   max-width: 28rem;
   min-height: 44px;
-  padding: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem 0.5rem 2.5rem;
   font: inherit;
   /* At least 16px, or iPhones zoom in on it. */
   font-size: max(1rem, 16px);
@@ -1192,8 +1193,9 @@ button.danger {
   margin: 0 0 0.75rem;
 }
 
-/* The magnifier inside the box (search-view.ts): taps reach the box under it. */
-.search-form > .icon {
+/* The magnifier inside the box (search, attachments, bin, Find a setting): taps reach the box under it. */
+.search-form > .icon,
+.settings-find > .icon {
   position: absolute;
   top: 50%;
   left: 0.75rem;
@@ -1202,7 +1204,8 @@ button.danger {
   pointer-events: none;
 }
 
-.search-form > .icon svg {
+.search-form > .icon svg,
+.settings-find > .icon svg {
   width: 20px;
   height: 20px;
 }
