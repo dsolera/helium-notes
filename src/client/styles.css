@@ -5227,16 +5227,18 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
 /*
  * Nested tags flow side by side under their parent, indented, wrapping when the line is full,
  * instead of one row each. One with tags of its own takes the whole line, so they can go under
- * it. The gap leaves room for the links' hover backgrounds, which reach 0.5rem past each side.
+ * it. They stretch to fill their line, so their hover backgrounds end where the other tags' do;
+ * the gap is what those backgrounds take, 0.5rem past each side, so they meet.
  */
 .markdown .widget ul.widget-tags ul.widget-tags {
   display: flex;
   flex-wrap: wrap;
-  column-gap: 1.5rem;
+  column-gap: 1rem;
   padding-left: 1.5rem;
 }
 
 .markdown .widget ul.widget-tags ul.widget-tags > li {
+  flex: 1 1 auto;
   min-width: 0;
   max-width: 100%;
 }
