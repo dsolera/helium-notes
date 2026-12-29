@@ -13,13 +13,13 @@ For AI agents: which file and section documents what, when to update it, and the
 | Intro, Documentation | Two screenshots (`docs/images/`; how to take them: docs/dev-environment.md, "The README's screenshots"), the link to the public demo, feature list (icons and diagrams included); links to the manual, MCP, REST and the developers' docs | A major feature lands, or a doc is added |
 | Run Helium Notes | The published image `ghcr.io/dsolera/helium-notes` (`latest` or a version, both platforms, releases linked); `docker run` the default, Compose the second option; HTTPS proxy needed for the app's install, offline and notifications | The image's name or tags change |
 | First run | `docker run` first, then Compose (`compose.image.yaml` downloaded with `curl`, variables in `.env`); the setup code in the log, choosing the password | Ports, volumes, env vars or startup change (both setups, always) |
-| Data and backups | The `/data` volume, Settings saving into `config.yaml`, backup by ZIP download (history and bin when ticked), restoring | What lives in `/data` or the download changes |
+| Data and backups | What each part of `/data` is and whether the ZIP download has it (a table); the ZIP as a backup, restoring one | What lives in `/data` or the download changes |
 | Updating | Upgrading (docs/upgrading.md) and a backup first; pull, `rm` and `run` again, or `pull` and `up -d`; pinning a version and going back; the message with Refresh on pages left open | How updates or the image tags work changes |
 | Password and search index | `reset-password`, `disable-2fa` (two-factor login off, an emergency) and `reindex` for both setups | The CLI commands change |
 | Configuration: Environment variables | `HELIUM_PORT`, `HELIUM_DATA_DIR`, `PUID`/`PGID`, `HELIUM_TRUSTED_PROXIES`, `HELIUM_DEMO`, `TZ` | A variable is added or changes meaning (`compose.image.yaml`'s comments too) |
-| Configuration: Options in config.yaml | **Every option, its default and allowed values**, in one table, each linked to the section explaining it | An option in `src/shared/config-options.ts` is added, or its default or values change |
+| Configuration: Options in config.yaml | Changing it in Settings or by hand; **every option, its default and allowed values**, in one table, each linked to the section explaining it | An option in `src/shared/config-options.ts` is added, or its default or values change |
 | Ignored files | Dot names, the `ignore` option, its default | Skipping rules change |
-| Behind a reverse proxy | Which address to put in `HELIUM_TRUSTED_PROXIES`; a Cloudflare Tunnel's connector, pointing to docs/mcp.md for Cloudflare's settings; Cloudflare Access in front, and what agents, scripts and shared folders then need | Client-address handling changes |
+| Behind a reverse proxy | Which address to put in `HELIUM_TRUSTED_PROXIES`, and why; the examples are in docs/reverse-proxy.md | Client-address handling changes |
 | Custom icon | `icon.svg`, `icon.png` in `/data` | Icon routes or rules change |
 | Project layout | Top-level folders and files | A top-level folder or file is added |
 | License | MIT, copyright Dario Solera (`LICENSE`); the bundled Monaspace, Fantasque and Maple fonts (OFL), Font Awesome Free (CC BY 4.0 icons, OFL fonts, MIT code) and npm packages under their own licenses | The license or a bundled font, icon set or asset with its own license changes |
@@ -29,6 +29,14 @@ For AI agents: which file and section documents what, when to update it, and the
 | Section | Holds | Update when |
 |---|---|---|
 | Upgrading | What a version asks beyond updating the container, a section per version, newest first; nothing so far | A change breaks an existing setup: an option, variable, volume, port or stored format that the user must act on |
+
+### [docs/reverse-proxy.md](reverse-proxy.md)
+
+| Section | Holds | Update when |
+|---|---|---|
+| Caddy, nginx | Complete examples, tried: Caddy with `docker run` and with `compose.caddy.yaml`, nginx on the host | Ports, variables or startup change (both setups, and `compose.caddy.yaml`), or the upload limits |
+| Any other proxy, Checking it | The headers needed and why, the size limits, how to see that it works | Host, scheme or client-address handling changes |
+| Cloudflare | A tunnel's connector; Access in front, and what agents, scripts and shared folders then need (details in docs/mcp.md) | The same |
 
 ### [docs/manual/writing.md](manual/writing.md)
 
@@ -75,7 +83,7 @@ For AI agents: which file and section documents what, when to update it, and the
 | Section | Holds | Update when |
 |---|---|---|
 | Installing, offline and sharing | PWA install, the message about an expired sign-in of a proxy in front, every note kept on the device and synced (readable and editable offline, merged when back; lists usable), new notes offline (created when back, numbered if taken), Search offline listing every note filtered by name, wipe on logout, Android share target | PWA or offline behaviour changes |
-| Account and devices | Finding a setting (on Settings and Account); devices (which get notifications), password, the Storage page (not in the menu; space used, the storage limit set in config.yaml only, download with history and bin when ticked, Import notes, a Helium Notes download's history and bin merged); two-factor login (turning it on, recovery codes, a lost phone); agent access (switches in Settings, tokens made, listed and revoked, apps connected with OAuth listed and revoked; connecting an agent is in docs/mcp.md, the REST API in docs/api.md) | The Account page changes |
+| Account and devices | Subsections (Finding a setting, Devices and password, Storage, Importing notes, Two-factor login, Agents and API access): Finding a setting (on Settings and Account); devices (which get notifications), password, the Storage page (not in the menu; space used, the storage limit set in config.yaml only, download with history and bin when ticked, Import notes, a Helium Notes download's history and bin merged); two-factor login (turning it on, recovery codes, a lost phone); agent access (switches in Settings, tokens made, listed and revoked, apps connected with OAuth listed and revoked; connecting an agent is in docs/mcp.md, the REST API in docs/api.md) | The Account page changes |
 | Appearance | Settings → Appearance: the palette (Slate, Grey, Paper; light or dark still per device in the menu; `appearance.palette`, the same on every device), the font (Argon, Neon, Fantasque, Maple; `appearance.font`, the same on every device), the language (`appearance.language`, a tag), dates and numbers (ISO or local, plain or local; `appearance.dates`, `appearance.numbers`, the same on every device; notes unchanged) the text size (per device; iOS fields at Small) and the content width (Narrow, Normal, Wide; per device), the editor toolbar (shown or not; per device) | Palettes, fonts, formats, the text size, the content width, the toolbar's switch or the theme change |
 | Keyboard shortcuts | All shortcuts | A shortcut is added or changed |
 

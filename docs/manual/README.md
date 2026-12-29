@@ -20,7 +20,7 @@ The full reference for using Helium Notes. The **Help** dialog, at the bottom of
   * [Home page](home-templates-journal.md#home-page), [Templates](home-templates-journal.md#templates), [Journal](home-templates-journal.md#journal)
 * **[The app, account and appearance](app-and-account.md)**
   * [Installing, offline and sharing](app-and-account.md#installing-offline-and-sharing): the installed app, working without a connection, Android's share sheet
-  * [Account and devices](app-and-account.md#account-and-devices): devices, password, two-factor login, storage, download and import, agent access
+  * [Account and devices](app-and-account.md#account-and-devices): [devices and password](app-and-account.md#devices-and-password), [storage and download](app-and-account.md#storage), [importing notes](app-and-account.md#importing-notes), [two-factor login](app-and-account.md#two-factor-login), [agents and API access](app-and-account.md#agents-and-api-access)
   * [Appearance](app-and-account.md#appearance): palette, font, text size, language, dates and numbers
   * [Keyboard shortcuts](app-and-account.md#keyboard-shortcuts)
 

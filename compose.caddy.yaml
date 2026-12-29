@@ -1,0 +1,26 @@
+# Adds Caddy, a reverse proxy that gets its HTTPS certificate by itself, in front
+# of compose.image.yaml. How to use it: docs/reverse-proxy.md, which has the same
+# setup with `docker run`: keep the two in sync.
+#
+#   docker compose -f compose.image.yaml -f compose.caddy.yaml up -d
+#
+# It needs a Caddyfile beside this file, naming the domain.
+services:
+  helium-notes:
+    # Reached through Caddy only: no port of its own on the host.
+    ports: !reset []
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The certificates: kept, or each new container asks for them again.
+      - caddy-data:/data
+
+volumes:
+  caddy-data:

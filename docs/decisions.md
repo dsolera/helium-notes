@@ -2330,6 +2330,7 @@ The smaller findings, in 0.138.6:
 
 * **The manual is `docs/manual/`,** a file per topic, with an index (`README.md`, which GitHub shows when the folder is opened). Several files rather than one, so that each page is short enough to read and an agent opens only its topic.
 * **One table of every `config.yaml` option** in the README, with defaults and allowed values, linked to the manual's explanations: they were spread over a dozen sections. It is written by hand; `docs.test.ts` compares it with `config-options.ts` (every option, its default, its choices or range), and checks that links between the docs, and to the repository from a new Home, lead to a file and heading.
+* **HTTPS has its own page,** `docs/reverse-proxy.md`, with whole examples for Caddy (`docker run`, and `compose.caddy.yaml` over `compose.image.yaml`) and nginx, each run before it was written down. Caddy first: it gets its certificate by itself. The README keeps `HELIUM_TRUSTED_PROXIES`.
 * **Breaking changes** go in `docs/upgrading.md`, a section per version, since the release notes are commit subjects. None is listed yet: it only says to update the container.
 * **Development** joined `docs/dev-environment.md`, and building and releasing the image is `docs/build-image.md`.
 * **The distilled docs are for AI agents** (the user's words: mostly), so the README no longer sends readers to them. `readme-distilled.md` keeps its name and maps the README, the manual and the two developers' docs.

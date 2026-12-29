@@ -28,13 +28,15 @@ sudo chown -R 1000:1000 /path/to/notes
 
 **"Too many attempts".** Failed logins are held back: after a few, each one makes the wait longer, up to 15 minutes. If it happens on a device that never got the password wrong, all devices seem to come from your proxy's address: list the proxy in `HELIUM_TRUSTED_PROXIES` ([Behind a reverse proxy](../../README.md#behind-a-reverse-proxy)). The Account page shows it too: every device then has the same address.
 
+**Logging in fails through the proxy, but works without it.** The proxy probably changes the `Host` header: see [what it must send](../reverse-proxy.md#any-other-proxy).
+
 **The password is forgotten, or the two-factor app and recovery codes are lost.** See [Password and search index](../../README.md#password-and-search-index).
 
 **A two-factor code is refused.** Codes depend on the time, so check the clocks of the server and of the phone. Each code works once: wait for the next one.
 
 ## Installing the app, and offline
 
-**The browser does not offer to install the app, or nothing works offline.** Both need HTTPS with a certificate the browser trusts: at an `http://` address, other than `localhost`, browsers do not allow them. With HTTPS in place:
+**The browser does not offer to install the app, or nothing works offline.** Both need HTTPS with a certificate the browser trusts: at an `http://` address, other than `localhost`, browsers do not allow them. [Behind a reverse proxy](../reverse-proxy.md) has complete examples. With HTTPS in place:
 
 * log in first;
 * on an iPhone, it is in Safari's Share menu, **Add to Home Screen**: Safari does not offer it by itself;
@@ -71,7 +73,7 @@ More about them: [Tasks and due dates](tasks-and-lists.md#tasks-and-due-dates).
 
 **A note changed with another program does not show up in search.** It does at once on a local disk, and within 5 minutes on a network share (SMB, NFS). A file is never listed if its name, or a folder's it is in, starts with a dot or is on the `ignore` list ([Ignored files](../../README.md#ignored-files)). If search is still wrong, rebuild the index ([Password and search index](../../README.md#password-and-search-index)).
 
-**A file cannot be attached, or a ZIP file imported.** An attachment can be 100 MB at most, an import 1 GB. Past `storage.limit`, if you set one, no file is attached until space is freed ([Account and devices](app-and-account.md#account-and-devices)). When smaller files fail too, the proxy in front is probably refusing them (answering 413): nginx takes 1 MB unless told otherwise, with `client_max_body_size 1g;`.
+**A file cannot be attached, or a ZIP file imported.** An attachment can be 100 MB at most, an import 1 GB. Past `storage.limit`, if you set one, no file is attached until space is freed ([Storage](app-and-account.md#storage)). When smaller files fail too, the proxy in front is probably refusing them (answering 413): nginx takes 1 MB unless told otherwise, with `client_max_body_size 1g;` ([nginx](../reverse-proxy.md#nginx)).
 
 ## Agents, scripts and shared folders
 

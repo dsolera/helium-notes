@@ -24,22 +24,98 @@ Installed on Android from Chrome (or another Chromium browser: Edge, Samsung Int
 
 ## Account and devices
 
-**Finding a setting.** On the Settings and Account pages, the button at the title's right (or Ctrl+F) opens a field: type a word, such as "dark", "backup" or "2fa", and only the settings that match stay, ready to change; those on the other page are listed under them, a tap away. ×, Escape or Back brings the whole page back. The magnifier in the toolbar still searches your notes.
+### Finding a setting
 
-**Account** in the menu lists the devices logged in (each phone, computer and installed app has its own session): when each logged in, was last used and from which address. End any one of them, or all but this one, for example after losing a phone. The devices that get notifications of tasks due say so (they are turned on in Settings). The password is changed there too, which logs out the other devices. At the bottom, **Storage** (with the space used in all) opens a page of its own, not in the menu as it is rarely needed; Settings links to it too, under History and bin. It shows the space used in the data folder: notes, attachments, history, bin, everything else (index, templates, settings, sessions) and the total, and downloads the whole folder as a ZIP file; tick **Include history** and **Include the bin** to add those two (both unticked whenever the page opens). A **storage limit** can be set in `config.yaml` only (not in Settings, which cannot change it): past it, files are no longer attached (in the editor, shared to the app or through the REST API), while notes are still created, edited, versioned and imported, so nothing written is lost; it counts the whole data folder, as the total on this page, and emptying the bin or deleting files frees space. When set, this page shows it below the total with the share used, and an alert at the top once it is reached.
+On the Settings and Account pages, the button at the title's right (or Ctrl+F) opens a field. Type a word, such as "dark", "backup" or "2fa": only the settings that match stay, ready to change, and those on the other page are listed under them, a tap away. ×, Escape or Back brings the whole page back. The magnifier in the toolbar still searches your notes.
+
+### Devices and password
+
+**Account**, in the menu, lists the devices logged in: each phone, computer and installed app has its own session.
+
+* Each shows when it logged in, when it was last used and from which address. Those that get notifications of tasks due say so (they are turned on in Settings).
+* End any one of them, or all but this one, for example after losing a phone.
+* The password is changed here too, which logs out the other devices.
+* Failed logins are rate-limited.
+
+### Storage
+
+**Storage**, at the bottom of the Account page (with the space used in all), opens a page of its own. It is not in the menu, as it is rarely needed; Settings links to it too, under History and bin.
+
+* **Space used** in the data folder: notes, attachments, history, bin, everything else (index, templates, settings, sessions) and the total.
+* **Download** of the whole folder as a ZIP file. Tick **Include history** and **Include the bin** to add those two; both are unticked whenever the page opens. What the file holds, and how to restore it: [Data and backups](../../README.md#data-and-backups). A very large one (over 65 535 files or 4 GB) is a ZIP64 file, which current unzip tools, Windows, macOS and 7-Zip open.
+
+**A storage limit** can be set in `config.yaml` only, not in Settings:
 
 ```yaml
 storage:
   limit: 20 GB    # KB, MB, GB or TB; off (the default) for none
 ```
 
-A very large download (over 65 535 files or 4 GB) is a ZIP64 file, which current unzip tools, Windows, macOS and 7-Zip open. **Import notes**, below it, merges a ZIP file of notes and attachments (an Obsidian vault, a zipped folder of notes; 1 GB at most) into the notes folder; a ZIP file holding a single folder is unpacked from inside it. A Helium Notes download is recognised: its notes go into the notes folder and its templates into the templates folder, and its settings and password are left out. Its history and bin, if it has them, are added to those here (two ticked boxes in the dialog; untick to leave them out): versions join each note's history without replacing any, bin entries are added whole, and entries older than `bin.keep-days` are left out. For each file already there with other content, it asks whether to keep that one or use the imported one; for a note kept, the imported text goes to the bin (from `import`), unless the note's history already has it. Failed logins are rate-limited.
+* It counts the whole data folder, as the total on this page.
+* Past it, files are no longer attached (in the editor, shared to the app or through the REST API). Notes are still created, edited, versioned and imported, so nothing written is lost.
+* Emptying the bin or deleting files frees space.
+* The page shows the limit below the total, with the share used, and an alert at the top once it is reached.
 
-**Two-factor login.** Optional: **Account** → Login → **Two-factor login** → **Turn on…** makes logging in ask for a code from an authenticator app (any that does TOTP) after the password. Enter your password, scan the QR code with the app (on the phone itself, tap the link under it, or copy the key), and enter the code it shows. Then keep the ten **recovery codes** somewhere else than on that phone: each replaces a code once, and they are not shown again. The page says how many are left, and **New codes…** replaces them all.
+### Importing notes
 
-Where your password is asked again (making a token, allowing an app, sharing a folder), a code is asked instead; changing the password asks for both. Each code works once, so two in a row can mean waiting up to 30 seconds for the next. Codes depend on the time: the server's clock must be right. With a lost phone, log in with a recovery code, end the phone's session, turn two-factor login off with another, and on again with the new phone. With the recovery codes lost too, see [Password and search index](../../README.md#password-and-search-index).
+**Import notes**, on the Storage page, merges a ZIP file of notes and attachments (an Obsidian vault, a zipped folder of notes; 1 GB at most) into the notes folder. A ZIP file holding a single folder is unpacked from inside it.
 
-**Agent access.** An AI agent such as Claude Code searches and reads your notes through the MCP server at `/api/mcp`, and with a read-and-write token creates, edits, renames and adds to them, and to today's journal entry; it never deletes a note or changes an attachment, and never overwrites a change made meanwhile (see below for the REST API). **The REST API** at `/api/v1`, with a token made for it, does the same for scripts and phone shortcuts, deleting included with a read-and-write token: quick capture into a new note, adding to a note or to today's journal entry, search, and reading, writing, renaming and deleting notes and files, each change from the version read. Every route, with `curl` examples: [docs/api.md](../api.md). How to connect one (Claude Code, the Claude API, or a custom connector on claude.ai, which Claude Desktop and the phone app share, signing in with OAuth on Helium Notes' Connect an app page or with a token), and what it can do: [docs/mcp.md](../mcp.md). Both are off until turned on in **Settings** → Agents and API access, or in `/data/config.yaml` (`mcp:` / `enabled: true`, and `rest:` / `enabled: true`; no restart, the same for Docker Compose and `docker run`). While off they do not exist, and no token works; turning one off on the Settings page asks first and revokes its tokens (and, for MCP, the apps signed in with OAuth), while turning it off in `config.yaml` only suspends them. An agent or script then needs a token, made in **Account** → Agents and API access with New…: a name, read only or read and write, where it works (the MCP server, the REST API) and an expiry (30 days, 90 days, a year, or never), with your password asked again. The token is shown once, to copy; it is sent as `Authorization: Bearer hn_…`. The list shows when and from where each was last used, and Revoke ends one at once. Tokens never open the app itself, and logging in to the app never opens `/api/mcp` or `/api/v1`. `reset-password` revokes every token; changing the password or logging out the other devices does not. Wrong tokens are rate-limited by address, like logins.
+**A file already there with other content:** it asks, for each, whether to keep that one or use the imported one. For a note kept, the imported text goes to the bin (from `import`), unless the note's history already has it.
+
+**A Helium Notes download** is recognised:
+
+* Its notes go into the notes folder and its templates into the templates folder. Its settings and password are left out.
+* Its history and bin, if it has them, are added to those here: two ticked boxes in the dialog, to untick to leave them out. Versions join each note's history without replacing any, bin entries are added whole, and entries older than `bin.keep-days` are left out.
+
+### Two-factor login
+
+Optional: logging in then asks for a code from an authenticator app (any that does TOTP) after the password. To turn it on:
+
+1. **Account** → Login → **Two-factor login** → **Turn on…**, and enter your password.
+2. Scan the QR code with the app. On the phone itself, tap the link under it, or copy the key.
+3. Enter the code the app shows.
+4. Keep the ten **recovery codes** somewhere else than on that phone: each replaces a code once, and they are not shown again.
+
+The page says how many recovery codes are left, and **New codes…** replaces them all.
+
+* **Where your password is asked again** (making a token, allowing an app, sharing a folder), a code is asked instead. Changing the password asks for both.
+* **Each code works once,** so two in a row can mean waiting up to 30 seconds for the next.
+* **Codes depend on the time:** the server's clock must be right.
+* **With a lost phone,** log in with a recovery code, end the phone's session, turn two-factor login off with another, and on again with the new phone. With the recovery codes lost too, see [Password and search index](../../README.md#password-and-search-index).
+
+### Agents and API access
+
+Two ways in for programs, both off until you turn them on:
+
+| | MCP server, `/api/mcp` | REST API, `/api/v1` |
+|---|---|---|
+| For | AI agents, such as Claude Code, the Claude API or a custom connector on claude.ai (shared by Claude Desktop and the phone app) | Scripts and phone shortcuts |
+| Reads | Searches and reads your notes | The same, and files |
+| Writes, with a read-and-write token | Creates, edits, renames and adds to notes, adds to today's journal entry, and moves notes to the bin; never changes an attachment | The same, and writes, renames and deletes files |
+| Signs in with | A token, or OAuth on Helium Notes' Connect an app page | A token |
+| Full guide | [MCP server](../mcp.md) | [REST API](../api.md), with `curl` examples |
+
+Neither overwrites a change made meanwhile: each change is made from the version read.
+
+**Turning them on:** **Settings** → Agents and API access, or in `/data/config.yaml` (no restart, the same for Docker Compose and `docker run`):
+
+```yaml
+mcp:
+  enabled: true
+rest:
+  enabled: true
+```
+
+While off they do not exist, and no token works. Turning one off on the Settings page asks first and revokes its tokens (and, for MCP, the apps signed in with OAuth); turning it off in `config.yaml` only suspends them.
+
+**Making a token:** **Account** → Agents and API access → **New…** asks for a name, read only or read and write, where it works (the MCP server, the REST API), an expiry (30 days, 90 days, a year, or never) and your password again. The token is shown once, to copy; it is sent as `Authorization: Bearer hn_…`.
+
+**Keeping an eye on them:**
+
+* The list shows when and from where each token was last used, and **Revoke** ends one at once.
+* `reset-password` revokes every token. Changing the password or logging out the other devices does not.
+* Tokens never open the app itself, and logging in to the app never opens `/api/mcp` or `/api/v1`.
+* Wrong tokens are rate-limited by address, like logins.
 
 ## Appearance
 

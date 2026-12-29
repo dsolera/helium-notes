@@ -28,6 +28,7 @@ This page is for setting Helium Notes up, updating it and configuring it. The re
 
 * **[The manual](docs/manual/README.md)**: how to use Helium Notes, by topic, and the setups beyond the first one (several people, shared folders, a public demo).
 * **[Upgrading](docs/upgrading.md)**: what a new version asks of you, when it is more than updating the container.
+* **[Behind a reverse proxy](docs/reverse-proxy.md)**: HTTPS with Caddy, nginx or another proxy.
 * **[Troubleshooting](docs/manual/troubleshooting.md)**: what to look at when something does not work.
 * **[MCP server](docs/mcp.md)**, for AI agents, and **[REST API](docs/api.md)**, for scripts and phone shortcuts.
 * **For developers:** [development environment](docs/dev-environment.md), [building and releasing the image](docs/build-image.md), [requirements](docs/requirements.md) (the full specification), and the [design decisions](docs/decisions.md) with their reasons.
@@ -73,7 +74,24 @@ Next: put it [behind a reverse proxy](#behind-a-reverse-proxy) with HTTPS, look 
 
 ### Data and backups
 
-All application data (notes, journal, attachments, earlier versions of notes and the bin, the search index, `config.yaml`, the password hash, two-factor login's key and login sessions) lives in the single `/data` volume. Helium Notes creates what is missing on the first start: the notes and templates folders, and `config.yaml` with its options commented out. **Settings**, in the menu, changes those options from the app, each saved as soon as it is changed: it saves them to `config.yaml`, touching only the options changed and keeping the file's comments, so the file can still be edited by hand (a page opened before a hand edit refuses to save over it, and shows the file as it is). Environment variables (port, user and group, `TZ`, trusted proxies) are not on that page. Back up that folder and nothing else; the container itself holds no state. The Storage page (from Account, or from Settings → History and bin) also downloads it as a ZIP file named with the date and time, without the search index (Helium Notes rebuilds it) and `/data/.auth/`, and with `/data/history/` and `/data/bin/` when **Include history** and **Include the bin** are ticked (tick both for a complete backup: the name then ends in `-full`) (password, login sessions, agent tokens, push keys, shared folders' keys): unzip it into an empty data folder to restore it, then choose a new password with the setup code, as on a first run, and log in again on every device.
+All application data lives in the single `/data` volume; the container itself holds no state. **Back up that folder and nothing else.** Helium Notes creates what is missing in it on the first start.
+
+| In `/data` | What it holds | In the ZIP download |
+|---|---|---|
+| `notes/` | Notes, journal and attachments | yes |
+| `templates/` | Templates for new notes | yes |
+| `config.yaml` | The [options](#options-in-configyaml) | yes |
+| `history/`, `bin/` | Earlier versions of notes, and what was deleted | when ticked |
+| `.index.db` | The search index | no: it is rebuilt from the notes |
+| `.auth/` | The password (its hash), two-factor login's key, login sessions, agent tokens, notification keys, shared folders' keys | no |
+
+**Without access to the server,** the Storage page (from Account, or from Settings → History and bin) downloads the folder as a ZIP file named with the date and time. For a complete backup tick both **Include history** and **Include the bin**: the name then ends in `-full`.
+
+**To restore a ZIP file:**
+
+1. Unzip it into an empty data folder, and start Helium Notes on it.
+2. Choose a new password with the setup code, as on a first run.
+3. Log in again on every device.
 
 ### Updating
 
@@ -98,7 +116,7 @@ To update only when you choose, run a version instead of `latest`: `ghcr.io/dsol
 
 ### Password and search index
 
-Forgotten password: remove it, then set a new one with the new setup code printed in the log. This ends every session, access token and shared folder (their notes stay on both sides; share them again afterwards), and turns [two-factor login](docs/manual/app-and-account.md#account-and-devices) off.
+Forgotten password: remove it, then set a new one with the new setup code printed in the log. This ends every session, access token and shared folder (their notes stay on both sides; share them again afterwards), and turns [two-factor login](docs/manual/app-and-account.md#two-factor-login) off.
 
 ```sh
 docker exec helium-notes /app/helium-notes reset-password
@@ -141,7 +159,12 @@ Set them with `-e` in the `docker run` command, or in `.env` beside `compose.ima
 
 ### Options in config.yaml
 
-`/data/config.yaml` is created on the first start, with every option commented out and explained. It is read again at every use, so a change needs no restart (except `demo.enabled`). A missing or invalid option falls back to its default, and the log says so. A dot in a name below is a level in the file: `journal.folder` is
+`/data/config.yaml` is created on the first start, with every option commented out and explained. There are two ways to change it:
+
+* **Settings**, in the app's menu, saves each option as soon as it is changed. It touches only that option and keeps the file's comments.
+* **By hand**, with any editor. A Settings page opened before that refuses to save over your change, and shows the file as it is.
+
+The file is read again at every use, so a change needs no restart (except `demo.enabled`). A missing or invalid option falls back to its default, and the log says so. A dot in a name below is a level in the file: `journal.folder` is
 
 ```yaml
 journal:
@@ -169,7 +192,7 @@ journal:
 | `rest.enabled` | `false` | `true`, `false` | [REST API](docs/api.md) |
 | `sharing.enabled` | `false` | `true`, `false` | [Shared folders between instances](docs/manual/sharing.md#shared-folders-between-instances) |
 | `instance.name` | *(its address)* | A name of at most 60 characters | [Shared folders between instances](docs/manual/sharing.md#shared-folders-between-instances) |
-| `storage.limit` | `off` | A size, such as `20 GB`, or `off`; not in Settings | [Account and devices](docs/manual/app-and-account.md#account-and-devices) |
+| `storage.limit` | `off` | A size, such as `20 GB`, or `off`; not in Settings | [Storage](docs/manual/app-and-account.md#storage) |
 | `demo.enabled` | `false` | `true`, `false`; not in Settings, read at startup | [A public demo](docs/manual/public-demo.md) |
 
 ### Ignored files
@@ -185,18 +208,14 @@ ignore:
 
 ### Behind a reverse proxy
 
-Failed logins are rate-limited per client address. Behind a reverse proxy every request seems to come from the proxy, so all devices would share one limit. List the proxy's address in `HELIUM_TRUSTED_PROXIES` and make sure it sets `X-Forwarded-For` (Caddy and Traefik do by default; with nginx add `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`).
+The installable app, offline use and notifications need HTTPS, which a reverse proxy in front of Helium Notes provides. **[Complete examples for Caddy and nginx](docs/reverse-proxy.md)**, with Docker and with Docker Compose, are on their own page, with what any other proxy must send, and Cloudflare.
 
-Which address to list depends on how the proxy reaches the container:
+**Tell Helium Notes about the proxy**, in `HELIUM_TRUSTED_PROXIES`. Failed logins are rate-limited per client address, and behind a proxy every request seems to come from the proxy: all devices would share one limit. For the proxies listed, Helium Notes takes the client's address from the `X-Forwarded-For` header they send. Which address to list depends on how the proxy reaches the container:
 
 * Proxy in a container on the same Docker network: its address on that network. Docker networks use `172.16.0.0/12` by default, which covers it even when the address changes.
 * Proxy on the host or on another machine, through the published port: the Docker gateway (often `172.17.0.1` or `172.18.0.1`) or that machine's LAN address.
 
 Only list addresses you control: a listed address can claim to be any client. With nothing listed, `X-Forwarded-For` is ignored.
-
-Through a Cloudflare Tunnel, the proxy is the `cloudflared` connector: list its address (or the Docker network's range when it runs in a container next to Helium Notes). Claude's MCP calls went through a tunnel with Cloudflare's default settings; other agents and scripts may be refused by its bot checks or by Cloudflare Access while the browser works: [docs/mcp.md](docs/mcp.md), "Behind Cloudflare", has the settings to try (a WAF rule skipping everything for `/api/mcp` was enough when needed).
-
-**Cloudflare Access.** Helium Notes can also sit behind a Cloudflare Access application, whose policy decides who reaches it at all (your email address, say); Helium Notes' own login comes after it. Agents and scripts cannot pass Access' sign-in page, and cloud agents call from their provider's addresses, not yours. So MCP, the REST API and folders shared with another Helium Notes need either custom headers (an Access service token), where the caller can send them, or an exception for their paths: [docs/mcp.md](docs/mcp.md#cloudflare-access-in-front-of-helium-notes), "Cloudflare Access in front of Helium Notes", says which. Not tested yet.
 
 ### Custom icon
 
@@ -224,6 +243,7 @@ scripts/        Build scripts
 Dockerfile      Production image (single executable on Debian slim)
 compose.yaml    Development environment
 compose.image.yaml  Runs the built image
+compose.caddy.yaml  Adds Caddy in front of it, for HTTPS
 LICENSE         MIT license
 ```
 
