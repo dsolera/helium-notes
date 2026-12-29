@@ -2280,6 +2280,15 @@ The smaller findings, in 0.138.6:
 * **Found by a pattern on the line** rather than from the syntax tree, which has no links in list blocks.
 * **Left out:** reading the page's title for the text: the server would fetch any address given to it, and the browser may not.
 
+## Calmer insert dialogs (2026-12-29)
+
+* **What** (0.153.0, the user's request: the Link, Web link and Widget dialogs looked cobbled together and crowded). The Markdown they would write went first (0.152.3, "The Link dialog").
+* **One look** (class `insert-dialog`): small muted labels over the fields, everything else to read or tap at one size (the Widget dialog's choice buttons were smaller), the same spacing, Cancel and Insert under a line. Widget has a fixed height on a computer, as Link had, so it does not grow as the preview is drawn or the options unfold.
+* **Widget: More options.** In view are the kind, the search or the tags, the title and the preview; the headings What and How it looks are gone. The rest is folded, a setting a row: a dropdown, a number or a switch at the right, instead of rows of buttons that wrapped. It is open from the start when the widget sets one of them, and opens when a Try start does, so nothing in use is hidden; it never folds by itself. A number out of range opens it at Insert: the browser cannot point at a field that is folded away, and would do nothing. The hints for Sort and Opens at went to the manual only. On a phone, Settings and Preview are underlined tabs: as joined buttons they looked the same as Query and Tags right under them.
+* **Link:** Insert as, Section and Text side by side in a quiet panel under the rows. Section shows only for a note that has headings.
+* **Web link:** Remove link is a link under the fields, away from Cancel and Update.
+* **Tested** in the headless browser (1100px, emulated Pixel 7): the three dialogs, a new widget and existing ones, both kinds, a number out of range, the text written.
+
 ## Checklists (2026-12-28)
 
 * **What** (0.146.0, the user's request: the ```` ```list ```` block "feels like an afterthought"): a checklist is an ordinary bulleted list under `[list: checklist]`, at the end of the heading above it or alone on a line (Requirements: 49). It replaces the list block of "List blocks", whose fence is now code like any other: no conversion and no trace in the app, at the user's request.

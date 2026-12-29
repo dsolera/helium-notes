@@ -8,8 +8,8 @@
  *   typed, the best match is chosen, so Enter writes it; with nothing typed, or only the last rows
  *   (a search, a note not there yet) left, none is, so Enter does not write what was not meant.
  *   A click or a tap chooses a row; Insert, Enter or a double click writes it.
- * - For the row chosen: link or in place, where both make sense, the section of a note, and
- *   the text shown.
+ * - For the row chosen: link or in place, where both make sense, the section of a note that has
+ *   some, and the text shown, side by side in one strip.
  * - A search only gets a link. Its results in the note are a widget: "List the results in the note, as a widget…"
  *   hands the search over to the Widget dialog (widget-dialog.ts), the only one with its settings.
  * - On a phone the options are hidden while the keyboard is up for the field, the rows while it is
@@ -130,20 +130,19 @@ function showLinkDialog(place: LinkPlace, alone: boolean, sources: LinkSources, 
     { class: "field" },
     h("span", { id: "link-dialog-as" }, t("linkDialog.insertAs")),
     h("div", { class: "segmented", role: "group", "aria-labelledby": "link-dialog-as" }, ...asButtons),
-    asHint,
   );
   const section = h("select", {}, h("option", { value: "" }, t("linkDialog.wholeNote")));
-  const sectionField = h("label", { class: "field" }, h("span", {}, t("linkDialog.section")), section);
+  const sectionField = h("label", { class: "field link-dialog-wide" }, h("span", {}, t("linkDialog.section")), section);
   const text = h("input", { type: "text", autocomplete: "off", enterkeyhint: "done", value: link?.text ?? place.selected });
   const textLabel = h("span", {});
-  const textField = h("label", { class: "field" }, textLabel, text);
+  const textField = h("label", { class: "field link-dialog-wide" }, textLabel, text);
   const toWidget = h("button", { type: "button", class: "link-button", onclick: () => handOver() }, t("linkDialog.showResults"));
-  const options = h("div", { class: "link-dialog-options" }, asField, h("div", { class: "link-dialog-fields" }, sectionField, textField), toWidget);
+  const options = h("div", { class: "link-dialog-options" }, h("div", { class: "link-dialog-fields" }, asField, sectionField, textField), asHint, toWidget);
 
   const submit = h("button", { type: "submit", class: "primary" }, link ? t("widgetDialog.update") : t("widgetDialog.insert"));
   const dialog = h(
     "dialog",
-    { class: "dialog full-on-phone link-dialog", "aria-labelledby": "link-dialog-title" },
+    { class: "dialog full-on-phone insert-dialog link-dialog", "aria-labelledby": "link-dialog-title" },
     h(
       "form",
       { class: "form link-dialog-frame", onsubmit: (e: Event) => (e.preventDefault(), done()) },
@@ -286,7 +285,8 @@ function showLinkDialog(place: LinkPlace, alone: boolean, sources: LinkSources, 
     asButtons[1]!.disabled = what === "note" && !place.blocks;
     asHint.textContent = what !== "note" ? "" : !place.blocks ? t("linkDialog.notHere") : now === "embed" && !alone ? t("linkDialog.ownLine") : "";
     asHint.hidden = !asHint.textContent;
-    sectionField.hidden = chosen?.kind !== "note";
+    // Only "Whole note" to choose: nothing to ask.
+    sectionField.hidden = chosen?.kind !== "note" || section.options.length < 2;
     textLabel.textContent = now === "link" ? t("linkDialog.text") : what === "image" ? t("linkDialog.imageText") : t("widget.title");
     const d = draft();
     text.placeholder = now === "embed" && what === "image" ? "300" : d ? (searchLinkQuery(d.target) ?? [d.target, d.section].filter(Boolean).join(now === "embed" ? " › " : "#")) : "";

@@ -152,18 +152,18 @@ export function insertWebLink(view: EditorView): void {
   const submit = h("button", { type: "submit", class: "primary" }, link ? t("widgetDialog.update") : t("widgetDialog.insert"));
   const dialog = h(
     "dialog",
-    { class: "dialog web-link-dialog", "aria-labelledby": "web-link-title" },
+    { class: "dialog insert-dialog web-link-dialog", "aria-labelledby": "web-link-title" },
     h(
       "form",
       { class: "form", onsubmit: (e: Event) => (e.preventDefault(), done()) },
       dialogHead("web-link-title", t("toolbar.link"), () => dialog.close()),
       h("label", { class: "field" }, h("span", {}, t("webLink.address")), address, invalid),
       h("label", { class: "field" }, h("span", {}, t("linkDialog.text")), text),
+      // An address without a text would be a link again.
+      link?.text ? h("button", { type: "button", class: "link-button", onclick: () => write(place.table ? link.text.replaceAll("|", "\\|") : link.text) }, t("webLink.remove")) : null,
       h(
         "div",
         { class: "dialog-actions" },
-        // An address without a text would be a link again.
-        link?.text ? h("button", { type: "button", class: "dialog-aside", onclick: () => write(place.table ? link.text.replaceAll("|", "\\|") : link.text) }, t("webLink.remove")) : null,
         h("button", { type: "button", onclick: () => dialog.close() }, t("common.cancel")),
         submit,
       ),
