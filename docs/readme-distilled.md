@@ -122,7 +122,7 @@ For AI agents: which file and section documents what, when to update it, and the
 
 | Section | Holds | Update when |
 |---|---|---|
-| Build the image | Production built on GitHub, local builds for trying the image; Releases: the workflow on a `v<version>` tag, both platforms to `ghcr.io/dsolera/helium-notes`, then a GitHub release for the tag, announced in Discussions (`scripts/release-notes.sh`: the summary in the tag's message, the commits since the previous tag), old images deleted (the workflow's `semver-pattern`), the `release` skill, the public demo on Render redeployed (`deploy-demo.sh`, `.env.demo`), the package public (login if made private); Local builds: `build-image.sh` options and pruning, platforms, `copy-image.sh` with `.env.copy`, `docker load` and `HELIUM_IMAGE=helium-notes:latest` | Build or copy scripts, or the workflow, change |
+| Build the image | Production built on GitHub, local builds for trying the image; Releases: the workflow on a `v<version>` tag, both platforms to `ghcr.io/dsolera/helium-notes`, then a GitHub release for the tag, announced in Discussions (`scripts/release-notes.sh`: the summary in the tag's message, the commits since the previous tag), old images deleted (the workflow's `semver-pattern`), the `release` skill, the public demo on Render redeployed (`deploy-demo.sh`, `.env.demo`; its service must reference `latest`), the package public (login if made private); Local builds: `build-image.sh` options and pruning, platforms, `copy-image.sh` with `.env.copy`, `docker load` and `HELIUM_IMAGE=helium-notes:latest` | Build or copy scripts, or the workflow, change |
 
 ## Commands used most
 
