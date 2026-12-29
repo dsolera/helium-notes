@@ -14,7 +14,7 @@ import type { Completion, CompletionContext, CompletionResult, CompletionSource 
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@codemirror/state";
 import type { IconifyJSON } from "@iconify/types";
-import { iconSet, iconSvg } from "../shared/icons";
+import { ICON_PATTERN, iconSet, iconSvg } from "../shared/icons";
 
 /** `icon:` and the name typed so far (and `/outline` begun), right before the cursor. */
 const TYPED = /(?<![\p{L}\p{N}_&/#.:-])icon:([a-z0-9-]*)(?:\/([a-z]*))?$/u;
@@ -38,6 +38,32 @@ export interface IconEntry {
   outline: boolean;
 }
 
+/** Whether an `icon:` starting at `from` is an icon there: in text or a ```mermaid block, not in other code or an address. */
+function iconPlace(state: EditorState, from: number): boolean {
+  let code = false;
+  for (let node: ReturnType<ReturnType<typeof syntaxTree>["resolveInner"]> | null = syntaxTree(state).resolveInner(from, 1); node; node = node.parent) {
+    const info = node.name === "FencedCode" ? node.getChild("CodeInfo") : null;
+    if (info && state.sliceDoc(info.from, info.to).trim().toLowerCase() === "mermaid") return true;
+    if (NOT_TEXT.has(node.name)) code = true;
+  }
+  return !code;
+}
+
+/**
+ * The icon the cursor or the selection is on, whole (`icon:bell/outline`), or null. Either end
+ * counts, as a tap on a phone puts the cursor at a word's start or end.
+ */
+export function iconAtSelection(state: EditorState): { from: number; to: number; name: string; outline: boolean } | null {
+  const { from, to } = state.selection.main;
+  const line = state.doc.lineAt(from);
+  for (const m of line.text.matchAll(ICON_PATTERN)) {
+    const start = line.from + m.index;
+    const end = start + m[0].length;
+    if (from >= start && to <= end && iconPlace(state, start)) return { from: start, to: end, name: m[1]!, outline: !!m[2] };
+  }
+  return null;
+}
+
 /**
  * Where an icon being typed starts (after `icon:`), what is typed, and whether `/` is (`outline`:
  * what follows it), or null when the cursor is not in one. In a ```mermaid block too, where
@@ -49,16 +75,7 @@ export function iconBeforeCursor(state: EditorState, pos: number): { from: numbe
   const m = TYPED.exec(before);
   if (!m) return null;
   const from = line.from + m.index + "icon:".length;
-  let code = false;
-  for (let node: ReturnType<ReturnType<typeof syntaxTree>["resolveInner"]> | null = syntaxTree(state).resolveInner(line.from + m.index, 1); node; node = node.parent) {
-    const info = node.name === "FencedCode" ? node.getChild("CodeInfo") : null;
-    if (info && state.sliceDoc(info.from, info.to).trim().toLowerCase() === "mermaid") {
-      code = false;
-      break;
-    }
-    if (NOT_TEXT.has(node.name)) code = true;
-  }
-  if (code) return null;
+  if (!iconPlace(state, line.from + m.index)) return null;
   const rest = REST.exec(state.sliceDoc(pos, line.to))![0];
   return { from, to: pos + rest.length, name: m[1]!, outline: m[2] ?? null };
 }

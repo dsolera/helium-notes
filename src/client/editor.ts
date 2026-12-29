@@ -738,7 +738,7 @@ export function createEditor(
       else if (action === "location") options.onLocate?.(insertion(view.state.selection.main.head));
       // The dialog takes the focus; it gives it back when it closes.
       else if (action === "widget") return insertWidget(view, options.path ?? "");
-      // The Icon dialog (icon-dialog.ts): the icon chosen is written at the cursor.
+      // The Icon dialog (icon-dialog.ts): on the icon the cursor is on, if any.
       else if (action === "icon") return insertIcon(view);
       // The Link dialog (link-dialog.ts), on the link the cursor is in, if any.
       else if (action === "wikilink") return openLinkDialog();

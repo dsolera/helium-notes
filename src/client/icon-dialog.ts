@@ -4,6 +4,7 @@
  * word of the name, Font Awesome's search terms), a menu of Font Awesome's categories (with Brands,
  * which they mostly leave out), an Outline switch for the icons that have that style, and the
  * icons used last on this device first. A tap writes `icon:name` at the cursor and closes it.
+ * Opened on an icon, it starts with that one searched for, and the one chosen takes its place.
  *
  * The tiles' SVG is drawn only as they come into view: drawing 2,000 at once is slow on a phone.
  * The sets, terms and categories are loaded when it opens (chunks kept by the service worker once
@@ -11,13 +12,14 @@
  */
 import { t } from "../shared/i18n";
 import { formatNumber } from "../shared/format";
+import type { EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import type { IconifyJSON } from "@iconify/types";
 import { h } from "./dom";
 import { readCookie, writeCookie } from "./device-cookie";
 import { dialogHead } from "./dialog-head";
-import { iconData, rankIcons, type IconData, type IconEntry } from "./icon-completion";
-import { GLUES_BEFORE_ICON, iconSvg } from "../shared/icons";
+import { iconAtSelection, iconData, rankIcons, type IconData, type IconEntry } from "./icon-completion";
+import { GLUES_BEFORE_ICON, iconSvg, iconText } from "../shared/icons";
 
 /** The icons used last on this device, as written after `icon:` (`car`, `bell/outline`), latest first. */
 const RECENT_COOKIE = "helium-recent-icons";
@@ -89,12 +91,20 @@ export function iconInsertion(before: string, after: string, text: string): stri
   return (before && GLUES_BEFORE_ICON.test(before) ? " " : "") + `icon:${text}` + (after && /\s/.test(after) ? "" : " ");
 }
 
-/** The toolbar's Icon button: the dialog, and the icon chosen written in place of the selection. */
+/** The change that writes the icon chosen: in place of the one the cursor is on, else of the selection. */
+export function iconChange(state: EditorState, tile: IconTile): { from: number; to: number; insert: string } {
+  const on = iconAtSelection(state);
+  if (on) return { from: on.from, to: on.to, insert: iconText(tile.name, tile.outline) };
+  const { from, to } = state.selection.main;
+  return { from, to, insert: iconInsertion(state.sliceDoc(from - 1, from), state.sliceDoc(to, to + 1), tileText(tile)) };
+}
+
+/** The toolbar's Icon button: the dialog, starting from the icon the cursor is on, if any, and the one chosen written. */
 export function insertIcon(view: EditorView): void {
   showIconDialog({
-    onPick: (text) => {
-      const { from, to } = view.state.selection.main;
-      const insert = iconInsertion(view.state.sliceDoc(from - 1, from), view.state.sliceDoc(to, to + 1), text);
+    current: iconAtSelection(view.state),
+    onPick: (tile) => {
+      const { from, to, insert } = iconChange(view.state, tile);
       view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: "input", scrollIntoView: true });
     },
     onClose: () => view.focus(),
@@ -102,8 +112,9 @@ export function insertIcon(view: EditorView): void {
 }
 
 export interface IconDialogOptions {
-  /** The icon chosen, as written after `icon:`. */
-  onPick: (text: string) => void;
+  /** The icon to start from: its name in the search, and Outline on when it is in that style. */
+  current?: IconTile | null;
+  onPick: (tile: IconTile) => void;
   onClose?: () => void;
 }
 
@@ -123,8 +134,9 @@ export function showIconDialog(options: IconDialogOptions): void {
     spellcheck: "false",
     enterkeyhint: "search",
   });
+  search.value = options.current?.name ?? "";
   const category = h("select", { class: "icon-dialog-category", "aria-label": t("icons.category") }, h("option", { value: "all" }, t("icons.all")), h("option", { value: "brands" }, t("icons.brands")));
-  const outline = h("button", { type: "button", class: "icon-dialog-outline", "aria-pressed": "false" }, t("icons.outline"));
+  const outline = h("button", { type: "button", class: "icon-dialog-outline", "aria-pressed": String(!!options.current?.outline) }, t("icons.outline"));
   const status = h("p", { class: "icon-dialog-status muted", role: "status" }, t("icons.loading"));
   const grid = h("div", { class: "icon-dialog-grid" });
   const dialog = h(
@@ -157,10 +169,10 @@ export function showIconDialog(options: IconDialogOptions): void {
     { root: grid, rootMargin: "200px 0px" },
   );
 
-  function pick(text: string): void {
-    writeCookie(RECENT_COOKIE, withRecent(readRecent(), text).join(" "));
+  function pick(tile: IconTile): void {
+    writeCookie(RECENT_COOKIE, withRecent(readRecent(), tileText(tile)).join(" "));
     dialog.close();
-    options.onPick(text);
+    options.onPick(tile);
   }
 
   function tileButton(t: IconTile): HTMLButtonElement {
@@ -172,7 +184,7 @@ export function showIconDialog(options: IconDialogOptions): void {
       // The name alone: with Outline on, every tile is in that style, as the button says.
       h("span", { class: "icon-tile-name", "aria-hidden": "true" }, t.name),
     );
-    b.addEventListener("click", () => pick(text));
+    b.addEventListener("click", () => pick(t));
     observer.observe(b);
     return b;
   }
@@ -221,7 +233,8 @@ export function showIconDialog(options: IconDialogOptions): void {
   document.body.append(dialog);
   dialog.showModal();
   // On a phone the keyboard would cover the icons: the search is a tap away (showModal focuses ×).
-  if (!touch) search.focus();
+  // Its text selected, so typing looks for another icon.
+  if (!touch) search.select();
 
   Promise.all([iconData(), import("./icon-categories.json").then((m) => m.default as IconCategory[])]).then(
     ([data, categories]) => {

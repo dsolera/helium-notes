@@ -2535,8 +2535,9 @@ details[open] > summary > .fold-chevron,
   border-left: 3px solid var(--border);
 }
 
+/* Little padding at the sides: the monospaced spaces around the code are wide already. */
 .markdown code {
-  padding: 0.1em 0.3em;
+  padding: 0.1em 0.15em;
   background: var(--code-bg);
   border-radius: 0.25rem;
 }
@@ -5481,7 +5482,7 @@ body:has(.toc) .markdown .list-widget .list-fold > summary {
  * only the background tells it from the words around it.
  */
 .help-dialog .help-note code {
-  padding: 0.1em 0.3em;
+  padding: 0.1em 0.15em;
   background: var(--code-bg);
   border-radius: 0.25rem;
 }
