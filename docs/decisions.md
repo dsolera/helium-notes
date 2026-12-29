@@ -1838,6 +1838,13 @@ Requirements 34. The user chose the recently opened notes over a copy of every n
 
 **German (0.117.0).** `src/shared/i18n/de.ts`, translated from en.ts with the same rules: placeholders kept, syntax and special names untouched, German plural forms `one` and `other` (0 is plural: "0 Wörter"), and `zero` wherever English has one. Informal "du", as most apps now write German; sentence case with nouns capitalised; „…“ around names. Notiz and Datei are both feminine, so the messages shared by notes and files agree with either as they are ("„…“ wiederhergestellt", "Sie ist nicht mehr im Papierkorb"). Glossary: Notiz, Stammordner, Anhang, Papierkorb, Aufgabe, fällig and Fälligkeitsdatum, Vorlage, Journal and Eintrag, Verlauf, Tag for a tag (plural Tags, as in German software; a day is Tag, plural Tage), Überschrift, Token, Symbol for an icon. Relative or absolute times follow a colon or "Stand" ("zuletzt verwendet: vor 3 Stunden", "Ergebnisse, Stand vor 3 Stunden"), where no preposition has to fit both. Home's title and the nav button are "Start"; Every in the repeat dialog is "Alle" (Alle 3 Tage).
 
+**All four proofread (0.151.1, 2026-12-29, the user's request),** each against English in full. What it settled:
+
+* **A count next to a word that agrees with it has plural forms,** also where English has one text for both ("{count} added", "{count} missing"): "1 aggiunto", "2 aggiunti", never "(s)".
+* **A time that may be relative or absolute** goes where both fit: "expires in 5 hours", not "until in 5 hours"; "Versione ripristinata (oggi alle 10:00)", not "del oggi".
+* **Labels quoted** in Help, messages and the Home guide are the labels as they are in that language (the widget "Da fare", "Pendientes", "À faire", "Zu erledigen", not Todo).
+* **One word for one thing:** German Handy for a phone, Symbolleiste, Journaleintrag, and Helium Notes neuter; Spanish teléfono; Italian titolo for a heading, API REST. The repeat dialog's title is a noun (Ripetizione, Wiederholung), as the verb is Redo in the toolbar.
+
 ## Widget columns (2026-12-18)
 
 **Decision (built in 0.113.0, the user's request).** Requirements 27: a query or tags widget's rows can be put in 1 to 4 columns on a computer, `columns=1|2|3|4` on its opening line; a phone always shows one.

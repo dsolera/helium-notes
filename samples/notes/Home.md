@@ -78,7 +78,7 @@ console.log(greeting);
 | Tomato | March | August    |
 | Basil  | April | July      |
 
-Always a header row. On a computer, the **Tidy** button lines up the columns, as here, so the file reads well as plain text.
+Always a header row. On a computer, the **Tidy table** button lines up the columns, as here, so the file reads well as plain text.
 
 ### Tags and attributes
 

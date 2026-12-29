@@ -392,6 +392,8 @@ function showPasswordDialog(done: (ended: number, revoked: number) => void): voi
 export function whenText(ms: number): string {
   const relative = new Intl.RelativeTimeFormat(currentLanguage(), { numeric: "auto" });
   const minutes = Math.round((ms - Date.now()) / 60_000);
+  // Not Intl's "this minute", which reads oddly in most languages ("questo minuto").
+  if (minutes === 0) return ms > Date.now() ? relative.format(1, "minute") : t("when.justNow");
   if (Math.abs(minutes) < 60) return relative.format(minutes, "minute");
   const hours = Math.round(minutes / 60);
   if (Math.abs(hours) < 24) return relative.format(hours, "hour");
