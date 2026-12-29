@@ -14,7 +14,7 @@ For AI agents: which file and section documents what, when to update it, and the
 | Run Helium Notes | The published image `ghcr.io/dsolera/helium-notes` (`latest` or a version, both platforms, releases linked); `docker run` the default, Compose the second option; HTTPS proxy needed for the app's install, offline and notifications | The image's name or tags change |
 | First run | `docker run` first, then Compose (`compose.image.yaml` downloaded with `curl`, variables in `.env`); the setup code in the log, choosing the password | Ports, volumes, env vars or startup change (both setups, always) |
 | Data and backups | The `/data` volume, Settings saving into `config.yaml`, backup by ZIP download (history and bin when ticked), restoring | What lives in `/data` or the download changes |
-| Updating | Release notes and a backup first; pull, `rm` and `run` again, or `pull` and `up -d`; pinning a version and going back; the message with Refresh on pages left open | How updates or the image tags work changes |
+| Updating | Upgrading (docs/upgrading.md) and a backup first; pull, `rm` and `run` again, or `pull` and `up -d`; pinning a version and going back; the message with Refresh on pages left open | How updates or the image tags work changes |
 | Password and search index | `reset-password`, `disable-2fa` (two-factor login off, an emergency) and `reindex` for both setups | The CLI commands change |
 | Configuration: Environment variables | `HELIUM_PORT`, `HELIUM_DATA_DIR`, `PUID`/`PGID`, `HELIUM_TRUSTED_PROXIES`, `HELIUM_DEMO`, `TZ` | A variable is added or changes meaning (`compose.image.yaml`'s comments too) |
 | Configuration: Options in config.yaml | **Every option, its default and allowed values**, in one table, each linked to the section explaining it | An option in `src/shared/config-options.ts` is added, or its default or values change |
@@ -23,6 +23,12 @@ For AI agents: which file and section documents what, when to update it, and the
 | Custom icon | `icon.svg`, `icon.png` in `/data` | Icon routes or rules change |
 | Project layout | Top-level folders and files | A top-level folder or file is added |
 | License | MIT, copyright Dario Solera (`LICENSE`); the bundled Monaspace, Fantasque and Maple fonts (OFL), Font Awesome Free (CC BY 4.0 icons, OFL fonts, MIT code) and npm packages under their own licenses | The license or a bundled font, icon set or asset with its own license changes |
+
+### [docs/upgrading.md](upgrading.md)
+
+| Section | Holds | Update when |
+|---|---|---|
+| Upgrading | What a version asks beyond updating the container, a section per version, newest first; nothing so far | A change breaks an existing setup: an option, variable, volume, port or stored format that the user must act on |
 
 ### [docs/manual/writing.md](manual/writing.md)
 

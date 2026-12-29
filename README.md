@@ -18,6 +18,7 @@ A personal, mobile-first note-taking app that stores notes as plain Markdown fil
 This page is for setting Helium Notes up, updating it and configuring it. The rest:
 
 * **[The manual](docs/manual/README.md)**: how to use Helium Notes, by topic, and the setups beyond the first one (several people, shared folders, a public demo).
+* **[Upgrading](docs/upgrading.md)**: what a new version asks of you, when it is more than updating the container.
 * **[MCP server](docs/mcp.md)**, for AI agents, and **[REST API](docs/api.md)**, for scripts and phone shortcuts.
 * **For developers:** [development environment](docs/dev-environment.md), [building and releasing the image](docs/build-image.md), [requirements](docs/requirements.md) (the full specification), and the [design decisions](docs/decisions.md) with their reasons.
 
@@ -66,7 +67,7 @@ All application data (notes, journal, attachments, earlier versions of notes and
 
 ### Updating
 
-Read the release notes first, back up the data folder (or download a full ZIP from the Storage page), then pull the new image and recreate the container; the data folder carries over. With Docker, pull, remove the container, and start it again with the same `docker run` command as above:
+See whether the new version asks for anything more than this ([Upgrading](docs/upgrading.md)), back up the data folder (or download a full ZIP from the Storage page), then pull the new image and recreate the container; the data folder carries over. With Docker, pull, remove the container, and start it again with the same `docker run` command as above:
 
 ```sh
 docker pull ghcr.io/dsolera/helium-notes:latest

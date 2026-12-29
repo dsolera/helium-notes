@@ -15,6 +15,8 @@ Personal note-taking app. The spec is docs/requirements.md: read its distilled v
   Never read a complete file whole: open only the requirement, entry or section needed.
 * Keep each pair up to date in the same commit. The complete file changes first; then the distilled one: a requirement's line under the same number (numbers never reused); a decision's summary (a line or a few, naming its entry) under the matching topic, rewritten when the decision is reversed (decisions.md keeps the history); a README or manual section added, removed or changing what it covers, in its map (and in the manual's index, `docs/manual/README.md`).
 * How to use a feature goes in the manual; the README keeps to setup, updating and configuration, with every environment variable and `config.yaml` option in its tables. Development is in `docs/dev-environment.md`, image builds and releases in `docs/build-image.md`.
+* A change that asks an existing user to do anything beyond updating the container (an option or variable renamed or removed, a volume or port changed) gets a section in `docs/upgrading.md`, in the same commit.
+* `src/server/docs.test.ts` checks the links between the docs and the README's table of options: run it after changing docs or `config-options.ts`.
 
 ## Environment
 
