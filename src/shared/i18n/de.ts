@@ -1209,6 +1209,8 @@ const de: Translation = {
   // The server updated under an open page (update.ts)
   "update.available": "Helium Notes wurde auf dem Server auf Version {version} aktualisiert. Lade die Seite neu, um sie zu verwenden.",
   "update.refresh": "Neu laden",
+  "frontSignIn.text": "Deine Anmeldung ist möglicherweise abgelaufen. Lade neu, um dich wieder anzumelden: Änderungen an Notizen bleiben auf diesem Gerät.",
+  "frontSignIn.reload": "Neu laden",
 
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "Die auf diesem Gerät gespeicherte Kopie und ihr Stand. Änderungen werden gespeichert, sobald der Server wieder da ist, auch die an Listen.",

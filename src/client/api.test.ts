@@ -1,6 +1,6 @@
 /** The API client: failures without an answer from the server are NetworkErrors. */
 import { afterEach, describe, expect, test } from "bun:test";
-import { api, ApiError, NetworkError, onServerVersion, REQUEST_TIMEOUT_MS } from "./api";
+import { api, ApiError, FrontSignInError, NetworkError, onFrontSignIn, onServerVersion, REQUEST_TIMEOUT_MS } from "./api";
 
 const realFetch = globalThis.fetch;
 const realOnLine = Object.getOwnPropertyDescriptor(navigator, "onLine");
@@ -51,6 +51,37 @@ describe("api", () => {
     await expect(api("GET", "/api/notes")).rejects.toBeInstanceOf(ApiError);
     onServerVersion(() => {});
     expect(seen).toEqual(["1.2.3", "1.2.4"]);
+  });
+
+  test("a sign-in page in front of the server is told from the server's answers, and from other refusals", async () => {
+    const seen: boolean[] = [];
+    onFrontSignIn((needed) => seen.push(needed));
+    const answers: Response[] = [
+      Object.defineProperty(new Response(null), "type", { value: "opaqueredirect" }),
+      new Response("Unauthorized", { status: 401 }),
+      // Even one that looks like Helium Notes' own ended session: the device is not wiped for it.
+      Response.json({ error: "unauthenticated" }, { status: 401 }),
+      new Response("Just a moment", { status: 403, headers: { "cf-mitigated": "challenge" } }),
+      new Response("<h1>Log in</h1>", { headers: { "Content-Type": "text/html; charset=utf-8" } }),
+    ];
+    for (const answer of answers) {
+      const calls = mockFetch(async () => answer);
+      const err = await api("GET", "/api/notes").catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(FrontSignInError);
+      expect(err).toBeInstanceOf(NetworkError);
+      expect(calls[0]!.redirect).toBe("manual");
+    }
+    expect(seen).toEqual([true, true, true, true, true]);
+    // A firewall refusing one request, a proxy without the server behind it: as before.
+    for (const status of [403, 502]) {
+      mockFetch(async () => new Response("<h1>No</h1>", { status, headers: { "Content-Type": "text/html" } }));
+      await expect(api("PUT", "/api/note?path=a", {})).rejects.toBeInstanceOf(ApiError);
+    }
+    expect(seen.length).toBe(5);
+    mockFetch(async () => Response.json({ error: "wrong_password" }, { status: 401, headers: { "X-Helium-Version": "1.2.3" } }));
+    await expect(api("POST", "/api/auth/login", {})).rejects.toBeInstanceOf(ApiError);
+    expect(seen.at(-1)).toBe(false);
+    onFrontSignIn(() => {});
   });
 
   test("a file is sent as it is, not as JSON", async () => {

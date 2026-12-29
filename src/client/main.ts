@@ -35,6 +35,7 @@ import { accountView, isInstalled, loginView, setupView, type View, type ViewCon
 import { STORAGE_PAGE, storageView } from "./storage-view";
 import { SHARES_PAGE, sharesView } from "./shares-view";
 import { watchUpdates } from "./update";
+import { watchFrontSignIn } from "./front-sign-in";
 import { wipeLocalData } from "./wipe";
 import { isDemo, removeServiceWorkers, setDemo } from "./demo";
 import { setTwoFactor } from "./identity";
@@ -53,6 +54,7 @@ watchKeyboard();
 installPrint();
 watchDue();
 const updateBanners = watchUpdates();
+const frontSignIn = watchFrontSignIn();
 closeDialogsOnTapOutside();
 
 const app = document.getElementById("app")!;
@@ -193,6 +195,8 @@ function render(view: View, signedIn: boolean, offline = false): void {
       (signedIn || offline) && bottomBar({ onNewNote: () => showNewNoteDialog(ctx), onToday: () => void openToday(ctx), offline: !signedIn }),
     ),
   );
+  // In the top bar, which stays in sight as the page scrolls, also while editing.
+  app.querySelector(".topbar")?.append(frontSignIn);
   reflectDue();
 }
 

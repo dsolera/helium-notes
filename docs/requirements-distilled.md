@@ -171,6 +171,7 @@ Helium Notes: a personal web app for notes kept as plain Markdown files, one use
 63. Items pasted into a list join it: its marker, numbers, indentation, quoting and task boxes (their own kept), never doubled; above, under or in place of the item by where the cursor is; sub-items stay nested. As it is in the middle of a text, in code or away from a list. Built (0.143.0).
 64. Link dialog, from the toolbar's note link button: find a note, file (All, Notes, Files) or search, or name a new note; write a link or show it in place (Embed, Show it), with section, text, and the Markdown shown. Best match chosen when something is typed (Enter writes it); a tap only chooses, Insert writes. Starts from the selected text, or the link the cursor is in (Update). A note embedded goes on a line of its own, not in tables or blocks. "List the results in the note, as a widget…" hands a search to the Widget dialog. Typing `[[` as before. Built (0.144.0).
 65. Web link dialog (toolbar, Ctrl+K): Address (completed with `https://`, `http://` on the local network, `mailto:`; encoded; refused when no address) and Text, the Markdown shown; `<address>` without a text. Starts from the selection, or the link the cursor is in (Update, Remove link). Built (0.145.0).
+66. A sign-in page in front of the server (Cloudflare Access) whose session ended: a banner in the top bar on every screen, also while editing, with Reload; otherwise as offline (34), nothing lost, no logout, no wipe; gone at the server's next answer. Built (0.152.0).
 
 ## Technical requirements
 

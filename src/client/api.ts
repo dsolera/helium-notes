@@ -37,6 +37,13 @@ export function onServerVersion(handler: (version: string) => void): void {
   serverVersion = handler;
 }
 
+let frontSignIn: (needed: boolean) => void = () => {};
+
+/** Called with true when a sign-in page in front of the server answers in its place, with false when the server answers (front-sign-in.ts). */
+export function onFrontSignIn(handler: (needed: boolean) => void): void {
+  frontSignIn = handler;
+}
+
 /**
  * How long a request may take before it counts as failed, as if offline. Without a limit, a
  * server whose machine does not answer at all (rather than refusing the connection) keeps a
@@ -49,6 +56,23 @@ const MS_PER_BYTE_SENT = 1 / 20;
 
 /** A request that failed without an answer from the server: offline, unreachable or too slow. */
 export class NetworkError extends Error {}
+
+/**
+ * Stopped by a sign-in page in front of the server (Cloudflare Access and the like), whose session
+ * has ended. The server was not reached, so what works offline works the same, and is tried again.
+ */
+export class FrontSignInError extends NetworkError {}
+
+/**
+ * Whether an answer without the server's own header comes from a sign-in page in front of it: a
+ * redirect (Helium Notes' API never makes one), a 401, Cloudflare's challenge, or a web page where
+ * data was asked. Not any 403: a firewall may refuse one request alone, and signing in would not help.
+ */
+function fromFrontSignIn(res: Response): boolean {
+  if (res.type === "opaqueredirect" || res.status === 401) return true;
+  if (res.headers.get("cf-mitigated") === "challenge") return true;
+  return res.ok && /^text\/html\b/i.test(res.headers.get("Content-Type") ?? "");
+}
 
 /**
  * Calls the API, with a JSON body, or a file's bytes when `body` is a Blob. `keepalive` lets a request finish while the page is being hidden or closed
@@ -67,6 +91,8 @@ export async function api<T>(method: string, path: string, body?: unknown, optio
     res = await fetch(path, {
       method,
       credentials: "same-origin",
+      // Not followed: a redirect is a sign-in page in front of the server (fromFrontSignIn).
+      redirect: "manual",
       headers: raw ? { "Content-Type": "application/octet-stream" } : json === undefined ? undefined : { "Content-Type": "application/json" },
       body: raw ?? json,
       keepalive: options.keepalive === true && json !== undefined && size < 60_000,
@@ -77,7 +103,13 @@ export async function api<T>(method: string, path: string, body?: unknown, optio
   }
   // None in an answer that is not Helium Notes' own (a proxy's error page).
   const version = res.headers.get("X-Helium-Version");
-  if (version) serverVersion(version);
+  if (version) {
+    serverVersion(version);
+    frontSignIn(false);
+  } else if (fromFrontSignIn(res)) {
+    frontSignIn(true);
+    throw new FrontSignInError(`sign-in in front of the server (HTTP ${res.status})`);
+  }
   let data: Record<string, unknown>;
   try {
     data = (await res.json()) as Record<string, unknown>;
@@ -106,6 +138,7 @@ export class MessageError extends Error {}
 
 export function errorMessage(err: unknown): string {
   if (err instanceof MessageError) return err.message;
+  if (err instanceof FrontSignInError) return t("frontSignIn.text");
   if (err instanceof ApiError) {
     switch (err.code) {
       case "wrong_password":

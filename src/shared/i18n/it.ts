@@ -1208,6 +1208,8 @@ const it: Translation = {
   // The server updated under an open page (update.ts)
   "update.available": "Helium Notes è stato aggiornato alla versione {version} sul server. Ricarica la pagina per usarla.",
   "update.refresh": "Ricarica",
+  "frontSignIn.text": "L'accesso potrebbe essere scaduto. Ricarica per accedere di nuovo: le modifiche alle note restano su questo dispositivo.",
+  "frontSignIn.reload": "Ricarica",
 
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "La copia conservata su questo dispositivo, e quando. Le modifiche vengono salvate quando il server torna raggiungibile; anche quelle alle liste.",

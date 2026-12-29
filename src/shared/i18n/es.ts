@@ -1209,6 +1209,8 @@ const es: Translation = {
   // The server updated under an open page (update.ts)
   "update.available": "Helium Notes se ha actualizado a la versión {version} en el servidor. Recarga la página para usarla.",
   "update.refresh": "Recargar",
+  "frontSignIn.text": "Puede que tu sesión haya caducado. Recarga para volver a iniciarla: los cambios de las notas se conservan en este dispositivo.",
+  "frontSignIn.reload": "Recargar",
 
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "La copia conservada en este dispositivo, y su fecha. Los cambios se guardan cuando vuelve el servidor; también los de las listas.",

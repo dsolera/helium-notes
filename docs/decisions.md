@@ -2195,6 +2195,15 @@ The smaller findings, in 0.138.6:
 * Any other version counts, not only a newer one: after going back to an earlier image, the page should follow it too.
 * Pages opened before 0.139.0 cannot notice: they need one refresh by hand.
 
+## A sign-in page in front of the server (2026-12-29)
+
+**Decision (built in 0.152.0, the user's request).** Requirements 66. Behind Cloudflare Access or a similar proxy, its session can end under an open page. The page's own requests then get a redirect to another site or a 401: Helium Notes said "Offline", or "Could not save" with no further try, and nothing said that a reload would do.
+
+* **How it is told:** `api()` asks for redirects not to be followed (`redirect: "manual"`), and Helium Notes' API makes none, so a redirect is always something in front. Also, from an answer without `X-Helium-Version`: a 401, Cloudflare's challenge (`cf-mitigated`), or a web page (HTML) with a success status. Not any 403: a firewall rule may refuse one note's text, and signing in again would not help.
+* **A kind of NetworkError** (`FrontSignInError`): the server was not reached, so all that works offline does, retries included; only the banner is new. A 401 from in front never counts as Helium Notes' own ended session, which wipes the device, whatever its body says.
+* **In the top bar** (`client/front-sign-in.ts`), unlike the banner about an updated server, and also while editing: nothing is being saved, so it cannot wait for Done, and at the top of the note it could be out of sight.
+* **Reload by the user, not by itself:** the page may hold something half done. No request of its own either: the next answer from the server takes the banner away.
+
 ## Links to a search (2026-12-28)
 
 **Decision (built in 0.141.0, the user's request).** Requirements 61: `[[?query]]` and `[[?query|text]]` link to a search.

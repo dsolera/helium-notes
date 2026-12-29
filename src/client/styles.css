@@ -3337,6 +3337,22 @@ details[open] > summary > .fold-chevron,
   --banner-tone: var(--danger);
 }
 
+/* A sign-in page in front of the server (front-sign-in.ts): in the top bar, in line with the text column. */
+.front-sign-in:not(:empty) {
+  padding: 0.25rem calc(env(safe-area-inset-right) + 1rem) 0.625rem calc(env(safe-area-inset-left) + 1rem);
+}
+
+.front-sign-in .banner {
+  margin: 0;
+}
+
+@media (min-width: 768px) {
+  .front-sign-in {
+    max-width: var(--column);
+    margin: 0 auto;
+  }
+}
+
 /* As tall as the text's first line with its padding, so the icon is centred on that line. */
 .banner-icon {
   display: flex;

@@ -468,6 +468,7 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
 65. **The Web link dialog,** from the toolbar's Web link button and Ctrl+K: the address and the text shown, with the Markdown that will be written, `[text](address)`, or `<address>` without a text.
     * An address is typed as it is read: `example.com` gets `https://`, `localhost` or a number `http://`, an email address `mailto:`. Spaces and unpaired brackets are encoded. Anything else is said not to be an address, and Insert waits.
     * An address selected fills Address, other text fills Text. With the cursor in a link (in any of its forms, and to a file too), the dialog starts from it: Update changes it, **Remove link** leaves its text.
+66. **A sign-in page in front of the server** (Cloudflare Access and the like), whose session ends while Helium Notes is open: a banner on every screen, also while editing, says that the sign-in may have expired, with **Reload**, which brings that page up. Until then everything works as offline (34): edits are kept on the device and saved once signed in again, also from another tab, which takes the banner away. This device is not logged out of Helium Notes, nor wiped (39).
 
 ## Technical requirements
 

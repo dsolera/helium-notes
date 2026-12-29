@@ -1213,6 +1213,8 @@ const en = {
   // The server updated under an open page (update.ts)
   "update.available": "Helium Notes was updated to version {version} on the server. Refresh the page to use it.",
   "update.refresh": "Refresh",
+  "frontSignIn.text": "Your sign-in may have expired. Reload to sign in again: edits to notes are kept on this device.",
+  "frontSignIn.reload": "Reload",
 
   // Offline view (offline-note-view.ts), app connection (oauth-view.ts), sharing (share.ts)
   "offline.stripTitle": "The copy kept on this device, and when. Edits are saved once the server is back; lists too.",

@@ -642,6 +642,8 @@ When the server cannot be reached (installed or not):
 * **Search:** searching needs the server, so the magnifier lists every note on this device by name instead; typing keeps those whose name contains what you typed (`plan` finds "Garden plan"). Notes created offline and not saved yet come first. Any other page shows "Cannot connect", with how many notes this device has and a link to Search.
 * **Not offline:** renaming and deleting notes, and attaching files (the paperclip is faint, and tapping it says why). While writing, link suggestions offer the notes this device last saw, and tags are not suggested.
 
+**Behind a sign-in page of your proxy** (Cloudflare Access, for example), a message says when that sign-in may have expired, with **Reload** to sign in again. Until then Helium Notes works as offline, and what you wrote is saved afterwards.
+
 Logging out removes everything Helium Notes kept on the device: the app's copy, the notes kept, notes created, edits and list changes not sent yet.
 
 Installed on Android from Chrome (or another Chromium browser: Edge, Samsung Internet), Helium Notes appears in the share sheet of other apps; Firefox does not support this, so install it from Chrome to share into it. Whatever you share (text, a web page, photos or other files) becomes a new note named by the date and time, with the files attached, and opens for editing. In a browser tab rather than the installed app, Helium Notes shows what it received and asks before saving it, as any website could have sent it. Without a connection, shared text becomes a new note on the device, opened for editing and saved once the server is back; files need a connection.

@@ -226,6 +226,15 @@ Add only those you use. In a path, `*` stands for what comes after the slash, no
 * **Who the exception is for:** *Everyone*, or only the provider's addresses (*IP ranges*) when it publishes them: [Anthropic's](https://platform.claude.com/docs/en/api/ip-addresses) are under "Outbound IP addresses", and can change, with notice. All its customers share them, so they narrow who can knock and do not say who is calling. Agents whose provider publishes no addresses, or that call from anywhere, need *Everyone*.
 * **What still protects those routes:** Helium Notes itself. MCP and the REST API want a token, wrong ones are rate-limited, and both are off until turned on in Settings; the OAuth documents and registration are public by design, and allowing an app asks for your password. Bypass turns Access off for those paths and its requests are not logged by Cloudflare: Helium Notes' log and each token's last use (Account page) are what you have. Never bypass `/api/*` or the whole host.
 
+**When the Access session ends** while Helium Notes is open. *Tried with a stand-in for Access that redirects every request to a sign-in page on another address, or answers 401 (0.152.0, Chromium, emulated phone), not with Access itself.* Access has its own session, 24 hours by default, up to a month, apart from Helium Notes'. It can only ask you to sign in when a page is opened, not in the requests an open page makes by itself (saving, ticking a task, following a link inside the app):
+
+* **Helium Notes says that your sign-in may have expired,** in a banner on every screen. **Reload** brings up Access' sign-in page. (Before 0.152.0 it only said Offline, or "Could not save": reload the page by hand.)
+* **Until then it works as offline:** it shows the notes kept on the device and keeps what you type. You are not logged out of Helium Notes and nothing on the device is wiped.
+* **Once signed in,** what was kept is saved. Signing in from another tab of the same browser is enough too: the open page then saves by itself and the banner goes away.
+* Longer sessions make it rarer: raise the application's session duration, and the global one, which decides how often you really sign in.
+
+Paths with a Bypass policy, and requests with a service token, have no such session, so agents, scripts and shared folders are not cut off this way. Notifications do not pass through Access: the server sends them to the browser's push service.
+
 Access is not the only thing that may refuse an agent: the bot and security checks above apply to the bypassed paths too.
 
 ### The client's address
