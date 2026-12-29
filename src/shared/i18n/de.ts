@@ -127,6 +127,8 @@ const de: Translation = {
   "settings.widthNarrow": "Schmal",
   "settings.widthNormal": "Normal",
   "settings.widthWide": "Breit",
+  "settings.toolbar": "Editor-Symbolleiste",
+  "settings.toolbarHint": "Nur auf diesem Gerät: die Schaltflächen zum Formatieren, während eine Notiz bearbeitet wird.",
   "settings.daily": "Tägliche Benachrichtigung",
   "settings.dailyHint": "Überfällige oder heute fällige Aufgaben, einmal am Tag zu dieser Uhrzeit, an die Geräte, auf denen sie eingeschaltet sind.",
   "settings.dailyHintZone": "Überfällige oder heute fällige Aufgaben, einmal am Tag zu dieser Uhrzeit ({zone}), an die Geräte, auf denen sie eingeschaltet sind.",
@@ -182,6 +184,7 @@ const de: Translation = {
   "settingsFind.words.font": "schriftart schrift buchstaben monospace typografie ligaturen",
   "settingsFind.words.textSize": "schriftgröße größer kleiner zoom",
   "settingsFind.words.width": "spalte seite rand ränder zeilenlänge schmaler breiter",
+  "settingsFind.words.toolbar": "formatierung schaltflächen leiste ausblenden einblenden anzeigen fett",
   "settingsFind.words.language": "übersetzung englisch deutsch französisch spanisch italienisch sprache",
   "settingsFind.words.dates": "format uhrzeit zeit tag monat iso",
   "settingsFind.words.numbers": "format dezimal trennzeichen tausender komma größen",
@@ -573,6 +576,8 @@ const de: Translation = {
   "toolbar.alignRight": "rechts",
   "toolbar.formatting": "Formatierung",
   "toolbar.alignNow": "Spalte ausrichten (jetzt {align})",
+  "toolbar.hide": "Symbolleiste ausblenden",
+  "toolbar.hidden": "Symbolleiste ausgeblendet. In den Einstellungen kannst du sie wieder einblenden.",
 
   // Agent access tokens and connected apps (tokens-view.ts)
   "tokens.tokens": "Tokens",

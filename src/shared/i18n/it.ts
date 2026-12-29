@@ -126,6 +126,8 @@ const it: Translation = {
   "settings.widthNarrow": "Stretta",
   "settings.widthNormal": "Normale",
   "settings.widthWide": "Larga",
+  "settings.toolbar": "Barra dell'editor",
+  "settings.toolbarHint": "Solo su questo dispositivo: i pulsanti di formattazione, mentre si modifica una nota.",
   "settings.daily": "Notifica giornaliera",
   "settings.dailyHint": "Attività scadute o in scadenza oggi, una volta al giorno a quest'ora, ai dispositivi che le hanno attivate.",
   "settings.dailyHintZone": "Attività scadute o in scadenza oggi, una volta al giorno a quest'ora ({zone}), ai dispositivi che le hanno attivate.",
@@ -181,6 +183,7 @@ const it: Translation = {
   "settingsFind.words.font": "carattere font lettere tipografia legature",
   "settingsFind.words.textSize": "dimensione carattere grandezza più grande piccolo zoom",
   "settingsFind.words.width": "colonna pagina margini lunghezza riga più stretto largo",
+  "settingsFind.words.toolbar": "formattazione pulsanti barra degli strumenti nascondere mostrare grassetto",
   "settingsFind.words.language": "traduzione inglese tedesco francese spagnolo italiano",
   "settingsFind.words.dates": "formato ora orario giorno mese iso",
   "settingsFind.words.numbers": "formato decimale separatore migliaia virgola dimensioni",
@@ -572,6 +575,8 @@ const it: Translation = {
   "toolbar.alignRight": "a destra",
   "toolbar.formatting": "Formattazione",
   "toolbar.alignNow": "Allinea colonna (ora {align})",
+  "toolbar.hide": "Nascondi la barra",
+  "toolbar.hidden": "Barra nascosta. Puoi mostrarla di nuovo nelle Impostazioni.",
 
   // Agent access tokens and connected apps (tokens-view.ts)
   "tokens.tokens": "Token",

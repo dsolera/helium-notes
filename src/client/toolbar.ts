@@ -4,6 +4,7 @@ import type { EditorAction } from "./editor";
 import { DESKTOP_SWAPS, dimmed, PHONE_SWAPS, PLAIN, swapped, type EditContext, type Swap } from "./toolbar-context";
 import { canLocate } from "./geolocation";
 import { showToast } from "./toast";
+import { applyToolbarShown, setToolbarShown } from "./appearance";
 import { ATTACH_ICON, HELP_ICON, icon, LOCATION_ICON, SEARCH_ICON } from "./header";
 
 const UNDO_ICON =
@@ -77,6 +78,10 @@ const ALIGN_NAMES: Record<string, PlainKey> = { none: "toolbar.alignNone", left:
 /** Pipes in straight lines between cells of text: the table tidied. */
 const TIDY_ICON = svg('<path d="M3.5 4v16M12 4v16M20.5 4v16"/><path d="M6 8h3M14.5 8h3.5M6 12h2M14.5 12h2M6 16h3M14.5 16h3.5"/>');
 
+/** A chevron to a line, the edge the toolbar goes away to: up on a computer, down on a phone. No stem: that reads as a download. */
+const HIDE_UP_ICON = svg('<path d="M5 6h14M6 17l6-6 6 6"/>');
+const HIDE_DOWN_ICON = svg('<path d="M5 18h14M6 7l6 6 6-6"/>');
+
 /** A label drawn as text, with a class to style it (styles.css), or an icon. */
 type Label = { text: string; class: string } | { svg: string };
 
@@ -125,7 +130,7 @@ const ACTIONS: Record<EditorAction, { name: PlainKey; label: Label; keys?: strin
 /**
  * The phone's buttons, in order. Eight fit on a phone, Undo last, at the screen's right edge,
  * with Redo just beyond it, half shown; the rest are reached by scrolling the toolbar sideways
- * (decisions.md). Find comes first after Redo, Help last. Some change with where the cursor is, in
+ * (decisions.md). Find comes first after Redo, Help last, before the button that hides the bar. Some change with where the cursor is, in
  * place (PHONE_SWAPS, toolbar-context.ts): on a task, Due and Repeat are on the first screen.
  */
 const PHONE: EditorAction[] = [
@@ -252,6 +257,29 @@ function keepFocus(el: HTMLElement): void {
   el.addEventListener("mousedown", (e) => e.preventDefault());
 }
 
+/**
+ * The button that hides the toolbar on this device, until Settings shows it again: the toast says
+ * so, and undoes it, giving the focus (and a phone's keyboard) back to the editor.
+ */
+function hideButton(desktop: boolean): HTMLButtonElement {
+  const name = t("toolbar.hide");
+  const el = h("button", { type: "button", tabindex: "-1", class: "toolbar-hide", "aria-label": name, title: name }, icon(desktop ? HIDE_UP_ICON : HIDE_DOWN_ICON));
+  el.addEventListener("click", () => {
+    const focused = document.activeElement;
+    setToolbarShown(false);
+    showToast(t("toolbar.hidden"), {
+      action: {
+        label: t("common.undo"),
+        run: () => {
+          setToolbarShown(true);
+          if (focused instanceof HTMLElement && focused.isConnected) focused.focus({ preventScroll: true });
+        },
+      },
+    });
+  });
+  return el;
+}
+
 /** Marks a button as on (Find, while its bar is open). */
 function markPressed(bar: HTMLElement, action: EditorAction, pressed: boolean): void {
   bar.querySelector(`[data-action="${action}"]`)?.setAttribute("aria-pressed", String(pressed));
@@ -298,14 +326,18 @@ export interface Toolbar {
  *
  * Buttons never take the focus, so the keyboard stays open while they are used.
  *
+ * Hidden on this device (its last button, or Settings), it is still there, not shown (styles.css):
+ * the layout, the place of the Find bar and the buttons' state are as with it.
+ *
  * @param shell The app's outer element; the toolbar is added at its end (on a computer, to its top bar).
  * @param omit Buttons left out: attaching and the location, in a template (template-view.ts).
  */
 export function formattingToolbar(shell: Element, onAction: (action: EditorAction) => void, omit: readonly EditorAction[] = []): Toolbar {
   const available = (action: EditorAction) => canShow(action) && !omit.includes(action);
+  applyToolbarShown();
   if (!matchMedia("(pointer: coarse)").matches) return desktopToolbar(shell, onAction, available);
   // The buttons scroll sideways inside the bar, which keeps its background and border still.
-  const scroller = h("div", { class: "format-toolbar-scroll" }, ...buttons(PHONE.filter(available), PHONE_SWAPS, onAction, false));
+  const scroller = h("div", { class: "format-toolbar-scroll" }, ...buttons(PHONE.filter(available), PHONE_SWAPS, onAction, false), hideButton(false));
   const el = h("div", { class: "format-toolbar", role: "toolbar", "aria-label": t("toolbar.formatting") }, scroller);
   // A touch between the buttons too, which starts a scroll. Cancelling pointerdown does not stop
   // the scroll (only touchstart would).
@@ -378,7 +410,7 @@ function desktopToolbar(shell: Element, onAction: (action: EditorAction) => void
   groups.splice(BLOCKS + 1, 0, tableGroup);
   // The groups sit in a box shifted left by one divider, whose left strip is clipped, so the group
   // that starts a row (the first, or one wrapped) has its divider cut off.
-  const el = h("div", { class: "desktop-toolbar", role: "toolbar", "aria-label": t("toolbar.formatting") }, h("div", { class: "desktop-toolbar-groups" }, ...groups));
+  const el = h("div", { class: "desktop-toolbar", role: "toolbar", "aria-label": t("toolbar.formatting") }, h("div", { class: "desktop-toolbar-groups" }, ...groups), hideButton(true));
   keepFocus(el);
   markContext(el, PLAIN, DESKTOP_SWAPS, false);
   const findHost = h("div", { class: "find-host" });

@@ -11,7 +11,7 @@
  *
  * Templates, files of their own rather than settings, have a row here opening their page
  * (template-view.ts). Notifications also has this device's switch and Send now (notifications.ts),
- * and Appearance this device's text size and content width (appearance.ts), which are not options of the file: they
+ * and Appearance this device's text size, content width and editor toolbar (appearance.ts), which are not options of the file: they
  * work even when it cannot be read.
  */
 import { settingsFind } from "./settings-find";
@@ -19,7 +19,7 @@ import { t, tNodes } from "../shared/i18n";
 import { formatDate, formatNumber, withFormats } from "../shared/format";
 import { baseLanguage, LANGUAGE_NAMES, LANGUAGES, type Language } from "../shared/i18n/languages";
 import { api, ApiError, errorMessage } from "./api";
-import { contentWidthName, CONTENT_WIDTHS, savedContentWidth, savedTextSize, setContentWidth, setFont, setFormatChoice, setLanguageChoice, setPalette, setTextSize, textSizeName, TEXT_SIZES, type ContentWidth, type TextSize } from "./appearance";
+import { contentWidthName, CONTENT_WIDTHS, savedContentWidth, savedTextSize, setContentWidth, setFont, setFormatChoice, setLanguageChoice, setPalette, setTextSize, setToolbarShown, textSizeName, toolbarShown, TEXT_SIZES, type ContentWidth, type TextSize } from "./appearance";
 import { messageBanner } from "./banner";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
@@ -369,6 +369,19 @@ export function settingsView(): View {
     const frame = rowFrame(t("settings.width"), id, select);
     frame.note.textContent = t("settings.widthHint");
     frame.el.dataset.setting = "content-width";
+    return frame.el;
+  }
+
+  /** Whether the editor's toolbar shows, on this device only: its own last button hides it too (toolbar.ts). */
+  function editorToolbarRow(): HTMLElement {
+    const input = toggle(t("settings.toolbar"), () => {
+      setToolbarShown(input.checked);
+      showMark(frame.saved, "saved");
+    });
+    input.checked = toolbarShown();
+    const frame = rowFrame(t("settings.toolbar"), null, input);
+    frame.note.textContent = t("settings.toolbarHint");
+    frame.el.dataset.setting = "editor-toolbar";
     return frame.el;
   }
 
@@ -865,7 +878,7 @@ export function settingsView(): View {
     { class: "settings" },
     message,
     isDemo() && messageBanner("notice", t("demo.settingsLocked"), { role: "note" }),
-    group(t("settings.groupAppearance"), palette.el, font.el, textSizeRow(), contentWidthRow(), language.el, dates.el, numbers.el),
+    group(t("settings.groupAppearance"), palette.el, font.el, textSizeRow(), contentWidthRow(), editorToolbarRow(), language.el, dates.el, numbers.el),
     group(t("settings.groupNotifications"), { demo: false }, notifications.el, remind.el, ...device.rows.map((el, i) => found(i ? "push-send" : "push", el))),
     group(t("settings.groupNotes"), found("templates", templatesRow()), journal.el, diagrams.el, math.el),
     group(t("settings.groupLocations"), maps.el),

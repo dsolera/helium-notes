@@ -2287,6 +2287,16 @@ The smaller findings, in 0.138.6:
 * **Untick all leaves past occurrences ticked** (due, repeat and done): unticking them would put each beside its next one, overdue. Remove ticked removes them.
 * **Not done:** suggestions and the date picker in the list's own fields (type `[due: 2026-12-30]`, or use the editor); a repeating item's sub-items in its next occurrence, as for any task.
 
+## Hiding the editor's toolbar (2026-12-29)
+
+**Decision (built in 0.151.0, the user's request).** The formatting toolbar, phone's or computer's, can be hidden on a device (Requirements: 33); it shows by default.
+
+* **Per device** (the user's choice): the `helium-toolbar` cookie, a switch in Settings, Appearance, with this device's other choices.
+* **A button in the toolbar hides it,** a chevron to a line (with a stem it looked like a download): at the far right on a computer, outside the groups, and last on a phone, after Help, scrolled to, so that it is not pressed by mistake. The toast says that Settings shows it again (the user's idea), and has Undo for a slip, which also gives the focus back to the editor. No button to show it again in the editor: that would be a piece of the toolbar still there.
+* **How:** the class `toolbar-hidden` on the page's root, and one rule in styles.css. The toolbar is still built, so the phone's fixed column, the place of the Find bar and the buttons' state need no second case, and Undo shows it as it should be.
+* **On a touch screen, Help** moves beside Done while the toolbar is hidden, as the menu is out of reach while editing. Undo, Find, Attach and Location have no other button there: they come back with the toolbar.
+* **The computer's row** wraps at a window about 40px wider than before, for the one button more.
+
 ## Toolbar buttons that follow the cursor (2026-12-28)
 
 * **What** (0.148.0, the user's request: the toolbar had become crowded, and the editor should be opinionated): the toolbar shows what fits where the cursor is (Requirements: 33). 27 buttons become 23, on both.

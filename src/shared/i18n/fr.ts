@@ -127,6 +127,8 @@ const fr: Translation = {
   "settings.widthNarrow": "Étroite",
   "settings.widthNormal": "Normale",
   "settings.widthWide": "Large",
+  "settings.toolbar": "Barre d'outils de l'éditeur",
+  "settings.toolbarHint": "Sur cet appareil seulement : les boutons de mise en forme, pendant la modification d'une note.",
   "settings.daily": "Notification quotidienne",
   "settings.dailyHint": "Les tâches en retard ou à échéance aujourd'hui, une fois par jour à cette heure, sur les appareils où elles sont activées.",
   "settings.dailyHintZone": "Les tâches en retard ou à échéance aujourd'hui, une fois par jour à cette heure ({zone}), sur les appareils où elles sont activées.",
@@ -182,6 +184,7 @@ const fr: Translation = {
   "settingsFind.words.font": "police caractères lettres typographie ligatures",
   "settingsFind.words.textSize": "taille de police plus grand petit zoom agrandir",
   "settingsFind.words.width": "colonne page marges longueur de ligne plus étroit large",
+  "settingsFind.words.toolbar": "mise en forme boutons barre masquer afficher gras",
   "settingsFind.words.language": "traduction anglais allemand français espagnol italien",
   "settingsFind.words.dates": "format heure jour mois iso",
   "settingsFind.words.numbers": "format décimal séparateur milliers virgule tailles",
@@ -573,6 +576,8 @@ const fr: Translation = {
   "toolbar.alignRight": "à droite",
   "toolbar.formatting": "Mise en forme",
   "toolbar.alignNow": "Aligner la colonne (actuellement {align})",
+  "toolbar.hide": "Masquer la barre d'outils",
+  "toolbar.hidden": "Barre d'outils masquée. Vous pouvez la réafficher dans les Paramètres.",
 
   // Agent access tokens and connected apps (tokens-view.ts)
   "tokens.tokens": "Jetons",

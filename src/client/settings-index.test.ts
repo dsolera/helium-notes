@@ -22,6 +22,7 @@ test("found by name, group and other words, each on its page", () => {
   expect(ids("palette", "settings")).toEqual(["appearance.palette"]);
   expect(ids("dark", "settings")).toContain("appearance.palette");
   expect(ids("wider", "settings")).toEqual(["content-width"]);
+  expect(ids("formatting", "settings")).toEqual(["editor-toolbar"]);
   expect(ids("trash", "settings")).toEqual(["bin.keep-days"]);
   expect(ids("2fa", "account")).toEqual(["two-factor"]);
   expect(ids("backup", "account")).toEqual(["storage"]);

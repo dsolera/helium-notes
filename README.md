@@ -123,7 +123,7 @@ At its first start the demo fills the folder with the sample notes and templates
 
 * **Visitors are logged in without a password**, each with a session of their own; there is no setup code, login, logout or password.
 * **Off:** the Account and Storage pages (devices, tokens, download, import), importing a ZIP file, agent access and the REST API, shared folders, notifications and installing the app, whatever `config.yaml` says. Their addresses answer 403 `demo`.
-* **Settings** that apply to every visitor are shown but cannot be changed; the theme, the text size and the content width, which are the device's own, still can.
+* **Settings** that apply to every visitor are shown but cannot be changed; the theme, the text size, the content width and the editor toolbar, which are the device's own, still can.
 * **A storage limit** of 50 MB applies unless `storage.limit` sets another.
 * **Reset every 30 minutes:** the notes, templates, history and bin go back to the samples, while it runs. Visitors stay logged in; settings stay as they are.
 * **A banner** on every screen says it is a demo, that anyone can edit the notes, and that they are reset regularly (without saying how often).
@@ -279,6 +279,8 @@ On a phone, a toolbar above the keyboard adds a task, a link (the page with a ch
 Text pasted from a web page or a document keeps its formatting, as Markdown (Ctrl+Shift+V pastes it plain). A list pasted into a list joins it: its items take the marker, the numbers and the task boxes of the list they go into, and sub-items stay under theirs. Undo brings back what was there.
 
 Tables are written as on GitHub: rows of cells between pipes (`| a | b |`), and a line of dashes under the header (`| --- | --- |`; `:--`, `:-:` and `--:` align a column left, centre or right). On a computer, the table button in the toolbar inserts an empty one. While the cursor is in a table, the list and block buttons give way to the table's: a row above or below, a column left or right, deleting the row or column, the column's alignment (each click: left, centre, right, none; the icon shows which) and **Tidy**, which pads the cells so the pipes line up. Nothing else changes the spaces in cells, so a table stays as you wrote it until you tidy it. On any device, Tab and Shift+Tab go to the next and previous cell (on a phone, the toolbar's indent and outdent buttons), and Tab in the last cell adds a row; Enter adds a row below, and Enter on an empty last row leaves the table; Alt+↑ and ↓ move a row up or down.
+
+**Without the toolbar.** Its last button (on a phone, scrolled to; on a computer, at the right) hides it, on this device only. **Settings** → Appearance → **Editor toolbar** shows it again. Shortcuts, suggestions and everything typed work the same without it; on a phone, **?** is then beside Done.
 
 The magnifier in the editor's toolbar (or Ctrl+F) finds and replaces in the note. Its bar counts the matches; Enter and Shift+Enter go to the next and previous one. **Aa** matches case, **ab** whole words, **.\*** takes a regular expression (the replacement can use `$1`, `$&`, and `\n` for a line break), and the framed lines limit it to the text selected when Find opened, which is on by itself for a selection over several lines. The arrow shows the replace row: **Replace** replaces the current match and goes to the next, **All** replaces every one at once, undone by a single Undo. Escape closes the bar.
 
@@ -678,6 +680,8 @@ Where your password is asked again (making a token, allowing an app, sharing a f
 * **Text size**: Small, Normal or Large, for the whole interface, **on this device only**, as what reads well depends on the screen: Large on a phone, Normal on a computer, for example. On iPhones and iPads, fields and the editor stay at their usual size at Small, as Safari would zoom into them.
 
 * **Content width**: Narrow, Normal or Wide (80, 120 or 160 characters), for notes, the editor and every other page, **on this device only**, as it depends on the screen. It is ignored on phones, also held sideways, and in small windows, which use their whole width.
+
+* **Editor toolbar**: whether the formatting buttons show while you edit, **on this device only**. On by default; the toolbar's last button turns it off too.
 
 * **Language**: the language of the interface (menus, dialogs, messages, Help, notifications), the same on every device: `language: en` under `appearance:`, a language tag such as `en`, `en-GB`, `de`, `es`, `fr` or `it`: English (the default), German, Spanish, French or Italian. Tags, attributes, searches, widget settings and the rest of the syntax stay as they are, in English, whatever the language. Local dates and numbers follow the language's tag.
 

@@ -13,6 +13,7 @@
  * The text size and the content width are chosen on each device (Settings page), as what reads
  * well depends on the screen, and kept only in the `helium-text-size` and `helium-width` cookies,
  * also applied by index.html.
+ * Whether the editor's toolbar shows (Requirements: 33) is this device's too, in `helium-toolbar`.
  * The language (`appearance.language`, `helium-language`) and how dates and numbers are shown
  * (`appearance.dates` and `appearance.numbers`, Requirements: 54)
  * is kept the same way, in `helium-dates` and `helium-numbers`, read here when the app starts
@@ -37,6 +38,7 @@ export const textSizeName = (size: TextSize) => ({ small: () => t("settings.text
 const PALETTE_COOKIE = "helium-palette";
 const SIZE_COOKIE = "helium-text-size";
 const WIDTH_COOKIE = "helium-width";
+const TOOLBAR_COOKIE = "helium-toolbar";
 const FONT_COOKIE = "helium-font";
 
 /** The text size chosen on this device: Normal without a choice. */
@@ -73,6 +75,17 @@ export function setContentWidth(width: ContentWidth): void {
   writeCookie(WIDTH_COOKIE, width === "normal" ? null : width);
   if (width === "normal") document.documentElement.removeAttribute("data-width");
   else document.documentElement.dataset.width = width;
+}
+
+/** Whether the editor's formatting toolbar shows on this device: yes without a choice. */
+export const toolbarShown = (): boolean => readCookie(TOOLBAR_COOKIE) !== "hidden";
+
+/** The choice above on the page: styles.css hides the toolbar, which stays there and up to date (toolbar.ts). */
+export const applyToolbarShown = (): void => void document.documentElement.classList.toggle("toolbar-hidden", !toolbarShown());
+
+export function setToolbarShown(shown: boolean): void {
+  writeCookie(TOOLBAR_COOKIE, shown ? null : "hidden");
+  applyToolbarShown();
 }
 
 /** The palette in use: the server's last answer, or this device's copy of it. */

@@ -131,6 +131,8 @@ const en = {
   "settings.widthNarrow": "Narrow",
   "settings.widthNormal": "Normal",
   "settings.widthWide": "Wide",
+  "settings.toolbar": "Editor toolbar",
+  "settings.toolbarHint": "On this device only: the formatting buttons, while a note is edited.",
   "settings.daily": "Daily notification",
   "settings.dailyHint": "Tasks overdue or due today, once a day at this time, to the devices that have them on.",
   "settings.dailyHintZone": "Tasks overdue or due today, once a day at this time ({zone}), to the devices that have them on.",
@@ -186,6 +188,7 @@ const en = {
   "settingsFind.words.font": "typeface letters monospace typography ligatures",
   "settingsFind.words.textSize": "font size bigger smaller zoom large",
   "settingsFind.words.width": "column page margins line length narrower wider broad",
+  "settingsFind.words.toolbar": "formatting buttons bar hide show bold",
   "settingsFind.words.language": "translation english german french spanish italian locale",
   "settingsFind.words.dates": "format time day month iso clock",
   "settingsFind.words.numbers": "format decimal separator thousands comma sizes",
@@ -577,6 +580,8 @@ const en = {
   "toolbar.alignRight": "right",
   "toolbar.formatting": "Formatting",
   "toolbar.alignNow": "Align column (now {align})",
+  "toolbar.hide": "Hide the toolbar",
+  "toolbar.hidden": "Toolbar hidden. You can show it again in Settings.",
 
   // Agent access tokens and connected apps (tokens-view.ts)
   "tokens.tokens": "Tokens",
