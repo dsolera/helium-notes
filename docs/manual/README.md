@@ -29,6 +29,7 @@ The full reference for using Helium Notes. The **Help** dialog, at the bottom of
 * **[Sharing notes with other people](sharing.md)**
   * [Several people, with shared notes](sharing.md#several-people-with-shared-notes): on one server
   * [Shared folders between instances](sharing.md#shared-folders-between-instances): on different machines
+* **[Troubleshooting](troubleshooting.md)**: starting, logging in, installing, notifications, search, agents
 * **[The security log](security-log.md)**: what the log records about logins, tokens and deletions
 * **[A public demo](public-demo.md)**: a Helium Notes anyone can try
 

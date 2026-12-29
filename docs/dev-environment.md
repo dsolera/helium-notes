@@ -26,6 +26,14 @@ Changes to the interface are looked at in the Playwright image, `mcr.microsoft.c
 
 **Text missing from the catalog:** `appearance.language: qps-ploc` in `config.yaml` sets a pseudo-language, English made longer and accented between ⟦ ⟧. Interface text without ⟦ does not come from the catalog, and layouts that break with longer words show.
 
+## The README's screenshots
+
+`docs/images/` holds two, to take again when the interface changes visibly: `dashboard-desktop.png` (Dashboard, 1280×800 at `deviceScaleFactor: 2`, light theme) and `note-phone.png` (`Projects/Garden plan`, Playwright's `Pixel 7`, dark theme). Take them in a headless browser (above), never with your own notes, on the sample notes with current dates:
+
+1. Start once with `HELIUM_DEMO=true` on an empty data folder, which fills it, and stop.
+2. Take out `/data/.demo`, `/data/.auth` and `demo` in `config.yaml`, so that there is no banner. Delete Widget playground and Home's guide, whose tasks would fill the dashboard.
+3. Start again without the variable, and set a password.
+
 ## Development
 
 With the host ready (above), start the dev server:

@@ -10,7 +10,7 @@ For AI agents: which file and section documents what, when to update it, and the
 
 | Section | Holds | Update when |
 |---|---|---|
-| Intro, Documentation | Feature list (icons and diagrams included); links to the manual, MCP, REST and the developers' docs | A major feature lands, or a doc is added |
+| Intro, Documentation | Two screenshots (`docs/images/`; how to take them: docs/dev-environment.md, "The README's screenshots"), the link to the public demo, feature list (icons and diagrams included); links to the manual, MCP, REST and the developers' docs | A major feature lands, or a doc is added |
 | Run Helium Notes | The published image `ghcr.io/dsolera/helium-notes` (`latest` or a version, both platforms, releases linked); `docker run` the default, Compose the second option; HTTPS proxy needed for the app's install, offline and notifications | The image's name or tags change |
 | First run | `docker run` first, then Compose (`compose.image.yaml` downloaded with `curl`, variables in `.env`); the setup code in the log, choosing the password | Ports, volumes, env vars or startup change (both setups, always) |
 | Data and backups | The `/data` volume, Settings saving into `config.yaml`, backup by ZIP download (history and bin when ticked), restoring | What lives in `/data` or the download changes |
@@ -85,6 +85,12 @@ For AI agents: which file and section documents what, when to update it, and the
 |---|---|---|
 | Several people, with shared notes | `docker run`, then Compose, with a shared mount (the way on one server); owners, first start, links, backups | Anything about mounts or moves across them |
 | Shared folders between instances | Turning it on (`sharing.enabled`, `instance.name`), the Shared folders page, invitations (once, 24 h, also as a QR code) and accepting (pasted or scanned), who reaches whom (the accepting side syncs), merges and conflict copies, renames, held deletions, links, Stop sharing, keys in `.auth/sharing.db` | Shared folders change |
+
+### [docs/manual/troubleshooting.md](manual/troubleshooting.md)
+
+| Section | Holds | Update when |
+|---|---|---|
+| Troubleshooting | Symptoms and what to do, by area: starting (folder owners, config.yaml), logging in, installing and offline, notifications, search and attachments, agents and shared folders, slow pages; it quotes messages of the app and the log | A quoted message, a limit or a default it names changes; a problem users meet is understood |
 
 ### [docs/manual/security-log.md](manual/security-log.md)
 

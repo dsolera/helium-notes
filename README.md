@@ -1,6 +1,15 @@
 # Helium Notes
 
-A personal, mobile-first note-taking app that stores notes as plain Markdown files: one person, one container, one data folder. The notes stay ordinary files that any other editor can open; Helium Notes adds, on top of them:
+A personal, mobile-first note-taking app that stores notes as plain Markdown files: one person, one container, one data folder.
+
+<p>
+  <img src="docs/images/dashboard-desktop.png" width="73%" alt="On a computer, in the light theme: a dashboard note, with tasks and notes listed by its widgets">
+  <img src="docs/images/note-phone.png" width="22%" alt="On a phone, in the dark theme: a note about a garden, with attributes, a link and images">
+</p>
+
+**[Try the demo](https://demo.helium-notes.com)**: no account needed. Anyone can edit its notes, and they are reset regularly, so write nothing private there. It can take a minute to start.
+
+The notes stay ordinary files that any other editor can open; Helium Notes adds, on top of them:
 
 * view mode by default, and an editor that saves as you type, with a formatting toolbar above a phone's keyboard;
 * links between notes (`[[Note]]`) that follow renames and moves, backlinks, and files by name (`![[photo.jpg]]`);
@@ -19,6 +28,7 @@ This page is for setting Helium Notes up, updating it and configuring it. The re
 
 * **[The manual](docs/manual/README.md)**: how to use Helium Notes, by topic, and the setups beyond the first one (several people, shared folders, a public demo).
 * **[Upgrading](docs/upgrading.md)**: what a new version asks of you, when it is more than updating the container.
+* **[Troubleshooting](docs/manual/troubleshooting.md)**: what to look at when something does not work.
 * **[MCP server](docs/mcp.md)**, for AI agents, and **[REST API](docs/api.md)**, for scripts and phone shortcuts.
 * **For developers:** [development environment](docs/dev-environment.md), [building and releasing the image](docs/build-image.md), [requirements](docs/requirements.md) (the full specification), and the [design decisions](docs/decisions.md) with their reasons.
 
@@ -206,6 +216,7 @@ src/shared/     Used by both: note paths and link resolution, the Markdown parse
 docker/         Container entrypoint
 docs/           Requirements, design decisions, development, MCP and REST API, and short versions of the large docs for AI agents
 docs/manual/    The user's manual
+docs/images/    The README's screenshots
 samples/notes/  Example notes and attachments, for trying Helium Notes and for tests
 samples/templates/  Example note templates
 scripts/        Build scripts

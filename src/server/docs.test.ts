@@ -59,7 +59,7 @@ test("links between the docs lead to a file, and to a heading in it", async () =
   for (const page of pages) {
     // Inline code holds examples of links, not links.
     const text = withoutFences(await read(page)).replace(/(`+)(?!`)[^\n]*?[^`\n]\1(?!`)/g, "");
-    for (const [, target] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+    for (const [, target] of text.matchAll(/(?:\]\(|<img src=")([^)\s"]+)/g)) {
       if (/^[a-z]+:/i.test(target!)) continue;
       checked++;
       const [path, anchor] = target!.split("#") as [string, string?];
