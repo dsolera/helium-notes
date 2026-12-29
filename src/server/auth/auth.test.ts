@@ -218,6 +218,14 @@ describe("login and sessions", () => {
     expect(status.headers.get("clear-site-data")).toContain('"cache"');
   });
 
+  test("logging out deletes the session's cookie only, not every cookie of the domain", async () => {
+    const phone = await setUp();
+    const out = await call("POST", "/api/auth/logout", { cookie: phone });
+    expect(out.headers.get("set-cookie")).toMatch(/^helium_session=;.*Max-Age=0/);
+    // "cookies" would take a front sign-in's cookie too (Cloudflare Access).
+    expect(out.headers.get("clear-site-data")).toBe('"cache", "storage"');
+  });
+
   test("ends every other session", async () => {
     const phone = await setUp();
     const laptop = (await login("correct horse")).cookie!;

@@ -2204,6 +2204,7 @@ The smaller findings, in 0.138.6:
 * **A kind of NetworkError** (`FrontSignInError`): the server was not reached, so all that works offline does, retries included; only the banner is new. A 401 from in front never counts as Helium Notes' own ended session, which wipes the device, whatever its body says.
 * **In the top bar** (`client/front-sign-in.ts`), unlike the banner about an updated server, and also while editing: nothing is being saved, so it cannot wait for Done, and at the top of the note it could be out of sight.
 * **Reload by the user, not by itself:** the page may hold something half done. No request of its own either: the next answer from the server takes the banner away.
+* **Logging out leaves the front's cookie alone** (0.153.1): `Clear-Site-Data` had `"cookies"`, which browsers apply to the whole registrable domain. Logging out so deleted Cloudflare Access's cookie too, and "Cannot connect" with this banner came up instead of the login page; cookies of other sites under the domain, and this device's preferences (the theme), went as well. Now only `"cache"` and `"storage"`: the session's cookie is deleted by name.
 
 ## Links to a search (2026-12-28)
 

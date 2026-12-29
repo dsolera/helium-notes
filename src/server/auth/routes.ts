@@ -29,8 +29,11 @@ const COOKIE_MAX_AGE_S = Math.floor(SESSION_IDLE_TIMEOUT_MS / 1000);
 /**
  * Sent when a device's session has ended: over HTTPS the browser wipes everything Helium Notes keeps
  * on it (caches, storage, service worker). The client also wipes what it can itself, for plain HTTP.
+ * Never "cookies": browsers apply it to the whole registrable domain, so it would also delete the
+ * cookie of a sign-in page in front of the server (Cloudflare Access) and those of other sites
+ * under the same domain. The session's own cookie is deleted by name (endDeviceSession).
  */
-const CLEAR_SITE_DATA = '"cache", "cookies", "storage"';
+const CLEAR_SITE_DATA = '"cache", "storage"';
 
 /**
  * API paths reachable without a session. Everything else under /api requires one. The icon is
