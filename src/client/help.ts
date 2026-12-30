@@ -269,6 +269,9 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
       example("```tags sort=name\n#garden #work -#garden/archive\n```"),
       lead(...tNodes("help.tagsNote", { tags: code("tags") })),
       textRows(settingRows("tags")),
+      example(`\`\`\`map title="${t("widget.mapTitleExample")}"\n#garden\n\`\`\``),
+      lead(...tNodes("help.mapNote", { map: code("map") })),
+      textRows(settingRows("map")),
       note(t("help.widgetsEditing")),
     ),
     section(

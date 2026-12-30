@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { DEFAULT_MAPS_URL } from "../shared/location";
+import { DEFAULT_MAPS_URL, DEFAULT_TILES_CREDIT, DEFAULT_TILES_URL } from "../shared/location";
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -531,7 +531,7 @@ describe("note version", () => {
 });
 
 describe("journal", () => {
-  const journal = async () => (await (await get("/api/journal")).json()) as { folder: string | null; today: string; maps: string; mermaid: boolean; math: boolean; palette: string; font: string; language: string; dates: string; numbers: string };
+  const journal = async () => (await (await get("/api/journal")).json()) as { folder: string | null; today: string; maps: string; mapWidget: unknown; mermaid: boolean; math: boolean; palette: string; font: string; language: string; dates: string; numbers: string };
   const content = async (path: string) => {
     const res = await get(`/api/template?path=${q(path)}&title=${q(path.slice(path.lastIndexOf("/") + 1))}`);
     expect(res.status).toBe(200);
@@ -553,7 +553,7 @@ describe("journal", () => {
 
   test("the journal is off unless config.yaml names a valid folder; today is the server's", async () => {
     await withConfig("# nothing\n", async () => {
-      expect(await journal()).toEqual({ folder: null, today: localDate(new Date()), maps: DEFAULT_MAPS_URL, mermaid: false, math: false, palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain" });
+      expect(await journal()).toEqual({ folder: null, today: localDate(new Date()), maps: DEFAULT_MAPS_URL, mapWidget: null, mermaid: false, math: false, palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain" });
     });
     // Whether diagrams are drawn comes with it too (config.yaml's mermaid.enabled).
     await withConfig("mermaid:\n  enabled: true\n", async () => {
@@ -596,6 +596,17 @@ describe("journal", () => {
     // The address locations open in comes with it (config.yaml's maps).
     await withConfig('maps: "https://maps.apple.com/?ll={lat},{lon}"\n', async () => {
       expect((await journal()).maps).toBe("https://maps.apple.com/?ll={lat},{lon}");
+    });
+    // Where a map's images come from (map-widget), while maps are on; the default ones keep their credit.
+    const mapWidget = async () => (await journal()).mapWidget;
+    await withConfig("map-widget:\n  enabled: true\n  attribution: Mine\n", async () => {
+      expect(await mapWidget()).toEqual({ tiles: DEFAULT_TILES_URL, attribution: DEFAULT_TILES_CREDIT });
+    });
+    await withConfig('map-widget:\n  enabled: true\n  tiles: "https://{s}.example.com/{z}/{x}/{y}{r}.png?key=1"\n  attribution: Mine\n', async () => {
+      expect(await mapWidget()).toEqual({ tiles: "https://{s}.example.com/{z}/{x}/{y}{r}.png?key=1", attribution: "Mine" });
+    });
+    await withConfig('map-widget:\n  tiles: "https://example.com/{z}/{x}/{y}.png"\n', async () => {
+      expect(await mapWidget()).toBeNull();
     });
     await withConfig("journal:\n  folder: /Diary/Daily/\n", async () => {
       expect((await journal()).folder).toBe("Diary/Daily");

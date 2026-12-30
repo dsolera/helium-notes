@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseQuery, SORTS } from "./query";
-import { keptSettings, OPENS, parseTagsWidget, parseWidget, readSettings, widgetBlock, rowsShown, settingExample, SHOWS, tagsWidgetQuery, tagTree, WIDGET_SETTINGS, widgetKind, writeInfo } from "./widgets";
+import { keptSettings, mapWidgetQuery, OPENS, parseMapWidget, parseTagsWidget, parseWidget, readSettings, widgetBlock, rowsShown, settingExample, SHOWS, tagsWidgetQuery, tagTree, WIDGET_SETTINGS, widgetKind, writeInfo } from "./widgets";
 
 describe("query widgets", () => {
   test("only blocks whose language is query or tags", () => {
@@ -192,4 +192,17 @@ describe("the Widget dialog's reading and writing", () => {
     expect(widgetBlock("query", { title: "Todo", show: "tasks" }, " is:open \n\n due<today ")).toEqual(['```query title="Todo" show=tasks', "is:open", "due<today", "```"]);
     expect(widgetBlock("tags", {}, "", "~~~")).toEqual(["~~~tags", "~~~"]);
   });
+});
+
+test("a Map widget: a search, or none for every place; its settings", () => {
+  expect(widgetKind("map height=small")).toBe("map");
+  expect(parseMapWidget("map", "")).toEqual({ widget: { query: "", title: null, limit: 100, height: "medium", open: "line", columns: 2 } });
+  expect(parseMapWidget('map title="Trips" limit=900 height=large open=top columns=3', "#trip\nin:this\n")).toEqual({
+    widget: { query: "#trip in:this", title: "Trips", limit: 500, height: "large", open: "top", columns: 3 },
+  });
+  expect(parseMapWidget("map sort=name", "")).toHaveProperty("error");
+  expect(parseMapWidget("map height=huge", "")).toHaveProperty("error");
+  expect(writeInfo("map", { open: "line", height: "medium", limit: "100", columns: "2" })).toBe("map");
+  expect(mapWidgetQuery({ query: "" })).toBe("has:location");
+  expect(mapWidgetQuery({ query: "#a OR #b" })).toBe("#a OR #b has:location");
 });

@@ -12,7 +12,7 @@ import { EditEntry } from "./edit-entry";
 import { icon, SEARCH_ICON } from "./header";
 import { matchesWords } from "./match-words";
 import { linkRow, note } from "./rows";
-import { FIND_PAGES, FINDABLE, findSettings, findText, type FindPage } from "./settings-index";
+import { FIND_HASH, FIND_PAGES, FINDABLE, findSettings, findText, type FindPage } from "./settings-index";
 
 /** A magnifier over lines: finding in this list, unlike the plain one, which searches the notes. */
 const FIND_ICON =
@@ -20,8 +20,6 @@ const FIND_ICON =
 const CLOSE_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></svg>';
 
-/** In the address of a setting found from the other page; taken out once shown. */
-const HASH = "#find=";
 /** How long the setting opened is highlighted (styles.css, `.setting-found`). */
 const FOUND_MS = 2500;
 
@@ -142,7 +140,7 @@ export function settingsFind(page: FindPage, content: HTMLElement): SettingsFind
               "section",
               { class: "settings-group" },
               h("h2", { class: "settings-group-title" }, FIND_PAGES[other].title()),
-              h("div", { class: "settings-rows" }, ...links.map((f) => linkRow(FIND_PAGES[other].path + HASH + f.id, f.label(), note(f.group())))),
+              h("div", { class: "settings-rows" }, ...links.map((f) => linkRow(FIND_PAGES[other].path + FIND_HASH + f.id, f.label(), note(f.group())))),
             ),
           ]
         : []),
@@ -153,8 +151,8 @@ export function settingsFind(page: FindPage, content: HTMLElement): SettingsFind
 
   /** The setting named in the address, opened from the other page: scrolled to, and highlighted for a moment. */
   function reveal(): void {
-    if (!location.hash.startsWith(HASH)) return;
-    const id = decodeURIComponent(location.hash.slice(HASH.length));
+    if (!location.hash.startsWith(FIND_HASH)) return;
+    const id = decodeURIComponent(location.hash.slice(FIND_HASH.length));
     history.replaceState(history.state, "", location.pathname + location.search);
     const el = [...content.querySelectorAll<HTMLElement>("[data-setting]")].find((e) => e.dataset.setting === id);
     if (!el) return;

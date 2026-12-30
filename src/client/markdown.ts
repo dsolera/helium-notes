@@ -237,7 +237,7 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     return defaultImage(tokens, idx, options, env, self);
   };
 
-  // A ```query or ```tags block is a widget (widgets.ts): a placeholder carrying its
+  // A ```query, ```tags or ```map block is a widget (widgets.ts): a placeholder carrying its
   // kind, settings and text, filled once the note is on the page (widget-view.ts). Other blocks
   // are code.
   const defaultFence = md.renderer.rules.fence!;

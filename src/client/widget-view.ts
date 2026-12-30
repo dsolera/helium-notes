@@ -7,6 +7,9 @@
  *   listed in its own "Recently changed"); that note's tasks are not. Open tasks can be ticked from the widget; the task's
  *   note is saved with the same version check as any save.
  * - Tags: every tag with its number of notes, nested tags under their parents.
+ * - Map: the places of what its search finds, on a map (map-view.ts), with a list of them under it,
+ *   hidden until asked for. The list alone while maps are off in Settings (it says how to turn them on),
+ *   offline, and when the map's code cannot be loaded.
  * - List: a checklist's items, to tick, add and remove (list-view.ts); drawn at once from the
  *   block itself, nothing fetched.
  *
@@ -31,12 +34,15 @@ import { h } from "./dom";
 import { own } from "./embed-scope";
 import { noteUrl, tagUrl } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
-import { parseTagsWidget, parseWidget, rowsShown, tagsWidgetQuery, tagTree, type QueryWidget, type TagNode, type TagsWidget } from "../shared/widgets";
+import { DEFAULT_COLUMNS, mapWidgetQuery, parseMapWidget, parseTagsWidget, parseWidget, rowsShown, tagsWidgetQuery, tagTree, type MapWidget, type QueryWidget, type TagNode, type TagsWidget } from "../shared/widgets";
 import { fileItem, lineAnchor, markedText, noteItem, taskDetails, taskResultClass, type SearchResponse, type TaskResult } from "./search-view";
 import { isOpen } from "../shared/task-state";
 import { setTask } from "../shared/tasks";
 import { localDate } from "../shared/values";
 import { drawList, type ListViewOptions } from "./list-view";
+import { settingUrl } from "./settings-index";
+import { knownMapSource, mapSource } from "./maps";
+import type { MapSource, Place } from "../shared/location";
 
 let parser: ReturnType<typeof createParser> | null = null;
 
@@ -184,6 +190,13 @@ export function fillWidgets(root: HTMLElement, options: WidgetOptions): void {
       else void fillTags(el, parsed.widget, options);
       continue;
     }
+    if (el.dataset.kind === "map") {
+      const parsed = parseMapWidget(info, text);
+      setColumns(el, "error" in parsed ? null : parsed.widget.columns);
+      if ("error" in parsed) showError(el, t("widgets.mapWidget"), parsed.error, options);
+      else void fillMap(el, parsed.widget, options);
+      continue;
+    }
     const parsed = parseWidget(info, text);
     setColumns(el, "error" in parsed ? null : parsed.widget.columns);
     if ("error" in parsed) showError(el, t("widgets.queryWidget"), parsed.error, options);
@@ -251,18 +264,7 @@ function drawTags(el: HTMLElement, w: TagsWidget, title: HTMLElement | null, bod
   show(false);
   const more =
     tree.length > w.limit &&
-    h(
-      "button",
-      {
-        type: "button",
-        class: "widget-more",
-        onclick: (e: Event) => {
-          show(true);
-          (e.currentTarget as HTMLElement).remove();
-        },
-      },
-      t("widgets.showAll", { count: tree.length }),
-    );
+    expander(t("widgets.showAllTags", { count: countTags(tree) }), show);
   el.replaceChildren(
     ...(title ? [title] : []),
     ...(tree.length
@@ -278,6 +280,31 @@ function drawTags(el: HTMLElement, w: TagsWidget, title: HTMLElement | null, bod
     ...(body.indexing ? [h("p", { class: "widget-status muted" }, t("widgets.indexingTags"))] : []),
   );
   el.dataset.filled = "true";
+}
+
+/** How many tags there are, nested ones too. */
+const countTags = (nodes: readonly TagNode[]): number => nodes.reduce((n, node) => n + 1 + countTags(node.children), 0);
+
+/**
+ * The button under a widget's list that shows the rest of it (`all`: "Show all 35 tags"), then
+ * "Show less", which folds it again: the same for the tags past the limit and a map's places.
+ * `open`: shown whole from the start.
+ */
+function expander(all: string, show: (all: boolean) => void, open = false): HTMLButtonElement {
+  const button = h("button", { type: "button", class: "widget-more" });
+  const draw = () => {
+    show(open);
+    button.textContent = open ? t("widgets.showLess") : all;
+    button.setAttribute("aria-expanded", String(open));
+  };
+  draw();
+  button.addEventListener("click", () => {
+    open = !open;
+    draw();
+    // Folding a long list may leave the button above the screen.
+    if (!open) button.scrollIntoView({ block: "nearest" });
+  });
+  return button;
 }
 
 /**
@@ -298,6 +325,78 @@ function tagRow(node: TagNode, parent?: TagNode): HTMLLIElement {
     ),
     node.children.length > 0 && h("ul", { class: "widget-tags" }, ...node.children.map((child) => tagRow(child, node))),
   );
+}
+
+/** Grey bars while a map's places are asked for the first time. */
+const MAP_SKELETON = 6;
+
+async function fillMap(el: HTMLElement, w: MapWidget, options: WidgetOptions, retried = false): Promise<void> {
+  const key = widgetKey(el);
+  const titleFor = () => widgetTitle(el, w.title, `/search?q=${encodeURIComponent(withThisNote(mapWidgetQuery(w), options.path))}`);
+  drawFirst(el, titleFor(), options, MAP_SKELETON, (kept) => drawPlaces(el, w, options, titleFor(), kept as PlacesBody));
+  if (options.offline || options.keptOnly) return;
+  if (el.offsetHeight) el.style.minHeight = `${el.offsetHeight}px`;
+  let body: PlacesBody;
+  try {
+    const query = await withHere(withThisNote(w.query, options.path));
+    body = await api<PlacesBody>("GET", `/api/search?places=yes&q=${encodeURIComponent(query)}&limit=${w.limit}`);
+  } catch (err) {
+    if (widgetKey(el) !== key) return;
+    return failed(el, titleFor(), t("widgets.mapWidget"), err, retried ? null : () => void fillMap(el, w, options, true));
+  }
+  if (!el.isConnected || widgetKey(el) !== key) return;
+  // Drawn without its map, for want of a connection: drawn again, even with the same places.
+  if (el.dataset.mapless) shownBody.delete(el);
+  drawFresh(el, options, body, () => drawPlaces(el, w, options, titleFor(), body));
+  el.style.minHeight = "";
+}
+
+type PlacesBody = { places: Place[]; morePlaces: boolean; indexing: boolean };
+
+function drawPlaces(el: HTMLElement, w: MapWidget, options: WidgetOptions, title: HTMLElement | null, body: PlacesBody): void {
+  delete el.dataset.mapless;
+  const { places } = body;
+  const status = (...text: (Node | string)[]) => h("p", { class: "widget-status muted" }, ...text);
+  const box = h("div", { class: "map-box", "data-height": w.height });
+  const list = h(
+    "ul",
+    { class: "item-list widget-list", "aria-label": t("widget.places"), hidden: true },
+    ...places.map((p) => noteItem(p, p.text ? [document.createTextNode(p.text)] : [], w.open === "line" ? p.line : undefined)),
+  );
+  // In the dialog's preview, choosing its columns shows the list they are for.
+  const listOpen = Boolean(options.preview) && w.columns !== DEFAULT_COLUMNS;
+  const more = expander(t("widgets.showAllPlaces", { count: places.length }), (all) => (list.hidden = !all), listOpen);
+  el.replaceChildren(
+    ...(title ? [title] : []),
+    ...(places.length ? [box, list, more] : [status(w.query ? t("widgets.noPlaces") : t("widgets.noPlacesYet", { example: "[location: 45.46421, 9.19003]" }))]),
+    ...(body.morePlaces ? [status(t("widgets.morePlaces", { count: places.length }))] : []),
+    ...(body.indexing ? [status(t("widgets.indexingNotes"))] : []),
+  );
+  el.style.minHeight = "";
+  el.dataset.filled = "true";
+  if (!places.length) return;
+
+  /** The list in place of the map, whole, under why there is none. */
+  const listOnly = (...why: (Node | string)[]) => {
+    box.replaceWith(status(...why));
+    list.hidden = false;
+    more.remove();
+  };
+  const noConnection = () => {
+    el.dataset.mapless = "true";
+    listOnly(t("widgets.mapOffline"));
+  };
+  const draw = (source: MapSource | null) => {
+    if (!source) {
+      return listOnly(...tNodes("widgets.mapOff", { settings: h("a", { href: settingUrl("map-widget.enabled"), "data-nav": true }, t("menu.settings")) }));
+    }
+    if (!navigator.onLine) return noConnection();
+    import("./map-view").then((m) => box.isConnected && m.drawMap(box, places, source, w.open), noConnection);
+  };
+  if (options.offline) return noConnection();
+  const known = knownMapSource();
+  if (known !== undefined) draw(known);
+  else void mapSource().then((source) => box.isConnected && draw(source));
 }
 
 /** The search page for the widget's query, in the same order, its note named in place of `this`. */

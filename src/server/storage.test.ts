@@ -73,7 +73,7 @@ test("config.yaml: written again when missing, as the default changes nothing: t
   await ensureDataDirs(dataDir);
   expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe(DEFAULT_CONFIG);
   const warnings: string[] = [];
-  expect(await readSettings(dataDir, (m) => warnings.push(m))).toEqual({ palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain", journalFolder: null, ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", remindMinutes: 0, mermaidEnabled: false, mathEnabled: false, mcpEnabled: false, restEnabled: false, sharingEnabled: false, instanceName: "", historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000, binKeepMs: 30 * 86_400_000, storageLimit: null, demo: false });
+  expect(await readSettings(dataDir, (m) => warnings.push(m))).toEqual({ palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain", journalFolder: null, ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, mapWidget: null, notifyTime: "08:00", remindMinutes: 0, mermaidEnabled: false, mathEnabled: false, mcpEnabled: false, restEnabled: false, sharingEnabled: false, instanceName: "", historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000, binKeepMs: 30 * 86_400_000, storageLimit: null, demo: false });
   expect(warnings).toEqual([]);
 });
 
@@ -81,17 +81,17 @@ test("config.yaml: an existing one is never overwritten", async () => {
   await writeFile(join(dataDir, "config.yaml"), "journal:\n  folder: Diary\n");
   await ensureDataDirs(dataDir);
   expect(await readFile(join(dataDir, "config.yaml"), "utf8")).toBe("journal:\n  folder: Diary\n");
-  expect(await readSettings(dataDir)).toEqual({ palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain", journalFolder: "Diary", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", remindMinutes: 0, mermaidEnabled: false, mathEnabled: false, mcpEnabled: false, restEnabled: false, sharingEnabled: false, instanceName: "", historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000, binKeepMs: 30 * 86_400_000, storageLimit: null, demo: false });
+  expect(await readSettings(dataDir)).toEqual({ palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain", journalFolder: "Diary", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, mapWidget: null, notifyTime: "08:00", remindMinutes: 0, mermaidEnabled: false, mathEnabled: false, mcpEnabled: false, restEnabled: false, sharingEnabled: false, instanceName: "", historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000, binKeepMs: 30 * 86_400_000, storageLimit: null, demo: false });
 });
 
 test("config.yaml: the commented-out journal lines, uncommented, turn the journal on", async () => {
   await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(journal:|  folder:)/gm, "$1"));
-  expect(await readSettings(dataDir)).toEqual({ palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain", journalFolder: "Journal", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", remindMinutes: 0, mermaidEnabled: false, mathEnabled: false, mcpEnabled: false, restEnabled: false, sharingEnabled: false, instanceName: "", historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000, binKeepMs: 30 * 86_400_000, storageLimit: null, demo: false });
+  expect(await readSettings(dataDir)).toEqual({ palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain", journalFolder: "Journal", ignore: ["@eaDir", "#recycle"], mapsUrl: DEFAULT_MAPS_URL, mapWidget: null, notifyTime: "08:00", remindMinutes: 0, mermaidEnabled: false, mathEnabled: false, mcpEnabled: false, restEnabled: false, sharingEnabled: false, instanceName: "", historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000, binKeepMs: 30 * 86_400_000, storageLimit: null, demo: false });
 });
 
 test("config.yaml: the commented-out ignore lines, uncommented, replace the default list", async () => {
   await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(ignore:|  - )/gm, "$1"));
-  expect(await readSettings(dataDir)).toEqual({ palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain", journalFolder: null, ignore: ["@eaDir", "#recycle", "*.tmp"], mapsUrl: DEFAULT_MAPS_URL, notifyTime: "08:00", remindMinutes: 0, mermaidEnabled: false, mathEnabled: false, mcpEnabled: false, restEnabled: false, sharingEnabled: false, instanceName: "", historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000, binKeepMs: 30 * 86_400_000, storageLimit: null, demo: false });
+  expect(await readSettings(dataDir)).toEqual({ palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain", journalFolder: null, ignore: ["@eaDir", "#recycle", "*.tmp"], mapsUrl: DEFAULT_MAPS_URL, mapWidget: null, notifyTime: "08:00", remindMinutes: 0, mermaidEnabled: false, mathEnabled: false, mcpEnabled: false, restEnabled: false, sharingEnabled: false, instanceName: "", historyIntervalMs: 600_000, historyMaxAgeMs: 365 * 86_400_000, binKeepMs: 30 * 86_400_000, storageLimit: null, demo: false });
 });
 
 test("config.yaml: ignore, set empty, skips only dot names; invalid, keeps the default with a warning", async () => {
@@ -148,7 +148,7 @@ test("config.yaml: notifications.time, the commented-out example works; off stop
 });
 
 test("config.yaml: the commented-out mcp, rest and mermaid lines, uncommented, turn agent access, the REST API and diagrams on", async () => {
-  await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(mcp:|rest:|mermaid:|  enabled:)/gm, "$1"));
+  await writeFile(join(dataDir, "config.yaml"), DEFAULT_CONFIG.replace(/^#(map-widget:|mcp:|rest:|mermaid:|  enabled:)/gm, "$1"));
   const settings = await readSettings(dataDir);
   expect(settings.mermaidEnabled).toBe(true);
   expect(settings.mcpEnabled).toBe(true);

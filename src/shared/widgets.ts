@@ -1,5 +1,5 @@
 /**
- * Widgets (Requirements: 27–28): fenced code blocks in the `query` or `tags` language,
+ * Widgets (Requirements: 27–28, 67): fenced code blocks in the `query`, `tags` or `map` language,
  * with a few settings on the opening line. In other Markdown editors they stay readable code blocks.
  * Shared by the renderer (which leaves a placeholder), the index (which leaves their text out)
  * and the client code that fills them (widget-view.ts). Each kind's settings are described once
@@ -12,12 +12,16 @@
  *     ```tags limit=20 sort=name
  *     #garden #work -#garden/archive
  *     ```
+ *
+ *     ```map height=large limit=200 open=top
+ *     #garden
+ *     ```
  */
 import { formatNumber } from "./format";
 import { joinList, t } from "./i18n";
 import { parseSort, type Sort } from "./query";
 
-export const WIDGET_KINDS = ["query", "tags"] as const;
+export const WIDGET_KINDS = ["query", "tags", "map"] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
 /** What a query widget shows: one group of results, or (null) every group the search page would. */
@@ -72,6 +76,26 @@ export interface TagsWidget {
   /** Columns of tags on a computer (`columns=1…6`), fewer where they do not fit; null for as many as fit. Phones have one. */
   columns: number | null;
 }
+
+/** The Map widget: the places (`location` attributes) of the notes or tasks a search finds, on a map. */
+export interface MapWidget {
+  /** The search query, as a query widget's; empty for every place in the notes. */
+  query: string;
+  /** The heading over the map; null for none. */
+  title: string | null;
+  /** Places at most. */
+  limit: number;
+  height: MapHeight;
+  /** Where a place opens its note: at its line (the default: a note may have many), or at the top. */
+  open: Open;
+  /** Columns of the list of places under the map, on a computer, as a query widget's rows. */
+  columns: number;
+}
+
+export const MAP_HEIGHTS = ["small", "medium", "large"] as const;
+export type MapHeight = (typeof MAP_HEIGHTS)[number];
+export const DEFAULT_PLACES = 100;
+export const MAX_PLACES = 500;
 
 export const DEFAULT_LIMIT = 10;
 /** A query widget's columns on a computer without the setting. */
@@ -210,8 +234,33 @@ const TAGS_SETTINGS: readonly SettingSpec[] = [
   ),
 ];
 
+const MAP_SETTINGS: readonly SettingSpec[] = [
+  words({ name: "title", type: "text" as const }, { label: () => t("widget.title"), example: () => t("widget.mapTitleExample"), help: () => t("widget.titleHelp") }),
+  words(
+    { name: "limit", type: "int" as const, min: 1, max: MAX_PLACES, default: String(DEFAULT_PLACES) },
+    { label: () => t("widget.places"), help: () => t("widget.placesHelp", { max: MAX_PLACES }) },
+  ),
+  words(
+    {
+      name: "height",
+      type: "choice" as const,
+      values: [value("small", () => t("widget.heightSmall")), value("medium", () => t("widget.heightMedium")), value("large", () => t("widget.heightLarge"))],
+      default: "medium",
+    },
+    { label: () => t("widget.height"), help: () => t("widget.heightHelp") },
+  ),
+  words(
+    { name: "open", type: "choice" as const, values: [value("line", () => t("widget.openPlace")), value("top", () => t("widget.openTop"))], default: "line" },
+    { label: () => t("widget.open"), help: () => t("widget.mapOpenHelp") },
+  ),
+  words(
+    { name: "columns", type: "choice" as const, values: columnValues(), default: String(DEFAULT_COLUMNS) },
+    { label: () => t("widget.listColumns"), help: () => t("widget.mapColumnsHelp", { columns: formatNumber(DEFAULT_COLUMNS) }) },
+  ),
+];
+
 /** Each kind's settings, in the order they are written. */
-export const WIDGET_SETTINGS: Record<WidgetKind, readonly SettingSpec[]> = { query: QUERY_SETTINGS, tags: TAGS_SETTINGS };
+export const WIDGET_SETTINGS: Record<WidgetKind, readonly SettingSpec[]> = { query: QUERY_SETTINGS, tags: TAGS_SETTINGS, map: MAP_SETTINGS };
 
 /** A setting as Help shows it: `title="This week"`, `limit=10`, `sort=relevance|name|modified`. */
 export function settingExample(spec: SettingSpec): string {
@@ -366,6 +415,28 @@ export function parseTagsWidget(info: string, body: string): { widget: TagsWidge
     if (!list.includes(tag)) list.push(tag);
   }
   return { widget };
+}
+
+/** The Map widget a fenced block describes (`map height=… limit=…`), its body a search, or empty for every place. */
+export function parseMapWidget(info: string, body: string): { widget: MapWidget } | { error: string } {
+  const read = readSettings("map", info);
+  if ("error" in read) return read;
+  const s = read.settings;
+  return {
+    widget: {
+      query: body.split("\n").map((l) => l.trim()).filter(Boolean).join(" "),
+      title: s.title?.trim() || null,
+      limit: s.limit ? Number(s.limit) : DEFAULT_PLACES,
+      height: MAP_HEIGHTS.find((v) => v === s.height) ?? "medium",
+      open: s.open === "top" ? "top" : "line",
+      columns: s.columns ? Number(s.columns) : DEFAULT_COLUMNS,
+    },
+  };
+}
+
+/** The search for the notes (or tasks) a Map widget shows, for its title's link. */
+export function mapWidgetQuery(widget: Pick<MapWidget, "query">): string {
+  return `${widget.query} has:location`.trim();
 }
 
 /**

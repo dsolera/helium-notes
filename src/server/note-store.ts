@@ -6,6 +6,7 @@
  * turns that into its own form. Every change goes through the one write queue, so no two front
  * ends can both pass the version check on a note.
  */
+import { MAX_PLACES } from "../shared/widgets";
 import { randomBytes } from "node:crypto";
 import { mkdir, realpath, rm, rmdir, stat, utimes } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -1208,6 +1209,18 @@ export class NoteStore {
     const { journalFolder } = await readSettings(this.dataDir);
     try {
       return { ok: true, ...this.index.search(parseQuery(q), n, new Date(), sort, journalFolder) } as const;
+    } catch (err) {
+      if (err instanceof QueryError) return { ok: false, error: err.code } as const;
+      throw err;
+    }
+  }
+
+  /** The places of the notes (or tasks) a query finds, for a Map widget (search-index.ts `places`). */
+  async places(q: string, limit: number) {
+    const n = Math.min(Math.max(Math.trunc(limit) || 1, 1), MAX_PLACES);
+    const { journalFolder } = await readSettings(this.dataDir);
+    try {
+      return { ok: true, ...this.index.places(parseQuery(q), n, new Date(), journalFolder) } as const;
     } catch (err) {
       if (err instanceof QueryError) return { ok: false, error: err.code } as const;
       throw err;

@@ -14,6 +14,7 @@
  * and Appearance this device's text size, content width and editor toolbar (appearance.ts), which are not options of the file: they
  * work even when it cannot be read.
  */
+import { DEFAULT_TILES_URL } from "../shared/location";
 import { settingsFind } from "./settings-find";
 import { t, tNodes } from "../shared/i18n";
 import { formatDate, formatNumber, withFormats } from "../shared/format";
@@ -35,7 +36,7 @@ import { isInstalled, type NoteEntry, type View } from "./views";
 import {
   configOption,
   MAX_REMIND_MINUTES,
-  MAP_CHOICES,
+  MAP_CHOICES, MAX_CREDIT_LENGTH,
   fontName,
   FONTS,
   fontFamily,
@@ -600,6 +601,92 @@ export function settingsView(): View {
     };
   }
 
+  /** The Map widget (Requirements: 67): a switch, saved at once; off, nothing is asked of the maps' provider and widgets list the places. */
+  function mapWidgetRow(): Row<"map-widget.enabled"> {
+    const on = toggle(configOption("map-widget.enabled").label(), () => save("map-widget.enabled", on.checked));
+    const { el, note, saved } = rowFrame(configOption("map-widget.enabled").label(), null, on);
+    return {
+      key: "map-widget.enabled",
+      el,
+      note,
+      hint: [t("settings.mapWidgetHint")],
+      saved,
+      controls: [on],
+      fill(value) {
+        on.checked = value;
+      },
+    };
+  }
+
+  /**
+   * Where the map's images come from: OpenStreetMap, or an address, with the credit that goes with
+   * it: an option of its own, inside this row and shown only with an address.
+   */
+  function mapTilesRows(): [Row<"map-widget.tiles">, Row<"map-widget.attribution">] {
+    const [selectId, urlId, creditId] = [nextId("map-tiles"), nextId("map-tiles-url"), nextId("map-credit")];
+    const CUSTOM = "custom";
+    const select = h(
+      "select",
+      {
+        id: selectId,
+        onchange: () => {
+          customRow.hidden = select.value !== CUSTOM;
+          if (select.value !== CUSTOM) save("map-widget.tiles", select.value);
+          else url.focus();
+        },
+      },
+      h("option", { value: DEFAULT_TILES_URL }, "OpenStreetMap"),
+      h("option", { value: CUSTOM }, t("settings.mapsCustom")),
+    );
+    const url = h("input", { id: urlId, type: "text", inputmode: "url", spellcheck: "false", autocapitalize: "off", enterkeyhint: "done", placeholder: "https://…/{z}/{x}/{y}.png" });
+    commitOnEnter(url, () => {
+      if (url.value.trim()) save("map-widget.tiles", url.value.trim());
+    });
+    const credit = h("input", { id: creditId, type: "text", maxlength: MAX_CREDIT_LENGTH, spellcheck: "false", enterkeyhint: "done" });
+    commitOnEnter(credit, () => save("map-widget.attribution", credit.value.trim()));
+    const creditNote = h("p", { class: "settings-note" });
+    const creditSaved = h("span", { class: "settings-saved", role: "status" });
+    const creditRow = h("div", { class: "settings-sub" }, h("label", { for: creditId, class: "settings-sub-label" }, configOption("map-widget.attribution").label(), creditSaved), credit, creditNote);
+    const customRow = h(
+      "div",
+      { class: "settings-sub" },
+      h("label", { for: urlId, class: "settings-sub-label" }, t("settings.mapsAddress")),
+      url,
+      h("p", { class: "settings-note" }, t("settings.mapTilesAddressHint", { z: "{z}", x: "{x}", y: "{y}" })),
+      creditRow,
+    );
+    const { el, note, saved } = rowFrame(configOption("map-widget.tiles").label(), selectId, select, [customRow]);
+    return [
+      {
+        key: "map-widget.tiles",
+        el,
+        note,
+        hint: [t("settings.mapTilesHint")],
+        saved,
+        controls: [select, url],
+        pending: () => (document.activeElement === url && url.value.trim() ? url.value.trim() : undefined),
+        fill(value) {
+          const known = value === DEFAULT_TILES_URL;
+          select.value = known ? value : CUSTOM;
+          url.value = known ? "" : value;
+          customRow.hidden = known;
+        },
+      },
+      {
+        key: "map-widget.attribution",
+        el: creditRow,
+        note: creditNote,
+        hint: [t("settings.mapCreditHint")],
+        saved: creditSaved,
+        controls: [credit],
+        pending: () => (document.activeElement === credit ? credit.value.trim() : undefined),
+        fill(value) {
+          credit.value = value;
+        },
+      },
+    ];
+  }
+
   // --- Agents and API access ----------------------------------------------------------------------
 
   /**
@@ -837,6 +924,8 @@ export function settingsView(): View {
   const diagrams = diagramsRow();
   const math = mathRow();
   const maps = mapsRow();
+  const mapWidget = mapWidgetRow();
+  const [mapTiles, mapCredit] = mapTilesRows();
   const ignore = ignoreRow();
   const mcp = accessRow(
     "mcp.enabled",
@@ -851,7 +940,7 @@ export function settingsView(): View {
   const interval = numberRow("history.interval", t("settings.minutesUnit"), t("settings.intervalHint"), 1, 1440);
   const maxAge = numberRow("history.max-age", t("settings.daysUnit"), t("settings.maxAgeHint"), 1, 36500);
   const keepDays = numberRow("bin.keep-days", t("settings.daysUnit"), t("settings.keepDaysHint"), 1, 36500);
-  rows.push(...([palette, font, language, dates, numbers, notifications, remind, journal, diagrams, math, maps, ignore, mcp, rest, sharing, instance, interval, maxAge, keepDays] as Row[]));
+  rows.push(...([palette, font, language, dates, numbers, notifications, remind, journal, diagrams, math, maps, mapWidget, mapTiles, mapCredit, ignore, mcp, rest, sharing, instance, interval, maxAge, keepDays] as Row[]));
   for (const row of rows) row.el.dataset.setting = row.key;
 
   /** A group of rows; `demo: false` hides it in a demo (client/demo.ts), which has no use for it. */
@@ -881,7 +970,7 @@ export function settingsView(): View {
     group(t("settings.groupAppearance"), palette.el, font.el, textSizeRow(), contentWidthRow(), editorToolbarRow(), language.el, dates.el, numbers.el),
     group(t("settings.groupNotifications"), { demo: false }, notifications.el, remind.el, ...device.rows.map((el, i) => found(i ? "push-send" : "push", el))),
     group(t("settings.groupNotes"), found("templates", templatesRow()), journal.el, diagrams.el, math.el),
-    group(t("settings.groupLocations"), maps.el),
+    group(t("settings.groupLocations"), maps.el, mapWidget.el, mapTiles.el),
     group(t("settings.groupFiles"), ignore.el),
     group(
       t("settings.groupHistory"),

@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { noteFolder, noteName, wikilinkPath, resolveEmbed, resolveEmbedNote, resolveWikilink, resolveWikilinkFile } from "../shared/links";
 import { createParser, extractNote } from "../shared/markdown-parse";
 import { choosesTasks, leaves, LINK_FILTERS, type Comparison, type Sort, type Term } from "../shared/query";
-import { parseLocation, type Location } from "../shared/location";
+import { parseLocation, type Location, type Place } from "../shared/location";
 import { parseDate, parseNumber, relativeDate } from "../shared/values";
 import { DEFAULT_IGNORE, ignoreTest, readIgnoreTest, type IgnoreTest } from "./settings";
 import { HOME_PATH } from "../shared/home";
@@ -1316,6 +1316,44 @@ export class NoteIndex {
     return { ...none, results, more, ...this.filesResult(files) };
   }
 
+  /**
+   * The places of what `terms` find, for a Map widget (Requirements: 67): every `location` in the
+   * notes found, or, for a task search, each task's own, else its note's. With `near:` (on its
+   * own, not in an `OR`), only the places within it. In the order of the search, then of the lines.
+   */
+  places(terms: Term[], limit: number, now = new Date(), journalFolder: string | null = null): { places: Place[]; morePlaces: boolean } {
+    const found = this.search([...terms, { kind: "has", name: "location", negated: false }], MAX_PLACE_NOTES, now, "relevance", journalFolder);
+    const near = classify(terms).attributes.flatMap((a) => (a.kind === "near" && !a.negated ? [nearCondition(a.place, a.radius)] : []));
+    type Row = { line: number; context: string; name: string; value: string; lat: number; lon: number; inside: number };
+    const located = (where: string) =>
+      this.db.query<Row, (string | number)[]>(
+        `SELECT a.line, a.context, a.name, a.value, a.value_lat AS lat, a.value_lon AS lon, (${near.map((c) => `(${c.sql})`).join(" AND ") || "1"}) AS inside
+         FROM attributes a INDEXED BY attributes_note
+         WHERE a.note_id = (SELECT id FROM notes WHERE path = ?) AND a.name = 'location' AND a.value_lat IS NOT NULL ${where} ORDER BY a.line`,
+      );
+    const params = near.flatMap((c) => c.params);
+    const places: Place[] = [];
+    const add = (rows: Row[], from: { path: string; name: string; folder: string }, task?: { line: number; text: string }) => {
+      for (const r of rows) {
+        if (!r.inside) continue;
+        places.push({ path: from.path, name: from.name, folder: from.folder, line: task?.line ?? r.line, text: task?.text ?? withoutAttribute(r.context, r.name, r.value), lat: r.lat, lon: r.lon });
+      }
+    };
+    const inNote = located("");
+    for (const note of found.results) {
+      if (places.length > limit) break;
+      add(inNote.all(...params, note.path), note);
+    }
+    const ofTask = located("AND a.item_line = ?");
+    const ofNote = located("AND a.item_line IS NULL");
+    for (const task of found.tasks) {
+      if (places.length > limit) break;
+      const own = ofTask.all(...params, task.path, task.line);
+      add(own.length ? own : ofNote.all(...params, task.path), task, { line: task.line, text: unmarked(task.text) });
+    }
+    return { places: places.slice(0, limit), morePlaces: places.length > limit || found.more || found.moreTasks };
+  }
+
   private filesResult(files: { files: FileResult[]; more: boolean } | null): Pick<SearchResults, "files" | "moreFiles"> {
     return { files: files?.files ?? [], moreFiles: files?.more ?? false };
   }
@@ -1964,6 +2002,19 @@ function nearCondition(place: Location | "here", radius: number): { sql: string;
     params: [place.lat - band, place.lat + band, place.lat, place.lat, place.lon, place.lon, shrink * shrink, band * band],
   };
 }
+
+/** How many notes, or tasks, are looked through for a Map widget's places. */
+const MAX_PLACE_NOTES = 1000;
+
+/** A line's plain text without one of its attributes (`Bar Luce location: 45.4, 9.2` is `Bar Luce`). */
+function withoutAttribute(context: string, name: string, value: string): string {
+  const shown = `${name}: ${value}`;
+  const at = context.toLowerCase().indexOf(shown.toLowerCase());
+  return (at < 0 ? context : context.slice(0, at) + context.slice(at + shown.length)).replace(/\s+/g, " ").trim();
+}
+
+/** A text without the marks around the words found. */
+const unmarked = (text: string) => text.replaceAll(MARK_START, "").replaceAll(MARK_END, "");
 
 /** The name of the built-in term on a note's modification time: `changed>today-7`. */
 const CHANGED = "changed";

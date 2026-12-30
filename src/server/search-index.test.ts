@@ -1151,6 +1151,49 @@ describe("in:", () => {
   });
 });
 
+describe("places, for a Map widget", () => {
+  const dir = () => join(notesDir, "places-test");
+  beforeAll(async () => {
+    await mkdir(dir());
+    await writeFile(
+      join(dir(), "Trip.md"),
+      "# Trip\n[location: 45.0, 9.0]\n\n* Duomo [location: 45.46421, 9.19003] at dusk\n* [ ] Book the boat [location: 45.9, 8.5]\n* [ ] Pack\n* Nowhere [location: the lake]\n",
+    );
+    await writeFile(join(dir(), "Inn.md"), "# Inn\nThe inn [location: 45.465, 9.19] #inn\n");
+  });
+  afterAll(() => rm(dir(), { recursive: true, force: true }));
+  const found = (index: NoteIndex, q: string, limit = 100) => index.places(parseQuery(`${q} folder:places-test`), limit);
+
+  test("every location of the notes found, with its line's text; not those that cannot be read", async () => {
+    const index = openIndex();
+    await index.ready;
+    const { places, morePlaces } = found(index, "");
+    expect(places.map((p) => [p.name, p.text, p.lat, p.lon])).toEqual([
+      ["Inn", "The inn #inn", 45.465, 9.19],
+      ["Trip", "", 45, 9],
+      ["Trip", "Duomo at dusk", 45.46421, 9.19003],
+      ["Trip", "Book the boat", 45.9, 8.5],
+    ]);
+    expect(places[2]).toMatchObject({ path: "places-test/Trip", folder: "places-test", line: 3 });
+    expect(morePlaces).toBe(false);
+    expect(found(index, "#inn").places.map((p) => p.name)).toEqual(["Inn"]);
+    expect(found(index, "in:Trip").places).toHaveLength(3);
+    expect(found(index, "", 2)).toMatchObject({ places: [{ name: "Inn" }, { name: "Trip" }], morePlaces: true });
+    expect(found(index, "#nothing").places).toEqual([]);
+  });
+
+  test("near: only the places within it; tasks: their own place, else their note's", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(found(index, "near:45.464,9.19,500m").places.map((p) => p.text)).toEqual(["The inn #inn", "Duomo at dusk"]);
+    expect(found(index, "is:open").places.map((p) => [p.text, p.lat])).toEqual([
+      ["Book the boat", 45.9],
+      ["Pack", 45],
+    ]);
+    expect(found(index, "is:open near:45.9,8.5").places.map((p) => p.text)).toEqual(["Book the boat"]);
+  });
+});
+
 describe("broken and unresolved links", () => {
   const dir = () => join(notesDir, "links-test");
   beforeAll(async () => {

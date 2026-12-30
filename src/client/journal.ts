@@ -1,5 +1,6 @@
 import { api } from "./api";
-import { setMapsUrl } from "./maps";
+import { setMapsUrl, setMapSource } from "./maps";
+import type { MapSource } from "../shared/location";
 import { setDiagramsOn } from "./diagram-switch";
 import { setMathOn } from "./math-switch";
 import { setFont, setFormatChoice, setLanguageChoice, setPalette } from "./appearance";
@@ -23,6 +24,8 @@ export interface JournalInfo {
   today: string;
   /** Where locations open (`maps` in config.yaml), kept by maps.ts. */
   maps?: string;
+  /** Where a Map widget's images come from (`map-widget`), null while maps are off, kept by maps.ts. */
+  mapWidget?: MapSource | null;
   /** Whether diagrams are drawn (`mermaid.enabled`), kept by diagram-switch.ts. */
   mermaid?: boolean;
   /** Whether math is typeset and calculations evaluated (`math.enabled`), kept by math-switch.ts. */
@@ -117,6 +120,7 @@ export async function journalInfo(): Promise<JournalInfo> {
     known = await api<JournalInfo>("GET", "/api/journal");
     storeFolder(known.folder);
     setMapsUrl(known.maps);
+    setMapSource(known.mapWidget);
     setDiagramsOn(known.mermaid);
     setMathOn(known.math);
     setPalette(known.palette);

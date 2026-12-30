@@ -62,6 +62,9 @@ export const FINDABLE: readonly Findable[] = [
   setting("mermaid.enabled", notes, () => t("settingsFind.words.diagrams"), () => t("settings.diagramsHint")),
   setting("math.enabled", notes, () => t("settingsFind.words.math"), () => t("settings.mathHint")),
   setting("maps", () => t("settings.groupLocations"), () => t("settingsFind.words.maps"), undefined, () => t("settings.maps")),
+  setting("map-widget.enabled", () => t("settings.groupLocations"), () => t("settingsFind.words.mapWidget"), () => t("settings.mapWidgetHint")),
+  setting("map-widget.tiles", () => t("settings.groupLocations"), () => t("settingsFind.words.mapTiles")),
+  setting("map-widget.attribution", () => t("settings.groupLocations"), () => t("settingsFind.words.mapTiles"), () => t("settings.mapCreditHint")),
   setting("ignore", () => t("settings.groupFiles"), () => t("settingsFind.words.ignore"), () => t("settings.ignoreHint")),
   setting("history.interval", history, () => t("settingsFind.words.versions"), () => t("settings.intervalHint")),
   setting("history.max-age", history, () => t("settingsFind.words.versions"), () => t("settings.maxAgeHint")),
@@ -87,4 +90,12 @@ export function findText(f: Findable): string {
 /** The settings of `page` found by `query`. */
 export function findSettings(query: string, page: FindPage): Findable[] {
   return query.trim() ? FINDABLE.filter((f) => f.page === page && matchesWords(findText(f), query)) : [];
+}
+
+/** In the address of a page of settings, before a setting's id: shows that setting (settings-find.ts). */
+export const FIND_HASH = "#find=";
+
+/** The address that opens a setting, for what depends on it to lead there (the Map widget). */
+export function settingUrl(id: ConfigKey): string {
+  return FIND_PAGES.settings.path + FIND_HASH + id;
 }

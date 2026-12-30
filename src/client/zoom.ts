@@ -121,7 +121,7 @@ export function diagramRedrawn(figure: HTMLElement): void {
  */
 export function zoomableImages(root: HTMLElement): void {
   for (const img of root.querySelectorAll<HTMLImageElement>("img")) {
-    if (img.closest("a, .zoomable")) continue;
+    if (img.closest("a, .zoomable, .map-box")) continue;
     const holder = h("span", { class: "zoomable zoomable-image" });
     img.replaceWith(holder);
     holder.append(img, zoomButton(t("zoom.image"), img));
@@ -154,7 +154,7 @@ export function imageMaxWidth(width: number, height: number, svg: boolean): stri
  * the column; a width written in the note (`![[photo.png|300]]`, `300x200`) may shrink one more,
  * but no longer enlarges a smaller image, which only blurs it. Nor are they taller than 75% of the
  * window (imageMaxWidth). Set when each loads (its size is known only then), from one listener for
- * the whole app. SVG files may be enlarged: they stay sharp at any size, and many have no size of
+ * the whole app. Not a map's (map-view.ts), which are pieces placed side by side. SVG files may be enlarged: they stay sharp at any size, and many have no size of
  * their own.
  */
 export function keepImagesAtOwnSize(): void {
@@ -162,7 +162,7 @@ export function keepImagesAtOwnSize(): void {
     "load",
     (event) => {
       const img = event.target;
-      if (img instanceof HTMLImageElement && img.closest(".markdown")) capImage(img);
+      if (img instanceof HTMLImageElement && img.closest(".markdown") && !img.closest(".map-box")) capImage(img);
     },
     true,
   );

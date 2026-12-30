@@ -12,8 +12,10 @@
  *   have Changed and Opens at; files neither. The others are kept while the dialog is open, in
  *   case the search changes back, but not written, and one written on the block that does nothing
  *   is named as dropped, as words that are not settings are.
- * - A new query widget offers ready-made starts under the empty search: Try Todo, This week,
- *   Pinned, Recently changed.
+ * - A map takes a search too, or none for every place, and has its height, number of places and the columns
+ *   of the list under it, which the preview shows once they are chosen.
+ * - A new query widget, or map, offers ready-made starts under the empty search: Try Todo, This week,
+ *   Pinned, Recently changed; for a map, this note's places or those near here.
  * - The preview is the widget itself, drawn by widget-view.ts a moment after each change, read
  *   only: tasks are not ticked, links do not open, nothing is kept on the device. Its title has
  *   the level it will have in the note (`above`, the heading over the block).
@@ -32,7 +34,7 @@ import { searchesTasks } from "../shared/query";
 import { MAX_COLUMNS, WIDGET_SETTINGS, writeInfo, type SettingSpec } from "../shared/widgets";
 
 /** The widgets the dialog builds. */
-export const DIALOG_KINDS = ["query", "tags"] as const;
+export const DIALOG_KINDS = ["query", "tags", "map"] as const;
 export type DialogKind = (typeof DIALOG_KINDS)[number];
 
 /** A widget as the dialog reads and writes it. */
@@ -67,7 +69,13 @@ const PRESETS: { label: () => string; body: string; settings: Record<string, str
   { label: () => t("widgetDialog.presetRecent"), body: "is:note", settings: { show: "notes", sort: "modified" } },
 ];
 
-const KIND_LABELS: Record<DialogKind, () => string> = { query: () => t("widgetDialog.kindQuery"), tags: () => t("widgetDialog.kindTags") };
+/** The same for a new map. */
+const MAP_PRESETS: typeof PRESETS = [
+  { label: () => t("widgetDialog.presetThisNote"), body: "in:this", settings: {} },
+  { label: () => t("widgetDialog.presetNear"), body: "near:here,10km", settings: {} },
+];
+
+const KIND_LABELS: Record<DialogKind, () => string> = { query: () => t("widgetDialog.kindQuery"), tags: () => t("widgetDialog.kindTags"), map: () => t("widgetDialog.kindMap") };
 
 /** How long the form rests before the preview is drawn again. */
 const PREVIEW_DELAY_MS = 300;
@@ -80,6 +88,7 @@ const PREVIEW_DELAY_MS = 300;
  */
 export function usefulSettings(kind: DialogKind, settings: Readonly<Record<string, string>>, body: string): Set<string> {
   if (kind === "tags") return new Set(["title", "limit", "sort", "columns"]);
+  if (kind === "map") return new Set(["title", "limit", "height", "open", "columns"]);
   if (searchesTasks(body)) return new Set(["title", "limit", "open", "group", "columns"]);
   const out = new Set(["title", "limit", "sort", "columns"]);
   const show = settings.show;
@@ -150,15 +159,14 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   // What
   const kindButtons = DIALOG_KINDS.map((k) => h("button", { type: "button", onclick: () => setKind(k) }, KIND_LABELS[k]()));
   const search = h("textarea", { name: "search", rows: 2, spellcheck: "false", autocapitalize: "off", autocomplete: "off", placeholder: "#garden is:open" });
-  search.value = initial.kind === "query" ? initial.body : "";
+  search.value = initial.kind === "tags" ? "" : initial.body;
   suggestQuery(search, { widget: true });
-  const tryLine = h(
-    "p",
-    { class: "widget-try muted" },
-    t("widgetDialog.try"),
-    ...PRESETS.map((p) => h("button", { type: "button", class: "link-button", onclick: () => preset(p) }, p.label())),
-  );
-  const queryFields = h("div", { class: "widget-fields" }, h("label", { class: "field" }, h("span", {}, t("nav.search")), search), tryLine);
+  const tryLineOf = (presets: typeof PRESETS) =>
+    h("p", { class: "widget-try muted" }, t("widgetDialog.try"), ...presets.map((p) => h("button", { type: "button", class: "link-button", onclick: () => preset(p) }, p.label())));
+  const tryLine = tryLineOf(PRESETS);
+  const tryMapLine = tryLineOf(MAP_PRESETS);
+  const everyPlace = h("small", { class: "muted" }, t("widgetDialog.mapEmpty"));
+  const queryFields = h("div", { class: "widget-fields" }, h("label", { class: "field" }, h("span", {}, t("nav.search")), search, everyPlace), tryLine, tryMapLine);
   const show = choice("show", t("widget.show"), [
     ["", t("widget.showAll")],
     ["notes", t("widget.showNotes")],
@@ -209,10 +217,20 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
       ["line", t("widget.openLine")],
     ],
   );
+  const openMap = choice("open", t("widget.open"), [
+    ["line", t("widget.openPlace")],
+    ["top", t("widget.openTop")],
+  ]);
+  const height = choice("height", t("widget.height"), [
+    ["small", t("widget.heightSmall")],
+    ["medium", t("widget.heightMedium")],
+    ["large", t("widget.heightLarge")],
+  ]);
   // Columns: 1 to 6 (a query widget's default is 2; tags fit as many as they can without it).
   const columnChoices = (unset: [string, string][]) => [...unset, ...Array.from({ length: MAX_COLUMNS }, (_, i): [string, string] => [String(i + 1), formatNumber(i + 1)])];
   const columnsQuery = choice("columns", t("widget.columns"), columnChoices([]), t("widgetDialog.columnsHint"));
   const columnsTags = choice("columns", t("widget.columns"), columnChoices([["", t("widget.columnsFit")]]), t("widgetDialog.columnsHint"));
+  const columnsMap = choice("columns", t("widget.listColumns"), columnChoices([]), t("widgetDialog.columnsHint"));
   const rows = h("input", { type: "number", name: "limit", min: "1", inputmode: "numeric" });
   const rowsUnit = h("span", { class: "muted" });
   // Out of range when Insert is pressed: brought in view, or the browser could not say what is wrong.
@@ -237,7 +255,7 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
     "details",
     { class: "widget-more" },
     h("summary", { class: "fold-row" }, h("span", {}, t("widgetDialog.more")), foldChevron()),
-    h("div", { class: "option-rows" }, show.el, sortQuery.el, sortTags.el, open.el, rowsField, columnsQuery.el, columnsTags.el, changed.el, group.el),
+    h("div", { class: "option-rows" }, show.el, sortQuery.el, sortTags.el, height.el, open.el, openMap.el, rowsField, columnsQuery.el, columnsTags.el, columnsMap.el, changed.el, group.el),
   );
   const form = h(
     "div",
@@ -293,7 +311,9 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   previewRoot.addEventListener(
     "click",
     (e) => {
-      if ((e.target as Element).closest("a")) {
+      const link = (e.target as Element).closest("a");
+      // The map's own + and − are links.
+      if (link && !link.closest(".leaflet-control-zoom")) {
         e.preventDefault();
         e.stopPropagation();
       }
@@ -302,7 +322,7 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   );
   // Its rows counted as it is drawn, for the panes' switch and its heading.
   const counted = new MutationObserver(() => {
-    const n = previewRoot.hidden ? 0 : previewWidget.querySelectorAll("li").length;
+    const n = previewRoot.hidden ? 0 : previewWidget.querySelectorAll("li:not(.map-canvas li)").length;
     const text = n ? `· ${formatNumber(n)}` : "";
     previewCount.textContent = text;
     paneCount.textContent = text ? ` ${text}` : "";
@@ -318,7 +338,7 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   });
 
   function body(): string {
-    return kind === "query" ? search.value : joinTags(include.value, exclude.value);
+    return kind !== "tags" ? search.value : joinTags(include.value, exclude.value);
   }
 
   function draft(): WidgetDraft {
@@ -350,17 +370,19 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   /** The text fields from the settings (after a change of kind or a preset). */
   function fill(): void {
     title.value = settings.title ?? "";
-    title.placeholder = kind === "tags" ? t("widget.tagsTitleExample") : t("widgetDialog.titlePlaceholder");
+    title.placeholder = kind === "tags" ? t("widget.tagsTitleExample") : kind === "map" ? t("widget.mapTitleExample") : t("widgetDialog.titlePlaceholder");
     rows.value = settings.limit ?? "";
     rows.placeholder = spec(kind, "limit")?.default ?? "";
     rows.max = String(spec(kind, "limit")?.max ?? "");
-    rowsUnit.textContent = kind === "tags" ? t("widgetDialog.unitTags") : t("widgetDialog.unitRows");
+    rowsUnit.textContent = kind === "tags" ? t("widgetDialog.unitTags") : kind === "map" ? t("widgetDialog.unitPlaces") : t("widgetDialog.unitRows");
   }
 
   function update(): void {
     const useful = usefulSettings(kind, settings, body());
     kindButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(DIALOG_KINDS[i] === kind)));
-    queryFields.hidden = kind !== "query";
+    queryFields.hidden = kind === "tags";
+    everyPlace.hidden = kind !== "map";
+    tryMapLine.hidden = !isNew || kind !== "map" || Boolean(search.value.trim());
     tryLine.hidden = !isNew || kind !== "query" || Boolean(search.value.trim());
     tagsFields.hidden = kind !== "tags";
     // Show: for a query that is not a task search (the setting is useful only once chosen).
@@ -369,10 +391,12 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
     sortTags.el.hidden = kind !== "tags";
     changed.el.hidden = !useful.has("changed");
     group.el.hidden = !useful.has("group");
-    open.el.hidden = !useful.has("open");
+    open.el.hidden = kind === "map" || !useful.has("open");
+    openMap.el.hidden = height.el.hidden = kind !== "map";
     columnsQuery.el.hidden = kind !== "query";
     columnsTags.el.hidden = kind !== "tags";
-    for (const c of [show, sortQuery, sortTags, open, changed, group, columnsQuery, columnsTags]) c.refresh();
+    columnsMap.el.hidden = kind !== "map";
+    for (const c of [show, sortQuery, sortTags, open, openMap, height, changed, group, columnsQuery, columnsTags, columnsMap]) c.refresh();
     // What the block had that is not a setting, or does nothing for this widget, goes on Update.
     const unused = Object.entries(initial.settings)
       .filter(([name]) => initial.kind === kind && !useful.has(name))
@@ -408,5 +432,5 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   openIfUsed();
   document.body.append(dialog);
   dialog.showModal();
-  (kind === "query" ? search : include).focus();
+  (kind === "tags" ? include : search).focus();
 }

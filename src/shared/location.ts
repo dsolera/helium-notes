@@ -37,6 +37,27 @@ export function formatLocation({ lat, lon }: Location): string {
  */
 export const DEFAULT_MAPS_URL = "https://www.google.com/maps/search/?api=1&query={lat},{lon}";
 
+/** The map images of a Map widget without `map-widget.tiles`: OpenStreetMap's own. */
+export const DEFAULT_TILES_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+/** Their credit, which OpenStreetMap asks for on every map. */
+export const DEFAULT_TILES_CREDIT = "© OpenStreetMap contributors";
+
+/** Where a Map widget's images come from (`map-widget` in config.yaml), and the credit shown on it. */
+export interface MapSource {
+  tiles: string;
+  attribution: string;
+}
+
+/** A place of a Map widget: a `location` in a note, or a task's. */
+export interface Place extends Location {
+  path: string;
+  name: string;
+  folder: string;
+  line: number;
+  /** Its line as plain text, without the location (the task's text); may be empty. */
+  text: string;
+}
+
 /** A place's address on the map of `template` (`maps` in config.yaml), five decimals each. */
 export function mapUrl(place: Location, template: string): string {
   const [lat, lon] = formatLocation(place).split(", ");

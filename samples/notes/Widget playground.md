@@ -75,6 +75,19 @@ seedlings
 seedlings
 ```
 
+## Places on a map
+
+* Duomo di Milano, the terraces at sunset [location: 45.46421, 9.19003]
+* Orto Botanico di Brera, a quiet garden [location: 45.47148, 9.18903]
+* Isola Bella, by boat from Stresa [location: 45.89600, 8.52600]
+* [ ] Book the boat to Villa Carlotta [location: 45.98640, 9.23070]
+
+`in:this` shows the places of this note, whatever their number; without a search, a map shows every place in the notes. The map widget is off until it is turned on in Settings: until then, it lists the places.
+
+```map title="Around Milan"
+in:this
+```
+
 ## Mistakes show as errors
 
 ```query colour=red

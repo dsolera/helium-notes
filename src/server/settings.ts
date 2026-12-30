@@ -41,6 +41,7 @@
  * Google Maps (DEFAULT_MAPS_URL). Without `notifications.time`, the daily notification is sent at
  * DEFAULT_NOTIFY_TIME (to the devices that turned it on, push.ts).
  */
+import { DEFAULT_TILES_CREDIT, DEFAULT_TILES_URL, type MapSource } from "../shared/location";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { CONFIG_OPTIONS, DEFAULT_IGNORE, DEFAULT_NOTIFY_TIME, optionsFromYaml, type ConfigKey, type ConfigValues, type FontName, type Palette } from "../shared/config-options";
@@ -85,6 +86,8 @@ export interface Settings {
   ignore: string[];
   /** Where a location opens (`maps`): an http(s) address with `{lat}` and `{lon}` in it. */
   mapsUrl: string;
+  /** Where a Map widget's images come from, and their credit (`map-widget`); null while maps are off. */
+  mapWidget: MapSource | null;
   /** When the daily notification of tasks due is sent (`notifications.time`), HH:MM in TZ; null when off. */
   notifyTime: string | null;
   /** Minutes before a task's due time that its reminder is sent (`notifications.remind`); null when off. */
@@ -232,6 +235,13 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
     journalFolder,
     ignore: options.ignore.value,
     mapsUrl: options.maps.value,
+    mapWidget: options["map-widget.enabled"].value
+      ? {
+          tiles: options["map-widget.tiles"].value,
+          // The default images always carry their own credit.
+          attribution: options["map-widget.tiles"].value === DEFAULT_TILES_URL ? DEFAULT_TILES_CREDIT : options["map-widget.attribution"].value,
+        }
+      : null,
     // A demo's visitors get no notifications (Requirements: 56).
     notifyTime: time === "off" || demo ? null : time,
     remindMinutes: options["notifications.remind"].value === "off" || demo ? null : options["notifications.remind"].value,

@@ -11,7 +11,7 @@
 import { t } from "./i18n";
 import { validDateFormat, validNumberFormat, type DateFormat, type NumberFormat } from "./format";
 import { validLanguage } from "./i18n/languages";
-import { DEFAULT_MAPS_URL } from "./location";
+import { DEFAULT_MAPS_URL, DEFAULT_TILES_CREDIT, DEFAULT_TILES_URL } from "./location";
 
 /** Each option's value, as Helium Notes uses it. */
 export interface ConfigValues {
@@ -31,6 +31,12 @@ export interface ConfigValues {
   ignore: string[];
   /** Where a location opens: an http(s) address with `{lat}` and `{lon}`. */
   maps: string;
+  /** Whether ```map widgets draw a map, asking a provider for its images; off, they list the places (Requirements: 67). */
+  "map-widget.enabled": boolean;
+  /** Where the map's images come from: an http(s) address with `{z}`, `{x}` and `{y}`. */
+  "map-widget.tiles": string;
+  /** The credit shown on a map whose images are not the default ones. */
+  "map-widget.attribution": string;
   /** When the daily notification of tasks due is sent, HH:MM in TZ, or `off`. */
   "notifications.time": string;
   /** How many minutes before a task's due time its reminder is sent (0: at the time), or `off`. */
@@ -176,6 +182,34 @@ export function validMapsUrl(value: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The address of a map's images with `{z}`, `{x}` and `{y}`, or null: http or https only, and no
+ * other placeholders than `{s}` (a server's letter) and `{r}` (`@2x` on a sharp screen), which
+ * the map could not fill in (a provider's `{apikey}` left as it was).
+ */
+export function validTilesUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const url = value.trim();
+  if (url.length > 2000 || !["{z}", "{x}", "{y}"].every((p) => url.includes(p))) return null;
+  const filled = url.replace(/\{[zxysr]\}/g, "1");
+  if (/[{}\s"<>]/.test(filled)) return null;
+  try {
+    return ["https:", "http:"].includes(new URL(filled).protocol) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The longest credit on a map. */
+export const MAX_CREDIT_LENGTH = 200;
+
+/** A map's credit: text on one line, may be empty; null when invalid. */
+export function validCredit(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return text.length <= MAX_CREDIT_LENGTH && !/[\u0000-\u001f\u007f]/.test(text) ? text : null;
 }
 
 /**
@@ -338,6 +372,56 @@ const maps: ConfigOption<"maps"> = {
 # {lon} stand for the place's latitude and longitude. Without this option,
 # Google Maps (the first line). Remove the # from one of these lines to use it.
 ${MAP_CHOICES.map((m) => `#maps: "${m.url}"\n`).join("")}`,
+};
+
+const mapWidgetEnabled: ConfigOption<"map-widget.enabled"> = {
+  key: "map-widget.enabled",
+  path: ["map-widget", "enabled"],
+  nullIsUnset: true,
+  default: false,
+  parse: validSwitch,
+  invalid: "map-widget.enabled must be true or false; maps stay off",
+  label: () => t("config.mapWidgetEnabled.label"),
+  hint: () => t("config.mapWidgetEnabled.hint"),
+  doc: `# Map widget: a fenced code block starting with \`\`\`map shows the places of the
+# notes a search finds on a map. Off unless turned on here or on the Settings
+# page, as the map's images come from another site: whoever looks at a map asks
+# it for those of the area shown, and it sees their IP address and this
+# server's address. Off, the widget lists the places.
+# tiles: where the images come from, an address with {z}, {x} and {y} in it.
+# Without it, OpenStreetMap.
+# attribution: the credit shown on the map, for images from elsewhere.
+#map-widget:
+#  enabled: true
+#  tiles: "https://tiles.example.com/{z}/{x}/{y}.png"
+#  attribution: "© OpenStreetMap contributors, Example Maps"
+`,
+};
+
+const mapWidgetTiles: ConfigOption<"map-widget.tiles"> = {
+  key: "map-widget.tiles",
+  path: ["map-widget", "tiles"],
+  nullIsUnset: true,
+  default: DEFAULT_TILES_URL,
+  parse: validTilesUrl,
+  invalid: "map-widget.tiles must be an http or https address with {z}, {x} and {y} in it, and no other placeholders than {s} and {r}; using OpenStreetMap",
+  label: () => t("config.mapWidgetTiles.label"),
+  hint: () => t("config.mapWidgetTiles.hint", { z: "{z}", x: "{x}", y: "{y}" }),
+  // Explained, with its example, in map-widget.enabled's part of the file (docOf).
+  doc: "",
+};
+
+const mapWidgetAttribution: ConfigOption<"map-widget.attribution"> = {
+  key: "map-widget.attribution",
+  path: ["map-widget", "attribution"],
+  nullIsUnset: true,
+  default: DEFAULT_TILES_CREDIT,
+  parse: validCredit,
+  invalid: `map-widget.attribution must be text on one line of at most ${MAX_CREDIT_LENGTH} characters; using OpenStreetMap's`,
+  label: () => t("config.mapWidgetAttribution.label"),
+  hint: () => t("config.mapWidgetAttribution.hint", { max: MAX_CREDIT_LENGTH }),
+  // Explained, with its example, in map-widget.enabled's part of the file (docOf).
+  doc: "",
 };
 
 const notificationsTime: ConfigOption<"notifications.time"> = {
@@ -636,6 +720,9 @@ export const CONFIG_OPTIONS: readonly ConfigOption[] = [
   journalFolder,
   ignore,
   maps,
+  mapWidgetEnabled,
+  mapWidgetTiles,
+  mapWidgetAttribution,
   notificationsTime,
   notificationsRemind,
   mcpEnabled,

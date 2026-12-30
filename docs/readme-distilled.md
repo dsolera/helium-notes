@@ -69,6 +69,7 @@ For AI agents: which file and section documents what, when to update it, and the
 | Section | Holds | Update when |
 |---|---|---|
 | Search and widgets | **The full query syntax table**; `query` and `tags` widget settings, suggestions, Widget dialog, Fix… | Any change to `query.ts` or widget settings (keep Help in step too) |
+| Map widget (in Search and widgets) | ```` ```map ```` blocks: searches, settings, gestures, turning it on (Settings → Locations, `map-widget.enabled`), what the images' provider sees, another provider (`map-widget.tiles`, `map-widget.attribution`), offline | Map behaviour or its options change |
 
 ### [docs/manual/home-templates-journal.md](manual/home-templates-journal.md)
 

@@ -20,11 +20,18 @@ export function searchRoutes(store: NoteStore) {
    * `indexing` is true while the index is still being built after start-up.
    * With an empty query, nothing is found, and `examples` gives the searches the empty search
    * page offers, from the notes themselves (search-index.ts `searchExamples`).
+   * With `places=yes`, the places of the notes (or tasks) found instead, for a Map widget: a pin
+   * for each `[location: …]`, up to `limit` (`places`, `morePlaces`); every place without a query.
    * 400 `notes_and_tasks` for a query asking for notes and tasks at once (`is:note OR is:open`).
    */
   r.get("/search", async (c) => {
     const q = (c.req.query("q") ?? "").slice(0, MAX_QUERY_CHARS);
     const limit = Number.parseInt(c.req.query("limit") ?? "", 10) || DEFAULT_LIMIT;
+    if (c.req.query("places") === "yes") {
+      const { ok, ...found } = await store.places(q, limit);
+      if (!ok) return c.json(found, 400, noStore);
+      return c.json({ ...found, indexing: store.indexing }, 200, noStore);
+    }
     const sort = parseSort(c.req.query("sort")) ?? "relevance";
     const examples = q.trim() ? undefined : index.searchExamples();
     const { ok, ...found } = await store.search(q, limit, sort);

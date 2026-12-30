@@ -16,6 +16,7 @@ The full reference for using Helium Notes. The **Help** dialog, at the bottom of
   * [Tasks and due dates](tasks-and-lists.md#tasks-and-due-dates): states, repeats, notifications and reminders
   * [Lists](tasks-and-lists.md#lists): checklists ticked without opening the editor, such as a shopping list
 * **[Search and widgets](search.md)**: every search term, and searches shown inside notes
+  * [Map widget](search.md#map-widget): the places in your notes on a map
 * **[Home, templates and journal](home-templates-journal.md)**
   * [Home page](home-templates-journal.md#home-page), [Templates](home-templates-journal.md#templates), [Journal](home-templates-journal.md#journal)
 * **[The app, account and appearance](app-and-account.md)**

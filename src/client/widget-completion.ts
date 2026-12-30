@@ -30,6 +30,7 @@ import { languagesFor } from "./code-languages";
 const KIND_DETAIL: Record<WidgetKind, () => string> = {
   query: () => t("widgetSuggest.query"),
   tags: () => t("widgetSuggest.tags"),
+  map: () => t("widgetSuggest.map"),
 };
 
 /** The parsed tree up to `pos`: the opening line just typed must be in it. */
@@ -293,7 +294,7 @@ export function configureWidget(view: EditorView, at: number, path: string, fres
 }
 
 /**
- * After a fence, for the word being typed (each one when asked for): `query` and `tags` first,
+ * After a fence, for the word being typed (each one when asked for): `query`, `tags` and `map` first,
  * then the languages it may name (code-languages.ts), each with its name and its other words.
  * Only once a letter is typed, and only when the list has more than the word as typed: `js` whole
  * still offers `json` and `jsx`, a word nothing extends offers nothing, so Enter ends the line.

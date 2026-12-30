@@ -25,6 +25,11 @@ describe("the settings offered and written", () => {
     expect(useful({ show: "tasks" }, "#garden")).toEqual(["changed", "columns", "limit", "open", "sort", "title"]);
   });
 
+  test("a map: its places, height and where they open, whatever the search", () => {
+    for (const body of ["", "is:open", "#garden"]) expect([...usefulSettings("map", {}, body)].sort()).toEqual(["columns", "height", "limit", "open", "title"]);
+    expect(writtenSettings("map", { title: "Trips", sort: "name", height: "large" }, "")).toEqual({ title: "Trips", height: "large" });
+  });
+
   test("written: only what does something, and nothing empty", () => {
     expect(writtenSettings("query", { title: "Todo", show: "tasks", sort: "name", group: "note", changed: "" }, "is:open")).toEqual({ title: "Todo", group: "note" });
     expect(writtenSettings("query", { show: "files", changed: "yes", open: "line", sort: "name" }, "report")).toEqual({ show: "files", sort: "name" });
