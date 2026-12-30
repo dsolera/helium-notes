@@ -432,13 +432,20 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
 }
 
 /**
+ * How often a stream a client keeps open (`subscriptions/listen`) is written to: well within the
+ * 10 seconds of silence after which Bun closes a connection. The SDK's 15 were too long for it.
+ */
+const KEEP_ALIVE_MS = 5000;
+
+/**
  * `/api/mcp`: the MCP endpoint, mounted under `/api` but outside the session check (TOKEN_PATHS):
  * requireToken lets only a token made for MCP through, and answers 404 while `mcp.enabled` is off.
  */
 export function mcpRoutes(dataDir: string, auth: Auth, store: NoteStore, version: string) {
   const r = new Hono<AuthEnv & { Variables: { token: TokenInfo } }>();
-  const handler = createMcpHandler((ctx) =>
-    mcpServer(store, version, ctx.authInfo?.extra?.token as TokenInfo, ctx.authInfo?.extra?.diagrams === true, ctx.authInfo?.extra?.math === true),
+  const handler = createMcpHandler(
+    (ctx) => mcpServer(store, version, ctx.authInfo?.extra?.token as TokenInfo, ctx.authInfo?.extra?.diagrams === true, ctx.authInfo?.extra?.math === true),
+    { keepAliveMs: KEEP_ALIVE_MS },
   );
   r.use("/mcp", requireToken(dataDir, auth, "mcp"));
   r.all("/mcp", async (c) => {

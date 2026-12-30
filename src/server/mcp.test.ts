@@ -93,6 +93,26 @@ describe("the MCP server", () => {
     }
   });
 
+  test("a stream kept open is written to before Bun closes it, after 10 seconds of silence", async () => {
+    const _meta = {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" },
+      "io.modelcontextprotocol/clientCapabilities": {},
+    };
+    const res = await post(
+      { Authorization: `Bearer ${makeToken()}`, "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "subscriptions/listen" },
+      { jsonrpc: "2.0", id: 1, method: "subscriptions/listen", params: { notifications: { toolsListChanged: true }, _meta } },
+    );
+    expect(res.headers.get("content-type")).toContain("text/event-stream");
+    const reader = res.body!.getReader();
+    const next = async () => new TextDecoder().decode((await reader.read()).value);
+    expect(await next()).toContain("subscriptions/acknowledged");
+    const started = Date.now();
+    expect(await next()).toBe(": keepalive\n\n");
+    expect(Date.now() - started).toBeLessThan(8000);
+    await reader.cancel();
+  });
+
   test("search: notes with plain-text snippets, tasks, files, and the query's refusal", async () => {
     const client = await connect();
     const notes = await call(client, "search", { query: "tomatoes" });
