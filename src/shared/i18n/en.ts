@@ -357,6 +357,7 @@ const en = {
   "suggest.has": "an attribute, any value",
   "suggest.changed": "when a note last changed",
   "suggest.folder": "in a folder or one under it",
+  "suggest.in": "one note, or the tasks in it",
   "suggest.near": "with a location nearby",
   "suggest.linksTo": "notes linking to a note",
   "suggest.linkedFrom": "what a note links to",
@@ -1056,6 +1057,7 @@ const en = {
   "help.search20": "without it; works with any term",
   "help.search21": "either term; OR (in capitals) joins only the terms beside it",
   "help.search22": "parentheses: all the terms inside, as one term; -( … ) leaves them out together",
+  "help.search23": "that note, or with is:open its tasks; in a widget or a link to a search, in:this is the note it is in",
 
   // Find and replace in the editor (editor-find.ts)
   "find.none": "No matches",

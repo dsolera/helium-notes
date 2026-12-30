@@ -2402,3 +2402,14 @@ The smaller findings, in 0.138.6:
 * **Only on creation:** the place is known when the template is filled and handed to the editor (`editWhenOpened`, or `editNew` in the note view); nothing about it is kept, so an entry opened again opens as any note.
 * **REST and MCP** take the marks out: there is no cursor, and content sent with a quick capture still goes after the template's text.
 * **In a table**, the bar of `{{|}}` separates cells for the template editor's table commands, as any bar does in Markdown; the note made from it is right.
+
+## Searching in one note (2026-12-30)
+
+**Decision (built in 0.159.0, the user's request).** `in:"Garden plan"` finds that note alone and, with a task term, the tasks in it; in a widget, `in:this` is the widget's own note, so `is:open in:this` lists this note's open tasks. Requirement 23. It came out of the design of a map widget, which could then show one note's places, but is useful by itself: until now a note's own tasks needed a tag used nowhere else, as the Widget playground did.
+
+* **`in:`**, as it reads in a sentence and `folder:` already covers the rest of "where". Like `folder:` and `links-to:`, it takes the place of an attribute of that name; only with `:` (`in>2` is still an attribute).
+* **The note is named as in `links-to:`**, resolved as a wikilink from the top of the notes folder, but only among notes: a file is never "in" a note (those it shows are `linked-from:`). A name that reaches nothing finds nothing. Renaming a note does not change searches that name it, as with `links-to:`; `this` never needs it.
+* **`this`** goes through the same `withThisNote` as the link terms: filled in by the client with the whole path, so notes of the same name are not confused, in widgets, their links to the search page and `[[?…]]` links. The search box still refuses it, now showing the search as typed with a note's name in place of `this`.
+* **The note's own tasks only**, not those of notes shown in it with `![[Note]]`, which belong to their note.
+* **A widget with `in:this` and no task term** has only its own note to list, which query widgets leave out, and says so, as before.
+* **No schema change:** a condition on the note's path, in notes and tasks alike.

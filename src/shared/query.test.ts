@@ -178,6 +178,14 @@ test("links-to: and linked-from: are terms, by name or quoted path; other link-l
   expect(linkSearch("from", "Work/Ideas")).toBe("linked-from:Work/Ideas");
 });
 
+test("in: is a term, by name or quoted path; compared, it is an attribute", () => {
+  expect(parseQuery('in:"Projects/Garden plan" -In:Home in>2')).toEqual([
+    { kind: "in", note: "Projects/Garden plan", negated: false },
+    { kind: "in", note: "Home", negated: true },
+    { kind: "attribute", name: "in", op: ">", value: "2", negated: false },
+  ]);
+});
+
 test("this in a link term is the widget's note, filled in by the client", () => {
   expect(hasThisNote("is:open links-to:this")).toBe(true);
   expect(hasThisNote("(-linked-from:this OR #x)")).toBe(true);
@@ -185,6 +193,9 @@ test("this in a link term is the widget's note, filled in by the client", () => 
   expect(withThisNote("is:open links-to:this (-linked-from:this OR #x)", "Projects/Garden plan")).toBe(
     'is:open links-to:"Projects/Garden plan" (-linked-from:"Projects/Garden plan" OR #x)',
   );
+  expect(hasThisNote("is:open in:this")).toBe(true);
+  expect(hasThisNote("in:thisone within:this")).toBe(false);
+  expect(withThisNote("is:open -in:this", "Projects/Garden plan")).toBe('is:open -in:"Projects/Garden plan"');
   expect(withThisNote("links-to:thisone", "Home")).toBe("links-to:thisone");
 });
 

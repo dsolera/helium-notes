@@ -1115,6 +1115,42 @@ describe("links-to: and linked-from:", () => {
   });
 });
 
+describe("in:", () => {
+  const dir = () => join(notesDir, "in-test");
+  beforeAll(async () => {
+    await mkdir(join(dir(), "Old/in-test"), { recursive: true });
+    await writeFile(join(dir(), "Trip.md"), "# Trip\n* [ ] Book the ferry\n* [x] Buy a map\n");
+    await writeFile(join(dir(), "Packing.md"), "# Packing\nFor the [[Trip]].\n* [ ] Find the tent\n");
+    // The same name, and a path ending as the first one's.
+    await writeFile(join(dir(), "Old/in-test/Trip.md"), "# Trip\n* [ ] An old task\n");
+  });
+  afterAll(() => rm(dir(), { recursive: true, force: true }));
+  const tasks = (index: NoteIndex, q: string) => index.search(parseQuery(q)).tasks.map((t) => t.text.replaceAll(MARK_START, "").replaceAll(MARK_END, ""));
+
+  test("a note's tasks, by name or path, not those of others", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(tasks(index, "is:open in:in-test/Trip")).toEqual(["Book the ferry"]);
+    expect(tasks(index, "is:task in:packing")).toEqual(["Find the tent"]);
+    expect(tasks(index, "is:task in:in-test/Old/in-test/Trip")).toEqual(["An old task"]);
+    expect(tasks(index, "is:task in:in-test/Trip ferry")).toEqual(["Book the ferry"]);
+    expect(tasks(index, "is:task in:Nowhere")).toEqual([]);
+  });
+
+  test("the note itself, never files; left out, in an OR and in a group", async () => {
+    const index = openIndex();
+    await index.ready;
+    expect(paths(index, "in:in-test/Trip")).toEqual(["in-test/Trip"]);
+    expect(index.search(parseQuery("in:in-test/Trip")).files).toEqual([]);
+    expect(paths(index, "in:Nowhere")).toEqual([]);
+    expect(paths(index, "-in:Packing folder:in-test").sort()).toEqual(["in-test/Old/in-test/Trip", "in-test/Trip"]);
+    expect(paths(index, "in:Packing OR in:in-test/Trip").sort()).toEqual(["in-test/Packing", "in-test/Trip"]);
+    expect(tasks(index, "is:open in:Packing OR in:in-test/Trip").sort()).toEqual(["Book the ferry", "Find the tent"]);
+    expect(tasks(index, "is:open folder:in-test -(in:Packing OR in:in-test/Trip)")).toEqual(["An old task"]);
+    expect(tasks(index, "is:open (in:Packing tent) OR in:in-test/Trip").sort()).toEqual(["Book the ferry", "Find the tent"]);
+  });
+});
+
 describe("broken and unresolved links", () => {
   const dir = () => join(notesDir, "links-test");
   beforeAll(async () => {

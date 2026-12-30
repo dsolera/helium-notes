@@ -27,8 +27,10 @@ is:open due<=today+7
 
 ## This note's tasks, done ones too
 
-```query limit=20
-is:task #playground
+`in:this` is the note the widget is in. With `open=line`, a row goes to its task.
+
+```query limit=20 open=line
+is:task in:this
 ```
 
 ## Notes with a tag

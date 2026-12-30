@@ -1145,6 +1145,16 @@ export class NoteIndex {
     return { sql: `${pathColumn} ${op} (SELECT value FROM json_each(?))`, params: [JSON.stringify(paths)] };
   }
 
+  /**
+   * `in:` on a note path `pathColumn` (a note's own, or its tasks'): the note the value names, as
+   * a wikilink from the top of the notes folder would. A name that reaches nothing matches no note.
+   */
+  private inCondition(t: InTerm, pathColumn: string): Cond {
+    const note = t.note ? resolveWikilink(t.note, "", this.allPaths()) : null;
+    if (!note?.exists) return { sql: t.negated ? "1" : "0", params: [] };
+    return { sql: `${pathColumn} ${t.negated ? "!=" : "="} ?`, params: [note.path] };
+  }
+
   /** `linked-from:` on a file `f`: the files the target note links to (or, left out, the others). */
   private linkedFilesCondition(t: LinksTerm): Cond {
     const target = this.linkTarget(t.target);
@@ -1215,7 +1225,7 @@ export class NoteIndex {
       return { ...none, ...this.searchTasks(q, limit, now) };
     }
     const { positive, negative } = q;
-    const filters = [...q.tags, ...q.attributes, ...q.has, ...q.links, ...q.linking];
+    const filters = [...q.tags, ...q.attributes, ...q.has, ...q.links, ...q.linking, ...q.within];
     // What only notes can match: files have no tags, attributes or links of their own, but can
     // be linked to (`linked-from:`).
     const filtered = filters.some((t) => !t.negated && !(t.kind === "links" && t.direction === "from"));
@@ -1241,7 +1251,7 @@ export class NoteIndex {
     if (negative.length) {
       add({ sql: "n.id NOT IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH ?)", params: [negative.map(ftsTerm).join(" OR ")] });
     }
-    for (const t of [...q.tags, ...q.attributes, ...q.has, ...q.links, ...q.linking, ...q.folders, ...q.compound]) add(this.noteCondition(t, now));
+    for (const t of [...q.tags, ...q.attributes, ...q.has, ...q.links, ...q.linking, ...q.folders, ...q.within, ...q.compound]) add(this.noteCondition(t, now));
     const exact = positive.map((t) => t.text).join(" ").toLowerCase();
     // Best match first only when there are words to match; by name otherwise. In relevance order
     // (the default), journal entries come after the other notes, silently: they flood results
@@ -1336,6 +1346,8 @@ export class NoteIndex {
         return { sql: `n.id ${op} (SELECT note_id FROM attributes WHERE name = ?)`, params: [t.name] };
       case "folder":
         return folderCondition(t, "n.folder");
+      case "in":
+        return this.inCondition(t, "n.path");
       case "links":
         return this.linksCondition(t, "n.id", "n.path");
       case "is":
@@ -1366,7 +1378,7 @@ export class NoteIndex {
     // task below (`holds`), their other terms read from columns of their own.
     const checked = [...q.wordsOnly, ...q.compound.filter((t) => leaves(t).some(isText))];
     const plain = q.compound.filter((t) => !checked.includes(t));
-    for (const t of [...q.is, ...q.tags, ...q.attributes, ...q.has, ...q.links, ...q.linking, ...q.folders, ...plain]) add(this.taskCondition(t, now));
+    for (const t of [...q.is, ...q.tags, ...q.attributes, ...q.has, ...q.links, ...q.linking, ...q.folders, ...q.within, ...plain]) add(this.taskCondition(t, now));
     // A task matching every word has its note's text, name or folder matching them all: the
     // note's full-text index narrows the candidates before the exact check below.
     const match = [...q.positive.map(ftsTerm), ...q.wordsOnly.map(ftsExpression)];
@@ -1460,6 +1472,8 @@ export class NoteIndex {
         return taskAttributeCondition(t.kind === "near" ? { ...t, name: "location" } : t, now);
       case "folder":
         return folderCondition(t, "n.folder");
+      case "in":
+        return this.inCondition(t, "n.path");
       case "links":
         // The tasks of the notes linking (or linked to), as tags pick tasks by their note.
         return this.linksCondition(t, "t.note_id", "n.path");
@@ -1739,6 +1753,7 @@ type HasTerm = Extract<Term, { kind: "has" }>;
 type IsTerm = Extract<Term, { kind: "is" }>;
 type FolderTerm = Extract<Term, { kind: "folder" }>;
 type LinksTerm = Extract<Term, { kind: "links" }>;
+type InTerm = Extract<Term, { kind: "in" }>;
 type GroupTerm = Extract<Term, { kind: "any" | "all" }>;
 
 /** A query's terms by kind; words and phrases without letters or digits are dropped (FTS5 would find nothing). */
@@ -1756,6 +1771,8 @@ interface Classified {
   folders: FolderTerm[];
   /** `links-to:`, `linked-from:`: notes (and files) by the links between them. */
   linking: LinksTerm[];
+  /** `in:`: one note, or its tasks. */
+  within: InTerm[];
   /** Alternatives and groups of words only, none left out (`garden OR plants`): part of the full-text match. */
   wordsOnly: GroupTerm[];
   /** The other terms joined by `OR`, and groups left out (`-(#garden is:done)`). */
@@ -1782,6 +1799,7 @@ function classify(input: Term[]): Classified {
     links: terms.filter((t): t is IsTerm => t.kind === "is" && LINK_FILTERS.has(t.what)),
     folders: terms.filter((t): t is FolderTerm => t.kind === "folder"),
     linking: terms.filter((t): t is LinksTerm => t.kind === "links"),
+    within: terms.filter((t): t is InTerm => t.kind === "in"),
     wordsOnly: groups.filter(wordsOnly),
     compound: groups.filter((t) => !wordsOnly(t)),
   };

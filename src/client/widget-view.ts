@@ -316,7 +316,7 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, ret
   try {
     const sort = w.sort ? `&sort=${w.sort}` : "";
     // One more than shown: room to leave out the note the widget sits in.
-    // `links-to:this`: the note the widget is in; `near:here`: this device's position.
+    // `in:this`, `links-to:this`: the note the widget is in; `near:here`: this device's position.
     const query = await withHere(withThisNote(w.query, options.path));
     body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(query)}&limit=${w.limit + 1}${sort}`);
   } catch (err) {

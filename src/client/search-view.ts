@@ -10,7 +10,7 @@ import { foldChevron } from "./fold";
 import { readCookie, writeCookie } from "./device-cookie";
 import { CHEVRON_ICON, icon, SEARCH_ICON } from "./header";
 import { fileUrl, noteUrl, attachmentUrl, noteFolder, noteName } from "../shared/links";
-import { hasThisNote, parseSort } from "../shared/query";
+import { hasThisNote, parseSort, withThisNote } from "../shared/query";
 import { suggestQuery } from "./query-suggest";
 import { parseRepeat } from "../shared/repeat";
 import { isOpen, type TaskState } from "../shared/task-state";
@@ -440,7 +440,7 @@ export function searchView(ctx: ViewContext): View {
     try {
       // `near:here`: this device's position in its place (asked once in a while, near-here.ts).
       if (hasThisNote(q)) {
-        throw new MessageError(t("search.thisOutside", { example: 'links-to:"Garden plan"' }));
+        throw new MessageError(t("search.thisOutside", { example: withThisNote(q, "Garden plan") }));
       }
       const sent = await withHere(q);
       if (id !== latest) return;

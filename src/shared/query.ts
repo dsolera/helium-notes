@@ -24,10 +24,12 @@
  *   `near:here` (`near:here,2km`): around this device, which the client puts in before asking;
  * - `folder:path`: notes, files and tasks in this folder or one under it (`folder:Work` also finds
  *   `Work/Clients`; `folder:"My stuff"` with spaces); `folder:/`: those at the top of the notes folder;
+ * - `in:"Garden plan"`: that note alone, or with a task term the tasks in it, named as a
+ *   `[[wikilink]]` would name it, by name or path; `in:this`: see `this` below;
  * - `links-to:"Garden plan"`: notes linking to that note (or attachment: `links-to:report.pdf`),
  *   named as a `[[wikilink]]` would name it, by name or path; `linked-from:"Garden plan"`: the
- *   notes and files it links to. `this` in a query widget: the note it is in, which the client
- *   puts in before asking (withThisNote);
+ *   notes and files it links to. `this` in a query widget, here and in `in:`: the note it is in,
+ *   which the client puts in before asking (withThisNote);
  * - `-` before any of them: without it; alone, everything else (`-#tag`: every note without the
  *   tag, and every file; `-is:done`: every task not done; `-is:note` lists files);
  *
@@ -53,6 +55,8 @@ export type Term =
   | { kind: "is"; what: IsWhat; negated: boolean }
   /** Inside the notes folder, without slashes at the ends; "" for its top (`folder:/`). */
   | { kind: "folder"; folder: string; negated: boolean }
+  /** `in:`: the note `note` names, as a wikilink does, and its tasks; `this` until the client fills it in. */
+  | { kind: "in"; note: string; negated: boolean }
   /**
    * `links-to:` (direction `to`: notes linking to `target`) or `linked-from:` (`from`: what
    * `target` links to), `target` named as in a wikilink; `this` until the client fills it in.
@@ -120,11 +124,13 @@ export function nearValue(place: Location, radius: number): string {
   return radius === NEAR_RADIUS_M ? at : `${at},${radius >= 1000 && radius % 1000 === 0 ? `${radius / 1000}km` : `${radius}m`}`;
 }
 
+/** The name of the term for one note (an attribute of this name cannot be searched). */
+export const IN_NOTE = "in";
 /** The link terms' names (an attribute of either name cannot be searched). */
 export const LINKS_TO = "links-to";
 export const LINKED_FROM = "linked-from";
 
-/** A note's path as the value of `links-to:` or `linked-from:`: in quotes when it has spaces. */
+/** A note's path as the value of `in:`, `links-to:` or `linked-from:`: in quotes when it has spaces. */
 export function linkTermValue(path: string): string {
   return /[\s()]/.test(path) ? `"${path}"` : path;
 }
@@ -134,15 +140,15 @@ export function linkSearch(direction: "to" | "from", path: string): string {
   return `${direction === "to" ? LINKS_TO : LINKED_FROM}:${linkTermValue(path)}`;
 }
 
-/** `links-to:this` and `linked-from:this` as terms of their own (in parentheses too). */
-const THIS_NOTE = /(^|[\s(])(-?(?:links-to|linked-from):)this(?=[\s)]|$)/gi;
+/** `in:this`, `links-to:this` and `linked-from:this` as terms of their own (in parentheses too). */
+const THIS_NOTE = /(^|[\s(])(-?(?:in|links-to|linked-from):)this(?=[\s)]|$)/gi;
 
-/** Whether the query names `this` note in a link term. */
+/** Whether the query names `this` note, in `in:` or a link term. */
 export function hasThisNote(query: string): boolean {
   return new RegExp(THIS_NOTE.source, "i").test(query);
 }
 
-/** The query with `path` in place of `this` in its link terms (a query widget's own note). */
+/** The query with `path` in place of `this` in `in:` and its link terms (a query widget's own note). */
 export function withThisNote(query: string, path: string): string {
   return query.replace(THIS_NOTE, (_all, space: string, prefix: string) => `${space}${prefix}${linkTermValue(path)}`);
 }
@@ -183,6 +189,9 @@ function attributeTerm(text: string, negated: boolean): { term: Term; length: nu
   }
   if (op === "=" && (name === LINKS_TO || name === LINKED_FROM)) {
     return { term: { kind: "links", direction: name === LINKS_TO ? "to" : "from", target: value, negated }, length };
+  }
+  if (op === "=" && name === IN_NOTE) {
+    return { term: { kind: "in", note: value, negated }, length };
   }
   if (op === "=" && name === "folder") {
     return { term: { kind: "folder", folder: value.replace(/^\/+|\/+$/g, ""), negated }, length };

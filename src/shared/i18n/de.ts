@@ -353,6 +353,7 @@ const de: Translation = {
   "suggest.has": "ein Attribut, beliebiger Wert",
   "suggest.changed": "wann eine Notiz zuletzt geändert wurde",
   "suggest.folder": "in einem Ordner oder einem darunter",
+  "suggest.in": "eine Notiz oder die Aufgaben darin",
   "suggest.near": "mit einem Ort in der Nähe",
   "suggest.linksTo": "Notizen, die auf eine Notiz verlinken",
   "suggest.linkedFrom": "worauf eine Notiz verlinkt",
@@ -1051,6 +1052,7 @@ const de: Translation = {
   "help.search20": "ohne diesen Begriff; funktioniert mit jedem",
   "help.search21": "einer der beiden Begriffe; OR (in Großbuchstaben) verbindet nur die Begriffe daneben",
   "help.search22": "Klammern: alle Begriffe darin, als ein Begriff; -( … ) schließt sie zusammen aus",
+  "help.search23": "diese Notiz, oder mit is:open ihre Aufgaben; in einem Widget oder einem Link auf eine Suche ist in:this die Notiz, in der es steht",
 
   // Find and replace in the editor (editor-find.ts)
   "find.none": "Keine Treffer",

@@ -29,13 +29,13 @@ function at(text: string, explicit = false) {
 
 describe("search suggestions", () => {
   test("a word: the terms it starts, attributes from the notes; nothing for other words", () => {
-    expect(at("i")).toEqual({ inserts: ["is:"], from: 0, to: 1, chosen: false });
+    expect(at("i")).toEqual({ inserts: ["is:", "in:"], from: 0, to: 1, chosen: false });
     expect(at("is:open f")?.inserts).toEqual(["folder:"]);
     expect(at("st")?.inserts).toEqual(["status:"]);
     expect(at("garden")).toBeNull();
     expect(at("")).toBeNull();
     // Asked for: every term, OR only after one.
-    expect(at("", true)?.inserts).toEqual(["is:", "has:", "changed:", "folder:", "near:", "links-to:", "linked-from:", "due:", "status:", "with:"]);
+    expect(at("", true)?.inserts).toEqual(["is:", "has:", "changed:", "folder:", "in:", "near:", "links-to:", "linked-from:", "due:", "status:", "with:"]);
     expect(at("#garden ", true)?.inserts[0]).toBe("OR");
   });
 
@@ -77,7 +77,7 @@ describe("search suggestions", () => {
     expect(at("is:open")).toBeNull();
   });
 
-  test("links-to: and linked-from: offer the notes, by name, by path when two share it; this in a widget", () => {
+  test("in:, links-to: and linked-from: offer the notes, by name, by path when two share it; this in a widget", () => {
     expect(at("links-to:")?.inserts).toEqual([
       "links-to:Acme",
       "links-to:Archive/Ideas",
@@ -87,6 +87,8 @@ describe("search suggestions", () => {
     ]);
     expect(at("linked-from:gar")?.inserts).toEqual(['linked-from:"Garden plan"']);
     expect(at("-links-to:idea")?.inserts).toEqual(["links-to:Archive/Ideas", "links-to:Work/Ideas"]);
+    expect(at("in:gar")?.inserts).toEqual(['in:"Garden plan"']);
+    expect(querySuggestions("in:th", 5, { ...data, widget: true })?.items.map((i) => i.insert)).toEqual(["in:this"]);
     expect(at("links-to:th")).toBeNull();
     const widget = querySuggestions("links-to:th", 11, { ...data, widget: true });
     expect(widget?.items.map((i) => i.insert)).toEqual(["links-to:this"]);

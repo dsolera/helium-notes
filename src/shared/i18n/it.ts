@@ -352,6 +352,7 @@ const it: Translation = {
   "suggest.has": "un attributo, qualsiasi valore",
   "suggest.changed": "quando una nota è cambiata l'ultima volta",
   "suggest.folder": "in una cartella o in una sua sottocartella",
+  "suggest.in": "una nota, o le attività che contiene",
   "suggest.near": "con una posizione vicina",
   "suggest.linksTo": "note con un collegamento a una nota",
   "suggest.linkedFrom": "note e file collegati in una nota",
@@ -1050,6 +1051,7 @@ const it: Translation = {
   "help.search20": "esclude quel termine; funziona con qualsiasi termine",
   "help.search21": "uno dei due termini; OR (in maiuscolo) unisce solo i termini accanto",
   "help.search22": "parentesi: tutti i termini dentro, come un solo termine; -( … ) li esclude insieme",
+  "help.search23": "quella nota, o con is:open le sue attività; in un widget o in un collegamento a una ricerca, in:this è la nota in cui si trova",
 
   // Find and replace in the editor (editor-find.ts)
   "find.none": "Nessuna corrispondenza",

@@ -65,6 +65,7 @@ const SEARCH_SYNTAX = `Searches notes, tasks and files with Helium Notes' query 
 - servings>2, due<=today+7, due<today: compare with < <= > >= as dates (today, tomorrow, yesterday, today+7), numbers or text.
 - is:task, is:open, is:done, is:doing, is:cancelled: tasks instead of notes. is:note: every note.
 - folder:Projects: in that folder or below; folder:/ at the top only.
+- in:"Garden plan": that note only, by name or path; with a task term, its tasks (is:open in:"Garden plan").
 - is:broken: notes with a link to a missing target; is:unresolved: notes with a [[link]] to a note not written yet.
 - links-to:"Garden plan": notes linking to that note (or attachment), named by name or path as in a [[link]]; linked-from:"Garden plan": the notes and files it links to.
 - changed>today-7, changed:today, changed<2026-01-01: notes (and their tasks) whose file last changed on, after or before a date.

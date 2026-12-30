@@ -7,7 +7,7 @@
  * - A word being typed: the terms it starts (`i` → `is:`, `fo` → `folder:`, `st` → `status:`
  *   from the notes' attributes), and `OR` after a term (typed in capitals);
  * - after `is:`: what it selects; `has:`: the attribute names; `folder:`: the folders (quoted
- *   with spaces); `near:`: `here`; `links-to:`, `linked-from:`: the notes, by name (by path when
+ *   with spaces); `near:`: `here`; `in:`, `links-to:`, `linked-from:`: the notes, by name (by path when
  *   two share it), and `this` in the Widget dialog; `due:`, `done:`, `changed:` and comparisons on them: `today`,
  *   `tomorrow`, `today+7`…; another attribute's name: its common values (quoted with spaces);
  * - `#` and a tag's start: the tags, nested ones too, also after a comma (`#garden,wo`);
@@ -23,7 +23,7 @@ import { api } from "./api";
 import { h } from "./dom";
 import { countNotes, folderOptions, matchFolders } from "./folder-suggest";
 import { noteFolder, noteName } from "../shared/links";
-import { IS_VALUES, LINKED_FROM, LINKS_TO, type IsWhat } from "../shared/query";
+import { IN_NOTE, IS_VALUES, LINKED_FROM, LINKS_TO, type IsWhat } from "../shared/query";
 
 /** What the notes hold, for the suggestions. */
 export interface SuggestData {
@@ -33,9 +33,9 @@ export interface SuggestData {
   folders: { folder: string; detail?: string }[];
   /** Attribute names, most used first, with their common text values. */
   attributes: { name: string; notes: number; values: { value: string; notes: number }[] }[];
-  /** Every note's path, for `links-to:` and `linked-from:`. */
+  /** Every note's path, for `in:`, `links-to:` and `linked-from:`. */
   notes?: string[];
-  /** In a query widget (the Widget dialog): `this` names its note in the link terms. */
+  /** In a query widget (the Widget dialog): `this` names its note in `in:` and the link terms. */
   widget?: boolean;
 }
 
@@ -76,6 +76,7 @@ const KEYWORDS: [string, () => string][] = [
   ["has:", () => t("suggest.has")],
   ["changed:", () => t("suggest.changed")],
   ["folder:", () => t("suggest.folder")],
+  [`${IN_NOTE}:`, () => t("suggest.in")],
   ["near:", () => t("suggest.near")],
   [`${LINKS_TO}:`, () => t("suggest.linksTo")],
   [`${LINKED_FROM}:`, () => t("suggest.linkedFrom")],
@@ -188,7 +189,7 @@ export function querySuggestions(text: string, cursor: number, data: SuggestData
     if (op === ":" && name === "is") return result(values(IS_VALUES.map((v) => [v, IS_DETAIL[v]()])), true);
     if (op === ":" && name === "has") return result(values(data.attributes.map((a) => [a.name, countNotes(a.notes)])), true);
     if (op === ":" && name === "near") return result(values([["here", t("suggest.nearHere")], ["here,2km", t("suggest.within", { distance: "2 km" })]]), true);
-    if (op === ":" && (name === LINKS_TO || name === LINKED_FROM)) {
+    if (op === ":" && (name === IN_NOTE || name === LINKS_TO || name === LINKED_FROM)) {
       const own: Suggestion[] = data.widget && starts("this") ? [item(head + "this", typed, t("suggest.thisNote"))] : [];
       return result([...own, ...noteSuggestions(data.notes ?? [], typed, head)], true);
     }

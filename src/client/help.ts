@@ -123,6 +123,7 @@ const SEARCH: Row[] = [
   ['links-to:"Garden plan"', "help.search17", "help.words.backlinks"],
   ['linked-from:"Garden plan"', "help.search18", "help.words.backlinks"],
   ["folder:Projects", "help.search19", "help.words.folder"],
+  ['in:"Garden plan"', "help.search23"],
   ["-compost", "help.search20", "help.words.exclude"],
   ["#garden OR #work", "help.search21", "help.words.any"],
   ["(#garden is:open) OR #work", "help.search22", "help.words.brackets"],

@@ -353,6 +353,7 @@ const fr: Translation = {
   "suggest.has": "un attribut, quelle que soit sa valeur",
   "suggest.changed": "date de dernière modification d'une note",
   "suggest.folder": "dans un dossier ou un de ses sous-dossiers",
+  "suggest.in": "une note, ou les tâches qu'elle contient",
   "suggest.near": "avec un lieu à proximité",
   "suggest.linksTo": "notes renvoyant à une note",
   "suggest.linkedFrom": "ce vers quoi une note renvoie",
@@ -1051,6 +1052,7 @@ const fr: Translation = {
   "help.search20": "sans ce terme ; fonctionne avec n'importe quel terme",
   "help.search21": "l'un ou l'autre terme ; OR (en majuscules) ne relie que les termes voisins",
   "help.search22": "parenthèses : tous les termes à l'intérieur, comme un seul terme ; -( … ) les exclut ensemble",
+  "help.search23": "cette note, ou avec is:open ses tâches ; dans un widget ou un lien vers une recherche, in:this désigne la note qui le contient",
 
   // Find and replace in the editor (editor-find.ts)
   "find.none": "Aucune occurrence",
