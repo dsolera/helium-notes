@@ -28,11 +28,13 @@ Changes to the interface are looked at in the Playwright image, `mcr.microsoft.c
 
 ## The README's screenshots
 
-`docs/images/` holds two, to take again when the interface changes visibly: `dashboard-desktop.png` (Dashboard, 1280×800 at `deviceScaleFactor: 2`, light theme) and `note-phone.png` (`Projects/Garden plan`, Playwright's `Pixel 7`, dark theme). Take them in a headless browser (above), never with your own notes, on the sample notes with current dates:
+`docs/images/` holds two screenshots, to take again when the interface changes visibly: `dashboard-desktop.png` (Dashboard, 1280×800 at `deviceScaleFactor: 2`, light theme) and `note-phone.png` (`Projects/Garden plan`, Playwright's `Pixel 7`, dark theme). Take them in a headless browser (above), never with your own notes, on the sample notes with current dates:
 
 1. Start once with `HELIUM_DEMO=true` on an empty data folder, which fills it, and stop.
 2. Take out `/data/.demo`, `/data/.auth` and `demo` in `config.yaml`, so that there is no banner. Delete Widget playground and Home's guide, whose tasks would fill the dashboard.
 3. Start again without the variable, and set a password.
+
+A third image, `phone-demo.gif`, is a recording of about 12 seconds on a phone's screen (390×720 at `deviceScaleFactor: 2`, light theme): two items of a short Shopping list ticked, one added, then Today, a line written in the journal, Done. It is made the same way, on a shorter copy of the sample notes with no tasks due (they put a dot on the menu): a Playwright script takes a screenshot after each step, with a circle drawn where it taps, and `gifenc` puts them together, each frame holding only what changed.
 
 ## Development
 

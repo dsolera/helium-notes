@@ -15,6 +15,10 @@ One person, one container, one data folder.
 
 ## Why Helium Notes
 
+<p>
+  <img src="docs/images/phone-demo.gif" width="300" alt="On a phone: two items of a shopping list are ticked and one is added without opening the editor, then a tap on Today opens the journal, a line is written, and Done shows it">
+</p>
+
 * **It stays out of your way.** Notes open ready to read, not to edit by accident. Tick a task, or add to a checklist and reorder it, without opening the editor. When you do write, it saves as you type. Home, search, a new note and today's journal are always one tap away, at the bottom of a phone's screen.
 * **Nothing to assemble.** Tasks, journal, templates, search and widgets are built in and work together. There are no plugins to choose, update or fix.
 * **It works offline, on your phone.** Install it from the browser: every note is kept on the device, to read, edit and create without a connection. Changes are saved to the server when it is back.
@@ -254,7 +258,7 @@ src/shared/     Used by both: note paths and link resolution, the Markdown parse
 docker/         Container entrypoint
 docs/           Requirements, design decisions, development, MCP and REST API, and short versions of the large docs for AI agents
 docs/manual/    The user's manual
-docs/images/    The README's screenshots
+docs/images/    The README's screenshots and recording
 samples/notes/  Example notes and attachments, for trying Helium Notes and for tests
 samples/templates/  Example note templates
 scripts/        Build scripts
