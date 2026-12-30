@@ -30,6 +30,7 @@ import { createRenderer } from "./markdown";
 import { forgetNote, keepIndex, keepNote, keptIndex, keptIndexNow, keptNote, keptNoteNow, moveNote, type KeptIndex, type KeptNote } from "./offline-notes";
 import { keptNoteBody, offlineNoteState } from "./offline-note-view";
 import { offlineNoteText } from "./new-note";
+import type { FilledTemplate } from "../shared/template-fill";
 import { noteItem } from "./search-view";
 import { attachmentsOption, loadAttachments } from "./note-attachments";
 import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, type SaveState } from "./saver";
@@ -255,6 +256,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   let note: Note | null = null;
   /** What a note that does not exist yet starts as (the blank template, once loaded). */
   let blank = `# ${name}\n\n`;
+  /** Where the cursor goes in it, when its template says. */
+  let blankCursor: FilledTemplate["cursor"] = null;
   /** Whether this note is a journal entry (named by a date in the journal folder), once loaded. */
   let isEntry = false;
   let notes: string[] = [];
@@ -331,7 +334,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     action.onclick =
       kind === "edit"
         ? // After the list changes on their way (changeList): the editor starts from the version they make.
-          () => void whenListOpsSent(path).then(() => edit(note?.content ?? blank, note?.version ?? null, note?.content ?? blank))
+          () => void whenListOpsSent(path).then(() => (note ? edit(note.content, note.version, note.content) : editNew(blank)))
         : () => void done();
     if (kind === "edit") showListState();
   }
@@ -483,11 +486,11 @@ export function noteView(path: string, ctx: ViewContext): View {
     }
     // A new note starts as the blank template: its name as the heading, or Default.md; a journal
     // entry as Journal.md, with its own date (templates.ts).
-    const template = await api<{ content: string }>("GET", `/api/template?path=${enc}&title=${encodeURIComponent(name)}`).then(
-      (r) => r.content,
+    const template = await api<FilledTemplate>("GET", `/api/template?path=${enc}&title=${encodeURIComponent(name)}`).then(
+      (r) => r,
       () => null, // Offline: the name alone.
     );
-    if (template !== null) blank = template;
+    if (template !== null) ({ content: blank, cursor: blankCursor } = template);
     if (closed) return;
     setAction("edit");
     if (draft) setBody(h("p", { class: "muted" }, t("note.notYet")));
@@ -495,7 +498,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     // nothing is typed (its saved content unknown: the editor saves what it opened with).
     // Discard still deletes it. Not without the template: that would save the name alone.
     else {
-      const start = () => void edit(blank, null, isEntry && template !== null ? null : blank);
+      const start = () => editNew(isEntry && template !== null ? null : blank);
       // A note deleted or removed outside Helium Notes: offered back first, unless asked to edit.
       if (editing || !(await offerDeleted(start))) start();
     }
@@ -528,7 +531,10 @@ export function noteView(path: string, ctx: ViewContext): View {
     // Asked to edit (Today, New note): in the editor at once, as online, unless edits kept here
     // are offered first (restoring them opens it).
     const editing = takeEditRequest(path);
-    if (editing && !offered) void edit(note.content, note.version, note.content);
+    if (editing && !offered) {
+      resumeAt = editing.cursor ?? null;
+      void edit(note.content, note.version, note.content);
+    }
     return true;
   }
 
@@ -543,9 +549,10 @@ export function noteView(path: string, ctx: ViewContext): View {
     if (closed || (state !== "draft" && state !== "new")) return false;
     offline = true;
     note = null;
-    takeEditRequest(path); // It opens in the editor anyway.
+    const editing = takeEditRequest(path); // It opens in the editor anyway.
     const draft = drafts.get(path);
     if (state === "draft" && draft) {
+      resumeAt = editing?.cursor ?? null;
       void edit(draft.content, null, null, true);
       return true;
     }
@@ -555,12 +562,12 @@ export function noteView(path: string, ctx: ViewContext): View {
     }
     const journalFolder = knownJournal()?.folder;
     const day = journalFolder ? entryDate(path, journalFolder) : null;
-    const text = await offlineNoteText(name, null, day);
+    const filled = await offlineNoteText(name, null, day);
     if (closed) return true;
-    blank = text;
+    ({ content: blank, cursor: blankCursor } = filled);
     // A journal entry is kept at once with its template, as online it is saved at once (the day
     // has its entry even when nothing is typed); Discard drops it.
-    void edit(text, null, day ? null : text, true);
+    editNew(day ? null : blank);
     return true;
   }
 
@@ -627,7 +634,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         () => {
           drafts.remove(path);
           banner.replaceChildren();
-          if (!note) void edit(blank, null, blank);
+          if (!note) editNew(blank);
         },
       ],
     ]);
@@ -1269,7 +1276,10 @@ export function noteView(path: string, ctx: ViewContext): View {
   /** Query widgets in view mode. A task ticked in one may be in this very note: show it as saved. */
   /** Fix… on a widget showing an error: the editor opens at its block, with the Widget dialog. */
   let fixLine: number | null = null;
-  /** Renamed while editing: where the cursor was, to put it back there (showRenameDialog). */
+  /**
+   * Where the editor puts the cursor when it opens: where it was, for a note renamed while editing
+   * (showRenameDialog), or where a new note's template says.
+   */
   let resumeAt: { line: number; column: number } | null = null;
   const widgetOptions = {
     path,
@@ -1603,6 +1613,12 @@ export function noteView(path: string, ctx: ViewContext): View {
     void job.finally(() => uploads.delete(job));
   }
 
+  /** The editor on a note that does not exist yet: its template's text, the cursor where it says. */
+  function editNew(saved: string | null): void {
+    resumeAt = blankCursor;
+    void edit(blank, null, saved);
+  }
+
   /** `fresh`: a new note, which Discard deletes (a note that does not exist yet is always one). */
   async function edit(text: string, base: string | null, saved: string | null, fresh = base === null): Promise<void> {
     if (editor || opening) return;
@@ -1687,7 +1703,8 @@ export function noteView(path: string, ctx: ViewContext): View {
     markAttach();
     // A restored draft, or edits whose base is unknown: save them now (or find the conflict).
     if (saved !== text) saver.change(text);
-    // A new note: write after what its template put there (the heading), not before it.
+    // A new note: write where its template says (`resume`), or after what it put there (the
+    // heading), not before it.
     // Otherwise the cursor goes to the line that was at the top in view mode. On touch screens the
     // note scrolls in its own box under the top bar; elsewhere the page scrolls under it.
     if (resume) editor.focusCursor(resume);

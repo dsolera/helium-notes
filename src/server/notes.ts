@@ -11,7 +11,7 @@ import { isListOpId } from "./list-op-log";
 import {
   BLANK_TEMPLATE,
   builtInTemplate,
-  fillTemplate,
+  fillTemplateAt,
   fixedNameLike,
   listTemplateItems,
   listTemplates,
@@ -274,7 +274,8 @@ export function notesRoutes(store: NoteStore, sharedFolders: () => Promise<strin
 
   /**
    * `GET /api/template?name=…&title=…`: the text a new note starts with, from that template, its
-   * placeholders filled. Without `name`, the default template (`Default.md`, or the built-in
+   * placeholders filled, and where the cursor goes in it (`cursor`: line and column from 0, null
+   * when the template does not say). Without `name`, the default template (`Default.md`, or the built-in
    * blank one); with `blank=1`, the built-in blank one. With `path=…` instead of `name`, the
    * template for a note opened at that path: for a journal entry, the journal template
    * (`Journal.md`) with the entry's date; the default one otherwise. Nothing is written: the note
@@ -294,7 +295,7 @@ export function notesRoutes(store: NoteStore, sharedFolders: () => Promise<strin
           ? await readJournalTemplate(dataDir)
           : await readDefaultTemplate(dataDir);
     if (template === null) return c.json({ error: "not_found" }, 404);
-    return c.json({ content: fillTemplate(template, { title, now: new Date(), day: day ?? undefined }) }, 200, {
+    return c.json(fillTemplateAt(template, { title, now: new Date(), day: day ?? undefined }), 200, {
       "Cache-Control": "no-store",
     });
   });

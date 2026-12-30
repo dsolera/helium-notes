@@ -26,7 +26,8 @@
  * - `{{time}}`: the time now, `HH:MM`;
  * - `{{folder: Work/Meetings}}`, alone on a line: where its notes go, for the New note dialog and
  *   the REST API's quick capture (templateFolder); the line is never in the note. Dates and times
- *   work in it (`{{folder: Log/{{date}}}}`).
+ *   work in it (`{{folder: Log/{{date}}}}`);
+ * - `{{|}}`: where the cursor starts when the new note opens in the editor; never in the note.
  * Anything else between `{{` and `}}` stays as written: no scripting (Requirements: 28).
  */
 import { t } from "../shared/i18n";
@@ -182,4 +183,4 @@ export async function readJournalTemplate(dataDir: string): Promise<string> {
 }
 
 /** Filling a template's placeholders, shared with the app, which fills them offline (draft-sync.ts). */
-export { fillTemplate, templateFolder } from "../shared/template-fill";
+export { fillTemplate, fillTemplateAt, templateFolder } from "../shared/template-fill";

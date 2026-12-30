@@ -17,8 +17,11 @@ New notes (the `+` in the top bar) can start from a template: a Markdown file in
 | `{{weekday}}` | that day's name: `Friday` |
 | `{{time}}` | the time now: `09:30` |
 | `{{folder: Work/Meetings}}` | nothing: the folder the notes go in, on a line of its own |
+| `{{\|}}` | nothing: where the cursor starts |
 
 A template with a `{{folder: Work/Meetings}}` line fills in the Folder field of New note when it is chosen, instead of the current note's folder. You can still change it, and a folder you typed or picked is not replaced. `{{date}}` (also `{{date+7}}`), `{{weekday}}` and `{{time}}` work in it: `{{folder: Log/{{date}}}}` puts each day's notes in a folder of their own. The time is written `09.30` there, as folder names cannot have a colon on Windows. `{{folder:}}` is the top folder. The line is left out of the note, with the empty lines around it. In `Default.md`, it applies whenever New note opens. Notes created from a link and journal entries keep their own folder.
+
+A new note opens with the cursor at its end, or where its template has `{{|}}`: `* {{|}}` under a heading, for example, to start with the first item of a list. It works in `Journal.md` too, when an entry is created. The first one counts, and none is left in the note.
 
 Anything else between `{{ }}` stays as written. `Default.md` is the default template: chosen at first in the New note dialog, and used for notes created by opening a link to a missing note. Put there what every new note should start with, such as its tags (`# {{title}}`, then `#inbox`). On the first start, Helium Notes creates the templates folder with a `Default.md` that is just `## {{title}}`, ready to change; once the folder exists it is never recreated. Deleting `Default.md` by hand is kept: the default is then the built-in one, just the name as a heading, as "Blank (no template)", which stays available at the bottom of the list. Saving Default on the Templates page writes the file again. [samples/templates/](../../samples/templates) has examples.
 

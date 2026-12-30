@@ -24,7 +24,7 @@ function applied(text: string, label: string): string {
 }
 
 describe("placeholder suggestions", () => {
-  const all = ["title", "date", "date+7", "date-1", "weekday", "time"];
+  const all = ["title", "date", "date+7", "date-1", "weekday", "time", "|"];
 
   test("after {{, from the word typed after it", () => {
     expect(suggest("## {{|")).toEqual({ from: 5, labels: all });
@@ -35,13 +35,19 @@ describe("placeholder suggestions", () => {
   test("folder: only at the start of a line; dates and times inside it, closing its own braces", () => {
     expect(suggest("{{|")).toEqual({ from: 2, labels: [...all, "folder: "] });
     expect(suggest("{{|", false)).toEqual({ from: 2, labels: all }); // Journal's.
-    const inside = all.filter((name) => name !== "title");
+    const inside = all.filter((name) => name !== "title" && name !== "|");
     expect(suggest("{{folder: Log/{{|}}")).toEqual({ from: 16, labels: inside });
     expect(applied("{{fol|", "folder: ")).toBe("{{folder: |}}");
     expect(applied("{{fol|}}", "folder: ")).toBe("{{folder: |}}");
     expect(applied("{{folder: Log/{{da|}}", "date")).toBe("{{folder: Log/{{date}}|}}");
     expect(applied("{{folder: Log/{{da|}}}}", "date")).toBe("{{folder: Log/{{date}}|}}");
     expect(applied("## {{ti|", "title")).toBe("## {{title}}|");
+  });
+
+  test("the cursor's place, also once its bar is typed", () => {
+    expect(applied("* {{|", "|")).toBe("* {{|}}|");
+    const state = EditorState.create({ doc: "* {{|}}" });
+    expect(placeholderCompletion(new CompletionContext(state, 5, false))?.from).toBe(4);
   });
 
   test("not without the braces", () => {

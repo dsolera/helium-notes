@@ -16,6 +16,7 @@ export const PLACEHOLDERS: readonly { name: string; detail: () => string }[] = [
   { name: "date-1", detail: () => t("placeholder.dateMinus") },
   { name: "weekday", detail: () => t("placeholder.weekday") },
   { name: "time", detail: () => t("placeholder.time") },
+  { name: "|", detail: () => t("placeholder.cursor") },
   { name: "folder: ", detail: () => t("placeholder.folder") },
 ];
 
@@ -29,30 +30,31 @@ const FOLDER_START = /^\s*\{\{\s*folder\s*:/;
  * never with `folder` false: Journal's, whose entries go in the folder set in Settings.
  */
 export function placeholderCompletion(context: CompletionContext, folder = true): CompletionResult | null {
-  const before = context.matchBefore(/\{\{\s*[\w+-]*$/);
+  const before = context.matchBefore(/\{\{\s*[\w+|-]*$/);
   if (!before) return null;
-  const from = before.from + before.text.search(/[\w+-]*$/);
+  const from = before.from + before.text.search(/[\w+|-]*$/);
   const line = context.state.doc.lineAt(context.pos);
   const lineBefore = context.state.sliceDoc(line.from, before.from);
   const inFolder = FOLDER_START.test(lineBefore);
   // Inside a folder line, the first two braces after the cursor are the folder's own.
   const braces = /^\}*/.exec(context.state.sliceDoc(context.pos, line.to))![0].length;
   const closed = braces >= (inFolder ? 4 : 2);
-  const offered = PLACEHOLDERS.filter(({ name }) => (name === "folder: " ? folder && !lineBefore.trim() : !(inFolder && name === "title")));
+  const offered = PLACEHOLDERS.filter(({ name }) => (name === "folder: " ? folder && !lineBefore.trim() : !(inFolder && (name === "title" || name === "|"))));
   const options: Completion[] = offered.map(({ name, detail }) => ({
     label: name,
     detail: detail(),
     type: "variable",
+    boost: name === "|" ? -1 : 0, // Last: sorted by name, it would be first, taken by Enter.
     apply: (view: EditorView, _completion: Completion, start: number, end: number) => {
       const insert = closed ? name : `${name}}}`;
       view.dispatch({ changes: { from: start, to: end, insert }, selection: { anchor: name === "folder: " ? start + name.length : start + insert.length + (closed ? 2 : 0) } });
     },
   }));
-  return { from, options, validFor: /^[\w+-]*$/ };
+  return { from, options, validFor: /^[\w+|-]*$/ };
 }
 
 const marker = new MatchDecorator({
-  regexp: /^[ \t]*\{\{[ \t]*folder[ \t]*:(?:[^{}]|\{\{[^{}]*\}\})*\}\}[ \t]*$|\{\{\s*(?:title|date|weekday|time)\s*(?:[+-]\s*\d{1,4})?\s*\}\}/g,
+  regexp: /^[ \t]*\{\{[ \t]*folder[ \t]*:(?:[^{}]|\{\{[^{}]*\}\})*\}\}[ \t]*$|\{\{\s*(?:title|date|weekday|time)\s*(?:[+-]\s*\d{1,4})?\s*\}\}|\{\{\s*\|\s*\}\}|\[\^\]/g,
   decoration: Decoration.mark({ class: "cm-template-placeholder" }),
 });
 

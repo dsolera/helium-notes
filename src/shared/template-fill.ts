@@ -2,7 +2,8 @@
  * A template's placeholders filled (server/templates.ts lists them): by the server when a note is
  * created online, and by the app when one is created offline (new-note.ts, Requirements: 34), from
  * the templates' text kept on the device (offline-templates.ts). Also the folder a template names
- * for its notes (templateFolder), read the same way in both.
+ * for its notes (templateFolder) and the place it gives the cursor (fillTemplateAt), read the same
+ * way in both.
  */
 import { localDate } from "./values";
 
@@ -15,6 +16,9 @@ const PLACEHOLDER = /\{\{\s*(title|date|weekday|time)\s*(?:([+-])\s*(\d{1,4}))?\
  * placeholders allowed in it (`{{folder: Log/{{date}}}}`).
  */
 const FOLDER_LINE = /^[ \t]*\{\{[ \t]*folder[ \t]*:((?:[^{}\r\n]|\{\{[^{}\r\n]*\}\})*)\}\}[ \t]*(?:\r\n|\n|\r)?$/;
+
+/** Where the cursor starts: `{{|}}`, or `[^]`, read as well but offered and documented nowhere. */
+const CURSOR = /\{\{\s*\|\s*\}\}|\[\^\]/;
 
 /** A text's lines, each with its line end. */
 const linesOf = (text: string): string[] => text.match(/[^\r\n]*(?:\r\n|\n|\r)|[^\r\n]+$/g) ?? [];
@@ -52,13 +56,29 @@ export function templateFolder(template: string, now: Date): string | null {
   return filled.trim().replace(/^\/+|\/+$/g, "");
 }
 
+/** What a note starts as, and where its cursor goes (line and column from 0), null for no place named. */
+export interface FilledTemplate {
+  content: string;
+  cursor: { line: number; column: number } | null;
+}
+
 /**
- * A template's text with its placeholders filled (see the top of this file), its folder lines
- * taken out. `day` (`YYYY-MM-DD`) is the day `{{date}}` and `{{weekday}}` stand for: a journal
+ * A template's text with its placeholders filled (see the top of this file), its folder lines and
+ * cursor marks taken out; the first mark is where the cursor goes. `day` (`YYYY-MM-DD`) is the day `{{date}}` and `{{weekday}}` stand for: a journal
  * entry's; today without it.
  */
+export function fillTemplateAt(template: string, values: { title: string; now: Date; day?: string }): FilledTemplate {
+  // Split before filling, so nothing filled in (a title) is taken for a mark.
+  const parts = withoutFolderLine(template)
+    .split(CURSOR)
+    .map((part) => fillPlaceholders(part, values));
+  const before = parts[0]!.split(/\r\n|\n|\r/);
+  return { content: parts.join(""), cursor: parts.length > 1 ? { line: before.length - 1, column: before.at(-1)!.length } : null };
+}
+
+/** The text alone, where no editor opens on it (REST, MCP). */
 export function fillTemplate(template: string, values: { title: string; now: Date; day?: string }): string {
-  return fillPlaceholders(withoutFolderLine(template), values);
+  return fillTemplateAt(template, values).content;
 }
 
 function fillPlaceholders(text: string, values: { title?: string; now: Date; day?: string; timeSeparator?: string }): string {

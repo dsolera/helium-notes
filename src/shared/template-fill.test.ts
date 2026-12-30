@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { fillTemplate, templateFolder } from "./template-fill";
+import { fillTemplate, fillTemplateAt, templateFolder } from "./template-fill";
 
 test("placeholders filled the same in the app (offline) as on the server", () => {
   const now = new Date(2026, 11, 19, 9, 5);
@@ -38,4 +38,16 @@ test("the empty lines around a folder line go with it; one stays between two tex
   expect(fill("One\n\n{{folder: A}}\n\n")).toBe("One\n");
   expect(fill("{{folder: A}}\n\n")).toBe("");
   expect(fill("\n\nOne\n\n\nTwo\n")).toBe("\n\nOne\n\n\nTwo\n");
+});
+
+test("the cursor's place: the first mark, none of them in the note", () => {
+  const fill = (text: string) => fillTemplateAt(text, { title: "Plan [^] {{|}}", now: new Date(2026, 11, 19, 9, 5) });
+  expect(fill("# {{date}}\n\n* {{|}}\n\nEnd\n")).toEqual({ content: "# 2026-12-19\n\n* \n\nEnd\n", cursor: { line: 2, column: 2 } });
+  expect(fill("{{date}} {{ | }}x[^]y{{|}}")).toEqual({ content: "2026-12-19 xy", cursor: { line: 0, column: 11 } });
+  expect(fill("A\r\n[^]\r\nB")).toEqual({ content: "A\r\n\r\nB", cursor: { line: 1, column: 0 } });
+  // After the folder line and the empty lines with it are gone.
+  expect(fill("{{folder: A}}\n\n{{|}}")).toEqual({ content: "", cursor: { line: 0, column: 0 } });
+  // No mark in the template: a title that looks like one stays as it is.
+  expect(fill("{{title}} [^1]")).toEqual({ content: "Plan [^] {{|}} [^1]", cursor: null });
+  expect(fillTemplate("a{{|}}b", { title: "", now: new Date() })).toBe("ab");
 });

@@ -625,6 +625,9 @@ describe("journal", () => {
     try {
       await writeFile(join(dir, "Journal.md"), "# {{date}}\n\nYesterday: [[{{date-1}}]] at {{time}}\n");
       expect(await content("Journal/2026-03-01")).toMatch(/^# 2026-03-01\n\nYesterday: \[\[2026-02-28\]\] at \d\d:\d\d\n$/);
+      await writeFile(join(dir, "Journal.md"), "# {{date}}\n\n* {{|}}\n");
+      const res = await get(`/api/template?path=${q("Journal/2026-03-01")}&title=2026-03-01`);
+      expect(await res.json()).toEqual({ content: "# 2026-03-01\n\n* \n", cursor: { line: 2, column: 2 } });
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

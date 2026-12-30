@@ -75,7 +75,7 @@ For AI agents: which file and section documents what, when to update it, and the
 | Section | Holds | Update when |
 |---|---|---|
 | Home page | `Home.md` | Home behaviour changes |
-| Templates | Templates page, placeholder table, a template's folder, `Default.md` and Blank | Placeholders or template rules change |
+| Templates | Templates page, placeholder table, a template's folder, the cursor's place, `Default.md` and Blank | Placeholders or template rules change |
 | Journal | Turning it on (`journal.folder`), Today, `/calendar`, `Journal.md`, entries last in search and `[[` suggestions | Journal behaviour changes |
 
 ### [docs/manual/app-and-account.md](manual/app-and-account.md)

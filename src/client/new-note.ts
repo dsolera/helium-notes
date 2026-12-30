@@ -8,7 +8,7 @@ import { folderOptions, suggestFolders } from "./folder-suggest";
 import { editWhenOpened } from "./edit-next";
 import { drafts } from "./drafts";
 import { keepTemplates, keptIndex, keptTemplates, type KeptTemplates } from "./offline-notes";
-import { fillTemplate, templateFolder } from "../shared/template-fill";
+import { fillTemplateAt, templateFolder, type FilledTemplate } from "../shared/template-fill";
 import type { NoteEntry, ViewContext } from "./views";
 
 /** The default template's name: `Default.md` in the templates folder, chosen at first when it exists. */
@@ -122,12 +122,12 @@ export function showNewNoteDialog(ctx: ViewContext): void {
     error.textContent = "";
     try {
       const query = `title=${encodeURIComponent(name)}${template ? `&name=${encodeURIComponent(template)}` : "&blank=1"}`;
-      const { content } = await api<{ content: string }>("GET", `/api/template?${query}`);
+      const { content, cursor } = await api<FilledTemplate>("GET", `/api/template?${query}`);
       // No base: the server refuses if a note is already there.
       // Saved where the server says: in a folder already there in another case (`Shared` for `shared`).
       const saved = await api<{ path: string }>("PUT", `/api/note?path=${encodeURIComponent(path)}`, { content, base: null });
       dialog.close();
-      editWhenOpened(saved.path);
+      editWhenOpened(saved.path, { cursor: cursor ?? undefined });
       ctx.navigate(noteUrl(saved.path));
     } catch (err) {
       submit.disabled = false;
@@ -195,17 +195,18 @@ export function keepTemplatesOffline(fresh = false): void {
 
 /**
  * The text a note created offline starts as: template `template` (Blank for ""), or, with
- * `template` null, the default one (a journal entry's for `journalDay`), filled here.
+ * `template` null, the default one (a journal entry's for `journalDay`), filled here, and where
+ * its cursor goes.
  */
-export async function offlineNoteText(title: string, template: string | null, journalDay?: string | null): Promise<string> {
+export async function offlineNoteText(title: string, template: string | null, journalDay?: string | null): Promise<FilledTemplate> {
   const kept = await keptTemplates();
   const text = template === null ? (journalDay ? kept?.journal : kept?.default) : template ? kept?.templates[template] : kept?.blank;
-  return fillTemplate(text ?? BLANK, { title, now: new Date(), day: journalDay ?? undefined });
+  return fillTemplateAt(text ?? BLANK, { title, now: new Date(), day: journalDay ?? undefined });
 }
 
 /**
  * Creates a note on this device, offline: its text from the template, kept as a draft of a note
- * not created yet, which the editor opens and which is created once the server is back. Answers
+ * not created yet, which the editor opens (the cursor where the template says) and which is created once the server is back. Answers
  * the note there already with that name (as far as this device knows: the notes last listed, and
  * notes created offline), or null.
  */
@@ -214,7 +215,9 @@ async function createOffline(path: string, title: string, template: string): Pro
   const index = await keptIndex();
   const taken = [...index.notes, ...drafts.paths()].find((p) => p.toLowerCase() === lower);
   if (taken) return taken;
-  drafts.set(path, { content: await offlineNoteText(title, template), base: null, updated: Date.now() });
+  const { content, cursor } = await offlineNoteText(title, template);
+  drafts.set(path, { content, base: null, updated: Date.now() });
+  editWhenOpened(path, { cursor: cursor ?? undefined });
   return null;
 }
 
