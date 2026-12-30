@@ -21,7 +21,7 @@ import DOMPurify from "dompurify";
 import temml from "temml";
 import { calcScope, evaluateBlock, evaluateInline, type CalcScope } from "../shared/calc";
 import { TableCalc } from "../shared/table-calc";
-import { calcAttribute, calcOptions, inlineCalc, isCalcFence, isMathFence } from "../shared/math";
+import { calcAttribute, calcOptions, columnDecimals, inlineCalc, isCalcFence, isMathFence } from "../shared/math";
 import { h } from "./dom";
 import { own } from "./embed-scope";
 
@@ -48,14 +48,20 @@ function mathElement(tag: "span" | "div", html: string, className: string): HTML
   return el;
 }
 
+/** A rendered attribute's name and value. */
+function attributeOf(a: Element): [name: string, value: string] {
+  return [a.querySelector(".attribute-name")?.textContent?.replace(/:$/, "") ?? "", a.lastElementChild?.textContent ?? ""];
+}
+
+/** The decimals an attribute sets for its table's column, when it is in a header; else null. */
+const decimalsIn = (a: Element): number | null => (a.closest("th") ? columnDecimals(...attributeOf(a)) : null);
+
 /** The note's numeric attributes, as calc variables: in its text and frontmatter, not in widgets' results. */
 function attributeScope(root: HTMLElement): CalcScope {
   const found: [string, number][] = [];
   for (const a of own(root, "a.attribute")) {
-    if (a.closest(".widget")) continue;
-    const name = a.querySelector(".attribute-name")?.textContent?.replace(/:$/, "") ?? "";
-    const value = a.lastElementChild?.textContent ?? "";
-    const v = calcAttribute(name, value);
+    if (a.closest(".widget") || decimalsIn(a) !== null) continue;
+    const v = calcAttribute(...attributeOf(a));
     if (v) found.push(v);
   }
   return calcScope(found);
@@ -124,6 +130,8 @@ function calcBlock(code: HTMLElement, scope: CalcScope, macros: Macros): void {
 interface TableView {
   calc: TableCalc;
   codes: { el: HTMLElement; expression: string; row: number; column: number; index: number }[];
+  /** The headers' `[decimals: 2]`, not shown. */
+  settings: HTMLElement[];
 }
 
 /** The table's cells read, or null when none holds a calculation. */
@@ -141,11 +149,28 @@ function readTable(table: HTMLTableElement, scope: CalcScope): TableView | null 
       return { text: cell.textContent ?? "", calculations };
     }),
   );
-  return codes.length ? { calc: new TableCalc(rows, scope), codes } : null;
+  if (!codes.length) return null;
+  const settings: HTMLElement[] = [];
+  const decimals = [...(table.rows[0]?.cells ?? [])].map((cell) => {
+    let found: number | null = null;
+    for (const a of cell.querySelectorAll<HTMLElement>("a.attribute")) {
+      const n = decimalsIn(a);
+      if (n === null) continue;
+      found = n;
+      settings.push(a);
+    }
+    return found;
+  });
+  return { calc: new TableCalc(rows, scope, decimals), codes, settings };
 }
 
 /** Writes a table's values in place of its calculations; the tooltip says which cell each is, and how it is worked out. */
-function drawTable({ calc, codes }: TableView): void {
+function drawTable({ calc, codes, settings }: TableView): void {
+  for (const a of settings) {
+    const before = a.previousSibling;
+    if (before instanceof Text) before.data = before.data.trimEnd();
+    a.remove();
+  }
   for (const { el, expression, row, column, index } of codes) {
     const address = calc.address(row, column);
     const label = address ? `${address}: ` : "";
@@ -203,8 +228,10 @@ export function renderMath(root: HTMLElement): void {
     if (code.parentElement?.tagName === "PRE" || code.closest(".widget") || inTables.has(code)) continue;
     const expression = inlineCalc(code.textContent ?? "");
     if (expression === null) continue;
+    // A name given in a table, alone, is shown as its cell is.
+    const decimals = tables.map((table) => table.calc.decimalsOf(expression)).findLast((n) => n !== null) ?? null;
     try {
-      code.replaceWith(h("span", { class: "calc-inline", title: `=${expression}` }, evaluateInline(expression, scope)));
+      code.replaceWith(h("span", { class: "calc-inline", title: `=${expression}` }, evaluateInline(expression, scope, decimals)));
     } catch (err) {
       code.classList.add("calc-failed");
       code.title = err instanceof Error ? err.message : String(err);

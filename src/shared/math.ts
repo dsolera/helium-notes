@@ -44,6 +44,16 @@ export function calcOptions(info: string): { precision: number | null } {
   return { precision: Number.isInteger(n) && n <= 15 ? n : null };
 }
 
+/**
+ * The decimals a table's column shows its results with, from an attribute in its header
+ * (`[decimals: 2]`), 0 to 15; null for any other attribute or value.
+ */
+export function columnDecimals(name: string, value: string): number | null {
+  if (name.toLowerCase() !== "decimals" || !/^\s*\d{1,2}\s*$/.test(value)) return null;
+  const n = Number(value);
+  return n <= 15 ? n : null;
+}
+
 const isSpace = (c: number) => c === 0x20 || c === 0x09 || c === 0x0a;
 const isDigit = (c: number) => c >= 0x30 && c <= 0x39;
 

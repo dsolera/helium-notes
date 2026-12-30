@@ -2,7 +2,8 @@
  * Calculations between the cells of a table (Requirements: 48): `` `=B1*C1` `` in a cell reads
  * others of the same table by column letter and row number, the first row under the header being 1;
  * `C1:C4` is a range, `above` the numbers above in the column, and `` `=total = sum(above)` `` also
- * names its value, for the table's other cells and the rest of the note.
+ * names its value, for the table's other cells and the rest of the note. A column can show its
+ * results with fixed decimals (`[decimals: 2]` in its header); the values keep all of theirs.
  *
  * Cells are worked out when first needed, so their order does not matter, and one that needs its
  * own value is an error. mathjs asks the scope for each name it meets: a cell is a name whose value
@@ -77,10 +78,14 @@ export class TableCalc {
   /** The calculation that gives each name; the last, of several. */
   private readonly names = new Map<string, Calculation>();
 
-  /** `rows` with the header first; `scope` is the note's, to which the names given in cells are added. */
+  /**
+   * `rows` with the header first; `scope` is the note's, to which the names given in cells are
+   * added; `decimals` those each column shows, null or missing for as many as there are.
+   */
   constructor(
     private readonly rows: CellInput[][],
     private readonly scope: CalcScope,
+    private readonly decimals: (number | null)[] = [],
   ) {
     this.calculations = rows.map((cells, row) =>
       cells.map((cell, column) =>
@@ -220,6 +225,15 @@ export class TableCalc {
     return more;
   }
 
+  /**
+   * The decimals of the column that gives `name` its value, for the name used alone in the note's
+   * text; null without any, or when the note has given the name another value since.
+   */
+  decimalsOf(name: string): number | null {
+    const c = this.names.get(name);
+    return c?.state === "done" && this.scope.get(name) === c.value ? (this.decimals[c.at.column] ?? null) : null;
+  }
+
   /** A cell's address, or null in the header. */
   address(row: number, column: number): string | null {
     return row > 0 ? cellName({ row, column }) : null;
@@ -228,7 +242,7 @@ export class TableCalc {
   /** The outcome of a cell's calculation, the `index`th in it. */
   result(row: number, column: number, index = 0): CellResult {
     const c = this.calculations[row]![column]![index]!;
-    if (c.state === "done") return { value: formatValue(c.value) };
+    if (c.state === "done") return { value: formatValue(c.value, this.decimals[column] ?? null) };
     const from = c.error!.cell;
     return { error: from === c || from.at.row === 0 ? c.error!.message : `${cellName(from.at)}: ${c.error!.message}` };
   }

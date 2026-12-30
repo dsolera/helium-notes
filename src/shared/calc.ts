@@ -176,10 +176,10 @@ export function evaluateBlock(source: string, scope: CalcScope, precision: numbe
     });
 }
 
-/** The value of `` `=expression` ``, formatted, or the error thrown with its message. */
-export function evaluateInline(expression: string, scope: CalcScope): string {
+/** The value of `` `=expression` ``, formatted (with `precision` decimals, if any), or the error thrown with its message. */
+export function evaluateInline(expression: string, scope: CalcScope, precision: number | null = null): string {
   try {
-    return formatValue(parseLine(expression).compile().evaluate(new Map(scope) as never));
+    return formatValue(parseLine(expression).compile().evaluate(new Map(scope) as never), precision);
   } catch (err) {
     throw new Error(errorMessage(err));
   }

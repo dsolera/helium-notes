@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { createParser, extractNote } from "./markdown-parse";
-import { calcAttribute, calcOptions, inlineCalc, inlineMathEnd, isCalcFence, isMathFence } from "./math";
+import { calcAttribute, calcOptions, inlineCalc, inlineMathEnd, isCalcFence, isMathFence, columnDecimals } from "./math";
 
 const md = createParser();
 /** The inline tokens of a one-paragraph note, as [type, content]. */
@@ -85,4 +85,10 @@ test("only numeric attributes with a name that is an identifier are calc variabl
   expect(calcAttribute("weight", "4 kg")).toBeNull();
   expect(calcAttribute("pick-up", "4")).toBeNull();
   expect(calcAttribute("città", "4")).toBeNull();
+});
+
+test("a table column's decimals: 0 to 15", () => {
+  expect(["2", " 0 ", "15"].map((v) => columnDecimals("decimals", v))).toEqual([2, 0, 15]);
+  expect(["16", "2.5", "-1", "two", ""].map((v) => columnDecimals("decimals", v))).toEqual([null, null, null, null, null]);
+  expect(columnDecimals("servings", "2")).toBeNull();
 });

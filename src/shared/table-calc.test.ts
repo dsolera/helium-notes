@@ -124,3 +124,33 @@ describe("names", () => {
     expect([calc.result(1, 0), calc.result(2, 0)]).toEqual([{ value: "6" }, { value: "2" }]);
   });
 });
+
+describe("decimals", () => {
+  const rows = [["Qty", "Total"], ["3", "=A1*2.5"], ["10", "=A2*1.2 g"], ["=sum(above)", "=total = B1*2/3"]];
+  const calcOf = (scope: CalcScope) =>
+    new TableCalc(
+      rows.map((cells) => cells.map((text) => ({ text, calculations: [inlineCalc(text) ?? []].flat() }))),
+      scope,
+      [null, 2],
+    );
+
+  test("only that column's results, their values kept whole", () => {
+    const scope = calcScope();
+    const calc = calcOf(scope);
+    calc.evaluate();
+    expect([calc.result(1, 1), calc.result(2, 1), calc.result(3, 0), calc.result(3, 1)]).toEqual([{ value: "7.50" }, { value: "12.00 g" }, { value: "13" }, { value: "5.00" }]);
+    expect(scope.get("total")).toBe(5);
+  });
+
+  test("of a name used alone, unless the note gives it another value", () => {
+    const scope = calcScope();
+    const calc = calcOf(scope);
+    calc.evaluate();
+    expect(calc.decimalsOf("total")).toBe(2);
+    expect(evaluateInline("total", scope, calc.decimalsOf("total"))).toBe("5.00");
+    expect(calc.decimalsOf("total * 2")).toBeNull();
+    expect(calc.decimalsOf("other")).toBeNull();
+    scope.set("total", 9);
+    expect(calc.decimalsOf("total")).toBeNull();
+  });
+});
