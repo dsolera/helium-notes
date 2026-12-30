@@ -1185,6 +1185,7 @@ const it: Translation = {
   "widgets.zoomIn": "Ingrandisci",
   "widgets.zoomOut": "Riduci",
   "widgets.openInMaps": "Apri nelle mappe",
+  "widgets.showInNote": "Mostra in questa nota",
   "widgets.fix": "Correggi…",
   "widgets.error": "{kind}: {error}",
   "widgets.showAllTags": { one: "Mostra {count} tag", many: "Mostra tutti i {count} di tag", other: "Mostra tutti i {count} tag" },

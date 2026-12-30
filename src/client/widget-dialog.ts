@@ -322,7 +322,9 @@ export function showWidgetDialog(initial: WidgetDraft, options: WidgetDialogOpti
   );
   // Its rows counted as it is drawn, for the panes' switch and its heading.
   const counted = new MutationObserver(() => {
-    const n = previewRoot.hidden ? 0 : previewWidget.querySelectorAll("li:not(.map-canvas li)").length;
+    // A map's places are counted, not their rows: a note with several has one.
+    const places = previewWidget.querySelector<HTMLElement>("[data-count]")?.dataset.count;
+    const n = previewRoot.hidden ? 0 : places !== undefined ? Number(places) : previewWidget.querySelectorAll("li").length;
     const text = n ? `· ${formatNumber(n)}` : "";
     previewCount.textContent = text;
     paneCount.textContent = text ? ` ${text}` : "";

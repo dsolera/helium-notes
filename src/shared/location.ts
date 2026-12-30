@@ -54,7 +54,7 @@ export interface Place extends Location {
   name: string;
   folder: string;
   line: number;
-  /** Its line as plain text, without the location (the task's text); may be empty. */
+  /** The text of its line without the location (a table's row whole), or the task's; may be empty. */
   text: string;
 }
 

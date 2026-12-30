@@ -1186,6 +1186,7 @@ const es: Translation = {
   "widgets.zoomIn": "Acercar",
   "widgets.zoomOut": "Alejar",
   "widgets.openInMaps": "Abrir en mapas",
+  "widgets.showInNote": "Mostrar en esta nota",
   "widgets.fix": "Corregir…",
   "widgets.error": "{kind}: {error}",
   "widgets.showAllTags": { one: "Mostrar {count} etiqueta", many: "Mostrar las {count} de etiquetas", other: "Mostrar las {count} etiquetas" },

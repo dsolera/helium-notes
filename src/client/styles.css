@@ -5218,8 +5218,8 @@ button.icon-only {
   margin: 0;
 }
 
-/* Long lines kept to two: the note has the rest. */
-.map-popup .item-text {
+/* A line's text kept to two, in the list too: the note has the rest. */
+.place-row .place-line {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

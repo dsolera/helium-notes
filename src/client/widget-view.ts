@@ -41,6 +41,7 @@ import { setTask } from "../shared/tasks";
 import { localDate } from "../shared/values";
 import { drawList, type ListViewOptions } from "./list-view";
 import { isDemo } from "./demo";
+import { placeRows, type PlaceRowOptions } from "./place-row";
 import { settingUrl } from "./settings-index";
 import { knownMapSource, mapSource } from "./maps";
 import type { MapSource, Place } from "../shared/location";
@@ -359,10 +360,11 @@ function drawPlaces(el: HTMLElement, w: MapWidget, options: WidgetOptions, title
   const { places } = body;
   const status = (...text: (Node | string)[]) => h("p", { class: "widget-status muted" }, ...text);
   const box = h("div", { class: "map-box", "data-height": w.height });
+  const rows: PlaceRowOptions = { path: options.path, onPage: !options.embedded && !options.offline && !options.preview, open: w.open };
   const list = h(
     "ul",
-    { class: "item-list widget-list", "aria-label": t("widget.places"), hidden: true },
-    ...places.map((p) => noteItem(p, p.text ? [document.createTextNode(p.text)] : [], w.open === "line" ? p.line : undefined)),
+    { class: "item-list widget-list", "aria-label": t("widget.places"), "data-count": String(places.length), hidden: true },
+    ...placeRows(places, rows),
   );
   // In the dialog's preview, choosing its columns shows the list they are for.
   const listOpen = Boolean(options.preview) && w.columns !== DEFAULT_COLUMNS;
@@ -394,7 +396,7 @@ function drawPlaces(el: HTMLElement, w: MapWidget, options: WidgetOptions, title
       return listOnly(...tNodes("widgets.mapOff", { settings: h("a", { href: settingUrl("map-widget.enabled"), "data-nav": true }, t("menu.settings")) }));
     }
     if (!navigator.onLine) return noConnection();
-    import("./map-view").then((m) => box.isConnected && m.drawMap(box, places, source, w.open), noConnection);
+    import("./map-view").then((m) => box.isConnected && m.drawMap(box, places, source, rows), noConnection);
   };
   if (options.offline) return noConnection();
   const known = knownMapSource();

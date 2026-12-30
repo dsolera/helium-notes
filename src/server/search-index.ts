@@ -1324,19 +1324,20 @@ export class NoteIndex {
   places(terms: Term[], limit: number, now = new Date(), journalFolder: string | null = null): { places: Place[]; morePlaces: boolean } {
     const found = this.search([...terms, { kind: "has", name: "location", negated: false }], MAX_PLACE_NOTES, now, "relevance", journalFolder);
     const near = classify(terms).attributes.flatMap((a) => (a.kind === "near" && !a.negated ? [nearCondition(a.place, a.radius)] : []));
-    type Row = { line: number; context: string; name: string; value: string; lat: number; lon: number; inside: number };
+    type Row = { line: number; lat: number; lon: number; inside: number };
     const located = (where: string) =>
       this.db.query<Row, (string | number)[]>(
-        `SELECT a.line, a.context, a.name, a.value, a.value_lat AS lat, a.value_lon AS lon, (${near.map((c) => `(${c.sql})`).join(" AND ") || "1"}) AS inside
+        `SELECT a.line, a.value_lat AS lat, a.value_lon AS lon, (${near.map((c) => `(${c.sql})`).join(" AND ") || "1"}) AS inside
          FROM attributes a INDEXED BY attributes_note
          WHERE a.note_id = (SELECT id FROM notes WHERE path = ?) AND a.name = 'location' AND a.value_lat IS NOT NULL ${where} ORDER BY a.line`,
       );
     const params = near.flatMap((c) => c.params);
     const places: Place[] = [];
     const add = (rows: Row[], from: { path: string; name: string; folder: string }, task?: { line: number; text: string }) => {
+      const lines = task ? null : this.lineTexts(from.path);
       for (const r of rows) {
         if (!r.inside) continue;
-        places.push({ path: from.path, name: from.name, folder: from.folder, line: task?.line ?? r.line, text: task?.text ?? withoutAttribute(r.context, r.name, r.value), lat: r.lat, lon: r.lon });
+        places.push({ path: from.path, name: from.name, folder: from.folder, line: task?.line ?? r.line, text: task?.text ?? placeText(lines?.get(r.line) ?? ""), lat: r.lat, lon: r.lon });
       }
     };
     const inNote = located("");
@@ -1352,6 +1353,18 @@ export class NoteIndex {
       add(own.length ? own : ofNote.all(...params, task.path), task, { line: task.line, text: unmarked(task.text) });
     }
     return { places: places.slice(0, limit), morePlaces: places.length > limit || found.more || found.moreTasks };
+  }
+
+  /** A note's plain text by source line (from 0), as the index keeps it: a table's row whole, its cells two spaces apart. */
+  private lineTexts(path: string): Map<number, string> {
+    const row = this.db
+      .query<{ body: string; text_lines: string }, [string]>(
+        "SELECT notes_fts.body, n.text_lines FROM notes n JOIN notes_fts ON notes_fts.rowid = n.id WHERE n.path = ?",
+      )
+      .get(path);
+    if (!row?.text_lines) return new Map();
+    const texts = row.body.split("\n");
+    return new Map(row.text_lines.split(",").map((line, i) => [Number(line), texts[i] ?? ""]));
   }
 
   private filesResult(files: { files: FileResult[]; more: boolean } | null): Pick<SearchResults, "files" | "moreFiles"> {
@@ -2006,11 +2019,17 @@ function nearCondition(place: Location | "here", radius: number): { sql: string;
 /** How many notes, or tasks, are looked through for a Map widget's places. */
 const MAX_PLACE_NOTES = 1000;
 
-/** A line's plain text without one of its attributes (`Bar Luce location: 45.4, 9.2` is `Bar Luce`). */
-function withoutAttribute(context: string, name: string, value: string): string {
-  const shown = `${name}: ${value}`;
-  const at = context.toLowerCase().indexOf(shown.toLowerCase());
-  return (at < 0 ? context : context.slice(0, at) + context.slice(at + shown.length)).replace(/\s+/g, " ").trim();
+/** A `location` as the index's plain text has it: `location: 45.46421, 9.19003`. */
+const LOCATION_TEXT = /\blocation: *-?\d+(?:\.\d+)? *, *-?\d+(?:\.\d+)?/gi;
+
+/** A line's text without its locations, for a Map widget: a table's row as its cells, `1 · Duomo · book it`. */
+function placeText(line: string): string {
+  return line
+    .split("  ")
+    .map((cell) => cell.replace(LOCATION_TEXT, "").replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join(" · ")
+    .slice(0, CONTEXT_CHARS);
 }
 
 /** A text without the marks around the words found. */

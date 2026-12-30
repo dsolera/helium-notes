@@ -1186,6 +1186,7 @@ const de: Translation = {
   "widgets.zoomIn": "Vergrößern",
   "widgets.zoomOut": "Verkleinern",
   "widgets.openInMaps": "In Karten öffnen",
+  "widgets.showInNote": "In dieser Notiz zeigen",
   "widgets.fix": "Korrigieren…",
   "widgets.error": "{kind}: {error}",
   "widgets.showAllTags": { one: "{count} Tag anzeigen", other: "Alle {count} Tags anzeigen" },

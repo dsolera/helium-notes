@@ -1182,6 +1182,33 @@ describe("places, for a Map widget", () => {
     expect(found(index, "#nothing").places).toEqual([]);
   });
 
+  test("a place's text is its line's, a table's row whole, without the locations", async () => {
+    const file = join(dir(), "Stops.md");
+    await writeFile(
+      file,
+      [
+        "---", "location: 45.1, 9.1", "---", "# Stops", "",
+        "| Day | Place | Where | Notes |", "| --- | --- | --- | --- |",
+        "| 1 | **Duomo** di Milano | [location: 45.46421, 9.19003] | book [status: maybe] |",
+        "| 2 | | [location: 45.9, 8.5] Isola Bella | |",
+        "| | | [Location: -45.98,9.23] | |",
+        "", "From [location: 45.4, 9.4] to [location: 45.5, 9.5]", "by train", "", "[location: 45.3, 9.3]", "",
+      ].join("\n"),
+    );
+    const index = openIndex();
+    await index.ready;
+    expect(found(index, "in:Stops").places.map((p) => [p.text, p.line])).toEqual([
+      ["", 1],
+      ["1 · Duomo di Milano · book status: maybe", 7],
+      ["2 · Isola Bella", 8],
+      ["", 9],
+      ["From to", 11],
+      ["From to", 11],
+      ["", 14],
+    ]);
+    await rm(file);
+  });
+
   test("near: only the places within it; tasks: their own place, else their note's", async () => {
     const index = openIndex();
     await index.ready;

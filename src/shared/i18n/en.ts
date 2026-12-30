@@ -1191,6 +1191,7 @@ const en = {
   "widgets.zoomIn": "Zoom in",
   "widgets.zoomOut": "Zoom out",
   "widgets.openInMaps": "Open in maps",
+  "widgets.showInNote": "Show in this note",
   "widgets.fix": "Fix…",
   "widgets.error": "{kind}: {error}",
   "widgets.showAllTags": { one: "Show {count} tag", other: "Show all {count} tags" },

@@ -1186,6 +1186,7 @@ const fr: Translation = {
   "widgets.zoomIn": "Zoom avant",
   "widgets.zoomOut": "Zoom arrière",
   "widgets.openInMaps": "Ouvrir dans les cartes",
+  "widgets.showInNote": "Afficher dans cette note",
   "widgets.fix": "Corriger…",
   "widgets.error": "{kind} : {error}",
   "widgets.showAllTags": { one: "Afficher {count} étiquette", many: "Afficher les {count} d'étiquettes", other: "Afficher les {count} étiquettes" },

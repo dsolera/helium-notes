@@ -17,7 +17,7 @@ import { h } from "./dom";
 import { groupNear } from "./map-groups";
 import { knownMapsUrl } from "./maps";
 import { icon, LOCATION_ICON } from "./header";
-import { noteItem } from "./search-view";
+import { placeName, placeRows, type PlaceRowOptions } from "./place-row";
 
 const MAX_ZOOM = 19;
 /** A single place, or several close together, are shown with the streets around them, no closer. */
@@ -44,16 +44,16 @@ export function creditHtml(text: string): string {
 }
 
 /** Draws the map in `box`, once it has a size (a pane or a fold may hide it at first). */
-export function drawMap(box: HTMLElement, places: readonly Place[], source: MapSource, open: "top" | "line"): void {
+export function drawMap(box: HTMLElement, places: readonly Place[], source: MapSource, rows: PlaceRowOptions): void {
   let map: L.Map | null = null;
   new ResizeObserver(() => {
     if (!box.clientWidth || !box.clientHeight) return;
     if (map) map.invalidateSize({ animate: false });
-    else map = create(box, places, source, open);
+    else map = create(box, places, source, rows);
   }).observe(box);
 }
 
-function create(box: HTMLElement, places: readonly Place[], source: MapSource, open: "top" | "line"): L.Map {
+function create(box: HTMLElement, places: readonly Place[], source: MapSource, rows: PlaceRowOptions): L.Map {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const canvas = h("div", { class: "map-canvas", role: "region", "aria-label": t("widgets.mapOf", { count: places.length }) });
   box.replaceChildren(canvas);
@@ -89,7 +89,7 @@ function create(box: HTMLElement, places: readonly Place[], source: MapSource, o
     for (const group of groupNear(places, (p) => map.project([p.lat, p.lon], zoom))) {
       const first = group[0]!;
       const many = group.length > 1;
-      const name = many ? t("count.places", { count: group.length }) : first.text || first.name;
+      const name = many ? t("count.places", { count: group.length }) : placeName(first, rows.path);
       const marker = L.marker([first.lat, first.lon], {
         icon: L.divIcon({ className: many ? "map-pin map-pin-many" : "map-pin", html: many ? `<span>${group.length}</span>` : "<span></span>", iconSize: [44, 44], iconAnchor: many ? [22, 22] : [22, 38] }),
         title: name,
@@ -110,7 +110,7 @@ function create(box: HTMLElement, places: readonly Place[], source: MapSource, o
             offset: [0, many ? -26 : -40],
           })
             .setLatLng([first.lat, first.lon])
-            .setContent(about(group, open, canvas.clientHeight))
+            .setContent(about(group, rows, canvas.clientHeight))
             .openOn(map);
         }
       });
@@ -135,11 +135,10 @@ function create(box: HTMLElement, places: readonly Place[], source: MapSource, o
 }
 
 /**
- * A pin's popup: a row for each place, as notes are listed everywhere else (the whole row opens the
- * note), scrolling when there are many; under them, once, the way to the maps app, as the places
+ * A pin's popup: a row for each place (place-row.ts; the whole row is its link), scrolling when there are many; under them, once, the way to the maps app, as the places
  * of one popup are all in the same spot.
  */
-function about(places: readonly Place[], open: "top" | "line", mapHeight: number): HTMLElement {
+function about(places: readonly Place[], rows: PlaceRowOptions, mapHeight: number): HTMLElement {
   const first = places[0]!;
   const many = places.length > 1;
   const height = mapHeight - POPUP_REST - (many ? POPUP_HEAD : 0);
@@ -150,7 +149,7 @@ function about(places: readonly Place[], open: "top" | "line", mapHeight: number
     h(
       "ul",
       { class: "item-list widget-list", style: `max-height: ${Math.max(LIST_MIN, height)}px` },
-      ...places.map((p) => noteItem(p, p.text ? [document.createTextNode(p.text)] : [], open === "line" ? p.line : undefined)),
+      ...placeRows(places, rows, true),
     ),
     h("a", { class: "map-popup-open", href: mapUrl(first, knownMapsUrl()), target: "_blank", rel: "noopener noreferrer", title: formatLocation(first) }, icon(LOCATION_ICON), t("widgets.openInMaps")),
   );
