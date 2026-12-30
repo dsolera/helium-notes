@@ -1,0 +1,55 @@
+name: Bug report
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting it. The [troubleshooting page](https://github.com/dsolera/helium-notes/blob/main/docs/manual/troubleshooting.md) may already have the answer.
+
+        This report is public: take out private text, addresses, passwords and tokens.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: And what you expected instead. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: Step by step. If a note is involved, a few lines of Markdown that show the problem.
+      placeholder: |
+        1. Open a note with…
+        2. Tap…
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Helium Notes version
+      description: It is shown in the menu.
+      placeholder: 0.161.0
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      description: Say also if it is the installed app, and if you were offline.
+      placeholder: Android 16, Chrome, installed app
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Server
+      description: Only if it may matter, for example for setup problems. The system, how the container runs, the reverse proxy.
+      placeholder: Synology NAS, Docker Compose, Caddy
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Only if it may matter. What `docker logs helium-notes` shows around that time, without addresses or anything private.
+      render: text

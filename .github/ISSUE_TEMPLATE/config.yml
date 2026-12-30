@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Idea or feature request
+    url: https://github.com/dsolera/helium-notes/discussions/categories/ideas
+    about: Something you miss, or would like to work differently.
+  - name: Question or help with the setup
+    url: https://github.com/dsolera/helium-notes/discussions/categories/help
+    about: Ask here when you are not sure it is a bug.
+  - name: Security problem
+    url: https://github.com/dsolera/helium-notes/security/advisories/new
+    about: Report it privately, never in a public issue.

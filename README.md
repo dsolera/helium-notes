@@ -46,6 +46,7 @@ This page is for setting Helium Notes up, updating it and configuring it. The re
 * **[Behind a reverse proxy](docs/reverse-proxy.md)**: HTTPS with Caddy, nginx or another proxy.
 * **[Troubleshooting](docs/manual/troubleshooting.md)**: what to look at when something does not work.
 * **[MCP server](docs/mcp.md)**, for AI agents, and **[REST API](docs/api.md)**, for scripts and phone shortcuts.
+* **[Contributing](CONTRIBUTING.md)**: reporting a bug, suggesting an idea, sending a change.
 * **For developers:** [development environment](docs/dev-environment.md), [building and releasing the image](docs/build-image.md), [requirements](docs/requirements.md) (the full specification), and the [design decisions](docs/decisions.md) with their reasons.
 
 ## Run Helium Notes
@@ -257,11 +258,12 @@ docs/images/    The README's screenshots
 samples/notes/  Example notes and attachments, for trying Helium Notes and for tests
 samples/templates/  Example note templates
 scripts/        Build scripts
-.github/        GitHub workflow building the image on a version tag
+.github/        GitHub workflow building the image on a version tag, and the form for reporting bugs
 Dockerfile      Production image (single executable on Debian slim)
 compose.yaml    Development environment
 compose.image.yaml  Runs the built image
 compose.caddy.yaml  Adds Caddy in front of it, for HTTPS
+CONTRIBUTING.md  How to report bugs, suggest ideas and send changes
 LICENSE         MIT license
 ```
 
