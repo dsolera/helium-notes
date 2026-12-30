@@ -149,7 +149,7 @@ The Pro sets (`fal:`, `fak:`) and other icon sets (`logos:`) are not available.
 
 The note is saved anyway, so the agent fixes the diagram with `edit_note` from the version answered. Only the syntax and the icon names are checked: a few mistakes (a gantt task's date) show only when the note is drawn. While diagrams are off, nothing is checked.
 
-While math is on (Settings → Notes → Math, or `math.enabled` in `config.yaml`; [Math and calculations](manual/icons-diagrams-math.md#math-and-calculations)), the instructions and the same three tools' descriptions also say how to write **LaTeX formulas** (`$…$`, `$$ … $$`, ```` ```math ````) and **calculations** (```` ```calc ```` blocks, `` `=expression` ``), and that results are not written into the note: Helium Notes shows them. Each formula an agent writes is read with Temml and each calculation line parsed with mathjs; what cannot be read comes back in `warnings`, with its line:
+While math is on (Settings → Notes → Math, or `math.enabled` in `config.yaml`; [Math and calculations](manual/icons-diagrams-math.md#math-and-calculations)), the instructions and the same three tools' descriptions also say how to write **LaTeX formulas** (`$…$`, `$$ … $$`, ```` ```math ````) and **calculations** (```` ```calc ```` blocks, `` `=expression` ``, and between a table's cells, `` `=B1*C1` ``), and that results are not written into the note: Helium Notes shows them. Each formula an agent writes is read with Temml and each calculation line parsed with mathjs; what cannot be read comes back in `warnings`, with its line:
 
 ```json
 { "path": "Sums", "version": "…", "modified": "…",

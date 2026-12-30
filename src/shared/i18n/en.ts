@@ -890,7 +890,7 @@ const en = {
   "help.writing19": "a LaTeX formula in the line, typeset when reading the note once Math is on in Settings. No space just inside the dollars ($5 and $10 stay text); \\$ is a dollar sign",
   "help.writing20": "a formula on lines of its own, centred: $$ on the first and last line (or ```math)",
   "help.writing21": "a calculation, worked out once Math is on: one per line (price = 12.50, total = price * 3 * (1 + 22%), 42 km / 3.5 h to km/h), each shown with its result; # starts a comment. ```calc precision=2 rounds to 2 decimals. A note's numeric attributes ([servings: 4]) can be used by name",
-  "help.writing22": "inline code starting with =: the value of the expression, with the note's variables (round(total, 2))",
+  "help.writing22": "inline code starting with =: the value of the expression, with the note's variables (round(total, 2)). In a table, `=B1*C1` reads its cells by column letter and row number (1 is the first row under the header), `=sum(C1:C4)` a range, `=sum(above)` the numbers above; `=total = sum(above)` also names the value for the rest of the note",
   "help.writing23": "while editing, paste, drop or pick files: they go to the Attachments folder next to the note",
   "help.writing24": "a QR code of the block's text, as written: an address, a Wi-Fi network (WIFI:T:WPA;S:name;P:password;;), any text. Tap it to open it full screen. The text shows under it, unless ```qr text=no; caption=\"Guest Wi-Fi\" adds a caption",
   "help.writing25": "a note in place, alone on its line: its text shows inside this one, read only, under a link to it. ![[Note#Heading]] shows one section. In a sentence it is a link",

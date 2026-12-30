@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { EditorSelection, EditorState, type TransactionSpec } from "@codemirror/state";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { addColumn, addRow, cycleAlign, deleteColumn, deleteRow, displayWidth, insertTable, moveCell, moveRow, tableContext, tableEnter, tidyTable } from "./editor-table";
+import { addColumn, addRow, cellAtCursor, cycleAlign, deleteColumn, deleteRow, displayWidth, insertTable, moveCell, moveRow, tableContext, tableEnter, tidyTable } from "./editor-table";
 
 /** `doc` with `‸` for the cursor or `«…»` for a selection (`|` is a table's pipe). */
 function stateOf(doc: string): EditorState {
@@ -191,5 +191,36 @@ describe("Alt+↑ and Alt+↓", () => {
 
   test("outside a table, CodeMirror's own line move", () => {
     expect(moveRow(stateOf(T("a‸", "b")), false)).toBeNull();
+  });
+});
+
+describe("references in calculations", () => {
+  const table = T("| N | Sum |", "| - | - |", "| 1‸ | `=A1*2` |", "| 2 | `=A2*2` |", "| 3 | `=sum(B1:B2)` |");
+
+  test("follow rows added, deleted and moved", () => {
+    expect(run(table, (s) => addRow(s, false))).toBe(T("| N | Sum |", "| - | - |", "| ‸  |         |", "| 1 | `=A2*2` |", "| 2 | `=A3*2` |", "| 3 | `=sum(B2:B3)` |"));
+    expect(run(table, tableEnter)).toBe(T("| N | Sum |", "| - | - |", "| 1 | `=A1*2` |", "| ‸  |         |", "| 2 | `=A3*2` |", "| 3 | `=sum(B1:B3)` |"));
+    expect(run(table, deleteRow)).toBe(T("| N | Sum |", "| - | - |", "| ‸2 | `=A1*2` |", "| 3 | `=sum(B1:B1)` |"));
+    expect(run(table, (s) => moveRow(s, false))).toBe(T("| N | Sum |", "| - | - |", "| 2 | `=A1*2` |", "| 1‸ | `=A2*2` |", "| 3 | `=sum(B1:B2)` |"));
+  });
+
+  test("a row moved changes calculations elsewhere in the table, the selection staying on it", () => {
+    const doc = T("| N |", "| - |", "| `=A3` |", "| 2 |", "| «3» |");
+    expect(run(doc, (s) => moveRow(s, true))).toBe(T("| N |", "| - |", "| `=A2` |", "| «3» |", "| 2 |"));
+    const several = T("| N |", "| - |", "| `=A2` |", "| «2 |", "| 3» |", "| 4 |");
+    expect(run(several, (s) => moveRow(s, false))).toBe(T("| N |", "| - |", "| `=A3` |", "| 4 |", "| «2 |", "| 3» |"));
+  });
+
+  test("follow columns added and deleted", () => {
+    expect(run(table, (s) => addColumn(s, false))).toBe(
+      T("|  | N | Sum |", "| --- | - | - |", "| ‸ | 1 | `=B1*2` |", "|  | 2 | `=B2*2` |", "|  | 3 | `=sum(C1:C2)` |"),
+    );
+    expect(run(table, deleteColumn)).toBe(T("| Sum |", "| - |", "| ‸`=deleted*2` |", "| `=deleted*2` |", "| `=sum(A1:A2)` |"));
+  });
+
+  test("the cursor's cell, in a table with a calculation only, not in the header", () => {
+    expect(cellAtCursor(stateOf(table))).toBe("A1");
+    expect(cellAtCursor(stateOf(T("| N | Sum‸ |", "| - | - |", "| 1 | `=A1` |")))).toBeNull();
+    expect(cellAtCursor(stateOf(T("| N |", "| - |", "| 1‸ |")))).toBeNull();
   });
 });

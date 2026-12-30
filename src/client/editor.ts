@@ -44,6 +44,7 @@ import {
 } from "./editor-commands";
 import { screenColumnSelection } from "./editor-columns";
 import { outline, type OutlineHeading } from "./editor-outline";
+import { cellAddress } from "./editor-cell";
 import { addColumn, addRow, cycleAlign, deleteColumn, deleteRow, insertTable, moveCell, moveRow, tableEnter, tidyTable } from "./editor-table";
 import { closeFind, findExtension, findNext, findPrevious, openFind, searchPanelOpen } from "./editor-find";
 import { hangingIndentPlugin } from "./editor-indent";
@@ -578,6 +579,8 @@ export function createEditor(
         // Blank lines and headings spaced as in view mode (editor-spacing.ts).
         noteSpacingPlugin,
         options.template ? placeholderMarks : [],
+        // The address of the cursor's cell in a table with calculations (editor-cell.ts).
+        cellAddress,
         // Bold written with `**` in full black or white, as in view mode (editor-bold.ts).
         boldMarks,
         // Find and replace, its bar outside the note (editor-find.ts).

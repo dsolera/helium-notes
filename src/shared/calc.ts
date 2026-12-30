@@ -12,7 +12,7 @@ import { all, create, type MathNode, type Unit } from "mathjs";
 
 const math = create(all!);
 const parse = math.parse;
-const SymbolNode = math.SymbolNode;
+export const SymbolNode = math.SymbolNode;
 const refuse = (name: string) => () => {
   throw new Error(`${name} is not available`);
 };
@@ -102,15 +102,44 @@ export function formatValue(value: unknown, precision: number | null = null): st
 }
 
 /** The message of an error, on one line. */
-function message(err: unknown): string {
+export function errorMessage(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
   return raw.replace(/\s+/g, " ").trim() || "Cannot be evaluated";
 }
 
 /** Parses one line, or says why it cannot. */
-function parseLine(line: string): MathNode {
+export function parseLine(line: string): MathNode {
   if (line.length > MAX_LINE) throw new Error(`Longer than ${MAX_LINE} characters`);
   return parse(line);
+}
+
+const NUMBER = String.raw`[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?`;
+const PLAIN_NUMBER = new RegExp(`^${NUMBER}$`);
+const PERCENTAGE = new RegExp(`^(${NUMBER})\\s*%$`);
+const WITH_UNIT = new RegExp(`^${NUMBER}\\s*[A-Za-z]`);
+
+/**
+ * The value a table's cell holds as text (table-calc.ts): a number, a percentage or a number with a
+ * unit, a currency sign beside it left out; null for other text. Digits with commas or spaces are
+ * refused rather than taken for text: which is the decimal mark cannot be told, and a sum without
+ * them would be wrong without a word.
+ */
+export function readQuantity(text: string): unknown {
+  const plain = text
+    .replace(/[\p{Sc}\s]+/gu, " ")
+    .trim()
+    .replace(/^\u2212/, "-")
+    .replace(/^([-+]) /, "$1");
+  if (PLAIN_NUMBER.test(plain)) return Number(plain);
+  const percentage = PERCENTAGE.exec(plain);
+  if (percentage) return Number(percentage[1]) / 100;
+  if (/^[-+]?\d[\d.,'\u2019 ]*%?$/.test(plain)) throw new Error(`${plain} cannot be read as a number: write it as 1234.50`);
+  if (!WITH_UNIT.test(plain)) return null;
+  try {
+    return math.unit(plain);
+  } catch {
+    return null;
+  }
 }
 
 /** The lines of a block evaluated in turn, each variable or function defined there kept in `scope` for the next. */
@@ -127,7 +156,7 @@ export function evaluateBlock(source: string, scope: CalcScope, precision: numbe
       try {
         node = parseLine(line);
       } catch (err) {
-        return { ...out, error: message(err) };
+        return { ...out, error: errorMessage(err) };
       }
       out.comment = ((node as { comment?: string }).comment ?? "").replace(/^#\s*/, "").trim();
       try {
@@ -141,7 +170,7 @@ export function evaluateBlock(source: string, scope: CalcScope, precision: numbe
         const quiet = node.type === "FunctionAssignmentNode" || typeof value === "function" || value === undefined || (assigned !== null && isLiteral(assigned));
         if (!quiet) out.result = formatValue(value, precision);
       } catch (err) {
-        out.error = message(err);
+        out.error = errorMessage(err);
       }
       return out;
     });
@@ -152,7 +181,7 @@ export function evaluateInline(expression: string, scope: CalcScope): string {
   try {
     return formatValue(parseLine(expression).compile().evaluate(new Map(scope) as never));
   } catch (err) {
-    throw new Error(message(err));
+    throw new Error(errorMessage(err));
   }
 }
 
@@ -168,7 +197,7 @@ export function parseErrors(source: string): [number, string][] {
       try {
         parseLine(line);
       } catch (err) {
-        out.push([i, message(err)]);
+        out.push([i, errorMessage(err)]);
       }
     });
   return out;

@@ -96,6 +96,23 @@ Math is off until turned on in **Settings** → Notes → Math, or in `/data/con
 * `precision=2` after `calc` rounds that block's results to 2 decimals; otherwise up to 12 significant digits are shown (`0.1 + 0.2` is `0.3`). Money is a plain number: write the currency next to an inline value, as above.
 * The note's **attributes** with a number as value (`[servings: 4]`, in the text or the frontmatter) can be used by name, when the name is made of letters, digits and `_` only. A line of a calculation giving the same name a value wins after it.
 * An inline `` `=expression` `` uses every variable of the note, from all its calculations, wherever they are.
+* **In a table**, a calculation in a cell can use the table's other cells, like a small spreadsheet:
+
+  ```markdown
+  | Item  | Qty | Price | Total                 |
+  | ----- | --: | ----: | --------------------: |
+  | Seeds |   3 |  2.50 |              `=B1*C1` |
+  | Pots  |  10 |  1.20 |              `=B2*C2` |
+  | Total |     |       | `=total = sum(above)` |
+
+  With VAT, `=round(total * 1.22, 2)` €.
+  ```
+
+  * A cell is its column's letter and its row's number, in capitals: `B1` is the second column of the first row under the header. `D1:D4` is a range, for functions such as `sum`, `mean`, `min`, `max` and `count`. `above` is all the numbers above the cell in its column: best for totals, as it stays right whatever rows you add. (Under a subtotal, use a range, or the subtotal is counted too.)
+  * `=total = …` also gives the value a name, for the table's other cells, `calc` blocks after the table and inline values anywhere in the note.
+  * Cells hold plain numbers (`1234.50`), percentages (`22%`), numbers with a unit (`125 g`) or calculations; a currency sign is ignored. An empty cell is 0. Ranges and `above` skip text and empty cells. A number with commas or spaces (`12,50`, `1 234`) is an error rather than left out of a sum.
+  * While editing, the cursor's cell is named after its row (`D3`), once the table has a calculation. The toolbar's table buttons, Enter, and Alt+↑ and ↓ keep references on the same cells as rows and columns come, go and move; a reference to a deleted cell becomes `deleted`, an error until you change it. Rows typed, pasted or removed by hand leave references as they are.
+  * When reading, hover a value to see its cell and expression, or an error's reason. Only cells of the same table can be used.
 * A formula with a mistake stays as written, underlined in red, with the reason under a `$$` block or as the tooltip of a formula in a line; a calculation line with a mistake shows the reason on its line, and the next lines go on. Offline, before the math code has been loaded once, everything is shown as written.
 * While editing, formulas in dollars are coloured, the dollars dimmed; `math` blocks are coloured as LaTeX and `calc` blocks as calculations.
 * An AI agent connected through MCP ([docs/mcp.md](../mcp.md)) is told how to write math and calculations while math is on, and what it writes is checked: a formula Temml cannot read, or a calculation line that cannot be parsed, comes back to it as a warning, with the line. The note is saved either way.

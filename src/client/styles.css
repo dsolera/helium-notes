@@ -3243,6 +3243,14 @@ details[open] > summary > .fold-chevron,
   text-indent: calc(-1 * var(--hang));
 }
 
+/* The address of the cursor's cell, after its row (editor-cell.ts): drawn, never part of the text. */
+.cm-content .cm-line.cm-cell-address::after {
+  content: attr(data-cell);
+  margin-left: 1ch;
+  color: var(--muted);
+  font-size: 0.875em;
+}
+
 .cm-line.cm-heading-line {
   line-height: var(--heading-line-height);
 }

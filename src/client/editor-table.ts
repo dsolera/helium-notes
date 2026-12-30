@@ -5,10 +5,13 @@
  *
  * The table is found in the syntax tree (a `Table` node); its rows are split into cells here, on
  * the pipes that are not escaped, as GFM does (a pipe in inline code splits a cell too). Every
- * command keeps the cells' text and padding as written: only Tidy lines the pipes up.
+ * command keeps the cells' text and padding as written: only Tidy lines the pipes up. One that adds,
+ * deletes or moves rows or columns keeps the references of the table's calculations (`=B1*C1`) on
+ * the same cells (table-refs.ts).
  */
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { EditorSelection, type EditorState, type TransactionSpec } from "@codemirror/state";
+import { cellName, hasCalculation, shiftReferences, type CellRef, type CellShift } from "../shared/table-refs";
 import { changedRange } from "./text-diff";
 
 /** A column's alignment, from the delimiter row: `:--`, `:-:`, `--:`, or none (`---`). */
@@ -111,6 +114,22 @@ function tableAtCursor(state: EditorState): Table | null {
 
 /** The number of columns: the header's cells. */
 const columns = (table: Table) => table.rows[0]!.cells.length;
+
+/** The table's size as its calculations see it: its columns, and its rows under the header. */
+const sizeOf = (table: Table): CellRef => ({ column: columns(table), row: table.rows.length - 2 });
+
+/** The table's rows, the references in their calculations following a change of rows or columns. */
+function shifted(table: Table, shift: CellShift): Row[] {
+  const size = sizeOf(table);
+  return table.rows.map((row) => ({ ...row, cells: row.cells.map((cell) => shiftReferences(cell, size, shift)) }));
+}
+
+/** The address of the cursor's cell (`C4`) in a table with a calculation; null in the header, and elsewhere. */
+export function cellAtCursor(state: EditorState): string | null {
+  const table = tableAtCursor(state);
+  if (!table || table.row < 2 || table.column >= columns(table)) return null;
+  return table.rows.some((row) => row.cells.some(hasCalculation)) ? cellName({ column: table.column, row: table.row - 1 }) : null;
+}
 
 /** A column's alignment, from its cell in the delimiter row. */
 function alignOf(cell: string | undefined): Align {
@@ -216,7 +235,8 @@ export function addRow(state: EditorState, below: boolean): TransactionSpec | nu
   if (!below && table.row <= 1) return null;
   const at = table.row <= 1 ? 2 : below ? table.row + 1 : table.row;
   const like = table.rows[table.row <= 1 ? 0 : table.row]!;
-  const rows = [...table.rows];
+  // The new row's number, as calculations count them, is `at - 1`.
+  const rows = shifted(table, { row: (n) => (n >= at - 1 ? n + 1 : n) });
   rows.splice(at, 0, emptyRow(like, columns(table)));
   return rewrite(state, table, rows, { row: at, column: table.column });
 }
@@ -225,7 +245,8 @@ export function addRow(state: EditorState, below: boolean): TransactionSpec | nu
 export function deleteRow(state: EditorState): TransactionSpec | null {
   const table = tableAtCursor(state);
   if (!table || table.row <= 1) return null;
-  const rows = table.rows.filter((_, i) => i !== table.row);
+  const gone = table.row - 1;
+  const rows = shifted(table, { row: (n) => (n === gone ? null : n > gone ? n - 1 : n) }).filter((_, i) => i !== table.row);
   const row = table.row < rows.length ? table.row : table.row - 1;
   return rewrite(state, table, rows, { row: row === 1 ? 0 : row, column: table.column });
 }
@@ -235,7 +256,7 @@ export function addColumn(state: EditorState, right: boolean): TransactionSpec |
   const table = tableAtCursor(state);
   if (!table) return null;
   const at = right ? table.column + 1 : table.column;
-  const rows = table.rows.map((row, i) => {
+  const rows = shifted(table, { column: (n) => (n >= at ? n + 1 : n) }).map((row, i) => {
     if (row.cells.length < at) return row;
     const cells = [...row.cells];
     cells.splice(at, 0, i === 1 ? " --- " : "  ");
@@ -252,7 +273,8 @@ export function deleteColumn(state: EditorState): TransactionSpec | null {
   const table = tableAtCursor(state);
   if (!table || columns(table) <= 1) return null;
   const one = columns(table) === 2;
-  const rows = table.rows.map((row) => ({
+  const gone = table.column;
+  const rows = shifted(table, { column: (n) => (n === gone ? null : n > gone ? n - 1 : n) }).map((row) => ({
     ...row,
     lead: row.lead || one,
     trail: row.trail || one,
@@ -408,15 +430,46 @@ export function moveRow(state: EditorState, up: boolean): TransactionSpec | null
   if (from < table.from || to > table.to) return null;
   const other = up ? a - 1 : b + 1;
   if (a < 2 || other < 2 || other >= table.rows.length) return {};
+  // Lines as written, but for the references: one that changes is in a calculation, so a table
+  // without any moves as text.
+  const [low, high] = up ? [other, b] : [a, other];
+  const shift: CellShift = {
+    move: true,
+    // From a line of the table (the header 0) to a row's number, 1 being the line 2.
+    row: (n) => {
+      const line = n + 1;
+      if (line === other) return (up ? b : a) - 1;
+      return line >= a && line <= b ? n + (up ? -1 : 1) : n;
+    },
+  };
+  const size = sizeOf(table);
+  const lines = table.rows.map((_, i) => shiftReferences(state.doc.line(top + i).text, size, shift));
+  const moved = lines.splice(other, 1)[0]!;
+  lines.splice(up ? b : a, 0, moved);
   const nl = state.lineBreak;
-  const block = state.sliceDoc(first.from, last.to);
-  const neighbour = state.doc.line(top + other);
-  const shift = (neighbour.length + nl.length) * (up ? -1 : 1);
+  const starts: number[] = [];
+  let at = table.from;
+  for (const line of lines) {
+    starts.push(at);
+    at += line.length + 1;
+  }
+  // The first and last lines that differ.
+  let start = low;
+  let end = high;
+  const old = (i: number) => state.doc.line(top + i);
+  lines.forEach((line, i) => {
+    if (line === old(i).text) return;
+    start = Math.min(start, i);
+    end = Math.max(end, i);
+  });
+  const place = (pos: number) => {
+    const line = state.doc.lineAt(pos);
+    const i = line.number - top + (up ? -1 : 1);
+    return starts[i]! + Math.min(pos - line.from, lines[i]!.length);
+  };
   return {
-    changes: up
-      ? { from: neighbour.from, to: last.to, insert: block + nl + neighbour.text }
-      : { from: first.from, to: neighbour.to, insert: neighbour.text + nl + block },
-    selection: EditorSelection.range(state.selection.main.anchor + shift, state.selection.main.head + shift),
+    changes: { from: old(start).from, to: old(end).to, insert: lines.slice(start, end + 1).join(nl) },
+    selection: EditorSelection.range(place(state.selection.main.anchor), place(state.selection.main.head)),
     scrollIntoView: true,
     userEvent: "move.line",
   };

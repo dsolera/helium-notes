@@ -9,7 +9,9 @@
  *   note defines (`\def`) hold for that note only.
  * - ```` ```calc ```` lines are evaluated with mathjs (calc.ts), in order through the note, its
  *   numeric attributes first (`[servings: 4]` is `servings`); each line typeset, with its value
- *   after it. Then `` `=expression` `` is replaced by its value, with every variable of the note.
+ *   after it. A table's `` `=B1*C1` `` cells (table-calc.ts) take their turn among the blocks, so
+ *   the lines after have the names they give. Then `` `=expression` `` elsewhere is replaced by its
+ *   value, with every variable of the note.
  *
  * Something that cannot be read stays as written, with the reason: a formula's under it (and as
  * its title inline), a calculation's on its line.
@@ -18,6 +20,7 @@ import { t } from "../shared/i18n";
 import DOMPurify from "dompurify";
 import temml from "temml";
 import { calcScope, evaluateBlock, evaluateInline, type CalcScope } from "../shared/calc";
+import { TableCalc } from "../shared/table-calc";
 import { calcAttribute, calcOptions, inlineCalc, isCalcFence, isMathFence } from "../shared/math";
 import { h } from "./dom";
 import { own } from "./embed-scope";
@@ -117,13 +120,59 @@ function calcBlock(code: HTMLElement, scope: CalcScope, macros: Macros): void {
   block.replaceWith(out);
 }
 
+/** A table with calculations, and the inline code each is written in. */
+interface TableView {
+  calc: TableCalc;
+  codes: { el: HTMLElement; expression: string; row: number; column: number; index: number }[];
+}
+
+/** The table's cells read, or null when none holds a calculation. */
+function readTable(table: HTMLTableElement, scope: CalcScope): TableView | null {
+  const codes: TableView["codes"] = [];
+  const rows = [...table.rows].map((tr, row) =>
+    [...tr.cells].map((cell, column) => {
+      const calculations: string[] = [];
+      for (const el of cell.querySelectorAll("code")) {
+        const expression = inlineCalc(el.textContent ?? "");
+        if (expression === null) continue;
+        codes.push({ el, expression, row, column, index: calculations.length });
+        calculations.push(expression);
+      }
+      return { text: cell.textContent ?? "", calculations };
+    }),
+  );
+  return codes.length ? { calc: new TableCalc(rows, scope), codes } : null;
+}
+
+/** Writes a table's values in place of its calculations; the tooltip says which cell each is, and how it is worked out. */
+function drawTable({ calc, codes }: TableView): void {
+  for (const { el, expression, row, column, index } of codes) {
+    const address = calc.address(row, column);
+    const label = address ? `${address}: ` : "";
+    const result = calc.result(row, column, index);
+    if ("value" in result) {
+      el.replaceWith(h("span", { class: "calc-inline", title: `${label}=${expression}` }, result.value));
+    } else {
+      el.classList.add("calc-failed");
+      el.title = label + result.error;
+    }
+  }
+}
+
 /** Typesets the math and evaluates the calculations under `root`, but for the notes embedded in it, each on its own. */
 export function renderMath(root: HTMLElement): void {
   const macros: Macros = {};
   // Calculations first, in order, so the inline values have every variable.
   const scope = attributeScope(root);
-  const blocks = own(root, "pre > code");
-  for (const code of blocks) {
+  const tables: TableView[] = [];
+  for (const code of own(root, "pre > code, table")) {
+    if (code instanceof HTMLTableElement) {
+      const table = code.closest(".widget") ? null : readTable(code, scope);
+      if (!table) continue;
+      table.calc.evaluate();
+      tables.push(table);
+      continue;
+    }
     const language = blockLanguage(code);
     if (isCalcFence(language)) {
       // Its options (```calc precision=2) are in data-info (markdown.ts).
@@ -132,6 +181,10 @@ export function renderMath(root: HTMLElement): void {
       displayMath(blockOf(code), code.textContent ?? "", code.dataset.line, macros);
     }
   }
+  // Cells that needed a name given further down have it now, or once another table's cell has.
+  while (tables.map((table) => table.calc.evaluate()).includes(true));
+  tables.forEach(drawTable);
+  const inTables = new Set(tables.flatMap((table) => table.codes.map((code) => code.el)));
   for (const el of own(root, ".math-display:not(.math-rendered)")) {
     displayMath(el, el.dataset.tex ?? "", el.dataset.line, macros);
   }
@@ -147,7 +200,7 @@ export function renderMath(root: HTMLElement): void {
     }
   }
   for (const code of own(root, "code")) {
-    if (code.parentElement?.tagName === "PRE" || code.closest(".widget")) continue;
+    if (code.parentElement?.tagName === "PRE" || code.closest(".widget") || inTables.has(code)) continue;
     const expression = inlineCalc(code.textContent ?? "");
     if (expression === null) continue;
     try {

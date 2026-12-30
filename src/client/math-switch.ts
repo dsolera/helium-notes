@@ -13,6 +13,9 @@ export function setMathOn(value: unknown): void {
   for (const resolve of waiting.splice(0)) resolve(value);
 }
 
+/** Whether it is known to be on, now. */
+export const isMathOn = (): boolean => on === true;
+
 /** The setting, once known. */
 export function mathOn(): Promise<boolean> {
   return on !== null ? Promise.resolve(on) : new Promise((resolve) => waiting.push(resolve));
