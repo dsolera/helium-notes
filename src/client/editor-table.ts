@@ -228,8 +228,8 @@ export function insertTable(state: EditorState): TransactionSpec {
   };
 }
 
-/** A new row above or below the cursor's, the cursor in it, same column. Never above the header; below it means the first body row. */
-export function addRow(state: EditorState, below: boolean): TransactionSpec | null {
+/** A new row above or below the cursor's, the cursor in it, in the same column or in `column`. Never above the header; below it means the first body row. */
+export function addRow(state: EditorState, below: boolean, column?: number): TransactionSpec | null {
   const table = tableAtCursor(state);
   if (!table) return null;
   if (!below && table.row <= 1) return null;
@@ -238,7 +238,7 @@ export function addRow(state: EditorState, below: boolean): TransactionSpec | nu
   // The new row's number, as calculations count them, is `at - 1`.
   const rows = shifted(table, { row: (n) => (n >= at - 1 ? n + 1 : n) });
   rows.splice(at, 0, emptyRow(like, columns(table)));
-  return rewrite(state, table, rows, { row: at, column: table.column });
+  return rewrite(state, table, rows, { row: at, column: column ?? table.column });
 }
 
 /** Deletes the cursor's row; not the header or the delimiter row. The cursor goes to the row that takes its place. */
@@ -396,8 +396,8 @@ export function moveCell(state: EditorState, forward: boolean): TransactionSpec 
 }
 
 /**
- * Enter in a table: a new row below the cursor's, the cursor in the same column; the text after
- * the cursor stays in its cell. On an empty last row, the row is cleared away and the cursor
+ * Enter in a table: a new row below the cursor's, the cursor in its first cell, as a row is
+ * filled from there; the text after the cursor stays in its cell. On an empty last row, the row is cleared away and the cursor
  * left on that line, out of the table, as Enter on an empty list item ends the list.
  */
 export function tableEnter(state: EditorState): TransactionSpec | null {
@@ -410,7 +410,7 @@ export function tableEnter(state: EditorState): TransactionSpec | null {
     const keep = last.prefix.trimEnd();
     return { changes: { from: line.from, to: line.to, insert: keep }, selection: EditorSelection.cursor(line.from + keep.length), scrollIntoView: true, userEvent: "input" };
   }
-  return addRow(state, true);
+  return addRow(state, true, 0);
 }
 
 /**

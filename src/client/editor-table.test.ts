@@ -158,8 +158,9 @@ describe("Tab and Shift+Tab", () => {
 });
 
 describe("Enter", () => {
-  test("a new row below, the cursor in the same column", () => {
-    expect(run(T("| A | B |", "| - | - |", "| 1 | 2‸ |"), tableEnter)).toBe(T("| A | B |", "| - | - |", "| 1 | 2 |", "|   | ‸  |"));
+  test("a new row below, the cursor in its first cell, whatever the column", () => {
+    expect(run(T("| A | B |", "| - | - |", "| 1 | 2‸ |"), tableEnter)).toBe(T("| A | B |", "| - | - |", "| 1 | 2 |", "| ‸  |   |"));
+    expect(run(T("| A | B‸ |", "| - | - |", "| 1 | 2 |"), tableEnter)).toBe(T("| A | B |", "| - | - |", "| ‸  |   |", "| 1 | 2 |"));
   });
 
   test("on an empty last row, out of the table", () => {
