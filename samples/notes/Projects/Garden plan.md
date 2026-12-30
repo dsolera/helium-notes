@@ -17,6 +17,17 @@ Started indoors in early November:
 
 ![Seedlings in the tray](Attachments/seedlings.png)
 
+## Budget
+
+| Item    | Qty | Price |    Cost [decimals: 2] |
+| ------- | --: | ----: | --------------------: |
+| Seeds   |   6 |  2.50 |              `=B1*C1` |
+| Compost |   4 |  7.90 |              `=B2*C2` |
+| Trellis |   2 | 14.00 |              `=B3*C3` |
+| Total   |     |       | `=total = sum(above)` |
+
+In all `=total` €, or `=round(total / 4, 2)` € a bed.
+
 ## To do
 
 * [x] Order seeds (list in [seed-list.txt](Attachments/seed-list.txt))

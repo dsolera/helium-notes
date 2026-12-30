@@ -157,6 +157,18 @@ sqrt(2) * pi
 
 The total is `=total` €, or `=round(total / qty, 2)` € each.
 
+A table's cells can use each other: `B1` is the second column of the first row under the header, `B1:B3` a range, `above` the numbers above.
+
+| Day      |                   Km | Of the trip [decimals: 1] |
+| -------- | -------------------: | ------------------------: |
+| Friday   |                   12 |      `=B1 / trip * 100` % |
+| Saturday |                   31 |      `=B2 / trip * 100` % |
+| Sunday   |                   18 |      `=B3 / trip * 100` % |
+| Total    | `=trip = sum(above)` |                           |
+| Longest  |        `=max(B1:B3)` |                           |
+
+The trip was `=trip` km, `=round(trip / 3, 1)` km a day.
+
 ## HTML
 
 A few tags work: press <kbd>Ctrl</kbd>+<kbd>K</kbd> to search. Water is H<sub>2</sub>O, the bed is 6 m<sup>2</sup>.
