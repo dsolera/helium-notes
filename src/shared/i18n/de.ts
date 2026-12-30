@@ -1177,6 +1177,7 @@ const de: Translation = {
   "widgets.queryWidget": "Abfrage-Widget",
   "widgets.mapWidget": "Karten-Widget",
   "widgets.mapOff": "Karten sind aus. Schalte das Karten-Widget in den {settings} ein, um diese Orte auf einer Karte zu sehen.",
+  "widgets.mapOffDemo": "Karten sind in dieser Demo aus: Eingeschaltet zeigen sie diese Orte.",
   "widgets.mapOffline": "Die Karte braucht eine Verbindung.",
   "widgets.mapOf": { one: "Karte mit {count} Ort", other: "Karte mit {count} Orten" },
   "widgets.noPlaces": "Keine Orte gefunden.",

@@ -40,6 +40,7 @@ import { isOpen } from "../shared/task-state";
 import { setTask } from "../shared/tasks";
 import { localDate } from "../shared/values";
 import { drawList, type ListViewOptions } from "./list-view";
+import { isDemo } from "./demo";
 import { settingUrl } from "./settings-index";
 import { knownMapSource, mapSource } from "./maps";
 import type { MapSource, Place } from "../shared/location";
@@ -388,6 +389,8 @@ function drawPlaces(el: HTMLElement, w: MapWidget, options: WidgetOptions, title
   };
   const draw = (source: MapSource | null) => {
     if (!source) {
+      // A demo's visitors cannot change its settings.
+      if (isDemo()) return listOnly(t("widgets.mapOffDemo"));
       return listOnly(...tNodes("widgets.mapOff", { settings: h("a", { href: settingUrl("map-widget.enabled"), "data-nav": true }, t("menu.settings")) }));
     }
     if (!navigator.onLine) return noConnection();

@@ -1182,6 +1182,7 @@ const en = {
   "widgets.queryWidget": "Query widget",
   "widgets.mapWidget": "Map widget",
   "widgets.mapOff": "Maps are off. Turn on the map widget in {settings} to see these places on a map.",
+  "widgets.mapOffDemo": "Maps are off in this demo: with them on, these places show on a map.",
   "widgets.mapOffline": "The map needs a connection.",
   "widgets.mapOf": { one: "Map with {count} place", other: "Map with {count} places" },
   "widgets.noPlaces": "No places found.",

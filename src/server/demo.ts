@@ -95,13 +95,13 @@ export function moveSampleDates(text: string, today: string): string {
 
 /**
  * What HELIUM_DEMO writes into config.yaml besides `demo.enabled`, where the file does not set
- * them already: what the samples show (the journal, diagrams, math, a map).
+ * them already: what the samples show (the journal, diagrams, math). Not the
+ * map widget, which would have visitors' browsers ask another site for its images: its sample lists the places.
  */
 export const DEMO_SETTINGS: Partial<ConfigValues> = {
   "journal.folder": "Journal",
   "mermaid.enabled": true,
   "math.enabled": true,
-  "map-widget.enabled": true,
 };
 
 /**

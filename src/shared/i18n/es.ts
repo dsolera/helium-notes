@@ -1177,6 +1177,7 @@ const es: Translation = {
   "widgets.queryWidget": "Widget de consulta",
   "widgets.mapWidget": "Widget de mapa",
   "widgets.mapOff": "Los mapas están desactivados. Activa el widget de mapa en los {settings} para ver estos lugares en un mapa.",
+  "widgets.mapOffDemo": "Los mapas están desactivados en esta demo: activados, muestran estos lugares.",
   "widgets.mapOffline": "El mapa necesita conexión.",
   "widgets.mapOf": { one: "Mapa con {count} lugar", many: "Mapa con {count} de lugares", other: "Mapa con {count} lugares" },
   "widgets.noPlaces": "No se encontraron lugares.",
