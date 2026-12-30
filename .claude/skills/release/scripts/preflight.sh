@@ -50,7 +50,7 @@ if [ -n "$last" ]; then
 fi
 
 echo
-echo "Images deleted by this release: $(sed -n 's/^ *semver-pattern: *"\(.*\)"$/\1/p' .github/workflows/image.yml)"
+echo "Images deleted by this release: those before $(sed -n 's/^ *RETIRE_BELOW: *"\(.*\)"$/\1/p' .github/workflows/cleanup.yml)"
 
 echo
 if [ "${#problems[@]}" -gt 0 ]; then

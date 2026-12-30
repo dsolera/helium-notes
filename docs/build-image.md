@@ -4,11 +4,13 @@ The image that runs in production is built on GitHub for each release ([Releases
 
 ## Releases
 
-Pushing a tag named after the version in `package.json` builds the image on GitHub ([.github/workflows/image.yml](../.github/workflows/image.yml)), for both linux/amd64 and linux/arm64 under the same tags, and pushes it to the GitHub Container Registry as `ghcr.io/dsolera/helium-notes:<version>` and `:latest`. A tag that does not match the version fails the build. It can also be started by hand from the repository's Actions tab.
+Pushing a tag named after the version in `package.json` builds the image on GitHub ([.github/workflows/image.yml](../.github/workflows/image.yml)), for both linux/amd64 and linux/arm64 under the same tags, and pushes it to the GitHub Container Registry as `ghcr.io/dsolera/helium-notes:<version>` and `:latest`. Each platform's part is tagged too, `<version>-amd64` and `<version>-arm64`, which mostly keeps the package's page readable: the plain version is the one to pull. The build attestations Docker adds by default are off (`provenance: false`), as they show there as untagged versions of an unknown platform. A tag that does not match the version fails the build. It can also be started by hand from the repository's Actions tab.
 
 Once the image is pushed, the workflow makes a GitHub release for the tag, titled with it, and announces it in the repository's Discussions, under Announcements, with the same text (`scripts/release-notes.sh`): the summary in the tag's message, the image's name, then one line per commit since the previous tag. A tag without a message (a lightweight one) gets no summary. If the announcement cannot be made, the release is made without it, and the workflow shows a warning. Started by hand on a tag (**Use workflow from** set to the tag), it makes the release for a tag pushed before; a tag that already has a release is left alone. Started on a branch, it builds the image only.
 
-Old images are deleted at each release: those in the workflow's `semver-pattern` (now `<0.139.0`), with the [Delete old packages](https://github.com/marketplace/actions/delete-old-packages) action. Their git tags and GitHub releases stay, but the images can no longer be pulled. Raise the pattern to retire more.
+Old images are deleted at each release: those before `RETIRE_BELOW` (now 0.139.0) in [.github/workflows/cleanup.yml](../.github/workflows/cleanup.yml), by `scripts/prune-images.sh`. Their git tags and GitHub releases stay, but the images can no longer be pulled. Raise it to retire more. Untagged versions that no remaining image uses go too, once a day old. Never delete untagged ones by hand from the package's page: those of images released before the tags per platform are parts of them, and pulling the image fails without them.
+
+The cleanup can also be run by hand, from the Actions tab (**Clean Up Images**): it only lists what it would delete, unless **Dry run** is unticked.
 
 ```sh
 scripts/release-notes.sh v0.153.0 summary.md     # preview the notes, with the summary in that file
@@ -19,7 +21,7 @@ git tag -a v0.153.0 --cleanup=whitespace -F summary.md && git push origin v0.153
 
 With Claude Code, the `release` skill ([.claude/skills/release/SKILL.md](../.claude/skills/release/SKILL.md)) does it when asked for a release: it checks that the version is ready, runs the tests, writes the summary and asks to confirm it, pushes `main` and the tag, waits until the image and the GitHub release are out, redeploys the public demo, which runs on Render (`scripts/deploy-demo.sh`, its settings in `.env.demo`, not committed), and sends a notification when all is done, or if the build fails.
 
-The demo's service on Render must reference the image as `ghcr.io/dsolera/helium-notes:latest`, not a version: once that version's image is deleted from the registry (`semver-pattern`), Render refuses every deploy (HTTP 400), those of newer versions too. To repair it, set the image to `latest` in the service's settings and deploy again.
+The demo's service on Render must reference the image as `ghcr.io/dsolera/helium-notes:latest`, not a version: once that version's image is deleted from the registry (`RETIRE_BELOW`), Render refuses every deploy (HTTP 400), those of newer versions too. To repair it, set the image to `latest` in the service's settings and deploy again.
 
 The package is public, so pulling it needs no login. Were it made private (in its settings on GitHub), each host would log in once with a personal access token that has the `read:packages` scope: `docker login ghcr.io -u dsolera`.
 

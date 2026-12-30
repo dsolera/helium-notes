@@ -1,0 +1,35 @@
+# Deletes old images, and what they leave behind untagged, from the GitHub
+# Container Registry: scripts/prune-images.sh. Run at each release, once its
+# image is pushed (image.yml), or by hand from the Actions tab, where it only
+# lists what it would delete unless "Dry run" is unticked.
+# Raise RETIRE_BELOW to retire more images; their git tags and GitHub releases stay.
+name: Clean Up Images
+
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: "Dry run: only list what would be deleted"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Delete old images
+        env:
+          RETIRE_BELOW: "0.139.0"
+          OWNER: ${{ github.repository_owner }}
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry-run && '--dry-run' || '' }}
+        run: scripts/prune-images.sh ${DRY_RUN:+"$DRY_RUN"}

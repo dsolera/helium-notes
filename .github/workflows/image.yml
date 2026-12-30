@@ -56,8 +56,27 @@ jobs:
             ${{ steps.version.outputs.image }}:${{ steps.version.outputs.version }}
             ${{ steps.version.outputs.image }}:latest
           push: true
+          # No attestations: they are two more manifests per version, untagged, of
+          # "unknown" platform on the package's page.
+          provenance: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Each platform's manifest gets a tag of its own (0.139.0-amd64), so that
+      # the package's page has none untagged. The same manifest, not a copy:
+      # --prefer-index=false, as it would be wrapped in an index otherwise. The
+      # image is out by now: without these tags it works all the same.
+      - name: Tag each platform
+        continue-on-error: true
+        env:
+          IMAGE: ${{ steps.version.outputs.image }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          docker buildx imagetools inspect --raw "$IMAGE:$VERSION" > index.json
+          for arch in amd64 arm64; do
+            digest="$(jq -er --arg arch "$arch" '.manifests[] | select(.platform.architecture == $arch) | .digest' index.json)"
+            docker buildx imagetools create --prefer-index=false --tag "$IMAGE:$VERSION-$arch" "$IMAGE@$digest"
+          done
 
   # A GitHub release for the tag, once its image is pushed, announced in
   # Discussions (Announcements) with the same text, scripts/release-notes.sh: the
@@ -95,21 +114,12 @@ jobs:
             gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || create
           fi
 
-  # Old images are deleted from the registry once a new one is pushed: those in
-  # semver-pattern. Raise it to retire more; their git tags and GitHub releases
-  # stay. The action sees tagged images only: the untagged per-platform manifests
-  # of a deleted one stay behind, out of use.
+  # Old images are deleted from the registry once a new one is pushed: which
+  # ones is set in cleanup.yml.
   cleanup:
     needs: build
     if: github.ref_type == 'tag'
-    runs-on: ubuntu-latest
     permissions:
+      contents: read
       packages: write
-    steps:
-      - uses: SmartsquareGmbH/delete-old-packages@78421c4341be2a20cc4766902b4dc2925efa5117 # v1.0.0
-        with:
-          user: ${{ github.repository_owner }}
-          type: container
-          names: helium-notes
-          semver-pattern: "<0.139.0"
-          keep: 0
+    uses: ./.github/workflows/cleanup.yml
