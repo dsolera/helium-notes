@@ -24,6 +24,8 @@ One person, one container, one data folder.
 * **It works offline, on your phone.** Install it from the browser: every note is kept on the device, to read, edit and create without a connection. Changes are saved to the server when it is back.
 * **AI agents can help, if you let them.** The built-in [MCP server](docs/mcp.md) lets Claude and other MCP clients search, read and write your notes. It is off until you turn it on, access can be read only, and every change an agent makes is in the note's history.
 
+How it came about, and where it is going: [Why Helium Notes?](https://github.com/dsolera/helium-notes/discussions/4), in the discussions.
+
 ## What it does
 
 * **Writing:** an editor with a formatting toolbar above a phone's keyboard.
