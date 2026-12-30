@@ -59,7 +59,7 @@ function lead(...children: (Node | string)[]): HTMLParagraphElement {
 }
 
 /** The full reference, on GitHub: a page per topic, in English whatever the interface's language. */
-const MANUAL_URL = "https://github.com/dsolera/helium-notes/tree/main/docs/manual";
+const MANUAL_URL = "https://github.com/dsolera/helium-notes/blob/main/docs/manual/README.md";
 
 const code = (text: string) => h("code", {}, text);
 
