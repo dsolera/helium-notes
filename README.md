@@ -1,6 +1,8 @@
 # Helium Notes
 
-A personal, mobile-first note-taking app that stores notes as plain Markdown files: one person, one container, one data folder.
+Notes that stay out of your way: open the app, read, tick, write, done. Self-hosted, made for the phone first, and kept as plain Markdown files.
+
+One person, one container, one data folder.
 
 <p>
   <img src="docs/images/dashboard-desktop.png" width="73%" alt="On a computer, in the light theme: a dashboard note, with tasks and notes listed by its widgets">
@@ -9,18 +11,31 @@ A personal, mobile-first note-taking app that stores notes as plain Markdown fil
 
 **[Try the demo](https://demo.helium-notes.com)**: no account needed. Anyone can edit its notes, and they are reset regularly, so write nothing private there. It can take a minute to start.
 
-The notes stay ordinary files that any other editor can open; Helium Notes adds, on top of them:
+**[Run it](#run-helium-notes)** with one `docker run` command, on amd64 or arm64 (a Raspberry Pi, for example).
 
-* view mode by default, and an editor that saves as you type, with a formatting toolbar above a phone's keyboard;
-* links between notes (`[[Note]]`) that follow renames and moves, backlinks, and files by name (`![[photo.jpg]]`);
-* tags, attributes (`[status: active]`), tasks with due dates that can repeat;
-* full-text search, and widgets that put a search's results or the tags inside a note;
-* icons from Font Awesome Free in the text (`icon:car`), suggested as you type;
-* Mermaid diagrams, if turned on, which AI agents can draw into notes too;
-* QR codes drawn from a block of text: an address, a Wi-Fi network;
-* math, if turned on: LaTeX formulas typeset, and calculations worked out line by line;
-* a daily journal, templates, an attachment manager;
-* an installable app that keeps every note on the device: it opens offline, and reads, edits and creates notes and changes their lists without a connection, and receives what other apps share on Android.
+## Why Helium Notes
+
+* **It stays out of your way.** Notes open ready to read, not to edit by accident. Tick a task, or add to a checklist and reorder it, without opening the editor. When you do write, it saves as you type. Home, search, a new note and today's journal are always one tap away, at the bottom of a phone's screen.
+* **Nothing to assemble.** Tasks, journal, templates, search and widgets are built in and work together. There are no plugins to choose, update or fix.
+* **It works offline, on your phone.** Install it from the browser: every note is kept on the device, to read, edit and create without a connection. Changes are saved to the server when it is back.
+* **AI agents can help, if you let them.** The built-in [MCP server](docs/mcp.md) lets Claude and other MCP clients search, read and write your notes. It is off until you turn it on, access can be read only, and every change an agent makes is in the note's history.
+
+## What it does
+
+* **Writing:** an editor with a formatting toolbar above a phone's keyboard.
+* **Links:** `[[Note]]` links that follow renames and moves, backlinks, and files by name (`![[photo.jpg]]`).
+* **Organizing:** tags, attributes (`[status: active]`), and tasks with due dates that can repeat.
+* **Finding:** full-text search, and widgets that put a search's results, the tags or, if turned on, a map inside a note.
+* **Every day:** a daily journal, templates, and an attachment manager.
+* **Drawing and math:** icons (`icon:car`), QR codes and, if turned on, Mermaid diagrams, LaTeX formulas and calculations worked out line by line.
+* **Sharing:** [folders shared](docs/manual/sharing.md) with other people's Helium Notes, on the same server or another.
+* **Connecting:** a [REST API](docs/api.md) for scripts and phone shortcuts, and Android's share sheet.
+
+## Is it for you?
+
+It fits if you want your own notes, on your own server, at hand on every device, with the features built in.
+
+Each person runs their own Helium Notes: one instance has one user. In a shared folder, changes reach the others shortly after they are saved, usually within a minute, and edits to different lines of a note are merged; you do not see each other typing. Offline, notes are found by name: full-text search needs the server.
 
 ## Documentation
 
