@@ -155,6 +155,9 @@ describe("changes to a checklist", () => {
     const long = "word ".repeat(200).trim();
     expect(content(`[list: checklist]\n* [ ] ${long}`, { op: "edit", item: 0, text: long, newText: long.replace("word", "Word") })).toBe(`[list: checklist]\n* [ ] ${long.replace("word", "Word")}`);
     expect(readListOp({ op: "edit", item: 0, text: "Milk", newText: "  " })).toBeNull();
+    // Invisible spaces go too, at the ends only; one alone is no text.
+    expect(content(NOTE, { op: "edit", item: 0, text: "Milk", newText: "\u200b Oat\u200bmilk \u2060" })).toBe(NOTE.replace("- [ ] Milk", "- [ ] Oat\u200bmilk"));
+    expect(readListOp({ op: "add", text: "\u200b\u00a0 " })).toBeNull();
   });
 
   test("a note without a final line break, CRLF", () => {

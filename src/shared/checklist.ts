@@ -135,9 +135,12 @@ export function parseItemLine(line: string): ListItem {
   return m ? { text: m[5]!, checked: isTicked(m[4]) } : { text: "", checked: false };
 }
 
-/** An item's text as added: one line, spaces collapsed, trimmed, cut to `max` characters. */
+/** Spaces at either end, with the invisible ones (zero-width space, word joiner) keyboards and pasted text leave. */
+const ENDS = /^[\s\u200b\u2060]+|[\s\u200b\u2060]+$/g;
+
+/** An item's text as added: one line, spaces collapsed, trimmed (ENDS), cut to `max` characters. */
 export function cleanItemText(text: string, max = MAX_ITEM_LENGTH): string {
-  return text.replace(/\s+/g, " ").trim().slice(0, max).trim();
+  return text.replace(/\s+/g, " ").replace(ENDS, "").slice(0, max).replace(ENDS, "");
 }
 
 /**
