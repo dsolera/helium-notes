@@ -19,6 +19,9 @@ export function checklistValueAt(state: EditorState, pos: number): DueValue | nu
   return CHECKLIST.startsWith(first) ? value : null;
 }
 
+/** An option without its number: `fold done 3` is the option suggested as `fold done 5`. */
+const anyNumber = (option: string) => option.replace(/\d+$/, "#");
+
 export function checklistCompletion(context: CompletionContext): CompletionResult | null {
   const { state, pos } = context;
   const value = checklistValueAt(state, pos);
@@ -34,9 +37,9 @@ export function checklistCompletion(context: CompletionContext): CompletionResul
   if (pos < from) return null;
   const to = Math.max(from, value.from + start + part.trimEnd().length);
   const typed = state.sliceDoc(from, Math.max(from, pos)).toLowerCase();
-  const others = text.split(",").map((p) => p.trim().toLowerCase());
+  const others = text.split(",").map((p) => anyNumber(p.trim().toLowerCase()));
   const whole = part.trim().toLowerCase();
-  const offered = start === 0 ? [{ value: CHECKLIST, help: () => t("list.marker") }] : CHECKLIST_OPTIONS.filter((o) => !others.includes(o.value));
+  const offered = start === 0 ? [{ value: CHECKLIST, help: () => t("list.marker") }] : CHECKLIST_OPTIONS.filter((o) => !others.includes(anyNumber(o.value)));
   // A word already whole offers nothing, unless asked for.
   if (!context.explicit && (whole === CHECKLIST || CHECKLIST_OPTIONS.some((o) => o.value === whole))) return null;
   const options = offered
@@ -50,7 +53,11 @@ export function checklistCompletion(context: CompletionContext): CompletionResul
         // `[list:` or a comma typed without a space gets it; a marker left open is closed.
         const space = /[:,]/.test(view.state.sliceDoc(a - 1, a)) ? " " : "";
         const insert = space + o.value + (value.closed ? "" : "]");
-        view.dispatch({ changes: { from: a, to: b, insert }, selection: { anchor: a + insert.length }, scrollIntoView: true, userEvent: "input.complete" });
+        // A number is left selected, to type another over it.
+        const number = /\d+$/.exec(o.value)?.[0].length ?? 0;
+        const end = a + space.length + o.value.length;
+        const selection = number ? { anchor: end - number, head: end } : { anchor: a + insert.length };
+        view.dispatch({ changes: { from: a, to: b, insert }, selection, scrollIntoView: true, userEvent: "input.complete" });
       },
     }));
   return options.length ? { from, to, options, filter: false } : null;

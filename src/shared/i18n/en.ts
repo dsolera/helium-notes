@@ -1305,6 +1305,7 @@ const en = {
   "list.removedItems": { one: "Removed {count} item", other: "Removed {count} items" },
   "list.optionShowDone": "ticked items always shown, not folded under their count from {count}",
   "list.optionHideDone": "ticked items only counted",
+  "list.optionFoldDone": "ticked items folded under their count from {count}, or any other number, instead of {standard}",
   "list.optionByName": "items by name, not as written",
   "list.optionNoAdding": "no field to add items",
   "list.optionUnknown": "“{option}” is not an option of a checklist: use {options}.",

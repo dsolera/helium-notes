@@ -16,7 +16,7 @@ import { t } from "../shared/i18n";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { showToast } from "./toast";
-import { cleanItemText, DONE_FOLD_MIN, MAX_ITEM_LENGTH, parseChecklistOptions, plainItemText, shownOrder, type ListItem, type ListOp, type ListOpResult } from "../shared/checklist";
+import { cleanItemText, MAX_ITEM_LENGTH, parseChecklistOptions, plainItemText, shownOrder, type ListItem, type ListOp, type ListOpResult } from "../shared/checklist";
 import { localDate } from "../shared/values";
 import { listOpsWaiting } from "./list-outbox";
 
@@ -167,7 +167,7 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
       );
     const list = () => h("ul", { class: "widget-list list-items" }, ...done.map(row));
     if (settings.done === "hide") tail.push(h("div", { class: "list-done-row" }, h("span", { class: "list-count" }, count), actions));
-    else if (settings.done === "show" || done.length < DONE_FOLD_MIN) tail.push(list(), ...(actions ? [h("div", { class: "list-done-row" }, actions)] : []));
+    else if (settings.done === "show" || done.length < settings.foldFrom) tail.push(list(), ...(actions ? [h("div", { class: "list-done-row" }, actions)] : []));
     else {
       const fold = h("details", { class: "list-fold", open: openFolds.has(foldKey) }, h("summary", { class: "fold-row" }, h("span", {}, count), foldChevron()), list(), ...(actions ? [h("div", { class: "list-done-row" }, actions)] : []));
       fold.addEventListener("toggle", () => (fold.open ? openFolds.add(foldKey) : openFolds.delete(foldKey)));

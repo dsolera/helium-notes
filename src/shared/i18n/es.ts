@@ -1300,6 +1300,7 @@ const es: Translation = {
   "list.removedItems": { one: "{count} elemento quitado", many: "{count} de elementos quitados", other: "{count} elementos quitados" },
   "list.optionShowDone": "elementos marcados siempre visibles, en vez de plegarse cuando son {count} o más",
   "list.optionHideDone": "de los elementos marcados, solo su número",
+  "list.optionFoldDone": "elementos marcados plegados cuando son {count} o más (o cualquier otro número), en vez de {standard}",
   "list.optionByName": "elementos por nombre, no como están escritos",
   "list.optionNoAdding": "sin campo para añadir elementos",
   "list.optionUnknown": "«{option}» no es una opción de una lista para marcar: usa {options}.",

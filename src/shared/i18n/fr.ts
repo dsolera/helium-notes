@@ -1300,6 +1300,7 @@ const fr: Translation = {
   "list.removedItems": { one: "{count} élément retiré", many: "{count} d'éléments retirés", other: "{count} éléments retirés" },
   "list.optionShowDone": "éléments cochés toujours affichés, pas repliés sous leur nombre à partir de {count}",
   "list.optionHideDone": "éléments cochés seulement comptés",
+  "list.optionFoldDone": "éléments cochés repliés sous leur nombre à partir de {count}, ou de tout autre nombre, au lieu de {standard}",
   "list.optionByName": "éléments par nom, et non dans l'ordre où ils sont écrits",
   "list.optionNoAdding": "pas de champ pour ajouter des éléments",
   "list.optionUnknown": "« {option} » n'est pas une option d'une liste à cocher : utilisez {options}.",

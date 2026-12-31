@@ -1299,6 +1299,7 @@ const it: Translation = {
   "list.removedItems": { one: "Rimossa {count} voce", many: "Rimosse {count} di voci", other: "Rimosse {count} voci" },
   "list.optionShowDone": "voci spuntate sempre mostrate, non ripiegate quando sono {count} o più",
   "list.optionHideDone": "voci spuntate solo contate",
+  "list.optionFoldDone": "voci spuntate ripiegate quando sono {count} o più (o un altro numero), invece di {standard}",
   "list.optionByName": "voci per nome, non come scritte",
   "list.optionNoAdding": "nessun campo per aggiungere voci",
   "list.optionUnknown": "«{option}» non è un'opzione di una lista da spuntare: usa {options}.",

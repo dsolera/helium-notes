@@ -1300,6 +1300,7 @@ const de: Translation = {
   "list.removedItems": { one: "{count} Eintrag entfernt", other: "{count} Einträge entfernt" },
   "list.optionShowDone": "abgehakte Einträge immer angezeigt, nicht ab {count} unter ihrer Anzahl eingeklappt",
   "list.optionHideDone": "abgehakte Einträge nur gezählt",
+  "list.optionFoldDone": "abgehakte Einträge ab {count} (oder einer anderen Zahl) statt ab {standard} unter ihrer Anzahl eingeklappt",
   "list.optionByName": "Einträge nach Name, nicht wie geschrieben",
   "list.optionNoAdding": "kein Feld zum Hinzufügen von Einträgen",
   "list.optionUnknown": "„{option}“ ist keine Option einer Checkliste: Verwende {options}.",

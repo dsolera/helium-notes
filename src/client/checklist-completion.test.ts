@@ -58,8 +58,11 @@ describe("suggestions in the marker", () => {
     expect(offered("## Food [list:|")).toEqual(["checklist"]);
     expect(offered("## Food [list: che|]")).toEqual(["checklist"]);
     expect(offered("## Food [list: checklist|]")).toBe(null);
-    expect(offered("## Food [list: checklist, |]")).toEqual(["show done", "hide done", "by name", "no adding"]);
-    expect(offered("## Food [list: checklist, by name, |]")).toEqual(["show done", "hide done", "no adding"]);
+    expect(offered("## Food [list: checklist, |]")).toEqual(["show done", "hide done", "fold done 5", "by name", "no adding"]);
+    expect(offered("## Food [list: checklist, by name, |]")).toEqual(["show done", "hide done", "fold done 5", "no adding"]);
+    expect(offered("## Food [list: checklist, fold done 3, |]")).toEqual(["show done", "hide done", "by name", "no adding"]);
+    expect(offered("## Food [list: checklist, fold done|]")).toEqual(["fold done 5"]);
+    expect(offered("## Food [list: checklist, fold done 3|]")).toBe(null);
     expect(offered("## Food [list: checklist, h|")).toEqual(["hide done"]);
   });
 

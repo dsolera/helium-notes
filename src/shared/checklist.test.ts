@@ -53,12 +53,22 @@ describe("where a checklist is", () => {
   });
 
   test("options, or what is wrong with them", () => {
-    expect(parseChecklistOptions("checklist")).toEqual({ settings: { done: "fold", add: true, sort: null }, error: null });
-    expect(parseChecklistOptions("checklist, Hide  done, by name,no adding")).toEqual({ settings: { done: "hide", add: false, sort: "name" }, error: null });
+    expect(parseChecklistOptions("checklist")).toEqual({ settings: { done: "fold", foldFrom: 2, add: true, sort: null }, error: null });
+    expect(parseChecklistOptions("checklist, Hide  done, by name,no adding")).toEqual({ settings: { done: "hide", foldFrom: 2, add: false, sort: "name" }, error: null });
     expect(parseChecklistOptions("checklist, show done, later")).toEqual({
-      settings: { done: "show", add: true, sort: null },
-      error: "“later” is not an option of a checklist: use show done, hide done, by name or no adding.",
+      settings: { done: "show", foldFrom: 2, add: true, sort: null },
+      error: "“later” is not an option of a checklist: use show done, hide done, fold done 5, by name or no adding.",
     });
+  });
+
+  test("the number of ticked items that folds them", () => {
+    expect(parseChecklistOptions("checklist, Fold  done 12, by name")).toEqual({ settings: { done: "fold", foldFrom: 12, add: true, sort: "name" }, error: null });
+    expect(parseChecklistOptions("checklist, fold done 1").settings.foldFrom).toBe(1);
+    for (const wrong of ["fold done", "fold done 0", "fold done -1", "fold done 2.5", "fold done x"]) {
+      const { settings, error } = parseChecklistOptions(`checklist, ${wrong}`);
+      expect(settings).toMatchObject({ done: "fold", foldFrom: 2 });
+      expect(error).toStartWith(`“${wrong}” is not an option`);
+    }
   });
 
   test("an item's first line", () => {

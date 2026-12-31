@@ -69,10 +69,12 @@ export type Checklist = {
 /** How a checklist is shown, from its marker's options. */
 export interface ChecklistSettings {
   /**
-   * Ticked items, always after the open ones: `fold` under their count from DONE_FOLD_MIN,
-   * `show` all of them, `hide` only their count.
+   * Ticked items, always after the open ones: `fold` under their count from `foldFrom` of
+   * them, `show` all of them, `hide` only their count.
    */
   done: "fold" | "show" | "hide";
+  /** With `fold`, how many ticked items it takes. */
+  foldFrom: number;
   /** Whether it has a field to add items. */
   add: boolean;
   /** `name`: each group by its text; null as written, so a list can follow a shop's aisles. */
@@ -84,13 +86,16 @@ export const CHECKLIST_ATTRIBUTE = "list";
 export const CHECKLIST = "checklist";
 export const CHECKLIST_MARKER = `[${CHECKLIST_ATTRIBUTE}: ${CHECKLIST}]`;
 
-/** From this many ticked items, a checklist folds them under their count. */
-export const DONE_FOLD_MIN = 5;
+/** From this many ticked items, a checklist folds them under their count, unless `fold done N` says another number. */
+export const DONE_FOLD_MIN = 2;
+/** The number `fold done` is shown and suggested with. */
+const FOLD_EXAMPLE = 5;
 
 /** The options after `checklist`, as written (never translated), and what each does, for Help and the editor's suggestions. */
 export const CHECKLIST_OPTIONS: readonly { value: string; help: () => string }[] = [
   { value: "show done", help: () => t("list.optionShowDone", { count: DONE_FOLD_MIN }) },
   { value: "hide done", help: () => t("list.optionHideDone") },
+  { value: `fold done ${FOLD_EXAMPLE}`, help: () => t("list.optionFoldDone", { count: FOLD_EXAMPLE, standard: DONE_FOLD_MIN }) },
   { value: "by name", help: () => t("list.optionByName") },
   { value: "no adding", help: () => t("list.optionNoAdding") },
 ];
@@ -108,11 +113,15 @@ export const MARKER_PATTERN = /[ \t]*\[list:[ \t]*checklist[ \t]*(?:,[^\]\n]*)?\
 
 /** A checklist's settings from its marker's value (`checklist, by name`), and what is wrong with it, if anything. */
 export function parseChecklistOptions(value: string): { settings: ChecklistSettings; error: string | null } {
-  const settings: ChecklistSettings = { done: "fold", add: true, sort: null };
+  const settings: ChecklistSettings = { done: "fold", foldFrom: DONE_FOLD_MIN, add: true, sort: null };
   let error: string | null = null;
   for (const part of value.split(",").slice(1)) {
     const option = part.trim().toLowerCase().replace(/\s+/g, " ");
-    if (option === "show done") settings.done = "show";
+    const foldFrom = Number(/^fold done (\d+)$/.exec(option)?.[1] ?? 0);
+    if (foldFrom > 0) {
+      settings.done = "fold";
+      settings.foldFrom = foldFrom;
+    } else if (option === "show done") settings.done = "show";
     else if (option === "hide done") settings.done = "hide";
     else if (option === "by name") settings.sort = "name";
     else if (option === "no adding") settings.add = false;
