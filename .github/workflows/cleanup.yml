@@ -28,7 +28,7 @@ jobs:
 
       - name: Delete old images
         env:
-          RETIRE_BELOW: "0.139.0"
+          RETIRE_BELOW: "0.158.1"
           OWNER: ${{ github.repository_owner }}
           GH_TOKEN: ${{ github.token }}
           DRY_RUN: ${{ inputs.dry-run && '--dry-run' || '' }}
