@@ -319,6 +319,40 @@ describe("embeds, ![[file]]", () => {
   });
 });
 
+describe("videos of other sites", () => {
+  const withLines = createRenderer();
+  const env = { path: "Garden plan", notes: NOTES, files: [], embeddedIn: ["Garden plan"] };
+  const YT = "https://www.youtube.com/watch?v=aB3_-xYz901";
+
+  test("alone on its line: a card, with nothing that loads from the site", () => {
+    const html = withLines(`Above\n![Pruning <b> tomatoes|400](${YT}&t=90)\nBelow`, env);
+    expect(html).toContain('<div class="video-embed" data-line="1"><button type="button" class="video-embed-play" aria-label="Play “Pruning &lt;b&gt; tomatoes” from YouTube">');
+    expect(html).toContain('<span class="video-embed-title">Pruning &lt;b&gt; tomatoes</span>');
+    expect(html).toContain(`<a href="${YT}&amp;t=90s" target="_blank" rel="noopener noreferrer" class="video-embed-open">Open on YouTube</a></div>`);
+    expect(html).toContain("Above</p>");
+    expect(html).toContain("Below</p>");
+    expect(html).not.toMatch(/<iframe|<img|\bsrc=/);
+    expect(withLines("![](https://vimeo.com/76979871)", env)).toContain(">Vimeo video</span>");
+    expect(withLines(`* ![In 2024](${YT})`, env)).toContain(">In 2024</span>");
+    // As deep as notes are embedded, videos still show.
+    expect(withLines(`![T](${YT})`, { ...env, embeddedIn: ["A", "B", "C", "Garden plan"] })).toContain("video-embed");
+  });
+
+  test("a link beside other text, in a table and in an earlier version; never an image", () => {
+    const link = `<a href="${YT}" target="_blank" rel="noopener noreferrer">T</a>`;
+    expect(withLines(`See ![T](${YT})`, env)).toContain(`See ${link}`);
+    expect(withLines(`| a |\n| --- |\n| ![T](${YT}) |`, env)).toContain(link);
+    expect(withLines(`![T](${YT})`, { ...env, embeddedIn: undefined })).toContain(link);
+    expect(withLines(`[![T](${YT})](https://a.b)`, env)).toContain('<a href="https://a.b" target="_blank" rel="noopener noreferrer">T</a>');
+    expect(withLines(`[T](${YT})`, env)).not.toContain("video-embed");
+  });
+
+  test("other sites, and HTML frames, are not", () => {
+    expect(withLines("![T](https://example.com/watch?v=aB3_-xYz901)", env)).toContain('<img src="https://example.com/');
+    expect(withLines('<iframe src="https://www.youtube.com/embed/aB3_-xYz901"></iframe>', env)).not.toContain("<iframe");
+  });
+});
+
 describe("note embedding, ![[Note]]", () => {
   const withLines = createRenderer();
   const env = { path: "projects/Garden plan", notes: NOTES, files: [], embeddedIn: ["projects/Garden plan"] };

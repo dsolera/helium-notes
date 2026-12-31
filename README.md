@@ -29,7 +29,7 @@ How it came about, and where it is going: [Why Helium Notes?](https://github.com
 ## What it does
 
 * **Writing:** an editor with a formatting toolbar above a phone's keyboard.
-* **Links:** `[[Note]]` links that follow renames and moves, backlinks, and files by name (`![[photo.jpg]]`).
+* **Links:** `[[Note]]` links that follow renames and moves, backlinks, and files by name (`![[photo.jpg]]`). YouTube and Vimeo videos play in the note, and nothing is asked of those sites until you tap one.
 * **Organizing:** tags, attributes (`[status: active]`), and tasks with due dates that can repeat.
 * **Finding:** full-text search, and widgets that put a search's results, the tags or, if turned on, a map inside a note.
 * **Every day:** a daily journal, templates, and an attachment manager.

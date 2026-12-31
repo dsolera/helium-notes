@@ -69,6 +69,7 @@ const WRITING: Row[] = [
   ["[[?is:open #garden]]", "help.writing26", "help.words.link"],
   ["![[photo.jpg]]", "help.writing3", "help.words.image"],
   ["![[Note]]", "help.writing25", "help.words.embed"],
+  ["![Title](https://youtu.be/…)", "help.writing27", "help.words.video"],
   ["[[report.pdf]]", "help.writing4", "help.words.file"],
   ["#tag", "help.writing5", "help.words.tag"],
   ["[status: active]", "help.writing6", "help.words.attribute"],

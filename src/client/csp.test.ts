@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { PLAYER_ORIGINS } from "../shared/video";
 
 /** The app page's Content Security Policy, in its meta tag (index.html). */
 const html = await Bun.file(new URL("./index.html", import.meta.url)).text();
@@ -33,7 +34,9 @@ describe("the app page's Content Security Policy", () => {
     expect(directives.get("default-src")).toEqual(["'self'"]);
     expect(directives.get("object-src")).toEqual(["'none'"]);
     expect(directives.get("base-uri")).toEqual(["'none'"]);
-    expect(directives.get("frame-src")).toEqual(["'none'"]);
+    // The video players a tap loads, and nothing else (Requirements: 68).
+    expect(directives.get("frame-src")).toEqual(Object.values(PLAYER_ORIGINS));
+    expect(Object.values(PLAYER_ORIGINS)).toEqual(["https://www.youtube-nocookie.com", "https://player.vimeo.com"]);
     expect(directives.get("form-action")).toEqual(["'self'"]);
   });
 });

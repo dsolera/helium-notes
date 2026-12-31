@@ -10,6 +10,7 @@ import { checklists, type Checklist } from "../shared/checklist";
 import { isCalcFence } from "../shared/math";
 import { isQrFence } from "../shared/qr-block";
 import { dueState } from "../shared/values";
+import { parseVideo, VIDEO_SITES, watchUrl, type Video } from "../shared/video";
 import type { Token } from "markdown-it";
 import type { InlineTag } from "../shared/html-tags";
 
@@ -45,7 +46,8 @@ export interface RenderEnv {
   /**
    * The notes being shown, one in the other: the note on the page, then each one embedded down to
    * this one. With it, a note embedded alone on its line is left as a placeholder for
-   * note-embeds.ts to fill; without it (an earlier version), it is a link.
+   * note-embeds.ts to fill, and a video is a card to play it (video-embeds.ts); without it (an
+   * earlier version), they are links.
    */
   embeddedIn?: readonly string[];
 }
@@ -53,8 +55,11 @@ export interface RenderEnv {
 /** How many levels of notes embedded in one another are shown; deeper ones are links. */
 export const EMBED_DEPTH = 3;
 
-/** What a `note_embed` token carries (embedNotes): the note, the section after `#`, and its title. */
+/** What a `note_embed` token carries (embedBlocks): the note, the section after `#`, and its title. */
 type NoteEmbedMeta = { path: string; section: string; target: string; title: string };
+
+/** What a `video_embed` token carries (embedBlocks): the video and its title. */
+type VideoEmbedMeta = { video: Video; title: string };
 
 /** A link by name to a note (`[[Note]]`, or `![[Note]]` that reaches no file), marked when the note is missing. */
 function noteLink(md: ReturnType<typeof createParser>, target: string, text: string, path: string, notes: readonly string[]): string {
@@ -69,6 +74,8 @@ function noteLink(md: ReturnType<typeof createParser>, target: string, text: str
   const title = link.exists ? "" : ` title="${e(t("note.missingLink", { name: link.path }))}"`;
   return `<a href="${e(noteUrl(link.path) + hash)}" class="${cls}" data-nav${title}>${e(text)}</a>`;
 }
+
+const PLAY_MARK = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a.5.5 0 0 0 .77.42l10-6.5a.5.5 0 0 0 0-.84l-10-6.5A.5.5 0 0 0 8 5.5z"/></svg>';
 
 const SEARCH_MARK =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>';
@@ -132,7 +139,7 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
 
   // An embed (`![[file]]`), resolved by name among the files (links.ts): an image is shown, any
   // other file is a link to it, both through /api/file. A note's name (`![[Note]]`) is a
-  // link to the note where its text is not shown in place (embedNotes, below). A missing file is its name, dimmed, and
+  // link to the note where its text is not shown in place (embedBlocks, below). A missing file is its name, dimmed, and
   // nothing is fetched.
   md.renderer.rules.embed = (tokens, idx, _options, env) => {
     const { path, notes, files } = env as unknown as RenderEnv;
@@ -159,6 +166,20 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
     return (
       `<section class="note-embed" data-line="${token.map?.[0] ?? ""}" data-path="${e(path)}"${section ? ` data-section="${e(section)}"` : ""} aria-label="${e(title)}">` +
       `<p class="note-embed-title">${noteLink(md, target, title, from, notes)}</p></section>\n`
+    );
+  };
+
+  // A video alone on its line (Requirements: 68): a card, which asks nothing of the site until
+  // tapped (video-embeds.ts), and a link to it, its address built from the parts read.
+  md.renderer.rules.video_embed = (tokens, idx) => {
+    const token = tokens[idx]!;
+    const { video, title } = token.meta as VideoEmbedMeta;
+    const e = md.utils.escapeHtml;
+    const site = VIDEO_SITES[video.site];
+    return (
+      `<div class="video-embed" data-line="${token.map?.[0] ?? ""}">` +
+      `<button type="button" class="video-embed-play" aria-label="${e(t("video.play", { title, site }))}">${PLAY_MARK}<span class="video-embed-title">${e(title)}</span><span class="video-embed-site">${site}</span></button>` +
+      `<a href="${e(watchUrl(video))}" target="_blank" rel="noopener noreferrer" class="video-embed-open">${e(t("video.open", { site }))}</a></div>\n`
     );
   };
 
@@ -231,6 +252,14 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   const defaultImage = md.renderer.rules.image!;
   md.renderer.rules.image = (tokens, idx, options, env, self) => {
     const token = tokens[idx]!;
+    // A video beside other text: a link to it, never asked for as an image.
+    const video = parseVideo(String(token.attrGet("src") ?? ""));
+    if (video) {
+      const title = md.utils.escapeHtml(videoTitle(token, video));
+      // Inside a link (`[![…](…)](…)`), which is what a tap follows, its text alone.
+      if (token.level > 0 && insideLink(tokens, idx)) return title;
+      return `<a href="${md.utils.escapeHtml(watchUrl(video))}" target="_blank" rel="noopener noreferrer">${title}</a>`;
+    }
     const local = resolveRelative(String(token.attrGet("src") ?? ""), (env as unknown as RenderEnv).path);
     if (local !== null) token.attrSet("src", fileUrl(local));
     token.attrSet("loading", "lazy");
@@ -275,7 +304,7 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   // Only in view: the note keeps the line, and items inside a list stay as written.
   md.core.ruler.push("trailing_empty_items", (state) => dropTrailingEmptyItems(state.tokens));
 
-  md.core.ruler.push("note_embeds", (state) => embedNotes(state.tokens, state.env as unknown as RenderEnv));
+  md.core.ruler.push("note_embeds", (state) => embedBlocks(state.tokens, state.env as unknown as RenderEnv));
 
   // Every block (paragraph, heading, list item, table row, quote, code) carries the source line
   // it starts on, from 0, so a link to a line (`#L23`) can scroll to it (note-view.ts).
@@ -301,27 +330,45 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
   return (source, env) => md.render(source, { ...env });
 }
 
+/** A video's title: the text in its brackets, without the width Obsidian writes there (`|400`). */
+function videoTitle(image: Token, video: Video): string {
+  return inlineText(image.children ?? []).replace(/\|\s*\d+(?:x\d+)?$/, "").trim() || t("video.untitled", { site: VIDEO_SITES[video.site] });
+}
+
+function insideLink(tokens: readonly Token[], idx: number): boolean {
+  let open = 0;
+  for (const token of tokens.slice(0, idx)) open += token.type === "link_open" ? 1 : token.type === "link_close" ? -1 : 0;
+  return open > 0;
+}
+
 /**
- * Notes embedded alone on a line of a paragraph (`![[Note]]`, `![[Note#Heading]]`) become blocks
- * of their own (`note_embed`), the lines around them paragraphs. Not one with text beside it, one
- * already being shown around this note (a loop) or one too deep: those stay links.
+ * Notes embedded alone on a line of a paragraph (`![[Note]]`, `![[Note#Heading]]`) and videos
+ * (`![Title](https://youtu.be/…)`) become blocks of their own (`note_embed`, `video_embed`), the
+ * lines around them paragraphs. Not one with text beside it, nor a note already being shown around
+ * this one (a loop) or too deep: those stay links.
  */
-function embedNotes(tokens: Token[], env: RenderEnv): void {
+function embedBlocks(tokens: Token[], env: RenderEnv): void {
   const around = env.embeddedIn;
-  if (!around || around.length > EMBED_DEPTH) return;
-  const embedOf = (line: readonly Token[]): NoteEmbedMeta | null => {
+  if (!around) return;
+  type Block = { type: "note_embed"; tag: string; meta: NoteEmbedMeta } | { type: "video_embed"; tag: string; meta: VideoEmbedMeta };
+  const embedOf = (line: readonly Token[]): Block | null => {
     const shown = line.filter((c) => c.type !== "text" || c.content.trim());
-    if (shown.length !== 1 || shown[0]!.type !== "embed" || shown[0]!.level !== 0) return null;
+    if (shown.length !== 1 || shown[0]!.level !== 0) return null;
+    if (shown[0]!.type === "image") {
+      const video = parseVideo(String(shown[0]!.attrGet("src") ?? ""));
+      return video && { type: "video_embed", tag: "div", meta: { video, title: videoTitle(shown[0]!, video) } };
+    }
+    if (shown[0]!.type !== "embed" || around.length > EMBED_DEPTH) return null;
     const { target, alt } = shown[0]!.meta as EmbedMeta;
     const note = resolveEmbedNote(target, env.path, env.files ?? [], env.notes);
     if (!note.exists || around.includes(note.path)) return null;
     const section = wikilinkHeading(target);
     const name = note.path.slice(note.path.lastIndexOf("/") + 1);
-    return { path: note.path, section, target, title: alt || (section ? `${name} › ${section}` : name) };
+    return { type: "note_embed", tag: "section", meta: { path: note.path, section, target, title: alt || (section ? `${name} › ${section}` : name) } };
   };
   for (let i = 0; i + 2 < tokens.length; i++) {
     const [open, inline, close] = [tokens[i]!, tokens[i + 1]!, tokens[i + 2]!];
-    if (open.type !== "paragraph_open" || inline.type !== "inline" || !inline.children?.some((c) => c.type === "embed")) continue;
+    if (open.type !== "paragraph_open" || inline.type !== "inline" || !inline.children?.some((c) => c.type === "embed" || c.type === "image")) continue;
     // The paragraph's lines, split only where no mark (bold, a link, an HTML tag) is open.
     const lines: Token[][] = [[]];
     let tags = 0;
@@ -347,11 +394,11 @@ function embedNotes(tokens: Token[], env: RenderEnv): void {
       text = [];
     };
     lines.forEach((line, n) => {
-      const meta = embeds[n];
-      if (meta) {
+      const block = embeds[n];
+      if (block) {
         flush(n);
         const token: Token = Object.assign(Object.create(Object.getPrototypeOf(open) as object) as Token, open);
-        Object.assign(token, { type: "note_embed", tag: "section", nesting: 0, attrs: null, hidden: false, map: [first + n, first + n + 1], meta });
+        Object.assign(token, { ...block, nesting: 0, attrs: null, hidden: false, map: [first + n, first + n + 1] });
         out.push(token);
         return;
       }

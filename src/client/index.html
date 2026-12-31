@@ -5,7 +5,7 @@
     <!--
       The page's Content Security Policy, a second wall behind the renderer, which never inserts
       a note's HTML (src/client/markdown.ts): scripts only from the app itself, no plugins, no
-      frames, no <base>. A meta tag rather than a header: Bun serves this page from its HTML
+      <base>, no frames but the video players', loaded by a tap (src/shared/video.ts). A meta tag rather than a header: Bun serves this page from its HTML
       bundle, which takes no headers, and the service worker's kept copy carries it offline too.
       It must come before the inline script below, whose hash it allows; the second hash is the
       one Bun's development server adds. Change that script and csp.test.ts gives the new hash.
@@ -13,7 +13,7 @@
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'sha256-0DOXISfFr6NyOsrYEwCsS0Kek8+7C6YGpRAyyqv/6u0=' 'sha256-ES8VF47udzjVFFPh4RhgcgjUrADRd1Ef0GD9UagS2mY='; style-src 'self' 'unsafe-inline'; img-src * data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'"
+      content="default-src 'self'; script-src 'self' 'sha256-0DOXISfFr6NyOsrYEwCsS0Kek8+7C6YGpRAyyqv/6u0=' 'sha256-ES8VF47udzjVFFPh4RhgcgjUrADRd1Ef0GD9UagS2mY='; style-src 'self' 'unsafe-inline'; img-src * data: blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com"
     />
     <!--
       Kept out of search engines, whatever the address: this page is the login page, the public demo

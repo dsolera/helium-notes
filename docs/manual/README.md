@@ -7,7 +7,7 @@ The full reference for using Helium Notes. The **Help** dialog, at the bottom of
 * **[Writing notes](writing.md)**
   * [Notes and editing](writing.md#notes-and-editing): the editor, its toolbar, pasting, tables, renaming, printing
   * [Tags and attributes](writing.md#tags-and-attributes): `#tag`, `[status: active]`, frontmatter, places on a map
-  * [Links and images](writing.md#links-and-images): `[[Note]]`, `![[photo.jpg]]`, notes shown inside others
+  * [Links and images](writing.md#links-and-images): `[[Note]]`, `![[photo.jpg]]`, notes shown inside others, videos
   * [Attachments](writing.md#attachments): attaching files, and the attachment manager
   * [History and the bin](writing.md#history-and-the-bin): earlier versions, and restoring what was deleted
 * **[Icons, diagrams, QR codes and math](icons-diagrams-math.md)**

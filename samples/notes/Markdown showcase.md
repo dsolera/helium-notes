@@ -53,6 +53,9 @@ Tasks and ordinary items can share a list:
 * Wikilink: [[Welcome]], with display text: [[Welcome|back to the start]]
 * A link to a note by relative path: [Garden plan](Projects/Garden%20plan.md)
 * An attachment that is not an image: [seed list](Projects/Attachments/seed-list.txt)
+* A video, alone on its line, plays when tapped, and nothing is asked of its site until then:
+
+![Me at the zoo, the first video on YouTube](https://www.youtube.com/watch?v=jNQXAC9IVRw)
 
 A section of another note, shown in place, by writing it alone on its line (`![[Garden plan#To do]]`):
 

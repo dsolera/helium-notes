@@ -118,11 +118,11 @@ export function countWords(text: string): number {
 
 /**
  * The words of a rendered note, for its size in the footer: its text without query widgets'
- * results and embedded notes (other notes' words) or formulas' source.
+ * results, embedded notes (other notes' words), videos or formulas' source.
  */
 function noteWords(article: HTMLElement): number {
   const copy = article.cloneNode(true) as HTMLElement;
-  copy.querySelectorAll(".widget:not(.list-widget), .note-embed, .math-inline, .math-display").forEach((m) => m.remove());
+  copy.querySelectorAll(".widget:not(.list-widget), .note-embed, .video-embed, .math-inline, .math-display").forEach((m) => m.remove());
   return countWords(copy.textContent ?? "");
 }
 

@@ -483,6 +483,11 @@ This is the complete specification. [requirements-distilled.md](requirements-dis
     * The map never takes the page's scrolling: one finger scrolls the page and two move the map; with a mouse, dragging moves it and Ctrl+wheel zooms.
     * The places are also a list, behind a **Show all N places** button under the map, the same as the Tags widget's **Show all N tags** (27) for the tags past its limit; open, both say **Show less**. Offline, the list alone, from the last results on the device.
     * Settings: title, number of places (100, up to 500), height, where a place opens, and the columns of the list (as the query widget's, 27; the dialog's preview shows the list once they are chosen). In the Widget dialog as the other kinds (27), with Try Places in this note and Near here.
+68. **Videos of other sites:** `![Title](https://www.youtube.com/watch?v=…)`, the syntax of an image as in Obsidian, alone on its line, shows in view mode a card with the title and the site's name; tapping it plays the video in its place.
+    * **YouTube** (`youtu.be`, Shorts and live addresses too) and **Vimeo** (unlisted videos too), at the time the address says (`t=90`, `1m30s`). No other site, nor a setting to add one; `<iframe>` in a note stays text.
+    * **Loaded only by a tap:** until then nothing is asked of the site, not even a thumbnail or the title, by the page or the server. No setting, on in a demo (56) too: the tap is the consent.
+    * The player runs in a sandboxed frame of its own site, which cannot read the page nor take it elsewhere. The site sees the device's IP address and this server's address, not the note's.
+    * Under it, a link opens the video on its site. Beside other text, in a table and in an earlier version of a note (47), it is that link. Offline, tapping the card says that it is not available. Drawing the note again (ticking a task with a due date) stops a video playing.
 
 ## Technical requirements
 
