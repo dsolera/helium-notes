@@ -1,6 +1,6 @@
 ---
 name: release
-description: Publishes a new release of Helium Notes - checks that the version is ready, has its announcement confirmed by the user, tags it `v<version>`, pushes main and the tag, and follows the GitHub workflow until the image and the GitHub release are out, redeploys the public demo with it, then alerts the user. Use it when the user asks to release, publish, ship or tag a version, or to push a new image to the registry. Never on your own initiative - a finished feature or a commit is not a request to release - though a question such as "what would the next release contain?" can use its check.
+description: Publishes a new release of Helium Notes - checks that the version is ready, has its announcement confirmed by the user, tags it `v<version>`, pushes main and the tag, and follows the GitHub workflow until the image and the GitHub release are out, redeploys the public demo with it, then reports in the chat, with a notification only if something failed. Use it when the user asks to release, publish, ship or tag a version, or to push a new image to the registry. Never on your own initiative - a finished feature or a commit is not a request to release - though a question such as "what would the next release contain?" can use its check.
 ---
 
 # Release
@@ -77,25 +77,25 @@ An annotated tag, whose message is the confirmed summary; `--cleanup=whitespace`
 
 If the push is refused, delete the local tag (`git tag -d "v$version"`), so that it does not pass for a release, and report why.
 
-## 5. Wait for the build, update the demo, then alert the user
+## 5. Wait for the build and update the demo
 
 ```bash
 .claude/skills/release/scripts/watch.sh v<version> && scripts/deploy-demo.sh <version>
 ```
 
-Always run it, in the background (`run_in_background`), as one command: the build takes two to three minutes, and the first script gives up after about 15, the second after about 10. Tell the user that the tag is pushed, that the image is being built and that an alert will follow, then end the turn: the command's end resumes the session. The release is not finished until it has ended and the alert is sent.
+Always run it, in the background (`run_in_background`), as one command: the build takes two to three minutes, and the first script gives up after about 15, the second after about 10. Tell the user that the tag is pushed, that the image is being built and that the result will follow in the chat (with a notification only if something fails), then end the turn: the command's end resumes the session. The release is not finished until it has ended and its result is reported.
 
 `watch.sh` waits for the workflow, then checks that the GitHub release exists and was announced, and that the registry has the image, with `latest` pointing at it. `Announcement: MISSING` does not fail the release: report it, with the workflow's link, whose warning says why. It ends with `RELEASED` or `FAILED`, naming the jobs that failed; `UNKNOWN` means that GitHub could not be read (without an account it answers 60 requests an hour) or took too long: say so, give the link, and do not report the release as out.
 
 `deploy-demo.sh` runs only after `RELEASED`. It redeploys the public demo, which runs on Render, and waits until the demo answers with the new version: `DEPLOYED`, `STARTED` (its address is not set, so not checked), `FAILED`, or `NOT SET UP` (no `.env.demo` on this machine: say that the demo was left alone, it is no error). Whatever it says, the release stands. After `FAILED`, run the script again once by itself; if it fails again, point to the service's events on Render. Never print the deploy hook, and keep it out of committed files (the demo's address is public, in the README).
 
-**The alert:** as soon as the command ends, whatever the result, send one with the `PushNotification` tool (load it with ToolSearch if it is deferred): one line, under 200 characters, no Markdown, the result first. Asking for a release is asking for this alert, so send it even if the wait was short.
+**A notification only for an error.** When all went well (`RELEASED`, and the demo `DEPLOYED`, `STARTED` or `NOT SET UP`), send none: the report in the chat (step 6) is enough. Otherwise send one with the `PushNotification` tool (load it with ToolSearch if it is deferred), then report: one line, under 200 characters, no Markdown, the result first.
 
-* `RELEASED`: `Helium Notes 0.138.1 is ready: image published, demo updated` (or `demo NOT updated`, or without the demo when it is not set up)
 * `FAILED`: `Helium Notes 0.138.1 failed: build job, nothing published` (the job, and what is out or missing)
 * `UNKNOWN`: `Helium Notes 0.138.1: could not confirm the release, check GitHub Actions`
+* The demo `FAILED` twice: `Helium Notes 0.138.1 is published, but the demo was NOT updated`
 
-The tool sends nothing when the user is at the terminal or has notifications off, and says so: that is no error, do not send it again. Without the tool, the report is the alert. Then report (step 6).
+A missing announcement goes in the report only. The tool sends nothing when the user is at the terminal or has notifications off, and says so: that is no error, do not send it again. Without the tool, the report is enough.
 
 When a job failed, its log needs a GitHub account: give the user the link. By job:
 
