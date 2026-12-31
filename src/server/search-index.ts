@@ -309,6 +309,8 @@ export class NoteIndex {
   private paths: string[] | null = null;
   private filePaths: string[] | null = null;
   private built = false;
+  /** Of the database open now: its count of changes starts again with each. */
+  private opened = "";
   /** Resolves once the first scan is done. */
   readonly ready: Promise<void>;
 
@@ -376,7 +378,17 @@ export class NoteIndex {
     db.exec("PRAGMA synchronous = NORMAL");
     db.exec("PRAGMA busy_timeout = 5000");
     db.exec("PRAGMA foreign_keys = ON");
+    this.opened = crypto.randomUUID().slice(0, 8);
     return db;
+  }
+
+  /**
+   * Different after any change to the notes or files, by Helium Notes or found by a scan; it says
+   * nothing else. SQLite counts the rows written, so nothing that writes can forget to say so.
+   */
+  changeNumber(): string {
+    const { n } = this.db.query<{ n: number }, []>("SELECT total_changes() AS n").get()!;
+    return `${this.opened}-${n}`;
   }
 
   private deleteFiles(): void {

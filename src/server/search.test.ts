@@ -64,6 +64,7 @@ describe("search", () => {
     expect((await get("/api/search?q=basil", false)).status).toBe(401);
     expect((await get("/api/backlinks?path=Welcome", false)).status).toBe(401);
     expect((await get("/api/tags", false)).status).toBe(401);
+    expect((await get("/api/changes", false)).status).toBe(401);
     expect((await get("/api/counts?today=2026-12-02", false)).status).toBe(401);
   });
 

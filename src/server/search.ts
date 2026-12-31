@@ -49,6 +49,12 @@ export function searchRoutes(store: NoteStore) {
   r.get("/tags", (c) => c.json({ tags: store.tags(), indexing: store.indexing }, 200, noStore));
 
   /**
+   * `GET /api/changes`: a number that differs after any change to the notes or files. An open page
+   * asks for it every few seconds, to notice changes made elsewhere (Requirements: 6).
+   */
+  r.get("/changes", (c) => c.json({ change: index.changeNumber() }, 200, noStore));
+
+  /**
    * `GET /api/counts?today=YYYY-MM-DD`: the numbers the menu shows, asked on every page and after
    * every change. `due`: how many open tasks are overdue and due today (the due dot,
    * Requirements: 21), `today` being the device's date, as due dates are coloured by it.

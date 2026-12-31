@@ -663,6 +663,8 @@ One generic widget covers Todo and Query (Requirements: 27). Todo is `is:open`. 
 
 ## Noticing changes made elsewhere (2026-11-27)
 
+*When, how and what is shown by itself changed in 0.166.1: "Changes made elsewhere, sooner".*
+
 Requirements 6: a note open here and changed on another device, or by another tool, is noticed without waiting for a save, and nothing on screen is ever replaced without asking.
 
 * **When:** when the app returns to the foreground, when the connection comes back, and once a minute while a note is on screen. Not while the app is hidden or offline, not while a save is on its way (its answer changes the version), and not for a note that does not exist yet and is not being edited.
@@ -2475,3 +2477,16 @@ The smaller findings, in 0.138.6:
 * **Found on the way, a fault:** rows drawn from the kept results, and left when the server's were the same, still carried `keptOnly`, so the widget was not filled again after a tick: a task of another note stayed, ticked, until the note was opened again. A tick now always asks the server.
 * **Only after a tap here.** Rows moving on their own while a note opens, or as another device's changes arrive, would distract. No motion with `prefers-reduced-motion`; no setting of ours.
 * **Not done:** a tick in a note fading in the widgets that list the task; moving and editing items, whose result is already where the finger or the cursor is.
+
+## Changes made elsewhere, sooner (2026-12-31)
+
+**Decision (built in 0.166.1, after the user saw updates between devices come late or not at all).** Requirement 6. Measured with two devices: a note left open followed a change after 47 seconds, and never while it was being scrolled; reopened before the phone's network was back, after 53; the widgets and embedded notes of a page left open, never.
+
+* **One small question every 5 seconds** (`GET /api/changes`, change-watch.ts), only while the page is on screen: a number that differs after any change to the notes or files. Only when it does are the note's version, its widgets, its embedded notes and the due counts asked for. The number is SQLite's own count of rows written (`total_changes()`), with an id for each opening of the index: nothing that writes has to remember to raise it, and changes made outside Helium Notes count once a scan finds them.
+* **Not a connection kept open** (server-sent events, WebSocket), which would be almost instant: proxies and sleeping phones drop those without a word, so it would need these questions as a fallback anyway.
+* **A failed question is asked again after 1, 3 and 5 seconds,** and coming back to the app starts anew, passing over a request left hanging while the phone slept. The check on coming back used to fail when the network was a moment late, then wait for the next minute.
+* **Dealt with, or asked again:** the number is remembered only once the change could be looked at, and from page to page, so nothing falls between two pages. The note's own file is still compared every minute, for a change the server's watcher missed.
+* **Shown after 3 idle seconds in view mode** (was 30): waiting that long made a shopping list shared by two people useless. What a redraw would take away puts it off (`inUse`): an item typed, edited or dragged, a tick being saved or just made in a widget, selected text, an open video, a banner with a choice. The banner comes only after 10 seconds, or it would flash at each change. The editor keeps its 30 seconds and its banner at once.
+* **Widgets follow too,** once the page is idle: that rows would move under the finger was the reason not to, and the idle time answers it. A widget with a task just ticked keeps its 5 seconds.
+* **This device's own changes** raise the number as well, and are recognised by the note's version.
+* **Not done:** the search, journal and settings pages, which are read again when opened.

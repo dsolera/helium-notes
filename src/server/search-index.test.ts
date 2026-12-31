@@ -51,6 +51,32 @@ test("the schema is pinned to its version: change one, change the other", () => 
   expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 22, hash: "7e03b4a5b7b0c04a" });
 });
 
+test("the change number differs after a change, and only then", async () => {
+  const index = openIndex();
+  await index.ready;
+  const first = index.changeNumber();
+  await index.rescan();
+  search(index, "garden");
+  index.dueCounts("2026-12-02");
+  expect(index.changeNumber()).toBe(first);
+  const file = join(notesDir, "Change number.md");
+  await writeFile(file, "One\n");
+  await index.rescan();
+  const second = index.changeNumber();
+  expect(second).not.toBe(first);
+  await writeFile(file, "One and two\n");
+  await index.update("Change number", "One and two\n");
+  const third = index.changeNumber();
+  expect(third).not.toBe(second);
+  await rm(file);
+  await index.rescan();
+  expect(index.changeNumber()).not.toBe(third);
+  // Another start is another count.
+  const again = openIndex();
+  await again.ready;
+  expect(again.changeNumber().split("-")[0]).not.toBe(first.split("-")[0]);
+});
+
 describe("building", () => {
   test("indexes every note, and nothing else", async () => {
     const index = openIndex();

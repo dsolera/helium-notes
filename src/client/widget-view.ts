@@ -19,7 +19,8 @@
  * are from.
  *
  * A widget is filled again when its note is shown again, a few seconds after a task is ticked (the
- * task stays meanwhile, so it can be unticked), and when the app returns to the foreground. Once it has shown results, a refresh that fails keeps them, and tries
+ * task stays meanwhile, so it can be unticked), when the app returns to the
+ * foreground, and after a change made elsewhere (change-watch.ts). Once it has shown results, a refresh that fails keeps them, and tries
  * once more a little later: on Android, coming back to the foreground often happens before the
  * network is back, and the reader should not see an error for a moment.
  */
@@ -203,7 +204,8 @@ export function fillWidgets(root: HTMLElement, options: WidgetOptions): void {
     const parsed = parseWidget(info, text);
     setColumns(el, "error" in parsed ? null : parsed.widget.columns);
     if ("error" in parsed) showError(el, t("widgets.queryWidget"), parsed.error, options);
-    else void fill(el, parsed.widget, options);
+    // A task just ticked in it stays a moment, then it is filled (refillLater).
+    else if (!ticking.has(el) && !pending.has(el)) void fill(el, parsed.widget, options);
   }
 }
 
@@ -505,7 +507,11 @@ function taskRow(task: TaskResult, el: HTMLElement, w: QueryWidget, options: Wid
     "aria-label": closed ? (task.state === "cancelled" ? t("task.cancelledOpen") : t("task.markNotDone")) : t("task.markDone"),
   });
   if (options.preview) box.disabled = true;
-  else box.addEventListener("change", () => void tick(task, box, el, w, options));
+  else
+    box.addEventListener("change", () => {
+      ticking.add(el);
+      void tick(task, box, el, w, options).finally(() => ticking.delete(el));
+    });
   return h(
     "li",
     { class: closed ? "widget-task done" : "widget-task" },
@@ -527,6 +533,14 @@ function plain(text: string): string {
 /** How long a task ticked or unticked in a widget stays shown as it now is, before the widget is filled again. */
 const KEEP_MS = 5000;
 
+/** The widgets with a tick being saved, or being filled after one. */
+const ticking = new WeakSet<HTMLElement>();
+
+/** Whether a widget in `root` shows a task just ticked in it: the note is drawn again after that (refillLater). */
+export function widgetTicked(root: HTMLElement): boolean {
+  return own(root, ".widget").some((el) => ticking.has(el) || pending.has(el));
+}
+
 /** Per widget: the refill waiting after a tick, and the notes changed meanwhile. */
 const pending = new WeakMap<HTMLElement, { timer: ReturnType<typeof setTimeout>; paths: Set<string> }>();
 
@@ -544,8 +558,10 @@ function refillLater(el: HTMLElement, path: string, w: QueryWidget, options: Wid
   const timer = setTimeout(async () => {
     pending.delete(el);
     if (el.isConnected) {
+      ticking.add(el);
       await fill(el, w, options, false, true);
       await new Promise((done) => setTimeout(done, FADE_MS));
+      ticking.delete(el);
       // Ticked again meanwhile: with that one.
       const next = pending.get(el);
       if (next) return paths.forEach((p) => next.paths.add(p));

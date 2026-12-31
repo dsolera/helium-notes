@@ -37,8 +37,10 @@ import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, typ
 import { setTask } from "../shared/tasks";
 import { localMinute } from "../shared/values";
 import { articleSource, createToc, editorSource, headingAt, scrollToHeading, type Toc } from "./toc";
-import { drawListWidget, fillWidgets } from "./widget-view";
+import { drawListWidget, fillWidgets, widgetTicked } from "./widget-view";
 import { redrawChecklist } from "./list-view";
+import { POLL_MS, watchChanges } from "./change-watch";
+import { refreshDue } from "./due";
 import { addedLine, fadeIn, fadeInItem } from "./row-fade";
 import { clearSavedTick, showSavedTick } from "./saved-tick";
 import { createNumbered, editingNotes, onDraftsSent, sendDrafts } from "./draft-sync";
@@ -57,14 +59,18 @@ import type { NoteEntry, View, ViewContext } from "./views";
 let render: ReturnType<typeof createRenderer> | null = null;
 let listParser: Parser | null = null;
 
-/** How often an open note, while on screen, asks whether it was changed elsewhere (Requirements: 6). */
+/** How often an open note, while on screen, is compared with its file, besides the change watch (change-watch.ts; Requirements: 6). */
 const CHECK_MS = 60_000;
 
 /**
  * How long the page must go untouched (no tap, click, key, wheel or scroll) before a note
  * changed elsewhere is shown by itself, when nothing here is unsaved (Requirements: 6).
  */
-const IDLE_MS = 30_000;
+const IDLE_MS = 3000;
+/** The same while editing: longer, as a pause to think is not leaving the text. */
+const IDLE_EDITING_MS = 30_000;
+/** In view mode, a change put off for this long is said in a banner. */
+const SAY_MS = 10_000;
 
 /** A location found less precisely than this (metres) is written, with a toast saying so. */
 const POOR_ACCURACY_M = 100;
@@ -1299,7 +1305,11 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   /** A task was ticked in a widget: this note, or one embedded in it, is shown as saved. */
   function noteChanged(changed: string): void {
-    if (changed === path) return void reloadNote();
+    if (changed === path) {
+      // The change is this device's, if it was noticed meanwhile (checkForChanges).
+      noticed = undefined;
+      return void reloadNote();
+    }
     const article = editor ? null : body.querySelector<HTMLElement>("article");
     if (article?.querySelector(`.note-embed[data-path="${CSS.escape(changed)}"]`)) fillEmbeds(article, embedOptions);
   }
@@ -1386,10 +1396,13 @@ export function noteView(path: string, ctx: ViewContext): View {
    */
   async function reloadNote(): Promise<void> {
     if (editor || closed) return;
+    const before = note;
     try {
       const latest = await api<Note>("GET", `/api/note?path=${enc}`);
-      void keepNote(path, latest);
       if (editor || closed) return;
+      // Changed here meanwhile: this answer may be older. The next check compares again.
+      if (ticking || note !== before) return;
+      void keepNote(path, latest);
       const y = window.scrollY;
       note = queuedListOps(path) ? { ...latest, content: withQueuedListOps((listParser ??= createParser()), path, latest.content) } : latest;
       showView();
@@ -1399,8 +1412,20 @@ export function noteView(path: string, ctx: ViewContext): View {
     }
   }
 
+  /** A task ticked here is being saved. */
+  let ticking = false;
+
   /** Checks or unchecks a task in view mode and saves the note (Requirements: 11). */
   async function toggleTask(article: HTMLElement, box: HTMLInputElement): Promise<void> {
+    ticking = true;
+    try {
+      await saveTick(article, box);
+    } finally {
+      ticking = false;
+    }
+  }
+
+  async function saveTick(article: HTMLElement, box: HTMLInputElement): Promise<void> {
     // After the list changes waiting (changeList), so the save starts from their version.
     await whenListOpsSent(path);
     const next = note && setTask(note.content, Number(box.dataset.line), box.checked, localMinute(new Date()));
@@ -2129,8 +2154,9 @@ export function noteView(path: string, ctx: ViewContext): View {
 
   // --- Changes made elsewhere (Requirements: 6) -------------------------------------------------
 
-  /** A check is on its way. */
-  let checking = false;
+  /** The check on its way: its number, 0 for none. One left hanging while the phone slept is passed over (onVisible). */
+  let checking = 0;
+  let checks = 0;
   /** The other version already reported, so each check does not report it again (null: deleted). */
   let noticed: string | null | undefined;
 
@@ -2143,46 +2169,82 @@ export function noteView(path: string, ctx: ViewContext): View {
   const activityEvents = ["pointerdown", "keydown", "wheel", "touchstart", "scroll"] as const;
   for (const type of activityEvents) document.addEventListener(type, onActivity, { capture: true, passive: true });
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  let widgetsTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Whether nothing was touched for `ms`, on screen and with nothing open over the note. */
+  const idleFor = (ms: number) => Date.now() - lastActive >= ms && document.visibilityState === "visible" && !document.querySelector("dialog[open]");
+
+  /** Something in the note that drawing it again would take away: a tick being saved, an item being typed or dragged, text selected, a video playing; or a choice offered above it. */
+  function inUse(): boolean {
+    if (ticking || widgetTicked(body) || choiceOffered()) return true;
+    if (body.querySelector(".is-dragging, .list-edit-input, .list-add-input:focus, .video-embed iframe")) return true;
+    if ([...body.querySelectorAll<HTMLInputElement>(".list-add-input")].some((input) => input.value.trim())) return true;
+    const selection = getSelection();
+    return !!selection && !selection.isCollapsed && body.contains(selection.anchorNode);
+  }
 
   /**
-   * Shows the other version `version` by itself once the page has been idle for a while, if it
-   * is still the one reported and nothing here is unsaved, nor open over the note (a dialog).
-   * Touching the page meanwhile only puts it off.
+   * Shows the other version `version` by itself once the page has been idle for a while (a moment
+   * in view mode, longer in the editor), if it is still the one reported and nothing here is
+   * unsaved or in use. Touching the page meanwhile only puts it off; put off for long in view
+   * mode, a banner says so.
    */
   function showWhenIdle(version: string): void {
     clearTimeout(idleTimer);
     const s = saver;
-    idleTimer = setTimeout(
-      () => {
-        if (closed || noticed !== version || saver !== s) return;
-        if (Date.now() - lastActive < IDLE_MS || document.visibilityState !== "visible" || document.querySelector("dialog[open]")) {
-          return showWhenIdle(version);
+    const since = Date.now();
+    let said = s !== null;
+    const idle = s ? IDLE_EDITING_MS : IDLE_MS;
+    const attempt = () => {
+      if (closed || noticed !== version || saver !== s) return;
+      // This device's own save, noticed before its answer came.
+      if ((s ? s.version : note?.version) === version) return void (noticed = undefined);
+      if (!idleFor(idle) || (!s && inUse())) {
+        if (!said && Date.now() - since >= SAY_MS && !ticking && !widgetTicked(body) && !choiceOffered()) {
+          said = true;
+          sayChanged();
         }
-        if (s && (s.busy || !s.isSaved)) return; // Typed meanwhile: the banner stays, with its choice.
-        void showLatest().then(() => {
-          const shown = saver ? saver.version : note?.version;
-          if (!closed && shown === version) showToast(t("note.updatedToOther"));
-        });
-      },
-      Math.max(0, lastActive + IDLE_MS - Date.now()),
-    );
+        idleTimer = setTimeout(attempt, 1000);
+        return;
+      }
+      if (s && (s.busy || !s.isSaved)) return; // Typed meanwhile: the banner stays, with its choice.
+      void showLatest().then(() => {
+        const shown = saver ? saver.version : note?.version;
+        if (closed) return;
+        if (shown === version) showToast(t("note.updatedToOther"));
+        // Not reached, or changed here meanwhile: compared again soon.
+        else idleTimer = setTimeout(() => void checkForChanges(), POLL_MS);
+      });
+    };
+    idleTimer = setTimeout(attempt, Math.max(0, lastActive + idle - since));
   }
+
+  /** The banner saying that the note changed elsewhere, while it is the one shown. */
+  let changedBanner: Element | null = null;
+  function sayChanged(): void {
+    message(t("note.changedElsewhere"), [[t("note.showLatest"), () => void showLatest()]]);
+    changedBanner = banner.firstElementChild;
+  }
+  /** A banner asks something else (unsaved changes found): it is not taken away unanswered. */
+  const choiceOffered = () => banner.querySelector("button") !== null && banner.firstElementChild !== changedBanner;
 
   /**
    * Asks the server for the note's version and compares it with the one shown or edited here.
-   * When it changed, says so and offers to show it, and shows it by itself once the page has
-   * been idle for a while (at once, when it already is); while editing with unsaved changes,
+   * When it changed, shows it by itself once the page is idle (at once, when it already is),
+   * saying so and offering it meanwhile in the editor; while editing with unsaved changes,
    * reports the conflict at once and saving pauses, and nothing is replaced by itself. Not
    * while hidden or offline, while a save is on its way, or for a note that does not exist yet
-   * and is not being edited.
+   * and is not being edited. False when it could not be checked now: to be asked again.
    */
-  async function checkForChanges(): Promise<void> {
+  async function checkForChanges(): Promise<boolean> {
     const s = saver;
-    if (closed || checking || document.visibilityState !== "visible" || navigator.onLine === false) return;
+    if (closed) return true;
+    if (checking || document.visibilityState !== "visible" || navigator.onLine === false) return false;
     // List changes on their way: the version known is about to change.
-    if (s ? s.busy || s.current === "conflict" : !note || queuedListOps(path) > 0) return;
+    if (!s && !note) return answered;
+    if (s ? s.busy || s.current === "conflict" : ticking || queuedListOps(path) > 0) return false;
     const known = s ? s.version : note!.version;
-    checking = true;
+    const id = (checking = ++checks);
     let version: string | null;
     let renamed: string | null = null;
     try {
@@ -2197,39 +2259,40 @@ export function noteView(path: string, ctx: ViewContext): View {
         },
       );
     } catch {
-      return; // Offline or unreachable: the next check tries again.
+      return false; // Offline or unreachable: the next check tries again.
     } finally {
-      checking = false;
+      if (checking === id) checking = 0;
     }
     // Saved, edited or reloaded here meanwhile: this answer may be about an older state.
-    if (closed || saver !== s || (s ? s.busy || s.version !== known : note?.version !== known || queuedListOps(path) > 0)) return;
-    if (version === known || version === noticed) return;
+    if (closed || saver !== s || (s ? s.busy || s.version !== known : note?.version !== known || queuedListOps(path) > 0)) return false;
+    if (version === known || version === noticed) return true;
     noticed = version;
     // Renamed or moved in Helium Notes: the editor follows it; view mode says where it went.
     if (renamed !== null) {
       const to: string = renamed;
-      if (s) return void followRename(to);
+      if (s) return void followRename(to), true;
       message(t("note.renamedElsewhere", { path: to }), [[t("note.openRenamed"), () => ctx.navigate(noteUrl(to))]]);
-      return;
+      return true;
     }
     if (s && !s.isSaved) {
       // Unsaved edits: the conflict, as a save would find it, with the other version's text.
       const other = version === null ? null : await api<Note>("GET", `/api/note?path=${enc}`).catch(() => undefined);
-      if (other === undefined) return void (noticed = undefined); // Try again at the next check.
+      if (other === undefined) return (noticed = undefined), false; // Try again at the next check.
       // Saved here meanwhile (merged with that change already, maybe): this text is older than
       // the version now edited, and merging it would take back what was saved. The next check sees.
-      if (closed || saver !== s || s.busy || s.version !== known) return void (noticed = undefined);
+      if (closed || saver !== s || s.busy || s.version !== known) return (noticed = undefined), false;
       if (saver === s) s.reportConflict(other ? { version: other.version, content: other.content } : { version: null, content: null });
-      return;
+      return true;
     }
     if (version === null) {
       // Deleted: while editing, as a conflict (keep mine creates it again); in view mode, a notice.
       if (s) s.reportConflict({ version: null, content: null });
       else message(t("note.deletedElsewhere"));
-      return;
+      return true;
     }
-    message(t("note.changedElsewhere"), [[t("note.showLatest"), () => void showLatest()]]);
+    if (s) sayChanged();
     showWhenIdle(version);
+    return true;
   }
 
   /** Shows the latest version: in view mode, or in the editor when nothing here is unsaved. */
@@ -2250,8 +2313,8 @@ export function noteView(path: string, ctx: ViewContext): View {
   }
 
   /**
-   * Back in the foreground: check the note, and refresh its widgets and the notes embedded in it
-   * (they may have changed meanwhile; the note itself is not replaced).
+   * The widgets and the notes embedded here, as they are now: at once when back in the
+   * foreground; after a change made elsewhere, once the page is idle, so rows do not move under a finger.
    */
   const refreshWidgets = () => {
     const article = editor ? null : body.querySelector<HTMLElement>("article");
@@ -2259,18 +2322,29 @@ export function noteView(path: string, ctx: ViewContext): View {
     fillWidgets(article, widgetOptions);
     fillEmbeds(article, embedOptions);
   };
-  const onVisible = () => {
+  const refreshWidgetsWhenIdle = () => {
+    clearTimeout(widgetsTimer);
+    if (closed) return;
+    if (idleFor(IDLE_MS)) refreshWidgets();
+    else widgetsTimer = setTimeout(refreshWidgetsWhenIdle, 1000);
+  };
+  // Started before the note is asked for, so that no change falls between the two.
+  const watching = watchChanges(() => {
+    void refreshDue();
+    refreshWidgetsWhenIdle();
+    return checkForChanges();
+  });
+  // Back in the foreground, or online: results may have changed while away, and a refresh may have failed meanwhile.
+  const onBack = () => {
     if (document.visibilityState !== "visible") return;
+    checking = 0;
     void checkForChanges();
     refreshWidgets();
+    watching.resume();
   };
-  // Back online: results may have changed while away, and a refresh may have failed meanwhile.
-  const onBackOnline = () => {
-    void checkForChanges();
-    refreshWidgets();
-  };
-  document.addEventListener("visibilitychange", onVisible);
-  window.addEventListener("online", onBackOnline);
+  document.addEventListener("visibilitychange", onBack);
+  window.addEventListener("online", onBack);
+  // The file itself, in case the server missed a change made to it outside Helium Notes.
   const checkTimer = setInterval(() => void checkForChanges(), CHECK_MS);
 
   void showProgress(load());
@@ -2298,9 +2372,11 @@ export function noteView(path: string, ctx: ViewContext): View {
       stopDraftsSent();
       clearInterval(checkTimer);
       clearTimeout(idleTimer);
+      clearTimeout(widgetsTimer);
+      watching.stop();
       for (const type of activityEvents) document.removeEventListener(type, onActivity, { capture: true });
-      document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("online", onBackOnline);
+      document.removeEventListener("visibilitychange", onBack);
+      window.removeEventListener("online", onBack);
       // Left while editing (Back), or before a rename followed opened the editor: no longer this
       // page's to send, so the drafts sent at start (draft-sync.ts) take it from here.
       editingNotes.delete(path);
