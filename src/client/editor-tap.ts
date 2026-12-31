@@ -20,7 +20,11 @@ import { widgetValueAt } from "./widget-completion";
 /** How far beside the brackets a finger still counts as on them, in pixels. */
 const SLACK = 6;
 
-const inValue = (state: EditorState, pos: number) => Boolean(dueValueAt(state, pos) || repeatValueAt(state, pos) || checklistValueAt(state, pos) || widgetValueAt(state, pos));
+/** Whether `pos` is in a value to change. One without its `]` would reach to wherever the tap is, so only right after its colon. */
+function inValue(state: EditorState, pos: number): boolean {
+  const value = dueValueAt(state, pos) ?? repeatValueAt(state, pos) ?? checklistValueAt(state, pos);
+  return value ? value.closed || value.from === pos : Boolean(widgetValueAt(state, pos));
+}
 
 export function suggestOnTap(event: MouseEvent, view: EditorView): void {
   // Not a double tap, which selects a word, nor a click with a key held.

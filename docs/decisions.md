@@ -2499,3 +2499,12 @@ The smaller findings, in 0.138.6:
 * **Only `http` and `https`,** as asked: a wikilink would leave the editor, and `mailto:` in a new tab leaves an empty one behind.
 * **On a link only,** Ctrl+click no longer adds a cursor (CodeMirror's own, on computers); elsewhere it does, and Ctrl+Alt+↑ and ↓ still do anywhere.
 * **Opened by the click, not the press,** so browsers do not take it for a pop-up; without `window.opener` or a referrer, as links in view mode.
+
+## No suggestions in code, nor started by it (2026-12-31)
+
+**Fixed in 0.167.1, the user's report:** with `` `[due:` `` written on a line, a tap anywhere after it opened the due dates.
+
+* **The cause:** each source looked for code in its own way, most at the cursor or at what starts the suggestions, not both and nothing between; the task boxes did not look at all.
+* **One guard around the sources** (`outsideCode`, code-guard.ts): nothing with the cursor in inline code or a code block, nor when any text from what started the suggestions to the cursor is code. Two are outside it: a widget's or language's, on a block's first line, and template placeholders, which are filled in code too. Icons decide about blocks themselves (Mermaid).
+* **Code being typed** is text to the parser until its last backtick: a backtick left open before the start, on the same line, counts as code while typing. Asked for (Ctrl+Space, a tap), it does not, as it may be a lone one.
+* **The attribute's value itself** (`attributeValueAt`) is not looked for past code, for the taps and the toolbar. A tap on an attribute without its `]` offers something only right after the colon: its value would otherwise reach to wherever the tap was, code or not.

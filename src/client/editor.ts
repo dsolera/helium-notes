@@ -61,6 +61,7 @@ import { iconCompletion, iconOption } from "./icon-completion";
 import { insertIcon } from "./icon-dialog";
 import { insertWebLink } from "./web-link-dialog";
 import { openLinks } from "./editor-open-link";
+import { outsideCode } from "./code-guard";
 import { boldMarks } from "./editor-bold";
 import { knownJournal } from "./journal";
 import { placeholderCompletion, placeholderMarks } from "./placeholder-completion";
@@ -562,16 +563,20 @@ export function createEditor(
         autocompletion({
           override: [
             ...(options.template ? [(context: CompletionContext) => placeholderCompletion(context, options.templateFolder)] : []),
-            taskCompletion,
-            (context) => dueCompletion(context),
-            repeatCompletion,
-            checklistCompletion,
+            // A block's first line, nothing inside it.
             widgetCompletion(options.path ?? ""),
-            tagCompletion(() => api<{ tags: TagCount[] }>("GET", "/api/tags").then((r) => r.tags)),
-            iconCompletion(),
-            // After [[?, the search box's suggestions (search-link-completion.ts).
-            searchLinkCompletion(loadSuggestData),
-            linkCompletion(options.path ?? "", loadTargets, noteHeadings),
+            // None in code, nor started by it (code-guard.ts); icons in Mermaid's blocks.
+            outsideCode(iconCompletion(), { blocks: true }),
+            ...[
+              taskCompletion,
+              (context: CompletionContext) => dueCompletion(context),
+              repeatCompletion,
+              checklistCompletion,
+              tagCompletion(() => api<{ tags: TagCount[] }>("GET", "/api/tags").then((r) => r.tags)),
+              // After [[?, the search box's suggestions (search-link-completion.ts).
+              searchLinkCompletion(loadSuggestData),
+              linkCompletion(options.path ?? "", loadTargets, noteHeadings),
+            ].map((source) => outsideCode(source)),
           ],
           icons: false,
           // An icon suggestion shows its icon before its name (icon-completion.ts).

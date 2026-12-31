@@ -8,10 +8,10 @@
 import { t } from "../shared/i18n";
 import { formatDate, weekdayName } from "../shared/format";
 import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
-import { syntaxTree } from "@codemirror/language";
 import type { EditorState, TransactionSpec } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { localDate, parseDate } from "../shared/values";
+import { codeBetween } from "./code-guard";
 
 /** Where an attribute's value is: from after `[name: ` to its `]` (or to the cursor, when not closed yet). */
 export interface DueValue {
@@ -19,9 +19,6 @@ export interface DueValue {
   to: number;
   closed: boolean;
 }
-
-/** Nodes whose text is code, not Markdown: no attributes there. */
-const CODE = new Set(["InlineCode", "CodeText", "FencedCode", "CodeBlock"]);
 
 /** The value of the `[due: …]` the cursor at `pos` is in, or null. */
 export function dueValueAt(state: EditorState, pos: number): DueValue | null {
@@ -37,15 +34,15 @@ export function attributeValueAt(state: EditorState, pos: number, name: string):
   const at = pos - line.from;
   const open = new RegExp(`\\[${name}:[ \\t]*`, "gi");
   let start = -1;
-  for (let m = open.exec(line.text); m && m.index + m[0].length <= at; m = open.exec(line.text)) start = m.index + m[0].length;
+  let bracket = -1;
+  for (let m = open.exec(line.text); m && m.index + m[0].length <= at; m = open.exec(line.text)) [bracket, start] = [m.index, m.index + m[0].length];
   if (start < 0) return null;
   const close = line.text.indexOf("]", start);
   if (close >= 0 && at > close) return null;
   const end = close >= 0 ? close : at;
   if (line.text.slice(start, end).includes("[")) return null;
-  for (let node: ReturnType<ReturnType<typeof syntaxTree>["resolveInner"]> | null = syntaxTree(state).resolveInner(pos, -1); node; node = node.parent) {
-    if (CODE.has(node.name)) return null;
-  }
+  // From its bracket to its end: `[due:` in code earlier on the line starts nothing.
+  if (codeBetween(state, line.from + bracket, line.from + end)) return null;
   return { from: line.from + start, to: line.from + end, closed: close >= 0 };
 }
 
