@@ -22,7 +22,7 @@
         "@mermaid-js/plugin-icons": "13.0.0",
         "@modelcontextprotocol/server": "^2.6.0",
         "dompurify": "^3.5.2",
-        "hono": "^5.0.6",
+        "hono": "^5.0.7",
         "jsqr": "^1.4.0",
         "leaflet": "^1.9.4",
         "markdown-it": "^15.3.0",
@@ -336,7 +336,7 @@
 
     "fraction.js": ["fraction.js@5.2.1", "", {}, "sha512-Ah6t/7YCYjrPUFUFsOsRLMXAdnYM+aQwmojD2Ayb/Ezr82SwES0vuyQ8qZ3QO8n9j7W14VJuVZZet8U3bhSdQQ=="],
 
-    "hono": ["hono@5.0.6", "", {}, "sha512-1mYlei4WmYX7vg/+hN1Ok4MLmC2U6quQBOG4xBfwVIuAzmfWMckdF8N7oNqRNZrsGLF7iuhMvvxt660gf/C5SQ=="],
+    "hono": ["hono@5.0.7", "", {}, "sha512-YZ0M/t5liB3gN9ik2qzVucEixBVRT/Yv3RL4WrQH+LHD1Bkxk3GKaHJ+eAj+4LtLq+2rA1Ce2tsaO2pNW3e5nQ=="],
 
     "http_ece": ["http_ece@1.2.1", "", {}, "sha512-+tzLoMYgXvicu60sVFoswTiu6BiQ6EX3DORRJQ3W2dNpNWCyZ3tcmRFZZ3jgVyw8ziWUCeUARKCkYDY6JgFx+w=="],
 
