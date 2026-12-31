@@ -3128,7 +3128,9 @@ details[open] > summary > .fold-chevron,
   margin: 0 0 var(--space-block);
 }
 
-.video-embed-play {
+/* What a tap loads from another site: a video's card, and the box of an image (external-images.ts). */
+.video-embed-play,
+.markdown .external-image {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -3144,31 +3146,39 @@ details[open] > summary > .fold-chevron,
   cursor: pointer;
 }
 
-.video-embed-play svg {
+.video-embed-play svg,
+.external-image-icon {
+  display: inline-flex;
   flex: none;
   color: var(--accent);
 }
 
-.video-embed-play:active {
+.video-embed-play:active,
+.markdown .external-image:active {
   background: var(--hover-bg);
 }
 
 @media (hover: hover) {
-  .video-embed-play:hover {
+  .video-embed-play:hover,
+  .markdown .external-image:hover {
     background: var(--hover-bg);
   }
 }
 
-.video-embed-title {
+.video-embed-title,
+.external-image-text {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.video-embed-site {
+.video-embed-site,
+.external-image-site {
   flex: none;
+  max-width: 50%;
   color: var(--muted);
   font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
 
 .video-embed-player {
@@ -3200,53 +3210,26 @@ details[open] > summary > .fold-chevron,
 }
 
 /*
- * In place of an image of another site until it is tapped (external-images.ts): a small box in the
- * line, with its description and the site.
+ * In place of an image of another site until it is tapped (external-images.ts): a video's card,
+ * in the line; as wide as it only when the image has the line to itself.
  */
 .markdown .external-image {
   display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  max-width: 100%;
   margin: 0.125rem 0;
-  min-height: 44px;
-  padding: 0.25rem 0.75rem;
-  border: 1px dashed var(--border);
-  border-radius: 0.5rem;
-  background: var(--surface);
-  color: var(--fg);
-  font: inherit;
-  text-align: left;
   vertical-align: middle;
-  cursor: pointer;
 }
 
-.external-image-icon {
-  display: inline-flex;
-  flex: none;
-  color: var(--icon);
+.markdown .external-image:not(.alone) {
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+  padding-block: 0.25rem;
 }
 
-.external-image-text {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.external-image-site {
-  min-width: 0;
-  color: var(--muted);
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
-}
-
-.markdown .external-image:active {
-  background: var(--hover-bg);
-}
-
-@media (hover: hover) {
-  .markdown .external-image:hover {
-    background: var(--hover-bg);
-  }
+/* The box follows its text: no share of its width kept from the site. */
+.markdown .external-image:not(.alone) > .external-image-site {
+  flex: 0 1 auto;
+  max-width: none;
 }
 
 /* An embed (`![[file]]`) whose file is not in the notes folder: its name, not a link (markdown.ts). */
