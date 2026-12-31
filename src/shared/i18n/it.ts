@@ -998,6 +998,7 @@ const it: Translation = {
   "help.editorKeys14": "in una tabella: cella successiva, precedente (Tab nell'ultima aggiunge una riga)",
   "help.editorKeys15": "in una tabella: nuova riga (su un'ultima riga vuota: fuori dalla tabella)",
   "help.editorKeys16": "sposta la voce di elenco, con le sue sottovoci, su o giù tra quelle dello stesso livello; in una tabella la riga, altrove la riga di testo",
+  "help.editorKeys17": "apri il collegamento web sotto il mouse",
   "help.writing": "Scrittura",
   "help.htmlNote": "HTML: funzionano solo questi tag, senza altri attributi, e ognuno chiuso nello stesso paragrafo (una sezione ovunque nella stessa voce di elenco, citazione o nota). Qualsiasi altro HTML è mostrato come testo.",
   "help.searchNote": "La casella di ricerca e i widget query condividono questa sintassi. Ogni termine deve corrispondere. Mentre scrivi, i termini vengono suggeriti (Ctrl+Spazio ovunque): toccane uno, o sceglilo con le frecce e Invio.",

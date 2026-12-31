@@ -2490,3 +2490,12 @@ The smaller findings, in 0.138.6:
 * **Widgets follow too,** once the page is idle: that rows would move under the finger was the reason not to, and the idle time answers it. A widget with a task just ticked keeps its 5 seconds.
 * **This device's own changes** raise the number as well, and are recognised by the note's version.
 * **Not done:** the search, journal and settings pages, which are read again when opened.
+
+## Opening web links while editing (2026-12-31)
+
+**Built in 0.167.0, the user's request.** Ctrl+click (⌘ on a Mac) on an external link in the editor opens it in a new tab (`editor-open-link.ts`). Requirement 10.
+
+* **The links are the Web link dialog's** (`webLinkPlace`), so the two agree on what a link is and where it ends; the whole link counts, text and address, as the text is what one aims at. None in code, as in view mode.
+* **Only `http` and `https`,** as asked: a wikilink would leave the editor, and `mailto:` in a new tab leaves an empty one behind.
+* **On a link only,** Ctrl+click no longer adds a cursor (CodeMirror's own, on computers); elsewhere it does, and Ctrl+Alt+↑ and ↓ still do anywhere.
+* **Opened by the click, not the press,** so browsers do not take it for a pop-up; without `window.opener` or a referrer, as links in view mode.

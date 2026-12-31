@@ -999,6 +999,7 @@ const de: Translation = {
   "help.editorKeys14": "in einer Tabelle: nächste, vorherige Zelle (Tab in der letzten fügt eine Zeile hinzu)",
   "help.editorKeys15": "in einer Tabelle: neue Zeile (in einer leeren letzten Zeile: aus der Tabelle heraus)",
   "help.editorKeys16": "den Listeneintrag mit seinen Untereinträgen innerhalb seiner Ebene nach oben oder unten verschieben; in einer Tabelle die Zeile, sonst die Textzeile",
+  "help.editorKeys17": "den Weblink unter der Maus öffnen",
   "help.writing": "Schreiben",
   "help.htmlNote": "HTML: Nur diese Tags funktionieren, ohne weitere Attribute, und jedes im selben Absatz geschlossen (ein Abschnitt irgendwo im selben Listeneintrag, Zitat oder in derselben Notiz). Jedes andere HTML wird als Text angezeigt.",
   "help.searchNote": "Das Suchfeld und Abfrage-Widgets verwenden dieselbe Syntax. Jeder Begriff muss zutreffen. Beim Tippen werden Begriffe vorgeschlagen (Strg+Leertaste überall): Tippe einen an oder wähle ihn mit den Pfeiltasten und Eingabe.",

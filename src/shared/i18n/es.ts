@@ -999,6 +999,7 @@ const es: Translation = {
   "help.editorKeys14": "en una tabla: celda siguiente, anterior (Tab en la última añade una fila)",
   "help.editorKeys15": "en una tabla: fila nueva (en una última fila vacía: salir de la tabla)",
   "help.editorKeys16": "mover el elemento de lista, con sus subelementos, arriba o abajo entre los de su nivel; en una tabla la fila, en otros sitios la línea",
+  "help.editorKeys17": "abrir el enlace web que está bajo el ratón",
   "help.writing": "Escritura",
   "help.htmlNote": "HTML: solo funcionan estas etiquetas, sin otros atributos, y cada una cerrada en el mismo párrafo (una sección en cualquier lugar del mismo elemento de lista, cita o nota). Cualquier otro HTML se muestra como texto.",
   "help.searchNote": "El cuadro de búsqueda y los widgets query comparten esta sintaxis. Todos los términos deben coincidir. Mientras escribes se sugieren términos (Ctrl+Espacio en cualquier lugar): toca uno, o elígelo con las flechas e Intro.",

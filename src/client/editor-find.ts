@@ -248,7 +248,7 @@ const IN_SELECTION =
 let replaceShown: boolean | null = null;
 
 /** Mod is Ctrl, or ⌘ on a Mac. */
-function isMac(): boolean {
+export function isMac(): boolean {
   return /Mac/.test(navigator.platform) || /Mac OS X/.test(navigator.userAgent);
 }
 

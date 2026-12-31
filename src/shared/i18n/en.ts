@@ -1003,6 +1003,7 @@ const en = {
   "help.editorKeys14": "in a table: next, previous cell (Tab in the last one adds a row)",
   "help.editorKeys15": "in a table: new row (on an empty last row: out of the table)",
   "help.editorKeys16": "move the list item, with its sub-items, up or down among its own; in a table the row, elsewhere the line",
+  "help.editorKeys17": "open the web link under the mouse",
   "help.writing": "Writing",
   "help.htmlNote": "HTML: only these tags work, without other attributes, and each closed in the same paragraph (a section anywhere in the same list item, quote or note). Any other HTML is shown as text.",
   "help.searchNote": "The search box and query widgets share this syntax. Every term must match. While you type, terms are suggested (Ctrl+Space anywhere): tap one, or choose it with the arrows and Enter.",

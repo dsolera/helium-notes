@@ -29,7 +29,7 @@ Helium Notes: a personal web app for notes kept as plain Markdown files, one use
 7. Unsaved changes survive a crash and are offered back; those of an existing note are also saved by themselves once the server is reachable (merged as in 6, toast; overlapping ones stay, a banner on any screen). A new note can be discarded while editing.
 8. CommonMark + GFM, with: new lines kept as line breaks, `==highlight==`, code colouring in both modes (language names suggested after a fence), lists separated by a blank line stay separate, a Copy button on code blocks; a few HTML tags (`kbd`, `sub`, `sup`, `u`, `ins`, `s`, `del`, `small`, `abbr title`, `br` inline, closed in their paragraph; `details`/`summary` lines; comments, hidden but searchable), anything else shown as text and not coloured in the editor.
 9. A well-known maintained editor component (CodeMirror 6). Find and replace (Ctrl+F while editing); column selection with Alt-drag on computers; rich text pasted becomes Markdown.
-10. External links of any protocol are clickable.
+10. External links of any protocol are clickable; while editing, web links with Ctrl+click (⌘ on a Mac; 0.167.0).
 11. Tasks are ticked in view mode. States `[ ]`, `[/]` in progress (counts as open), `[x]`, `[-]` cancelled (closed, not done), set in the editor. Ticking a task with a due date adds `[done: …]` (the device's date, with the time when the due date has one); unticking removes it; typing `[x]` adds nothing. What a tick adds (`[done: …]`, the next occurrence) fades in (0.166.0; none with reduced motion, here and in 27 and 49).
 
 ### Links
@@ -95,7 +95,7 @@ Helium Notes: a personal web app for notes kept as plain Markdown files, one use
 ### Help
 
 40. Help dialog in the menu: short references (writing, search, widgets, placeholders, shortcuts); the manual (`docs/manual/`) is the full reference, linked at the top. A field at the top filters its rows and notes, every section, by their text and translated synonyms. Every dialog closes on a tap outside.
-41. Keyboard shortcuts: single keys away from fields (`/`, `?`, `n`, `e`, `t`, `g h|j|s`), Ctrl+K search; in the editor Ctrl+Enter/Escape, Ctrl+S, Ctrl+B/I/E, Ctrl+Shift+X, Ctrl+K, Ctrl+F/G; in tables Tab/Shift+Tab, Enter, Alt+↑/↓. None replaces a browser or system shortcut, except Ctrl+F and Ctrl+G while editing.
+41. Keyboard shortcuts: single keys away from fields (`/`, `?`, `n`, `e`, `t`, `g h|j|s`), Ctrl+K search; in the editor Ctrl+Enter/Escape, Ctrl+S, Ctrl+B/I/E, Ctrl+Shift+X, Ctrl+K, Ctrl+click on a web link, Ctrl+F/G; in tables Tab/Shift+Tab, Enter, Alt+↑/↓. None replaces a browser or system shortcut, except Ctrl+F and Ctrl+G while editing.
 
 ### Agent access (built)
 

@@ -999,6 +999,7 @@ const fr: Translation = {
   "help.editorKeys14": "dans un tableau : cellule suivante, précédente (Tab dans la dernière ajoute une ligne)",
   "help.editorKeys15": "dans un tableau : nouvelle ligne (sur une dernière ligne vide : sortir du tableau)",
   "help.editorKeys16": "déplacer l'élément de liste, avec ses sous-éléments, vers le haut ou le bas parmi les siens ; dans un tableau la ligne du tableau, ailleurs la ligne de texte",
+  "help.editorKeys17": "ouvrir le lien web sous la souris",
   "help.writing": "Écriture",
   "help.htmlNote": "HTML : seules ces balises fonctionnent, sans autres attributs, et chacune fermée dans le même paragraphe (une section n'importe où dans le même élément de liste, la même citation ou la même note). Tout autre HTML est affiché comme du texte.",
   "help.searchNote": "Le champ de recherche et les widgets query partagent cette syntaxe. Chaque terme doit correspondre. Pendant la frappe, des termes sont proposés (Ctrl+Espace n'importe où) : touchez-en un, ou choisissez-le avec les flèches et Entrée.",

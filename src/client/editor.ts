@@ -60,6 +60,7 @@ import { insertNoteLink } from "./link-dialog";
 import { iconCompletion, iconOption } from "./icon-completion";
 import { insertIcon } from "./icon-dialog";
 import { insertWebLink } from "./web-link-dialog";
+import { openLinks } from "./editor-open-link";
 import { boldMarks } from "./editor-bold";
 import { knownJournal } from "./journal";
 import { placeholderCompletion, placeholderMarks } from "./placeholder-completion";
@@ -625,6 +626,8 @@ export function createEditor(
           if (items) view.dispatch(items);
           return items !== null;
         }),
+        // Ctrl+click on an external link opens it (editor-open-link.ts).
+        openLinks,
         EditorView.domEventHandlers({
           // A due date, repeat or widget setting tapped: its suggestions, to change it.
           click(event, view) {

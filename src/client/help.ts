@@ -189,6 +189,7 @@ const EDITOR_KEYS: Row[] = [
   ["Ctrl+E", "help.editorKeys5", "help.words.code"],
   ["Ctrl+Shift+X", "help.editorKeys6", "help.words.strikethrough"],
   ["Ctrl+K", "help.editorKeys7", "help.words.link"],
+  ["Ctrl+click", "help.editorKeys17", "help.words.link"],
   ["Ctrl+Z, Ctrl+Shift+Z", "help.editorKeys8", "help.words.undo"],
   ["Ctrl+F", "help.editorKeys9", "help.words.find"],
   ["Enter, Shift+Enter", "help.editorKeys10", "help.words.find"],
