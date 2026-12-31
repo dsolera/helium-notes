@@ -10,11 +10,12 @@
  * Reset puts their built-in text back instead (the server refuses the rest too: notes.ts).
  */
 import { clearSavedTick, showSavedTick } from "./saved-tick";
-import { t } from "../shared/i18n";
+import { t, tNodes } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
 import { api, ApiError, errorMessage } from "./api";
 import { messageBanner } from "./banner";
 import { enableWhenChanged, field, h } from "./dom";
+import { settingLink } from "./setting-link";
 import { templateDrafts } from "./drafts";
 import type { Editor } from "./editor";
 import { BIN_ICON, chevron, DONE_ICON, icon } from "./header";
@@ -238,7 +239,7 @@ export function templateView(ctx: ViewContext): View {
     // Renaming and deleting are on the name in the top bar, as for a note; Default and Journal,
     // which have neither, get Reset here instead.
     bar.replaceChildren(
-      h("p", { class: "settings-note" }, USES[name] ? `${USES[name]()} ` : "", name === "Journal" ? `${t("templates.journalFolder")} ` : "", t("templates.typePlaceholder", { braces: "{{" })),
+      h("p", { class: "settings-note" }, USES[name] ? `${USES[name]()} ` : "", ...(name === "Journal" ? [...tNodes("templates.journalFolder", { settings: settingLink("journal.folder") }), " "] : []), t("templates.typePlaceholder", { braces: "{{" })),
       ...(builtIn !== null
         ? [h("div", { class: "template-actions" }, h("button", { type: "button", class: "small-button", onclick: confirmReset }, t("templates.resetButton")))]
         : []),

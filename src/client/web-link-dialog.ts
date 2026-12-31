@@ -17,7 +17,7 @@ import { isDemo } from "./demo";
 import { dialogHead } from "./dialog-head";
 import { h } from "./dom";
 import { knownExternalImages } from "./external-images";
-import { settingUrl } from "./settings-index";
+import { settingLink } from "./setting-link";
 import { tableContext } from "./editor-table";
 import { inCode } from "./link-completion";
 import { linkChange } from "./link-insert";
@@ -236,12 +236,8 @@ export function insertWebLink(view: EditorView): void {
     if (isDemo()) return [t("webLink.imageDemoHint", { site })];
     const when = knownExternalImages();
     if (!when) return [];
-    // Followed as any link in the app (main.ts), the dialog out of the way; the note's edits are saved on leaving it.
-    const leave = () => {
-      leaving = true;
-      dialog.close();
-    };
-    const settings = h("a", { href: settingUrl("external-images"), "data-nav": true, onclick: leave }, t("menu.settings"));
+    // The note's edits are saved on leaving it.
+    const settings = settingLink("external-images", () => (leaving = true));
     return when === "tap" ? tNodes("webLink.imageTapHint", { site, settings }) : tNodes("webLink.imageShowHint", { site, settings });
   }
 

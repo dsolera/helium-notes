@@ -3,6 +3,7 @@ import { currentLanguage, t, tNodes } from "../shared/i18n";
 import { api, errorMessage } from "./api";
 import { currentContentWidth } from "./appearance";
 import { h } from "./dom";
+import { settingLink } from "./setting-link";
 import { JOURNAL_PAGE, journalInfo } from "./journal";
 import { entryDate } from "../shared/journal";
 import { noteUrl } from "../shared/links";
@@ -83,7 +84,7 @@ export function journalView(): View {
           h(
             "div",
             { class: "card narrow" },
-            h("p", {}, ...tNodes("journal.off", { settings: h("a", { href: "/settings/config", "data-nav": true }, t("menu.settings")) })),
+            h("p", {}, ...tNodes("journal.off", { settings: settingLink("journal.folder") })),
           ),
         );
         return;

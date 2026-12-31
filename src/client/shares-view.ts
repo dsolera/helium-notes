@@ -10,6 +10,7 @@ import { formatSize } from "../shared/format";
 import { api, ApiError, errorMessage } from "./api";
 import { dialogHead } from "./dialog-head";
 import { h } from "./dom";
+import { settingLink } from "./setting-link";
 import { identityField } from "./identity";
 import { folderOptions, suggestFolders } from "./folder-suggest";
 import { liveCameraPossible, qrCode, scanPhoto, scanWithCamera } from "./qr";
@@ -130,12 +131,12 @@ export function sharesView(_ctx: ViewContext): View {
       instanceNote.replaceChildren(
         ...tNodes("shares.instanceName", {
           name: h("strong", {}, state.instance.name),
-          settings: h("a", { href: "/settings/config", "data-nav": true }, t("menu.settings")),
+          settings: settingLink("instance.name"),
         }),
       );
       const off = state.enabled
         ? []
-        : [row(t("shares.turnedOff"), note(...tNodes("shares.turnOn", { settings: h("a", { href: "/settings/config", "data-nav": true }, t("menu.settings")) })))];
+        : [row(t("shares.turnedOff"), note(...tNodes("shares.turnOn", { settings: settingLink("sharing.enabled") })))];
       const none = state.enabled && !state.shares.length ? [row(t("shares.none"), note(t("shares.noneHint")))] : [];
       rows.replaceChildren(...off, ...none, ...state.shares.map(shareRow));
       message.textContent = "";

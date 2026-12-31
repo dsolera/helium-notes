@@ -3716,6 +3716,10 @@ details[open] > summary > .fold-chevron,
   }
 }
 
+.toast-text a {
+  color: inherit;
+}
+
 .toast-text {
   flex: 1;
   min-width: 0;
@@ -3725,7 +3729,7 @@ details[open] > summary > .fold-chevron,
   overflow-wrap: anywhere;
 }
 
-.toast a,
+.toast > a,
 .toast button {
   display: inline-flex;
   flex: none;

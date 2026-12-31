@@ -178,7 +178,7 @@ export function errorMessage(err: unknown): string {
       case "two_factor_unreadable":
         return t("error.twoFactorUnreadable");
       case "interface_off":
-        return t("error.interfaceOff");
+        return t("error.interfaceOff", { settings: t("menu.settings") });
       case "too_many_tokens":
         return t("error.tooManyTokens");
       case "name_characters":

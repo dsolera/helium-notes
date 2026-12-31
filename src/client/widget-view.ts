@@ -42,7 +42,7 @@ import { localMinute } from "../shared/values";
 import { drawList, type ListViewOptions } from "./list-view";
 import { isDemo } from "./demo";
 import { placeRows, type PlaceRowOptions } from "./place-row";
-import { settingUrl } from "./settings-index";
+import { settingLink } from "./setting-link";
 import { knownMapSource, mapSource } from "./maps";
 import type { MapSource, Place } from "../shared/location";
 
@@ -393,7 +393,7 @@ function drawPlaces(el: HTMLElement, w: MapWidget, options: WidgetOptions, title
     if (!source) {
       // A demo's visitors cannot change its settings.
       if (isDemo()) return listOnly(t("widgets.mapOffDemo"));
-      return listOnly(...tNodes("widgets.mapOff", { settings: h("a", { href: settingUrl("map-widget.enabled"), "data-nav": true }, t("menu.settings")) }));
+      return listOnly(...tNodes("widgets.mapOff", { settings: settingLink("map-widget.enabled") }));
     }
     if (!navigator.onLine) return noConnection();
     import("./map-view").then((m) => box.isConnected && m.drawMap(box, places, source, rows), noConnection);

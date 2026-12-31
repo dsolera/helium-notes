@@ -96,7 +96,12 @@ export function findSettings(query: string, page: FindPage): Findable[] {
 /** In the address of a page of settings, before a setting's id: shows that setting (settings-find.ts). */
 export const FIND_HASH = "#find=";
 
-/** The address that opens a setting, for what depends on it to lead there (the Map widget). */
-export function settingUrl(id: ConfigKey): string {
-  return FIND_PAGES.settings.path + FIND_HASH + id;
+/** The page a setting is on, by its id. */
+export function settingPage(id: string): FindPage {
+  return FINDABLE.find((f) => f.id === id)?.page ?? "settings";
+}
+
+/** The address that opens a setting, for what depends on it to lead there (setting-link.ts). */
+export function settingUrl(id: string): string {
+  return FIND_PAGES[settingPage(id)].path + FIND_HASH + id;
 }

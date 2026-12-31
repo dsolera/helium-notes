@@ -1,11 +1,11 @@
 /** Finding a setting by its words (settings-index.ts, Requirements: 59). */
 import { afterEach, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { CONFIG_OPTIONS } from "../shared/config-options";
 import { setLanguage } from "../shared/i18n";
 import de from "../shared/i18n/de";
 import { matchesWords } from "./match-words";
-import { FINDABLE, findSettings, type FindPage } from "./settings-index";
+import { FINDABLE, findSettings, settingUrl, type FindPage } from "./settings-index";
 
 afterEach(() => setLanguage("en"));
 const ids = (query: string, page: FindPage) => findSettings(query, page).map((f) => f.id);
@@ -49,4 +49,19 @@ test("every option on the Settings page can be found, each id once", () => {
   const code = readFileSync("src/client/settings-view.ts", "utf8") + readFileSync("src/client/views.ts", "utf8");
   const options = CONFIG_OPTIONS.map((o) => o.key as string);
   for (const id of all) if (!options.includes(id)) expect(code).toContain(`"${id}"`);
+});
+
+test("a link to a setting names one there is, and no link goes to Settings alone", () => {
+  expect(settingUrl("math.enabled")).toBe("/settings/config#find=math.enabled");
+  expect(settingUrl("tokens")).toBe("/settings/account#find=tokens");
+  const known = new Set(FINDABLE.map((f) => f.id));
+  const dir = new URL("./", import.meta.url).pathname;
+  const used: string[] = [];
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))) {
+    const text = readFileSync(dir + file, "utf8");
+    for (const [, args] of text.matchAll(/settingLink\(([^()]*)/g)) for (const [, id] of args!.matchAll(/"([^"]+)"/g)) if (id !== "rest") used.push(id!);
+    expect([file, /href: "\/settings\/(?:config|account)"/.test(text)]).toEqual([file, false]);
+  }
+  expect(used.length).toBeGreaterThan(8);
+  expect(used.filter((id) => !known.has(id))).toEqual([]);
 });

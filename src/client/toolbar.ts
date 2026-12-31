@@ -1,5 +1,6 @@
-import { t, type PlainKey } from "../shared/i18n";
+import { t, tNodes, type PlainKey } from "../shared/i18n";
 import { h, isIOS } from "./dom";
+import { settingLink } from "./setting-link";
 import type { EditorAction } from "./editor";
 import { DESKTOP_SWAPS, dimmed, PHONE_SWAPS, PLAIN, swapped, type EditContext, type Swap } from "./toolbar-context";
 import { canLocate } from "./geolocation";
@@ -267,7 +268,7 @@ function hideButton(desktop: boolean): HTMLButtonElement {
   el.addEventListener("click", () => {
     const focused = document.activeElement;
     setToolbarShown(false);
-    showToast(t("toolbar.hidden"), {
+    showToast(tNodes("toolbar.hidden", { settings: settingLink("editor-toolbar") }), {
       action: {
         label: t("common.undo"),
         run: () => {

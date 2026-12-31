@@ -5,13 +5,18 @@ import { h } from "./dom";
 import { foldChevron } from "./fold";
 import { icon, SEARCH_ICON } from "./header";
 import { matchesWords } from "./match-words";
+import { settingLink } from "./setting-link";
 import { settingExample, WIDGET_SETTINGS, type WidgetKind } from "../shared/widgets";
 
 /**
  * The code as written (syntax, never translated), then the catalog keys of what it does and of
  * other words it is found by, never shown (`help.words.*`).
  */
-type Row = [code: string, meaning: PlainKey, words?: PlainKey];
+type Row = [code: string, meaning: PlainKey, words?: PlainKey] | LinkedRow;
+
+/** A row whose text links to the setting it depends on (settings-index.ts). */
+type LinkedRow = [code: string, meaning: "help.writing12" | "help.writing18" | "help.writing19", words: PlainKey, setting: string];
+const isLinked = (row: Row): row is LinkedRow => row.length === 4;
 
 /** A row's texts, in the interface's language. */
 type TextRow = [code: string, meaning: string, words?: string];
@@ -21,10 +26,16 @@ export type HelpSection = "writing" | "search" | "widgets" | "lists" | "template
 
 /** A list of syntax examples: the code, then what it does. */
 function rows(items: Row[]): HTMLUListElement {
-  return textRows(items.map(rowTexts));
+  const list = textRows(items.map(rowTexts));
+  items.forEach((row, i) => {
+    if (isLinked(row)) list.children[i]!.lastElementChild!.replaceChildren(...tNodes(row[1], { settings: settingLink(row[3]) }));
+  });
+  return list;
 }
 
-function rowTexts([code, meaning, words]: Row): TextRow {
+function rowTexts(row: Row): TextRow {
+  if (isLinked(row)) return [row[0], t(row[1], { settings: t("menu.settings") }), t(row[2])];
+  const [code, meaning, words] = row;
   return [code, t(meaning), words && t(words)];
 }
 
@@ -78,14 +89,14 @@ const WRITING: Row[] = [
   ["* [/] task", "help.writing9", "help.words.doing"],
   ["* [-] task", "help.writing10", "help.words.cancelled"],
   ["[list: checklist]", "help.writing11", "help.words.checklist"],
-  ["[location: 45.46421, 9.19003]", "help.writing12", "help.words.location"],
+  ["[location: 45.46421, 9.19003]", "help.writing12", "help.words.location", "maps"],
   ["[repeat: monthly]", "help.writing13", "help.words.repeat"],
   ["---", "help.writing14", "help.words.attribute"],
   ["==text==", "help.writing15", "help.words.highlight"],
   ["icon:car", "help.writing16", "help.words.icon"],
   ["```ts", "help.writing17", "help.words.code"],
-  ["```mermaid", "help.writing18", "help.words.diagram"],
-  ["$x^2$", "help.writing19", "help.words.math"],
+  ["```mermaid", "help.writing18", "help.words.diagram", "mermaid.enabled"],
+  ["$x^2$", "help.writing19", "help.words.math", "math.enabled"],
   ["$$ … $$", "help.writing20", "help.words.math"],
   ["```calc", "help.writing21", "help.words.calc"],
   ["`=total`", "help.writing22", "help.words.calc"],
@@ -271,7 +282,7 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
       lead(...tNodes("help.tagsNote", { tags: code("tags") })),
       textRows(settingRows("tags")),
       example(`\`\`\`map title="${t("widget.mapTitleExample")}"\n#garden\n\`\`\``),
-      lead(...tNodes("help.mapNote", { map: code("map") })),
+      lead(...tNodes("help.mapNote", { map: code("map"), settings: settingLink("map-widget.enabled") })),
       textRows(settingRows("map")),
       note(t("help.widgetsEditing")),
     ),
@@ -290,7 +301,7 @@ export function showHelpDialog(open: HelpSection = "writing"): void {
       t("settings.templates"),
       "help.words.templates",
       open === "templates",
-      lead(t("help.templatesNote", { braces: "{{" })),
+      lead(...tNodes("help.templatesNote", { braces: "{{", settings: settingLink("templates") })),
       rows(PLACEHOLDERS),
     ),
     section(

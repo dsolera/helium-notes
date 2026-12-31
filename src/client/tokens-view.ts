@@ -7,8 +7,9 @@
  */
 import { joinList, t, tNodes } from "../shared/i18n";
 import { dialogHead } from "./dialog-head";
-import { api, errorMessage } from "./api";
+import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
+import { settingLink } from "./setting-link";
 import { identityField } from "./identity";
 import { group, note, row } from "./rows";
 import { showToast } from "./toast";
@@ -82,7 +83,7 @@ export function tokensSection(): HTMLElement {
         ? [
             row(
               t("tokens.turnedOff"),
-              note(...tNodes("tokens.turnOn", { settings: h("a", { href: "/settings/config", "data-nav": true }, t("menu.settings")) })),
+              note(...tNodes("tokens.turnOn", { settings: settingLink("mcp.enabled") })),
             ),
           ]
         : [];
@@ -213,7 +214,10 @@ function showNewTokenDialog(enabled: Record<TokenInterface, boolean>, done: () =
       done();
       showSecret(token);
     } catch (err) {
-      error.textContent = errorMessage(err);
+      // Turned off meanwhile, on another device or by hand.
+      if (err instanceof ApiError && err.code === "interface_off") {
+        error.replaceChildren(...tNodes("error.interfaceOff", { settings: settingLink(err.data.interface === "rest" ? "rest.enabled" : "mcp.enabled") }));
+      } else error.textContent = errorMessage(err);
       submit.disabled = false;
       identity.failed(err);
     }

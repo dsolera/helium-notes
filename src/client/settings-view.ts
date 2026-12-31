@@ -24,6 +24,7 @@ import { api, ApiError, errorMessage } from "./api";
 import { contentWidthName, CONTENT_WIDTHS, savedContentWidth, savedTextSize, setContentWidth, setFont, setFormatChoice, setLanguageChoice, setPalette, setTextSize, setToolbarShown, textSizeName, toolbarShown, TEXT_SIZES, type ContentWidth, type TextSize } from "./appearance";
 import { messageBanner } from "./banner";
 import { h } from "./dom";
+import { settingLink } from "./setting-link";
 import { foldChevron } from "./fold";
 import { folderOptions, suggestFolders } from "./folder-suggest";
 import { journalInfo } from "./journal";
@@ -756,7 +757,7 @@ export function settingsView(): View {
         " ",
         ...tNodes("settings.accessAddress", {
           address: h("code", { class: "settings-address" }, address),
-          account: h("a", { href: "/settings/account", "data-nav": true }, t("menu.account")),
+          account: settingLink("tokens"),
         }),
       ],
       saved,

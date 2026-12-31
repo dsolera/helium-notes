@@ -10,6 +10,7 @@
 import { t, tNodes } from "../shared/i18n";
 import { api, ApiError, errorMessage } from "./api";
 import { h } from "./dom";
+import { settingLink } from "./setting-link";
 import { identityField } from "./identity";
 import type { View } from "./views";
 
@@ -35,11 +36,9 @@ export function oauthView(): View {
     (err) => {
       const message =
         err instanceof ApiError && err.code === "mcp_off"
-          ? t("oauth.mcpOff")
-          : err instanceof ApiError && typeof err.data.message === "string"
-            ? err.data.message
-            : errorMessage(err);
-      body.replaceChildren(h("p", { class: "error", role: "alert" }, message), h("p", {}, h("a", { href: "/", "data-nav": true }, t("oauth.back"))));
+          ? tNodes("oauth.mcpOff", { settings: settingLink("mcp.enabled") })
+          : [err instanceof ApiError && typeof err.data.message === "string" ? err.data.message : errorMessage(err)];
+      body.replaceChildren(h("p", { class: "error", role: "alert" }, ...message), h("p", {}, h("a", { href: "/", "data-nav": true }, t("oauth.back"))));
     },
   );
   return { title: t("oauth.title"), content };

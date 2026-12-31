@@ -2162,6 +2162,7 @@ Every write and delete names the version it replaces, checked in the write queue
 * **Words** match anywhere from three letters on (German compounds), at a word's start when shorter ("ai" is not in "maintain").
 * **Back closes it** with the editor's own history step (`EditEntry`); a link followed from the results takes that step's place, so Back returns to the whole Settings page. The setting to show is in the address (`#find=…`), taken out once shown.
 * Checked in headless Chromium (an emulated phone, 360 px wide, 1280 px dark) and Firefox.
+* **A text that names a setting links to it** (0.165.1, the user's request): Help, messages, hints and the toast after hiding the toolbar go through `settingLink` (`setting-link.ts`), which opens the page at that setting, highlighted, and closes the dialog it is in. Those that linked to the page alone now go to the setting too. A test checks that the ids exist and that no link goes to a page alone. Left as text: the consent page's "Account → Agents and API access", as leaving it would drop the app's request; the reasons files were skipped in an import, which come from the server as text; and what is set in `config.yaml` only.
 
 ## Security audit (2026-12-27)
 
