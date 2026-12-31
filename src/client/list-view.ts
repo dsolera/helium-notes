@@ -15,6 +15,7 @@ import { own } from "./embed-scope";
 import { t } from "../shared/i18n";
 import { h } from "./dom";
 import { foldChevron } from "./fold";
+import { fadeRows } from "./row-fade";
 import { showToast } from "./toast";
 import { cleanItemText, MAX_ITEM_LENGTH, parseChecklistOptions, plainItemText, shownOrder, type ListItem, type ListOp, type ListOpResult } from "../shared/checklist";
 import { localMinute } from "../shared/values";
@@ -42,6 +43,9 @@ interface DrawnItem extends ListItem {
 
 /** Each checklist's items, their elements moved into the new rows at each drawing. */
 const drawnItems = new WeakMap<HTMLElement, DrawnItem[]>();
+
+/** What each checklist was last drawn from. */
+const drawnFrom = new WeakMap<HTMLElement, { items: DrawnItem[]; options: ListViewOptions; settings: string; unsent: number }>();
 
 /** What ends an item's own text, when it is not in a paragraph (a list without blank lines in its items). */
 const BLOCKS = new Set(["UL", "OL", "P", "PRE", "DIV", "TABLE", "BLOCKQUOTE", "SECTION", "DETAILS", "HR", "H1", "H2", "H3", "H4", "H5", "H6"]);
@@ -74,7 +78,8 @@ const openFolds = new Set<string>();
  * Draws a checklist in the renderer's box, from its options (`data-options`) and items. Drawn
  * again after each change: the add field, made once, stays where it is, so it keeps the focus and
  * the keyboard stays open while items are added one after the other. The field sits under the open
- * items, the ticked ones below it.
+ * items, the ticked ones below it. Asked for again with nothing changed (once a change is sent),
+ * it stays as it is: rows still fading, or an item being edited, are not cut short.
  */
 export function drawList(el: HTMLElement, options: ListViewOptions): void {
   const { settings, error } = parseChecklistOptions(el.dataset.options ?? "");
@@ -82,6 +87,12 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
   if (!items) drawnItems.set(el, (items = readItems(el)));
   const block = el.dataset.block === undefined ? null : Number(el.dataset.block);
   const live = block !== null && !!options.onListOp && !options.keptOnly;
+  // Changes made here that the server has not had yet (offline): how many, under the list.
+  const unsent = live ? listOpsWaiting(options.path, block) : 0;
+  const last = drawnFrom.get(el);
+  const from = { items, options, settings: el.dataset.options ?? "", unsent };
+  if (last && last.items === items && last.options === options && last.settings === from.settings && last.unsent === unsent) return;
+  drawnFrom.set(el, from);
   const change = (op: ListOp) => (live ? options.onListOp!(el, block, op) : null);
   const foldKey = `${options.path}#${block ?? el.dataset.line}`;
   // Items keep the order written unless sorted by name: only then can they be moved.
@@ -184,8 +195,6 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
     bottom = h("div", { class: "list-done" });
     el.replaceChildren(top, bottom);
   }
-  // Changes made here that the server has not had yet (offline): how many, under the list.
-  const unsent = live ? listOpsWaiting(options.path, block) : 0;
   if (unsent) tail.push(h("p", { class: "widget-status muted list-waiting", role: "status" }, t("list.waiting", { count: unsent })));
   top.replaceChildren(...head);
   bottom.replaceChildren(...tail);
@@ -194,14 +203,17 @@ export function drawList(el: HTMLElement, options: ListViewOptions): void {
   else if (!(live && settings.add)) form?.remove();
 }
 
+/** The changes that fade: moving is already seen under the finger, and an edited text is where it was typed. */
+const FADING = new Set<ListOp["op"]>(["add", "check", "uncheck", "remove", "clear", "reset", "restore"]);
+
 /**
- * A checklist drawn again after a change to the note's text (`before` to `after`), in place
+ * A checklist drawn again after a change (`op`) to the note's text (`before` to `after`), in place
  * (`draw`): its items taken from the note rendered anew (`html`), and the source lines of what
  * follows it in the note moved by the lines it gained or lost, so ticking a task below it, or a
  * link to a line, still finds the right line. False when it is not in the new text: the note is to
  * be drawn again whole.
  */
-export function redrawChecklist(el: HTMLElement, block: number, before: string, after: string, html: string, draw: () => void): boolean {
+export function redrawChecklist(el: HTMLElement, block: number, before: string, after: string, html: string, op: ListOp, draw: () => void): boolean {
   // A template is inert: nothing in the rest of the note is loaded.
   const template = document.createElement("template");
   template.innerHTML = html;
@@ -218,7 +230,8 @@ export function redrawChecklist(el: HTMLElement, block: number, before: string, 
   }
   el.dataset.line = fresh.dataset.line;
   drawnItems.set(el, readItems(fresh));
-  draw();
+  if (FADING.has(op.op)) fadeRows(el, draw);
+  else draw();
   return true;
 }
 

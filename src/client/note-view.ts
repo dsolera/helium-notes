@@ -39,6 +39,7 @@ import { localMinute } from "../shared/values";
 import { articleSource, createToc, editorSource, headingAt, scrollToHeading, type Toc } from "./toc";
 import { drawListWidget, fillWidgets } from "./widget-view";
 import { redrawChecklist } from "./list-view";
+import { addedLine, fadeIn, fadeInItem } from "./row-fade";
 import { clearSavedTick, showSavedTick } from "./saved-tick";
 import { createNumbered, editingNotes, onDraftsSent, sendDrafts } from "./draft-sync";
 import { EditEntry } from "./edit-entry";
@@ -1325,7 +1326,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     note = { ...note, content: result.content };
     // Queued first (at once, in memory), so the list drawn counts it among the changes waiting.
     void queueListOp(path, block, head, op);
-    const drawn = redrawChecklist(el, block, before, result.content, html(result.content), () => drawChecklistAgain(el, widgetOptions, embedOptions));
+    const drawn = redrawChecklist(el, block, before, result.content, html(result.content), op, () => drawChecklistAgain(el, widgetOptions, embedOptions));
     if (!drawn) redraw();
     return result;
   }
@@ -1412,6 +1413,7 @@ export function noteView(path: string, ctx: ViewContext): View {
     try {
       const { version, modified } = await api<{ version: string; modified?: number }>("PUT", `/api/note?path=${enc}`, { content: next, base: note.version });
       // In progress or cancelled before: drawn differently, so drawn again (as for a done date).
+      const added = addedLine(note.content, next, Number(box.dataset.line));
       const boxOnly = !box.dataset.state && next === setTask(note.content, Number(box.dataset.line), box.checked);
       note = { content: next, version, modified };
       void keepNote(path, note);
@@ -1424,6 +1426,7 @@ export function noteView(path: string, ctx: ViewContext): View {
         const y = window.scrollY;
         showView();
         window.scrollTo(0, y);
+        fadeTicked(Number(box.dataset.line), added);
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -1435,6 +1438,17 @@ export function noteView(path: string, ctx: ViewContext): View {
         message(errorMessage(err), [], "error");
       }
     }
+  }
+
+  /** The note drawn after a tick: the `[done: …]` written on the task's line and its next occurrence, if any, fade in. */
+  function fadeTicked(line: number, added: number | null): void {
+    const article = body.querySelector<HTMLElement>("article");
+    if (!article) return;
+    const boxOn = (n: number) => own(article, `.task-checkbox[data-line="${n}"]`)[0];
+    const done = [...(boxOn(line)?.parentElement?.querySelectorAll<HTMLElement>(":scope > a.attribute") ?? [])].find((a) => a.textContent?.startsWith("done:"));
+    if (done) fadeIn(done);
+    const next = added === null ? null : boxOn(added)?.closest("li");
+    if (next) fadeInItem(next);
   }
 
   const save: SaveFn = async (text, base, keepalive) => {

@@ -77,7 +77,7 @@ export async function keptNoteBody(path: string, retry: () => void): Promise<HTM
       content = result.content;
       // Queued first (at once, in memory), so the list drawn counts it among the changes waiting.
       void queueListOp(path, block, head, op);
-      redrawChecklist(el, block, before, content, html(content), () => drawChecklistAgain(el, options, embeds));
+      redrawChecklist(el, block, before, content, html(content), op, () => drawChecklistAgain(el, options, embeds));
       return result;
     },
   };

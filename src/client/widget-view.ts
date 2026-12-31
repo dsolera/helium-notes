@@ -42,6 +42,7 @@ import { localMinute } from "../shared/values";
 import { drawList, type ListViewOptions } from "./list-view";
 import { isDemo } from "./demo";
 import { placeRows, type PlaceRowOptions } from "./place-row";
+import { fadeRows, FADE_MS } from "./row-fade";
 import { settingLink } from "./setting-link";
 import { knownMapSource, mapSource } from "./maps";
 import type { MapSource, Place } from "../shared/location";
@@ -409,7 +410,8 @@ function searchUrl(w: QueryWidget, path: string): string {
   return `/search?q=${encodeURIComponent(withThisNote(w.query, path))}${w.sort ? `&sort=${w.sort}` : ""}`;
 }
 
-async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, retried = false): Promise<void> {
+/** `fade`: after a tick, the rows it changes fade (row-fade.ts); any other time they are just drawn. */
+async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, retried = false, fade = false): Promise<void> {
   const key = widgetKey(el);
   const titleFor = () => widgetTitle(el, w.title, searchUrl(w, options.path));
   drawFirst(el, titleFor(), options, w.limit, (kept) => drawQuery(el, w, options, titleFor(), kept as SearchResponse));
@@ -425,11 +427,12 @@ async function fill(el: HTMLElement, w: QueryWidget, options: WidgetOptions, ret
     body = await api<SearchResponse>("GET", `/api/search?q=${encodeURIComponent(query)}&limit=${w.limit + 1}${sort}`);
   } catch (err) {
     if (widgetKey(el) !== key) return;
-    return failed(el, titleFor(), t("widgets.queryWidget"), err, retried ? null : () => void fill(el, w, options, true));
+    return failed(el, titleFor(), t("widgets.queryWidget"), err, retried ? null : () => void fill(el, w, options, true, fade));
   }
   // Gone, or changed meanwhile (the dialog's preview): a later answer is coming.
   if (!el.isConnected || widgetKey(el) !== key) return;
-  drawFresh(el, options, body, () => drawQuery(el, w, options, titleFor(), body));
+  const draw = () => drawQuery(el, w, options, titleFor(), body);
+  drawFresh(el, options, body, () => (fade ? fadeRows(el, draw) : draw()));
   el.style.minHeight = "";
 }
 
@@ -530,18 +533,24 @@ const pending = new WeakMap<HTMLElement, { timer: ReturnType<typeof setTimeout>;
 /**
  * After a task was saved: the widget is filled again only once no task has been ticked in it for
  * KEEP_MS, so a task that no longer matches (ticked in an `is:open` widget) stays a moment, and a
- * slip of the finger can be undone. The note shown is reloaded then too, when a task was in it:
- * doing it at once would draw the widget again.
+ * slip of the finger can be undone. The note shown is reloaded after that, when a task was in it:
+ * it draws the widget anew, from the results just kept, so its rows have faded by then.
  */
 function refillLater(el: HTMLElement, path: string, w: QueryWidget, options: WidgetOptions): void {
   const waiting = pending.get(el);
   if (waiting) clearTimeout(waiting.timer);
   const paths = waiting?.paths ?? new Set<string>();
   paths.add(path);
-  const timer = setTimeout(() => {
+  const timer = setTimeout(async () => {
     pending.delete(el);
+    if (el.isConnected) {
+      await fill(el, w, options, false, true);
+      await new Promise((done) => setTimeout(done, FADE_MS));
+      // Ticked again meanwhile: with that one.
+      const next = pending.get(el);
+      if (next) return paths.forEach((p) => next.paths.add(p));
+    }
     paths.forEach((p) => options.onNoteChanged(p));
-    if (el.isConnected) void fill(el, w, options);
   }, KEEP_MS);
   pending.set(el, { timer, paths });
 }
@@ -553,6 +562,8 @@ function refillLater(el: HTMLElement, path: string, w: QueryWidget, options: Wid
  * shows its results again a few seconds later (refillLater).
  */
 async function tick(task: TaskResult, box: HTMLInputElement, el: HTMLElement, w: QueryWidget, options: WidgetOptions): Promise<void> {
+  // Rows drawn from the kept results stay when the server's are the same: from here on, it is asked.
+  options = { ...options, keptOnly: false };
   const boxes = [...el.querySelectorAll<HTMLInputElement>(".widget-checkbox")];
   boxes.forEach((b) => (b.disabled = true));
   const failed = (text: string) => {
@@ -587,7 +598,7 @@ async function tick(task: TaskResult, box: HTMLInputElement, el: HTMLElement, w:
   if (row?.isConnected) {
     const focused = document.activeElement === box;
     const redrawn = taskRow({ ...task, state: box.checked ? "done" : "open" }, el, w, options);
-    row.replaceWith(redrawn);
+    fadeRows(el, () => row.replaceWith(redrawn));
     if (focused) redrawn.querySelector<HTMLInputElement>(".widget-checkbox")?.focus();
   }
   el.querySelectorAll<HTMLInputElement>(".widget-checkbox").forEach((b) => (b.disabled = false));

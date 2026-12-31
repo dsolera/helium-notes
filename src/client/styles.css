@@ -4981,6 +4981,20 @@ button.icon-only {
   margin: 0 0 var(--space-block);
 }
 
+/* A row that has just left, fading over its old place (row-fade.ts). */
+.markdown .widget:has(> .row-ghost) {
+  position: relative;
+}
+
+.row-ghost {
+  position: absolute;
+  pointer-events: none;
+}
+
+.markdown .row-ghost > ul.widget-list {
+  display: block;
+}
+
 .markdown .widget p {
   margin: 0;
 }

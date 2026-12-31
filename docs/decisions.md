@@ -2462,3 +2462,16 @@ The smaller findings, in 0.138.6:
 * **The page's Content Security Policy does not follow it:** it is fixed in the page (images from anywhere), so this protects privacy and is not a second wall behind the renderer, as `frame-src` is for videos.
 * **The Web link dialog shows them too** (the user's request), rather than another dialog or button: the address is the same, and Insert as is the Link dialog's own choice. It says when the image will load, with a link to the setting, as the Map widget has (the user's request; text alone at first): it closes the dialog and leaves the editor, whose edits are saved as on any way out. Opened in an image of another site it changes it; before, it wrote a new link after it.
 * **Not done:** `referrerpolicy="no-referrer"` on these images, which would hide this server's address (proposed, the user left it out); choosing by site; saving a copy among the attachments (the server would fetch any address given to it, and the browser may not read most).
+
+## Rows that fade after a tap (2026-12-31)
+
+**Decision (built in 0.166.0, the user's request, "only if it doesn't make the code brittle").** Ticking in a widget, ticking a repeating task in a note, and adding, removing or ticking in a checklist fade what they change, in 200 ms. Requirements 11, 27 and 49.
+
+* **A picture over a drawing already made** (`fadeRows`, row-fade.ts): the widget or checklist is drawn again as it always was, at once, and its rows are compared before and after. The drawing code knows nothing of it, no state waits for an animation to end, and one cut short leaves the page as drawn. Removing rows only once faded, or changing them one by one instead of drawing again, would have put the motion inside the logic: that was the brittle way.
+* **A row that left** is shown in a box of its own over its old place (`.row-ghost`), out of the list, `inert` and hidden from screen readers, and removed by the clock.
+* **Rows are told apart by what they show**, not by their number or line, which change with the list. Ticked and unticked count as two, so an item fades out of one place and into the other.
+* **A checklist asked to draw what it already shows does nothing** (`drawnFrom`, list-view.ts): it was drawn again whenever its change had been sent, which would cut the fade, and did close an item being edited meanwhile.
+* **The widget is filled before its note is reloaded** after a tick (`refillLater`), when the task is in the same note: reloading draws the widget anew.
+* **Found on the way, a fault:** rows drawn from the kept results, and left when the server's were the same, still carried `keptOnly`, so the widget was not filled again after a tick: a task of another note stayed, ticked, until the note was opened again. A tick now always asks the server.
+* **Only after a tap here.** Rows moving on their own while a note opens, or as another device's changes arrive, would distract. No motion with `prefers-reduced-motion`; no setting of ours.
+* **Not done:** a tick in a note fading in the widgets that list the task; moving and editing items, whose result is already where the finger or the cursor is.
