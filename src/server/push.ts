@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { Hono } from "hono";
 import * as webpush from "web-push";
 import { noteUrl } from "../shared/links";
-import { localDate } from "../shared/values";
+import { localDate, localMinute } from "../shared/values";
 import { AUTH_DIR, type Auth } from "./auth/auth";
 import type { AuthEnv } from "./auth/routes";
 import type { NoteIndex } from "./search-index";
@@ -70,11 +70,6 @@ export interface ReminderMessage {
   /** The note at the task's line, or for several, the search for the tasks due. */
   url: string;
   tag: string;
-}
-
-/** A local time as `YYYY-MM-DD HH:MM`, the form due times are indexed in. */
-export function localMinute(date: Date): string {
-  return `${localDate(date)} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
 }
 
 /** A task's text as a notification line: on one line, cut at TASK_TEXT_MAX. */

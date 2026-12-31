@@ -902,7 +902,7 @@ const it: Translation = {
   "help.writing5": "un tag; #garden/veg sta sotto #garden",
   "help.writing6": "un attributo: della nota, o della voce di elenco in cui si trova",
   "help.writing7": "una scadenza, per una nota o un'attività (funziona anche 2026/12/15). Mentre modifichi, [due: propone date (oggi, domani, tra una settimana…) e Scegli una data…; tocca una scadenza per cambiarla. Le attività aperte scadute o in scadenza oggi mettono un punto sul menu",
-  "help.writing8": "un'attività, spuntata in modalità lettura; spuntarne una con scadenza aggiunge [done: data di oggi]. Scrivere [ dopo il simbolo di un elenco propone le quattro caselle",
+  "help.writing8": "un'attività, spuntata in modalità lettura; spuntarne una con scadenza aggiunge [done: data di oggi], con l'ora se la scadenza ne ha una. Scrivere [ dopo il simbolo di un elenco propone le quattro caselle",
   "help.writing9": "in corso (fatta in parte): ancora aperta, nel widget Da fare e nel punto del menu. Spuntarla la rende fatta",
   "help.writing10": "annullata: chiusa ma non fatta, grigia e barrata. Togliere la spunta la riapre",
   "help.writing11": "una lista da usare in modalità lettura, come una lista della spesa: spunta, aggiungi, sposta e rimuovi voci senza l'editor (vedi Liste da spuntare)",

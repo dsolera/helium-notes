@@ -327,7 +327,8 @@ export interface RemovedItem {
  * - `check`, `uncheck`: with `sub`, the box at that place among those nested in the item, with
  *   `subText`; and `check`, `uncheck`, `remove`: the item at `item` (its place among the checklist's items, from 0)
  *   with that `text`; if the item there has other text, the first with that text. With `date`, the
- *   device's (`YYYY-MM-DD`), ticking one with a due date writes `[done: …]`, and adds the next
+ *   device's date and time (`YYYY-MM-DD HH:MM`; a date alone from a change kept by an earlier
+ *   version), ticking one with a due date writes `[done: …]` (setTask), and adds the next
  *   occurrence of one that repeats. Nothing changes when the box is so already.
  * - `move`: the item at `item` (with `text`) put just before the item at `to` (with `toText`), or
  *   just after it with `after`, its lines, sub-items included, moved in the file (those between, blank ones too, stay).
@@ -370,7 +371,7 @@ export function readListOp(body: unknown): ListOp | null {
     case "check":
     case "uncheck": {
       if (!Number.isSafeInteger(b.item) || (b.item as number) < 0 || typeof b.text !== "string") return null;
-      if (b.date !== undefined && (typeof b.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(b.date))) return null;
+      if (b.date !== undefined && (typeof b.date !== "string" || !/^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?$/.test(b.date))) return null;
       const change = { op: b.op, item: b.item as number, text: b.text, ...(b.date !== undefined ? { date: b.date } : {}) };
       if (b.sub === undefined) return change;
       return Number.isSafeInteger(b.sub) && (b.sub as number) >= 0 && typeof b.subText === "string" ? { ...change, sub: b.sub as number, subText: b.subText } : null;

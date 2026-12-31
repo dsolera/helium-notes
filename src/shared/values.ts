@@ -43,6 +43,11 @@ export function localDate(now: Date, days = 0): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** A local time as `YYYY-MM-DD HH:MM`, the form due times are indexed in. */
+export function localMinute(date: Date): string {
+  return `${localDate(date)} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
 /** Where `today`, `tomorrow` and `yesterday` are, in days from today. */
 const DAYS: Record<string, number> = { yesterday: -1, today: 0, tomorrow: 1 };
 

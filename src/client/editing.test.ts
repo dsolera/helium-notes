@@ -39,6 +39,19 @@ describe("tasks", () => {
       expect(tick("1. [ ] pay [Due: 2026-11-28 14:30]")).toBe("1. [x] pay [Due: 2026-11-28 14:30] [done: 2026-12-02]");
     });
 
+    test("with the time when the due date has one", () => {
+      const at = (line: string) => setTask(line, 0, true, "2026-12-02 09:05");
+      expect(at("- [ ] pay [due: 2026-11-28 14:30]")).toBe("- [x] pay [due: 2026-11-28 14:30] [done: 2026-12-02 09:05]");
+      expect(at("- [ ] pay [due: 2026/11/28T14:30]")).toBe("- [x] pay [due: 2026/11/28T14:30] [done: 2026-12-02 09:05]");
+      expect(at("- [ ] pay [due: 2026-11-28]")).toBe("- [x] pay [due: 2026-11-28] [done: 2026-12-02]");
+      expect(at("- [ ] pay [due: 2026-11-28 25:00]")).toBe("- [x] pay [due: 2026-11-28 25:00]");
+      // The next occurrence is after the day it was ticked, whatever the time.
+      expect(at("- [ ] water [due: 2026-12-01 16:00] [repeat: daily]")).toBe(
+        "- [x] water [due: 2026-12-01 16:00] [repeat: daily] [done: 2026-12-02 09:05]\n- [ ] water [due: 2026-12-03 16:00] [repeat: daily]",
+      );
+      expect(setTask("- [x] pay [due: 2026-11-28 14:30] [done: 2026-12-02 09:05]", 0, false, "2026-12-03 10:00")).toBe("- [ ] pay [due: 2026-11-28 14:30]");
+    });
+
     test("only for a real due date on the task's own line, and never twice", () => {
       expect(tick("- [ ] no date")).toBe("- [x] no date");
       expect(tick("- [ ] someday [due: later]")).toBe("- [x] someday [due: later]");

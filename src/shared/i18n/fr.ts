@@ -903,7 +903,7 @@ const fr: Translation = {
   "help.writing5": "une étiquette ; #garden/veg est sous #garden",
   "help.writing6": "un attribut : de la note, ou de l'élément de liste qui le contient",
   "help.writing7": "une échéance, pour une note ou une tâche (2026/12/15 fonctionne aussi). Pendant la modification, [due: propose des dates (Aujourd'hui, Demain, Dans une semaine…) et Choisir une date… ; touchez une échéance pour la changer. Les tâches ouvertes en retard ou à échéance aujourd'hui mettent un point sur le menu",
-  "help.writing8": "une tâche, cochée en mode lecture ; cocher une tâche avec échéance ajoute [done: date du jour]. Taper [ après un marqueur de liste propose les quatre cases",
+  "help.writing8": "une tâche, cochée en mode lecture ; cocher une tâche avec échéance ajoute [done: date du jour], avec l'heure si l'échéance en a une. Taper [ après un marqueur de liste propose les quatre cases",
   "help.writing9": "en cours (en partie faite) : toujours ouverte, dans le widget À faire et le point du menu. La cocher la marque comme terminée",
   "help.writing10": "annulée : fermée mais pas faite, grise et barrée. La décocher la rouvre",
   "help.writing11": "une liste à utiliser en mode lecture, comme une liste de courses : cochez, ajoutez, déplacez et retirez des éléments sans l'éditeur (voir Listes à cocher)",

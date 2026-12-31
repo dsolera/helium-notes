@@ -10,7 +10,7 @@ Two more states are written in the editor, the same as in Obsidian: `[/]` in pro
 
 Dates are written year first, `2026-12-15` or `2026/12/15`, optionally with a time (`2026-12-15 14:30`); both forms are the same date everywhere. Day or month first (`15/12/2026`) is plain text, since `03/04/2026` would be a guess.
 
-Ticking a task that has a due date on its line adds the day it was done: `* [x] Pay the bill [due: 2026-11-28] [done: 2026-12-02]`. Unticking it removes `[done: …]` again. It is an ordinary attribute, so `done:today` or `done>=today-7` finds what was done lately. Typing `[x]` in the editor adds nothing.
+Ticking a task that has a due date on its line adds the day it was done: `* [x] Pay the bill [due: 2026-11-28] [done: 2026-12-02]`. When the due date has a time, so does this one, to the minute: `[due: 2026-11-28 14:30] [done: 2026-12-02 09:05]`. Unticking it removes `[done: …]` again. It is an ordinary attribute, so `done:today` or `done>=today-7` finds what was done lately. Typing `[x]` in the editor adds nothing.
 
 A task that comes back has a `repeat` beside its due date. Ticking it adds the next one under it, open and due on the next date, and the ticked one stays as a record:
 

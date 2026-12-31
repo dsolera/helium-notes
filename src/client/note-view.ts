@@ -35,7 +35,7 @@ import { noteItem } from "./search-view";
 import { attachmentsOption, loadAttachments } from "./note-attachments";
 import { ConflictError, NoteSaver, RefusedError, type Conflict, type SaveFn, type SaveState } from "./saver";
 import { setTask } from "../shared/tasks";
-import { localDate } from "../shared/values";
+import { localMinute } from "../shared/values";
 import { articleSource, createToc, editorSource, headingAt, scrollToHeading, type Toc } from "./toc";
 import { drawListWidget, fillWidgets } from "./widget-view";
 import { redrawChecklist } from "./list-view";
@@ -1402,7 +1402,7 @@ export function noteView(path: string, ctx: ViewContext): View {
   async function toggleTask(article: HTMLElement, box: HTMLInputElement): Promise<void> {
     // After the list changes waiting (changeList), so the save starts from their version.
     await whenListOpsSent(path);
-    const next = note && setTask(note.content, Number(box.dataset.line), box.checked, localDate(new Date()));
+    const next = note && setTask(note.content, Number(box.dataset.line), box.checked, localMinute(new Date()));
     if (!note || next === null) {
       box.checked = !box.checked;
       return;

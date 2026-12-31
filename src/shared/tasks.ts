@@ -23,17 +23,18 @@ const CODE = /(`+)[^`]*?\1/g;
  * progress), unchecking makes it open (`[ ]`, also from done or cancelled). Returns null when
  * the line is not a task, for example because the note changed meanwhile.
  *
- * With `doneDate` (`YYYY-MM-DD`, the device's date): checking a task whose line has a due date
- * adds `[done: doneDate]` at the end of that line, unless it has one already; unchecking any task
+ * With `now` (`YYYY-MM-DD HH:MM`, the device's; or a date alone): checking a task whose line has a
+ * due date adds `[done: …]` at the end of that line, unless it has one already: the date, and the
+ * time too when the due date has one (and `now` does); unchecking any task
  * removes the `[done: …]` from its line. Only the task's own line counts (its first), not the
  * lines or sub-items under it.
  *
  * A task that also repeats (`[repeat: monthly]`, repeat.ts) gets its next occurrence when checked
  * this way: a copy of its line, open, without `[done: …]`, due on the next date (nextDue, from
- * `doneDate`), right after the item and its sub-items. Not when that copy is already there (ticked,
+ * the day of `now`), right after the item and its sub-items. Not when that copy is already there (ticked,
  * unticked and ticked again). Unchecking leaves the copy: it may have been changed since.
  */
-export function setTask(source: string, line: number, checked: boolean, doneDate?: string): string | null {
+export function setTask(source: string, line: number, checked: boolean, now?: string): string | null {
   let start = 0;
   for (let i = 0; i < line; i++) {
     const next = source.indexOf("\n", start);
@@ -50,14 +51,15 @@ export function setTask(source: string, line: number, checked: boolean, doneDate
   const at = match[1]!.length;
   let next = text.slice(0, at) + (checked ? "x" : " ") + text.slice(at + 1);
   let copy: string | null = null;
-  if (doneDate !== undefined) {
+  if (now !== undefined) {
     const outside = next.slice(match[0].length).replace(CODE, (code) => " ".repeat(code.length));
     const due = DUE.exec(outside);
+    const dueDate = due && parseDate(due[1]!);
     if (!checked) next = removeOutsideCode(next, match[0].length);
-    else if (due && parseDate(due[1]!) && !/\[done:/i.test(outside)) next = `${next.trimEnd()} [done: ${doneDate}]`;
+    else if (dueDate && !/\[done:/i.test(outside)) next = `${next.trimEnd()} [done: ${dueDate.length > 10 ? now : now.slice(0, 10)}]`;
     const repeat = checked && due ? REPEAT.exec(outside) : null;
     const rule = repeat ? parseRepeat(repeat[1]!) : null;
-    const date = rule && due ? nextDue(due[1]!, rule, doneDate) : null;
+    const date = rule && due ? nextDue(due[1]!, rule, now.slice(0, 10)) : null;
     if (due && date) {
       // The due value's place in the line: in `[due: value]`, after the task's marker.
       const valueAt = match[0].length + due.index + due[0].indexOf(due[1]!, 4);

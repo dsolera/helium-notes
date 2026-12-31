@@ -903,7 +903,7 @@ const de: Translation = {
   "help.writing5": "ein Tag; #garden/veg liegt unter #garden",
   "help.writing6": "ein Attribut: der Notiz oder des Listeneintrags, in dem es steht",
   "help.writing7": "ein Fälligkeitsdatum, für eine Notiz oder eine Aufgabe (2026/12/15 geht auch). Beim Bearbeiten bietet [due: Datumsangaben an (Heute, Morgen, In einer Woche…) und Datum wählen…; tippe auf ein Fälligkeitsdatum, um es zu ändern. Offene Aufgaben, die überfällig oder heute fällig sind, setzen einen Punkt aufs Menü",
-  "help.writing8": "eine Aufgabe, die sich im Lesemodus abhaken lässt; hat sie ein Fälligkeitsdatum, kommt beim Abhaken [done: heutiges Datum] hinzu. Ein [ nach einem Listenzeichen bietet die vier Kästchen an",
+  "help.writing8": "eine Aufgabe, die sich im Lesemodus abhaken lässt; hat sie ein Fälligkeitsdatum, kommt beim Abhaken [done: heutiges Datum] hinzu, mit der Uhrzeit, wenn das Fälligkeitsdatum eine hat. Ein [ nach einem Listenzeichen bietet die vier Kästchen an",
   "help.writing9": "in Arbeit (teilweise erledigt): weiterhin offen, im Widget Zu erledigen und im Punkt am Menü. Abhaken erledigt sie",
   "help.writing10": "abgebrochen: geschlossen, aber nicht erledigt, grau und durchgestrichen. Das Häkchen zu entfernen öffnet sie wieder",
   "help.writing11": "eine Liste für den Lesemodus, etwa eine Einkaufsliste: Einträge abhaken, hinzufügen, verschieben und entfernen ohne den Editor (siehe Checklisten)",

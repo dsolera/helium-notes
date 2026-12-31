@@ -103,6 +103,14 @@ describe("changes to a checklist", () => {
     expect(apply(paid, tick)).toEqual({ ok: true, content: paid });
     expect(content(paid, { op: "uncheck", item: 0, text: `${pay} [done: 2026-12-28]` })).toBe(`${M}* [ ] ${pay}\n* [ ] Milk\n`);
     // No due date, no done date.
+    // Due at a time: done at a time, and made again a minute later, nothing changes.
+    const call: ListOp = { op: "check", item: 0, text: "Call [due: 2026-12-28 14:30]", date: "2026-12-28 14:41" };
+    const called = `${M}* [x] Call [due: 2026-12-28 14:30] [done: 2026-12-28 14:41]`;
+    expect(content(`${M}* [ ] Call [due: 2026-12-28 14:30]`, call)).toBe(called);
+    expect(content(called, { ...call, date: "2026-12-28 14:42" })).toBe(called);
+    expect(readListOp(call)).toEqual(call);
+    expect(readListOp({ ...call, date: "2026-12-28" })).toEqual({ ...call, date: "2026-12-28" });
+    expect(readListOp({ ...call, date: "2026-12-28 14:41]" })).toBeNull();
     expect(content(`${M}* [ ] Milk`, { op: "check", item: 0, text: "Milk", date: "2026-12-28" })).toBe(`${M}* [x] Milk`);
 
     const water = "Water [due: 2026-12-27] [repeat: weekly]";

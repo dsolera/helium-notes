@@ -903,7 +903,7 @@ const es: Translation = {
   "help.writing5": "una etiqueta; #garden/veg está bajo #garden",
   "help.writing6": "un atributo: de la nota, o del elemento de lista en el que está",
   "help.writing7": "una fecha de vencimiento, para una nota o una tarea (2026/12/15 también vale). Al editar, [due: ofrece fechas (Hoy, Mañana, Dentro de una semana…) y Elegir una fecha…; toca una fecha de vencimiento para cambiarla. Las tareas abiertas atrasadas o que vencen hoy ponen un punto en el menú",
-  "help.writing8": "una tarea, que se marca en modo lectura; marcar una con fecha de vencimiento añade [done: la fecha de hoy]. Escribir [ tras un marcador de lista ofrece las cuatro casillas",
+  "help.writing8": "una tarea, que se marca en modo lectura; marcar una con fecha de vencimiento añade [done: la fecha de hoy], con la hora si el vencimiento la tiene. Escribir [ tras un marcador de lista ofrece las cuatro casillas",
   "help.writing9": "en curso (hecha en parte): sigue abierta, en el widget Pendientes y en el punto del menú. Marcarla la completa",
   "help.writing10": "cancelada: cerrada pero no hecha, gris y tachada. Desmarcarla la vuelve a abrir",
   "help.writing11": "una lista para usar en modo lectura, como una lista de la compra: marca, añade, mueve y quita elementos sin el editor (ver Listas para marcar)",

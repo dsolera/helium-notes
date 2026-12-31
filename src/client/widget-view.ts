@@ -38,7 +38,7 @@ import { DEFAULT_COLUMNS, mapWidgetQuery, parseMapWidget, parseTagsWidget, parse
 import { fileItem, lineAnchor, markedText, noteItem, taskDetails, taskResultClass, type SearchResponse, type TaskResult } from "./search-view";
 import { isOpen } from "../shared/task-state";
 import { setTask } from "../shared/tasks";
-import { localDate } from "../shared/values";
+import { localMinute } from "../shared/values";
 import { drawList, type ListViewOptions } from "./list-view";
 import { isDemo } from "./demo";
 import { placeRows, type PlaceRowOptions } from "./place-row";
@@ -565,7 +565,7 @@ async function tick(task: TaskResult, box: HTMLInputElement, el: HTMLElement, w:
     const note = await api<{ content: string; version: string }>("GET", `/api/note?path=${enc}`);
     parser ??= createParser();
     const now = extractNote(parser, note.content, task.path).tasks.find((t) => t.line === task.line);
-    const next = now && now.text === plain(task.text) ? setTask(note.content, task.line, box.checked, localDate(new Date())) : null;
+    const next = now && now.text === plain(task.text) ? setTask(note.content, task.line, box.checked, localMinute(new Date())) : null;
     if (next === null) {
       await fill(el, w, options);
       showNotice(el, t("widgets.taskChanged", { name: task.name }));

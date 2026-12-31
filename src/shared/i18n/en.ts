@@ -907,7 +907,7 @@ const en = {
   "help.writing5": "a tag; #garden/veg is under #garden",
   "help.writing6": "an attribute: of the note, or of the list item it is in",
   "help.writing7": "a due date, for a note or a task (2026/12/15 works too). While editing, [due: offers dates (today, tomorrow, in a week…) and Pick a date…; tap a due date to change it. Open tasks overdue or due today put a dot on the menu",
-  "help.writing8": "a task, ticked in view mode; ticking one with a due date adds [done: today's date]. Typing [ after a list marker offers the four boxes",
+  "help.writing8": "a task, ticked in view mode; ticking one with a due date adds [done: today's date], with the time when the due date has one. Typing [ after a list marker offers the four boxes",
   "help.writing9": "in progress (partly done): still open, in the Todo widget and the menu's dot. Ticking it makes it done",
   "help.writing10": "cancelled: closed but not done, grey and struck through. Unticking it opens it again",
   "help.writing11": "a list to use in view mode, as a shopping list: tick, add, move and remove items without the editor (see Checklists)",

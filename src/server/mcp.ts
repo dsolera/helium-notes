@@ -29,7 +29,7 @@ import type { AuthEnv } from "./auth/routes";
 import { requireToken } from "./auth/token-routes";
 import type { TokenInfo } from "./auth/tokens";
 import { tokenSource } from "./history";
-import { localDate } from "../shared/values";
+import { localMinute } from "../shared/values";
 import { checklists, MAX_ITEM_LENGTH, type ListOp } from "../shared/checklist";
 import { createParser } from "../shared/markdown-parse";
 
@@ -322,7 +322,7 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
     {
       title: "Change a checklist",
       description:
-        "Adds, ticks, unticks or removes items in a checklist of a note (a list marked [list: checklist]), as the user does in the app, without a version: each change is made on the note as it is. `list` numbers the note's checklists from 0, those at the top of the note only (not in a quote or a list item). add puts each item at the end of the list, or unticks it when it is there already (any case); check, uncheck and remove find each item by its text, as written in the note (its first line, without the box); remove takes its sub-items too; clear removes every ticked item; reset unticks them all, sub-items included, but for the past occurrences of repeating ones. Ticking an item with a due date adds [done: today's date], and the next occurrence of one that repeats. Answers the checklist's items after the change.",
+        "Adds, ticks, unticks or removes items in a checklist of a note (a list marked [list: checklist]), as the user does in the app, without a version: each change is made on the note as it is. `list` numbers the note's checklists from 0, those at the top of the note only (not in a quote or a list item). add puts each item at the end of the list, or unticks it when it is there already (any case); check, uncheck and remove find each item by its text, as written in the note (its first line, without the box); remove takes its sub-items too; clear removes every ticked item; reset unticks them all, sub-items included, but for the past occurrences of repeating ones. Ticking an item with a due date adds [done: today's date] (with the time, when its due date has one), and the next occurrence of one that repeats. Answers the checklist's items after the change.",
       inputSchema: z.object({
         path: pathField,
         list: z.number().int().min(0).max(1000).optional().describe("Which checklist, from 0 (default 0: the first)"),
@@ -335,7 +335,7 @@ function registerWriteTools(server: McpServer, store: NoteStore, diagrams: boole
       const clean = await store.match(tidyPath(path));
       const each = action === "clear" || action === "reset";
       if (!each && items.length === 0) return refusal(`${action} needs the items' text in items.`);
-      const ops: ListOp[] = each ? [{ op: action }] : items.map((text) => (action === "add" ? { op: "add", text } : action === "remove" ? { op: action, item: 0, text: text.trim() } : { op: action, item: 0, text: text.trim(), date: localDate(new Date()) }));
+      const ops: ListOp[] = each ? [{ op: action }] : items.map((text) => (action === "add" ? { op: "add", text } : action === "remove" ? { op: action, item: 0, text: text.trim() } : { op: action, item: 0, text: text.trim(), date: localMinute(new Date()) }));
       const missing: string[] = [];
       let last: { content: string; version: string; modified: number } | null = null;
       for (const op of ops) {
