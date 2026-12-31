@@ -2447,3 +2447,16 @@ The smaller findings, in 0.138.6:
 * **The referrer is sent** (`strict-origin-when-cross-origin`, on the frame itself, in case a reverse proxy sends a stricter header): without it YouTube's player refuses to play (error 153). It is this server's address, never the note's. `youtube-nocookie.com` and Vimeo's `dnt` reduce tracking, they do not end it.
 * **A video playing stops when the note is drawn again,** as after ticking a task with a due date: a frame moved in the page loads anew. Accepted for a first version.
 * **Not done:** thumbnails; previews of links (our server would fetch any address a note holds); other sites; a button in the toolbar.
+
+## Images of other sites (2026-12-31)
+
+**Decision (built in 0.165.0, the user's request).** `external-images` says when a note's images from other sites are loaded: with the note (`show`) or by a tap (`tap`). Requirement 69. It came after "Videos of other sites": an image tells its site the same (the device's IP address, this server's, when), only without a tap.
+
+* **`show` by default,** unlike videos and maps: an image is part of what is read, and notes that look right today would open with gaps. A video needs a tap to play anyway.
+* **Always `tap` in a demo,** in `readSettings`, so no `config.yaml` turns it off: visitors write the notes, and one could have made the others' browsers contact any site.
+* **One tap for the whole note,** not one per image: who trusts one of a saved article's images trusts the rest, and a tap each would be tedious. The addresses tapped are remembered in memory only, so a note drawn again (a task ticked) keeps its images.
+* **No source from the renderer** (`data-external` in markdown.ts, an address found external as a browser would read it, `//site/…` included): the image is drawn at once in the page, so taking its source away afterwards would be too late. external-images.ts gives it back, or puts the box. A pass that forgets it shows no image, rather than asking for one.
+* **The last setting known is kept on the device,** as a note is often drawn from its kept copy before the server answers; never known, the images wait.
+* **The page's Content Security Policy does not follow it:** it is fixed in the page (images from anywhere), so this protects privacy and is not a second wall behind the renderer, as `frame-src` is for videos.
+* **The Web link dialog shows them too** (the user's request), rather than another dialog or button: the address is the same, and Insert as is the Link dialog's own choice. It says when the image will load, with a link to the setting, as the Map widget has (the user's request; text alone at first): it closes the dialog and leaves the editor, whose edits are saved as on any way out. Opened in an image of another site it changes it; before, it wrote a new link after it.
+* **Not done:** `referrerpolicy="no-referrer"` on these images, which would hide this server's address (proposed, the user left it out); choosing by site; saving a copy among the attachments (the server would fetch any address given to it, and the browser may not read most).

@@ -306,15 +306,16 @@ export function notesRoutes(store: NoteStore, sharedFolders: () => Promise<strin
    * and next links (Requirements: 25–26). Today's entry is at `folder/today`, whether it exists or not.
    * Also `maps`, the address locations open in (config.yaml), which the app asks for at every
    * page with this: a setting the client needs, without a route of its own. So are `mapWidget`,
-   * where a Map widget's images come from (null while maps are off, Requirements: 67), `mermaid`,
+   * where a Map widget's images come from (null while maps are off, Requirements: 67), `externalImages`, when images of
+   * other sites are loaded (`external-images`, Requirements: 69), `mermaid`,
    * whether ```mermaid blocks are drawn as diagrams (`mermaid.enabled`, Requirements: 46), and
    * `math`, whether math is typeset and calculations evaluated (`math.enabled`, Requirements: 48),
    * and `palette` and `font`, the app's colours and font (`appearance.*`, Requirements: 53), and
    * `language`, the interface's language, and `dates` and `numbers`, how they are shown (Requirements: 54).
    */
   r.get("/journal", async (c) => {
-    const { journalFolder, mapsUrl, mapWidget, mermaidEnabled, mathEnabled, palette, font, language, dates, numbers } = await readSettings(dataDir);
-    return c.json({ folder: journalFolder, today: localDate(new Date()), maps: mapsUrl, mapWidget, mermaid: mermaidEnabled, math: mathEnabled, palette, font, language, dates, numbers }, 200, {
+    const { journalFolder, mapsUrl, mapWidget, externalImages, mermaidEnabled, mathEnabled, palette, font, language, dates, numbers } = await readSettings(dataDir);
+    return c.json({ folder: journalFolder, today: localDate(new Date()), maps: mapsUrl, mapWidget, externalImages, mermaid: mermaidEnabled, math: mathEnabled, palette, font, language, dates, numbers }, 200, {
       "Cache-Control": "no-store",
     });
   });

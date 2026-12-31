@@ -37,6 +37,8 @@ export interface ConfigValues {
   "map-widget.tiles": string;
   /** The credit shown on a map whose images are not the default ones. */
   "map-widget.attribution": string;
+  /** When a note's images from other sites are loaded: as it is opened, or by a tap (Requirements: 69). */
+  "external-images": ExternalImages;
   /** When the daily notification of tasks due is sent, HH:MM in TZ, or `off`. */
   "notifications.time": string;
   /** How many minutes before a task's due time its reminder is sent (0: at the time), or `off`. */
@@ -64,6 +66,10 @@ export interface ConfigValues {
   /** A public demo: visitors logged in without a password, account features off, the sample notes (Requirements: 56). Set in config.yaml only. */
   "demo.enabled": boolean;
 }
+
+/** When images of other sites are loaded. */
+export const EXTERNAL_IMAGES = ["show", "tap"] as const;
+export type ExternalImages = (typeof EXTERNAL_IMAGES)[number];
 
 export type ConfigKey = keyof ConfigValues;
 
@@ -424,6 +430,23 @@ const mapWidgetAttribution: ConfigOption<"map-widget.attribution"> = {
   doc: "",
 };
 
+const externalImages: ConfigOption<"external-images"> = {
+  key: "external-images",
+  path: ["external-images"],
+  nullIsUnset: true,
+  default: "show",
+  parse: (raw) => EXTERNAL_IMAGES.find((v) => typeof raw === "string" && raw.trim().toLowerCase() === v) ?? null,
+  invalid: "external-images must be show or tap; using show",
+  label: () => t("config.externalImages.label"),
+  hint: () => t("config.externalImages.hint"),
+  doc: `# Images of other sites in notes (![Photo](https://...)). show (the default):
+# loaded as soon as the note is opened, so each site sees the IP address of
+# whoever opens it, this server's address, and when. tap: a box in their place,
+# and a tap on one loads all of the note's. Attachments are always shown.
+#external-images: tap
+`,
+};
+
 const notificationsTime: ConfigOption<"notifications.time"> = {
   key: "notifications.time",
   path: ["notifications", "time"],
@@ -723,6 +746,7 @@ export const CONFIG_OPTIONS: readonly ConfigOption[] = [
   mapWidgetEnabled,
   mapWidgetTiles,
   mapWidgetAttribution,
+  externalImages,
   notificationsTime,
   notificationsRemind,
   mcpEnabled,

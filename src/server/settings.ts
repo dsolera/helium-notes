@@ -44,7 +44,7 @@
 import { DEFAULT_TILES_CREDIT, DEFAULT_TILES_URL, type MapSource } from "../shared/location";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { CONFIG_OPTIONS, DEFAULT_IGNORE, DEFAULT_NOTIFY_TIME, optionsFromYaml, type ConfigKey, type ConfigValues, type FontName, type Palette } from "../shared/config-options";
+import { type ExternalImages, CONFIG_OPTIONS, DEFAULT_IGNORE, DEFAULT_NOTIFY_TIME, optionsFromYaml, type ConfigKey, type ConfigValues, type FontName, type Palette } from "../shared/config-options";
 import { setFormats, type DateFormat, type NumberFormat } from "../shared/format";
 import { setLanguage } from "../shared/i18n";
 import { loadTranslation } from "../shared/i18n/languages";
@@ -88,6 +88,8 @@ export interface Settings {
   mapsUrl: string;
   /** Where a Map widget's images come from, and their credit (`map-widget`); null while maps are off. */
   mapWidget: MapSource | null;
+  /** When images of other sites are loaded (`external-images`); always by a tap in a demo. */
+  externalImages: ExternalImages;
   /** When the daily notification of tasks due is sent (`notifications.time`), HH:MM in TZ; null when off. */
   notifyTime: string | null;
   /** Minutes before a task's due time that its reminder is sent (`notifications.remind`); null when off. */
@@ -242,6 +244,8 @@ export async function readSettings(dataDir: string, log: (message: string) => vo
           attribution: options["map-widget.tiles"].value === DEFAULT_TILES_URL ? DEFAULT_TILES_CREDIT : options["map-widget.attribution"].value,
         }
       : null,
+    // Anyone can write in a demo: no image there makes the other visitors' browsers ask a site of its author's choice.
+    externalImages: demo ? "tap" : options["external-images"].value,
     // A demo's visitors get no notifications (Requirements: 56).
     notifyTime: time === "off" || demo ? null : time,
     remindMinutes: options["notifications.remind"].value === "off" || demo ? null : options["notifications.remind"].value,

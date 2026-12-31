@@ -302,6 +302,16 @@ export function resolveRelative(href: string, from: string): string | null {
   return parts.length ? parts.join("/") : null;
 }
 
+/** Whether an address, as a note writes it, is on another site: `https://…`, or `//…`, which the browser completes. */
+export function isExternal(address: string): boolean {
+  try {
+    const url = new URL(address, "http://own.invalid/");
+    return /^https?:$/.test(url.protocol) && url.host !== "own.invalid";
+  } catch {
+    return false; // No address: nothing loads.
+  }
+}
+
 /** Extensions shown as images (`![…](…)`) when attached; other files get a plain link. */
 const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "webp", "avif", "svg", "bmp"]);
 

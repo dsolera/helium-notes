@@ -21,6 +21,7 @@ At its first start the demo fills the folder with the sample notes and templates
 * **Visitors are logged in without a password**, each with a session of their own; there is no setup code, login, logout or password.
 * **Off:** the Account and Storage pages (devices, tokens, download, import), importing a ZIP file, agent access and the REST API, shared folders, notifications and installing the app, whatever `config.yaml` says. Their addresses answer 403 `demo`.
 * **Settings** that apply to every visitor are shown but cannot be changed; the theme, the text size, the content width and the editor toolbar, which are the device's own, still can.
+* **Images of other sites** load only when tapped, whatever `config.yaml` says, so a visitor cannot make the others' browsers contact a site by adding one.
 * **A storage limit** of 50 MB applies unless `storage.limit` sets another.
 * **Reset every 30 minutes:** the notes, templates, history and bin go back to the samples, while it runs. Visitors stay logged in; settings stay as they are.
 * **A banner** on every screen says it is a demo, that anyone can edit the notes, and that they are reset regularly (without saying how often).

@@ -9,7 +9,8 @@
       bundle, which takes no headers, and the service worker's kept copy carries it offline too.
       It must come before the inline script below, whose hash it allows; the second hash is the
       one Bun's development server adds. Change that script and csp.test.ts gives the new hash.
-      Images from anywhere, as Markdown links them; styles inline (CodeMirror adds its own).
+      Images from anywhere, as Markdown links them (whether a note's are loaded with it or by a tap is
+      a setting, src/client/external-images.ts, which a fixed policy cannot follow); styles inline (CodeMirror adds its own).
     -->
     <meta
       http-equiv="Content-Security-Policy"

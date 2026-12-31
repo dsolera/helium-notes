@@ -4,7 +4,7 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { createRenderer } from "./markdown";
-import { shownText, webAddress, webLinkPlace, writeWebLink, writtenAddress, type WebLink } from "./web-link-dialog";
+import { shownAs, shownByDefault, shownText, webAddress, webLinkPlace, writeWebLink, writtenAddress, type WebLink } from "./web-link-dialog";
 
 /** What is at the cursor (`‸`) or the selection (`^…^`). */
 function at(doc: string) {
@@ -32,6 +32,13 @@ describe("the link the cursor is in", () => {
   test("not beside one, in code, escaped, nor a wikilink; after an image", () => {
     for (const doc of ["[a](https://a.org)‸", "`[a](https://a.‸org)`", "\\[a](re‸l)", "[[No‸te]]", "[ ] ta‸sk (x)"]) expect({ doc, link: at(doc).link }).toEqual({ doc, link: null });
     expect(at("![a](b‸.png) c")).toMatchObject({ from: 11, to: 11, link: null });
+  });
+
+  test("an image of another site, or a video, to change", () => {
+    expect(at('![A tray](https://a.‸org/t.png "T") c')).toMatchObject({ written: '![A tray](https://a.org/t.png "T")', link: link({ address: "https://a.org/t.png", text: "A tray", title: ' "T"', image: true }) });
+    expect(at("![](//a.org/‸t.png)").link).toMatchObject({ image: true });
+    // Inside a link, it is the link's text.
+    expect(at("[![a](https://a.org/‸t.png)](https://b.org)").link).toMatchObject({ address: "https://b.org" });
   });
 
   test("what is selected; not over several lines", () => {
@@ -69,7 +76,23 @@ test("a link not to the web is kept, or goes to another such place", () => {
   expect(writtenAddress("words", null)).toBeNull();
 });
 
+test("what an address can be shown as, and is unless told otherwise", () => {
+  const VIDEO = "https://youtu.be/aB3_-xYz901";
+  expect([VIDEO, "https://a.org/t.png", "https://a.org/page", "mailto:a@b.c", "Attachments/a.png", null].map((a) => shownAs(a, false))).toEqual(["video", "image", "image", null, null, null]);
+  expect([VIDEO, "https://a.org/t.png"].map((a) => shownAs(a, true))).toEqual([null, "image"]);
+  expect([VIDEO, "https://a.org/T.JPG?w=1", "https://a.org/page", "https://a.org/?f=t.png"].map(shownByDefault)).toEqual([true, true, false, false]);
+});
+
 describe("the Markdown written", () => {
+  test("an image, its description optional", () => {
+    expect(writeWebLink("https://a.org/t.png", "a [b]", null, false, true)).toBe("![a \\[b\\]](https://a.org/t.png)");
+    expect(writeWebLink("https://a.org/t.png", "", null, false, true)).toBe("![](https://a.org/t.png)");
+    expect(writeWebLink("https://a.org/t.png", "x|y", null, true, true)).toBe("![x\\|y](https://a.org/t.png)");
+    const there = link({ text: "A *tray*", title: ' "T"', image: true });
+    expect(writeWebLink("https://a.org/u.png", "A *tray*", there, false, true)).toBe('![A *tray*](https://a.org/u.png "T")');
+    expect(writeWebLink("https://a.org/u.png", "A *tray*", there)).toBe('[A *tray*](https://a.org/u.png "T")');
+  });
+
   test("with a text, its brackets escaped; without one, the address alone", () => {
     expect(writeWebLink("https://a.org", "a [b]", null)).toBe("[a \\[b\\]](https://a.org)");
     expect(writeWebLink("https://a.org", "", null)).toBe("<https://a.org>");

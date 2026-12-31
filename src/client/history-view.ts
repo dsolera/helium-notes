@@ -15,6 +15,7 @@ import { api, ApiError, errorMessage } from "./api";
 import { restoreError, restoreFromBin, restoredText, restoreOrphan } from "./bin-restore";
 import { messageBanner } from "./banner";
 import { h } from "./dom";
+import { externalImages } from "./external-images";
 import { createRenderer } from "./markdown";
 import { drawIcons } from "./icon-draw";
 import { showToast } from "./toast";
@@ -311,6 +312,7 @@ export function historyView(ctx: ViewContext): View {
       article.querySelectorAll<HTMLInputElement>(".task-checkbox").forEach((b) => (b.disabled = true));
       shown.replaceChildren(article);
       drawIcons(article);
+      externalImages(article, false);
     }
 
     function showChanges(): void {

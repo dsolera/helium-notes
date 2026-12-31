@@ -121,7 +121,8 @@ export function diagramRedrawn(figure: HTMLElement): void {
  */
 export function zoomableImages(root: HTMLElement): void {
   for (const img of root.querySelectorAll<HTMLImageElement>("img")) {
-    if (img.closest("a, .zoomable, .map-box")) continue;
+    // One of another site not loaded yet comes here once it is (external-images.ts).
+    if (img.closest("a, .zoomable, .map-box") || img.dataset.external) continue;
     const holder = h("span", { class: "zoomable zoomable-image" });
     img.replaceWith(holder);
     holder.append(img, zoomButton(t("zoom.image"), img));

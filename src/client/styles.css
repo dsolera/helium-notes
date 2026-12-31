@@ -3199,6 +3199,56 @@ details[open] > summary > .fold-chevron,
   line-height: 1.5;
 }
 
+/*
+ * In place of an image of another site until it is tapped (external-images.ts): a small box in the
+ * line, with its description and the site.
+ */
+.markdown .external-image {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  margin: 0.125rem 0;
+  min-height: 44px;
+  padding: 0.25rem 0.75rem;
+  border: 1px dashed var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.external-image-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--icon);
+}
+
+.external-image-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.external-image-site {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.markdown .external-image:active {
+  background: var(--hover-bg);
+}
+
+@media (hover: hover) {
+  .markdown .external-image:hover {
+    background: var(--hover-bg);
+  }
+}
+
 /* An embed (`![[file]]`) whose file is not in the notes folder: its name, not a link (markdown.ts). */
 .markdown .embed-missing {
   color: var(--muted);

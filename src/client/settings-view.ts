@@ -17,6 +17,7 @@
 import { DEFAULT_TILES_URL } from "../shared/location";
 import { settingsFind } from "./settings-find";
 import { t, tNodes } from "../shared/i18n";
+import { setExternalImages } from "./external-images";
 import { formatDate, formatNumber, withFormats } from "../shared/format";
 import { baseLanguage, LANGUAGE_NAMES, LANGUAGES, type Language } from "../shared/i18n/languages";
 import { api, ApiError, errorMessage } from "./api";
@@ -163,6 +164,7 @@ export function settingsView(): View {
       if (key === "appearance.font") setFont(next.options["appearance.font"].value);
       if (key === "appearance.language" && (await setLanguageChoice(next.options["appearance.language"].value))) location.reload();
       if (key === "appearance.dates" || key === "appearance.numbers") setFormatChoice(next.options["appearance.dates"].value, next.options["appearance.numbers"].value);
+      if (key === "external-images") setExternalImages(next.options["external-images"].value);
       if (key === "journal.folder") void journalInfo();
       return true;
     } catch (err) {
@@ -278,9 +280,10 @@ export function settingsView(): View {
   /**
    * How dates and numbers are shown (Requirements: 54), on every device like the palette: ISO
    * and plain by default, or the language's own forms. Each choice shows today, or a number, in its form.
+   * Also when images of other sites are loaded (Requirements: 69), a choice as well.
    */
-  function formatRow<K extends "appearance.dates" | "appearance.numbers">(key: K, label: string, choices: [ConfigValues[K], string][], hint: string): Row<K> {
-    const id = nextId(key.slice(11));
+  function formatRow<K extends "appearance.dates" | "appearance.numbers" | "external-images">(key: K, label: string, choices: [ConfigValues[K], string][], hint: string): Row<K> {
+    const id = nextId(key.replace(".", "-"));
     const select = h(
       "select",
       { id, onchange: () => save(key, select.value as ConfigValues[K]) },
@@ -295,7 +298,8 @@ export function settingsView(): View {
       saved,
       controls: [select],
       fill(value) {
-        select.value = value;
+        // In a demo they are never loaded by themselves, whatever config.yaml says (server/settings.ts).
+        select.value = key === "external-images" && isDemo() ? "tap" : value;
       },
     };
   }
@@ -923,6 +927,15 @@ export function settingsView(): View {
   const journal = journalRow();
   const diagrams = diagramsRow();
   const math = mathRow();
+  const external = formatRow(
+    "external-images",
+    configOption("external-images").label(),
+    [
+      ["show", t("settings.externalShow")],
+      ["tap", t("settings.externalTap")],
+    ],
+    t("settings.externalHint"),
+  );
   const maps = mapsRow();
   const mapWidget = mapWidgetRow();
   const [mapTiles, mapCredit] = mapTilesRows();
@@ -940,7 +953,7 @@ export function settingsView(): View {
   const interval = numberRow("history.interval", t("settings.minutesUnit"), t("settings.intervalHint"), 1, 1440);
   const maxAge = numberRow("history.max-age", t("settings.daysUnit"), t("settings.maxAgeHint"), 1, 36500);
   const keepDays = numberRow("bin.keep-days", t("settings.daysUnit"), t("settings.keepDaysHint"), 1, 36500);
-  rows.push(...([palette, font, language, dates, numbers, notifications, remind, journal, diagrams, math, maps, mapWidget, mapTiles, mapCredit, ignore, mcp, rest, sharing, instance, interval, maxAge, keepDays] as Row[]));
+  rows.push(...([palette, font, language, dates, numbers, notifications, remind, journal, diagrams, math, external, maps, mapWidget, mapTiles, mapCredit, ignore, mcp, rest, sharing, instance, interval, maxAge, keepDays] as Row[]));
   for (const row of rows) row.el.dataset.setting = row.key;
 
   /** A group of rows; `demo: false` hides it in a demo (client/demo.ts), which has no use for it. */
@@ -969,7 +982,7 @@ export function settingsView(): View {
     isDemo() && messageBanner("notice", t("demo.settingsLocked"), { role: "note" }),
     group(t("settings.groupAppearance"), palette.el, font.el, textSizeRow(), contentWidthRow(), editorToolbarRow(), language.el, dates.el, numbers.el),
     group(t("settings.groupNotifications"), { demo: false }, notifications.el, remind.el, ...device.rows.map((el, i) => found(i ? "push-send" : "push", el))),
-    group(t("settings.groupNotes"), found("templates", templatesRow()), journal.el, diagrams.el, math.el),
+    group(t("settings.groupNotes"), found("templates", templatesRow()), journal.el, diagrams.el, math.el, external.el),
     group(t("settings.groupLocations"), maps.el, mapWidget.el, mapTiles.el),
     group(t("settings.groupFiles"), ignore.el),
     group(

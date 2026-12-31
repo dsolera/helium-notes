@@ -44,7 +44,7 @@ For AI agents: which file and section documents what, when to update it, and the
 |---|---|---|
 | Notes and editing | Edit/Done, autosave, conflicts, toolbars (hiding them), moving list items, pasting (formatted text, lists into lists), tables, Find and replace, column selection, New note, rename/move/delete, the footer (fields, links, Search, folding), printing, TOC (pinning it), code blocks, HTML tags | Editing or note-level actions change |
 | Tags and attributes | Tags, attributes, YAML frontmatter (read as attributes and tags), `location` and the `maps` option | Syntax, frontmatter or the map option changes |
-| Links and images | Table of link and embed syntax, links to a search (`[[?query]]`); the Link and Web link dialogs; the characters a note's or new folder's name cannot have; resolution rules; note embedding (`![[Note]]`); videos of YouTube and Vimeo, played by a tap; zooming images and diagrams full screen | Link syntax or resolution changes |
+| Links and images | Table of link and embed syntax, links to a search (`[[?query]]`); the Link and Web link dialogs; the characters a note's or new folder's name cannot have; resolution rules; note embedding (`![[Note]]`); videos of YouTube and Vimeo, played by a tap; images of other sites (`external-images`); zooming images and diagrams full screen | Link syntax or resolution changes |
 | Attachments | Attaching, `.md` and ZIP drops, the attachment manager | Attaching or the manager change |
 | History and the bin | Versions (from the name dialog: view, changes, restore, copy, delete one), how often versions are made, outside changes, thinning, the Bin page, restore clashes, the options, the folders on disk, in the download and the import | History, bin or their options change |
 

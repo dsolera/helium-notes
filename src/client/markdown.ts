@@ -3,7 +3,7 @@ import { mapUrl, parseLocation } from "../shared/location";
 import { knownMapsUrl } from "./maps";
 import { FOLD_CHEVRON_HTML } from "./fold";
 import { withThisNote } from "../shared/query";
-import { attributeUrl, fileUrl, headingSlug, isImageName, noteUrl, resolveEmbed, resolveEmbedNote, resolveRelative, resolveWikilink, resolveWikilinkFile, searchUrl, tagUrl, wikilinkHeading, wikilinkPath } from "../shared/links";
+import { attributeUrl, fileUrl, headingSlug, isExternal, isImageName, noteUrl, resolveEmbed, resolveEmbedNote, resolveRelative, resolveWikilink, resolveWikilinkFile, searchUrl, tagUrl, wikilinkHeading, wikilinkPath } from "../shared/links";
 import { createParser, type EmbedMeta } from "../shared/markdown-parse";
 import { widgetKind } from "../shared/widgets";
 import { checklists, type Checklist } from "../shared/checklist";
@@ -260,8 +260,11 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
       if (token.level > 0 && insideLink(tokens, idx)) return title;
       return `<a href="${md.utils.escapeHtml(watchUrl(video))}" target="_blank" rel="noopener noreferrer">${title}</a>`;
     }
-    const local = resolveRelative(String(token.attrGet("src") ?? ""), (env as unknown as RenderEnv).path);
+    const src = String(token.attrGet("src") ?? "");
+    const local = resolveRelative(src, (env as unknown as RenderEnv).path);
     if (local !== null) token.attrSet("src", fileUrl(local));
+    // Of another site: without a source, so nothing is asked of it until external-images.ts gives it one.
+    else if (isExternal(src)) token.attrs = [["data-external", src], ...token.attrs!.filter(([name]) => name !== "src")];
     token.attrSet("loading", "lazy");
     return defaultImage(tokens, idx, options, env, self);
   };

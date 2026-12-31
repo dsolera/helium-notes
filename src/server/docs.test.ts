@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { CONFIG_OPTIONS, FONTS, PALETTES } from "../shared/config-options";
+import { EXTERNAL_IMAGES, CONFIG_OPTIONS, FONTS, PALETTES } from "../shared/config-options";
 import { DATE_FORMATS, NUMBER_FORMATS } from "../shared/format";
 import { LANGUAGES } from "../shared/i18n/languages";
 
@@ -95,6 +95,7 @@ const CHOICES: Record<string, readonly string[]> = {
   "appearance.font": FONTS,
   "appearance.dates": DATE_FORMATS,
   "appearance.numbers": NUMBER_FORMATS,
+  "external-images": EXTERNAL_IMAGES,
 };
 
 test("the README's table has every config.yaml option, with its default and values", async () => {

@@ -61,6 +61,7 @@ export const FINDABLE: readonly Findable[] = [
   setting("journal.folder", notes, () => t("settingsFind.words.journal"), () => t("settings.journalHint")),
   setting("mermaid.enabled", notes, () => t("settingsFind.words.diagrams"), () => t("settings.diagramsHint")),
   setting("math.enabled", notes, () => t("settingsFind.words.math"), () => t("settings.mathHint")),
+  setting("external-images", notes, () => t("settingsFind.words.externalImages"), () => t("settings.externalHint")),
   setting("maps", () => t("settings.groupLocations"), () => t("settingsFind.words.maps"), undefined, () => t("settings.maps")),
   setting("map-widget.enabled", () => t("settings.groupLocations"), () => t("settingsFind.words.mapWidget"), () => t("settings.mapWidgetHint")),
   setting("map-widget.tiles", () => t("settings.groupLocations"), () => t("settingsFind.words.mapTiles")),

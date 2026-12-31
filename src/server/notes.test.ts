@@ -531,7 +531,7 @@ describe("note version", () => {
 });
 
 describe("journal", () => {
-  const journal = async () => (await (await get("/api/journal")).json()) as { folder: string | null; today: string; maps: string; mapWidget: unknown; mermaid: boolean; math: boolean; palette: string; font: string; language: string; dates: string; numbers: string };
+  const journal = async () => (await (await get("/api/journal")).json()) as { folder: string | null; today: string; maps: string; mapWidget: unknown; externalImages: string; mermaid: boolean; math: boolean; palette: string; font: string; language: string; dates: string; numbers: string };
   const content = async (path: string) => {
     const res = await get(`/api/template?path=${q(path)}&title=${q(path.slice(path.lastIndexOf("/") + 1))}`);
     expect(res.status).toBe(200);
@@ -553,7 +553,7 @@ describe("journal", () => {
 
   test("the journal is off unless config.yaml names a valid folder; today is the server's", async () => {
     await withConfig("# nothing\n", async () => {
-      expect(await journal()).toEqual({ folder: null, today: localDate(new Date()), maps: DEFAULT_MAPS_URL, mapWidget: null, mermaid: false, math: false, palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain" });
+      expect(await journal()).toEqual({ folder: null, today: localDate(new Date()), maps: DEFAULT_MAPS_URL, mapWidget: null, externalImages: "show", mermaid: false, math: false, palette: "slate", font: "argon", language: "en", dates: "iso", numbers: "plain" });
     });
     // Whether diagrams are drawn comes with it too (config.yaml's mermaid.enabled).
     await withConfig("mermaid:\n  enabled: true\n", async () => {
@@ -593,6 +593,10 @@ describe("journal", () => {
     await withConfig("math:\n  enabled: true\n", async () => {
       expect((await journal()).math).toBe(true);
     });
+    // When images of other sites are loaded (external-images), any case; others the default.
+    const external = async () => (await journal()).externalImages;
+    await withConfig("external-images: Tap\n", async () => expect(await external()).toBe("tap"));
+    await withConfig("external-images: never\n", async () => expect(await external()).toBe("show"));
     // The address locations open in comes with it (config.yaml's maps).
     await withConfig('maps: "https://maps.apple.com/?ll={lat},{lon}"\n', async () => {
       expect((await journal()).maps).toBe("https://maps.apple.com/?ll={lat},{lon}");

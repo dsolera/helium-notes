@@ -206,6 +206,7 @@ journal:
 | `map-widget.enabled` | `false` | `true`, `false` | [Map widget](docs/manual/search.md#map-widget) |
 | `map-widget.tiles` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | An `http` or `https` address with `{z}`, `{x}` and `{y}` in it | [Map widget](docs/manual/search.md#map-widget) |
 | `map-widget.attribution` | `© OpenStreetMap contributors` | Text on one line, for images from elsewhere | [Map widget](docs/manual/search.md#map-widget) |
+| `external-images` | `show` | `show`, `tap`; a public demo always loads them by a tap | [Links and images](docs/manual/writing.md#links-and-images) |
 | `notifications.time` | `08:00` | A time, such as `"07:30"`, or `off` | [Tasks and due dates](docs/manual/tasks-and-lists.md#tasks-and-due-dates) |
 | `notifications.remind` | `0` | Minutes before a task's time, 0 to 1440, or `off` | [Tasks and due dates](docs/manual/tasks-and-lists.md#tasks-and-due-dates) |
 | `mermaid.enabled` | `false` | `true`, `false` | [Diagrams](docs/manual/icons-diagrams-math.md#diagrams) |

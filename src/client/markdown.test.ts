@@ -319,6 +319,23 @@ describe("embeds, ![[file]]", () => {
   });
 });
 
+describe("images of other sites", () => {
+  const html = (text: string) => createRenderer()(text, { path: "Garden plan", notes: NOTES });
+
+  test("without a source: nothing is asked of the site by drawing the note", () => {
+    expect(html('![A [tray]](https://example.com/a.png "Seeds")')).toBe('<p data-line="0"><img data-external="https://example.com/a.png" alt="A [tray]" title="Seeds" loading="lazy"></p>\n');
+    for (const address of ["http://example.com/a.png", "HTTPS://EXAMPLE.com/a", "//example.com/a.png", "https:example.com/a.png", "https://example.com/watch?v=1"]) {
+      expect(html(`![x](${address})`), address).toContain("<img data-external=");
+      expect(html(`![x](${address})`), address).not.toMatch(/\ssrc=/);
+    }
+    expect(html("[![x](https://example.com/a.png)](https://a.b)")).toContain("<img data-external=");
+  });
+
+  test("the notes' own, and data in the note, keep it", () => {
+    for (const address of ["Attachments/a.png", "/api/file?path=a.png", "data:image/png;base64,AAAA"]) expect(html(`![x](${address})`), address).toMatch(/<img src="/);
+  });
+});
+
 describe("videos of other sites", () => {
   const withLines = createRenderer();
   const env = { path: "Garden plan", notes: NOTES, files: [], embeddedIn: ["Garden plan"] };
@@ -348,7 +365,7 @@ describe("videos of other sites", () => {
   });
 
   test("other sites, and HTML frames, are not", () => {
-    expect(withLines("![T](https://example.com/watch?v=aB3_-xYz901)", env)).toContain('<img src="https://example.com/');
+    expect(withLines("![T](https://example.com/watch?v=aB3_-xYz901)", env)).toContain('<img data-external="https://example.com/');
     expect(withLines('<iframe src="https://www.youtube.com/embed/aB3_-xYz901"></iframe>', env)).not.toContain("<iframe");
   });
 });
