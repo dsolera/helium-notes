@@ -48,7 +48,7 @@ test("the schema is pinned to its version: change one, change the other", () => 
   // would leave existing indexes without the change (tables or columns missing). When this
   // fails: bump SCHEMA_VERSION, then update both values here.
   const hash = new Bun.CryptoHasher("sha256").update(SCHEMA).digest("hex").slice(0, 16);
-  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 22, hash: "7e03b4a5b7b0c04a" });
+  expect({ version: SCHEMA_VERSION, hash }).toEqual({ version: 23, hash: "7e03b4a5b7b0c04a" });
 });
 
 test("the change number differs after a change, and only then", async () => {
@@ -800,6 +800,13 @@ describe("attributes and tasks", () => {
     expect(tasks(index, "is:open due<2026-12-15T12:00")).not.toContain("At two");
     expect(tasks(index, "is:open due<2026-12-15T15:00")).toContain("At two");
     expect(notes(index, "due:2026-12-15")).toEqual(["Timed"]);
+    // An hour of one digit, in the note or in the search.
+    await writeFile(join(notesDir, "Timed.md"), "- [ ] At nine [due: 2026-12-15 9:00]\n");
+    await index.rescan();
+    expect(tasks(index, "is:open due:2026-12-15")).toEqual(["At nine"]);
+    expect(tasks(index, "is:open due<2026-12-15T10:00")).toContain("At nine");
+    expect(tasks(index, `is:open due<"2026-12-15 9:00"`)).not.toContain("At nine");
+    expect(tasks(index, `is:open due<="2026-12-15 9:00"`)).toContain("At nine");
     await rm(join(notesDir, "Timed.md"));
     await index.rescan();
   });

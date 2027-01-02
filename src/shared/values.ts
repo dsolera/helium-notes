@@ -5,12 +5,12 @@
 
 /**
  * A date, `2026-12-15` or `2026/12/15` (year first, one separator throughout), optionally with a
- * time, `2026-12-15 14:30` (or with `T`), as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`: strings in this
+ * time, `2026-12-15 14:30` (or with `T`; the hour may have one digit, `9:00`), as `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`: strings in this
  * form sort like the dates they are. Null when the text is not a date, or not a real one
  * (`2026-02-30`). Day or month first (`15/12/2026`) is not read: `03/04/2026` would be a guess.
  */
 export function parseDate(text: string): string | null {
-  const m = /^(\d{4})([-/])(\d{2})\2(\d{2})(?:[ T](\d{2}):(\d{2}))?$/.exec(text.trim());
+  const m = /^(\d{4})([-/])(\d{2})\2(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/.exec(text.trim());
   if (!m) return null;
   const [, y, , mo, d, h, mi] = m;
   const date = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d)));
@@ -19,7 +19,7 @@ export function parseDate(text: string): string | null {
   }
   if (h === undefined) return `${y}-${mo}-${d}`;
   if (Number(h) > 23 || Number(mi) > 59) return null;
-  return `${y}-${mo}-${d} ${h}:${mi}`;
+  return `${y}-${mo}-${d} ${h.padStart(2, "0")}:${mi}`;
 }
 
 /** A number, `4`, `-2`, `2.5`; null otherwise (`30 min` is text). */

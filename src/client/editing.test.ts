@@ -32,6 +32,9 @@ describe("tasks", () => {
   describe("the done date", () => {
     const day = "2026-12-02";
     const tick = (line: string, checked = true) => setTask(line, 0, checked, day);
+    expect(setTask("* [ ] a [due: 2026-12-01 9:00] [repeat: daily]", 0, true, "2026-12-01 09:30")).toBe(
+      "* [x] a [due: 2026-12-01 9:00] [repeat: daily] [done: 2026-12-01 09:30]\n* [ ] a [due: 2026-12-02 09:00] [repeat: daily]",
+    );
 
     test("ticking a task with a due date adds [done: …] at the end of its line", () => {
       expect(tick("- [ ] pay [due: 2026-11-28]")).toBe("- [x] pay [due: 2026-11-28] [done: 2026-12-02]");
