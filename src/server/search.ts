@@ -55,16 +55,18 @@ export function searchRoutes(store: NoteStore) {
   r.get("/changes", (c) => c.json({ change: index.changeNumber() }, 200, noStore));
 
   /**
-   * `GET /api/counts?today=YYYY-MM-DD`: the numbers the menu shows, asked on every page and after
+   * `GET /api/counts?now=YYYY-MM-DD HH:MM`: the numbers the menu shows, asked on every page and after
    * every change. `due`: how many open tasks are overdue and due today (the due dot,
-   * Requirements: 21), `today` being the device's date, as due dates are coloured by it.
+   * Requirements: 21), `now` being the device's time, as due dates are coloured by it;
+   * `next`: when that changes next today, a task's time passing.
    * `missingFiles`: how many files notes link to are not there (the Attachments row,
    * Requirements: 30).
    */
   r.get("/counts", (c) => {
-    const today = c.req.query("today") ?? "";
-    if (parseDate(today) !== today || today.length !== 10) return c.json({ error: "invalid_request" }, 400);
-    return c.json({ due: index.dueCounts(today), missingFiles: index.missingFileCount(), indexing: index.indexing }, 200, noStore);
+    // `today`, a date alone: a page from before 0.168.0, still open.
+    const now = c.req.query("now") ?? c.req.query("today") ?? "";
+    if (parseDate(now) !== now) return c.json({ error: "invalid_request" }, 400);
+    return c.json({ due: index.dueCounts(now), next: index.nextOverdue(now), missingFiles: index.missingFileCount(), indexing: index.indexing }, 200, noStore);
   });
 
   /**

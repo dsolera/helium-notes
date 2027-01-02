@@ -9,7 +9,7 @@ import { widgetKind } from "../shared/widgets";
 import { checklists, type Checklist } from "../shared/checklist";
 import { isCalcFence } from "../shared/math";
 import { isQrFence } from "../shared/qr-block";
-import { dueState } from "../shared/values";
+import { dueState, parseDate } from "../shared/values";
 import { parseVideo, VIDEO_SITES, watchUrl, type Video } from "../shared/video";
 import type { Token } from "markdown-it";
 import type { InlineTag } from "../shared/html-tags";
@@ -225,11 +225,12 @@ export function createRenderer(): (source: string, env: RenderEnv) => string {
       const url = mapUrl(place, (env as unknown as RenderEnv).maps ?? knownMapsUrl());
       return `<a href="${e(url)}" target="_blank" rel="noopener noreferrer" class="attribute attribute-location${touchClasses(sides)}" title="Open in a map"><span class="attribute-name">${e(name)}:</span> <span class="attribute-value">${e(value)}</span></a>`;
     }
-    const due = name.toLowerCase() === "due" ? dueState(value, (env as unknown as RenderEnv).now ?? new Date()) : null;
+    const date = name.toLowerCase() === "due" ? parseDate(value) : null;
+    const due = date && dueState(date, (env as unknown as RenderEnv).now ?? new Date());
     // A short value (a date, a number, a word or two) stays on one line: `2026-12-10` must not
     // break after a hyphen. A long one may wrap, so it never overflows a phone screen.
     const short = value.length <= 24 ? ' class="attribute-value"' : "";
-    return `<a href="${e(attributeUrl(name, value))}" class="attribute${due ? ` due-${due}` : ""}${touchClasses(sides)}" data-nav><span class="attribute-name">${e(name)}:</span> <span${short}>${e(value)}</span></a>`;
+    return `<a href="${e(attributeUrl(name, value))}" class="attribute${due ? ` due-${due}` : ""}${touchClasses(sides)}"${date ? ` data-due-date="${date}"` : ""} data-nav><span class="attribute-name">${e(name)}:</span> <span${short}>${e(value)}</span></a>`;
   };
 
   // The allowed HTML tags (html-tags.ts), written by the renderer from their name: nothing of

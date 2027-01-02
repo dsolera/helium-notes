@@ -68,14 +68,16 @@ describe("search", () => {
     expect((await get("/api/counts?today=2026-12-02", false)).status).toBe(401);
   });
 
-  test("the menu's counts: due tasks for the day the device gives, missing files; anything but a YYYY-MM-DD date is refused", async () => {
-    const res = await get("/api/counts?today=2026-12-02");
+  test("the menu's counts: due tasks at the time the device gives, missing files; anything but a date, with a time or not, is refused", async () => {
+    const res = await get("/api/counts?now=2026-12-02%2010:00");
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual({ due: index.dueCounts("2026-12-02"), missingFiles: index.missingFiles().length, indexing: false });
-    for (const bad of ["", "today", "2026/12/02", "2026-12-02 10:00", "2026-02-30"]) {
-      expect((await get(`/api/counts?today=${encodeURIComponent(bad)}`)).status).toBe(400);
+    expect(await res.json()).toEqual({ due: index.dueCounts("2026-12-02 10:00"), next: index.nextOverdue("2026-12-02 10:00"), missingFiles: index.missingFiles().length, indexing: false });
+    for (const bad of ["", "today", "2026/12/02", "2026-12-02 9:00", "2026-02-30"]) {
+      expect((await get(`/api/counts?now=${encodeURIComponent(bad)}`)).status).toBe(400);
     }
+    // A page from before the update.
+    expect((await get("/api/counts?today=2026-12-02")).status).toBe(200);
   });
 
   test("returns name, folder and a snippet, best match first", async () => {

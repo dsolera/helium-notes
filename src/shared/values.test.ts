@@ -42,4 +42,8 @@ test("dueState: past, today, tomorrow, within a week, on the local date", () => 
   const now = new Date(2026, 11, 31, 0, 5);
   const states = ["2026-12-30", "2026-12-31 23:00", "2027-01-01", "2027-01-07", "2027-01-08", "2027-02-30", "soon"].map((d) => dueState(d, now));
   expect(states).toEqual(["overdue", "today", "tomorrow", "soon", null, null, null]);
+  // With a time: overdue from that minute on, not before.
+  const at = (h: number, m: number) => ["2026-12-31 9:00", "2026-12-31"].map((d) => dueState(d, new Date(2026, 11, 31, h, m)));
+  expect(at(8, 59)).toEqual(["today", "today"]);
+  expect(at(9, 0)).toEqual(["overdue", "today"]);
 });

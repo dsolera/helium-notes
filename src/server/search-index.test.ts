@@ -1041,6 +1041,12 @@ test("due counts: open tasks overdue and due today, by the day given, notes' own
     expect(index.dueCounts("2026-12-02")).toEqual({ overdue: 3, today: 2 });
     expect(index.dueCounts("2026-12-03")).toEqual({ overdue: 5, today: 1 });
     expect(index.dueCounts("2024-01-01")).toEqual({ overdue: 0, today: 0 });
+    // A time passes, and says when it will.
+    expect(index.dueCounts("2026-12-02 23:29")).toEqual({ overdue: 3, today: 2 });
+    expect(index.nextOverdue("2026-12-02 23:29")).toBe("2026-12-02 23:30");
+    expect(index.dueCounts("2026-12-02 23:30")).toEqual({ overdue: 4, today: 1 });
+    expect(index.nextOverdue("2026-12-02 23:30")).toBeNull();
+    expect(index.nextOverdue("2026-12-01 10:00")).toBeNull();
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

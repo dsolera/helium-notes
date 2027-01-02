@@ -2508,3 +2508,13 @@ The smaller findings, in 0.138.6:
 * **One guard around the sources** (`outsideCode`, code-guard.ts): nothing with the cursor in inline code or a code block, nor when any text from what started the suggestions to the cursor is code. Two are outside it: a widget's or language's, on a block's first line, and template placeholders, which are filled in code too. Icons decide about blocks themselves (Mermaid).
 * **Code being typed** is text to the parser until its last backtick: a backtick left open before the start, on the same line, counts as code while typing. Asked for (Ctrl+Space, a tap), it does not, as it may be a lone one.
 * **The attribute's value itself** (`attributeValueAt`) is not looked for past code, for the taps and the toolbar. A tap on an attribute without its `]` offers something only right after the colon: its value would otherwise reach to wherever the tap was, code or not.
+
+## Overdue from its time on (2027-01-02)
+
+**Decision (built in 0.168.0, the user's request, if it stayed simple).** A task due today at 9:00 stayed "due today" until midnight: only the day counted, in the colours and in the counts. Since tasks can have a time, with a reminder at it, that was behind what the reader knew. Requirement 21.
+
+* **The time counts, where there is one:** overdue from that minute on, as the reminder comes. Without a time, from the next day, as before. One rule in two places, as the counts are made in SQL: `dueState` (values.ts) and `dueCounts` (search-index.ts). The daily notification counts the same way.
+* **The device's time,** which the client sends with its question (`GET /api/counts?now=`), as it sent its date.
+* **One timer, as each minute starts** (`watchDue`), in place of the one at midnight. It colours the due dates on the page again from the date each keeps (`data-due-date`), with no request and nothing drawn again; the server is asked only once the next time it named (`next`) has passed, or the day has. Timers set for each date would have to follow every note drawn, and be set again after sleep.
+* **The app icon's number does not change then:** it counts tasks overdue and due today together, so the task was in it already.
+* **Searches do not change:** `due<today` is still the days before today, as a date in a search is the whole day.

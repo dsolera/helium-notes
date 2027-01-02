@@ -30,7 +30,7 @@ Search is the magnifier in the top or bottom bar (or `/`). The search box and th
 | `#garden OR #work`, `status:waiting OR status:blocked` | either term: `OR`, in capitals, joins the terms just beside it |
 | `(#garden is:open) OR #work`, `-(#garden is:done)` | the terms in parentheses, all of them, as one term: on one side of an `OR`, or left out together |
 
-Terms combine: `is:open #garden due<today` lists the overdue tasks of the notes tagged `#garden`.
+Terms combine: `is:open #garden due<today` lists the tasks of the notes tagged `#garden` that were due before today (one due earlier today is not among them, though shown as overdue).
 
 While you type a search, in the search box or the Widget dialog, a list under it suggests the term you are writing: `is:` and what it selects, `has:`, `changed:`, `folder:` and your folders, `near:here`, `in:`, `links-to:` and `linked-from:` with your notes (and `this` in the Widget dialog), your tags after `#`, your attribute names and their most common values (`status:` → `status:active`), dates after `due`, `done` and `changed`, and `OR` after a term. Tap one, or choose it with the arrow keys and press Enter or Tab; Escape closes the list. After a plain word nothing is chosen until you use the arrows, so Enter still searches. Ctrl+Space shows the suggestions anywhere.
 

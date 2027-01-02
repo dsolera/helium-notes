@@ -1,12 +1,13 @@
 import { joinList, t } from "../shared/i18n";
 import { api, onNoteWrite } from "./api";
 import { h } from "./dom";
-import { localDate } from "../shared/values";
+import { localDate, localMinute } from "../shared/values";
+import { colourDueDates } from "./due-colours";
 import { setFaviconDot } from "./favicon";
 
 /**
- * The due dot (Requirements: 21): open tasks overdue or due today, counted by the server on this
- * device's date (`GET /api/counts`), shown as a dot on the menu button, a Due item at the top of the
+ * The due dot (Requirements: 21): open tasks overdue or due today, counted by the server at this
+ * device's time (`GET /api/counts`), shown as a dot on the menu button, a Due item at the top of the
  * menu that opens them in search, a count on the installed app's icon where the browser has one
  * (Badging API), a count before the page title, and the dot on the tab's icon (favicon.ts).
  *
@@ -70,6 +71,8 @@ let counts: DueCounts | null = null;
 let missing = 0;
 /** The device's date the counts are for: on another day, they are stale. */
 let countedOn: string | null = null;
+/** When the next task of today becomes overdue (`YYYY-MM-DD HH:MM`), as last counted. */
+let next: string | null = null;
 let pageTitle = "Helium Notes";
 
 try {
@@ -178,18 +181,20 @@ export function dueMenuItem(icon: (svg: string) => HTMLElement): HTMLAnchorEleme
 let asking: Promise<void> | null = null;
 
 /**
- * Asks the server for the counts on this device's date, then shows them. Offline, the last ones
+ * Asks the server for the counts at this device's time, then shows them. Offline, the last ones
  * stay (for the same day). Run at every start and navigation (main.ts), after a note changes,
- * and at midnight.
+ * and as tasks become overdue.
  */
 export function refreshDue(): Promise<void> {
   asking ??= (async () => {
-    const today = localDate(new Date());
+    const now = localMinute(new Date());
+    const today = now.slice(0, 10);
     try {
-      const r = await api<{ due: DueCounts; missingFiles: number }>("GET", `/api/counts?today=${today}`);
+      const r = await api<{ due: DueCounts; next: string | null; missingFiles: number }>("GET", `/api/counts?now=${encodeURIComponent(now)}`);
       counts = { overdue: r.due.overdue, today: r.due.today };
       missing = r.missingFiles;
       countedOn = today;
+      next = r.next;
       try {
         sessionStorage.setItem(KEY, JSON.stringify({ date: today, ...counts, missing }));
       } catch {
@@ -199,6 +204,7 @@ export function refreshDue(): Promise<void> {
       // Offline or signed out: keep what is known.
     }
     reflectDue();
+    colourDueDates();
   })().finally(() => (asking = null));
   return asking;
 }
@@ -208,30 +214,29 @@ export function clearDue(): void {
   counts = null;
   missing = 0;
   countedOn = null;
+  next = null;
   reflectDue();
 }
 
-let midnight: ReturnType<typeof setTimeout> | undefined;
 let afterWrite: ReturnType<typeof setTimeout> | undefined;
 
 /**
  * Keeps the counts current: again after a note is saved, renamed or deleted (once the edits
- * pause: saving while typing would ask at every pause otherwise), and at the device's midnight,
- * when today's tasks become overdue.
+ * pause: saving while typing would ask at every pause otherwise), and as tasks become overdue, at
+ * their time or at midnight. As each minute starts, the due dates on the page are coloured again,
+ * and the server is asked only when one of today's times has passed, or the day has.
  */
 export function watchDue(): void {
   onNoteWrite(() => {
     clearTimeout(afterWrite);
     afterWrite = setTimeout(() => void refreshDue(), 1500);
   });
-  const arm = () => {
-    clearTimeout(midnight);
+  const minute = () => {
     const now = new Date();
-    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5);
-    midnight = setTimeout(() => {
-      void refreshDue();
-      arm();
-    }, next.getTime() - now.getTime());
+    setTimeout(minute, 60_000 - (now.getTime() % 60_000) + 50);
+    colourDueDates(now);
+    // Not signed in: nothing counted.
+    if (countedOn && (countedOn !== localDate(now) || (next && next <= localMinute(now)))) void refreshDue();
   };
-  arm();
+  minute();
 }

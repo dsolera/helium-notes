@@ -157,9 +157,10 @@ export class Notifier {
   /** Today's notification, from the index (today in TZ, as in searches). */
   async message(): Promise<DueMessage> {
     await this.index.ready;
-    const today = localDate(this.now());
+    const now = this.now();
+    const today = localDate(now);
     const { dates, numbers } = await readSettings(this.dataDir);
-    return withFormats({ dates, numbers }, () => dueMessage(this.index.dueCounts(today), this.index.dueTasks(today, TASKS_SHOWN), today));
+    return withFormats({ dates, numbers }, () => dueMessage(this.index.dueCounts(localMinute(now)), this.index.dueTasks(today, TASKS_SHOWN), today));
   }
 
   /**

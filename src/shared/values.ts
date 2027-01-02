@@ -66,13 +66,15 @@ export type DueState = "overdue" | "today" | "tomorrow" | "soon";
 
 /**
  * How soon the due date `value` is, on the local date of `now`; null when it is not a date or
- * more than a week away. Only the day counts, not a time: due today is today until midnight.
+ * more than a week away. With a time, it is overdue from that minute on; without one, due today
+ * is today until midnight. The server counts tasks the same way (search-index.ts, `dueCounts`).
  */
 export function dueState(value: string, now: Date): DueState | null {
-  const date = parseDate(value)?.slice(0, 10);
-  if (!date) return null;
+  const due = parseDate(value);
+  if (!due) return null;
+  const date = due.slice(0, 10);
   const today = localDate(now);
-  if (date < today) return "overdue";
+  if (date < today || (due.length > 10 && due <= localMinute(now))) return "overdue";
   if (date === today) return "today";
   if (date === localDate(now, 1)) return "tomorrow";
   return date <= localDate(now, 7) ? "soon" : null;

@@ -14,7 +14,7 @@ import { hasThisNote, parseSort, withThisNote } from "../shared/query";
 import { suggestQuery } from "./query-suggest";
 import { parseRepeat } from "../shared/repeat";
 import { isOpen, type TaskState } from "../shared/task-state";
-import { dueState, type DueState } from "../shared/values";
+import { dueLabel } from "./due-colours";
 import type { View, ViewContext } from "./views";
 
 /** Marks around matching words in a snippet from the server (search-index.ts). */
@@ -215,9 +215,6 @@ const EXAMPLES_COOKIE = "helium-search-examples";
 /** The last examples the server gave, so the page shows them at once when opened again. */
 let lastExamples: SearchExamples | null = null;
 
-/** What follows a due date, by how soon it is. */
-const DUE_LABEL: Record<DueState, string> = { overdue: " (overdue)", today: " (today)", tomorrow: " (tomorrow)", soon: "" };
-
 /**
  * Under a task: its note, its folder and its due date, coloured by how soon it is (this
  * device's date; styles.css), as `[due: …]` is in a note. Not for a task done. Then, for an open
@@ -225,7 +222,6 @@ const DUE_LABEL: Record<DueState, string> = { overdue: " (overdue)", today: " (t
  * as written: ticking it adds the next one.
  */
 export function taskDetails(task: TaskResult, withNote = true): HTMLElement {
-  const due = !isOpen(task.state) || task.due === null ? null : dueState(task.due, new Date());
   const repeats = isOpen(task.state) && task.due && task.repeat && parseRepeat(task.repeat) ? task.repeat : null;
   return h(
     "span",
@@ -233,7 +229,7 @@ export function taskDetails(task: TaskResult, withNote = true): HTMLElement {
     withNote && task.name,
     withNote && task.folder && ` · ${task.folder}`,
     withNote && task.due && " · ",
-    task.due && h("span", { class: due ? `task-due due-${due}` : "task-due" }, `due ${task.due}${due ? DUE_LABEL[due] : ""}`),
+    task.due && dueLabel(task.due, isOpen(task.state)),
     repeats && " · ",
     repeats && h("span", { class: "task-repeat" }, repeats),
   );

@@ -50,7 +50,7 @@ Helium Notes: a personal web app for notes kept as plain Markdown files, one use
 19. `[name: value]`: belongs to its list item, otherwise to the note; shown as `name: value`, linking to its search.
 20. Attributes are indexed and searchable.
 21. Special attributes:
-    * `due` sets a due date; suggestions in the editor (Today, Tomorrow, working days, In a week, In a month, Pick a date…), coloured by how soon outside the editor.
+    * `due` sets a due date; suggestions in the editor (Today, Tomorrow, working days, In a week, In a month, Pick a date…), coloured by how soon outside the editor; with a time, overdue from that minute on (0.168.0), the open page following within it.
     * `repeat` (`daily`… `every N …`, `weekdays`, days of the week; suggestions, a toolbar button and a Custom… dialog; on touch screens a tap anywhere on `[due: …]` or `[repeat: …]` opens them): ticking keeps the task and adds the next one under it.
     * `location` (`lat, lon`, five decimals): the phone toolbar's pin writes the device's position (HTTPS only); in view mode it opens a map (Google Maps, or `maps` in settings).
     * Open tasks overdue or due today: a dot on the menu button and favicon, a Due item in the menu, the count in the title and the app badge. Tasks only, never a note's own due date; on the device's date.

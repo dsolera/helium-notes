@@ -1011,19 +1011,31 @@ export class NoteIndex {
   }
 
   /**
-   * How many open tasks are overdue and due on `today` (`YYYY-MM-DD`, the device's date, which
-   * the client sends: Requirements: 21 colours due dates by it). Only the day counts, not a time,
-   * as for the colours (values.ts `dueState`). Tasks only: a note's own due date is not counted.
+   * How many open tasks are overdue and due today at `now` (`YYYY-MM-DD HH:MM`, the device's,
+   * which the client sends; or a date alone, before any of its times), as they are coloured
+   * (values.ts, `dueState`): one with a time is overdue from then on. Tasks only: a note's own
+   * due date is not counted.
    */
-  dueCounts(today: string): DueCounts {
+  dueCounts(now: string): DueCounts {
     this.noticeDeleted();
     const row = this.db
-      .query<{ overdue: number | null; today: number | null }, [string, string, string]>(
-        `SELECT SUM(substr(due, 1, 10) < ?) AS overdue, SUM(substr(due, 1, 10) = ?) AS today
-         FROM tasks WHERE state IN ('open', 'doing') AND due IS NOT NULL AND substr(due, 1, 10) <= ?`,
+      .query<{ overdue: number | null; today: number | null }, { now: string; today: string }>(
+        `SELECT SUM(past) AS overdue, SUM(NOT past) AS today FROM (
+           SELECT substr(due, 1, 10) < $today OR (length(due) > 10 AND due <= $now) AS past
+           FROM tasks WHERE state IN ('open', 'doing') AND due IS NOT NULL AND substr(due, 1, 10) <= $today)`,
       )
-      .get(today, today, today);
+      .get({ now, today: now.slice(0, 10) });
     return { overdue: row?.overdue ?? 0, today: row?.today ?? 0 };
+  }
+
+  /** When the next open task of the day of `now` becomes overdue, as `YYYY-MM-DD HH:MM`; null when none does before midnight. */
+  nextOverdue(now: string): string | null {
+    return this.db
+      .query<{ due: string | null }, { now: string; today: string }>(
+        `SELECT MIN(due) AS due FROM tasks
+         WHERE state IN ('open', 'doing') AND length(due) > 10 AND due > $now AND substr(due, 1, 10) = $today`,
+      )
+      .get({ now, today: now.slice(0, 10) })!.due;
   }
 
   /**
